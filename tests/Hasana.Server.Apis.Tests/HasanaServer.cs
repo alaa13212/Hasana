@@ -8,7 +8,8 @@ using Microsoft.Extensions.Time.Testing;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The real Hasana server in-process against a test database, with the clock under the test's control.</summary>
-public sealed class HasanaServer(string connectionString) : WebApplicationFactory<Program>
+/// <param name="configure">Install configuration and test services for this server, such as its process role.</param>
+public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
 {
     private static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
@@ -29,5 +30,6 @@ public sealed class HasanaServer(string connectionString) : WebApplicationFactor
     {
         builder.UseSetting("ConnectionStrings:Hasana", connectionString);
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+        configure?.Invoke(builder);
     }
 }

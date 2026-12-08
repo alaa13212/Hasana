@@ -34,7 +34,7 @@ internal sealed class DatabaseMigrator(HasanaDbContext db) : IDatabaseMigrator
         }
     }
 
-    private async Task RefuseNewerSchemaAsync(CancellationToken cancellationToken)
+    public async Task RefuseNewerSchemaAsync(CancellationToken cancellationToken)
     {
         HashSet<string> known = db.Database.GetMigrations().ToHashSet();
         List<string> unknown = (await db.Database.GetAppliedMigrationsAsync(cancellationToken))

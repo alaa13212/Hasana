@@ -1,3 +1,4 @@
 #nullable enable
 Hasana.Infrastructure.DependencyInjection.ServiceCollectionExtensions
 static Hasana.Infrastructure.DependencyInjection.ServiceCollectionExtensions.AddInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Hasana.Infrastructure.DependencyInjection.ServiceCollectionExtensions.AddJobWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

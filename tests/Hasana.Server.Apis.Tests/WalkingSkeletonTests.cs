@@ -5,7 +5,7 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class WalkingSkeletonTests(PostgresContainer postgres)
 {
-    private const string INITIAL_SCHEMA = "20261208174453_Initial";
+    private const string LATEST_SCHEMA = "20261208192906_AddJobs";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -17,7 +17,7 @@ public sealed class WalkingSkeletonTests(PostgresContainer postgres)
         AboutInfo about = await server.Api<IAboutService>().GetAboutAsync(Ct);
 
         Assert.Matches(@"^\d+\.\d+\.\d+", about.Version);
-        Assert.Equal(INITIAL_SCHEMA, about.Schema);
+        Assert.Equal(LATEST_SCHEMA, about.Schema);
         Assert.Contains("_framework/blazor.webassembly.js", await server.CreateClient().GetStringAsync("/", Ct));
     }
 
@@ -30,8 +30,8 @@ public sealed class WalkingSkeletonTests(PostgresContainer postgres)
 
         await Task.WhenAll(Task.Run(first.CreateClient, Ct), Task.Run(second.CreateClient, Ct));
 
-        Assert.Equal(INITIAL_SCHEMA, (await first.Api<IAboutService>().GetAboutAsync(Ct)).Schema);
-        Assert.Equal(INITIAL_SCHEMA, (await second.Api<IAboutService>().GetAboutAsync(Ct)).Schema);
+        Assert.Equal(LATEST_SCHEMA, (await first.Api<IAboutService>().GetAboutAsync(Ct)).Schema);
+        Assert.Equal(LATEST_SCHEMA, (await second.Api<IAboutService>().GetAboutAsync(Ct)).Schema);
     }
 
     [Fact]
