@@ -1,7 +1,7 @@
 name: Release
 
-# Every merge to master is a release: tag vX.Y.Z, image, and GitHub release with generated notes.
-# Label the pull request semver:minor or semver:major to bump more than the patch (see scripts/next-version.sh).
+# Every merge to master (from development, by pull request) is a release: tag vX.Y.Z, image, and GitHub release with generated notes.
+# Label that pull request semver:minor or semver:major to bump more than the patch (see scripts/next-version.sh).
 on:
   push:
     branches: [master]
