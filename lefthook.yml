@@ -1,0 +1,5 @@
+pre-push:
+  commands:
+    leak-guard:
+      run: sh scripts/leak-guard.sh
+      use_stdin: true
