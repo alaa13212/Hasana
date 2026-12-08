@@ -1,4 +1,4 @@
-using Hasana.Infrastructure.Database;
+using Hasana.Application.Database;
 
 namespace Hasana.Server;
 
@@ -7,8 +7,8 @@ internal sealed class MigrateOnStart(IServiceScopeFactory scopes) : IHostedServi
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        await DatabaseMigrator.MigrateAsync(scope.ServiceProvider.GetRequiredService<HasanaDbContext>(), cancellationToken);
+        await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IDatabaseMigrator>().MigrateAsync(cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

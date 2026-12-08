@@ -1,5 +1,6 @@
 @page "/"
-@inject HttpClient Http
+@using Hasana.Application.About
+@inject IAboutService AboutService
 
 <PageTitle>Hasana</PageTitle>
 
@@ -15,10 +16,8 @@ else
 }
 
 @code {
-    private About? _about;
+    private AboutInfo? _about;
 
     protected override async Task OnInitializedAsync() =>
-        _about = await Http.GetFromJsonAsync<About>("api/v1/about");
-
-    private sealed record About(string Version, string Schema);
+        _about = await AboutService.GetAboutAsync(CancellationToken.None);
 }

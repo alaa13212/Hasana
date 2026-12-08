@@ -1,0 +1,132 @@
+# Code Standards
+
+**We follow the Microsoft [C# coding conventions](https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions) and [.NET Framework design guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), except for the rules below.** Anything not listed here uses the .NET recommendation.
+
+Rider enforces the naming, formatting and member-order rules through [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings); inspectcode checks them on every commit and pull request. The build rejects `var` through [`.editorconfig`](.editorconfig).
+
+## Access
+
+- Start every member as `private` and widen access only when another type needs it.
+- Treat every `public` member as a stable contract. Changing one later is a breaking change for its callers.
+- Infrastructure's public surface is tracked in `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`. A new public member fails the build until it is added there, so widen access on purpose. Everything else in Infrastructure stays `internal` and is reached through the interfaces Application declares.
+- Use `protected` only inside inheritance hierarchies we own. Prefer composition.
+
+## Naming
+
+| Kind | Rule | Example |
+|---|---|---|
+| `const` and `static readonly` fields, any access | `SCREAMING_SNAKE_CASE` | `MIGRATION_LOCK_KEY` |
+| Private static mutable fields | `_camelCase` with no `s_` prefix | `_instanceCount` |
+| Abstract base classes | `Base` suffix | `NotificationChannelBase` |
+| Booleans | `is`, `has`, `can`, `should` or `did` prefix | `IsLeadOnly`, `hasReviewers` |
+| Enums, including `[Flags]` enums | Singular names | `TeamRole`, not `TeamRoles` |
+| Domain concepts | The term in [`GLOSSARY.md`](GLOSSARY.md), never a synonym it lists under _Avoid_ | `Intake`, `Requester` |
+
+## Explicit Types
+
+Declare explicit types. Never use `var`. Target-typed `new()` is allowed.
+
+```csharp
+int[] dueDays = new int[4];
+List<Team> teams = new();
+```
+
+## File Layout
+
+- Keep each top-level class, interface, struct, record or enum in its own file, named after the type. A supporting definition may share the file only when it exists solely to serve the main definition, such as an enum that only that class uses. Place it after the main definition.
+- Use `partial` only when a source generator requires it. Split a large class into smaller types instead of partial files.
+- Use `using` directives and short type names. Use fully qualified names only to resolve ambiguity.
+- Order members as follows:
+  1. Constants
+  2. Static fields and properties
+  3. Events
+  4. Instance fields
+  5. Instance properties
+  6. Constructors
+  7. Public methods
+  8. Non-public methods
+  9. Nested types, sorted by name
+- Never use `#region`. Split a large class instead.
+
+## Projects
+
+- Each project has an `AssemblyMarker` type for assembly scanning (`typeof(AssemblyMarker).Assembly`), so scanning never depends on an unrelated type staying where it is.
+- Each project that registers services does it in `DependencyInjection/ServiceCollectionExtensions.cs`, one `Add<Layer>` method the host calls. The host never registers a layer's internals itself.
+- The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand.
+
+## Control Flow
+
+- Use early returns (guard clauses) instead of nested conditions.
+- Omit braces when the body is a single statement that fits on one line. Put that statement on its own line. Use braces for every other body.
+
+```csharp
+public void Pause(DateTimeOffset at)
+{
+    if (IsPaused)
+        return;
+
+    _pausedAt = at;
+}
+```
+
+## Values and Parameters
+
+- Give every number or string that controls behavior a named constant. Use enums for fixed sets of values instead of strings.
+- Define each constant in the type or feature that owns it.
+- A method with three or more data arguments takes one parameter object instead. Use a `readonly struct` for small, short-lived values passed by value. Use a class for long-lived or shared data. Injected constructor dependencies are exempt.
+
+```csharp
+Forward(new ForwardRequest(task, toTeam, note: "Needs design input"));
+```
+
+## Time
+
+Read the time only from the injected `TimeProvider`, never `DateTime.Now` or `DateTimeOffset.UtcNow`, so tests can move the clock.
+
+## EF Core Entities
+
+Configure each entity mapping at the lowest tier that expresses it:
+
+1. **Conventions.** The context maps names to snake_case, so table and column names come from the `DbSet` and property names. A navigation property beside its `<Navigation>Id` property defines the foreign key, and a required foreign key cascades on delete.
+2. **Attributes** for what conventions miss: `[Key]` on a key not named `Id`, `[Column(TypeName = …)]` for a store type, `[StringLength]`, `[Index]`, and `[ForeignKey]` when the key property breaks the naming pattern or is also the primary key.
+3. **`IEntityTypeConfiguration<T>`** for what attributes cannot express, such as default values, value conversions and query filters.
+
+Configuration that restates a convention is dead code: delete it. `[Table]`, `[Column("name")]` and `HasForeignKey()` appear only where the name or key differs from the convention's result.
+
+```csharp
+[Index(nameof(TeamId), nameof(CompletedAt))]
+public class TaskItem
+{
+    public long Id { get; set; }
+
+    [StringLength(500)] public string Name { get; set; } = string.Empty;
+
+    public long TeamId { get; set; }
+
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    public Team Team { get; set; } = null!;
+}
+```
+
+Generated migrations are `internal`; change the `public` that `dotnet ef migrations add` writes, or the public API check fails the build.
+
+## Shared Helpers
+
+- General-purpose helpers (conversions, parsing, date and time math, collections, strings, EF Core and query plumbing) live in an `Extensions/` folder of the lowest layer that needs them: `Hasana.Domain/Extensions/` when more than one layer uses them, otherwise that project's own `Extensions/`.
+- Search those folders before writing a helper, and call the one that exists.
+- When none exists, add it there. Entities, models, endpoints and services hold no private general-purpose helpers.
+
+## Events
+
+- Pair every event subscription with an unsubscription. For components and services, unsubscribe in `Dispose`.
+- Subscribe with named methods instead of anonymous delegates, so that the handler can be removed.
+- Avoid static events, because they keep every subscriber alive.
+
+## Logging
+
+Write actionable log messages. Include the subsystem, the identifying context and what went wrong.
+
+```csharp
+_logger.LogError("Review round missing for TaskId={TaskId} Round={Round}", taskId, round);
+```

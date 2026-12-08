@@ -1,0 +1,18 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+insert_final_newline = true
+
+[*.{cs,razor}]
+indent_size = 4
+
+# CODE_STANDARDS.md: never var.
+csharp_style_var_for_built_in_types = false:warning
+csharp_style_var_when_type_is_apparent = false:warning
+csharp_style_var_elsewhere = false:warning
+dotnet_diagnostic.IDE0008.severity = warning
+
+[*.{csproj,props,targets,json,yml,yaml,slnx}]
+indent_size = 2

@@ -9,7 +9,6 @@ Hasana is in early development and has no stable release yet.
 Hasana is one container image plus PostgreSQL 16 or later. With Docker:
 
 ```sh
-docker build -t ghcr.io/alaa13212/hasana:0 .   # until images are published
 POSTGRES_PASSWORD=change-me docker compose up
 ```
 
@@ -25,7 +24,11 @@ dotnet build Hasana.slnx
 dotnet test
 ```
 
-`lefthook install` turns on the pre-commit build and inspectcode checks and the pre-push leak guard.
+`lefthook install` turns on the pre-commit build and inspectcode checks and the pre-push leak guard. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
+
+## Releases
+
+Every merge to `master` is released: a `vX.Y.Z` tag, the `ghcr.io/alaa13212/hasana` image tagged `X.Y.Z`, `X.Y` and `X`, and a GitHub release with generated notes. A merge bumps the patch; label the pull request `semver:minor` or `semver:major` to bump more. Until `v1.0.0` is tagged by hand, a major bump becomes a minor one.
 
 ## Contributing
 

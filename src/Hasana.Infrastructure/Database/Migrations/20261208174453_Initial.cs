@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 /// <inheritdoc />
-public partial class _20261208174453_Initial : Migration
+internal partial class Initial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

@@ -3,6 +3,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Hasana.Infrastructure\Hasana.Infrastructure.csproj" />
+    <ProjectReference Include="..\Hasana.Application\Hasana.Application.csproj" />
+    <ProjectReference Include="..\Hasana.RemoteService.Server\Hasana.RemoteService.Server.csproj" />
+    <ProjectReference Include="..\Hasana.RemoteService.Generator\Hasana.RemoteService.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

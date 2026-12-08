@@ -1,20 +1,19 @@
-using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.DependencyInjection;
 using Hasana.Server;
-using Hasana.Server.Apis;
-using Microsoft.EntityFrameworkCore;
+using Hasana.Server.Apis.DependencyInjection;
+using Hasana.Server.Apis.RemoteServices;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddDbContext<HasanaDbContext>((services, options) => options.UseNpgsql(
-    services.GetRequiredService<IConfiguration>().GetConnectionString("Hasana")
-    ?? throw new InvalidOperationException("Set the database connection string in ConnectionStrings__Hasana.")));
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddServerApis();
 builder.Services.AddHostedService<MigrateOnStart>();
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 app.MapStaticAssets();
-app.MapHasanaApi();
+app.MapRemoteServices();
 app.MapFallbackToFile("index.html");
 
 await app.RunAsync();

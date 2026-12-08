@@ -16,10 +16,10 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     public async Task<string> CreateDatabaseAsync()
     {
-        var name = $"hasana_{Guid.NewGuid():N}";
-        await using var connection = new NpgsqlConnection(_container.GetConnectionString());
+        string name = $"hasana_{Guid.NewGuid():N}";
+        await using NpgsqlConnection connection = new NpgsqlConnection(_container.GetConnectionString());
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"CREATE DATABASE {name}", connection);
+        await using NpgsqlCommand command = new NpgsqlCommand($"CREATE DATABASE {name}", connection);
         await command.ExecuteNonQueryAsync();
         return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name }.ConnectionString;
     }

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\Hasana.Domain\Hasana.Domain.csproj" />
+    <ProjectReference Include="..\Hasana.RemoteService\Hasana.RemoteService.csproj" />
+    <ProjectReference Include="..\Hasana.RemoteService.Generator\Hasana.RemoteService.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

@@ -12,7 +12,7 @@ namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
 [Migration("20261208174453_Initial")]
-partial class _20261208174453_Initial
+partial class Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

@@ -2,4 +2,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hasana.Application\Hasana.Application.csproj" />
+  </ItemGroup>
 </Project>

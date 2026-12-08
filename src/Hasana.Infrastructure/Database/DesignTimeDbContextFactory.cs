@@ -6,6 +6,12 @@ namespace Hasana.Infrastructure.Database;
 /// <summary>Lets <c>dotnet ef migrations add</c> build the model without starting the server.</summary>
 internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<HasanaDbContext>
 {
-    public HasanaDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<HasanaDbContext>().UseNpgsql("Host=localhost").Options);
+    private const string DESIGN_TIME_CONNECTION = "Host=localhost";
+
+    public HasanaDbContext CreateDbContext(string[] args)
+    {
+        DbContextOptionsBuilder<HasanaDbContext> options = new();
+        HasanaDatabase.Configure(options, DESIGN_TIME_CONNECTION);
+        return new HasanaDbContext(options.Options);
+    }
 }
