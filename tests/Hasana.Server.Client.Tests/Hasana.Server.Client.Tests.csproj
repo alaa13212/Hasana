@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Hasana.Server.Client\Hasana.Server.Client.csproj" />
+  </ItemGroup>
+</Project>

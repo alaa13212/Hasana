@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet tool restore
+      - name: Build with analyzers (warnings are errors)
+        run: dotnet build Hasana.slnx
+      - name: Format
+        run: dotnet format Hasana.slnx --verify-no-changes --no-restore
+      - name: Inspectcode
+        run: sh scripts/inspect.sh
+      - name: Test
+        run: dotnet test --no-build
+      - name: Release versioning
+        run: sh scripts/next-version.test.sh

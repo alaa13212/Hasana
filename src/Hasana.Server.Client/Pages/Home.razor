@@ -1,0 +1,23 @@
+@page "/"
+@using Hasana.Application.About
+@inject IAboutService AboutService
+
+<PageTitle>Hasana</PageTitle>
+
+<h1>Hasana</h1>
+
+@if (_about is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <p>Version <span id="version">@_about.Version</span>, schema @_about.Schema</p>
+}
+
+@code {
+    private AboutInfo? _about;
+
+    protected override async Task OnInitializedAsync() =>
+        _about = await AboutService.GetAboutAsync(CancellationToken.None);
+}

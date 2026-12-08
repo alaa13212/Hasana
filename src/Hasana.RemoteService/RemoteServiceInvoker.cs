@@ -1,0 +1,71 @@
+using System.Net;
+using System.Text.Json;
+
+namespace Hasana.RemoteService;
+
+/// <summary>Sends a call as a JSON array of arguments and turns the envelope back into a value or an exception.</summary>
+public sealed class RemoteServiceInvoker(HttpClient http, IEnumerable<IRemoteExceptionConverter> converters) : IRemoteServiceInvoker
+{
+    private readonly IRemoteExceptionConverter[] _converters = converters.ToArray();
+
+    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+    {
+        RemoteEnvelope envelope = await SendAsync(route, arguments, cancellationToken);
+        if (envelope.Result is not { } result)
+            throw new RemoteServiceException($"Remote call '{route}' returned no result.", (int)HttpStatusCode.OK);
+
+        return result.Deserialize<TResult>(RemoteJson.OPTIONS)!;
+    }
+
+    public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
+        SendAsync(route, arguments, cancellationToken);
+
+    private async Task<RemoteEnvelope> SendAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await http.PostAsJsonAsync($"{RemoteRoutes.PREFIX}/{route}", arguments,
+            RemoteJson.OPTIONS, cancellationToken);
+        RemoteEnvelope envelope = await ReadEnvelopeAsync(route, response, cancellationToken);
+        ThrowIfFailed(envelope, (int)response.StatusCode);
+        return envelope;
+    }
+
+    private static async Task<RemoteEnvelope> ReadEnvelopeAsync(string route, HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        int status = (int)response.StatusCode;
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<RemoteEnvelope>(RemoteJson.OPTIONS, cancellationToken)
+                   ?? throw new RemoteServiceException($"Remote call '{route}' returned an empty response.", status);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new RemoteServiceException(response.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => "Your session has ended. Sign in again.",
+                HttpStatusCode.Forbidden => "You don't have permission to do this.",
+                _ => $"Remote call '{route}' returned HTTP {status} without an envelope."
+            }, status, innerException: ex);
+        }
+    }
+
+    private void ThrowIfFailed(RemoteEnvelope envelope, int status)
+    {
+        if (envelope.Status == RemoteStatus.Ok)
+            return;
+
+        if (envelope is { Status: RemoteStatus.Error, Error: { } error })
+        {
+            foreach (IRemoteExceptionConverter converter in _converters)
+            {
+                if (converter.TryToException(error, out Exception? domain))
+                    throw domain;
+            }
+
+            throw new RemoteServiceException($"The server refused with an unknown error '{error.Type}'.", status);
+        }
+
+        throw new RemoteServiceException(envelope.Message ?? "The remote call failed.", status, envelope.CorrelationId,
+            envelope.Detail is null ? null : new Exception(envelope.Detail));
+    }
+}
