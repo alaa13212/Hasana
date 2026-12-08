@@ -130,3 +130,13 @@ Write actionable log messages. Include the subsystem, the identifying context an
 ```csharp
 _logger.LogError("Review round missing for TaskId={TaskId} Round={Round}", taskId, round);
 ```
+
+## Interface Language
+
+Every screen ships in English and Arabic and works at phone width from its first commit.
+
+- Put every word Hasana shows in `Localisation/Strings.resx` and `Strings.ar.resx`, and read it through `IStringLocalizer<Strings>`. A missing Arabic string shows its English one; a language is listed only while it translates at least 80 percent of the English strings.
+- Render text a person typed (task names, descriptions, comments, team, field and tag names) with `<UserText>`, or `dir="auto"` on a block, so it keeps its own direction. Never look it up in `Strings`.
+- Style with logical properties only (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never `left`, `right`, `top`, `bottom`, `width` or `height`. Fix no size wider than a phone.
+- Format dates with `d` (8 Dec 2026) and numbers with the current culture; `Language.CreateCulture` keeps digits Western and the calendar Gregorian.
+- Test each screen with bUnit through `LocalisedContext`, rendering it in every listed language.

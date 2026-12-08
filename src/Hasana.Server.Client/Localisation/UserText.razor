@@ -1,0 +1,7 @@
+@* Text a person typed (task names, descriptions, comments, team and tag names): shown as typed, in its own direction. *@
+<bdi>@Text</bdi>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+}

@@ -1,5 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <ItemGroup>
+    <PackageReference Include="bunit" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hasana.Server.Client\Hasana.Server.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\Hasana.Server.Client\wwwroot\css\*.css" LinkBase="css" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

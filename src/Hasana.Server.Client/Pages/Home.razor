@@ -1,6 +1,7 @@
 @page "/"
 @using Hasana.Application.About
 @inject IAboutService AboutService
+@inject IStringLocalizer<Strings> L
 
 <PageTitle>Hasana</PageTitle>
 
@@ -8,11 +9,11 @@
 
 @if (_about is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading"]</p>
 }
 else
 {
-    <p>Version <span id="version">@_about.Version</span>, schema @_about.Schema</p>
+    <p>@L["VersionAndSchema", _about.Version, _about.Schema]</p>
 }
 
 @code {
