@@ -1,0 +1,30 @@
+# The official Hasana install: Hasana and PostgreSQL 16, nothing else.
+# The image tracks the major version: minors and patches arrive on restart; a new major is a deliberate edit here.
+services:
+  hasana:
+    image: ghcr.io/alaa13212/hasana:0
+    restart: unless-stopped
+    ports:
+      - "${HASANA_PORT:-8080}:8080"
+    environment:
+      ConnectionStrings__Hasana: "Host=db;Database=hasana;Username=hasana;Password=${POSTGRES_PASSWORD:-hasana}"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hasana
+      POSTGRES_USER: hasana
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hasana}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hasana -d hasana"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:

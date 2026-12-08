@@ -1,3 +1,11 @@
+pre-commit:
+  piped: true
+  commands:
+    build:
+      run: dotnet build Hasana.slnx -warnaserror
+    inspectcode:
+      run: sh scripts/inspect.sh
+
 pre-push:
   commands:
     leak-guard:

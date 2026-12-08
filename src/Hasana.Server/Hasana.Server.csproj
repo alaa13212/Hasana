@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hasana.Server.Apis\Hasana.Server.Apis.csproj" />
+    <ProjectReference Include="..\Hasana.Server.Client\Hasana.Server.Client.csproj" />
+  </ItemGroup>
+</Project>
