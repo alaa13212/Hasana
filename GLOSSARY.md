@@ -1,0 +1,147 @@
+# Hasana
+
+Hasana is an open-source, self-hosted work manager in the shape of Asana that keeps its portfolio, project and task model and changes how work is assigned across teams, how approvals work, and how completed work is filtered.
+
+## Organisation
+
+**Organisation**:
+The body that runs a Hasana install and whose people work in it; one install serves exactly one organisation.
+_Avoid_: Company, tenant, customer
+
+**Workspace**:
+The single shared space of an organisation's install, holding all its teams, projects and tasks; a workspace admin manages it.
+
+**Deployment profile**:
+One organisation's recorded choices for running Hasana: its settings, sign-in provider, hosting and migration plan; kept with that organisation, not in the product.
+
+**Organisation setting**:
+A workspace-wide rule with a default that only workspace admins change, such as the work week or member capacity; one value for the whole workspace.
+_Avoid_: Preference, config
+
+**Organisation branding**:
+The organisation's name, logo and brand colour, shown beside the Hasana name wherever people see the product; Hasana itself is never renamed.
+_Avoid_: White-label, theme
+
+**Install configuration**:
+What whoever runs an install sets outside Hasana: database, email, file storage, malware scanner and upload ceiling; never organisation state.
+
+**Setup page**:
+The page a fresh install shows on its first visit, where the first workspace admin is created and the first organisation settings are chosen.
+
+**Sign-in provider**:
+The one outside service an organisation may connect so its people sign in to Hasana with their existing accounts; without one, people sign in with a Hasana password.
+_Avoid_: SSO, identity provider, IdP
+
+**Invite**:
+A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days.
+
+## Teams
+
+**Team**:
+A group of people that owns work; a person may belong to several teams, all equal, with a role in each.
+_Avoid_: Home team, group (a group is the sign-in provider's)
+
+**Team source**:
+Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping; one per workspace.
+
+**Group mapping**:
+A workspace admin's rule that members of one sign-in provider group hold a given role in a given team, or are workspace admins.
+
+**Sub-team**:
+A team placed under exactly one other team, its parent; teams nest to any depth, and a sub-team's members are not members of its parent.
+
+**Parent lead**:
+The lead of a team, acting as lead of every team below it.
+
+**Dispatcher**:
+A person who triages a team's intake and assigns its members on the lead's behalf, in that team and every team below it.
+
+**Guest**:
+A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but never assigns, reviews or is assigned.
+
+**Intake**:
+A team's queue of tasks assigned to the team with no person yet; anyone can read it, and its lead and dispatchers act on it.
+
+**Forward**:
+Moving an intake item to another team's intake, keeping its requester.
+_Avoid_: Hand-off (that is an assignee passing their task to another team)
+
+**Suggested assignee**:
+A person in another team named when assigning that team; the team's lead or dispatcher decides whether to assign them.
+
+## Tasks
+
+**Requester**:
+The person who asked for a task's work; follows it and is told when it closes.
+_Avoid_: Review requester (that is the review's Author)
+
+**Requested date**:
+The date the Requester needs a task delivered.
+
+**Due date**:
+The date a team commits to deliver a task, against which lateness is measured; set by the team on accepting the task, moved out by the time the task waits on reviewers, and changeable by hand by the assignee or the team's lead and dispatchers.
+_Avoid_: Committed date (in screens; the requirements use it as a synonym)
+
+**Working day**:
+A day of the organisation's one work week, in the organisation's time zone; holidays and personal leave still count as working days.
+
+**Original due date**:
+The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers.
+
+**Request chain**:
+The people a task has passed through by hand-off, from its Requester to its assignee; the person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
+
+**Follower**:
+A person who receives a task's updates without being its assignee; anyone can follow any task.
+_Avoid_: Collaborator
+
+**Agent**:
+An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]".
+_Avoid_: Bot account (an agent has no account of its own)
+
+**Attachment**:
+A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too.
+_Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
+
+**Deleted**:
+A task, project, attachment or comment removed from every view and search but kept for 30 days, during which a workspace admin can restore it (and a comment's author can restore their comment); after that, or when an admin purges it, it is gone for good.
+_Avoid_: Trashed, Archived (an archived project stays visible)
+
+## Reviews
+
+**Review**:
+A request for a verdict on a task, answered in numbered rounds; it is either a Work review or a Decision request. The screen asks for one with a "Request approval" button.
+_Avoid_: Approval, approval subtask (for the Review itself)
+
+**Work review**:
+A Review asking whether the task's output is good to use or merge.
+
+**Decision request**:
+A Review asking which way to go, optionally with options to choose from.
+_Avoid_: Decision (for the request itself; a decision is its outcome)
+
+**Review type**:
+A team's named preset of a Work review or Decision request, with its own verdict names and defaults, such as "Fixed needs verify"; offered on tasks whose request chain puts that team just before the assignee.
+
+**Author**:
+The person who asks for a Review, usually the task's assignee.
+_Avoid_: Review requester, submitter
+
+**Review due date**:
+The date a reviewer should give a verdict by; a late review is the reviewer's lateness.
+
+## Migration
+
+**Bulk import**:
+The one-time move of an organisation's active Asana projects into a workspace that has no tasks yet, usually right after an announced Asana freeze.
+
+**Trial import**:
+A few Asana projects imported into the live workspace to check the mapping before the bulk import, then removed with everything they added.
+_Avoid_: Test import, sample import
+
+**Skipped project**:
+An Asana project left out of the bulk import, usually old and untouched, that a workspace admin may import later or leave behind.
+_Avoid_: Ignored project
+
+**Raw crawl**:
+The copy of Asana's data and files exactly as fetched, kept for workspace admins to download until one of them deletes it.
