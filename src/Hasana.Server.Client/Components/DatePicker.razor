@@ -12,7 +12,8 @@
     @if (_isOpen)
     {
         <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="Close"></button>
-        <div class="dropdown-content z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label">
+        <div class="dropdown-content z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
+             @onkeydown="HandleKeyAsync">
             <div class="flex items-center justify-between gap-2">
                 <button type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["PreviousMonth"]" @onclick="ShowPreviousMonth">
                     <svg class="size-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -49,7 +50,7 @@
                                             data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
                                             aria-current="@(day == Calendar.Today ? CURRENT_DATE : null)"
                                             title="@(isWorkingDay ? null : Localizer["NonWorkingDay"].Value)"
-                                            @ref="_days[day]" @onclick="() => PickAsync(day)" @onkeydown="HandleKeyAsync">
+                                            @ref="_days[day]" @onclick="() => PickAsync(day)">
                                         @day.Day.ToString(CultureInfo.CurrentCulture)
                                     </button>
                                 </td>

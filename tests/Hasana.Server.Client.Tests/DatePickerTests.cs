@@ -91,6 +91,17 @@ public sealed class DatePickerTests : LocalisedContextBase
         Assert.False(hasPicked);
     }
 
+    [Fact]
+    public void Escape_closes_the_picker_from_a_month_button()
+    {
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        picker.FindAll("[role=dialog] button[aria-label]")[0].KeyDown("Escape");
+
+        Assert.Empty(Days(picker));
+    }
+
     [Theory]
     [InlineData("en", "Pick a date")]
     [InlineData("ar", "اختر تاريخًا")]
