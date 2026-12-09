@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Hasana.Application.Jobs;
 using Hasana.Infrastructure.Database;
 
@@ -10,8 +9,8 @@ internal sealed class JobQueue(HasanaDbContext db, TimeProvider clock) : IJobQue
     {
         db.Jobs.Add(new Job
         {
-            Type = $"{typeof(TJob).FullName}, {typeof(TJob).Assembly.GetName().Name}",
-            Payload = JsonSerializer.Serialize(job),
+            Type = JobRunner<TJob>.Type,
+            Payload = JobRunner<TJob>.Serialize(job),
             RunAt = clock.GetUtcNow(),
         });
         await db.SaveChangesAsync(cancellationToken);

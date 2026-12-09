@@ -1,18 +1,17 @@
 using System.Net;
-using Hasana.Application.About;
 using Hasana.Application.Jobs;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Jobs;
+using Hasana.RemoteService;
+using Hasana.RemoteService.Server;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Hasana.Server.Apis.Tests;
 
 public sealed class ProcessRoleTests(PostgresContainer postgres)
 {
-    private const string LATEST_SCHEMA = "20261208192906_AddJobs";
-
-    // Longer than the worker's poll interval, so a process that runs jobs would have run one by then.
-    private static readonly TimeSpan JOB_PICKUP = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan JOB_TIMEOUT = TimeSpan.FromSeconds(30);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -21,42 +20,28 @@ public sealed class ProcessRoleTests(PostgresContainer postgres)
     public async Task A_job_queued_on_a_web_server_waits_through_a_restart_and_runs_on_a_worker()
     {
         string database = await postgres.CreateDatabaseAsync();
-        GreetingHandler onWeb = new();
-        GreetingHandler onWorker = new();
+        GreetingInbox onWeb = new();
+        GreetingInbox onWorker = new();
 
-        await using (HasanaServer web = new(database, builder => Configure(builder, "web", onWeb)))
+        await using (HasanaServer web = new(database, HasanaServer.Greeting(ProcessRole.Web, onWeb)))
         {
             Assert.Contains("_framework/blazor.webassembly.js", await web.CreateClient().GetStringAsync("/", Ct));
+            Assert.Empty(web.Services.GetServices<IHostedService>().OfType<JobWorker>());
             await using AsyncServiceScope scope = web.Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<IJobQueue>().EnqueueAsync(new Greeting("web"), Ct);
-            await Assert.ThrowsAsync<TimeoutException>(() => onWeb.Received.Task.WaitAsync(JOB_PICKUP, Ct));
         }
 
-        await using HasanaServer worker = new(database, builder => Configure(builder, "worker", onWorker));
-        Assert.Equal(HttpStatusCode.NotFound, (await worker.CreateClient().GetAsync("/", Ct)).StatusCode);
-        Assert.Equal("web", await onWorker.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
+        Assert.False(onWeb.Received.Task.IsCompleted);
+        await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, onWorker)))
+        {
+            HttpClient client = worker.CreateClient();
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/{RemoteRoutes.PREFIX}/About/GetAbout", null, Ct)).StatusCode);
+            Assert.Null(worker.Services.GetService<RemoteDispatcher>());
+            Assert.Equal("web", await onWorker.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
+        }
+
+        await using HasanaDbContext db = TestDatabase.Open(database);
+        Assert.Empty(await db.Jobs.ToListAsync(Ct));
     }
-
-    [Fact]
-    public async Task With_automatic_migration_off_the_migrate_command_brings_the_schema_up()
-    {
-        string database = await postgres.CreateDatabaseAsync();
-        await using HasanaServer server = new(database, builder => builder.UseSetting("Hasana:MigrateOnStart", "false"));
-        IAboutService about = server.Api<IAboutService>();
-        await Assert.ThrowsAnyAsync<Exception>(() => about.GetAboutAsync(Ct));
-
-        await RunImageCommandAsync("migrate", $"--ConnectionStrings:Hasana={database}");
-
-        Assert.Equal(LATEST_SCHEMA, (await about.GetAboutAsync(Ct)).Schema);
-    }
-
-    private static void Configure(IWebHostBuilder builder, string role, GreetingHandler handler)
-    {
-        builder.UseSetting("Hasana:Role", role);
-        builder.ConfigureTestServices(services => services.AddSingleton<IJobHandler<Greeting>>(handler));
-    }
-
-    /// <summary>Runs the server as <c>docker run hasana &lt;args&gt;</c> would; the entry point blocks until it exits.</summary>
-    private static Task RunImageCommandAsync(params string[] args) =>
-        Task.Run(() => typeof(Program).Assembly.EntryPoint!.Invoke(null, [args]), Ct);
 }

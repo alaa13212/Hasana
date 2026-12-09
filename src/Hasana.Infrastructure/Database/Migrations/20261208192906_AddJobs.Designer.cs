@@ -46,6 +46,10 @@ partial class AddJobs
                     .HasColumnType("text")
                     .HasColumnName("last_error");
 
+                b.Property<DateTimeOffset?>("LeasedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("leased_until");
+
                 b.Property<string>("Payload")
                     .IsRequired()
                     .HasColumnType("jsonb")

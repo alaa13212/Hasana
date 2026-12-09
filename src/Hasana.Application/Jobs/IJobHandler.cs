@@ -1,9 +1,6 @@
 namespace Hasana.Application.Jobs;
 
-/// <summary>
-///     Runs one kind of queued job. Database changes the handler saves commit together with the job leaving the queue;
-///     a handler that throws is retried later.
-/// </summary>
+/// <summary>Runs one type of queued job; the same job may run more than once.</summary>
 public interface IJobHandler<in TJob>
 {
     Task HandleAsync(TJob job, CancellationToken cancellationToken);

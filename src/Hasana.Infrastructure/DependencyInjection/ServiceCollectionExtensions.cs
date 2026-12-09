@@ -13,8 +13,11 @@ public static class ServiceCollectionExtensions
 {
     private const string CONNECTION_STRING_NAME = "Hasana";
 
-    /// <summary>Registers the database and every Application interface Infrastructure implements.</summary>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    ///     Registers the database, every Application interface Infrastructure implements and, when
+    ///     <paramref name="shouldRunJobs" /> is set, the worker that runs queued jobs.
+    /// </summary>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool shouldRunJobs)
     {
         services.AddDbContext<HasanaDbContext>(options => HasanaDatabase.Configure(options,
             configuration.GetConnectionString(CONNECTION_STRING_NAME)
@@ -22,9 +25,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
         services.AddScoped<IAboutService, AboutService>();
+        if (!shouldRunJobs)
+            return services;
+
+        services.AddScoped<JobLeases>();
+        services.AddHostedService<JobWorker>();
         return services;
     }
-
-    /// <summary>Runs queued background jobs in this process; only processes in the worker role call it.</summary>
-    public static IServiceCollection AddJobWorker(this IServiceCollection services) => services.AddHostedService<JobWorker>();
 }

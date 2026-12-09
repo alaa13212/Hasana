@@ -3,10 +3,10 @@ using Hasana.Application.Database;
 namespace Hasana.Server;
 
 /// <summary>
-///     Migrates before the server takes requests, or with automatic migration off only checks the schema; a failure,
-///     such as a newer schema, stops the start.
+///     Migrates the database before the server starts, or with automatic migration off only refuses a schema newer
+///     than this release.
 /// </summary>
-internal sealed class MigrateOnStart(IServiceScopeFactory scopes, IConfiguration configuration) : IHostedService
+internal sealed class PrepareDatabaseOnStart(IServiceScopeFactory scopes, IConfiguration configuration) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {

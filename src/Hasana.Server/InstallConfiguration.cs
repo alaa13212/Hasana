@@ -3,8 +3,8 @@ namespace Hasana.Server;
 /// <summary>The process settings whoever runs an install sets in the environment, such as <c>Hasana__Role=worker</c>.</summary>
 internal static class InstallConfiguration
 {
-    private const string ROLE_KEY = "Hasana:Role";
-    private const string MIGRATE_ON_START_KEY = "Hasana:MigrateOnStart";
+    public const string ROLE_KEY = "Hasana:Role";
+    public const string MIGRATE_ON_START_KEY = "Hasana:MigrateOnStart";
 
     public static ProcessRole ReadRole(IConfiguration configuration)
     {

@@ -23,6 +23,7 @@ internal partial class AddJobs : Migration
                 run_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 attempts = table.Column<int>(type: "integer", nullable: false),
                 last_error = table.Column<string>(type: "text", nullable: true),
+                leased_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 failed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>

@@ -4,24 +4,20 @@ using Hasana.Server.Apis.DependencyInjection;
 using Hasana.Server.Apis.RemoteServices;
 
 if (args is [MigrateCommand.NAME, ..])
-{
-    await MigrateCommand.RunAsync(args[1..]);
-    return;
-}
+    return await MigrateCommand.RunAsync(args[1..]);
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 ProcessRole role = InstallConfiguration.ReadRole(builder.Configuration);
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddServerApis();
-builder.Services.AddHostedService<MigrateOnStart>();
-if (role != ProcessRole.Web)
-    builder.Services.AddJobWorker();
+builder.Services.AddHostedService<PrepareDatabaseOnStart>();
+builder.Services.AddInfrastructure(builder.Configuration, role.ShouldRunJobs);
+if (role.ShouldServePages)
+    builder.Services.AddServerApis();
 
 WebApplication app = builder.Build();
 
-if (role != ProcessRole.Worker)
+if (role.ShouldServePages)
 {
     app.MapStaticAssets();
     app.MapRemoteServices();
@@ -29,3 +25,4 @@ if (role != ProcessRole.Worker)
 }
 
 await app.RunAsync();
+return ExitCodes.SUCCESS;
