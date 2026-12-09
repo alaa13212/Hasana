@@ -16,7 +16,6 @@ public sealed class RemoteServiceGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // ponytail: reads the whole compilation on every change; move to ForAttributeWithMetadataName if editing slows.
         IncrementalValueProvider<GeneratedSources> sources = context.CompilationProvider.Select(static (compilation, _) => Build(compilation));
         context.RegisterSourceOutput(sources, static (output, generated) =>
         {

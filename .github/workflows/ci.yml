@@ -25,6 +25,8 @@ jobs:
         run: dotnet build Hasana.slnx
       - name: Format
         run: dotnet format Hasana.slnx --verify-no-changes --no-restore
+      - name: No ponytail comments
+        run: sh scripts/no-ponytail.sh
       - name: Inspectcode
         run: sh scripts/inspect.sh
       - name: Test
