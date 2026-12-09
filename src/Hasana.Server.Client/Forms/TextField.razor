@@ -1,0 +1,70 @@
+@using System.Linq.Expressions
+
+<label class="label" for="@Id">@Label</label>
+<InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="input w-full" dir="@Direction?.ToString().ToLowerInvariant()"
+           autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy"
+           Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+@if (Suggestions is not null)
+{
+    <datalist id="@SuggestionsId">
+        @foreach (string suggestion in Suggestions)
+        {
+            <option value="@suggestion"></option>
+        }
+    </datalist>
+}
+@if (Hint is not null)
+{
+    <p id="@HintId" class="label">@Hint</p>
+}
+<FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
+
+@code {
+    /// <summary>The input's element id, which its hint and refusal ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The form property the answer goes to.</summary>
+    [Parameter]
+    public Expression<Func<string?>> ValueExpression { get; set; } = null!;
+
+    [Parameter]
+    public TextInputKind Kind { get; set; } = TextInputKind.Text;
+
+    /// <summary>The direction the answer is typed in; null to follow the text.</summary>
+    [Parameter]
+    public TextDirection? Direction { get; set; }
+
+    /// <summary>The HTML <c>autocomplete</c> token, such as <c>name</c>.</summary>
+    [Parameter]
+    public string? AutoComplete { get; set; }
+
+    [Parameter]
+    public int? MaxLength { get; set; }
+
+    /// <summary>The words shown under the input before anything is refused.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>Answers the browser offers as the person types.</summary>
+    [Parameter]
+    public IReadOnlyCollection<string>? Suggestions { get; set; }
+
+    private string HintId => $"{Id}-hint";
+
+    private string MessageId => $"{Id}-refusal";
+
+    private string? SuggestionsId => Suggestions is null ? null : $"{Id}-suggestions";
+
+    private string DescribedBy => Hint is null ? MessageId : $"{HintId} {MessageId}";
+}

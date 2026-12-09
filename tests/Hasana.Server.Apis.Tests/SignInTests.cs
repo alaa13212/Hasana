@@ -16,7 +16,7 @@ public sealed class SignInTests(PostgresContainer postgres)
         CookieContainer browser = new();
         ISignInService signIn = server.Api<ISignInService>(browser);
 
-        await signIn.SignInAsync(new PasswordSignIn("  huda@alnoor.EXAMPLE ", SetupTests.PASSWORD), Ct);
+        await signIn.SignInAsync(new PasswordSignIn { Email = "  huda@alnoor.EXAMPLE ", Password = SetupTests.PASSWORD }, Ct);
         Assert.Equal("Huda Al-Harbi", (await signIn.GetStateAsync(Ct)).Person?.Name);
 
         await signIn.SignOutAsync(Ct);
@@ -33,7 +33,7 @@ public sealed class SignInTests(PostgresContainer postgres)
         await using HasanaServer server = await SetUpAsync();
         ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
 
-        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => signIn.SignInAsync(new PasswordSignIn(email, password), Ct));
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => signIn.SignInAsync(new PasswordSignIn { Email = email, Password = password }, Ct));
 
         Assert.Equal(Refusal.WrongEmailOrPassword, refusal.Reason);
         Assert.Null((await signIn.GetStateAsync(Ct)).Person);
@@ -101,7 +101,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     private static async Task<ISignInService> SignedInAsync(HasanaServer server, CookieContainer cookies)
     {
         ISignInService signIn = server.Api<ISignInService>(cookies);
-        await signIn.SignInAsync(new PasswordSignIn(SetupTests.ADMIN_EMAIL, SetupTests.PASSWORD), Ct);
+        await signIn.SignInAsync(new PasswordSignIn { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD }, Ct);
         return signIn;
     }
 }

@@ -1,109 +1,42 @@
 @attribute [Route(SetupPage.ROUTE)]
 @layout EntryLayout
-@using System.Globalization
 @using Hasana.Application.Refusals
 @using Hasana.Application.Setup
-@using Hasana.Application.SignIn
 @using Hasana.Domain.Names
-@using Hasana.Domain.People
 @inject ISetupService SetupService
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<PageTitle>@Localizer["SetupTitle"]</PageTitle>
-
 <SignInGate Route="@ROUTE">
-    <h1 class="text-xl font-bold">@Localizer["SetupTitle"]</h1>
+    <PageHeading Text="@Localizer["SetupTitle"]"/>
     <p>@Localizer["SetupIntro"]</p>
 
-    <form class="flex flex-col gap-2" novalidate @onsubmit="SetUpAsync">
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend">@Localizer["SetupOrganisation"]</legend>
+    <RefusalForm Model="_form" Send="SetUpAsync" SubmitText="@Localizer["SetupTitle"]" OnAccepted="GoHome" OnRefused="LeaveIfSetUp">
+        <FormSection Legend="@Localizer["SetupOrganisation"]">
+            <TextField Id="organisation-name" Label="@Localizer["OrganisationName"]" AutoComplete="organization"
+                       MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.OrganisationName"/>
+            <TimeZoneField Id="time-zone" @bind-Value="_form.TimeZone"/>
+        </FormSection>
 
-            <label class="label" for="organisation-name">@Localizer["OrganisationName"]</label>
-            <input id="organisation-name" class="input w-full" autocomplete="organization" maxlength="@DisplayName.MAX_LENGTH"
-                   aria-invalid="@AriaInvalid(Refusal.MissingOrganisationName)" aria-describedby="organisation-name-refusal"
-                   @bind="_form.OrganisationName"/>
-            <RefusalMessage Id="organisation-name-refusal" Refusal="Refusal.MissingOrganisationName" Refusals="_submission.Refusals"/>
+        <DaysOfWeekField Id="work-week" Legend="@Localizer["WorkWeek"]" @bind-Value="_form.WorkWeek"/>
 
-            <label class="label" for="time-zone">@Localizer["TimeZone"]</label>
-            <input id="time-zone" class="input w-full" list="time-zones" autocomplete="off" dir="ltr"
-                   aria-invalid="@AriaInvalid(Refusal.UnknownTimeZone)" aria-describedby="time-zone-refusal"
-                   @bind="_form.TimeZone"/>
-            <datalist id="time-zones">
-                @foreach (string zone in TIME_ZONES)
-                {
-                    <option value="@zone"></option>
-                }
-            </datalist>
-            <RefusalMessage Id="time-zone-refusal" Refusal="Refusal.UnknownTimeZone" Refusals="_submission.Refusals"/>
-        </fieldset>
+        <LanguageField Id="default-language" Legend="@Localizer["DefaultLanguage"]" @bind-Value="_form.DefaultLanguage"/>
 
-        <fieldset class="fieldset" aria-describedby="work-week-refusal">
-            <legend class="fieldset-legend">@Localizer["WorkWeek"]</legend>
-            <div class="flex flex-wrap gap-x-4 gap-y-2">
-                @foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>())
-                {
-                    <label class="label">
-                        <input id="work-day-@day" type="checkbox" class="checkbox" checked="@_form.WorkWeek.Contains(day)"
-                               @onchange="change => SetWorkDay(day, change)"/>
-                        @CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)
-                    </label>
-                }
-            </div>
-            <RefusalMessage Id="work-week-refusal" Refusal="Refusal.InvalidWorkWeek" Refusals="_submission.Refusals"/>
-        </fieldset>
-
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend">@Localizer["DefaultLanguage"]</legend>
-            <div id="default-language">
-                <OptionPicker TValue="Language" Items="Language.LISTED" Value="_form.DefaultLanguage"
-                              ValueChanged="language => _form.DefaultLanguage = language"
-                              Label="@Localizer["Language"]" ItemText="language => language.NativeName"/>
-            </div>
-            <RefusalMessage Id="default-language-refusal" Refusal="Refusal.UnlistedLanguage" Refusals="_submission.Refusals"/>
-        </fieldset>
-
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend">@Localizer["SetupAdmin"]</legend>
-
-            <label class="label" for="admin-name">@Localizer["YourName"]</label>
-            <input id="admin-name" class="input w-full" autocomplete="name" maxlength="@DisplayName.MAX_LENGTH"
-                   aria-invalid="@AriaInvalid(Refusal.MissingName)" aria-describedby="admin-name-refusal"
-                   @bind="_form.AdminName"/>
-            <RefusalMessage Id="admin-name-refusal" Refusal="Refusal.MissingName" Refusals="_submission.Refusals"/>
-
-            <label class="label" for="admin-email">@Localizer["Email"]</label>
-            <input id="admin-email" type="email" class="input w-full" autocomplete="username" dir="ltr"
-                   maxlength="@EmailAddress.MAX_LENGTH" aria-invalid="@AriaInvalid(Refusal.InvalidEmail)"
-                   aria-describedby="admin-email-refusal" @bind="_form.AdminEmail"/>
-            <RefusalMessage Id="admin-email-refusal" Refusal="Refusal.InvalidEmail" Refusals="_submission.Refusals"/>
-
-            <label class="label" for="password">@Localizer["Password"]</label>
-            <input id="password" type="password" class="input w-full" autocomplete="new-password"
-                   aria-invalid="@AriaInvalid(Refusal.ShortPassword)" aria-describedby="password-hint password-refusal"
-                   @bind="_form.Password"/>
-            <p id="password-hint" class="label">@Localizer["PasswordHint", PasswordRule.MIN_LENGTH]</p>
-            <RefusalMessage Id="password-refusal" Refusal="Refusal.ShortPassword" Refusals="_submission.Refusals"/>
-        </fieldset>
-
-        <button type="submit" class="btn btn-primary" disabled="@_submission.IsSending">@Localizer["SetupTitle"]</button>
-    </form>
+        <FormSection Legend="@Localizer["SetupAdmin"]">
+            <TextField Id="admin-name" Label="@Localizer["YourName"]" AutoComplete="name" MaxLength="DisplayName.MAX_LENGTH"
+                       @bind-Value="_form.AdminName"/>
+            <EmailField Id="admin-email" @bind-Value="_form.AdminEmail"/>
+            <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
+        </FormSection>
+    </RefusalForm>
 </SignInGate>
 
 @code {
     /// <summary>Where the Setup page lives.</summary>
     public const string ROUTE = "/setup";
 
-    private static readonly string[] TIME_ZONES = TimeZoneInfo.GetSystemTimeZones()
-        .Where(zone => zone.HasIanaId)
-        .Select(zone => zone.Id)
-        .Order(StringComparer.Ordinal)
-        .ToArray();
-
     private readonly SetupForm _form = new();
-    private readonly FormSubmission _submission = new();
 
     protected override void OnInitialized()
     {
@@ -111,19 +44,14 @@
         _form.DefaultLanguage = Language.Current;
     }
 
-    /// <summary>The <c>aria-invalid</c> value of an answer that <paramref name="refusal" /> is about.</summary>
-    private string? AriaInvalid(Refusal refusal) => _submission.Refusals.Contains(refusal) ? "true" : null;
+    private Task SetUpAsync(SetupForm form) => SetupService.SetUpAsync(form, CancellationToken.None);
 
-    private void SetWorkDay(DayOfWeek day, ChangeEventArgs change) =>
-        _form.WorkWeek = change.Value is true
-            ? _form.WorkWeek.Append(day).Distinct().ToArray()
-            : _form.WorkWeek.Where(workDay => workDay != day).ToArray();
+    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
 
-    private async Task SetUpAsync()
+    /// <summary>Goes to sign-in when someone else finished setup first.</summary>
+    private void LeaveIfSetUp(Refusal refusal)
     {
-        if (await _submission.SendAsync(() => SetupService.SetUpAsync(_form, CancellationToken.None), _form.FindRefusals()))
-            Navigation.NavigateTo(Home.ROUTE);
-        else if (_submission.Refusals.Contains(Refusal.AlreadySetUp))
+        if (refusal == Refusal.AlreadySetUp)
             Navigation.NavigateTo(SignInPage.ROUTE);
     }
 }

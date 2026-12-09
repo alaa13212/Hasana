@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Refusals;
@@ -38,7 +39,7 @@ public sealed class SetupPageTests : LocalisedContextBase
 
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Equal(organisationName, page.Find("label[for=organisation-name]").TextContent);
-        Assert.Equal(sunday, page.Find("#work-day-Sunday").ParentElement!.TextContent.Trim());
+        Assert.Equal(sunday, page.Find("#work-week-Sunday").ParentElement!.TextContent.Trim());
         Assert.Equal(passwordHint, page.Find("#password-hint").TextContent);
     }
 
@@ -53,8 +54,9 @@ public sealed class SetupPageTests : LocalisedContextBase
         Assert.Equal(BROWSER_TIME_ZONE, page.Find("#time-zone").GetAttribute("value"));
         Assert.Equal(
             ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"],
-            page.FindAll("input[type=checkbox][checked]").Select(day => day.Id!["work-day-".Length..]));
-        Assert.Equal(language.NativeName, page.Find("#default-language option[value='" + page.Find("#default-language select").GetAttribute("value") + "']").TextContent);
+            page.FindAll("input[type=checkbox][checked]").Select(day => day.Id!["work-week-".Length..]));
+        IElement languages = page.Find("select#default-language");
+        Assert.Equal(language.NativeName, languages.QuerySelector($"option[value='{languages.GetAttribute("value")}']")!.TextContent);
     }
 
     [Fact]
@@ -64,8 +66,8 @@ public sealed class SetupPageTests : LocalisedContextBase
         IRenderedComponent<SetupPage> page = Render<SetupPage>();
 
         page.Find("#organisation-name").Change("استوديو النور");
-        page.Find("#work-day-Thursday").Change(false);
-        page.Find("#work-day-Saturday").Change(true);
+        page.Find("#work-week-Thursday").Change(false);
+        page.Find("#work-week-Saturday").Change(true);
         page.Find("#admin-name").Change("هدى الحربي");
         page.Find("#admin-email").Change("huda@alnoor.example");
         page.Find("#password").Change("correct horse battery staple");

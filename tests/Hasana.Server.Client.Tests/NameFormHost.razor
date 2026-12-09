@@ -1,0 +1,15 @@
+@using Hasana.Server.Client.Forms
+
+<RefusalForm Model="Form" Send="Send" SubmitText="Send">
+    <TextField Id="name" Label="Name" @bind-Value="Form.Name"/>
+</RefusalForm>
+
+@code {
+    /// <summary>The form the page fills in.</summary>
+    [Parameter, EditorRequired]
+    public NameForm Form { get; set; } = null!;
+
+    /// <summary>What sending the form does.</summary>
+    [Parameter, EditorRequired]
+    public Func<NameForm, Task> Send { get; set; } = null!;
+}

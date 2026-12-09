@@ -1,0 +1,17 @@
+<fieldset class="fieldset">
+    @if (Legend is not null)
+    {
+        <legend class="fieldset-legend">@Legend</legend>
+    }
+    @ChildContent
+</fieldset>
+
+@code {
+    /// <summary>The words that name the group of answers; null for none.</summary>
+    [Parameter]
+    public string? Legend { get; set; }
+
+    /// <summary>The fields in the group.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

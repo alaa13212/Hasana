@@ -1,6 +1,7 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Application.Validation;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Organisations;
@@ -19,9 +20,9 @@ internal sealed class SetupService(
 {
     public async Task SetUpAsync(SetupForm form, CancellationToken cancellationToken)
     {
-        IReadOnlyList<Refusal> refusals = form.FindRefusals();
+        IReadOnlyList<FieldRefusal> refusals = RefusalRules.Check(form);
         if (refusals.Count > 0)
-            throw new RefusedException(refusals[0]);
+            throw new RefusedException(refusals[0].Refusal);
         if (await db.IsSetUpAsync(cancellationToken))
             throw new RefusedException(Refusal.AlreadySetUp);
 

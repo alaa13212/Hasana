@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
+using Hasana.Application.Validation;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.RemoteService;
@@ -11,7 +12,7 @@ public sealed class SetupFormTests
 {
     [Fact]
     public void A_complete_form_has_no_refusals() =>
-        Assert.Empty(Complete().FindRefusals());
+        Assert.Empty(RefusalsOf(Complete()));
 
     [Fact]
     public void A_new_form_starts_with_a_Sunday_to_Thursday_work_week_in_English() =>
@@ -34,7 +35,7 @@ public sealed class SetupFormTests
         SetupForm form = Complete();
         form.Password = password;
 
-        Assert.Equal(isAccepted, !form.FindRefusals().Contains(Refusal.ShortPassword));
+        Assert.Equal(isAccepted, !RefusalsOf(form).Contains(Refusal.ShortPassword));
     }
 
     [Fact]
@@ -47,7 +48,7 @@ public sealed class SetupFormTests
                 Refusal.MissingOrganisationName, Refusal.UnknownTimeZone, Refusal.InvalidWorkWeek, Refusal.UnlistedLanguage,
                 Refusal.MissingName, Refusal.InvalidEmail, Refusal.ShortPassword,
             ],
-            form.FindRefusals());
+            RefusalsOf(form));
     }
 
     [Theory]
@@ -59,7 +60,7 @@ public sealed class SetupFormTests
 
         SetupForm received = JsonSerializer.Deserialize<SetupForm>(json, RemoteJson.OPTIONS)!;
 
-        Assert.Equal(isRefused, received.FindRefusals().Contains(Refusal.UnlistedLanguage));
+        Assert.Equal(isRefused, RefusalsOf(received).Contains(Refusal.UnlistedLanguage));
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public sealed class SetupFormTests
         SetupForm form = Complete();
         form.WorkWeek = [DayOfWeek.Monday, (DayOfWeek)9];
 
-        Assert.Equal([Refusal.InvalidWorkWeek], form.FindRefusals());
+        Assert.Equal([Refusal.InvalidWorkWeek], RefusalsOf(form));
     }
 
     [Theory]
@@ -80,7 +81,7 @@ public sealed class SetupFormTests
         SetupForm form = Complete();
         form.TimeZone = timeZone;
 
-        Assert.Equal([Refusal.UnknownTimeZone], form.FindRefusals());
+        Assert.Equal([Refusal.UnknownTimeZone], RefusalsOf(form));
     }
 
     [Theory]
@@ -92,7 +93,7 @@ public sealed class SetupFormTests
         SetupForm form = Complete();
         form.AdminEmail = email;
 
-        Assert.Equal([Refusal.InvalidEmail], form.FindRefusals());
+        Assert.Equal([Refusal.InvalidEmail], RefusalsOf(form));
     }
 
     [Fact]
@@ -101,8 +102,11 @@ public sealed class SetupFormTests
         SetupForm form = Complete();
         form.OrganisationName = new string('x', DisplayName.MAX_LENGTH + 1);
 
-        Assert.Equal([Refusal.MissingOrganisationName], form.FindRefusals());
+        Assert.Equal([Refusal.MissingOrganisationName], RefusalsOf(form));
     }
+
+    private static IReadOnlyList<Refusal> RefusalsOf(SetupForm form) =>
+        RefusalRules.Check(form).Select(found => found.Refusal).ToList();
 
     private static SetupForm Complete() => new()
     {

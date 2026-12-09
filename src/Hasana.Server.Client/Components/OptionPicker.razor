@@ -2,7 +2,7 @@
 
 <label class="select">
     <span class="label">@Label</span>
-    <select value="@SelectedIndex" @onchange="ChangeAsync">
+    <select id="@Id" value="@SelectedIndex" @onchange="ChangeAsync">
         @for (int index = 0; index < Items.Count; index++)
         {
             <option value="@index">@ItemText(Items[index])</option>
@@ -11,6 +11,10 @@
 </label>
 
 @code {
+    /// <summary>The select's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
     /// <summary>The options, in the order they are listed.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<TValue> Items { get; set; } = [];

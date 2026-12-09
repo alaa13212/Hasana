@@ -1,0 +1,29 @@
+@using System.Linq.Expressions
+@inject IStringLocalizer<Strings> Localizer
+
+<TextField Id="@Id" Label="@Localizer["TimeZone"]" Direction="TextDirection.Ltr" AutoComplete="@AUTO_COMPLETE" Suggestions="TIME_ZONES"
+           Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+
+@code {
+    private const string AUTO_COMPLETE = "off";
+
+    private static readonly string[] TIME_ZONES = TimeZoneInfo.GetSystemTimeZones()
+        .Where(zone => zone.HasIanaId)
+        .Select(zone => zone.Id)
+        .Order(StringComparer.Ordinal)
+        .ToArray();
+
+    /// <summary>The input's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The form property the IANA time zone goes to.</summary>
+    [Parameter]
+    public Expression<Func<string?>> ValueExpression { get; set; } = null!;
+}

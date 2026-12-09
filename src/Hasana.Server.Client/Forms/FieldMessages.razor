@@ -1,0 +1,48 @@
+@implements IDisposable
+
+@if (_message is not null)
+{
+    <p id="@Id" class="text-sm text-error" role="alert">@_message</p>
+}
+
+@code {
+    private EditContext? _subscribed;
+    private string? _message;
+
+    /// <summary>The element id an input names in <c>aria-describedby</c>.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The answer whose refusal this shows.</summary>
+    [Parameter, EditorRequired]
+    public FieldIdentifier Field { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    public void Dispose() => Unsubscribe();
+
+    protected override void OnParametersSet()
+    {
+        if (_subscribed != EditContext)
+        {
+            Unsubscribe();
+            _subscribed = EditContext;
+            _subscribed.OnValidationStateChanged += ShowMessage;
+        }
+
+        _message = EditContext.GetValidationMessages(Field).FirstOrDefault();
+    }
+
+    private void ShowMessage(object? sender, ValidationStateChangedEventArgs args)
+    {
+        _message = EditContext.GetValidationMessages(Field).FirstOrDefault();
+        StateHasChanged();
+    }
+
+    private void Unsubscribe()
+    {
+        if (_subscribed is not null)
+            _subscribed.OnValidationStateChanged -= ShowMessage;
+    }
+}

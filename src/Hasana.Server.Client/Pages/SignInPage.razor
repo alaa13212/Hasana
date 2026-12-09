@@ -1,42 +1,28 @@
 @attribute [Route(SignInPage.ROUTE)]
 @layout EntryLayout
-@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<PageTitle>@Localizer["SignIn"]</PageTitle>
-
 <SignInGate Route="@ROUTE">
-    <h1 class="text-xl font-bold">@Localizer["SignIn"]</h1>
+    <PageHeading Text="@Localizer["SignIn"]"/>
 
-    <form class="flex flex-col gap-2" novalidate @onsubmit="SignInAsync">
-        <fieldset class="fieldset">
-            <label class="label" for="email">@Localizer["Email"]</label>
-            <input id="email" type="email" class="input w-full" autocomplete="username" dir="ltr" @bind="_email"/>
-
-            <label class="label" for="password">@Localizer["Password"]</label>
-            <input id="password" type="password" class="input w-full" autocomplete="current-password" @bind="_password"/>
-        </fieldset>
-
-        <RefusalMessage Id="sign-in-refusal" Refusal="Refusal.WrongEmailOrPassword" Refusals="_submission.Refusals"/>
-
-        <button type="submit" class="btn btn-primary" disabled="@_submission.IsSending">@Localizer["SignIn"]</button>
-    </form>
+    <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome">
+        <FormSection>
+            <EmailField Id="email" @bind-Value="_signIn.Email"/>
+            <PasswordField Id="password" @bind-Value="_signIn.Password"/>
+        </FormSection>
+    </RefusalForm>
 </SignInGate>
 
 @code {
     /// <summary>Where the sign-in page lives.</summary>
     public const string ROUTE = "/sign-in";
 
-    private readonly FormSubmission _submission = new();
-    private string _email = string.Empty;
-    private string _password = string.Empty;
+    private readonly PasswordSignIn _signIn = new();
 
-    private async Task SignInAsync()
-    {
-        if (await _submission.SendAsync(() => SignInService.SignInAsync(new PasswordSignIn(_email, _password), CancellationToken.None)))
-            Navigation.NavigateTo(Home.ROUTE);
-    }
+    private Task SignInAsync(PasswordSignIn signIn) => SignInService.SignInAsync(signIn, CancellationToken.None);
+
+    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
 }

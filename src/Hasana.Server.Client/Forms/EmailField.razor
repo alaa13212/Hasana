@@ -1,0 +1,24 @@
+@using System.Linq.Expressions
+@using Hasana.Domain.People
+@inject IStringLocalizer<Strings> Localizer
+
+<TextField Id="@Id" Label="@Localizer["Email"]" Kind="TextInputKind.Email" Direction="TextDirection.Ltr" AutoComplete="@AUTO_COMPLETE"
+           MaxLength="EmailAddress.MAX_LENGTH" Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+
+@code {
+    private const string AUTO_COMPLETE = "username";
+
+    /// <summary>The input's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The form property the email goes to.</summary>
+    [Parameter]
+    public Expression<Func<string?>> ValueExpression { get; set; } = null!;
+}

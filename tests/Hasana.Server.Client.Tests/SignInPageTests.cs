@@ -40,7 +40,7 @@ public sealed class SignInPageTests : LocalisedContextBase
         page.Find("#password").Change("correct horse battery staple");
         page.Find("form").Submit();
 
-        Assert.Equal(new PasswordSignIn("huda@alnoor.example", "correct horse battery staple"), Assert.Single(_signIn.SignIns));
+        Assert.Equal(new PasswordSignIn { Email = "huda@alnoor.example", Password = "correct horse battery staple" }, Assert.Single(_signIn.SignIns));
         Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
     }
 

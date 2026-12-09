@@ -1,0 +1,8 @@
+<PageTitle>@Text</PageTitle>
+<h1 class="text-xl font-bold">@Text</h1>
+
+@code {
+    /// <summary>The page's name, shown as its heading and its browser tab title.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+}
