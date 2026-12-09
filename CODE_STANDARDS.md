@@ -123,6 +123,38 @@ Generated migrations are `internal`; change the `public` that `dotnet ef migrati
 - Subscribe with named methods instead of anonymous delegates, so that the handler can be removed.
 - Avoid static events, because they keep every subscriber alive.
 
+## Comments
+
+- A comment says **what** a symbol is or does, and nothing else. It never says:
+  - why it exists or was chosen;
+  - how it works;
+  - plans or plan phases;
+  - requirement documents, issues or tickets;
+  - the history of a decision;
+  - what the name already says (no comment explaining `AddStorageService()`).
+- Comment symbols (types and members), never statements.
+- Keep a comment short. A single line of code never carries paragraphs of comment.
+- No `ponytail:` comments.
+
+## Code Smells
+
+Review treats these smells (Fowler, _Refactoring_, ch. 3) as judgement calls. A rule above overrides any of them.
+
+| Smell | What it is | Fix |
+|---|---|---|
+| Mysterious Name | A name that does not reveal what the symbol does or holds | Rename it; if no honest name comes, rethink the design |
+| Duplicated Code | The same logic shape in more than one place | Extract the shared shape and call it from both |
+| Feature Envy | A method that uses another object's data more than its own | Move the method onto that data |
+| Data Clumps | The same few fields or parameters that always travel together | Bundle them into one type |
+| Primitive Obsession | A primitive or string standing in for a domain concept | Give the concept its own small type |
+| Repeated Switches | The same `switch` or `if` cascade on the same value in several places | Use polymorphism, or one map every site shares |
+| Shotgun Surgery | One logical change that needs edits scattered across many files | Gather what changes together into one module |
+| Divergent Change | One module edited for several unrelated reasons | Split it so each module changes for one reason |
+| Speculative Generality | Abstractions, parameters or hooks for needs nobody has yet | Delete them until a real need shows |
+| Message Chains | Long `a.B().C().D()` navigation | Hide the walk behind one method on the first object |
+| Middle Man | A type or method that mostly delegates onward | Remove it and call the real target |
+| Refused Bequest | A subclass or implementation that ignores most of what it inherits | Replace inheritance with composition |
+
 ## Logging
 
 Write actionable log messages. Include the subsystem, the identifying context and what went wrong.
