@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Hasana.Server.Client.Localisation;
+namespace Hasana.Domain.Localisation;
 
 /// <summary>An interface language Hasana offers its members.</summary>
 public sealed class Language

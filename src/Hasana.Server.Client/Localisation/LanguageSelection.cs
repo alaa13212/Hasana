@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Browser;
 using Microsoft.AspNetCore.Components;
 

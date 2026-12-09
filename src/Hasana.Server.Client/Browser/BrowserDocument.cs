@@ -1,4 +1,4 @@
-using Hasana.Server.Client.Localisation;
+using Hasana.Domain.Localisation;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;

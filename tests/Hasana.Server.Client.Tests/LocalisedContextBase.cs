@@ -1,6 +1,6 @@
 using Bunit;
 using Hasana.Server.Client.DependencyInjection;
-using Hasana.Server.Client.Localisation;
+using Hasana.Domain.Localisation;
 
 namespace Hasana.Server.Client.Tests;
 
