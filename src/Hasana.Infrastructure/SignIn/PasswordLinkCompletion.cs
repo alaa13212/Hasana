@@ -1,0 +1,33 @@
+using Hasana.Application.SignIn;
+using Hasana.Domain.People;
+using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.SignIn;
+
+/// <summary>The last step of an <see cref="IPasswordLink" />: sets the password, uses the link up and starts a session.</summary>
+internal sealed class PasswordLinkCompletion(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session)
+{
+    /// <summary>
+    ///     Saves <paramref name="password" /> as the link's person's password with the link removed, then starts their session;
+    ///     false, with nothing saved, when another request used the link first.
+    /// </summary>
+    public async Task<bool> TryCompleteAsync(IPasswordLink link, string password, CancellationToken cancellationToken)
+    {
+        Person person = link.Person;
+        person.PasswordHash = hasher.HashPassword(person, password);
+        db.Remove(link);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+
+        await session.StartAsync(SignedInPerson.From(person));
+        return true;
+    }
+}

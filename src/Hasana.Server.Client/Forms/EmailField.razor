@@ -2,15 +2,20 @@
 @using Hasana.Domain.People
 @inject IStringLocalizer<Strings> Localizer
 
-<TextField Id="@Id" Label="@Localizer["Email"]" Kind="TextInputKind.Email" Direction="TextDirection.Ltr" AutoComplete="@AUTO_COMPLETE"
+<TextField Id="@Id" Label="@Localizer["Email"]" Kind="TextInputKind.Email" Direction="TextDirection.Ltr" AutoComplete="@AutoComplete"
            MaxLength="EmailAddress.MAX_LENGTH" Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 
 @code {
-    private const string AUTO_COMPLETE = "username";
+    private const string USERNAME = "username";
+    private const string OFF = "off";
 
     /// <summary>The input's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>Whether the email is the person's own, which the browser may fill in, rather than someone else's.</summary>
+    [Parameter]
+    public bool IsOwnEmail { get; set; } = true;
 
     [Parameter]
     public string? Value { get; set; }
@@ -21,4 +26,6 @@
     /// <summary>The form property the email goes to.</summary>
     [Parameter]
     public Expression<Func<string?>> ValueExpression { get; set; } = null!;
+
+    private string AutoComplete => IsOwnEmail ? USERNAME : OFF;
 }

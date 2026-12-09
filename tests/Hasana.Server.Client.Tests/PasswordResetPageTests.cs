@@ -1,0 +1,107 @@
+using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.PasswordResets;
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class PasswordResetPageTests : LocalisedContextBase
+{
+    private const string TOKEN = "reset-token";
+
+    private readonly StubPasswordResetService _resets = new();
+    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null, CanResetPassword: true) };
+
+    public PasswordResetPageTests()
+    {
+        Services.AddSingleton<IPasswordResetService>(_resets);
+        Services.AddSingleton<ISignInService>(_signIn);
+    }
+
+    [Theory]
+    [InlineData("en", "Forgot your password?")]
+    [InlineData("ar", "هل نسيت كلمة المرور؟")]
+    public void When_the_install_sends_email_sign_in_offers_a_password_reset(string code, string link)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        Assert.Equal(link, page.Find($"a[href='{ForgotPasswordPage.ROUTE}']").TextContent);
+    }
+
+    [Fact]
+    public void Without_email_sign_in_offers_no_password_reset()
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(true, null, false);
+
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        Assert.Empty(page.FindAll($"a[href='{ForgotPasswordPage.ROUTE}']"));
+    }
+
+    [Theory]
+    [InlineData("en", "Reset your password", "Email me a link", "The link works for 60 minutes.")]
+    [InlineData("ar", "إعادة تعيين كلمة المرور", "أرسل لي رابطًا", "يعمل الرابط لمدة 60 دقيقة.")]
+    public void Asking_for_a_reset_link_sends_the_email_and_says_a_link_is_on_its_way(string code, string title, string submit, string sent)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ForgotPasswordPage> page = Render<ForgotPasswordPage>();
+        Assert.Equal(title, page.Find("h1").TextContent);
+        Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
+
+        page.Find("#email").Change("huda@alnoor.example");
+        page.Find("form").Submit();
+
+        Assert.Equal(["huda@alnoor.example"], _resets.Requests);
+        Assert.Contains(sent, page.Find("#reset-link-sent").TextContent);
+        Assert.Empty(page.FindAll("form"));
+    }
+
+    [Fact]
+    public void A_new_password_from_the_link_is_sent_and_goes_home()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ResetPasswordPage> page = OpenLink();
+
+        page.Find("#password").Change("a brand new passphrase");
+        page.Find("form").Submit();
+
+        PasswordResetForm sent = Assert.Single(_resets.Resets);
+        Assert.Equal((TOKEN, "a brand new passphrase"), (sent.Token, sent.Password));
+        Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "This reset link does not work. It was used or expired, so ask for a new one.")]
+    [InlineData("ar", "رابط إعادة التعيين هذا لا يعمل، فقد استُخدم أو انتهت صلاحيته. اطلب رابطًا جديدًا.")]
+    public void A_used_or_expired_link_is_said_in_its_language(string code, string refusal)
+    {
+        UseLanguage(code);
+        _resets.ResetRefusal = Refusal.InvalidPasswordResetLink;
+        IRenderedComponent<ResetPasswordPage> page = OpenLink();
+
+        page.Find("#password").Change("a brand new passphrase");
+        page.Find("form").Submit();
+
+        Assert.Equal(refusal, page.Find("[role=alert]").TextContent);
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_password_reset_pages_fit_a_phone(string code)
+    {
+        UseLanguage(code);
+
+        AssertFitsAPhone(Render<ForgotPasswordPage>());
+        AssertFitsAPhone(OpenLink());
+    }
+
+    private IRenderedComponent<ResetPasswordPage> OpenLink() =>
+        Render<ResetPasswordPage>(parameters => parameters.Add(page => page.Token, TOKEN));
+}

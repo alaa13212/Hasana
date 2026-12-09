@@ -103,7 +103,7 @@
     <value>اختر إحدى اللغات المدرجة.</value>
   </data>
   <data name="RefusalMissingName" xml:space="preserve">
-    <value>أدخل اسمك.</value>
+    <value>أدخل الاسم.</value>
   </data>
   <data name="RefusalInvalidEmail" xml:space="preserve">
     <value>أدخل عنوان بريد إلكتروني واحدًا، مثل name@example.com.</value>
@@ -198,6 +198,84 @@
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>استخدم عددًا صحيحًا.</value>
   </data>
+  <data name="InvitePeople" xml:space="preserve">
+    <value>دعوة الأشخاص</value>
+  </data>
+  <data name="InviteIntro" xml:space="preserve">
+    <value>ادعُ شخصًا باسمه وبريده الإلكتروني. يختار كلمة مروره بنفسه من رابط الدعوة، الذي يعمل لمدة {0} أيام.</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="SendInvite" xml:space="preserve">
+    <value>إرسال الدعوة</value>
+  </data>
+  <data name="InviteEmailed" xml:space="preserve">
+    <value>أُرسلت الدعوة بالبريد الإلكتروني. يمكنك أيضًا نسخ الرابط وإرساله بنفسك.</value>
+  </data>
+  <data name="InviteNotEmailed" xml:space="preserve">
+    <value>لم تُرسل الدعوة بالبريد الإلكتروني. انسخ الرابط وأرسله بنفسك.</value>
+  </data>
+  <data name="InviteLink" xml:space="preserve">
+    <value>رابط الدعوة</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>نسخ</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>نُسخ</value>
+  </data>
+  <data name="WaitingInvites" xml:space="preserve">
+    <value>الدعوات المنتظرة</value>
+  </data>
+  <data name="NoWaitingInvites" xml:space="preserve">
+    <value>لا توجد دعوات منتظرة.</value>
+  </data>
+  <data name="InviteExpiresOn" xml:space="preserve">
+    <value>تنتهي في {0:d}</value>
+  </data>
+  <data name="InviteExpiredOn" xml:space="preserve">
+    <value>انتهت في {0:d}</value>
+  </data>
+  <data name="Resend" xml:space="preserve">
+    <value>إعادة الإرسال</value>
+  </data>
+  <data name="AcceptInviteTitle" xml:space="preserve">
+    <value>انضم إلى مساحة عملك</value>
+  </data>
+  <data name="InviteOrganisation" xml:space="preserve">
+    <value>المنظمة</value>
+  </data>
+  <data name="AcceptInviteIntro" xml:space="preserve">
+    <value>اختر كلمة المرور التي ستسجّل بها الدخول.</value>
+  </data>
+  <data name="AcceptInvite" xml:space="preserve">
+    <value>تعيين كلمة المرور وتسجيل الدخول</value>
+  </data>
+  <data name="ForgotPassword" xml:space="preserve">
+    <value>هل نسيت كلمة المرور؟</value>
+  </data>
+  <data name="ForgotPasswordTitle" xml:space="preserve">
+    <value>إعادة تعيين كلمة المرور</value>
+  </data>
+  <data name="ForgotPasswordIntro" xml:space="preserve">
+    <value>أدخل البريد الإلكتروني الذي تسجّل به الدخول وسنرسل إليك رابطًا لاختيار كلمة مرور جديدة.</value>
+  </data>
+  <data name="SendResetLink" xml:space="preserve">
+    <value>أرسل لي رابطًا</value>
+  </data>
+  <data name="ResetLinkSent" xml:space="preserve">
+    <value>إن كان لهذا البريد الإلكتروني حساب بكلمة مرور، فرابط إعادة تعيينها في طريقه إليك. يعمل الرابط لمدة {0} دقيقة.</value>
+  </data>
+  <data name="BackToSignIn" xml:space="preserve">
+    <value>العودة إلى تسجيل الدخول</value>
+  </data>
+  <data name="ResetPasswordTitle" xml:space="preserve">
+    <value>اختر كلمة مرور جديدة</value>
+  </data>
+  <data name="SaveNewPassword" xml:space="preserve">
+    <value>حفظ كلمة المرور وتسجيل الدخول</value>
+  </data>
   <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
     <value>لا يستطيع ذلك إلا مسؤول مساحة العمل.</value>
   </data>
@@ -230,5 +308,23 @@
   </data>
   <data name="NonWorkingDay" xml:space="preserve">
     <value>خارج أسبوع العمل</value>
+  </data>
+  <data name="RefusalAlreadyHasPasswordAccount" xml:space="preserve">
+    <value>لدى هذا الشخص حساب بكلمة مرور بالفعل.</value>
+  </data>
+  <data name="RefusalUnknownInvite" xml:space="preserve">
+    <value>قُبلت هذه الدعوة بالفعل.</value>
+  </data>
+  <data name="RefusalInvalidInviteLink" xml:space="preserve">
+    <value>رابط الدعوة هذا لا يعمل، فقد استُخدم أو استُبدل برابط أحدث. اطلب من مسؤول مساحة العمل إرساله مجددًا.</value>
+  </data>
+  <data name="RefusalInviteExpired" xml:space="preserve">
+    <value>انتهت صلاحية هذه الدعوة. اطلب من مسؤول مساحة العمل إرسالها مجددًا.</value>
+  </data>
+  <data name="RefusalInvalidPasswordResetLink" xml:space="preserve">
+    <value>رابط إعادة التعيين هذا لا يعمل، فقد استُخدم أو انتهت صلاحيته. اطلب رابطًا جديدًا.</value>
+  </data>
+  <data name="RefusalEmailNotSetUp" xml:space="preserve">
+    <value>لا يرسل هذا التثبيت بريدًا إلكترونيًا. اطلب من مسؤول مساحة العمل مساعدتك في تسجيل الدخول.</value>
   </data>
 </root>

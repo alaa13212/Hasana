@@ -40,12 +40,12 @@ public sealed class SetupFormTests
     [Fact]
     public void Each_missing_answer_is_refused_in_the_order_the_page_asks()
     {
-        SetupForm form = new() { WorkWeek = [], DefaultLanguage = null };
+        SetupForm form = new() { WorkWeek = [], DefaultLanguage = null, AdminLanguage = null };
 
         Assert.Equal(
             [
                 Refusal.MissingOrganisationName, Refusal.UnknownTimeZone, Refusal.InvalidWorkWeek, Refusal.UnlistedLanguage,
-                Refusal.MissingName, Refusal.InvalidEmail, Refusal.ShortPassword,
+                Refusal.MissingName, Refusal.InvalidEmail, Refusal.ShortPassword, Refusal.UnlistedLanguage,
             ],
             FormRefusals.Of(form));
     }

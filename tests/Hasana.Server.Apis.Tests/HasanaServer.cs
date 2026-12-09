@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Application.DependencyInjection;
+using Hasana.Application.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -34,6 +35,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     {
         builder.UseSetting(InstallConfiguration.ROLE_KEY, role.ToString());
         builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
+    };
+
+    /// <summary>Configuration for a server whose install sends email, into <paramref name="outbox" />.</summary>
+    internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
+    {
+        builder.UseSetting("Hasana:Email:PublicUrl", Outbox.PUBLIC_URL);
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(outbox));
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

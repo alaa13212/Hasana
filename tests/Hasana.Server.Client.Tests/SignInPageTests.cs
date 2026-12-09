@@ -11,7 +11,7 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class SignInPageTests : LocalisedContextBase
 {
-    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null) };
+    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null, false) };
 
     public SignInPageTests() => Services.AddSingleton<ISignInService>(_signIn);
 
@@ -63,7 +63,7 @@ public sealed class SignInPageTests : LocalisedContextBase
     public void On_a_fresh_install_sign_in_goes_to_the_Setup_page()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(false, null);
+        _signIn.State = new SignInState(false, null, false);
 
         Render<SignInPage>();
 
@@ -74,7 +74,7 @@ public sealed class SignInPageTests : LocalisedContextBase
     public void With_a_session_sign_in_goes_home()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, StubSignInService.ADMIN);
+        _signIn.State = new SignInState(true, StubSignInService.ADMIN, false);
 
         Render<SignInPage>();
 

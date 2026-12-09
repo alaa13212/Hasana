@@ -1,0 +1,39 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+using Microsoft.AspNetCore.Authorization;
+
+namespace Hasana.Application.Invites;
+
+/// <summary>
+///     Invites: a workspace admin invites a named person, who opens the link and sets the password of their password
+///     account. Calls a workspace admin makes refuse anyone else with <see cref="Refusal.NotWorkspaceAdmin" />.
+/// </summary>
+[RemoteService]
+public interface IInviteService
+{
+    /// <summary>The invites waiting to be accepted, expired ones included, newest first.</summary>
+    [Authorize]
+    Task<IReadOnlyList<WaitingInvite>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Invites the person with this email, emailing the link when the install sends email; inviting someone who
+    ///     already has an invite sends them a fresh one. Refuses with <see cref="Refusal.AlreadyHasPasswordAccount" />.
+    /// </summary>
+    [Authorize]
+    Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken);
+
+    /// <summary>Sends the invite again with a fresh link good for <see cref="InviteLink.LIFETIME" />; the old link stops working.</summary>
+    [Authorize]
+    Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Who the invite behind this link is for; refuses with <see cref="Refusal.InvalidInviteLink" /> or
+    ///     <see cref="Refusal.InviteExpired" />.
+    /// </summary>
+    [AllowAnonymous]
+    Task<InviteDetails> OpenAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>Sets the invited person's password, uses up the invite and starts their session.</summary>
+    [AllowAnonymous]
+    Task AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken);
+}

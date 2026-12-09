@@ -7,7 +7,7 @@ namespace Hasana.Server.Client.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers the interface's own services: localisation, browser storage and keys, the language selection and the
+    ///     Registers the interface's own services: localisation, browser storage, keys and clipboard, the language selection and the
     ///     browser's clock and time zone.
     /// </summary>
     public static IServiceCollection AddServerClient(this IServiceCollection services)
@@ -17,6 +17,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserStorage, BrowserStorage>();
         services.AddSingleton<IBrowserDocument, BrowserDocument>();
         services.AddSingleton<IBrowserKeyboard, BrowserKeyboard>();
+        services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<LanguageSelection>();
         return services;
     }

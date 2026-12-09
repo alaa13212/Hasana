@@ -64,6 +64,19 @@ public sealed class SetupTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task The_first_workspace_admin_keeps_the_language_they_set_up_in_not_the_workspace_default()
+    {
+        string database = await postgres.CreateDatabaseAsync();
+        await using HasanaServer server = new(database);
+
+        await server.Api<ISetupService>().SetUpAsync(Form(form => form.AdminLanguage = Language.ENGLISH), Ct);
+
+        await using HasanaDbContext db = TestDatabase.Open(database);
+        Assert.Same(Language.ARABIC, (await db.Organisations.SingleAsync(Ct)).DefaultLanguage);
+        Assert.Same(Language.ENGLISH, (await db.People.SingleAsync(Ct)).Language);
+    }
+
+    [Fact]
     public async Task Setup_refuses_a_password_under_14_characters_and_creates_nobody()
     {
         await using HasanaServer server = await HasanaServer.StartAsync(postgres);
@@ -117,6 +130,7 @@ public sealed class SetupTests(PostgresContainer postgres)
             AdminName = "Huda Al-Harbi",
             AdminEmail = ADMIN_EMAIL,
             Password = PASSWORD,
+            AdminLanguage = Language.ARABIC,
         };
         change?.Invoke(form);
         return form;

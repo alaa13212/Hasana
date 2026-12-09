@@ -13,6 +13,13 @@
 @code {
     private bool _isNotSaved;
 
-    private async Task PickAsync(Language language) =>
+    /// <summary>Runs with the person's pick before the app reloads in it.</summary>
+    [Parameter]
+    public EventCallback<Language> OnPicking { get; set; }
+
+    private async Task PickAsync(Language language)
+    {
+        await OnPicking.InvokeAsync(language);
         _isNotSaved = !await LanguageSelection.PickAsync(language);
+    }
 }

@@ -11,6 +11,10 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     private static readonly string[] OPEN_TO_ANYONE =
     [
         "AboutService/GetAbout",
+        "InviteService/Accept",
+        "InviteService/Open",
+        "PasswordResetService/Request",
+        "PasswordResetService/Reset",
         "SetupService/SetUp",
         "SignInService/GetState",
         "SignInService/SignIn",
