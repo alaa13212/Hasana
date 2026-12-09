@@ -75,7 +75,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         Assert.Equal("استوديو النور", sent.OrganisationName);
         Assert.Equal(BROWSER_TIME_ZONE, sent.TimeZone);
         Assert.Equal([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Saturday], sent.WorkWeek.Order());
-        Assert.Equal("ar", sent.DefaultLanguage);
+        Assert.Same(Language.ARABIC, sent.DefaultLanguage);
         Assert.Equal("هدى الحربي", sent.AdminName);
         Assert.Equal("huda@alnoor.example", sent.AdminEmail);
         Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
@@ -115,9 +115,24 @@ public sealed class SetupPageTests : LocalisedContextBase
         UseLanguage("en");
         _signIn.State = new SignInState(true, null);
 
-        Render<SetupPage>();
+        IRenderedComponent<SetupPage> page = Render<SetupPage>();
 
         Assert.EndsWith("/sign-in", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Empty(page.FindAll("form"));
+    }
+
+    [Fact]
+    public void Setup_shows_no_form_until_it_knows_the_install_is_fresh()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<SignInState> state = new();
+        _signIn.PendingState = state.Task;
+
+        IRenderedComponent<SetupPage> page = Render<SetupPage>();
+        Assert.Empty(page.FindAll("form"));
+
+        state.SetResult(new SignInState(false, null));
+        page.WaitForElement("form");
     }
 
     [Fact]

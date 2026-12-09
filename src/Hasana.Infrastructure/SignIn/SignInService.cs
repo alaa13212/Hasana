@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
 using Microsoft.AspNetCore.Identity;
@@ -9,12 +10,12 @@ namespace Hasana.Infrastructure.SignIn;
 
 internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session) : ISignInService
 {
-    /// <summary>A hash checked when no password account has the email, so a wrong email takes as long as a wrong password.</summary>
+    /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));
 
     public async Task<SignInState> GetStateAsync(CancellationToken cancellationToken)
     {
-        bool isSetUp = await db.Organisations.AnyAsync(cancellationToken);
+        bool isSetUp = await db.IsSetUpAsync(cancellationToken);
         if (session.PersonId is not { } id)
             return new SignInState(isSetUp, null);
 
@@ -24,7 +25,7 @@ internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> 
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
     {
-        string email = Person.NormaliseEmail(signIn.Email);
+        string email = EmailAddress.Normalise(signIn.Email);
         Person? person = await db.People.SingleOrDefaultAsync(
             candidate => candidate.Email == email && candidate.PasswordHash != null, cancellationToken);
         PasswordVerificationResult result = hasher.VerifyHashedPassword(person ?? new Person(), person?.PasswordHash ?? NOBODY_HASH, signIn.Password);

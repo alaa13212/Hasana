@@ -2,6 +2,7 @@ using System.Net;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Localisation;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
@@ -55,7 +56,7 @@ public sealed class SetupTests(PostgresContainer postgres)
         Assert.Equal("Al-Noor Studio", organisation.Name);
         Assert.Equal("Asia/Riyadh", organisation.TimeZone);
         Assert.Equal([DayOfWeek.Sunday, DayOfWeek.Monday], organisation.WorkWeek);
-        Assert.Equal("ar", organisation.DefaultLanguage);
+        Assert.Same(Language.ARABIC, organisation.DefaultLanguage);
         Assert.Equal(HasanaServer.START, organisation.SetUpAt);
         Person admin = await db.People.SingleAsync(Ct);
         Assert.Equal("huda@alnoor.example", admin.Email);
@@ -112,7 +113,7 @@ public sealed class SetupTests(PostgresContainer postgres)
             OrganisationName = "Al-Noor Studio",
             TimeZone = "Asia/Riyadh",
             WorkWeek = [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday],
-            DefaultLanguage = "ar",
+            DefaultLanguage = Language.ARABIC,
             AdminName = "Huda Al-Harbi",
             AdminEmail = ADMIN_EMAIL,
             Password = PASSWORD,

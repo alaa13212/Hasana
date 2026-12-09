@@ -1,6 +1,7 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
@@ -21,7 +22,7 @@ internal sealed class SetupService(
         IReadOnlyList<Refusal> refusals = form.FindRefusals();
         if (refusals.Count > 0)
             throw new RefusedException(refusals[0]);
-        if (await db.Organisations.AnyAsync(cancellationToken))
+        if (await db.IsSetUpAsync(cancellationToken))
             throw new RefusedException(Refusal.AlreadySetUp);
 
         DateTimeOffset now = clock.GetUtcNow();
@@ -30,13 +31,13 @@ internal sealed class SetupService(
             Name = form.OrganisationName.Trim(),
             TimeZone = form.TimeZone,
             WorkWeek = form.WorkWeek.Distinct().Order().ToArray(),
-            DefaultLanguage = form.DefaultLanguage,
+            DefaultLanguage = form.DefaultLanguage!,
             SetUpAt = now,
         });
         Person admin = new()
         {
             Name = form.AdminName.Trim(),
-            Email = Person.NormaliseEmail(form.AdminEmail),
+            Email = EmailAddress.Normalise(form.AdminEmail),
             IsWorkspaceAdmin = true,
             CreatedAt = now,
         };

@@ -96,7 +96,7 @@
   <data name="RefusalUnknownTimeZone" xml:space="preserve">
     <value>Pick a time zone from the list.</value>
   </data>
-  <data name="RefusalEmptyWorkWeek" xml:space="preserve">
+  <data name="RefusalInvalidWorkWeek" xml:space="preserve">
     <value>Pick at least one work day.</value>
   </data>
   <data name="RefusalUnlistedLanguage" xml:space="preserve">

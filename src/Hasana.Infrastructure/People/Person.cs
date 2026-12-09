@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Names;
+using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.People;
@@ -11,10 +12,10 @@ internal sealed class Person
 {
     public long Id { get; set; }
 
-    [StringLength(SetupForm.MAX_NAME_LENGTH)] public string Name { get; set; } = string.Empty;
+    [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
 
-    /// <summary>The email the person signs in with, trimmed and in lower case.</summary>
-    [StringLength(SetupForm.MAX_EMAIL_LENGTH)] public string Email { get; set; } = string.Empty;
+    /// <summary>The email the person signs in with, normalised by <see cref="EmailAddress.Normalise" />.</summary>
+    [StringLength(EmailAddress.MAX_LENGTH)] public string Email { get; set; } = string.Empty;
 
     public bool IsWorkspaceAdmin { get; set; }
 
@@ -22,9 +23,6 @@ internal sealed class Person
     public string? PasswordHash { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
-
-    /// <summary>The form an email is stored and looked up in.</summary>
-    public static string NormaliseEmail(string email) => email.Trim().ToLowerInvariant();
 
     public SignedInPerson ToSignedInPerson() => new(Id, Name, IsWorkspaceAdmin);
 }

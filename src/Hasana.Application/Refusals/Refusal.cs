@@ -3,7 +3,7 @@ namespace Hasana.Application.Refusals;
 /// <summary>A plain reason code for a request Hasana refuses, which the interface shows in the member's language.</summary>
 public enum Refusal
 {
-    /// <summary>The install is already set up, so setup never runs again.</summary>
+    /// <summary>The install is already set up.</summary>
     AlreadySetUp,
 
     /// <summary>The organisation name is empty or longer than the limit.</summary>
@@ -12,8 +12,8 @@ public enum Refusal
     /// <summary>The time zone is not an IANA time zone, such as Asia/Riyadh.</summary>
     UnknownTimeZone,
 
-    /// <summary>The work week has no days.</summary>
-    EmptyWorkWeek,
+    /// <summary>The work week has no days, or a value that is not a day of the week.</summary>
+    InvalidWorkWeek,
 
     /// <summary>The language is not one Hasana lists.</summary>
     UnlistedLanguage,
@@ -27,6 +27,6 @@ public enum Refusal
     /// <summary>The password is shorter than the minimum length.</summary>
     ShortPassword,
 
-    /// <summary>No password account has this email and password; which of the two is wrong is never said.</summary>
+    /// <summary>No password account has this email and password.</summary>
     WrongEmailOrPassword,
 }

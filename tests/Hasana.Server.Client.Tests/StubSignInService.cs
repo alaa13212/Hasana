@@ -11,6 +11,9 @@ internal sealed class StubSignInService : ISignInService
 
     public SignInState State { get; set; } = new(true, ADMIN);
 
+    /// <summary>A state still on its way, answered instead of <see cref="State" /> when set.</summary>
+    public Task<SignInState>? PendingState { get; set; }
+
     /// <summary>What every sign-in refuses with, or null to let it in.</summary>
     public Refusal? Refusal { get; set; }
 
@@ -18,7 +21,7 @@ internal sealed class StubSignInService : ISignInService
 
     public int SignOutCount { get; private set; }
 
-    public Task<SignInState> GetStateAsync(CancellationToken cancellationToken) => Task.FromResult(State);
+    public Task<SignInState> GetStateAsync(CancellationToken cancellationToken) => PendingState ?? Task.FromResult(State);
 
     public Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
     {

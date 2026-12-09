@@ -8,55 +8,35 @@
 
 <PageTitle>@Localizer["SignIn"]</PageTitle>
 
-<h1 class="text-xl font-bold">@Localizer["SignIn"]</h1>
+<SignInGate Route="@ROUTE">
+    <h1 class="text-xl font-bold">@Localizer["SignIn"]</h1>
 
-<form class="flex flex-col gap-2" novalidate @onsubmit="SignInAsync">
-    <fieldset class="fieldset">
-        <label class="label" for="email">@Localizer["Email"]</label>
-        <input id="email" type="email" class="input w-full" autocomplete="username" dir="ltr" @bind="_email"/>
+    <form class="flex flex-col gap-2" novalidate @onsubmit="SignInAsync">
+        <fieldset class="fieldset">
+            <label class="label" for="email">@Localizer["Email"]</label>
+            <input id="email" type="email" class="input w-full" autocomplete="username" dir="ltr" @bind="_email"/>
 
-        <label class="label" for="password">@Localizer["Password"]</label>
-        <input id="password" type="password" class="input w-full" autocomplete="current-password" @bind="_password"/>
-    </fieldset>
+            <label class="label" for="password">@Localizer["Password"]</label>
+            <input id="password" type="password" class="input w-full" autocomplete="current-password" @bind="_password"/>
+        </fieldset>
 
-    <RefusalMessage Id="sign-in-refusal" Refusal="Refusal.WrongEmailOrPassword" Refusals="_refusals"/>
+        <RefusalMessage Id="sign-in-refusal" Refusal="Refusal.WrongEmailOrPassword" Refusals="_submission.Refusals"/>
 
-    <button type="submit" class="btn btn-primary" disabled="@_isSubmitting">@Localizer["SignIn"]</button>
-</form>
+        <button type="submit" class="btn btn-primary" disabled="@_submission.IsSending">@Localizer["SignIn"]</button>
+    </form>
+</SignInGate>
 
 @code {
     /// <summary>Where the sign-in page lives.</summary>
     public const string ROUTE = "/sign-in";
 
+    private readonly FormSubmission _submission = new();
     private string _email = string.Empty;
     private string _password = string.Empty;
-    private IReadOnlyCollection<Refusal> _refusals = [];
-    private bool _isSubmitting;
-
-    protected override async Task OnInitializedAsync()
-    {
-        SignInState state = await SignInService.GetStateAsync(CancellationToken.None);
-        if (!state.IsSetUp)
-            Navigation.NavigateTo(SetupPage.ROUTE);
-        else if (state.Person is not null)
-            Navigation.NavigateTo(Home.ROUTE);
-    }
 
     private async Task SignInAsync()
     {
-        _isSubmitting = true;
-        try
-        {
-            await SignInService.SignInAsync(new PasswordSignIn(_email, _password), CancellationToken.None);
+        if (await _submission.SendAsync(() => SignInService.SignInAsync(new PasswordSignIn(_email, _password), CancellationToken.None)))
             Navigation.NavigateTo(Home.ROUTE);
-        }
-        catch (RefusedException refusal)
-        {
-            _refusals = [refusal.Reason];
-        }
-        finally
-        {
-            _isSubmitting = false;
-        }
     }
 }

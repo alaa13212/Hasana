@@ -1,5 +1,9 @@
+using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
+using Hasana.Domain.Localisation;
+using Hasana.Domain.Names;
+using Hasana.RemoteService;
 
 namespace Hasana.Application.Tests;
 
@@ -17,7 +21,7 @@ public sealed class SetupFormTests
 
     [Fact]
     public void A_new_form_starts_with_English_as_the_default_language() =>
-        Assert.Equal("en", new SetupForm().DefaultLanguage);
+        Assert.Same(Language.ENGLISH, new SetupForm().DefaultLanguage);
 
     [Theory]
     [InlineData("13 characters", false)]
@@ -36,14 +40,35 @@ public sealed class SetupFormTests
     [Fact]
     public void Each_missing_answer_is_refused_in_the_order_the_page_asks()
     {
-        SetupForm form = new() { WorkWeek = [], DefaultLanguage = "fr" };
+        SetupForm form = new() { WorkWeek = [], DefaultLanguage = null };
 
         Assert.Equal(
             [
-                Refusal.MissingOrganisationName, Refusal.UnknownTimeZone, Refusal.EmptyWorkWeek, Refusal.UnlistedLanguage,
+                Refusal.MissingOrganisationName, Refusal.UnknownTimeZone, Refusal.InvalidWorkWeek, Refusal.UnlistedLanguage,
                 Refusal.MissingName, Refusal.InvalidEmail, Refusal.ShortPassword,
             ],
             form.FindRefusals());
+    }
+
+    [Theory]
+    [InlineData("ar", false)]
+    [InlineData("fr", true)]
+    public void A_language_code_sent_over_the_API_is_refused_unless_it_is_listed(string code, bool isRefused)
+    {
+        string json = RemoteJson.ToElement(Complete()).GetRawText().Replace("\"defaultLanguage\":\"ar\"", $"\"defaultLanguage\":\"{code}\"");
+
+        SetupForm received = JsonSerializer.Deserialize<SetupForm>(json, RemoteJson.OPTIONS)!;
+
+        Assert.Equal(isRefused, received.FindRefusals().Contains(Refusal.UnlistedLanguage));
+    }
+
+    [Fact]
+    public void A_work_week_with_a_day_that_is_not_a_day_of_the_week_is_refused()
+    {
+        SetupForm form = Complete();
+        form.WorkWeek = [DayOfWeek.Monday, (DayOfWeek)9];
+
+        Assert.Equal([Refusal.InvalidWorkWeek], form.FindRefusals());
     }
 
     [Theory]
@@ -74,7 +99,7 @@ public sealed class SetupFormTests
     public void A_name_longer_than_the_limit_is_refused()
     {
         SetupForm form = Complete();
-        form.OrganisationName = new string('x', SetupForm.MAX_NAME_LENGTH + 1);
+        form.OrganisationName = new string('x', DisplayName.MAX_LENGTH + 1);
 
         Assert.Equal([Refusal.MissingOrganisationName], form.FindRefusals());
     }
@@ -83,7 +108,7 @@ public sealed class SetupFormTests
     {
         OrganisationName = "Al-Noor Studio",
         TimeZone = "Asia/Riyadh",
-        DefaultLanguage = "ar",
+        DefaultLanguage = Language.ARABIC,
         AdminName = "Huda Al-Harbi",
         AdminEmail = "huda@alnoor.example",
         Password = "correct horse battery staple",
