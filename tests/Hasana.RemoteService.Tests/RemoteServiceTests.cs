@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using Hasana.RemoteService.DependencyInjection;
 using Hasana.RemoteService.Server.DependencyInjection;
 using Hasana.RemoteService.Tests.RemoteServices;
@@ -61,6 +63,18 @@ public sealed class RemoteServiceTests : IAsyncLifetime
         Assert.Equal(StatusCodes.Status500InternalServerError, fault.StatusCode);
         Assert.NotNull(fault.CorrelationId);
         Assert.DoesNotContain("Secret server detail", fault.ToString());
+    }
+
+    [Fact]
+    public async Task A_call_not_sent_as_JSON_is_refused_so_another_site_cannot_post_a_form_to_it()
+    {
+        using StringContent form = new("[2,3]", Encoding.UTF8, "text/plain");
+
+        HttpResponseMessage response = await _server.GetTestClient().PostAsync("/api/v1/Calculator/Add", form, Ct);
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        RemoteEnvelope? envelope = await response.Content.ReadFromJsonAsync<RemoteEnvelope>(RemoteJson.OPTIONS, Ct);
+        Assert.Equal(RemoteStatus.Fault, envelope?.Status);
     }
 
     [Fact]
