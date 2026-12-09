@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class PageTests : LocalisedContext
+public sealed class PageTests : LocalisedContextBase
 {
     [Theory]
     [InlineData("en", "Version 1.2.3, schema Initial")]

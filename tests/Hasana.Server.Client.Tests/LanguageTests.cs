@@ -44,7 +44,7 @@ public sealed class LanguageTests
         Assert.Equal("8 Dec 2026", new DateOnly(2026, 12, 8).ToString("d", Language.ENGLISH.CreateCulture()));
 
     [Theory]
-    [MemberData(nameof(LocalisedContext.LANGUAGES), MemberType = typeof(LocalisedContext))]
+    [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
     public void Every_language_writes_Western_digits_and_Gregorian_dates(string code)
     {
         CultureInfo culture = Language.Find(code)!.CreateCulture();
@@ -67,7 +67,7 @@ public sealed class LanguageTests
     }
 
     [Theory]
-    [MemberData(nameof(LocalisedContext.LANGUAGES), MemberType = typeof(LocalisedContext))]
+    [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
     public void A_language_is_listed_only_when_it_translates_enough(string code)
     {
         HashSet<string> english = Keys(CultureInfo.InvariantCulture);

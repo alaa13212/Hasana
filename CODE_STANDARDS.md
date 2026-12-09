@@ -178,4 +178,4 @@ Every screen ships in English and Arabic and works at phone width from its first
 - Render text a person typed (task names, descriptions, comments, team, field and tag names) with `<UserText>`: inline for a name, `IsBlock` for a description or comment. Never look it up in `Strings`.
 - Style with Tailwind and daisyUI classes (ADR 0009). Use logical utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s-`); `scripts/check-logical-css.sh` fails CI and pre-commit on physical ones (`ml-`, `pr-`, `left-`, `text-right`, `rounded-l-`...) and on physical properties in `.razor` files and `Styles/`.
 - Format dates and numbers with the current culture. `Language` keeps digits Western and the calendar Gregorian for every language.
-- Test each screen with bUnit through `LocalisedContext`, rendering it in every listed language.
+- Test each screen with bUnit through `LocalisedContextBase`, rendering it in every listed language.

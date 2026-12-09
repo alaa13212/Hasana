@@ -5,12 +5,12 @@ using Hasana.Server.Client.Localisation;
 namespace Hasana.Server.Client.Tests;
 
 /// <summary>The base for component tests: the interface's own services and strings, with JS calls answered loosely.</summary>
-public abstract class LocalisedContext : BunitContext
+public abstract class LocalisedContextBase : BunitContext
 {
     /// <summary>The code of every listed language, for theories that render a screen in each.</summary>
     public static readonly TheoryData<string> LANGUAGES = new(Language.LISTED.Select(language => language.Code));
 
-    protected LocalisedContext()
+    protected LocalisedContextBase()
     {
         Services.AddServerClient();
         JSInterop.Mode = JSRuntimeMode.Loose;

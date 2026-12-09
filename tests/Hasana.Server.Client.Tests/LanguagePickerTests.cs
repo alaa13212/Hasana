@@ -6,7 +6,7 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class LanguagePickerTests : LocalisedContext
+public sealed class LanguagePickerTests : LocalisedContextBase
 {
     [Theory]
     [MemberData(nameof(LANGUAGES))]

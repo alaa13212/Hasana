@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed partial class ShellTests : LocalisedContext
+public sealed partial class ShellTests : LocalisedContextBase
 {
     private const int PHONE_WIDTH_PX = 320;
     private const int TAILWIND_SPACING_PX = 4;

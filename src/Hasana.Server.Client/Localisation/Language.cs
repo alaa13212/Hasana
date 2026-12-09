@@ -14,13 +14,10 @@ public sealed class Language
     /// <summary>The languages members can pick.</summary>
     public static readonly IReadOnlyList<Language> LISTED = [ENGLISH, ARABIC];
 
-    private readonly string? _shortDatePattern;
+    /// <summary>The language of the current UI culture.</summary>
+    public static Language Current => Find(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? WORKSPACE_DEFAULT;
 
-    private Language(string code, string? shortDatePattern = null)
-    {
-        Code = code;
-        _shortDatePattern = shortDatePattern;
-    }
+    private readonly string? _shortDatePattern;
 
     /// <summary>The two-letter ISO code, such as ar.</summary>
     public string Code { get; }
@@ -33,8 +30,11 @@ public sealed class Language
     /// <summary>The HTML <c>dir</c> value of <see cref="Direction" />.</summary>
     public string HtmlDirection => Direction.ToString().ToLowerInvariant();
 
-    /// <summary>The language of the current UI culture.</summary>
-    public static Language Current => Find(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? WORKSPACE_DEFAULT;
+    private Language(string code, string? shortDatePattern = null)
+    {
+        Code = code;
+        _shortDatePattern = shortDatePattern;
+    }
 
     /// <summary>The listed language with this code, or null.</summary>
     public static Language? Find(string? code) => LISTED.FirstOrDefault(language => language.Code == code);

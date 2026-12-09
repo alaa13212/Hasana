@@ -4,7 +4,7 @@ using Hasana.Server.Client.Localisation;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class UserTextTests : LocalisedContext
+public sealed class UserTextTests : LocalisedContextBase
 {
     private const string TYPED = "مراجعة Q4 budget";
 
