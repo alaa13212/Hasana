@@ -76,7 +76,6 @@ public sealed class RemoteDispatcher(
         }
     }
 
-    // ponytail: every domain error is 400; let a converter pick the status when one needs 403 or 404.
     private IResult? ToError(Exception exception)
     {
         foreach (IRemoteExceptionConverter converter in _converters)

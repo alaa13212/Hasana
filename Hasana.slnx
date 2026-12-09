@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Hasana.Analyzers/Hasana.Analyzers.csproj" />
     <Project Path="src/Hasana.Application/Hasana.Application.csproj" />
     <Project Path="src/Hasana.Domain/Hasana.Domain.csproj" />
     <Project Path="src/Hasana.Infrastructure/Hasana.Infrastructure.csproj" />
@@ -11,6 +12,7 @@
     <Project Path="src/Hasana.Server/Hasana.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Hasana.Analyzers.Tests/Hasana.Analyzers.Tests.csproj" />
     <Project Path="tests/Hasana.Application.Tests/Hasana.Application.Tests.csproj" />
     <Project Path="tests/Hasana.Domain.Tests/Hasana.Domain.Tests.csproj" />
     <Project Path="tests/Hasana.Infrastructure.Tests/Hasana.Infrastructure.Tests.csproj" />
