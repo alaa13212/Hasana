@@ -1,0 +1,11 @@
+P:System.DateTime.Now;Read the time from the injected TimeProvider
+P:System.DateTime.UtcNow;Read the time from the injected TimeProvider
+P:System.DateTime.Today;Read the time from the injected TimeProvider
+P:System.DateTimeOffset.Now;Read the time from the injected TimeProvider
+P:System.DateTimeOffset.UtcNow;Read the time from the injected TimeProvider
+M:System.Threading.Tasks.Task.Delay(System.Int32);Pass the injected TimeProvider to Task.Delay
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);Pass the injected TimeProvider to Task.Delay
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);Pass the injected TimeProvider to Task.Delay
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);Pass the injected TimeProvider to Task.Delay
+M:System.Threading.Thread.Sleep(System.Int32);Pass the injected TimeProvider to Task.Delay
+M:System.Threading.Thread.Sleep(System.TimeSpan);Pass the injected TimeProvider to Task.Delay

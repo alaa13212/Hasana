@@ -1,0 +1,9 @@
+<Project>
+  <ItemGroup Condition="'$(IsRoslynComponent)' != 'true' and '$(MSBuildProjectName)' != 'Hasana.Analyzers.Tests'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Hasana.Analyzers/Hasana.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IsRoslynComponent)' != 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+</Project>

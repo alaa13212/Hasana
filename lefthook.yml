@@ -5,6 +5,8 @@ pre-commit:
       run: dotnet build Hasana.slnx -warnaserror
     inspectcode:
       run: sh scripts/inspect.sh
+    no-ponytail-comments:
+      run: sh scripts/no-ponytail.sh
 
 pre-push:
   commands:

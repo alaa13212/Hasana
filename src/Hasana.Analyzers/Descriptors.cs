@@ -1,0 +1,31 @@
+using Microsoft.CodeAnalysis;
+
+namespace Hasana.Analyzers;
+
+/// <summary>The diagnostics that report breaches of CODE_STANDARDS.md.</summary>
+internal static class Descriptors
+{
+    private const string CATEGORY = "Hasana.CodeStandards";
+
+    public static readonly DiagnosticDescriptor STATEMENT_COMMENT = Create("HSN0001", "Comment the member, not a statement inside it");
+    public static readonly DiagnosticDescriptor LONG_COMMENT = Create("HSN0002", "Shorten this comment to at most {0} lines of text");
+    public static readonly DiagnosticDescriptor PONYTAIL_COMMENT = Create("HSN0003", "Remove this ponytail comment");
+    public static readonly DiagnosticDescriptor HANDWRITTEN_PARTIAL = Create("HSN0004", "Remove 'partial' from '{0}': no source generator writes another part of it");
+    public static readonly DiagnosticDescriptor FILE_NAME = Create("HSN0005", "Name this file '{0}.cs' after its first type");
+    public static readonly DiagnosticDescriptor MEMBER_ORDER = Create("HSN0006", "Move this member: {0} come before {1}");
+    public static readonly DiagnosticDescriptor BOOLEAN_NAME = Create("HSN0007", "Start the Boolean name '{0}' with is, has, can, should or did");
+    public static readonly DiagnosticDescriptor ABSTRACT_NAME = Create("HSN0008", "End the abstract class name '{0}' with Base");
+    public static readonly DiagnosticDescriptor PARAMETER_OBJECT = Create("HSN0009", "Pass one parameter object to '{0}' instead of {1} data parameters");
+    public static readonly DiagnosticDescriptor STATIC_EVENT = Create("HSN0010", "Make the event '{0}' an instance event");
+    public static readonly DiagnosticDescriptor ANONYMOUS_HANDLER = Create("HSN0011", "Subscribe to '{0}' with a named method");
+    public static readonly DiagnosticDescriptor ASSEMBLY_MARKER = CreateCompilationEnd("HSN0012", "Add the type '{0}.AssemblyMarker'");
+    public static readonly DiagnosticDescriptor REGISTRATION_FILE = Create("HSN0013", "Move '{0}' to DependencyInjection/ServiceCollectionExtensions.cs");
+    public static readonly DiagnosticDescriptor HELPER_FOLDER = Create("HSN0014", "Move the extension method '{0}' to an Extensions/ folder");
+    public static readonly DiagnosticDescriptor MULTILINE_BODY = Create("HSN0015", "Wrap this body in braces: it spans more than one line");
+
+    private static DiagnosticDescriptor Create(string id, string message) =>
+        new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);
+
+    private static DiagnosticDescriptor CreateCompilationEnd(string id, string message) =>
+        new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true, customTags: WellKnownDiagnosticTags.CompilationEnd);
+}
