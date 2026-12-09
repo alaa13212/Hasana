@@ -1,0 +1,10 @@
+namespace Hasana.Domain.Organisations;
+
+/// <summary>An organisation setting a workspace admin changes, as the change list names it.</summary>
+public enum OrganisationSetting
+{
+    MemberCapacity,
+    BacklogCompletionWindow,
+    DueDateReasonPresets,
+    AttachmentSizeLimit,
+}

@@ -36,8 +36,8 @@
 
 @code {
     /// <summary>The person this browser's session belongs to.</summary>
-    [Parameter, EditorRequired]
-    public SignedInPerson Person { get; set; } = null!;
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
 
     private async Task SignOutAsync()
     {

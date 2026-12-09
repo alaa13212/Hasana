@@ -1,16 +1,18 @@
 @inherits LayoutComponentBase
 
 <SignInGate Route="@Home.ROUTE" Context="state">
-    <div class="drawer lg:drawer-open">
-        <input id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
-        <div class="drawer-content flex min-h-screen flex-col">
-            <TopBar Person="state.Person!"/>
-            <main class="flex-1 p-4 wrap-anywhere">
-                @Body
-            </main>
+    <CascadingValue Value="state.Person!" IsFixed="true">
+        <div class="drawer lg:drawer-open">
+            <input id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
+            <div class="drawer-content flex min-h-screen flex-col">
+                <TopBar/>
+                <main class="flex-1 p-4 wrap-anywhere">
+                    @Body
+                </main>
+            </div>
+            <SideNav/>
         </div>
-        <SideNav/>
-    </div>
+    </CascadingValue>
 
     <LanguageDialog/>
 </SignInGate>

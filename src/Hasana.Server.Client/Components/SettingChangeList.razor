@@ -1,0 +1,68 @@
+@using Hasana.Domain.Organisations
+@using System.Globalization
+@using Hasana.Application.Settings
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Changes.Count == 0)
+{
+    <p>@Localizer["NoSettingChanges"]</p>
+}
+else
+{
+    <ol class="flex flex-col divide-y divide-base-300">
+        @foreach (SettingChange change in Changes)
+        {
+            <li class="flex flex-col gap-1 py-3">
+                <p class="font-medium">@Localizer.Name(change.Setting)</p>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dt class="opacity-70">@Localizer["ChangedFrom"]</dt>
+                    <dd>@Value(change.Setting, change.From)</dd>
+                    <dt class="opacity-70">@Localizer["ChangedTo"]</dt>
+                    <dd>@Value(change.Setting, change.To)</dd>
+                </dl>
+                <p class="text-sm opacity-70">
+                    <UserText Text="@change.ChangedBy"/> @Localizer["DetailSeparator"]
+                    <time datetime="@change.ChangedAt.ToString("O", CultureInfo.InvariantCulture)">@When(change.ChangedAt)</time>
+                </p>
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    /// <summary>The change list, newest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SettingChange> Changes { get; set; } = [];
+
+    /// <summary>A recorded value, written for the setting it belongs to.</summary>
+    private RenderFragment Value(OrganisationSetting setting, IReadOnlyList<string> value) => setting switch
+    {
+        OrganisationSetting.DueDateReasonPresets => Presets(value),
+        OrganisationSetting.MemberCapacity => Count("OpenTasksCount", value),
+        OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
+        OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
+        _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "No words write this setting's value."),
+    };
+
+    private RenderFragment Count(string key, IReadOnlyList<string> value) =>
+        @<span>@Localizer[key, value[0].ParseInvariant<int>()]</span>;
+
+    private RenderFragment Presets(IReadOnlyList<string> presets) =>
+        @<span class="flex flex-wrap gap-1">
+            @if (presets.Count == 0)
+            {
+                @Localizer["NoReasons"]
+            }
+            @foreach (string preset in presets)
+            {
+                <span class="badge badge-ghost"><UserText Text="@preset"/></span>
+            }
+        </span>;
+
+    /// <summary>When a change was made, in the browser's time zone and the interface language.</summary>
+    private string When(DateTimeOffset changedAt) =>
+        TimeZoneInfo.ConvertTime(changedAt, Clock.LocalTimeZone).ToString("g", CultureInfo.CurrentCulture);
+}

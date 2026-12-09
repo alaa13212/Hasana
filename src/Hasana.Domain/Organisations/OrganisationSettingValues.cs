@@ -1,0 +1,17 @@
+namespace Hasana.Domain.Organisations;
+
+/// <summary>The values of the organisation settings a workspace admin changes.</summary>
+public sealed record OrganisationSettingValues
+{
+    /// <summary>The open tasks a member carries before triage shows them at capacity.</summary>
+    public int MemberCapacity { get; init; }
+
+    /// <summary>The days of completed work a Backlog shows by default.</summary>
+    public int BacklogCompletionWindowDays { get; init; }
+
+    /// <summary>The Due date reason presets in the order offered, without Other.</summary>
+    public IReadOnlyList<string> DueDateReasonPresets { get; init; } = [];
+
+    /// <summary>The largest file a member attaches, in megabytes.</summary>
+    public int AttachmentSizeLimitMegabytes { get; init; }
+}

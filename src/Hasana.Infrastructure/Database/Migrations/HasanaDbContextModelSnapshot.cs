@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209174250_AddSetup";
+    public override string LastMigrationId => "20261210035721_RecordSettingChangeNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -82,11 +82,28 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("id");
 
+                b.Property<int>("AttachmentSizeLimitMegabytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("attachment_size_limit_megabytes");
+
+                b.Property<int>("BacklogCompletionWindowDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("backlog_completion_window_days");
+
                 b.Property<string>("DefaultLanguage")
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)")
                     .HasColumnName("default_language");
+
+                b.PrimitiveCollection<string[]>("DueDateReasonPresets")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("due_date_reason_presets");
+
+                b.Property<int>("MemberCapacity")
+                    .HasColumnType("integer")
+                    .HasColumnName("member_capacity");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -113,6 +130,57 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_organisations");
 
                 b.ToTable("organisations");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Organisations.OrganisationSettingChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<long>("ChangedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("changed_by_id");
+
+                b.Property<string>("ChangedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("changed_by_name");
+
+                b.PrimitiveCollection<string[]>("From")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("from");
+
+                b.Property<string>("Setting")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("setting");
+
+                b.PrimitiveCollection<string[]>("To")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("to");
+
+                b.HasKey("Id")
+                    .HasName("pk_organisation_setting_changes");
+
+                b.HasIndex("ChangedAt")
+                    .HasDatabaseName("ix_organisation_setting_changes_changed_at");
+
+                b.HasIndex("ChangedById")
+                    .HasDatabaseName("ix_organisation_setting_changes_changed_by_id");
+
+                b.ToTable("organisation_setting_changes");
             });
 
         modelBuilder.Entity("Hasana.Domain.People.Person", b =>
@@ -179,6 +247,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_data_protection_keys");
 
                 b.ToTable("data_protection_keys");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Organisations.OrganisationSettingChange", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "ChangedBy")
+                    .WithMany()
+                    .HasForeignKey("ChangedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_organisation_setting_changes_people_changed_by_id");
+
+                b.Navigation("ChangedBy");
             });
 #pragma warning restore 612, 618
     }

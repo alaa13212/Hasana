@@ -12,6 +12,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
 
+    public DbSet<OrganisationSettingChange> OrganisationSettingChanges => Set<OrganisationSettingChange>();
+
     public DbSet<Person> People => Set<Person>();
 
     /// <summary>The keys that seal session cookies.</summary>

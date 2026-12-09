@@ -1,0 +1,64 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Settings;
+using Hasana.Application.Validation;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Organisations;
+using Hasana.Infrastructure.People;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Hasana.Infrastructure.Settings;
+
+internal sealed class OrganisationSettingsService(
+    HasanaDbContext db,
+    CurrentPerson currentPerson,
+    UploadCeiling ceiling,
+    TimeProvider clock) : IOrganisationSettingsService
+{
+    public async Task<OrganisationSettings> GetAsync(CancellationToken cancellationToken)
+    {
+        Organisation organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
+        return OrganisationSettings.From(organisation, ceiling.Megabytes);
+    }
+
+    public async Task ChangeAsync(OrganisationSettingsForm form, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        RefusalRules.Enforce(form);
+        if (form.AttachmentSizeLimitMegabytes > ceiling.Megabytes)
+            throw new RefusedException(Refusal.InvalidAttachmentSizeLimit);
+
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        Organisation organisation = await db.Organisations.FromSql($"SELECT * FROM organisations FOR UPDATE").SingleAsync(cancellationToken);
+        DateTimeOffset now = clock.GetUtcNow();
+        foreach (OrganisationSettingChange change in organisation.Apply(form.ToValues(), ceiling.Megabytes))
+        {
+            change.ChangedById = admin.Id;
+            change.ChangedByName = admin.Name;
+            change.ChangedAt = now;
+            db.OrganisationSettingChanges.Add(change);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SettingChange>> GetChangesAsync(CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        return await db.OrganisationSettingChanges
+            .OrderByDescending(change => change.ChangedAt)
+            .ThenByDescending(change => change.Id)
+            .Select(change => new SettingChange
+            {
+                Setting = change.Setting,
+                From = change.From,
+                To = change.To,
+                ChangedBy = change.ChangedByName,
+                ChangedAt = change.ChangedAt,
+            })
+            .ToListAsync(cancellationToken);
+    }
+}

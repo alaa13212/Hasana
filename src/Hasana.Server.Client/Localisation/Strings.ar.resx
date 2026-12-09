@@ -114,4 +114,109 @@
   <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
     <value>لا يطابق البريد الإلكتروني وكلمة المرور أي حساب.</value>
   </data>
+  <data name="OrganisationSettings" xml:space="preserve">
+    <value>إعدادات المنظمة</value>
+  </data>
+  <data name="OrganisationSettingMemberCapacity" xml:space="preserve">
+    <value>سعة العضو</value>
+  </data>
+  <data name="MemberCapacityHint" xml:space="preserve">
+    <value>عدد المهام المفتوحة التي يحملها العضو قبل أن يظهر في الفرز ممتلئًا.</value>
+  </data>
+  <data name="OrganisationSettingBacklogCompletionWindow" xml:space="preserve">
+    <value>نافذة الإنجاز في قائمة الأعمال المتراكمة</value>
+  </data>
+  <data name="BacklogCompletionWindowHint" xml:space="preserve">
+    <value>عدد أيام العمل المكتمل الذي تعرضه قائمة الأعمال المتراكمة افتراضيًا.</value>
+  </data>
+  <data name="OrganisationSettingDueDateReasonPresets" xml:space="preserve">
+    <value>أسباب تغيير تاريخ الاستحقاق</value>
+  </data>
+  <data name="OtherReason" xml:space="preserve">
+    <value>أخرى</value>
+  </data>
+  <data name="AlwaysLast" xml:space="preserve">
+    <value>دائمًا في الأخير</value>
+  </data>
+  <data name="AddReason" xml:space="preserve">
+    <value>إضافة سبب</value>
+  </data>
+  <data name="ReasonNumber" xml:space="preserve">
+    <value>السبب {0}</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>نقل للأعلى</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>نقل للأسفل</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="OrganisationSettingAttachmentSizeLimit" xml:space="preserve">
+    <value>الحد الأقصى لحجم المرفق</value>
+  </data>
+  <data name="AttachmentSizeLimitMegabytes" xml:space="preserve">
+    <value>الحد الأقصى لحجم المرفق (ميغابايت)</value>
+  </data>
+  <data name="AttachmentSizeLimitHint" xml:space="preserve">
+    <value>{0} ميغابايت على الأكثر، وهو الحد الأقصى للرفع في هذا التثبيت.</value>
+  </data>
+  <data name="SaveChanges" xml:space="preserve">
+    <value>حفظ التغييرات</value>
+  </data>
+  <data name="ChangesSaved" xml:space="preserve">
+    <value>تم حفظ التغييرات.</value>
+  </data>
+  <data name="ChangeList" xml:space="preserve">
+    <value>سجل التغييرات</value>
+  </data>
+  <data name="NoSettingChanges" xml:space="preserve">
+    <value>لم يتغير أي إعداد بعد.</value>
+  </data>
+  <data name="ChangedFrom" xml:space="preserve">
+    <value>من</value>
+  </data>
+  <data name="ChangedTo" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="OpenTasksCount" xml:space="preserve">
+    <value>المهام المفتوحة: {0}</value>
+  </data>
+  <data name="DaysCount" xml:space="preserve">
+    <value>الأيام: {0}</value>
+  </data>
+  <data name="MegabytesCount" xml:space="preserve">
+    <value>{0} ميغابايت</value>
+  </data>
+  <data name="NoReasons" xml:space="preserve">
+    <value>لا شيء</value>
+  </data>
+  <data name="DetailSeparator" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="WholeNumberNeeded" xml:space="preserve">
+    <value>استخدم عددًا صحيحًا.</value>
+  </data>
+  <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
+    <value>لا يستطيع ذلك إلا مسؤول مساحة العمل.</value>
+  </data>
+  <data name="RefusalInvalidMemberCapacity" xml:space="preserve">
+    <value>استخدم عددًا صحيحًا من المهام المفتوحة، 1 على الأقل.</value>
+  </data>
+  <data name="RefusalInvalidBacklogCompletionWindow" xml:space="preserve">
+    <value>استخدم عددًا صحيحًا من الأيام، 1 على الأقل.</value>
+  </data>
+  <data name="RefusalInvalidDueDateReasonPreset" xml:space="preserve">
+    <value>اجعل لكل سبب اسمًا لا يزيد على 100 حرف، ولا تتجاوز 20 سببًا.</value>
+  </data>
+  <data name="RefusalDuplicateDueDateReasonPreset" xml:space="preserve">
+    <value>اجعل لكل سبب اسمًا مختلفًا.</value>
+  </data>
+  <data name="RefusalOtherDueDateReasonPreset" xml:space="preserve">
+    <value>«أخرى» تأتي دائمًا في الآخر، فاختر اسمًا مختلفًا لهذا السبب.</value>
+  </data>
+  <data name="RefusalInvalidAttachmentSizeLimit" xml:space="preserve">
+    <value>استخدم عددًا صحيحًا من الميغابايت بين 1 والحد الأقصى للرفع في هذا التثبيت.</value>
+  </data>
 </root>

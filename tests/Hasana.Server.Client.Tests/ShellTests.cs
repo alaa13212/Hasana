@@ -112,6 +112,19 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Equal(StubSignInService.ADMIN.Name, name.TextContent);
     }
 
+    [Theory]
+    [InlineData(true, new[] { "Home", "Organisation settings" })]
+    [InlineData(false, new[] { "Home" })]
+    public void Only_a_workspace_admin_finds_Organisation_settings_in_the_menu(bool isWorkspaceAdmin, string[] places)
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(true, StubSignInService.ADMIN with { IsWorkspaceAdmin = isWorkspaceAdmin });
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.Equal(places, shell.FindAll(".drawer-side a").Select(link => link.TextContent));
+    }
+
     [Fact]
     public void Signing_out_ends_the_session_and_reloads_at_sign_in()
     {

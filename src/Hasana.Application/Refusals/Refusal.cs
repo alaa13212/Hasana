@@ -29,4 +29,25 @@ public enum Refusal
 
     /// <summary>No password account has this email and password.</summary>
     WrongEmailOrPassword,
+
+    /// <summary>Only a workspace admin may do this.</summary>
+    NotWorkspaceAdmin,
+
+    /// <summary>The member capacity is not a whole number of at least 1.</summary>
+    InvalidMemberCapacity,
+
+    /// <summary>The Backlog completion window is not a whole number of days, at least 1.</summary>
+    InvalidBacklogCompletionWindow,
+
+    /// <summary>A Due date reason preset has no name or a name longer than the limit, or there are too many presets.</summary>
+    InvalidDueDateReasonPreset,
+
+    /// <summary>Two Due date reason presets have the same name.</summary>
+    DuplicateDueDateReasonPreset,
+
+    /// <summary>A Due date reason preset is named Other, which always follows the presets.</summary>
+    OtherDueDateReasonPreset,
+
+    /// <summary>The attachment size limit is under 1 megabyte or over the install's upload ceiling.</summary>
+    InvalidAttachmentSizeLimit,
 }

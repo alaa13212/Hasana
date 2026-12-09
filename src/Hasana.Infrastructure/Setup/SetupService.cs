@@ -19,9 +19,7 @@ internal sealed class SetupService(
 {
     public async Task SetUpAsync(SetupForm form, CancellationToken cancellationToken)
     {
-        IReadOnlyList<FieldRefusal> refusals = RefusalRules.Check(form);
-        if (refusals.Count > 0)
-            throw new RefusedException(refusals[0].Refusal);
+        RefusalRules.Enforce(form);
         if (await db.IsSetUpAsync(cancellationToken))
             throw new RefusedException(Refusal.AlreadySetUp);
 

@@ -1,12 +1,16 @@
 using Hasana.Application.About;
 using Hasana.Application.Database;
 using Hasana.Application.Jobs;
+using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
+using Hasana.Infrastructure.Organisations;
+using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Settings;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.DataProtection;
@@ -40,6 +44,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAboutService, AboutService>();
         services.AddScoped<IPasswordHasher<Person>, PasswordHasher<Person>>();
         services.TryAddScoped<ICurrentSession, NoSession>();
+        services.AddSingleton(UploadCeiling.Read(configuration));
+        services.AddScoped<CurrentPerson>();
+        services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<ISignInService, SignInService>();
         if (!shouldRunJobs)

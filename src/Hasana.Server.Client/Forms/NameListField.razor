@@ -1,0 +1,114 @@
+@using System.Linq.Expressions
+@inject IStringLocalizer<Strings> Localizer
+
+<fieldset class="fieldset" aria-describedby="@MessageId">
+    <legend class="fieldset-legend">@Legend</legend>
+    <ol class="flex flex-col gap-2">
+        @for (int row = 0; row < Value.Count; row++)
+        {
+            int index = row;
+            <li class="flex items-center gap-1">
+                <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" maxlength="@MaxLength" value="@Value[index]"
+                       aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
+                <button id="@($"{RowId(index)}-up")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["MoveUp"]"
+                        disabled="@(index == 0)" @onclick="() => SwapAsync(index - 1)">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/>
+                    </svg>
+                </button>
+                <button id="@($"{RowId(index)}-down")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["MoveDown"]"
+                        disabled="@(index == Value.Count - 1)" @onclick="() => SwapAsync(index)">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
+                    </svg>
+                </button>
+                <button id="@($"{RowId(index)}-remove")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["Remove"]"
+                        @onclick="() => RemoveAsync(index)">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
+                    </svg>
+                </button>
+            </li>
+        }
+        @if (FixedLast is not null)
+        {
+            <li id="@($"{Id}-fixed")" class="flex items-center gap-2">
+                <span class="input min-w-0 flex-1 opacity-70">@FixedLast</span>
+                <span class="text-sm opacity-70">@Localizer["AlwaysLast"]</span>
+            </li>
+        }
+    </ol>
+    <button id="@($"{Id}-add")" type="button" class="btn btn-sm self-start" @onclick="AddAsync">@AddText</button>
+    <FieldMessages Id="@MessageId" Field="Field"/>
+</fieldset>
+
+@code {
+    /// <summary>The id the rows, buttons and refusal start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the list.</summary>
+    [Parameter, EditorRequired]
+    public string Legend { get; set; } = string.Empty;
+
+    /// <summary>The names, in order, as the person typed them.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
+
+    /// <summary>The form property the names go to.</summary>
+    [Parameter]
+    public Expression<Func<IReadOnlyList<string>>> ValueExpression { get; set; } = null!;
+
+    /// <summary>The words on the button that adds a row.</summary>
+    [Parameter, EditorRequired]
+    public string AddText { get; set; } = string.Empty;
+
+    /// <summary>Names a row for screen readers from its number, such as "Reason 2".</summary>
+    [Parameter, EditorRequired]
+    public Func<int, string> RowLabel { get; set; } = null!;
+
+    /// <summary>A name that always follows the list and cannot be changed, moved or removed; null for none.</summary>
+    [Parameter]
+    public string? FixedLast { get; set; }
+
+    [Parameter]
+    public int? MaxLength { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string MessageId => $"{Id}-refusal";
+
+    private string RowId(int index) => $"{Id}-{index}";
+
+    /// <summary>Adds an empty row at the end.</summary>
+    private Task AddAsync() => ValueChanged.InvokeAsync([.. Value, string.Empty]);
+
+    private Task RenameAsync(int index, ChangeEventArgs change)
+    {
+        string[] names = Value.ToArray();
+        names[index] = change.Value as string ?? string.Empty;
+        return ChangeAsync(names);
+    }
+
+    /// <summary>Swaps the row at <paramref name="index" /> with the row after it.</summary>
+    private Task SwapAsync(int index)
+    {
+        string[] names = Value.ToArray();
+        (names[index], names[index + 1]) = (names[index + 1], names[index]);
+        return ChangeAsync(names);
+    }
+
+    private Task RemoveAsync(int index) => ChangeAsync(Value.Where((_, row) => row != index).ToArray());
+
+    private async Task ChangeAsync(IReadOnlyList<string> names)
+    {
+        await ValueChanged.InvokeAsync(names);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}
