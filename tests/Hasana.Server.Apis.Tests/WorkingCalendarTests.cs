@@ -4,6 +4,7 @@ using Hasana.Application.Setup;
 using Hasana.Domain.Calendar;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Organisations;
+using Hasana.RemoteService;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -21,8 +22,20 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
 
         CalendarSettings settings = await server.Api<IWorkingCalendarService>(browser).GetSettingsAsync(Ct);
 
-        Assert.Equal([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], settings.WorkWeek);
+        Assert.Equal(SetupForm.DEFAULT_WORK_WEEK, settings.WorkWeek);
         Assert.Equal("Asia/Riyadh", settings.TimeZone);
+    }
+
+    [Fact]
+    public async Task A_signed_out_caller_is_refused_the_organisation_work_week_and_time_zone()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await server.Api<ISetupService>().SetUpAsync(SetupTests.Form(), Ct);
+
+        RemoteServiceException refusal = await Assert.ThrowsAsync<RemoteServiceException>(
+            () => server.Api<IWorkingCalendarService>(new CookieContainer()).GetSettingsAsync(Ct));
+
+        Assert.Equal((int)HttpStatusCode.Unauthorized, refusal.StatusCode);
     }
 
     [Fact]
@@ -43,7 +56,7 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
         Assert.Equal(new DateOnly(2026, 12, 11), mondayToFriday.AddWorkingDays(mondayToFriday.Today, 3));
     }
 
-    /// <summary>Sets the organisation's work week, as a workspace admin changing the setting would.</summary>
+    /// <summary>Sets the organisation's work week.</summary>
     private static async Task ChangeWorkWeekAsync(string database, DayOfWeek[] workWeek)
     {
         await using HasanaDbContext db = TestDatabase.Open(database);
