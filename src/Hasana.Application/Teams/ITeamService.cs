@@ -1,0 +1,39 @@
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Teams;
+
+[RemoteService]
+public interface ITeamService
+{
+    /// <summary>Every team in the workspace with what the caller may do to each.</summary>
+    Task<TeamList> GetTeamsAsync(CancellationToken cancellationToken);
+
+    /// <summary>The people who belong to a team, strongest role first; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    Task<IReadOnlyList<TeamMember>> GetMembersAsync(long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Every person in the workspace, ordered by name, to pick from when adding someone to a team.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Creates a team and answers its id. A workspace admin creates one anywhere; a lead of the parent or a team
+    ///     above creates a sub-team; anyone else is refused with <see cref="Refusal.TeamCreationNotAllowed" />.
+    /// </summary>
+    Task<long> CreateTeamAsync(NewTeamForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Places a team, with everything below it, under another parent or at the top of the tree; workspace admins
+    ///     only, and never under itself or a team below it (<see cref="Refusal.TeamBelowItself" />).
+    /// </summary>
+    Task MoveTeamAsync(MoveTeamForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Adds a person to a team with a role, or sets the role of one already in it. A workspace admin or a lead of
+    ///     the team or a team above may; anyone else is refused with <see cref="Refusal.MembershipChangeNotAllowed" />.
+    /// </summary>
+    Task SetMemberAsync(MembershipForm form, CancellationToken cancellationToken);
+
+    /// <summary>Removes a person from a team, under the same rule as <see cref="SetMemberAsync" />.</summary>
+    Task RemoveMemberAsync(long teamId, long personId, CancellationToken cancellationToken);
+}

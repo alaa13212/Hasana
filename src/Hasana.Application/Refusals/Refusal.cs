@@ -115,4 +115,28 @@ public enum Refusal
 
     /// <summary>The admin sign-in link is unknown, already used or expired.</summary>
     InvalidAdminSignInLink,
+
+    /// <summary>The team name is empty or longer than the limit.</summary>
+    MissingTeamName,
+
+    /// <summary>No team has this id.</summary>
+    UnknownTeam,
+
+    /// <summary>No person in the workspace has this id.</summary>
+    UnknownPerson,
+
+    /// <summary>The role is not Lead, Dispatcher, Member or Guest.</summary>
+    UnknownRole,
+
+    /// <summary>Only a workspace admin creates a team at the top of the tree, and only they or a lead of the team or a team above create a sub-team.</summary>
+    TeamCreationNotAllowed,
+
+    /// <summary>Only a workspace admin or a lead of the team or a team above adds people to it, removes them or sets their role.</summary>
+    MembershipChangeNotAllowed,
+
+    /// <summary>Only a workspace admin places a team under another parent.</summary>
+    TeamMoveNotAllowed,
+
+    /// <summary>A team cannot be placed under itself or a team below it.</summary>
+    TeamBelowItself,
 }

@@ -1,0 +1,29 @@
+@typeparam TEnum where TEnum : struct, Enum
+@using System.Linq.Expressions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionField TValue="TEnum" Id="@Id" Label="@Label" Items="VALUES" ItemText="Localizer.Name" Value="Value" ValueChanged="ValueChanged"
+             ValueExpression="ValueExpression"/>
+
+@code {
+    private static readonly IReadOnlyList<TEnum> VALUES = Enum.GetValues<TEnum>();
+
+    /// <summary>The select's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public TEnum Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TEnum> ValueChanged { get; set; }
+
+    /// <summary>The form property the picked value goes to.</summary>
+    [Parameter]
+    public Expression<Func<TEnum>> ValueExpression { get; set; } = null!;
+}

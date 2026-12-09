@@ -1,0 +1,25 @@
+<div class="breadcrumbs text-sm">
+    <ul>
+        @foreach (Crumb crumb in Items)
+        {
+            <li>
+                <a href="@crumb.Href">
+                    @if (crumb.IsTyped)
+                    {
+                        <UserText Text="@crumb.Text"/>
+                    }
+                    else
+                    {
+                        @crumb.Text
+                    }
+                </a>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    /// <summary>The pages above this one, the furthest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Crumb> Items { get; set; } = [];
+}

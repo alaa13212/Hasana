@@ -1,0 +1,21 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Names;
+
+namespace Hasana.Domain.Teams;
+
+/// <summary>A team in the workspace's single-parent team tree.</summary>
+public sealed class Team
+{
+    public long Id { get; set; }
+
+    [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
+
+    /// <summary>The id of the team this one sits under; null at the top of the tree.</summary>
+    public long? ParentId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public Team? Parent { get; set; }
+
+    public TeamNode ToNode() => new(Id, ParentId);
+}

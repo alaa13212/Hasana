@@ -1,0 +1,199 @@
+@attribute [Route(TeamPage.ROUTE)]
+@using Hasana.Application.People
+@using Hasana.Application.Refusals
+@using Hasana.Application.Teams
+@using Hasana.Domain.Names
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_list is null)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else if (Team is not { } team)
+{
+    <PageHeading Text="@Localizer["TeamNotFound"]"/>
+}
+else
+{
+    <div @key="TeamId" class="flex flex-col gap-6">
+        <div class="flex flex-col gap-1">
+            <Breadcrumbs Items="Crumbs"/>
+            <PageHeading Text="@team.Name" IsTyped="true"/>
+            <p id="your-standing">@Standing(team.Rights)</p>
+        </div>
+
+        <PageSection Heading="@Localizer["Members"]">
+            <RefusalAlert Refusal="_refusal"/>
+            <ItemList TItem="TeamMember" Id="members" Items="_members" EmptyText="@Localizer["NoMembers"]">
+                <ItemTemplate Context="member">
+                    <span class="list-col-grow"><UserText Text="@member.Name"/></span>
+                    @if (CanManage)
+                    {
+                        <OptionPicker TValue="TeamRole" Id="@($"role-{member.PersonId}")" Label="@Localizer["Role"]" Items="ROLES"
+                                      ItemText="Localizer.Name" Value="member.Role" ValueChanged="role => SetRoleAsync(member, role)"/>
+                        <ActionButton Id="@($"remove-{member.PersonId}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                                      AriaLabel="@Localizer["RemoveMember", member.Name]" OnClick="() => RemoveAsync(member)"/>
+                    }
+                    else
+                    {
+                        <span class="badge">@Localizer.Name(member.Role)</span>
+                    }
+                </ItemTemplate>
+            </ItemList>
+
+            @if (CanManage)
+            {
+                <RefusalForm Model="_membership" Send="SetMemberAsync" SubmitText="@Localizer["AddToTeam"]" OnAccepted="LoadAsync">
+                    <FormSection Legend="@Localizer["AddPerson"]">
+                        <OptionField TValue="long?" Id="new-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
+                                     @bind-Value="_membership.PersonId"/>
+                        <EnumField TEnum="TeamRole" Id="new-member-role" Label="@Localizer["Role"]" @bind-Value="_membership.Role"/>
+                    </FormSection>
+                </RefusalForm>
+            }
+        </PageSection>
+
+        <PageSection Heading="@Localizer["SubTeams"]">
+            <TeamTreeMenu Id="sub-teams" Teams="_list.Teams" ParentId="TeamId" EmptyText="@Localizer["NoSubTeams"]"/>
+
+            @if (team.Rights.Has(TeamRight.CreateSubTeam))
+            {
+                <RefusalForm Model="_subTeam" Send="CreateSubTeamAsync" SubmitText="@Localizer["CreateSubTeam"]" OnAccepted="LoadAsync">
+                    <FormSection>
+                        <TextField Id="sub-team-name" Label="@Localizer["SubTeamName"]" MaxLength="DisplayName.MAX_LENGTH"
+                                   @bind-Value="_subTeam.Name"/>
+                    </FormSection>
+                </RefusalForm>
+            }
+        </PageSection>
+
+        @if (team.Rights.Has(TeamRight.Move))
+        {
+            <PageSection Heading="@Localizer["PlaceTeam"]">
+                <RefusalForm Model="_move" Send="MoveAsync" SubmitText="@Localizer["MoveTeam"]" OnAccepted="LoadAsync">
+                    <FormSection>
+                        <OptionField TValue="long?" Id="place-under" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
+                                     @bind-Value="_move.ParentId"/>
+                    </FormSection>
+                </RefusalForm>
+            </PageSection>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Where a team's page lives.</summary>
+    public const string ROUTE = "/teams/{TeamId:long}";
+
+    private static readonly IReadOnlyList<TeamRole> ROLES = Enum.GetValues<TeamRole>();
+
+    private readonly NewTeamForm _subTeam = new();
+    private readonly MembershipForm _membership = new();
+    private readonly MoveTeamForm _move = new();
+    private TeamList? _list;
+    private IReadOnlyList<TeamMember> _members = [];
+    private IReadOnlyList<PersonSummary> _people = [];
+    private Refusal? _refusal;
+
+    /// <summary>The id of the team the page shows.</summary>
+    [Parameter]
+    public long TeamId { get; set; }
+
+    private TeamSummary? Team => _list?.Teams.FirstOrDefault(team => team.Id == TeamId);
+
+    private bool CanManage => Team?.Rights.Has(TeamRight.ManageMembers) == true;
+
+    private TeamTree Tree => new(_list!.Teams.Select(team => team.ToNode()));
+
+    /// <summary>The team tree, then the teams above this one, the top of the tree first.</summary>
+    private IReadOnlyList<Crumb> Crumbs =>
+    [
+        new(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false),
+        .. Tree.AncestorsOf(TeamId).Reverse()
+            .Select(id => _list!.Teams.Single(team => team.Id == id))
+            .Select(ancestor => new Crumb(RouteOf(ancestor.Id), ancestor.Name, IsTyped: true)),
+    ];
+
+    /// <summary>No one yet, then every person not in the team.</summary>
+    private IReadOnlyList<long?> Candidates =>
+        [null, .. _people.Where(person => _members.All(member => member.PersonId != person.Id)).Select(person => (long?)person.Id)];
+
+    /// <summary>The top of the tree, then every team this one may go under.</summary>
+    private IReadOnlyList<long?> Parents
+    {
+        get
+        {
+            TeamTree tree = Tree;
+            return [null, .. _list!.Teams.Where(team => !tree.IsSameOrBelow(team.Id, TeamId)).Select(team => (long?)team.Id)];
+        }
+    }
+
+    /// <summary>The page of the team with <paramref name="teamId" />.</summary>
+    public static string RouteOf(long teamId) => $"{TeamsPage.ROUTE}/{teamId}";
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _list = await TeamService.GetTeamsAsync(CancellationToken.None);
+        if (Team is not { } team)
+            return;
+
+        _members = await TeamService.GetMembersAsync(TeamId, CancellationToken.None);
+        _people = team.Rights.Has(TeamRight.ManageMembers) ? await TeamService.GetPeopleAsync(CancellationToken.None) : [];
+        _subTeam.Name = string.Empty;
+        _subTeam.ParentId = TeamId;
+        _membership.TeamId = TeamId;
+        _membership.PersonId = null;
+        _move.TeamId = TeamId;
+        _move.ParentId = team.ParentId;
+    }
+
+    private string Standing(TeamRights rights)
+    {
+        if (rights.Role is { } role)
+            return Localizer["YourRole", Localizer.Name(role)];
+        if (rights.Has(TeamRight.Lead))
+            return Localizer["YouLeadAbove"];
+
+        return rights.Has(TeamRight.Dispatch) ? Localizer["YouDispatchAbove"] : string.Empty;
+    }
+
+    private string PersonText(long? personId) =>
+        _people.FirstOrDefault(candidate => candidate.Id == personId) is { } person
+            ? Localizer["PersonAndEmail", person.Name, person.Email]
+            : Localizer["ChoosePerson"];
+
+    private string ParentText(long? teamId) =>
+        _list!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["TopOfTree"];
+
+    private Task SetMemberAsync(MembershipForm form) => TeamService.SetMemberAsync(form, CancellationToken.None);
+
+    private Task CreateSubTeamAsync(NewTeamForm form) => TeamService.CreateTeamAsync(form, CancellationToken.None);
+
+    private Task MoveAsync(MoveTeamForm form) => TeamService.MoveTeamAsync(form, CancellationToken.None);
+
+    private Task SetRoleAsync(TeamMember member, TeamRole role) =>
+        ActAsync(() => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = member.PersonId, Role = role }, CancellationToken.None));
+
+    private Task RemoveAsync(TeamMember member) => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None));
+
+    /// <summary>Runs a change made outside a form, shows what it was refused for, if anything, and reloads the team.</summary>
+    private async Task ActAsync(Func<Task> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change();
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+}

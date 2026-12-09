@@ -150,6 +150,60 @@
   <data name="MoveDown" xml:space="preserve">
     <value>Move down</value>
   </data>
+  <data name="Teams" xml:space="preserve">
+    <value>Teams</value>
+  </data>
+  <data name="TeamName" xml:space="preserve">
+    <value>Team name</value>
+  </data>
+  <data name="CreateTeam" xml:space="preserve">
+    <value>Create team</value>
+  </data>
+  <data name="NoTeams" xml:space="preserve">
+    <value>No teams yet.</value>
+  </data>
+  <data name="TeamNotFound" xml:space="preserve">
+    <value>This team does not exist.</value>
+  </data>
+  <data name="SubTeams" xml:space="preserve">
+    <value>Sub-teams</value>
+  </data>
+  <data name="NoSubTeams" xml:space="preserve">
+    <value>No sub-teams yet.</value>
+  </data>
+  <data name="SubTeamName" xml:space="preserve">
+    <value>Sub-team name</value>
+  </data>
+  <data name="CreateSubTeam" xml:space="preserve">
+    <value>Create sub-team</value>
+  </data>
+  <data name="Members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="NoMembers" xml:space="preserve">
+    <value>No one belongs to this team yet.</value>
+  </data>
+  <data name="AddPerson" xml:space="preserve">
+    <value>Add a person</value>
+  </data>
+  <data name="Person" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="ChoosePerson" xml:space="preserve">
+    <value>Choose a person</value>
+  </data>
+  <data name="PersonAndEmail" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="Role" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="AddToTeam" xml:space="preserve">
+    <value>Add to team</value>
+  </data>
+  <data name="RemoveMember" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>Remove</value>
   </data>
@@ -455,5 +509,62 @@
   </data>
   <data name="RefusalInvalidAdminSignInLink" xml:space="preserve">
     <value>This link has been used or has expired. Run the admin-link command again for a new one.</value>
+  </data>
+  <data name="TeamRoleLead" xml:space="preserve">
+    <value>Lead</value>
+  </data>
+  <data name="TeamRoleDispatcher" xml:space="preserve">
+    <value>Dispatcher</value>
+  </data>
+  <data name="TeamRoleMember" xml:space="preserve">
+    <value>Member</value>
+  </data>
+  <data name="TeamRoleGuest" xml:space="preserve">
+    <value>Guest</value>
+  </data>
+  <data name="YourRole" xml:space="preserve">
+    <value>Your role: {0}</value>
+  </data>
+  <data name="YouLeadAbove" xml:space="preserve">
+    <value>You lead a team above this one, so you act as its lead and Dispatcher.</value>
+  </data>
+  <data name="YouDispatchAbove" xml:space="preserve">
+    <value>You are a Dispatcher of a team above this one, so you act as its Dispatcher.</value>
+  </data>
+  <data name="PlaceTeam" xml:space="preserve">
+    <value>Place in the tree</value>
+  </data>
+  <data name="PlaceUnder" xml:space="preserve">
+    <value>Place under</value>
+  </data>
+  <data name="TopOfTree" xml:space="preserve">
+    <value>Top of the tree</value>
+  </data>
+  <data name="MoveTeam" xml:space="preserve">
+    <value>Move team</value>
+  </data>
+  <data name="RefusalMissingTeamName" xml:space="preserve">
+    <value>Enter the team's name.</value>
+  </data>
+  <data name="RefusalUnknownTeam" xml:space="preserve">
+    <value>This team no longer exists. Reload the page.</value>
+  </data>
+  <data name="RefusalUnknownPerson" xml:space="preserve">
+    <value>Choose a person from the list.</value>
+  </data>
+  <data name="RefusalUnknownRole" xml:space="preserve">
+    <value>Choose Lead, Dispatcher, Member or Guest.</value>
+  </data>
+  <data name="RefusalTeamCreationNotAllowed" xml:space="preserve">
+    <value>Only a workspace admin, or a lead of this team or a team above it, can create a team here.</value>
+  </data>
+  <data name="RefusalMembershipChangeNotAllowed" xml:space="preserve">
+    <value>Only a workspace admin, or a lead of this team or a team above it, can change who belongs to it.</value>
+  </data>
+  <data name="RefusalTeamMoveNotAllowed" xml:space="preserve">
+    <value>Only a workspace admin can move a team.</value>
+  </data>
+  <data name="RefusalTeamBelowItself" xml:space="preserve">
+    <value>A team cannot go under itself or a team below it.</value>
   </data>
 </root>

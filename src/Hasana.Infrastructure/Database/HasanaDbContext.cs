@@ -5,6 +5,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Teams;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,11 +29,29 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<AdminSignInLink> AdminSignInLinks => Set<AdminSignInLink>();
 
+    public DbSet<Team> Teams => Set<Team>();
+
+    public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
+
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
+
+    /// <summary>The workspace's team tree as it stands.</summary>
+    public async Task<TeamTree> ReadTeamTreeAsync(CancellationToken cancellationToken) =>
+        new(await Teams.Select(team => new TeamNode(team.Id, team.ParentId)).ToListAsync(cancellationToken));
+
+    /// <summary>Whether <paramref name="personId" /> is a workspace admin, and their role in each team they belong to.</summary>
+    public async Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
+    {
+        bool isWorkspaceAdmin = await People.AnyAsync(person => person.Id == personId && person.IsWorkspaceAdmin, cancellationToken);
+        Dictionary<long, TeamRole> roles = await TeamMemberships
+            .Where(membership => membership.PersonId == personId)
+            .ToDictionaryAsync(membership => membership.TeamId, membership => membership.Role, cancellationToken);
+        return new WorkspaceStanding(isWorkspaceAdmin, roles);
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.Properties<Language>().HaveConversion<LanguageConverter>().HaveMaxLength(LanguageConverter.MAX_LENGTH);

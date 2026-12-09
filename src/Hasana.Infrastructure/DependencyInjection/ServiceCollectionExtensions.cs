@@ -9,6 +9,7 @@ using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Application.Teams;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Calendar;
@@ -24,6 +25,7 @@ using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
+using Hasana.Infrastructure.Teams;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -75,6 +77,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
         services.AddScoped<IAdminSignInLinkService, AdminSignInLinkService>();
         services.AddScoped<ISignInProviderService, SignInProviderService>();
+        services.AddScoped<ITeamRights, TeamRightsService>();
+        services.AddScoped<ITeamService, TeamService>();
         if (!shouldRunJobs)
             return services;
 
