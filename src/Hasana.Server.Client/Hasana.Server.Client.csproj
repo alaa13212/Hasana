@@ -1,9 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
   <PropertyGroup>
-    <!-- English is the fallback for missing strings; Arabic needs the full ICU data. -->
     <NeutralLanguage>en</NeutralLanguage>
     <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
-    <SatelliteResourceLanguages>en;ar</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
@@ -12,4 +10,5 @@
   <ItemGroup>
     <ProjectReference Include="..\Hasana.Application\Hasana.Application.csproj" />
   </ItemGroup>
+  <Import Project="Build\tailwind.targets" />
 </Project>

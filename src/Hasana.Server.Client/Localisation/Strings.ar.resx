@@ -27,4 +27,22 @@
   <data name="NotFoundMessage" xml:space="preserve">
     <value>عذرًا، المحتوى الذي تبحث عنه غير موجود.</value>
   </data>
+  <data name="Home" xml:space="preserve">
+    <value>الرئيسية</value>
+  </data>
+  <data name="OpenMenu" xml:space="preserve">
+    <value>فتح القائمة</value>
+  </data>
+  <data name="CloseMenu" xml:space="preserve">
+    <value>إغلاق القائمة</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>إغلاق</value>
+  </data>
+  <data name="LanguageNotSaved" xml:space="preserve">
+    <value>يمنع متصفحك حفظ اللغة، لذا تبقى كما هي.</value>
+  </data>
 </root>

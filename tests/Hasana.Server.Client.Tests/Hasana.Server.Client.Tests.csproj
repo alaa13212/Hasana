@@ -5,7 +5,4 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hasana.Server.Client\Hasana.Server.Client.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <None Include="..\..\src\Hasana.Server.Client\wwwroot\css\*.css" LinkBase="css" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
 </Project>

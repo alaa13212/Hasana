@@ -2,49 +2,69 @@ using System.Globalization;
 
 namespace Hasana.Server.Client.Localisation;
 
-/// <summary>
-/// Chooses the interface language and builds its culture: Western digits and the Gregorian calendar for every language.
-/// </summary>
-public static class Language
+/// <summary>An interface language Hasana offers its members.</summary>
+public sealed class Language
 {
-    public const string ENGLISH = "en";
-    public const string ARABIC = "ar";
+    public static readonly Language ENGLISH = new("en", "d MMM yyyy");
+    public static readonly Language ARABIC = new("ar");
 
-    /// <summary>The <c>localStorage</c> key that holds the language a member picked.</summary>
-    public const string STORAGE_KEY = "hasana.language";
+    /// <summary>The language for a member whose browser asks for none of the listed ones.</summary>
+    public static readonly Language WORKSPACE_DEFAULT = ENGLISH;
 
-    /// <summary>Dates read like 8 Dec 2026 in English and 8 ديسمبر 2026 in Arabic.</summary>
-    public const string SHORT_DATE_PATTERN = "d MMM yyyy";
+    /// <summary>The languages members can pick.</summary>
+    public static readonly IReadOnlyList<Language> LISTED = [ENGLISH, ARABIC];
 
-    /// <summary>A language is listed only when it translates at least this share of the English strings.</summary>
-    public const double MINIMUM_COVERAGE = 0.8;
+    private readonly string? _shortDatePattern;
 
-    // ponytail: the workspace default becomes an organisation setting with the Setup page (#7); English until then.
-    public const string WORKSPACE_DEFAULT = ENGLISH;
-
-    /// <summary>The languages offered to members; LanguageTests holds each to <see cref="MINIMUM_COVERAGE"/>.</summary>
-    public static readonly string[] LISTED = [ENGLISH, ARABIC];
-
-    /// <summary>The member's pick, else the browser's language, else the workspace default.</summary>
-    public static string Resolve(string? picked, CultureInfo browser, string workspaceDefault)
+    private Language(string code, string? shortDatePattern = null)
     {
-        if (picked is not null && LISTED.Contains(picked))
-            return picked;
-
-        string browserLanguage = browser.TwoLetterISOLanguageName;
-        return LISTED.Contains(browserLanguage) ? browserLanguage : workspaceDefault;
+        Code = code;
+        _shortDatePattern = shortDatePattern;
     }
 
-    public static CultureInfo CreateCulture(string language)
+    /// <summary>The two-letter ISO code, such as ar.</summary>
+    public string Code { get; }
+
+    /// <summary>The language's name written in itself, such as العربية.</summary>
+    public string NativeName => CultureInfo.GetCultureInfo(Code).NativeName;
+
+    public TextDirection Direction => CultureInfo.GetCultureInfo(Code).TextInfo.IsRightToLeft ? TextDirection.Rtl : TextDirection.Ltr;
+
+    /// <summary>The HTML <c>dir</c> value of <see cref="Direction" />.</summary>
+    public string HtmlDirection => Direction.ToString().ToLowerInvariant();
+
+    /// <summary>The language of the current UI culture.</summary>
+    public static Language Current => Find(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? WORKSPACE_DEFAULT;
+
+    /// <summary>The listed language with this code, or null.</summary>
+    public static Language? Find(string? code) => LISTED.FirstOrDefault(language => language.Code == code);
+
+    /// <summary>The member's pick, else the browser's language, else the workspace default.</summary>
+    public static Language Resolve(string? picked, CultureInfo browser) =>
+        Find(picked) ?? Find(browser.TwoLetterISOLanguageName) ?? WORKSPACE_DEFAULT;
+
+    /// <summary>The culture this language formats with: Western digits and the Gregorian calendar.</summary>
+    public CultureInfo CreateCulture()
     {
-        CultureInfo culture = new(language);
+        CultureInfo culture = new(Code);
         culture.DateTimeFormat.Calendar = new GregorianCalendar();
-        culture.DateTimeFormat.ShortDatePattern = SHORT_DATE_PATTERN;
-        // Arabic's own separators (1٬234٫5) belong with Arabic-Indic digits; with Western digits it writes 1,234.5.
-        culture.NumberFormat = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
+        culture.NumberFormat.NativeDigits = CultureInfo.InvariantCulture.NumberFormat.NativeDigits;
+        culture.NumberFormat.DigitSubstitution = DigitShapes.None;
+        if (_shortDatePattern is not null)
+            culture.DateTimeFormat.ShortDatePattern = _shortDatePattern;
+
         return culture;
     }
 
-    /// <summary>The HTML <c>dir</c> value for a culture.</summary>
-    public static string Direction(CultureInfo culture) => culture.TextInfo.IsRightToLeft ? "rtl" : "ltr";
+    /// <summary>Makes this language the culture of the running app.</summary>
+    public void Apply()
+    {
+        CultureInfo culture = CreateCulture();
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+    }
+
+    public override string ToString() => Code;
 }

@@ -1,6 +1,6 @@
 @page "/not-found"
 @layout MainLayout
-@inject IStringLocalizer<Strings> L
+@inject IStringLocalizer<Strings> Localizer
 
-<h1>@L["NotFoundTitle"]</h1>
-<p>@L["NotFoundMessage"]</p>
+<h1 class="text-2xl font-bold">@Localizer["NotFoundTitle"]</h1>
+<p>@Localizer["NotFoundMessage"]</p>

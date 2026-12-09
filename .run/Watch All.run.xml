@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Watch All" type="CompoundRunConfigurationType">
+    <toRun name="Watch Tailwind" type="ShConfigurationType" />
+    <toRun name="Watch" type="ShConfigurationType" />
+    <method v="2" />
+  </configuration>
+</component>

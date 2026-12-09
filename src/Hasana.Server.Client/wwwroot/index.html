@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 
 <head>
     <meta charset="utf-8" />
@@ -18,10 +18,12 @@
         <div class="loading-progress-text"></div>
     </div>
 
-    <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+    <div id="blazor-error-ui" class="toast toast-end z-50">
+        <div role="alert" class="alert alert-error">
+            <span>An unhandled error has occurred.</span>
+            <a href="." class="reload link">Reload</a>
+            <button type="button" class="dismiss btn btn-ghost btn-sm btn-square" aria-label="Dismiss">🗙</button>
+        </div>
     </div>
     <script src="_framework/blazor.webassembly.js"></script>
 </body>

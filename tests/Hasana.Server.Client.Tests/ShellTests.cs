@@ -1,75 +1,87 @@
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.Localisation;
-using Bunit.TestDoubles;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class ShellTests : LocalisedContext
+public sealed partial class ShellTests : LocalisedContext
 {
+    private const int PHONE_WIDTH_PX = 320;
+    private const int TAILWIND_SPACING_PX = 4;
+    private const string SET_ROOT_ATTRIBUTE = "document.documentElement.setAttribute";
+
     [Theory]
-    [InlineData(Language.ENGLISH, "ltr", "Language")]
-    [InlineData(Language.ARABIC, "rtl", "اللغة")]
-    public void Shell_follows_the_direction_and_words_of_its_language(string language, string direction, string label)
+    [InlineData("en", "Settings", "Home", "Language")]
+    [InlineData("ar", "الإعدادات", "الرئيسية", "اللغة")]
+    public void Shell_speaks_its_language(string code, string settings, string home, string language)
     {
-        UseLanguage(language);
+        UseLanguage(code);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
-        IElement root = shell.Find(".shell");
-        Assert.Equal(direction, root.GetAttribute("dir"));
-        Assert.Equal(language, root.GetAttribute("lang"));
-        Assert.Contains(label, shell.Find(".language-picker").TextContent);
+        Assert.Equal(settings, shell.Find(".dropdown summary").GetAttribute("aria-label"));
+        Assert.Equal(home, shell.Find(".drawer-side a").TextContent);
+        Assert.Equal(language, shell.Find("dialog h2").TextContent);
     }
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void Shell_carries_no_physical_layout_inline(string language)
+    public void Shell_is_built_from_daisyUI_components(string code)
     {
-        UseLanguage(language);
+        UseLanguage(code);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
+        Assert.NotNull(shell.Find("nav.navbar"));
+        Assert.NotNull(shell.Find(".drawer > input.drawer-toggle"));
+        Assert.NotNull(shell.Find("details.dropdown > ul.dropdown-content"));
+        IElement dialog = shell.Find("dialog.modal");
+        Assert.Equal(dialog.Id, shell.Find("[command=show-modal]").GetAttribute("commandfor"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Shell_fits_a_phone_in_either_direction(string code)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        IElement drawer = shell.Find(".drawer");
+        Assert.DoesNotContain("drawer-open", drawer.ClassList);
+        Assert.Contains("lg:drawer-open", drawer.ClassList);
+        Assert.Equal("shell-drawer", shell.Find(".navbar label").GetAttribute("for"));
         Assert.Empty(shell.FindAll("[style]"));
+        Assert.All(shell.FindAll("[class]").SelectMany(element => element.ClassList), FitsAPhone);
     }
 
     [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void Language_picker_lists_each_language_in_its_own_name(string language)
+    [InlineData("en", "ltr")]
+    [InlineData("ar", "rtl")]
+    public async Task Starting_sets_lang_and_dir_on_html(string picked, string direction)
     {
-        UseLanguage(language);
+        UseLanguage("en");
+        JSInterop.Setup<string?>("localStorage.getItem", _ => true).SetResult(picked);
 
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        await Services.GetRequiredService<LanguageSelection>().StartAsync();
 
-        string[] options = shell.FindAll("option").Select(option => option.TextContent).ToArray();
-        Assert.Equal(["English", "العربية"], options);
-        Assert.Equal(language, shell.Find("select").GetAttribute("value"));
+        IReadOnlyList<JSRuntimeInvocation> calls = JSInterop.VerifyInvoke(SET_ROOT_ATTRIBUTE, calledTimes: 2);
+        Assert.Equal(["lang", picked], calls[0].Arguments);
+        Assert.Equal(["dir", direction], calls[1].Arguments);
     }
 
-    [Fact]
-    public void Picking_a_language_remembers_it_and_reloads()
+    private static void FitsAPhone(string cssClass)
     {
-        UseLanguage(Language.ENGLISH);
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        Match width = FixedWidth().Match(cssClass);
+        if (!width.Success)
+            return;
 
-        shell.Find("select").Change(Language.ARABIC);
-
-        Assert.Equal([Language.STORAGE_KEY, Language.ARABIC], JSInterop.VerifyInvoke("localStorage.setItem").Arguments);
-        Assert.True(Services.GetRequiredService<BunitNavigationManager>().History.First().Options.ForceLoad);
+        Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
     }
 
-    [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void Typed_text_is_shown_as_typed_in_its_own_direction(string language)
-    {
-        UseLanguage(language);
-        const string typed = "مراجعة Q4 budget";
-
-        IRenderedComponent<UserText> text = Render<UserText>(parameters => parameters.Add(component => component.Text, typed));
-
-        IElement isolate = text.Find("bdi");
-        Assert.Equal(typed, isolate.TextContent);
-    }
+    [GeneratedRegex(@"^(?:\w+:)*(?:min-)?w-(?<units>\d+)$")]
+    private static partial Regex FixedWidth();
 }

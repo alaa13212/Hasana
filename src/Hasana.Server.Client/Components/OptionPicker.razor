@@ -1,0 +1,43 @@
+@typeparam TValue
+
+<label class="select">
+    <span class="label">@Label</span>
+    <select value="@SelectedIndex" @onchange="ChangeAsync">
+        @for (int index = 0; index < Items.Count; index++)
+        {
+            <option value="@index">@ItemText(Items[index])</option>
+        }
+    </select>
+</label>
+
+@code {
+    /// <summary>The options, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The option picked now.</summary>
+    [Parameter]
+    public TValue? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>The words shown beside the options.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The words shown for an option.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = item => item?.ToString() ?? string.Empty;
+
+    private int SelectedIndex => Items.ToList().FindIndex(item => EqualityComparer<TValue>.Default.Equals(item, Value));
+
+    private async Task ChangeAsync(ChangeEventArgs args)
+    {
+        if (!int.TryParse(args.Value?.ToString(), out int index) || index < 0 || index >= Items.Count)
+            return;
+
+        Value = Items[index];
+        await ValueChanged.InvokeAsync(Value);
+    }
+}

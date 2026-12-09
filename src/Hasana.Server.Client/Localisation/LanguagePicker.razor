@@ -1,31 +1,19 @@
-@inject IStringLocalizer<Strings> L
-@inject IJSRuntime Js
-@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+@inject LanguageSelection LanguageSelection
 
-<label class="language-picker">
-    @L["Language"]
-    <select value="@CultureInfo.CurrentUICulture.TwoLetterISOLanguageName" @onchange="PickAsync">
-        @foreach (string language in Language.LISTED)
-        {
-            <option value="@language" lang="@language">@CultureInfo.GetCultureInfo(language).NativeName</option>
-        }
-    </select>
-</label>
+<OptionPicker TValue="Language" Items="Language.LISTED" Value="Language.Current" ValueChanged="PickAsync"
+              Label="@Localizer["Language"]" ItemText="language => language.NativeName"/>
+
+@if (_isNotSaved)
+{
+    <div class="toast toast-end">
+        <div role="alert" class="alert alert-warning">@Localizer["LanguageNotSaved"]</div>
+    </div>
+}
 
 @code {
-    // ponytail: the pick lives in the browser until members have accounts (#10); move it to the member then.
-    private async Task PickAsync(ChangeEventArgs args)
-    {
-        try
-        {
-            await Js.InvokeVoidAsync("localStorage.setItem", Language.STORAGE_KEY, args.Value);
-        }
-        catch (JSException)
-        {
-            // Storage is blocked (private browsing): the pick cannot outlive a reload, so stay as we are.
-            return;
-        }
+    private bool _isNotSaved;
 
-        Navigation.Refresh(forceReload: true);
-    }
+    private async Task PickAsync(Language language) =>
+        _isNotSaved = !await LanguageSelection.PickAsync(language);
 }
