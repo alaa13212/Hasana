@@ -21,7 +21,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     range="$remote_sha..$local_sha"
   fi
   # Commit messages, file paths and added lines of every new commit.
-  # ponytail: scans added lines only; a word already in pushed history is not re-flagged.
   hits=$(git log --format='commit %h%n%B' -p -U0 --no-color $range |
     grep -v '^-' | grep -i -F -f "$words")
   if [ -n "$hits" ]; then

@@ -12,10 +12,10 @@ namespace Hasana.RemoteService.Tests;
 
 public sealed class RemoteServiceTests : IAsyncLifetime
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private WebApplication _server = null!;
     private ICalculator _calculator = null!;
-
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
     {

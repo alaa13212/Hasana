@@ -5,6 +5,7 @@
     <OutputType>Exe</OutputType>
     <!-- Layers with no tests yet still pass; exit code 8 means "zero tests ran". -->
     <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
+    <NoWarn>$(NoWarn);HSN0012</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
