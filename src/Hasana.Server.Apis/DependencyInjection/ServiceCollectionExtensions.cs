@@ -1,4 +1,8 @@
+using Hasana.Application.DependencyInjection;
+using Hasana.Application.SignIn;
 using Hasana.RemoteService.Server.DependencyInjection;
+using Hasana.Server.Apis.SignIn;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.DependencyInjection;
@@ -6,8 +10,15 @@ namespace Hasana.Server.Apis.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers the versioned HTTP API, the only way in for the Blazor client, the MCP server and tests.
-    ///     Map it with the generated <c>MapRemoteServices()</c>.
+    ///     Registers the versioned HTTP API, the only way in for the Blazor client, the MCP server and tests, and the
+    ///     cookie sessions that sign people in to it. Map it with the generated <c>MapRemoteServices()</c>.
     /// </summary>
-    public static IServiceCollection AddServerApis(this IServiceCollection services) => services.AddRemoteServiceServer();
+    public static IServiceCollection AddServerApis(this IServiceCollection services)
+    {
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(CookieSession.Configure);
+        services.AddAuthorization();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentSession, CookieSession>();
+        return services.AddRemoteServiceServer().AddApplicationRefusals();
+    }
 }

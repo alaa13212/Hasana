@@ -20,7 +20,9 @@ WebApplication app = builder.Build();
 if (role.ShouldServePages)
 {
     app.MapStaticAssets();
-    app.MapRemoteServices();
+    app.UseAuthentication();
+    app.UseAuthorization();
+    app.MapRemoteServices().RequireAuthorization();
     app.MapFallbackToFile("index.html");
 }
 
