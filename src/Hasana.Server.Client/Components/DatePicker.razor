@@ -134,9 +134,7 @@
     }
 
     private string DayClass(DateOnly day, bool isWorkingDay) => string.Join(' ',
-        DAY_CLASS,
-        isWorkingDay ? null : NON_WORKING_DAY_CLASS,
-        day == Value ? SELECTED_DAY_CLASS : null).TrimEnd();
+        new[] { DAY_CLASS, isWorkingDay ? null : NON_WORKING_DAY_CLASS, day == Value ? SELECTED_DAY_CLASS : null }.OfType<string>());
 
     private void Toggle()
     {
