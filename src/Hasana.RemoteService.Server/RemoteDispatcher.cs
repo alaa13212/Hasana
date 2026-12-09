@@ -52,10 +52,7 @@ public sealed class RemoteDispatcher(
     private static IResult Envelope(RemoteEnvelope envelope, int statusCode = StatusCodes.Status200OK) =>
         Results.Json(envelope, RemoteJson.OPTIONS, statusCode: statusCode);
 
-    /// <summary>
-    ///     The answer to a call not sent as JSON, which a page on another site could send with a session cookie
-    ///     without the browser asking the server first.
-    /// </summary>
+    /// <summary>The answer to a call not sent as JSON.</summary>
     private static IResult NotJson() =>
         Envelope(new RemoteEnvelope { Status = RemoteStatus.Fault, Message = NOT_JSON_MESSAGE },
             StatusCodes.Status415UnsupportedMediaType);

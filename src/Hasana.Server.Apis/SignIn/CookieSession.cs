@@ -7,16 +7,15 @@ using Microsoft.AspNetCore.Http;
 
 namespace Hasana.Server.Apis.SignIn;
 
-/// <summary>
-///     A session kept in a sealed cookie that ends after <see cref="LIFETIME" /> without use. Every use more than
-///     <see cref="RENEW_AFTER" /> after the cookie was sealed seals a fresh one, so the lifetime counts from the last use.
-/// </summary>
+/// <summary>A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use.</summary>
 internal sealed class CookieSession(IHttpContextAccessor accessor) : ICurrentSession
 {
-    public const string COOKIE_NAME = "hasana.session";
+    private const string COOKIE_NAME = "hasana.session";
 
-    public static readonly TimeSpan LIFETIME = TimeSpan.FromDays(30);
-    public static readonly TimeSpan RENEW_AFTER = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan LIFETIME = TimeSpan.FromDays(30);
+
+    /// <summary>How old a cookie gets before its next use seals a fresh one.</summary>
+    private static readonly TimeSpan RENEW_AFTER = TimeSpan.FromMinutes(1);
 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("A session exists only inside an HTTP request.");
 

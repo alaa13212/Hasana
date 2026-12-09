@@ -21,13 +21,13 @@ public static class ServiceCollectionExtensions
 {
     private const string CONNECTION_STRING_NAME = "Hasana";
 
-    /// <summary>The name every container of an install shares, so each reads the session cookies the others seal.</summary>
+    /// <summary>The Data Protection application name of every Hasana container.</summary>
     private const string DATA_PROTECTION_APPLICATION = "Hasana";
 
     /// <summary>
-    ///     Registers the database, every Application interface Infrastructure implements and, when
-    ///     <paramref name="shouldRunJobs" /> is set, the worker that runs queued jobs. Requests have no session until
-    ///     the host registers its own <see cref="ICurrentSession" />.
+    ///     Registers the database, every Application interface Infrastructure implements, an
+    ///     <see cref="ICurrentSession" /> with no session that a host's own registration replaces and, when
+    ///     <paramref name="shouldRunJobs" /> is set, the worker that runs queued jobs.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool shouldRunJobs)
     {
