@@ -94,6 +94,11 @@
         color: var(--color-error);
     }
 
+    .non-working-day:not(.btn-active) {
+        background-color: var(--color-base-300);
+        color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+    }
+
     .blazor-error-boundary {
         display: flex;
         align-items: center;

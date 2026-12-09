@@ -1,0 +1,203 @@
+@using System.Globalization
+@using Hasana.Domain.Calendar
+@inject IStringLocalizer<Strings> Localizer
+
+<label class="label" for="@Id">@Label</label>
+<div class="dropdown @(_isOpen ? "dropdown-open" : null)">
+    <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
+            @ref="_trigger" @onclick="Toggle">
+        @(Value?.ToString("d", CultureInfo.CurrentCulture) ?? Localizer["PickDate"].Value)
+    </button>
+    @if (_isOpen)
+    {
+        <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="-1" aria-hidden="true" @onclick="Close"></button>
+        <div class="dropdown-content z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label">
+            <div class="flex items-center justify-between gap-2">
+                <button type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["PreviousMonth"]" @onclick="ShowPreviousMonth">
+                    <svg class="size-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/>
+                    </svg>
+                </button>
+                <span class="font-semibold" aria-live="polite">@_focused.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</span>
+                <button type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["NextMonth"]" @onclick="ShowNextMonth">
+                    <svg class="size-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/>
+                    </svg>
+                </button>
+            </div>
+            <table role="grid" class="text-center">
+                <thead>
+                <tr>
+                    @foreach (DayOfWeek day in WeekDays)
+                    {
+                        <th scope="col" class="p-1 text-xs font-normal" abbr="@Format.GetDayName(day)">@Format.GetShortestDayName(day)</th>
+                    }
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (DateOnly?[] week in Weeks)
+                {
+                    <tr>
+                        @foreach (DateOnly? cell in week)
+                        {
+                            @if (cell is { } day)
+                            {
+                                bool isWorkingDay = Calendar.IsWorkingDay(day);
+                                <td role="gridcell" aria-selected="@(day == Value ? "true" : "false")">
+                                    <button type="button" class="@DayClass(day, isWorkingDay)" tabindex="@(day == _focused ? 0 : -1)"
+                                            data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
+                                            aria-current="@(day == Calendar.Today ? "date" : null)"
+                                            title="@(isWorkingDay ? null : Localizer["NonWorkingDay"].Value)"
+                                            @ref="_days[day]" @onclick="() => PickAsync(day)" @onkeydown="MoveAsync">
+                                        @day.Day.ToString(CultureInfo.CurrentCulture)
+                                    </button>
+                                </td>
+                            }
+                            else
+                            {
+                                <td></td>
+                            }
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private const string MONTH_FORMAT = "MMMM yyyy";
+    private const string DATA_DATE_FORMAT = "yyyy-MM-dd";
+    private const int DAYS_IN_WEEK = 7;
+    private const string DAY_CLASS = "btn btn-square btn-ghost btn-sm font-normal";
+    private const string NON_WORKING_DAY_CLASS = "non-working-day";
+    private const string SELECTED_DAY_CLASS = "btn-active btn-primary";
+    private const string ESCAPE_KEY = "Escape";
+    private const string ARROW_RIGHT_KEY = "ArrowRight";
+    private const string ARROW_LEFT_KEY = "ArrowLeft";
+    private const string ARROW_DOWN_KEY = "ArrowDown";
+    private const string ARROW_UP_KEY = "ArrowUp";
+    private const string PAGE_DOWN_KEY = "PageDown";
+    private const string PAGE_UP_KEY = "PageUp";
+
+    private readonly Dictionary<DateOnly, ElementReference> _days = new();
+    private ElementReference _trigger;
+    private bool _isOpen;
+    private bool _shouldFocusDay;
+    private DateOnly _focused;
+
+    /// <summary>The trigger button's element id, which its label points at.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the date asked for.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The organisation's working calendar, which says which days to shade.</summary>
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    /// <summary>The date picked, or null for none yet.</summary>
+    [Parameter]
+    public DateOnly? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    private static DateTimeFormatInfo Format => CultureInfo.CurrentCulture.DateTimeFormat;
+
+    private static IEnumerable<DayOfWeek> WeekDays =>
+        Enumerable.Range(0, DAYS_IN_WEEK).Select(offset => (DayOfWeek)(((int)Format.FirstDayOfWeek + offset) % DAYS_IN_WEEK));
+
+    private IEnumerable<DateOnly?[]> Weeks
+    {
+        get
+        {
+            DateOnly first = new(_focused.Year, _focused.Month, 1);
+            int leadingBlanks = ((int)first.DayOfWeek - (int)Format.FirstDayOfWeek + DAYS_IN_WEEK) % DAYS_IN_WEEK;
+            DateOnly?[] cells = Enumerable.Repeat<DateOnly?>(null, leadingBlanks)
+                .Concat(Enumerable.Range(0, DateTime.DaysInMonth(first.Year, first.Month)).Select(offset => (DateOnly?)first.AddDays(offset)))
+                .ToArray();
+            return cells.Chunk(DAYS_IN_WEEK).Select(week => week.Concat(Enumerable.Repeat<DateOnly?>(null, DAYS_IN_WEEK - week.Length)).ToArray());
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_shouldFocusDay || !_days.TryGetValue(_focused, out ElementReference day))
+            return;
+
+        _shouldFocusDay = false;
+        await day.FocusAsync();
+    }
+
+    private string DayClass(DateOnly day, bool isWorkingDay) => string.Join(' ',
+        DAY_CLASS,
+        isWorkingDay ? null : NON_WORKING_DAY_CLASS,
+        day == Value ? SELECTED_DAY_CLASS : null).TrimEnd();
+
+    private void Toggle()
+    {
+        if (_isOpen)
+        {
+            Close();
+            return;
+        }
+
+        _focused = Value ?? Calendar.Today;
+        _isOpen = true;
+        _shouldFocusDay = true;
+    }
+
+    private void Close()
+    {
+        _isOpen = false;
+        _days.Clear();
+    }
+
+    private async Task MoveAsync(KeyboardEventArgs key)
+    {
+        if (key.Key == ESCAPE_KEY)
+        {
+            Close();
+            await _trigger.FocusAsync();
+            return;
+        }
+
+        if (DayAfter(key.Key) is not { } day)
+            return;
+
+        _focused = day;
+        _shouldFocusDay = true;
+    }
+
+    /// <summary>The day <paramref name="key" /> moves the focus to, or null when it is no movement key.</summary>
+    private DateOnly? DayAfter(string key)
+    {
+        int forward = Language.Current.Direction == TextDirection.Rtl ? -1 : 1;
+        return key switch
+        {
+            ARROW_RIGHT_KEY => _focused.AddDays(forward),
+            ARROW_LEFT_KEY => _focused.AddDays(-forward),
+            ARROW_DOWN_KEY => _focused.AddDays(DAYS_IN_WEEK),
+            ARROW_UP_KEY => _focused.AddDays(-DAYS_IN_WEEK),
+            PAGE_DOWN_KEY => _focused.AddMonths(1),
+            PAGE_UP_KEY => _focused.AddMonths(-1),
+            _ => null,
+        };
+    }
+
+    private void ShowPreviousMonth() => _focused = _focused.AddMonths(-1);
+
+    private void ShowNextMonth() => _focused = _focused.AddMonths(1);
+
+    private async Task PickAsync(DateOnly day)
+    {
+        Close();
+        Value = day;
+        await ValueChanged.InvokeAsync(day);
+        await _trigger.FocusAsync();
+    }
+}
