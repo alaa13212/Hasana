@@ -1,7 +1,9 @@
 @attribute [Route(SetupPage.ROUTE)]
 @layout EntryLayout
+@using Hasana.Domain.SignIn
 @using Hasana.Application.Refusals
 @using Hasana.Application.Setup
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Names
 @inject ISetupService SetupService
 @inject NavigationManager Navigation
@@ -10,26 +12,56 @@
 
 <SignInGate Route="@ROUTE">
     <PageHeading Text="@Localizer["SetupTitle"]"/>
-    <p>@Localizer["SetupIntro"]</p>
+    @if (_shouldShowLeaverNotice)
+    {
+        <LeaverNotice/>
+        <ActionButton Id="continue" Class="btn-primary" Text="@Localizer["Continue"]" OnClick="GoHome"/>
+    }
+    else
+    {
+        <p>@Localizer["SetupIntro"]</p>
 
-    <RefusalForm Model="_form" Send="SetUpAsync" SubmitText="@Localizer["SetupTitle"]" OnAccepted="GoHome" OnRefused="LeaveIfSetUp">
-        <FormSection Legend="@Localizer["SetupOrganisation"]">
-            <TextField Id="organisation-name" Label="@Localizer["OrganisationName"]" AutoComplete="organization"
-                       MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.OrganisationName"/>
-            <TimeZoneField Id="time-zone" @bind-Value="_form.TimeZone"/>
-        </FormSection>
+        <RefusalForm Model="_form" Send="SetUpAsync" SubmitText="@Localizer["SetupTitle"]" OnAccepted="GoHomeUnlessNoticed" OnRefused="LeaveIfSetUp">
+            <FormSection Legend="@Localizer["SetupOrganisation"]">
+                <TextField Id="organisation-name" Label="@Localizer["OrganisationName"]" AutoComplete="organization"
+                           MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.OrganisationName"/>
+                <TimeZoneField Id="time-zone" @bind-Value="_form.TimeZone"/>
+            </FormSection>
 
-        <DaysOfWeekField Id="work-week" Legend="@Localizer["WorkWeek"]" @bind-Value="_form.WorkWeek"/>
+            <DaysOfWeekField Id="work-week" Legend="@Localizer["WorkWeek"]" @bind-Value="_form.WorkWeek"/>
 
-        <LanguageField Id="default-language" Legend="@Localizer["DefaultLanguage"]" @bind-Value="_form.DefaultLanguage"/>
+            <LanguageField Id="default-language" Legend="@Localizer["DefaultLanguage"]" @bind-Value="_form.DefaultLanguage"/>
 
-        <FormSection Legend="@Localizer["SetupAdmin"]">
-            <TextField Id="admin-name" Label="@Localizer["YourName"]" AutoComplete="name" MaxLength="DisplayName.MAX_LENGTH"
-                       @bind-Value="_form.AdminName"/>
-            <EmailField Id="admin-email" @bind-Value="_form.AdminEmail"/>
-            <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
-        </FormSection>
-    </RefusalForm>
+            <FormSection Legend="@Localizer["SetupAdmin"]">
+                <TextField Id="admin-name" Label="@Localizer["YourName"]" AutoComplete="name" MaxLength="DisplayName.MAX_LENGTH"
+                           @bind-Value="_form.AdminName"/>
+                <EmailField Id="admin-email" @bind-Value="_form.AdminEmail"/>
+                @if (!IsAdminOnProvider)
+                {
+                    <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
+                }
+            </FormSection>
+
+            <FormSection Legend="@Localizer["SignInProvider"]">
+                <p class="label whitespace-normal">@Localizer["SetupProviderIntro"]</p>
+                <ToggleField Id="connect-provider" Label="@Localizer["ConnectProvider"]" @bind-Value="_form.ShouldConnectProvider"/>
+                @if (_form.ShouldConnectProvider)
+                {
+                    <ProviderCallbackAddress/>
+                    <TextField Id="provider-issuer" Label="@Localizer["ProviderIssuer"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                               Hint="@Localizer["ProviderIssuerHint"]" MaxLength="SignInProvider.MAX_ISSUER_LENGTH" @bind-Value="_form.ProviderIssuer"/>
+                    <TextField Id="provider-client-id" Label="@Localizer["ProviderClientId"]" Direction="TextDirection.Ltr"
+                               MaxLength="SignInProvider.MAX_CLIENT_ID_LENGTH" @bind-Value="_form.ProviderClientId"/>
+                    <TextField Id="provider-client-secret" Label="@Localizer["ProviderClientSecret"]" Kind="TextInputKind.Password"
+                               Direction="TextDirection.Ltr" AutoComplete="off" MaxLength="SignInProviderForm.MAX_CLIENT_SECRET_LENGTH"
+                               @bind-Value="_form.ProviderClientSecret"/>
+                    <TextField Id="provider-allowed-domains" Label="@Localizer["AllowedDomains"]" Direction="TextDirection.Ltr"
+                               Hint="@Localizer["AllowedDomainsHint"]" @bind-Value="_form.ProviderAllowedDomains"/>
+                    <ToggleField Id="admin-uses-provider" Label="@Localizer["AdminUsesProvider"]" @bind-Value="_form.ShouldAdminUseProvider"/>
+                }
+            </FormSection>
+        </RefusalForm>
+    }
 </SignInGate>
 
 @code {
@@ -37,6 +69,10 @@
     public const string ROUTE = "/setup";
 
     private readonly SetupForm _form = new();
+    private bool _shouldShowLeaverNotice;
+
+    /// <summary>Whether the first workspace admin will sign in through the provider.</summary>
+    private bool IsAdminOnProvider => _form is { ShouldConnectProvider: true, ShouldAdminUseProvider: true };
 
     protected override void OnInitialized()
     {
@@ -45,7 +81,20 @@
         _form.AdminLanguage = Language.Current;
     }
 
-    private Task SetUpAsync(SetupForm form) => SetupService.SetUpAsync(form, CancellationToken.None);
+    /// <summary>Sets up with the answers, keeping the admin on a password unless a provider is connected.</summary>
+    private async Task SetUpAsync(SetupForm form)
+    {
+        form.ShouldAdminUseProvider = IsAdminOnProvider;
+        SetupOutcome outcome = await SetupService.SetUpAsync(form, CancellationToken.None);
+        _shouldShowLeaverNotice = outcome.ShouldShowLeaverNotice;
+    }
+
+    /// <summary>Goes home, unless the leaver notice must be read first.</summary>
+    private void GoHomeUnlessNoticed()
+    {
+        if (!_shouldShowLeaverNotice)
+            GoHome();
+    }
 
     private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
 

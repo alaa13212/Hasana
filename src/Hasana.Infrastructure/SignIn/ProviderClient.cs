@@ -1,0 +1,164 @@
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Hasana.Infrastructure.SignIn;
+
+/// <summary>Talks OpenID Connect to the sign-in provider: reads its configuration and redeems authorization codes.</summary>
+internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvider clock, ILogger<ProviderClient> logger)
+{
+    /// <summary>The name of the <see cref="HttpClient" /> that reaches the provider.</summary>
+    public const string HTTP_CLIENT_NAME = "SignInProvider";
+
+    private const string DISCOVERY_PATH = "/.well-known/openid-configuration";
+    private const string REFRESH_TOKEN_GRANT = "refresh_token";
+    private const string SCOPES = "openid email profile";
+    private const string OFFLINE_ACCESS_SCOPE = "offline_access";
+    private const string NONCE_CLAIM = "nonce";
+    private const string EMAIL_CLAIM = "email";
+    private const string EMAIL_VERIFIED_CLAIM = "email_verified";
+    private const string NAME_CLAIM = "name";
+    private const string CODE_CHALLENGE_PARAMETER = "code_challenge";
+    private const string CODE_CHALLENGE_METHOD_PARAMETER = "code_challenge_method";
+    private const string CODE_CHALLENGE_METHOD = "S256";
+    private const string CODE_VERIFIER_PARAMETER = "code_verifier";
+    private const string BASIC_SCHEME = "Basic";
+
+    private HttpClient Http => httpClients.CreateClient(HTTP_CLIENT_NAME);
+
+    /// <summary>Whether <paramref name="configuration" /> offers the refresh token grant.</summary>
+    public static bool OffersRefreshTokens(OpenIdConnectConfiguration configuration) =>
+        configuration.GrantTypesSupported.Contains(REFRESH_TOKEN_GRANT);
+
+    /// <summary>The address that sends a browser to <paramref name="provider" /> to sign in for <paramref name="ticket" />.</summary>
+    public static string AuthorizeAddress(OpenedProvider provider, ProviderSignInTicket ticket)
+    {
+        OpenIdConnectConfiguration configuration = provider.Configuration;
+        string scopes = configuration.ScopesSupported.Contains(OFFLINE_ACCESS_SCOPE) ? $"{SCOPES} {OFFLINE_ACCESS_SCOPE}" : SCOPES;
+        string challenge = Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(ticket.CodeVerifier)));
+        return QueryStrings.Append(configuration.AuthorizationEndpoint,
+            (OpenIdConnectParameterNames.ResponseType, OpenIdConnectResponseType.Code),
+            (OpenIdConnectParameterNames.ClientId, provider.ClientId),
+            (OpenIdConnectParameterNames.RedirectUri, ticket.CallbackAddress),
+            (OpenIdConnectParameterNames.Scope, scopes),
+            (OpenIdConnectParameterNames.State, ticket.State),
+            (OpenIdConnectParameterNames.Nonce, ticket.Nonce),
+            (CODE_CHALLENGE_PARAMETER, challenge),
+            (CODE_CHALLENGE_METHOD_PARAMETER, CODE_CHALLENGE_METHOD));
+    }
+
+    /// <summary>
+    ///     Reads the configuration and signing keys of the provider at <paramref name="issuer" />; refuses with
+    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer.
+    /// </summary>
+    public async Task<OpenIdConnectConfiguration> DiscoverAsync(string issuer, CancellationToken cancellationToken)
+    {
+        string expected = issuer.Trim().TrimEnd('/');
+        OpenIdConnectConfiguration configuration;
+        try
+        {
+            configuration = await OpenIdConnectConfigurationRetriever.GetAsync(
+                expected + DISCOVERY_PATH, new HttpDocumentRetriever(Http) { RequireHttps = true }, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Sign-in provider configuration unreadable at Issuer={Issuer}", expected);
+            throw new RefusedException(Refusal.ProviderUnreachable);
+        }
+
+        if (configuration.Issuer?.TrimEnd('/') == expected)
+            return configuration;
+
+        logger.LogWarning("Sign-in provider at Issuer={Issuer} states another issuer, StatedIssuer={StatedIssuer}", expected, configuration.Issuer);
+        throw new RefusedException(Refusal.ProviderUnreachable);
+    }
+
+    /// <summary>
+    ///     Redeems <paramref name="answer" />'s code at <paramref name="provider" /> and checks the ID token it returns;
+    ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when either fails.
+    /// </summary>
+    public async Task<ProviderIdentity> RedeemAsync(OpenedProvider provider, ProviderAnswer answer, CancellationToken cancellationToken)
+    {
+        string idToken = await RequestIdTokenAsync(provider, answer, cancellationToken);
+        TokenValidationResult result = await new JsonWebTokenHandler().ValidateTokenAsync(idToken, new TokenValidationParameters
+        {
+            ValidIssuer = provider.Configuration.Issuer,
+            ValidAudience = provider.ClientId,
+            IssuerSigningKeys = provider.Configuration.SigningKeys,
+            LifetimeValidator = (notBefore, expires, _, parameters) => IsNowWithin(notBefore - parameters.ClockSkew, expires + parameters.ClockSkew),
+        });
+        if (!result.IsValid || result.SecurityToken is not JsonWebToken token)
+        {
+            logger.LogWarning(result.Exception, "Sign-in provider ID token failed its checks for Issuer={Issuer}", provider.Configuration.Issuer);
+            throw new RefusedException(Refusal.ProviderSignInFailed);
+        }
+
+        if (!token.TryGetPayloadValue(NONCE_CLAIM, out string? nonce) || nonce != answer.Ticket.Nonce || string.IsNullOrEmpty(token.Subject))
+        {
+            logger.LogWarning("Sign-in provider ID token has the wrong nonce or no subject for Issuer={Issuer}", provider.Configuration.Issuer);
+            throw new RefusedException(Refusal.ProviderSignInFailed);
+        }
+
+        return new ProviderIdentity(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM));
+    }
+
+    /// <summary>Whether now is at or after <paramref name="from" />, when there is one, and before <paramref name="until" />.</summary>
+    private bool IsNowWithin(DateTime? from, DateTime? until)
+    {
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        return (from is null || from <= now) && until is { } end && now < end;
+    }
+
+    private static string? PayloadText(JsonWebToken token, string claim) =>
+        token.TryGetPayloadValue(claim, out string? value) ? value : null;
+
+    /// <summary>Whether the token's <c>email_verified</c> claim is true, sent as a JSON Boolean or as the text "true".</summary>
+    private static bool IsEmailVerified(JsonWebToken token)
+    {
+        if (token.TryGetPayloadValue(EMAIL_VERIFIED_CLAIM, out bool isVerified))
+            return isVerified;
+
+        return string.Equals(PayloadText(token, EMAIL_VERIFIED_CLAIM), bool.TrueString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<string> RequestIdTokenAsync(OpenedProvider provider, ProviderAnswer answer, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, provider.Configuration.TokenEndpoint);
+        request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.AuthorizationCode,
+            [OpenIdConnectParameterNames.Code] = answer.Code,
+            [OpenIdConnectParameterNames.RedirectUri] = answer.Ticket.CallbackAddress,
+            [CODE_VERIFIER_PARAMETER] = answer.Ticket.CodeVerifier,
+        });
+        string credentials = $"{Uri.EscapeDataString(provider.ClientId)}:{Uri.EscapeDataString(provider.ClientSecret)}";
+        request.Headers.Authorization = new AuthenticationHeaderValue(BASIC_SCHEME, Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials)));
+        try
+        {
+            using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken);
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken) is { IdToken: { } idToken })
+                return idToken;
+
+            logger.LogWarning("Sign-in provider refused the code with Status={Status} for Issuer={Issuer}", (int)response.StatusCode, provider.Configuration.Issuer);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException)
+        {
+            logger.LogWarning(exception, "Sign-in provider token endpoint unreachable for Issuer={Issuer}", provider.Configuration.Issuer);
+        }
+
+        throw new RefusedException(Refusal.ProviderSignInFailed);
+    }
+
+    /// <summary>The part of a token endpoint's answer Hasana reads.</summary>
+    private sealed record TokenResponse([property: JsonPropertyName("id_token")] string? IdToken);
+}

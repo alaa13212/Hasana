@@ -1,0 +1,119 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using Hasana.Application.SignIn;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Primitives;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>
+///     An OpenID Connect provider answering Hasana's HTTP calls in-process: configuration, signing keys and the token
+///     endpoint, with a browser's sign-in at it played by <see cref="SignIn" />.
+/// </summary>
+public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
+{
+    public const string ISSUER = "https://login.alnoor.example";
+    public const string CLIENT_ID = "hasana";
+    public const string CLIENT_SECRET = "s3cret-the-provider-gave-hasana";
+
+    private static readonly TimeSpan TOKEN_LIFETIME = TimeSpan.FromMinutes(5);
+
+    private readonly RsaSecurityKey _signingKey = new(RSA.Create(2048)) { KeyId = "fake-key" };
+    private readonly Dictionary<string, Grant> _grants = new();
+
+    /// <summary>Whether the provider offers the refresh token grant in its configuration.</summary>
+    public bool HasRefreshTokens { get; set; } = true;
+
+    /// <summary>Whether the provider answers nothing, as when it is down.</summary>
+    public bool IsDown { get; set; }
+
+    /// <summary>The email_verified claim as the provider writes it, for providers that send it as text.</summary>
+    public bool ShouldSendEmailVerifiedAsText { get; set; }
+
+    /// <summary>
+    ///     Plays <paramref name="account" /> signing in at the address Hasana sent the browser to, and returns what the
+    ///     provider sends the browser back to Hasana with.
+    /// </summary>
+    public ProviderSignInFinish SignIn(string authorizeAddress, ProviderAccount account)
+    {
+        Uri address = new(authorizeAddress);
+        Assert.Equal($"{ISSUER}/authorize", address.GetLeftPart(UriPartial.Path));
+        Dictionary<string, StringValues> query = QueryHelpers.ParseQuery(address.Query);
+        Assert.Equal(CLIENT_ID, query["client_id"]);
+        Assert.Equal("code", query["response_type"]);
+        Assert.Equal("S256", query["code_challenge_method"]);
+        string code = Guid.NewGuid().ToString("N");
+        _grants[code] = new Grant(account, query["nonce"]!, query["redirect_uri"]!, query["code_challenge"]!);
+        return new ProviderSignInFinish { Code = code, State = query["state"] };
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (IsDown)
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
+        return request.RequestUri!.AbsolutePath switch
+        {
+            "/.well-known/openid-configuration" => Json(Configuration()),
+            "/jwks" => Json(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(_signingKey) } }),
+            "/token" => await TokenAsync(request, cancellationToken),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        };
+    }
+
+    private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+
+    private static string ChallengeOf(string verifier) => Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+
+    private object Configuration() => new
+    {
+        issuer = ISSUER,
+        authorization_endpoint = $"{ISSUER}/authorize",
+        token_endpoint = $"{ISSUER}/token",
+        jwks_uri = $"{ISSUER}/jwks",
+        response_types_supported = new[] { "code" },
+        subject_types_supported = new[] { "public" },
+        id_token_signing_alg_values_supported = new[] { "RS256" },
+        scopes_supported = new[] { "openid", "email", "profile" },
+        grant_types_supported = HasRefreshTokens ? new[] { "authorization_code", "refresh_token" } : new[] { "authorization_code" },
+    };
+
+    private async Task<HttpResponseMessage> TokenAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Dictionary<string, StringValues> form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
+        if (!IsHasana(request.Headers.Authorization) || !_grants.Remove(form["code"]!, out Grant? grant) ||
+            grant.RedirectUri != form["redirect_uri"] || grant.CodeChallenge != ChallengeOf(form["code_verifier"]!))
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        string idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = ISSUER,
+            Audience = CLIENT_ID,
+            IssuedAt = now,
+            NotBefore = now,
+            Expires = now + TOKEN_LIFETIME,
+            SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.RsaSha256),
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = grant.Account.Subject,
+                ["email"] = grant.Account.Email,
+                ["email_verified"] = ShouldSendEmailVerifiedAsText ? grant.Account.IsEmailVerified.ToString().ToLowerInvariant() : grant.Account.IsEmailVerified,
+                ["name"] = grant.Account.Name ?? grant.Account.Email,
+                ["nonce"] = grant.Nonce,
+            },
+        });
+        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken });
+    }
+
+    private static bool IsHasana(AuthenticationHeaderValue? authorization) =>
+        authorization is { Scheme: "Basic", Parameter: { } credentials } &&
+        Encoding.UTF8.GetString(Convert.FromBase64String(credentials)) == $"{CLIENT_ID}:{Uri.EscapeDataString(CLIENT_SECRET)}";
+
+    /// <summary>An authorization code's sign-in, waiting for Hasana to redeem it.</summary>
+    private sealed record Grant(ProviderAccount Account, string Nonce, string RedirectUri, string CodeChallenge);
+}

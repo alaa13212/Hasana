@@ -1,6 +1,9 @@
 using System.Net;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
+using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Secrets;
+using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -14,10 +17,21 @@ namespace Hasana.Server.Apis.Tests;
 /// <param name="configure">Install configuration and test services for this server, such as its process role.</param>
 public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
 {
+    /// <summary>The install's key that encrypts organisation secrets.</summary>
+    public const string SECRET_KEY = "a test key of at least thirty-two characters";
+
+    /// <summary>The address the tests' browsers reach Hasana at.</summary>
+    public const string BROWSER_ADDRESS = "https://hasana.alnoor.example/";
+
     /// <summary>The time every server's clock starts at.</summary>
     public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
+    private FakeSignInProvider? _provider;
+
     public FakeTimeProvider Clock { get; } = new(START);
+
+    /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
+    public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(Clock);
 
     public static async Task<HasanaServer> StartAsync(PostgresContainer postgres) => new(await postgres.CreateDatabaseAsync());
 
@@ -29,6 +43,32 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     ///     calls through every interface made with the same cookies share one session, on this server or another.
     /// </summary>
     public T Api<T>(CookieContainer cookies) where T : notnull => Api<T>(CreateDefaultClient(new CookieContainerHandler(cookies)));
+
+    /// <summary>Starts a provider sign-in through <paramref name="signIn" />: the address the browser goes to the provider at.</summary>
+    public static Task<string> StartProviderSignInAsync(ISignInService signIn) =>
+        signIn.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = BROWSER_ADDRESS }, TestContext.Current.CancellationToken);
+
+    /// <summary>
+    ///     Signs <paramref name="account" /> in through the fake provider in the browser holding <paramref name="cookies" />;
+    ///     the person the browser's session then belongs to.
+    /// </summary>
+    public async Task<SignedInPerson?> SignInThroughProviderAsync(CookieContainer cookies, ProviderAccount account)
+    {
+        ISignInService signIn = Api<ISignInService>(cookies);
+        ProviderSignInFinish answer = Provider.SignIn(await StartProviderSignInAsync(signIn), account);
+        await signIn.FinishProviderSignInAsync(answer, TestContext.Current.CancellationToken);
+        return (await signIn.GetStateAsync(TestContext.Current.CancellationToken)).Person;
+    }
+
+    /// <summary>
+    ///     Runs <c>admin-link</c> with <paramref name="answers" /> against this server's database as the image would,
+    ///     printing to <paramref name="output" />.
+    /// </summary>
+    internal Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers)
+    {
+        string[] args = [.. answers, $"--ConnectionStrings:Hasana={connectionString}"];
+        return AdminLinkCommand.RunAsync(args, new CommandContext(output, Clock));
+    }
 
     /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
     internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
@@ -47,7 +87,12 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Hasana", connectionString);
-        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+        builder.UseSetting(OrganisationSecrets.KEY_SETTING, SECRET_KEY);
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Provider);
+        });
         configure?.Invoke(builder);
     }
 

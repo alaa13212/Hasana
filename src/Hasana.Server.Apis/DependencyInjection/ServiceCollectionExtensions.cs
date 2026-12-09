@@ -11,7 +11,7 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     ///     Registers the versioned HTTP API, the only way in for the Blazor client, the MCP server and tests, and the
-    ///     cookie sessions that sign people in to it. Map it with the generated <c>MapRemoteServices()</c>.
+    ///     cookie sessions that sign people in to it and keep their pending provider sign-ins. Map it with the generated <c>MapRemoteServices()</c>.
     /// </summary>
     public static IServiceCollection AddServerApis(this IServiceCollection services)
     {
@@ -19,6 +19,7 @@ public static class ServiceCollectionExtensions
         services.AddAuthorization();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
+        services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
         return services.AddRemoteServiceServer().AddApplicationRefusals();
     }
 }

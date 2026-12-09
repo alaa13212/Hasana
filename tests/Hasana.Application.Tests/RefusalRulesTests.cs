@@ -32,6 +32,32 @@ public sealed class RefusalRulesTests
     }
 
     [Fact]
+    public void Enforcing_the_rules_refuses_with_the_first_failed_rule()
+    {
+        SetupForm form = new() { TimeZone = "Asia/Riyadh", DefaultLanguage = Language.ENGLISH };
+
+        RefusedException refused = Assert.Throws<RefusedException>(() => RefusalRules.Enforce(form));
+
+        Assert.Equal(Refusal.MissingOrganisationName, refused.Reason);
+    }
+
+    [Fact]
+    public void Enforcing_the_rules_of_a_complete_form_refuses_nothing()
+    {
+        SetupForm form = new()
+        {
+            OrganisationName = "Al-Noor Studio",
+            TimeZone = "Asia/Riyadh",
+            DefaultLanguage = Language.ARABIC,
+            AdminName = "Huda Al-Harbi",
+            AdminEmail = "huda@alnoor.example",
+            Password = "a long enough password",
+        };
+
+        RefusalRules.Enforce(form);
+    }
+
+    [Fact]
     public void Data_annotations_validation_runs_the_same_rules()
     {
         SetupForm form = new() { TimeZone = "Asia/Riyadh", DefaultLanguage = Language.ENGLISH };
@@ -41,5 +67,19 @@ public sealed class RefusalRulesTests
         Assert.Equal(
             RefusalRules.Check(form).Select(found => (found.Field, found.Refusal.ToString())),
             results.Select(result => (result.MemberNames.Single(), result.ErrorMessage!)));
+    }
+
+    [Fact]
+    public void Data_annotations_validation_skips_the_rules_that_do_not_hold()
+    {
+        SetupForm form = new() { TimeZone = "Asia/Riyadh", DefaultLanguage = Language.ENGLISH, ShouldAdminUseProvider = true };
+        List<ValidationResult> results = new();
+
+        Validator.TryValidateObject(form, new ValidationContext(form), results, validateAllProperties: true);
+
+        Assert.Equal(
+            RefusalRules.Check(form).Select(found => (found.Field, found.Refusal.ToString())),
+            results.Select(result => (result.MemberNames.Single(), result.ErrorMessage!)));
+        Assert.DoesNotContain(results, result => result.MemberNames.Contains(nameof(SetupForm.Password)));
     }
 }

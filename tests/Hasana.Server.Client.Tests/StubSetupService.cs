@@ -11,9 +11,12 @@ internal sealed class StubSetupService : ISetupService
 
     public List<SetupForm> Forms { get; } = new();
 
-    public Task SetUpAsync(SetupForm form, CancellationToken cancellationToken)
+    /// <summary>What every accepted setup answers.</summary>
+    public SetupOutcome Outcome { get; set; } = new(false);
+
+    public Task<SetupOutcome> SetUpAsync(SetupForm form, CancellationToken cancellationToken)
     {
         Forms.Add(form);
-        return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.CompletedTask;
+        return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.FromResult(Outcome);
     }
 }

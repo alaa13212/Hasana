@@ -8,9 +8,10 @@ namespace Hasana.Application.Setup;
 public interface ISetupService
 {
     /// <summary>
-    ///     Records the organisation's first settings, creates the first workspace admin with a password account and
-    ///     starts their session; refuses with <see cref="Refusal.AlreadySetUp" /> once the install is set up.
+    ///     Records the organisation's first settings, connects the sign-in provider when asked, creates the first
+    ///     workspace admin with a password account or on the provider, and starts their session; refuses with
+    ///     <see cref="Refusal.AlreadySetUp" /> once the install is set up.
     /// </summary>
     [AllowAnonymous]
-    Task SetUpAsync(SetupForm form, CancellationToken cancellationToken);
+    Task<SetupOutcome> SetUpAsync(SetupForm form, CancellationToken cancellationToken);
 }

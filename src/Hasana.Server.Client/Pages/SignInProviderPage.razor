@@ -1,0 +1,133 @@
+@attribute [Route(SignInProviderPage.ROUTE)]
+@using Hasana.Domain.SignIn
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@inject ISignInProviderService ProviderService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["SignInProvider"]"/>
+
+@if (_settings is null)
+{
+    @if (_refusal is { } refusal)
+    {
+        <RefusalAlert Refusal="refusal"/>
+    }
+    else
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+}
+else
+{
+    <div class="flex max-w-xl flex-col gap-6 py-4">
+        <section class="flex flex-col gap-2">
+            <p id="provider-status">
+                @if (_settings.Provider is { } provider)
+                {
+                    @Localizer["ProviderConnectedTo", provider.Issuer]
+                }
+                else
+                {
+                    @Localizer["ProviderNotConnected"]
+                }
+            </p>
+            @if (_settings.Provider is { HasRefreshTokens: false })
+            {
+                <LeaverNotice/>
+            }
+            <ProviderCallbackAddress/>
+            <RefusalForm Model="_form" Send="ConnectAsync" SubmitText="@Localizer["Save"]" OnAccepted="ForgetSecret">
+                <FormSection>
+                    <TextField Id="issuer" Label="@Localizer["ProviderIssuer"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                               Hint="@Localizer["ProviderIssuerHint"]" MaxLength="SignInProvider.MAX_ISSUER_LENGTH" @bind-Value="_form.Issuer"/>
+                    <TextField Id="client-id" Label="@Localizer["ProviderClientId"]" Direction="TextDirection.Ltr"
+                               MaxLength="SignInProvider.MAX_CLIENT_ID_LENGTH" @bind-Value="_form.ClientId"/>
+                    <TextField Id="client-secret" Label="@Localizer["ProviderClientSecret"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"
+                               AutoComplete="off" Hint="@Localizer["ProviderClientSecretHint"]" MaxLength="SignInProviderForm.MAX_CLIENT_SECRET_LENGTH"
+                               @bind-Value="_form.ClientSecret"/>
+                    <TextField Id="allowed-domains" Label="@Localizer["AllowedDomains"]" Direction="TextDirection.Ltr"
+                               Hint="@Localizer["AllowedDomainsHint"]" @bind-Value="_form.AllowedDomains"/>
+                </FormSection>
+            </RefusalForm>
+            @if (_settings.Provider is not null)
+            {
+                <ProviderSignInButton Id="try-provider-sign-in" Text="@Localizer["TryProviderSignIn"]" CssClass="btn-outline"/>
+            }
+        </section>
+
+        <PageSection Id="password-sign-in" Heading="@Localizer["PasswordSignIn"]">
+            <p id="password-sign-in-status">@Localizer[_settings.IsPasswordSignInOn ? "PasswordSignInIsOn" : "PasswordSignInIsOff"]</p>
+            @if (!_settings.IsPasswordSignInOn)
+            {
+                <ActionButton Id="turn-password-sign-in-on" Class="btn-outline" Text="@Localizer["TurnPasswordSignInOn"]"
+                              OnClick="() => SwitchPasswordSignInAsync(true)"/>
+            }
+            else if (_settings.Provider is not null)
+            {
+                <ActionButton Id="turn-password-sign-in-off" Class="btn-outline btn-error" Text="@Localizer["TurnPasswordSignInOff"]"
+                              IsDisabled="!_settings.CanTurnPasswordSignInOff" OnClick="() => SwitchPasswordSignInAsync(false)"/>
+                @if (!_settings.CanTurnPasswordSignInOff)
+                {
+                    <p class="label whitespace-normal">@Localizer["TurnPasswordSignInOffHint"]</p>
+                }
+            }
+            @if (_refusal is { } switchRefusal)
+            {
+                <RefusalAlert Refusal="switchRefusal" IsSmall="true"/>
+            }
+        </PageSection>
+    </div>
+}
+
+@code {
+    /// <summary>Where a workspace admin manages the sign-in provider and password sign-in.</summary>
+    public const string ROUTE = "/admin/sign-in-provider";
+
+    private const string DOMAIN_SEPARATOR = ", ";
+
+    private readonly SignInProviderForm _form = new();
+    private SignInProviderSettings? _settings;
+    private Refusal? _refusal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Show(await ProviderService.GetSettingsAsync(CancellationToken.None));
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private async Task ConnectAsync(SignInProviderForm form) => Show(await ProviderService.ConnectAsync(form, CancellationToken.None));
+
+    private void ForgetSecret() => _form.ClientSecret = string.Empty;
+
+    private async Task SwitchPasswordSignInAsync(bool isOn)
+    {
+        _refusal = null;
+        try
+        {
+            _settings = await ProviderService.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    /// <summary>Shows <paramref name="settings" /> and fills the form with the connected provider, its secret left out.</summary>
+    private void Show(SignInProviderSettings settings)
+    {
+        _settings = settings;
+        if (settings.Provider is not { } provider)
+            return;
+
+        _form.Issuer = provider.Issuer;
+        _form.ClientId = provider.ClientId;
+        _form.AllowedDomains = string.Join(DOMAIN_SEPARATOR, provider.AllowedDomains);
+    }
+}

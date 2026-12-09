@@ -1,0 +1,99 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Domain.Names;
+using Hasana.Domain.People;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+
+namespace Hasana.Infrastructure.SignIn;
+
+/// <summary>Signs people in through the sign-in provider, joining each to the person with their verified email.</summary>
+internal sealed class ProviderSignIns(
+    HasanaDbContext db,
+    ProviderConnections connections,
+    ProviderClient client,
+    IPendingProviderSignIn pending,
+    ICurrentSession session,
+    TimeProvider clock,
+    ILogger<ProviderSignIns> logger)
+{
+    public async Task<string> StartAsync(ProviderSignInStart start, CancellationToken cancellationToken)
+    {
+        OpenedProvider opened = await connections.OpenAsync(cancellationToken);
+        string callback = ProviderSignInStart.CallbackAddressFor(start.HasanaAddress) ?? throw new RefusedException(Refusal.ProviderSignInFailed);
+        ProviderSignInTicket ticket = new()
+        {
+            State = RandomTokens.Create(),
+            Nonce = RandomTokens.Create(),
+            CodeVerifier = RandomTokens.Create(),
+            CallbackAddress = callback,
+            StartedAt = clock.GetUtcNow(),
+        };
+        pending.Keep(ticket);
+        return ProviderClient.AuthorizeAddress(opened, ticket);
+    }
+
+    public async Task FinishAsync(ProviderSignInFinish finish, CancellationToken cancellationToken)
+    {
+        ProviderSignInTicket ticket = TakeTicket(finish);
+        OpenedProvider opened = await connections.OpenAsync(cancellationToken);
+        ProviderIdentity identity = await client.RedeemAsync(opened, new ProviderAnswer(ticket, finish.Code!), cancellationToken);
+        if (identity.Email is null || !identity.IsEmailVerified || !EmailAddress.IsValid(identity.Email))
+            throw new RefusedException(Refusal.ProviderEmailNotVerified);
+        if (!opened.Provider.AllowsEmail(identity.Email))
+            throw new RefusedException(Refusal.ProviderEmailNotAllowed);
+
+        Person person = await JoinAsync(identity, identity.Email, cancellationToken);
+        await session.StartAsync(SignedInPerson.From(person));
+    }
+
+    /// <summary>The ticket this browser kept, when <paramref name="finish" /> answers it in time with a code.</summary>
+    private ProviderSignInTicket TakeTicket(ProviderSignInFinish finish)
+    {
+        ProviderSignInTicket? ticket = pending.Take();
+        if (ticket is not null && finish.Error is null && !string.IsNullOrEmpty(finish.Code) && finish.State == ticket.State &&
+            clock.GetUtcNow() - ticket.StartedAt <= ProviderSignInTicket.LIFETIME)
+            return ticket;
+
+        logger.LogWarning("Provider sign-in came back unusable: HasTicket={HasTicket} ProviderError={ProviderError}", ticket is not null, finish.Error);
+        throw new RefusedException(Refusal.ProviderSignInFailed);
+    }
+
+    /// <summary>
+    ///     The person linked to <paramref name="identity" />'s subject, or else the person with its verified
+    ///     <paramref name="email" />, now linked, or else a new person.
+    /// </summary>
+    private async Task<Person> JoinAsync(ProviderIdentity identity, string email, CancellationToken cancellationToken)
+    {
+        Person? linked = await db.People.SingleOrDefaultAsync(person => person.ProviderSubject == identity.Subject, cancellationToken);
+        if (linked is not null)
+            return linked;
+
+        string normalised = EmailAddress.Normalise(email);
+        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == normalised, cancellationToken);
+        if (person?.ProviderSubject is not null)
+            throw new RefusedException(Refusal.EmailLinkedToAnotherProviderAccount);
+
+        if (person is null)
+        {
+            string name = string.IsNullOrWhiteSpace(identity.Name) ? normalised : identity.Name.Trim();
+            person = new Person { Name = name.CutTo(DisplayName.MAX_LENGTH), Email = normalised, CreatedAt = clock.GetUtcNow() };
+            db.People.Add(person);
+        }
+
+        person.ProviderSubject = identity.Subject;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new RefusedException(Refusal.ProviderSignInFailed);
+        }
+
+        return person;
+    }
+}

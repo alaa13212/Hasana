@@ -21,6 +21,7 @@ using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Settings;
 using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
+using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.DataProtection;
@@ -39,9 +40,8 @@ public static class ServiceCollectionExtensions
     private const string DATA_PROTECTION_APPLICATION = "Hasana";
 
     /// <summary>
-    ///     Registers the database, every Application interface Infrastructure implements, SMTP email, an
-    ///     <see cref="ICurrentSession" /> with no session that a host's own registration replaces and, when
-    ///     <paramref name="shouldRunJobs" /> is set, the worker that runs queued jobs.
+    ///     Registers the database, every Application interface Infrastructure implements, SMTP email, browser state with no
+    ///     browser that a host's own registrations replace and, when <paramref name="shouldRunJobs" /> is set, the job worker.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool shouldRunJobs)
     {
@@ -67,6 +67,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(EmailSettings.Read(configuration));
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IEmailWriter, EmailWriter>();
+        services.TryAddScoped<IPendingProviderSignIn, NoPendingProviderSignIn>();
+        services.AddSingleton<OrganisationSecrets>();
+        services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME);
+        services.AddScoped<ProviderClient>();
+        services.AddScoped<ProviderConnections>();
+        services.AddScoped<ProviderSignIns>();
+        services.AddScoped<AdminSignInLinkService>();
+        services.AddScoped<IAdminSignInLinkService>(provider => provider.GetRequiredService<AdminSignInLinkService>());
+        services.AddScoped<ISignInProviderService, SignInProviderService>();
         if (!shouldRunJobs)
             return services;
 

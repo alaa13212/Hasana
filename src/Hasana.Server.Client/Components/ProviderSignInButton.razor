@@ -1,0 +1,41 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
+
+<ActionButton Id="@Id" Class="@CssClass" Text="@Text" OnClick="StartAsync"/>
+@if (_refusal is { } refusal)
+{
+    <RefusalAlert Refusal="refusal" IsSmall="true"/>
+}
+
+@code {
+    private Refusal? _refusal;
+
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words on the button.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The daisyUI button classes besides <c>btn</c>, such as <c>btn-primary</c>.</summary>
+    [Parameter]
+    public string CssClass { get; set; } = string.Empty;
+
+    /// <summary>Sends the browser to the sign-in provider, which sends it back to the provider callback page.</summary>
+    private async Task StartAsync()
+    {
+        _refusal = null;
+        try
+        {
+            string address = await SignInService.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = Navigation.BaseUri }, CancellationToken.None);
+            Navigation.NavigateTo(address, forceLoad: true);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+}

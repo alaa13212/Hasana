@@ -7,8 +7,12 @@ namespace Hasana.Domain.People;
 
 /// <summary>A person who works in the workspace.</summary>
 [Index(nameof(Email), IsUnique = true)]
+[Index(nameof(ProviderSubject), IsUnique = true)]
 public sealed class Person
 {
+    /// <summary>The longest subject OpenID Connect allows.</summary>
+    private const int MAX_PROVIDER_SUBJECT_LENGTH = 255;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -23,6 +27,12 @@ public sealed class Person
 
     /// <summary>The language the person reads Hasana in, which their emails and notices use.</summary>
     public Language Language { get; set; } = Language.WORKSPACE_DEFAULT;
+
+    /// <summary>
+    ///     The subject of the person's account at the sign-in provider, set on their first provider sign-in; null until
+    ///     then.
+    /// </summary>
+    [StringLength(MAX_PROVIDER_SUBJECT_LENGTH)] public string? ProviderSubject { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

@@ -1,0 +1,116 @@
+using Bunit;
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
+{
+    private static readonly ConnectedProvider PROVIDER = new("https://login.alnoor.example", "hasana", ["alnoor.example", "alnoor.sa"], true);
+
+    private readonly StubSignInProviderService _provider = new();
+
+    public SignInProviderSettingsPageTests()
+    {
+        Services.AddSingleton<ISignInProviderService>(_provider);
+        Services.AddSingleton<ISignInService>(new StubSignInService());
+    }
+
+    [Theory]
+    [InlineData("en", "Sign-in provider", "Issuer address", "No sign-in provider is connected.")]
+    [InlineData("ar", "مزوّد تسجيل الدخول", "عنوان المُصدِر", "لا يوجد مزوّد تسجيل دخول متصل.")]
+    public void The_page_speaks_its_language(string code, string title, string issuer, string status)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        Assert.Equal(title, page.Find("h1").TextContent);
+        Assert.Equal(issuer, page.Find("label[for=issuer]").TextContent);
+        Assert.Equal(status, page.Find("#provider-status").TextContent.Trim());
+        Assert.EndsWith("/sign-in/provider/callback", page.Find("#provider-callback-address").TextContent);
+    }
+
+    [Fact]
+    public void Saving_sends_the_connection()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        page.Find("#issuer").Change("https://login.alnoor.example");
+        page.Find("#client-id").Change("hasana");
+        page.Find("#client-secret").Change("s3cret");
+        page.Find("#allowed-domains").Change("alnoor.example");
+        page.Find("form").Submit();
+
+        SignInProviderForm sent = Assert.Single(_provider.Connections);
+        Assert.Equal(("https://login.alnoor.example", "hasana", "s3cret", "alnoor.example"), (sent.Issuer, sent.ClientId, sent.ClientSecret, sent.AllowedDomains));
+    }
+
+    [Fact]
+    public void A_connected_provider_fills_the_form_but_never_the_secret()
+    {
+        UseLanguage("en");
+        _provider.Settings = new SignInProviderSettings(PROVIDER, true, false);
+
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        Assert.Equal("https://login.alnoor.example", page.Find("#issuer").GetAttribute("value"));
+        Assert.Equal("alnoor.example, alnoor.sa", page.Find("#allowed-domains").GetAttribute("value"));
+        Assert.True(string.IsNullOrEmpty(page.Find("#client-secret").GetAttribute("value")));
+        Assert.Empty(page.FindAll("#leaver-notice"));
+    }
+
+    [Fact]
+    public void A_provider_without_refresh_tokens_shows_that_deactivation_is_the_fast_path_for_leavers()
+    {
+        UseLanguage("en");
+        _provider.Settings = new SignInProviderSettings(PROVIDER with { HasRefreshTokens = false }, true, false);
+
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        Assert.Contains("deactivate them in Hasana", page.Find("#leaver-notice").TextContent);
+    }
+
+    [Fact]
+    public void Password_sign_in_turns_off_only_once_the_admin_has_signed_in_through_the_provider()
+    {
+        UseLanguage("en");
+        _provider.Settings = new SignInProviderSettings(PROVIDER, true, false);
+        IRenderedComponent<SignInProviderPage> untried = Render<SignInProviderPage>();
+        Assert.True(untried.Find("#turn-password-sign-in-off").HasAttribute("disabled"));
+
+        _provider.Settings = new SignInProviderSettings(PROVIDER, true, true);
+        IRenderedComponent<SignInProviderPage> tried = Render<SignInProviderPage>();
+        _provider.Settings = new SignInProviderSettings(PROVIDER, false, true);
+        tried.Find("#turn-password-sign-in-off").Click();
+
+        Assert.False(Assert.Single(_provider.Switches).IsOn);
+        Assert.Equal("Password sign-in is off: everyone signs in through the provider.", tried.Find("#password-sign-in-status").TextContent);
+        Assert.NotEmpty(tried.FindAll("#turn-password-sign-in-on"));
+    }
+
+    [Fact]
+    public void Anyone_but_a_workspace_admin_is_told_only_admins_may_look()
+    {
+        UseLanguage("en");
+        _provider.Refusal = Refusal.WorkspaceAdminsOnly;
+
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        Assert.Equal("Only workspace admins can do this.", page.Find("[role=alert]").TextContent);
+        Assert.Empty(page.FindAll("form"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_page_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        _provider.Settings = new SignInProviderSettings(PROVIDER with { HasRefreshTokens = false }, true, false);
+
+        AssertFitsAPhone(Render<SignInProviderPage>());
+    }
+}

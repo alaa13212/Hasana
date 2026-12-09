@@ -62,6 +62,9 @@ _Avoid_: Login (for the state; "sign in" is the act)
 The one outside service an organisation may connect so its people sign in to Hasana with their existing accounts; without one, people sign in with a Hasana password.
 _Avoid_: SSO, identity provider, IdP
 
+**Admin sign-in link**:
+A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour.
+
 **Invite**:
 A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days.
 

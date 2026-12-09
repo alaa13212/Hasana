@@ -8,16 +8,25 @@
 <SignInGate Route="@ROUTE" Context="state">
     <PageHeading Text="@Localizer["SignIn"]"/>
 
-    <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome">
-        <FormSection>
-            <EmailField Id="email" @bind-Value="_signIn.Email"/>
-            <PasswordField Id="password" @bind-Value="_signIn.Password"/>
-        </FormSection>
-    </RefusalForm>
-
-    @if (state.CanResetPassword)
+    @if (state.IsProviderConnected)
     {
-        <a href="@ForgotPasswordPage.ROUTE" class="link">@Localizer["ForgotPassword"]</a>
+        <ProviderSignInButton Id="provider-sign-in" Text="@Localizer["SignInWithProvider"]"
+                              CssClass="@(state.IsPasswordSignInOn ? "btn-outline" : "btn-primary")"/>
+    }
+
+    @if (state.IsPasswordSignInOn)
+    {
+        <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome">
+            <FormSection>
+                <EmailField Id="email" @bind-Value="_signIn.Email"/>
+                <PasswordField Id="password" @bind-Value="_signIn.Password"/>
+            </FormSection>
+        </RefusalForm>
+
+        @if (state.CanResetPassword)
+        {
+            <a href="@ForgotPasswordPage.ROUTE" class="link">@Localizer["ForgotPassword"]</a>
+        }
     }
 </SignInGate>
 

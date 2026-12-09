@@ -7,13 +7,14 @@ namespace Hasana.Application.SignIn;
 [RemoteService]
 public interface ISignInService
 {
-    /// <summary>Whether the install is set up, and who this browser's session belongs to.</summary>
+    /// <summary>Whether the install is set up, how people sign in, and who this browser's session belongs to.</summary>
     [AllowAnonymous]
     Task<SignInState> GetStateAsync(CancellationToken cancellationToken);
 
     /// <summary>
     ///     Starts a session for the person whose password account this is, or refuses with
-    ///     <see cref="Refusal.WrongEmailOrPassword" />.
+    ///     <see cref="Refusal.WrongEmailOrPassword" />, or with <see cref="Refusal.PasswordSignInOff" /> while password
+    ///     sign-in is off.
     /// </summary>
     [AllowAnonymous]
     Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken);
@@ -21,4 +22,25 @@ public interface ISignInService
     /// <summary>Ends this browser's session, if it has one.</summary>
     [AllowAnonymous]
     Task SignOutAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Starts signing this browser in through the sign-in provider: the address to send the browser to. Refuses with
+    ///     <see cref="Refusal.NoSignInProvider" /> when none is connected.
+    /// </summary>
+    [AllowAnonymous]
+    Task<string> StartProviderSignInAsync(ProviderSignInStart start, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Finishes the provider sign-in this browser started: starts a session for the person with the provider
+    ///     account, joining the person with its verified email on first sign-in, or creating one when nobody has it.
+    /// </summary>
+    [AllowAnonymous]
+    Task FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Starts a session for the workspace admin a one-time admin sign-in link names, or refuses with
+    ///     <see cref="Refusal.InvalidAdminSignInLink" />.
+    /// </summary>
+    [AllowAnonymous]
+    Task SignInWithAdminSignInLinkAsync(OpenedAdminSignInLink link, CancellationToken cancellationToken);
 }

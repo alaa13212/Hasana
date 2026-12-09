@@ -9,7 +9,7 @@ public static class RefusalRules
     /// <summary>Every rule <paramref name="form" />'s answers fail, in the order its properties are declared; empty when it is complete.</summary>
     public static IReadOnlyList<FieldRefusal> Check(object form) =>
         RulesOf(form.GetType())
-            .Where(rule => !rule.Attribute.IsValid(rule.Property.GetValue(form)))
+            .Where(rule => rule.Attribute.HoldsFor(form) && !rule.Attribute.IsValid(rule.Property.GetValue(form)))
             .Select(rule => new FieldRefusal(rule.Property.Name, rule.Attribute.Refusal))
             .ToList();
 

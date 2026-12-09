@@ -5,6 +5,8 @@ using Hasana.Server.Apis.RemoteServices;
 
 if (args is [MigrateCommand.NAME, ..])
     return await MigrateCommand.RunAsync(args[1..]);
+if (args is [AdminLinkCommand.NAME, ..])
+    return await AdminLinkCommand.RunAsync(args[1..], new CommandContext(Console.Out, TimeProvider.System));
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 ProcessRole role = InstallConfiguration.ReadRole(builder.Configuration);

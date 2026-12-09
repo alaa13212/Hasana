@@ -6,4 +6,5 @@ public enum TextInputKind
     Text,
     Email,
     Password,
+    Url,
 }
