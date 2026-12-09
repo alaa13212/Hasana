@@ -15,7 +15,7 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     public async Task A_job_whose_worker_stopped_mid_run_counts_that_attempt_and_retries_later()
     {
         string database = await MigratedDatabaseAsync();
-        long crashed = await QueueClaimedAsync(database, new Greeting("crashed"), attempts: 1);
+        long crashed = await QueueAsync(database, ClaimedJob(new Greeting("crashed"), attempts: 1));
         GreetingInbox inbox = new() { ShouldFail = true };
 
         await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, inbox)))
@@ -36,7 +36,7 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     public async Task A_job_that_fails_its_last_attempt_is_marked_failed()
     {
         string database = await MigratedDatabaseAsync();
-        long last = await QueueClaimedAsync(database, new Greeting("last"), attempts: JobLeases.MAX_ATTEMPTS - 1);
+        long last = await QueueAsync(database, ClaimedJob(new Greeting("last"), attempts: JobLeases.MAX_ATTEMPTS - 1));
         GreetingInbox inbox = new() { ShouldFail = true };
 
         await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, inbox)))
@@ -54,8 +54,8 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     public async Task A_job_whose_worker_stopped_on_its_last_attempt_fails_without_running_again()
     {
         string database = await MigratedDatabaseAsync();
-        long abandoned = await QueueClaimedAsync(database, new Greeting("abandoned"), attempts: JobLeases.MAX_ATTEMPTS);
-        long due = await QueueClaimedAsync(database, new Greeting("due"), attempts: 0);
+        long abandoned = await QueueAsync(database, ClaimedJob(new Greeting("abandoned"), attempts: JobLeases.MAX_ATTEMPTS));
+        long due = await QueueAsync(database, ClaimedJob(new Greeting("due"), attempts: 0));
         GreetingInbox inbox = new();
 
         await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, inbox)))
@@ -79,17 +79,18 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     }
 
     /// <summary>Queues a job as a worker that claimed it <paramref name="attempts" /> times and then stopped would leave it.</summary>
-    private static async Task<long> QueueClaimedAsync(string database, Greeting greeting, int attempts)
+    private static Job ClaimedJob(Greeting greeting, int attempts) => new()
+    {
+        Type = JobRunner<Greeting>.Type,
+        Payload = JobRunner<Greeting>.Serialize(greeting),
+        RunAt = HasanaServer.START - JobLeases.LEASE - TimeSpan.FromMinutes(1),
+        Attempts = attempts,
+        LeasedUntil = attempts == 0 ? null : HasanaServer.START - TimeSpan.FromMinutes(1),
+    };
+
+    private static async Task<long> QueueAsync(string database, Job job)
     {
         await using HasanaDbContext db = TestDatabase.Open(database);
-        Job job = new()
-        {
-            Type = JobRunner<Greeting>.Type,
-            Payload = JobRunner<Greeting>.Serialize(greeting),
-            RunAt = HasanaServer.START - JobLeases.LEASE - TimeSpan.FromMinutes(1),
-            Attempts = attempts,
-            LeasedUntil = attempts == 0 ? null : HasanaServer.START - TimeSpan.FromMinutes(1),
-        };
         db.Jobs.Add(job);
         await db.SaveChangesAsync(Ct);
         return job.Id;

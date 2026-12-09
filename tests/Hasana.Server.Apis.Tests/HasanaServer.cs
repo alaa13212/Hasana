@@ -18,13 +18,6 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
 
     public static async Task<HasanaServer> StartAsync(PostgresContainer postgres) => new(await postgres.CreateDatabaseAsync());
 
-    /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
-    internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
-    {
-        builder.UseSetting(InstallConfiguration.ROLE_KEY, role.ToString());
-        builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
-    };
-
     /// <summary>An Application interface called through the HTTP API, exactly as the Blazor client calls it.</summary>
     public T Api<T>() where T : notnull
     {
@@ -33,6 +26,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         services.AddApplicationClient();
         return services.BuildServiceProvider().GetRequiredService<T>();
     }
+
+    /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
+    internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
+    {
+        builder.UseSetting(InstallConfiguration.ROLE_KEY, role.ToString());
+        builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
+    };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
