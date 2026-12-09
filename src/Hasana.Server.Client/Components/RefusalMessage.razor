@@ -1,0 +1,22 @@
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Refusals.Contains(Refusal))
+{
+    <p id="@Id" class="text-sm text-error" role="alert">@Localizer.Explain(Refusal)</p>
+}
+
+@code {
+    /// <summary>The element id an input names in <c>aria-describedby</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The refusal this message explains.</summary>
+    [Parameter, EditorRequired]
+    public Refusal Refusal { get; set; }
+
+    /// <summary>Every refusal of the form; the message shows only when it holds <see cref="Refusal" />.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyCollection<Refusal> Refusals { get; set; } = [];
+}

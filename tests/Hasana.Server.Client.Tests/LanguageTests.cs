@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Globalization;
 using System.Resources;
+using Hasana.Application.Refusals;
 using Hasana.Domain.Localisation;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -77,6 +79,19 @@ public sealed class LanguageTests
         double coverage = (double)translated.Intersect(english).Count() / english.Count;
 
         Assert.True(coverage >= MINIMUM_COVERAGE, $"{code} translates {coverage:P0} of the English strings.");
+    }
+
+    [Fact]
+    public void Every_refusal_has_its_own_words_in_English_and_Arabic()
+    {
+        HashSet<string> english = Keys(CultureInfo.InvariantCulture);
+        HashSet<string> arabic = Keys(CultureInfo.GetCultureInfo(Language.ARABIC.Code));
+
+        Assert.All(Enum.GetValues<Refusal>().Select(RefusalExtensions.KeyOf), key =>
+        {
+            Assert.Contains(key, english);
+            Assert.Contains(key, arabic);
+        });
     }
 
     [Fact]

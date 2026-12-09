@@ -45,4 +45,73 @@
   <data name="LanguageNotSaved" xml:space="preserve">
     <value>Your browser blocks saving the language, so it stays as it is.</value>
   </data>
+  <data name="SetupTitle" xml:space="preserve">
+    <value>Set up Hasana</value>
+  </data>
+  <data name="SetupIntro" xml:space="preserve">
+    <value>This install is new. Name your organisation and create the first workspace admin, which is you.</value>
+  </data>
+  <data name="SetupOrganisation" xml:space="preserve">
+    <value>Organisation</value>
+  </data>
+  <data name="OrganisationName" xml:space="preserve">
+    <value>Organisation name</value>
+  </data>
+  <data name="TimeZone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="WorkWeek" xml:space="preserve">
+    <value>Work week</value>
+  </data>
+  <data name="DefaultLanguage" xml:space="preserve">
+    <value>Workspace default language</value>
+  </data>
+  <data name="SetupAdmin" xml:space="preserve">
+    <value>You, the first workspace admin</value>
+  </data>
+  <data name="YourName" xml:space="preserve">
+    <value>Your name</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="PasswordHint" xml:space="preserve">
+    <value>At least {0} characters.</value>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="SignOut" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="RefusalAlreadySetUp" xml:space="preserve">
+    <value>Hasana is already set up. Sign in instead.</value>
+  </data>
+  <data name="RefusalMissingOrganisationName" xml:space="preserve">
+    <value>Enter the organisation's name.</value>
+  </data>
+  <data name="RefusalUnknownTimeZone" xml:space="preserve">
+    <value>Pick a time zone from the list.</value>
+  </data>
+  <data name="RefusalEmptyWorkWeek" xml:space="preserve">
+    <value>Pick at least one work day.</value>
+  </data>
+  <data name="RefusalUnlistedLanguage" xml:space="preserve">
+    <value>Pick one of the listed languages.</value>
+  </data>
+  <data name="RefusalMissingName" xml:space="preserve">
+    <value>Enter your name.</value>
+  </data>
+  <data name="RefusalInvalidEmail" xml:space="preserve">
+    <value>Enter one email address, such as name@example.com.</value>
+  </data>
+  <data name="RefusalShortPassword" xml:space="preserve">
+    <value>Use at least 14 characters.</value>
+  </data>
+  <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
+    <value>That email and password don't match an account.</value>
+  </data>
 </root>

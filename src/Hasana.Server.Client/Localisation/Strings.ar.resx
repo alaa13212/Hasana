@@ -45,4 +45,73 @@
   <data name="LanguageNotSaved" xml:space="preserve">
     <value>يمنع متصفحك حفظ اللغة، لذا تبقى كما هي.</value>
   </data>
+  <data name="SetupTitle" xml:space="preserve">
+    <value>إعداد Hasana</value>
+  </data>
+  <data name="SetupIntro" xml:space="preserve">
+    <value>هذا التثبيت جديد. سمِّ منظمتك وأنشئ أول مسؤول لمساحة العمل، وهو أنت.</value>
+  </data>
+  <data name="SetupOrganisation" xml:space="preserve">
+    <value>المنظمة</value>
+  </data>
+  <data name="OrganisationName" xml:space="preserve">
+    <value>اسم المنظمة</value>
+  </data>
+  <data name="TimeZone" xml:space="preserve">
+    <value>المنطقة الزمنية</value>
+  </data>
+  <data name="WorkWeek" xml:space="preserve">
+    <value>أسبوع العمل</value>
+  </data>
+  <data name="DefaultLanguage" xml:space="preserve">
+    <value>اللغة الافتراضية لمساحة العمل</value>
+  </data>
+  <data name="SetupAdmin" xml:space="preserve">
+    <value>أنت، أول مسؤول لمساحة العمل</value>
+  </data>
+  <data name="YourName" xml:space="preserve">
+    <value>اسمك</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>البريد الإلكتروني</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>كلمة المرور</value>
+  </data>
+  <data name="PasswordHint" xml:space="preserve">
+    <value>{0} حرفًا على الأقل.</value>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>تسجيل الدخول</value>
+  </data>
+  <data name="SignOut" xml:space="preserve">
+    <value>تسجيل الخروج</value>
+  </data>
+  <data name="RefusalAlreadySetUp" xml:space="preserve">
+    <value>تم إعداد Hasana من قبل. سجّل الدخول بدلًا من ذلك.</value>
+  </data>
+  <data name="RefusalMissingOrganisationName" xml:space="preserve">
+    <value>أدخل اسم المنظمة.</value>
+  </data>
+  <data name="RefusalUnknownTimeZone" xml:space="preserve">
+    <value>اختر منطقة زمنية من القائمة.</value>
+  </data>
+  <data name="RefusalEmptyWorkWeek" xml:space="preserve">
+    <value>اختر يوم عمل واحدًا على الأقل.</value>
+  </data>
+  <data name="RefusalUnlistedLanguage" xml:space="preserve">
+    <value>اختر إحدى اللغات المدرجة.</value>
+  </data>
+  <data name="RefusalMissingName" xml:space="preserve">
+    <value>أدخل اسمك.</value>
+  </data>
+  <data name="RefusalInvalidEmail" xml:space="preserve">
+    <value>أدخل عنوان بريد إلكتروني واحدًا، مثل name@example.com.</value>
+  </data>
+  <data name="RefusalShortPassword" xml:space="preserve">
+    <value>استخدم 14 حرفًا على الأقل.</value>
+  </data>
+  <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
+    <value>لا يطابق البريد الإلكتروني وكلمة المرور أي حساب.</value>
+  </data>
 </root>

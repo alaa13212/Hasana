@@ -1,0 +1,62 @@
+@attribute [Route(SignInPage.ROUTE)]
+@layout EntryLayout
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageTitle>@Localizer["SignIn"]</PageTitle>
+
+<h1 class="text-xl font-bold">@Localizer["SignIn"]</h1>
+
+<form class="flex flex-col gap-2" novalidate @onsubmit="SignInAsync">
+    <fieldset class="fieldset">
+        <label class="label" for="email">@Localizer["Email"]</label>
+        <input id="email" type="email" class="input w-full" autocomplete="username" dir="ltr" @bind="_email"/>
+
+        <label class="label" for="password">@Localizer["Password"]</label>
+        <input id="password" type="password" class="input w-full" autocomplete="current-password" @bind="_password"/>
+    </fieldset>
+
+    <RefusalMessage Id="sign-in-refusal" Refusal="Refusal.WrongEmailOrPassword" Refusals="_refusals"/>
+
+    <button type="submit" class="btn btn-primary" disabled="@_isSubmitting">@Localizer["SignIn"]</button>
+</form>
+
+@code {
+    /// <summary>Where the sign-in page lives.</summary>
+    public const string ROUTE = "/sign-in";
+
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private IReadOnlyCollection<Refusal> _refusals = [];
+    private bool _isSubmitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SignInState state = await SignInService.GetStateAsync(CancellationToken.None);
+        if (!state.IsSetUp)
+            Navigation.NavigateTo(SetupPage.ROUTE);
+        else if (state.Person is not null)
+            Navigation.NavigateTo(Home.ROUTE);
+    }
+
+    private async Task SignInAsync()
+    {
+        _isSubmitting = true;
+        try
+        {
+            await SignInService.SignInAsync(new PasswordSignIn(_email, _password), CancellationToken.None);
+            Navigation.NavigateTo(Home.ROUTE);
+        }
+        catch (RefusedException refusal)
+        {
+            _refusals = [refusal.Reason];
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

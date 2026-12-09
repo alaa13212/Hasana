@@ -1,3 +1,6 @@
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <nav class="navbar bg-base-100 shadow-sm">
@@ -18,9 +21,27 @@
             </svg>
         </summary>
         <ul class="menu dropdown-content z-10 w-52 rounded-box bg-base-100 p-2 shadow-sm">
+            <li class="menu-title">
+                <UserText Text="@Person.Name"/>
+            </li>
             <li>
                 <button type="button" commandfor="@LanguageDialog.ID" command="show-modal">@Localizer["Language"]</button>
+            </li>
+            <li>
+                <button id="sign-out" type="button" @onclick="SignOutAsync">@Localizer["SignOut"]</button>
             </li>
         </ul>
     </details>
 </nav>
+
+@code {
+    /// <summary>The person this browser's session belongs to.</summary>
+    [Parameter, EditorRequired]
+    public SignedInPerson Person { get; set; } = null!;
+
+    private async Task SignOutAsync()
+    {
+        await SignInService.SignOutAsync(CancellationToken.None);
+        Navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
+    }
+}

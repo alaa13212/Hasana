@@ -1,19 +1,43 @@
 @inherits LayoutComponentBase
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
 
-<div class="drawer lg:drawer-open">
-    <input id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
-    <div class="drawer-content flex min-h-screen flex-col">
-        <TopBar/>
-        <main class="flex-1 p-4 wrap-anywhere">
-            @Body
-        </main>
+@if (_person is null)
+{
+    <p class="p-4">@Localizer["Loading"]</p>
+}
+else
+{
+    <div class="drawer lg:drawer-open">
+        <input id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
+        <div class="drawer-content flex min-h-screen flex-col">
+            <TopBar Person="_person"/>
+            <main class="flex-1 p-4 wrap-anywhere">
+                @Body
+            </main>
+        </div>
+        <SideNav/>
     </div>
-    <SideNav/>
-</div>
 
-<LanguageDialog/>
+    <LanguageDialog/>
+}
 
 @code {
     /// <summary>The id of the checkbox that opens the side navigation on narrow screens.</summary>
     public const string DRAWER_ID = "shell-drawer";
+
+    private SignedInPerson? _person;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SignInState state = await SignInService.GetStateAsync(CancellationToken.None);
+        if (!state.IsSetUp)
+            Navigation.NavigateTo(SetupPage.ROUTE);
+        else if (state.Person is null)
+            Navigation.NavigateTo(SignInPage.ROUTE);
+        else
+            _person = state.Person;
+    }
 }

@@ -1,12 +1,17 @@
+using System.Text.RegularExpressions;
 using Bunit;
-using Hasana.Server.Client.DependencyInjection;
 using Hasana.Domain.Localisation;
+using Hasana.Server.Client.DependencyInjection;
+using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Tests;
 
 /// <summary>The base for component tests: the interface's own services and strings, with JS calls answered loosely.</summary>
-public abstract class LocalisedContextBase : BunitContext
+public abstract partial class LocalisedContextBase : BunitContext
 {
+    private const int PHONE_WIDTH_PX = 320;
+    private const int TAILWIND_SPACING_PX = 4;
+
     /// <summary>The code of every listed language, for theories that render a screen in each.</summary>
     public static readonly TheoryData<string> LANGUAGES = new(Language.LISTED.Select(language => language.Code));
 
@@ -23,4 +28,26 @@ public abstract class LocalisedContextBase : BunitContext
         language.Apply();
         return language;
     }
+
+    /// <summary>
+    ///     Checks through the markup that <paramref name="screen" /> fits a phone: no inline styles and no fixed width
+    ///     wider than a phone. bUnit has no layout engine to measure with.
+    /// </summary>
+    protected static void AssertFitsAPhone<TComponent>(IRenderedComponent<TComponent> screen) where TComponent : IComponent
+    {
+        Assert.Empty(screen.FindAll("[style]"));
+        Assert.All(screen.FindAll("[class]").SelectMany(element => element.ClassList), FitsAPhone);
+    }
+
+    private static void FitsAPhone(string cssClass)
+    {
+        Match width = FixedWidth().Match(cssClass);
+        if (!width.Success)
+            return;
+
+        Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
+    }
+
+    [GeneratedRegex(@"^(?:\w+:)*(?:min-)?w-(?<units>\d+)$")]
+    private static partial Regex FixedWidth();
 }

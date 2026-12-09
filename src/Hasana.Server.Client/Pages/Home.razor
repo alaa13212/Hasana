@@ -1,4 +1,4 @@
-@page "/"
+@attribute [Route(Home.ROUTE)]
 @using Hasana.Application.About
 @inject IAboutService AboutService
 @inject IStringLocalizer<Strings> Localizer
@@ -17,6 +17,9 @@ else
 }
 
 @code {
+    /// <summary>Where the home page lives.</summary>
+    public const string ROUTE = "/";
+
     private AboutInfo? _about;
 
     protected override async Task OnInitializedAsync() =>
