@@ -14,6 +14,14 @@ POSTGRES_PASSWORD=change-me docker compose up
 
 Then open http://localhost:8080 (set `HASANA_PORT` to use another port). Migrations run on start; a container that finds a database schema newer than it knows refuses to start.
 
+Install configuration is set in the environment:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ConnectionStrings__Hasana` | none | The PostgreSQL connection string. |
+| `Hasana__Role` | `all` | `all` serves pages and runs background jobs; `web` runs no jobs; `worker` serves no pages. Background jobs queue in PostgreSQL, so a large install can run the same image as web and worker containers with no broker. |
+| `Hasana__MigrateOnStart` | `true` | `false` stops migrating on start, so you migrate on your own schedule with `docker compose run --rm hasana migrate`, which applies pending migrations and exits. |
+
 ## Develop
 
 Needs the .NET 11 SDK and Docker (tests run PostgreSQL 16 in Testcontainers).

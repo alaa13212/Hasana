@@ -8,9 +8,11 @@ using Microsoft.Extensions.Time.Testing;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The real Hasana server in-process against a test database, with the clock under the test's control.</summary>
-public sealed class HasanaServer(string connectionString) : WebApplicationFactory<Program>
+/// <param name="configure">Install configuration and test services for this server, such as its process role.</param>
+public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
 {
-    private static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
+    /// <summary>The time every server's clock starts at.</summary>
+    public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
     public FakeTimeProvider Clock { get; } = new(START);
 
@@ -25,9 +27,17 @@ public sealed class HasanaServer(string connectionString) : WebApplicationFactor
         return services.BuildServiceProvider().GetRequiredService<T>();
     }
 
+    /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
+    internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
+    {
+        builder.UseSetting(InstallConfiguration.ROLE_KEY, role.ToString());
+        builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
+    };
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Hasana", connectionString);
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+        configure?.Invoke(builder);
     }
 }

@@ -7,4 +7,7 @@ public interface IDatabaseMigrator
     ///     database whose schema is newer than this release knows.
     /// </summary>
     Task MigrateAsync(CancellationToken cancellationToken);
+
+    /// <summary>Throws when the database has migrations this release does not know, without migrating.</summary>
+    Task RefuseNewerSchemaAsync(CancellationToken cancellationToken);
 }

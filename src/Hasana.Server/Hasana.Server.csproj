@@ -7,4 +7,7 @@
     <ProjectReference Include="..\Hasana.Server.Apis\Hasana.Server.Apis.csproj" />
     <ProjectReference Include="..\Hasana.Server.Client\Hasana.Server.Client.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hasana.Server.Apis.Tests" />
+  </ItemGroup>
 </Project>
