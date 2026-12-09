@@ -1,0 +1,32 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<dialog id="@Id" class="modal">
+    <div class="modal-box">
+        <h2 class="text-lg font-bold">@Title</h2>
+        <div class="py-4">
+            @ChildContent
+        </div>
+        <div class="modal-action">
+            <form method="dialog">
+                <button class="btn">@Localizer["Close"]</button>
+            </form>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button>@Localizer["Close"]</button>
+    </form>
+</dialog>
+
+@code {
+    /// <summary>The element id that buttons open the dialog by.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The dialog's heading.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The dialog's body.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}
