@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;

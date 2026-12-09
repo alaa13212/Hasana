@@ -1,0 +1,57 @@
+@attribute [Route(SetupPage.ROUTE)]
+@layout EntryLayout
+@using Hasana.Application.Refusals
+@using Hasana.Application.Setup
+@using Hasana.Domain.Names
+@inject ISetupService SetupService
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<SignInGate Route="@ROUTE">
+    <PageHeading Text="@Localizer["SetupTitle"]"/>
+    <p>@Localizer["SetupIntro"]</p>
+
+    <RefusalForm Model="_form" Send="SetUpAsync" SubmitText="@Localizer["SetupTitle"]" OnAccepted="GoHome" OnRefused="LeaveIfSetUp">
+        <FormSection Legend="@Localizer["SetupOrganisation"]">
+            <TextField Id="organisation-name" Label="@Localizer["OrganisationName"]" AutoComplete="organization"
+                       MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.OrganisationName"/>
+            <TimeZoneField Id="time-zone" @bind-Value="_form.TimeZone"/>
+        </FormSection>
+
+        <DaysOfWeekField Id="work-week" Legend="@Localizer["WorkWeek"]" @bind-Value="_form.WorkWeek"/>
+
+        <LanguageField Id="default-language" Legend="@Localizer["DefaultLanguage"]" @bind-Value="_form.DefaultLanguage"/>
+
+        <FormSection Legend="@Localizer["SetupAdmin"]">
+            <TextField Id="admin-name" Label="@Localizer["YourName"]" AutoComplete="name" MaxLength="DisplayName.MAX_LENGTH"
+                       @bind-Value="_form.AdminName"/>
+            <EmailField Id="admin-email" @bind-Value="_form.AdminEmail"/>
+            <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
+        </FormSection>
+    </RefusalForm>
+</SignInGate>
+
+@code {
+    /// <summary>Where the Setup page lives.</summary>
+    public const string ROUTE = "/setup";
+
+    private readonly SetupForm _form = new();
+
+    protected override void OnInitialized()
+    {
+        _form.TimeZone = Clock.LocalTimeZone.HasIanaId ? Clock.LocalTimeZone.Id : string.Empty;
+        _form.DefaultLanguage = Language.Current;
+    }
+
+    private Task SetUpAsync(SetupForm form) => SetupService.SetUpAsync(form, CancellationToken.None);
+
+    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
+
+    /// <summary>Goes to sign-in when someone else finished setup first.</summary>
+    private void LeaveIfSetUp(Refusal refusal)
+    {
+        if (refusal == Refusal.AlreadySetUp)
+            Navigation.NavigateTo(SignInPage.ROUTE);
+    }
+}

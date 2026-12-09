@@ -1,0 +1,17 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionPicker TValue="Language" Id="@Id" Items="Language.LISTED" Value="Value" ValueChanged="ValueChanged"
+              Label="@Localizer["Language"]" ItemText="language => language.NativeName"/>
+
+@code {
+    /// <summary>The select's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The language picked now.</summary>
+    [Parameter]
+    public Language? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<Language> ValueChanged { get; set; }
+}

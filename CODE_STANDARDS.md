@@ -86,6 +86,11 @@ public void Pause(DateTimeOffset at)
 Forward(new ForwardRequest(task, toTeam, note: "Needs design input"));
 ```
 
+## Forms
+
+- Put each answer's rule on its property as a `RefusalAttributeBase` attribute from `Hasana.Application/Validation`. The client and the server both check the rules through `RefusalRules`, so a form never lists them by hand.
+- Build forms from `RefusalForm` and the fields in `Hasana.Server.Client/Forms`. A page binds fields to its form model and writes no inputs, labels or refusal messages of its own.
+
 ## Time
 
 Read the time only from the injected `TimeProvider`, never `DateTime.Now` or `DateTimeOffset.UtcNow`, so tests can move the clock.

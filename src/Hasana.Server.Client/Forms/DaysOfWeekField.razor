@@ -1,0 +1,54 @@
+@using System.Globalization
+@using System.Linq.Expressions
+
+<fieldset class="fieldset" aria-describedby="@MessageId">
+    <legend class="fieldset-legend">@Legend</legend>
+    <div class="flex flex-wrap gap-x-4 gap-y-2">
+        @foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>())
+        {
+            <label class="label">
+                <input id="@($"{Id}-{day}")" type="checkbox" class="checkbox" checked="@Value.Contains(day)"
+                       @onchange="change => ToggleAsync(day, change)"/>
+                @CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)
+            </label>
+        }
+    </div>
+    <FieldMessages Id="@MessageId" Field="Field"/>
+</fieldset>
+
+@code {
+    /// <summary>The id the day checkboxes and the refusal start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the days asked for.</summary>
+    [Parameter, EditorRequired]
+    public string Legend { get; set; } = string.Empty;
+
+    /// <summary>The days ticked.</summary>
+    [Parameter]
+    public IReadOnlyList<DayOfWeek> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<DayOfWeek>> ValueChanged { get; set; }
+
+    /// <summary>The form property the days go to.</summary>
+    [Parameter]
+    public Expression<Func<IReadOnlyList<DayOfWeek>>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string MessageId => $"{Id}-refusal";
+
+    private async Task ToggleAsync(DayOfWeek day, ChangeEventArgs change)
+    {
+        IReadOnlyList<DayOfWeek> days = change.Value is true
+            ? Value.Append(day).Distinct().ToArray()
+            : Value.Where(workDay => workDay != day).ToArray();
+        await ValueChanged.InvokeAsync(days);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}

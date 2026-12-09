@@ -18,6 +18,7 @@ public sealed class RemoteDispatcher(
 {
     private const string FAULT_MESSAGE = "The server hit an unexpected error.";
     private const string INVALID_ARGUMENTS_MESSAGE = "Invalid remote arguments.";
+    private const string NOT_JSON_MESSAGE = "Send remote calls as application/json.";
 
     private readonly IRemoteExceptionConverter[] _converters = converters.ToArray();
 
@@ -51,12 +52,20 @@ public sealed class RemoteDispatcher(
     private static IResult Envelope(RemoteEnvelope envelope, int statusCode = StatusCodes.Status200OK) =>
         Results.Json(envelope, RemoteJson.OPTIONS, statusCode: statusCode);
 
+    /// <summary>The answer to a call not sent as JSON.</summary>
+    private static IResult NotJson() =>
+        Envelope(new RemoteEnvelope { Status = RemoteStatus.Fault, Message = NOT_JSON_MESSAGE },
+            StatusCodes.Status415UnsupportedMediaType);
+
     private static IResult InvalidArguments() =>
         Envelope(new RemoteEnvelope { Status = RemoteStatus.Fault, Message = INVALID_ARGUMENTS_MESSAGE },
             StatusCodes.Status400BadRequest);
 
     private async Task<IResult> DispatchCoreAsync(HttpContext http, Func<RemoteArguments, Task<IResult>> invoke)
     {
+        if (!http.Request.HasJsonContentType())
+            return NotJson();
+
         try
         {
             RemoteArguments arguments = await RemoteArguments.ReadAsync(http.Request.Body, http.RequestAborted);

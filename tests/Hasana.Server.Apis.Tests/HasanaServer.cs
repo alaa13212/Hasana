@@ -1,6 +1,8 @@
+using System.Net;
 using Hasana.Application.DependencyInjection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -19,13 +21,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public static async Task<HasanaServer> StartAsync(PostgresContainer postgres) => new(await postgres.CreateDatabaseAsync());
 
     /// <summary>An Application interface called through the HTTP API, exactly as the Blazor client calls it.</summary>
-    public T Api<T>() where T : notnull
-    {
-        ServiceCollection services = new();
-        services.AddSingleton(CreateClient());
-        services.AddApplicationClient();
-        return services.BuildServiceProvider().GetRequiredService<T>();
-    }
+    public T Api<T>() where T : notnull => Api<T>(CreateClient());
+
+    /// <summary>
+    ///     An Application interface called through the HTTP API from a browser holding <paramref name="cookies" />, so
+    ///     calls through every interface made with the same cookies share one session, on this server or another.
+    /// </summary>
+    public T Api<T>(CookieContainer cookies) where T : notnull => Api<T>(CreateDefaultClient(new CookieContainerHandler(cookies)));
 
     /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
     internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
@@ -39,5 +41,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.UseSetting("ConnectionStrings:Hasana", connectionString);
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
         configure?.Invoke(builder);
+    }
+
+    private static T Api<T>(HttpClient client) where T : notnull
+    {
+        ServiceCollection services = new();
+        services.AddSingleton(client);
+        services.AddApplicationClient();
+        return services.BuildServiceProvider().GetRequiredService<T>();
     }
 }

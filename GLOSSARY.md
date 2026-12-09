@@ -26,7 +26,19 @@ _Avoid_: White-label, theme
 What whoever runs an install sets outside Hasana: database, email, file storage, malware scanner and upload ceiling; never organisation state.
 
 **Setup page**:
-The page a fresh install shows on its first visit, where the first workspace admin is created and the first organisation settings are chosen.
+The page a fresh install shows on its first visit, where the first workspace admin is created and the first organisation settings are chosen; once it has run, it is never shown again.
+
+**Workspace admin**:
+A person who manages the workspace and its organisation settings; the Setup page creates the first one.
+_Avoid_: Admin user, superuser, owner
+
+**Password account**:
+A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes.
+_Avoid_: Local account, credentials
+
+**Session**:
+A browser's signed-in state for one person; a password session ends after 30 days without use.
+_Avoid_: Login (for the state; "sign in" is the act)
 
 **Sign-in provider**:
 The one outside service an organisation may connect so its people sign in to Hasana with their existing accounts; without one, people sign in with a Hasana password.

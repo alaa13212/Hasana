@@ -1,0 +1,51 @@
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_state is null)
+{
+    <p class="p-4">@Localizer["Loading"]</p>
+}
+else
+{
+    @ChildContent(_state)
+}
+
+@code {
+    /// <summary>
+    ///     The route of the place this content belongs to: <see cref="SetupPage.ROUTE" />,
+    ///     <see cref="SignInPage.ROUTE" /> or <see cref="Home.ROUTE" /> for the shell. A browser whose sign-in state
+    ///     belongs elsewhere is sent there and never sees the content.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Route { get; set; } = string.Empty;
+
+    /// <summary>The content, shown once the sign-in state is known to belong here.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<SignInState> ChildContent { get; set; } = null!;
+
+    private SignInState? _state;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SignInState state = await SignInService.GetStateAsync(CancellationToken.None);
+        string route = RouteOf(state);
+        if (route != Route)
+        {
+            Navigation.NavigateTo(route);
+            return;
+        }
+
+        _state = state;
+    }
+
+    /// <summary>The Setup page on a fresh install, the sign-in page without a session, otherwise the shell.</summary>
+    private static string RouteOf(SignInState state)
+    {
+        if (!state.IsSetUp)
+            return SetupPage.ROUTE;
+
+        return state.Person is null ? SignInPage.ROUTE : Home.ROUTE;
+    }
+}

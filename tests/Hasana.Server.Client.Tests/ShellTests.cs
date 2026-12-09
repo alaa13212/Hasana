@@ -1,22 +1,26 @@
-using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.SignIn;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.Localisation;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed partial class ShellTests : LocalisedContextBase
+public sealed class ShellTests : LocalisedContextBase
 {
-    private const int PHONE_WIDTH_PX = 320;
-    private const int TAILWIND_SPACING_PX = 4;
     private const string SET_ROOT_ATTRIBUTE = "document.documentElement.setAttribute";
 
+    private readonly StubSignInService _signIn = new();
+
+    public ShellTests() => Services.AddSingleton<ISignInService>(_signIn);
+
     [Theory]
-    [InlineData("en", "Settings", "Home", "Language")]
-    [InlineData("ar", "الإعدادات", "الرئيسية", "اللغة")]
-    public void Shell_speaks_its_language(string code, string settings, string home, string language)
+    [InlineData("en", "Settings", "Home", "Language", "Sign out")]
+    [InlineData("ar", "الإعدادات", "الرئيسية", "اللغة", "تسجيل الخروج")]
+    public void Shell_speaks_its_language(string code, string settings, string home, string language, string signOut)
     {
         UseLanguage(code);
 
@@ -25,6 +29,7 @@ public sealed partial class ShellTests : LocalisedContextBase
         Assert.Equal(settings, shell.Find(".dropdown summary").GetAttribute("aria-label"));
         Assert.Equal(home, shell.Find(".drawer-side a").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
+        Assert.Equal(signOut, shell.Find("#sign-out").TextContent);
     }
 
     [Theory]
@@ -54,8 +59,7 @@ public sealed partial class ShellTests : LocalisedContextBase
         Assert.DoesNotContain("drawer-open", drawer.ClassList);
         Assert.Contains("lg:drawer-open", drawer.ClassList);
         Assert.Equal("shell-drawer", shell.Find(".navbar label").GetAttribute("for"));
-        Assert.Empty(shell.FindAll("[style]"));
-        Assert.All(shell.FindAll("[class]").SelectMany(element => element.ClassList), FitsAPhone);
+        AssertFitsAPhone(shell);
     }
 
     [Theory]
@@ -73,15 +77,52 @@ public sealed partial class ShellTests : LocalisedContextBase
         Assert.Equal(["dir", direction], calls[1].Arguments);
     }
 
-    private static void FitsAPhone(string cssClass)
+    [Fact]
+    public void The_first_visit_to_a_fresh_install_goes_to_the_Setup_page()
     {
-        Match width = FixedWidth().Match(cssClass);
-        if (!width.Success)
-            return;
+        UseLanguage("en");
+        _signIn.State = new SignInState(false, null);
 
-        Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.EndsWith("/setup", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Empty(shell.FindAll("nav"));
     }
 
-    [GeneratedRegex(@"^(?:\w+:)*(?:min-)?w-(?<units>\d+)$")]
-    private static partial Regex FixedWidth();
+    [Fact]
+    public void Without_a_session_the_shell_goes_to_sign_in()
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(true, null);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.EndsWith("/sign-in", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Empty(shell.FindAll("nav"));
+    }
+
+    [Fact]
+    public void The_shell_names_who_is_signed_in_as_they_typed_it()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        IElement name = shell.Find(".dropdown-content bdi[dir=auto]");
+        Assert.Equal(StubSignInService.ADMIN.Name, name.TextContent);
+    }
+
+    [Fact]
+    public void Signing_out_ends_the_session_and_reloads_at_sign_in()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        shell.Find("#sign-out").Click();
+
+        Assert.Equal(1, _signIn.SignOutCount);
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        Assert.EndsWith("/sign-in", navigation.Uri);
+        Assert.True(navigation.History.First().Options.ForceLoad);
+    }
 }

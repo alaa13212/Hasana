@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 
-namespace Hasana.Server.Client.Localisation;
+namespace Hasana.Domain.Localisation;
 
 /// <summary>An interface language Hasana offers its members.</summary>
+[JsonConverter(typeof(LanguageJsonConverter))]
 public sealed class Language
 {
     public static readonly Language ENGLISH = new("en", "d MMM yyyy");

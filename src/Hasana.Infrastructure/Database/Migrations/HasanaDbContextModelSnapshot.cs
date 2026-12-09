@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208192906_AddJobs";
+    public override string LastMigrationId => "20261209174250_AddSetup";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -74,6 +74,111 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_jobs_run_at");
 
                 b.ToTable("jobs");
+            });
+
+        modelBuilder.Entity("Hasana.Infrastructure.Organisations.Organisation", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<string>("DefaultLanguage")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("default_language");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("SetUpAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("set_up_at");
+
+                b.Property<string>("TimeZone")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("time_zone");
+
+                b.PrimitiveCollection<int[]>("WorkWeek")
+                    .IsRequired()
+                    .HasColumnType("integer[]")
+                    .HasColumnName("work_week");
+
+                b.HasKey("Id")
+                    .HasName("pk_organisations");
+
+                b.ToTable("organisations");
+            });
+
+        modelBuilder.Entity("Hasana.Infrastructure.People.Person", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("email");
+
+                b.Property<bool>("IsWorkspaceAdmin")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_workspace_admin");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("PasswordHash")
+                    .HasColumnType("text")
+                    .HasColumnName("password_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_people");
+
+                b.HasIndex("Email")
+                    .IsUnique()
+                    .HasDatabaseName("ix_people_email");
+
+                b.ToTable("people");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FriendlyName")
+                    .HasColumnType("text")
+                    .HasColumnName("friendly_name");
+
+                b.Property<string>("Xml")
+                    .HasColumnType("text")
+                    .HasColumnName("xml");
+
+                b.HasKey("Id")
+                    .HasName("pk_data_protection_keys");
+
+                b.ToTable("data_protection_keys");
             });
 #pragma warning restore 612, 618
     }

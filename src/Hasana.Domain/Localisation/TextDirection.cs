@@ -1,4 +1,4 @@
-namespace Hasana.Server.Client.Localisation;
+namespace Hasana.Domain.Localisation;
 
 /// <summary>The direction a language's text runs.</summary>
 public enum TextDirection

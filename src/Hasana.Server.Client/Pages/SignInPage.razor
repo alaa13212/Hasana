@@ -1,0 +1,28 @@
+@attribute [Route(SignInPage.ROUTE)]
+@layout EntryLayout
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<SignInGate Route="@ROUTE">
+    <PageHeading Text="@Localizer["SignIn"]"/>
+
+    <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome">
+        <FormSection>
+            <EmailField Id="email" @bind-Value="_signIn.Email"/>
+            <PasswordField Id="password" @bind-Value="_signIn.Password"/>
+        </FormSection>
+    </RefusalForm>
+</SignInGate>
+
+@code {
+    /// <summary>Where the sign-in page lives.</summary>
+    public const string ROUTE = "/sign-in";
+
+    private readonly PasswordSignIn _signIn = new();
+
+    private Task SignInAsync(PasswordSignIn signIn) => SignInService.SignInAsync(signIn, CancellationToken.None);
+
+    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
+}

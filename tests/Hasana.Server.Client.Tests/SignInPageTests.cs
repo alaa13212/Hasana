@@ -1,0 +1,106 @@
+using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class SignInPageTests : LocalisedContextBase
+{
+    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null) };
+
+    public SignInPageTests() => Services.AddSingleton<ISignInService>(_signIn);
+
+    [Theory]
+    [InlineData("en", "Sign in", "Email", "Password")]
+    [InlineData("ar", "تسجيل الدخول", "البريد الإلكتروني", "كلمة المرور")]
+    public void Sign_in_speaks_its_language(string code, string title, string email, string password)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        Assert.Equal(title, page.Find("h1").TextContent);
+        Assert.Equal(email, page.Find("label[for=email]").TextContent);
+        Assert.Equal(password, page.Find("label[for=password]").TextContent);
+        Assert.Equal(title, page.Find("button[type=submit]").TextContent);
+    }
+
+    [Fact]
+    public void Signing_in_sends_the_email_and_password_and_goes_home()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        page.Find("#email").Change("huda@alnoor.example");
+        page.Find("#password").Change("correct horse battery staple");
+        page.Find("form").Submit();
+
+        Assert.Equal(new PasswordSignIn { Email = "huda@alnoor.example", Password = "correct horse battery staple" }, Assert.Single(_signIn.SignIns));
+        Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "That email and password don't match an account.")]
+    [InlineData("ar", "لا يطابق البريد الإلكتروني وكلمة المرور أي حساب.")]
+    public void A_wrong_email_or_password_is_said_in_its_language(string code, string refusal)
+    {
+        UseLanguage(code);
+        _signIn.Refusal = Refusal.WrongEmailOrPassword;
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        page.Find("form").Submit();
+
+        Assert.Equal(refusal, page.Find("[role=alert]").TextContent);
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+    }
+
+    [Fact]
+    public void On_a_fresh_install_sign_in_goes_to_the_Setup_page()
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(false, null);
+
+        Render<SignInPage>();
+
+        Assert.EndsWith("/setup", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public void With_a_session_sign_in_goes_home()
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(true, StubSignInService.ADMIN);
+
+        Render<SignInPage>();
+
+        Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Sign_in_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+
+        AssertFitsAPhone(Render<SignInPage>());
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_sign_in_and_setup_frame_fits_a_phone_and_offers_the_languages(string code)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<EntryLayout> frame = Render<EntryLayout>(parameters => parameters
+            .Add(layout => layout.Body, (RenderFragment)(body => body.AddContent(0, "page"))));
+
+        Assert.Contains("page", frame.Markup);
+        Assert.NotEmpty(frame.FindAll("select option"));
+        AssertFitsAPhone(frame);
+    }
+}

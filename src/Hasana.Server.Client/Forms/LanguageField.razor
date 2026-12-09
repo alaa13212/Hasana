@@ -1,0 +1,39 @@
+@using System.Linq.Expressions
+
+<FormSection Legend="@Legend">
+    <LanguageSelect Id="@Id" Value="Value" ValueChanged="ChangeAsync"/>
+    <FieldMessages Id="@MessageId" Field="Field"/>
+</FormSection>
+
+@code {
+    /// <summary>The select's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the language asked for.</summary>
+    [Parameter, EditorRequired]
+    public string Legend { get; set; } = string.Empty;
+
+    [Parameter]
+    public Language? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<Language?> ValueChanged { get; set; }
+
+    /// <summary>The form property the language goes to.</summary>
+    [Parameter]
+    public Expression<Func<Language?>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string MessageId => $"{Id}-refusal";
+
+    private async Task ChangeAsync(Language language)
+    {
+        await ValueChanged.InvokeAsync(language);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}

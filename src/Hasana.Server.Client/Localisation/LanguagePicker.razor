@@ -1,8 +1,7 @@
 @inject IStringLocalizer<Strings> Localizer
 @inject LanguageSelection LanguageSelection
 
-<OptionPicker TValue="Language" Items="Language.LISTED" Value="Language.Current" ValueChanged="PickAsync"
-              Label="@Localizer["Language"]" ItemText="language => language.NativeName"/>
+<LanguageSelect Value="Language.Current" ValueChanged="PickAsync"/>
 
 @if (_isNotSaved)
 {

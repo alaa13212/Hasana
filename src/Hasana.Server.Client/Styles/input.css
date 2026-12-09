@@ -77,6 +77,10 @@
     --noise: 0;
 }
 
+#blazor-error-ui {
+    display: none;
+}
+
 @layer components {
     .valid.modified:not([type=checkbox]) {
         outline: 1px solid var(--color-success);
@@ -88,10 +92,6 @@
 
     .validation-message {
         color: var(--color-error);
-    }
-
-    #blazor-error-ui {
-        display: none;
     }
 
     .blazor-error-boundary {
