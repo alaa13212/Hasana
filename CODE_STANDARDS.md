@@ -169,3 +169,13 @@ Write actionable log messages. Include the subsystem, the identifying context an
 ```csharp
 _logger.LogError("Review round missing for TaskId={TaskId} Round={Round}", taskId, round);
 ```
+
+## Interface Language
+
+Every screen ships in English and Arabic and works at phone width from its first commit.
+
+- Put every word Hasana shows in `Localisation/Strings.resx` and `Strings.ar.resx`, and read it through `IStringLocalizer<Strings>`. The brand name "Hasana" is never translated. A missing Arabic string shows its English one; a language is listed only while it translates at least 80 percent of the English strings, which `LanguageTests` checks.
+- Render text a person typed (task names, descriptions, comments, team, field and tag names) with `<UserText>`: inline for a name, `IsBlock` for a description or comment. Never look it up in `Strings`.
+- Style with Tailwind and daisyUI classes (ADR 0009). Use logical utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s-`); `scripts/check-logical-css.sh` fails CI and pre-commit on physical ones (`ml-`, `pr-`, `left-`, `text-right`, `rounded-l-`...) and on physical properties in `.razor` files and `Styles/`.
+- Format dates and numbers with the current culture. `Language` keeps digits Western and the calendar Gregorian for every language.
+- Test each screen with bUnit through `LocalisedContextBase`, rendering it in every listed language.

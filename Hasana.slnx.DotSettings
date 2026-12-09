@@ -146,6 +146,12 @@
     <s:String x:Key="/Default/CodeInspection/Highlighting/InspectionSeverities/=MemberCanBePrivate_002EGlobal/@EntryIndexedValue">HINT</s:String>
 
     <!-- ################################################################ -->
+    <!-- HTML ATTRIBUTE VALUES                                           -->
+    <!-- ################################################################ -->
+
+    <s:String x:Key="/Default/CodeInspection/Highlighting/InspectionSeverities/=Html_002EAttributeValueNotResolved/@EntryIndexedValue">HINT</s:String>
+
+    <!-- ################################################################ -->
     <!-- §3.2  EARLY RETURNS (guard clauses)                             -->
     <!-- ################################################################ -->
 

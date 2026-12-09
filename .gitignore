@@ -4,3 +4,8 @@ obj/
 .idea/
 .vs/
 private/
+
+# Tailwind CLI, daisyUI and the CSS they build
+src/Hasana.Server.Client/Tools/
+src/Hasana.Server.Client/Styles/daisyui*.mjs
+src/Hasana.Server.Client/wwwroot/css/app.css

@@ -1,5 +1,7 @@
 using Hasana.Application.DependencyInjection;
 using Hasana.Server.Client;
+using Hasana.Server.Client.DependencyInjection;
+using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
@@ -9,5 +11,8 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddApplicationClient();
+builder.Services.AddServerClient();
 
-await builder.Build().RunAsync();
+WebAssemblyHost host = builder.Build();
+await host.Services.GetRequiredService<LanguageSelection>().StartAsync();
+await host.RunAsync();

@@ -1,0 +1,18 @@
+@if (IsBlock)
+{
+    <div class="whitespace-pre-line" dir="auto">@Text</div>
+}
+else
+{
+    <bdi dir="auto">@Text</bdi>
+}
+
+@code {
+    /// <summary>The text exactly as the person typed it.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether the text is a block of its own, such as a description or a comment, rather than a name inside a line.</summary>
+    [Parameter]
+    public bool IsBlock { get; set; }
+}

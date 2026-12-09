@@ -1,0 +1,101 @@
+using System.Collections;
+using System.Globalization;
+using System.Resources;
+using Hasana.Server.Client.Localisation;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class LanguageTests
+{
+    private const double MINIMUM_COVERAGE = 0.8;
+    private const string ARABIC_INDIC_DIGITS = @"[٠-٩۰-۹]";
+
+    private static readonly ResourceManager RESOURCES = new(typeof(Strings).FullName!, typeof(Strings).Assembly);
+
+    [Theory]
+    [InlineData("ar", "en-US", "ar")]
+    [InlineData(null, "ar-SA", "ar")]
+    [InlineData(null, "en-GB", "en")]
+    [InlineData(null, "fr-FR", "en")]
+    [InlineData("fr", "fr-FR", "en")]
+    public void The_members_pick_wins_then_the_browser_then_the_workspace_default(string? picked, string browser, string expected) =>
+        Assert.Equal(expected, Language.Resolve(picked, CultureInfo.GetCultureInfo(browser)).Code);
+
+    [Fact]
+    public void The_workspace_default_is_English() =>
+        Assert.Same(Language.ENGLISH, Language.WORKSPACE_DEFAULT);
+
+    [Theory]
+    [InlineData("en", TextDirection.Ltr, "ltr")]
+    [InlineData("ar", TextDirection.Rtl, "rtl")]
+    public void Each_language_knows_its_direction(string code, TextDirection direction, string htmlDirection)
+    {
+        Language language = Language.Find(code)!;
+
+        Assert.Equal(direction, language.Direction);
+        Assert.Equal(htmlDirection, language.HtmlDirection);
+    }
+
+    [Fact]
+    public void English_dates_read_like_8_Dec_2026() =>
+        Assert.Equal("8 Dec 2026", new DateOnly(2026, 12, 8).ToString("d", Language.ENGLISH.CreateCulture()));
+
+    [Theory]
+    [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
+    public void Every_language_writes_Western_digits_and_Gregorian_dates(string code)
+    {
+        CultureInfo culture = Language.Find(code)!.CreateCulture();
+
+        string date = new DateOnly(2026, 12, 8).ToString("d", culture);
+        string number = 1234.5.ToString("N1", culture);
+
+        Assert.IsType<GregorianCalendar>(culture.DateTimeFormat.Calendar);
+        Assert.Contains("2026", date);
+        Assert.Contains("234", number);
+        Assert.DoesNotMatch(ARABIC_INDIC_DIGITS, date + number);
+    }
+
+    [Fact]
+    public void Arabic_keeps_its_own_number_separators()
+    {
+        NumberFormatInfo arabic = Language.ARABIC.CreateCulture().NumberFormat;
+
+        Assert.Equal(CultureInfo.GetCultureInfo("ar").NumberFormat.NumberDecimalSeparator, arabic.NumberDecimalSeparator);
+    }
+
+    [Theory]
+    [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
+    public void A_language_is_listed_only_when_it_translates_enough(string code)
+    {
+        HashSet<string> english = Keys(CultureInfo.InvariantCulture);
+        HashSet<string> translated = Keys(CultureInfo.GetCultureInfo(code));
+
+        double coverage = (double)translated.Intersect(english).Count() / english.Count;
+
+        Assert.True(coverage >= MINIMUM_COVERAGE, $"{code} translates {coverage:P0} of the English strings.");
+    }
+
+    [Fact]
+    public void An_Arabic_string_with_no_translation_falls_back_to_English()
+    {
+        ResourceManagerStringLocalizerFactory factory = new(Options.Create(new LocalizationOptions()), NullLoggerFactory.Instance);
+        IStringLocalizer localizer = factory.Create(typeof(FallbackStrings));
+        CultureInfo.CurrentUICulture = Language.ARABIC.CreateCulture();
+
+        LocalizedString translated = localizer["Translated"];
+        LocalizedString missing = localizer["EnglishOnly"];
+
+        Assert.Equal("مترجم", translated.Value);
+        Assert.False(missing.ResourceNotFound);
+        Assert.Equal("English only", missing.Value);
+    }
+
+    private static HashSet<string> Keys(CultureInfo culture)
+    {
+        ResourceSet? set = RESOURCES.GetResourceSet(culture, createIfNotExists: true, tryParents: false);
+        return set is null ? [] : set.Cast<DictionaryEntry>().Select(entry => (string)entry.Key).ToHashSet();
+    }
+}

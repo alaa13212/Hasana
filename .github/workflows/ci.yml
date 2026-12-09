@@ -12,6 +12,15 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet tool restore
+      - name: Cache the Tailwind CLI and daisyUI
+        uses: actions/cache@v6
+        with:
+          path: |
+            src/Hasana.Server.Client/Tools
+            src/Hasana.Server.Client/Styles/daisyui*.mjs
+          key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
+      - name: Logical CSS only
+        run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
       - name: Build with analyzers (warnings are errors)
         run: dotnet build Hasana.slnx
       - name: Format

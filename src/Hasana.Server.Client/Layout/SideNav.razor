@@ -1,0 +1,10 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="drawer-side z-20">
+    <label for="@MainLayout.DRAWER_ID" class="drawer-overlay" aria-label="@Localizer["CloseMenu"]"></label>
+    <ul class="menu min-h-full w-64 bg-base-200 p-4">
+        <li>
+            <NavLink href="" Match="NavLinkMatch.All" ActiveClass="menu-active">@Localizer["Home"]</NavLink>
+        </li>
+    </ul>
+</div>

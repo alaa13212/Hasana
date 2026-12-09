@@ -1,0 +1,33 @@
+<Project>
+  <PropertyGroup>
+    <TailwindVersion>v4.3.5</TailwindVersion>
+    <DaisyUIVersion>v5.8.3</DaisyUIVersion>
+    <TailwindToolsDirectory>$(MSBuildProjectDirectory)/Tools</TailwindToolsDirectory>
+    <TailwindExecutable Condition="'$(OS)' == 'Windows_NT'">$(TailwindToolsDirectory)/tailwindcss.exe</TailwindExecutable>
+    <TailwindExecutable Condition="'$(OS)' != 'Windows_NT'">$(TailwindToolsDirectory)/tailwindcss</TailwindExecutable>
+    <TailwindInput>Styles/input.css</TailwindInput>
+    <TailwindOutput>wwwroot/css/app.css</TailwindOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <TailwindSource Include="Styles/*.css;**/*.razor;wwwroot/index.html" Exclude="bin/**;obj/**" />
+    <Content Include="$(TailwindOutput)" Condition="!Exists('$(TailwindOutput)')" />
+  </ItemGroup>
+
+  <Target Name="EnsureTailwind">
+    <Exec Condition="'$(OS)' == 'Windows_NT'"
+          Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)check-tailwind.ps1&quot; -TailwindVersion $(TailwindVersion) -DaisyUIVersion $(DaisyUIVersion) -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot;" />
+    <Exec Condition="'$(OS)' != 'Windows_NT'"
+          Command="sh &quot;$(MSBuildThisFileDirectory)check-tailwind.sh&quot; $(TailwindVersion) $(DaisyUIVersion) &quot;$(MSBuildProjectDirectory)&quot;" />
+  </Target>
+
+  <Target Name="BuildTailwind"
+          BeforeTargets="BeforeBuild"
+          DependsOnTargets="EnsureTailwind"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="@(TailwindSource);$(MSBuildThisFileFullPath);$(TailwindExecutable)"
+          Outputs="$(TailwindOutput)">
+    <Exec Command="&quot;$(TailwindExecutable)&quot; -i $(TailwindInput) -o $(TailwindOutput) --minify"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+</Project>

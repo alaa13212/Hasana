@@ -1,3 +1,19 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-@Body
+<div class="drawer lg:drawer-open">
+    <input id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
+    <div class="drawer-content flex min-h-screen flex-col">
+        <TopBar/>
+        <main class="flex-1 p-4 wrap-anywhere">
+            @Body
+        </main>
+    </div>
+    <SideNav/>
+</div>
+
+<LanguageDialog/>
+
+@code {
+    /// <summary>The id of the checkbox that opens the side navigation on narrow screens.</summary>
+    public const string DRAWER_ID = "shell-drawer";
+}

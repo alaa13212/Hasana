@@ -1,6 +1,8 @@
 pre-commit:
   piped: true
   commands:
+    logical-css:
+      run: sh scripts/check-logical-css.sh
     build:
       run: dotnet build Hasana.slnx -warnaserror
     inspectcode:

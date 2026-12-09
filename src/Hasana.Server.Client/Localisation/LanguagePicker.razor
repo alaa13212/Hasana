@@ -1,0 +1,19 @@
+@inject IStringLocalizer<Strings> Localizer
+@inject LanguageSelection LanguageSelection
+
+<OptionPicker TValue="Language" Items="Language.LISTED" Value="Language.Current" ValueChanged="PickAsync"
+              Label="@Localizer["Language"]" ItemText="language => language.NativeName"/>
+
+@if (_isNotSaved)
+{
+    <div class="toast toast-end">
+        <div role="alert" class="alert alert-warning">@Localizer["LanguageNotSaved"]</div>
+    </div>
+}
+
+@code {
+    private bool _isNotSaved;
+
+    private async Task PickAsync(Language language) =>
+        _isNotSaved = !await LanguageSelection.PickAsync(language);
+}

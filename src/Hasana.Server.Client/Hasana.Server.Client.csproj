@@ -1,8 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <NeutralLanguage>en</NeutralLanguage>
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.Extensions.Localization" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Hasana.Application\Hasana.Application.csproj" />
   </ItemGroup>
+  <Import Project="Build\tailwind.targets" />
 </Project>
