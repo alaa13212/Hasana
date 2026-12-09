@@ -3,6 +3,7 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Hasana.Application\Hasana.Application.csproj" />
     <ProjectReference Include="..\..\src\Hasana.Domain\Hasana.Domain.csproj" />
   </ItemGroup>
 </Project>

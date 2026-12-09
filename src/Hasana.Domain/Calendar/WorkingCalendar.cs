@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Calendar;
 
-/// <summary>Working days in the organisation's work week and time zone, read against the injected clock.</summary>
+/// <summary>Working days in the organisation's work week and time zone.</summary>
 public sealed class WorkingCalendar
 {
     private readonly TimeProvider _clock;
@@ -41,7 +41,10 @@ public sealed class WorkingCalendar
         return day;
     }
 
-    /// <summary>The working days after <paramref name="start" /> up to and including <paramref name="end" />.</summary>
+    /// <summary>
+    ///     The working days after <paramref name="start" /> up to and including <paramref name="end" />; none when
+    ///     <paramref name="end" /> is not after <paramref name="start" />.
+    /// </summary>
     public int WorkingDaysBetween(DateOnly start, DateOnly end)
     {
         int count = 0;

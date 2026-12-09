@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hasana.Application.Setup;
 using Hasana.Domain.Calendar;
 using Microsoft.Extensions.Time.Testing;
 
@@ -42,7 +43,7 @@ public sealed class WorkingCalendarTests
     }
 
     [Fact]
-    public void A_task_is_late_once_its_due_day_has_ended_in_the_organisation_time_zone()
+    public void A_task_is_late_once_its_due_date_has_ended_in_the_organisation_time_zone()
     {
         WorkingCalendar calendar = Riyadh();
         DateOnly due = new(2026, 12, 8);
@@ -60,12 +61,19 @@ public sealed class WorkingCalendarTests
     [InlineData("2026-12-10", "2026-12-12", 0)]
     [InlineData("2026-12-11", "2026-12-19", 5)]
     [InlineData("2026-12-13", "2026-12-13", 0)]
-    [InlineData("2026-12-13", "2026-12-09", 0)]
     public void Working_days_between_two_dates_count_the_working_days_after_the_first_up_to_the_second(string start, string end, int expected)
     {
         WorkingCalendar calendar = Riyadh();
 
         Assert.Equal(expected, calendar.WorkingDaysBetween(Day(start), Day(end)));
+    }
+
+    [Fact]
+    public void An_end_before_the_start_has_no_working_days_between()
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        Assert.Equal(0, calendar.WorkingDaysBetween(SUNDAY, WEDNESDAY));
     }
 
     [Fact]
@@ -104,9 +112,7 @@ public sealed class WorkingCalendarTests
         Assert.Throws<ArgumentOutOfRangeException>(() => calendar.AddWorkingDays(WEDNESDAY, -1));
     }
 
-    private WorkingCalendar Riyadh() => new(
-        new CalendarSettings([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh"),
-        _clock);
+    private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
 
     private static DateOnly Day(string isoDate) => DateOnly.Parse(isoDate, CultureInfo.InvariantCulture);
 }
