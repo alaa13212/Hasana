@@ -1,7 +1,9 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Setup;
 using Hasana.Domain.Calendar;
 using Hasana.Server.Client.Components;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
@@ -9,11 +11,12 @@ namespace Hasana.Server.Client.Tests;
 public sealed class DatePickerTests : LocalisedContextBase
 {
     private const string RIGHT_TO_LEFT_MARK = "\u200f";
+    private const string KEYBOARD_MODULE = "./js/keyboard.js";
 
     private static readonly DateOnly WEDNESDAY = new(2026, 12, 9);
 
     private readonly WorkingCalendar _calendar = new(
-        new CalendarSettings([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh"),
+        new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"),
         new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
 
     [Theory]
@@ -100,6 +103,21 @@ public sealed class DatePickerTests : LocalisedContextBase
         picker.FindAll("[role=dialog] button[aria-label]")[0].KeyDown("Escape");
 
         Assert.Empty(Days(picker));
+    }
+
+    [Fact]
+    public void The_open_picker_stops_its_arrow_and_page_keys_from_scrolling_the_page()
+    {
+        BunitJSModuleInterop keyboard = JSInterop.SetupModule(KEYBOARD_MODULE);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+
+        picker.Find("#due-date").Click();
+
+        JSRuntimeInvocation call = keyboard.VerifyInvoke("preventKeyDefaults");
+        Assert.Equal(picker.Find("[role=dialog]").GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(call.Arguments[0]).Id);
+        Assert.Equal(
+            ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "PageDown", "PageUp"],
+            Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]).Order());
     }
 
     [Theory]

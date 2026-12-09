@@ -1,7 +1,9 @@
 @using System.Globalization
 @using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
+@inject IBrowserKeyboard Keyboard
 
 <label class="label" for="@Id">@Label</label>
 <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
@@ -13,7 +15,7 @@
     {
         <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="Close"></button>
         <div class="dropdown-content z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
-             @onkeydown="HandleKeyAsync">
+             @ref="_dialog" @onkeydown="HandleKeyAsync">
             <div class="flex items-center justify-between gap-2">
                 <button type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["PreviousMonth"]" @onclick="ShowPreviousMonth">
                     <svg class="size-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -90,11 +92,16 @@
     private const string PAGE_DOWN_KEY = "PageDown";
     private const string PAGE_UP_KEY = "PageUp";
 
+    private static readonly string[] NAVIGATION_KEYS =
+        [ARROW_RIGHT_KEY, ARROW_LEFT_KEY, ARROW_DOWN_KEY, ARROW_UP_KEY, PAGE_DOWN_KEY, PAGE_UP_KEY];
+
     private static DateTimeFormatInfo Format => CultureInfo.CurrentCulture.DateTimeFormat;
 
     private readonly Dictionary<DateOnly, ElementReference> _days = new();
     private ElementReference _trigger;
+    private ElementReference _dialog;
     private bool _isOpen;
+    private bool _shouldStopScrolling;
     private bool _shouldFocusDay;
     private DateOnly _focused;
 
@@ -118,6 +125,22 @@
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await StopScrollingAsync();
+        await FocusDayAsync();
+    }
+
+    /// <summary>Stops the navigation keys pressed in the just-opened picker from scrolling the page.</summary>
+    private async Task StopScrollingAsync()
+    {
+        if (!_shouldStopScrolling)
+            return;
+
+        _shouldStopScrolling = false;
+        await Keyboard.PreventDefaultsAsync(_dialog, NAVIGATION_KEYS);
+    }
+
+    private async Task FocusDayAsync()
     {
         if (!_shouldFocusDay || !_days.TryGetValue(_focused, out ElementReference day))
             return;
@@ -143,6 +166,7 @@
 
         _focused = Value ?? Calendar.Today;
         _isOpen = true;
+        _shouldStopScrolling = true;
         _shouldFocusDay = true;
     }
 
