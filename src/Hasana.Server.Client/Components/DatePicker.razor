@@ -78,7 +78,6 @@
     private const string CURRENT_DATE = "date";
     private const int REACHABLE_TAB_INDEX = 0;
     private const int UNREACHABLE_TAB_INDEX = -1;
-    private const int DAYS_IN_WEEK = 7;
     private const int FORWARD = 1;
     private const int BACKWARD = -1;
     private const string DAY_CLASS = "btn btn-square btn-ghost btn-sm font-normal";
@@ -216,8 +215,8 @@
         {
             ARROW_RIGHT_KEY => _focused.AddDays(isRightToLeft ? BACKWARD : FORWARD),
             ARROW_LEFT_KEY => _focused.AddDays(isRightToLeft ? FORWARD : BACKWARD),
-            ARROW_DOWN_KEY => _focused.AddDays(DAYS_IN_WEEK),
-            ARROW_UP_KEY => _focused.AddDays(-DAYS_IN_WEEK),
+            ARROW_DOWN_KEY => _focused.AddDays(DateTimeFormatExtensions.DAYS_IN_WEEK),
+            ARROW_UP_KEY => _focused.AddDays(-DateTimeFormatExtensions.DAYS_IN_WEEK),
             PAGE_DOWN_KEY => MonthAway(FORWARD),
             PAGE_UP_KEY => MonthAway(BACKWARD),
             _ => null,

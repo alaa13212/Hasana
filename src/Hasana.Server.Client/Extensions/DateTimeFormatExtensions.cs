@@ -5,7 +5,8 @@ namespace Hasana.Server.Client.Extensions;
 /// <summary>A month's calendar laid out in a culture's week order.</summary>
 public static class DateTimeFormatExtensions
 {
-    private const int DAYS_IN_WEEK = 7;
+    /// <summary>The number of days in a week.</summary>
+    internal const int DAYS_IN_WEEK = 7;
 
     /// <summary>The seven days of the week, starting from <paramref name="format" />'s first day of the week.</summary>
     public static IEnumerable<DayOfWeek> WeekDays(this DateTimeFormatInfo format) =>
