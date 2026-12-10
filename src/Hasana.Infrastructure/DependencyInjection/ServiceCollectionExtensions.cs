@@ -13,6 +13,7 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Calendar;
@@ -31,6 +32,7 @@ using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.Teams;
+using Hasana.Infrastructure.TeamSources;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -89,6 +91,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IGroupMemberships, GroupMemberships>();
+        services.AddScoped<ITeamSourceService, TeamSourceService>();
         if (!shouldRunJobs)
             return services;
 

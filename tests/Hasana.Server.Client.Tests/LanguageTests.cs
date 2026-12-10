@@ -97,6 +97,7 @@ public sealed class LanguageTests
         AssertEveryValueHasWords<ProjectKind>();
         AssertEveryValueHasWords<TaskFilter>();
         AssertEveryValueHasWords<EditorFormat>();
+        AssertEveryValueHasWords<TeamSource>();
     }
 
     [Theory]

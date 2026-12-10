@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
+using Hasana.Domain.Teams;
 
 namespace Hasana.Domain.Organisations;
 
@@ -47,6 +48,9 @@ public sealed class Organisation
 
     /// <summary>The attachment size limit in megabytes, as a workspace admin set it.</summary>
     public int AttachmentSizeLimitMegabytes { get; set; } = DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES;
+
+    /// <summary>Where the workspace's team memberships and roles come from.</summary>
+    public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
 
     /// <summary>The attachment size limit new work follows: the one set, kept within <paramref name="uploadCeilingMegabytes" />.</summary>
     public int AttachmentSizeLimitWithin(int uploadCeilingMegabytes) => Math.Min(AttachmentSizeLimitMegabytes, uploadCeilingMegabytes);

@@ -651,6 +651,69 @@
   <data name="OwningTeam" xml:space="preserve">
     <value>Owning team</value>
   </data>
+  <data name="OrganisationSettingTeamSource" xml:space="preserve">
+    <value>Team source</value>
+  </data>
+  <data name="OrganisationSettingGroupMapping" xml:space="preserve">
+    <value>Group mapping</value>
+  </data>
+  <data name="TeamSourceHasana" xml:space="preserve">
+    <value>Managed in Hasana</value>
+  </data>
+  <data name="TeamSourceProviderGroups" xml:space="preserve">
+    <value>Provider's groups</value>
+  </data>
+  <data name="NoMapping" xml:space="preserve">
+    <value>No mapping</value>
+  </data>
+  <data name="GroupMappedToAdmin" xml:space="preserve">
+    <value>{0} → Workspace admin</value>
+  </data>
+  <data name="GroupMappedToRole" xml:space="preserve">
+    <value>{0} → {1} in {2}</value>
+  </data>
+  <data name="TeamSource" xml:space="preserve">
+    <value>Team source</value>
+  </data>
+  <data name="TeamSourceHasanaStatus" xml:space="preserve">
+    <value>Team memberships are managed in Hasana.</value>
+  </data>
+  <data name="TeamSourceProviderGroupsStatus" xml:space="preserve">
+    <value>Team memberships follow the provider's groups at every sign-in, and Hasana does not change them.</value>
+  </data>
+  <data name="UseProviderGroups" xml:space="preserve">
+    <value>Use the provider's groups</value>
+  </data>
+  <data name="UseHasanaForTeams" xml:space="preserve">
+    <value>Manage teams in Hasana</value>
+  </data>
+  <data name="SwitchToHasanaHint" xml:space="preserve">
+    <value>Switching back keeps the memberships as they are now, and workspace admins and leads can edit them again.</value>
+  </data>
+  <data name="ConnectProviderFirstHint" xml:space="preserve">
+    <value>Connect a sign-in provider before using its groups.</value>
+  </data>
+  <data name="GroupMappings" xml:space="preserve">
+    <value>Group mappings</value>
+  </data>
+  <data name="NoGroupMappings" xml:space="preserve">
+    <value>No group is mapped yet.</value>
+  </data>
+  <data name="MapGroup" xml:space="preserve">
+    <value>Map a group</value>
+  </data>
+  <data name="GroupName" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="GroupNameHint" xml:space="preserve">
+    <value>Exactly as the provider sends it.</value>
+  </data>
+  <data name="GroupIsWorkspaceAdmin" xml:space="preserve">
+    <value>Members of this group are workspace admins</value>
+  </data>
+  <data name="Team" xml:space="preserve">
+    <value>Team</value>
+  </data>
   <data name="ChooseTeam" xml:space="preserve">
     <value>Choose a team</value>
   </data>
@@ -755,6 +818,48 @@
   </data>
   <data name="EditorLinkPrompt" xml:space="preserve">
     <value>Link address</value>
+  </data>
+  <data name="SaveMapping" xml:space="preserve">
+    <value>Save mapping</value>
+  </data>
+  <data name="RemoveMapping" xml:space="preserve">
+    <value>Remove the mapping of {0}</value>
+  </data>
+  <data name="UnmappedGroups" xml:space="preserve">
+    <value>Groups seen at recent sign-ins</value>
+  </data>
+  <data name="UnmappedGroupsHint" xml:space="preserve">
+    <value>Pick a group to map it.</value>
+  </data>
+  <data name="NoUnmappedGroups" xml:space="preserve">
+    <value>Every group seen recently is mapped.</value>
+  </data>
+  <data name="MemberlessTeams" xml:space="preserve">
+    <value>Teams with no members</value>
+  </data>
+  <data name="NoMemberlessTeams" xml:space="preserve">
+    <value>Every team has members.</value>
+  </data>
+  <data name="MembershipsFollowProvider" xml:space="preserve">
+    <value>Memberships follow the provider's groups, so they change at each member's next sign-in.</value>
+  </data>
+  <data name="RefusalProviderGroupsMissing" xml:space="preserve">
+    <value>The sign-in provider did not send your groups, so Hasana cannot give you the right access. Ask whoever runs the provider to send the groups claim.</value>
+  </data>
+  <data name="RefusalMembershipsFollowProvider" xml:space="preserve">
+    <value>Team memberships follow the provider's groups, so they cannot be changed here.</value>
+  </data>
+  <data name="RefusalNoAdminGroupMapped" xml:space="preserve">
+    <value>Map a group to workspace admin first, so someone stays a workspace admin.</value>
+  </data>
+  <data name="RefusalMissingGroupName" xml:space="preserve">
+    <value>Enter the name of the group.</value>
+  </data>
+  <data name="RefusalUnknownGroupMapping" xml:space="preserve">
+    <value>That group mapping no longer exists.</value>
+  </data>
+  <data name="RefusalUnknownTeamSource" xml:space="preserve">
+    <value>Choose Hasana or the provider's groups.</value>
   </data>
   <data name="RefusalPersonDeactivated" xml:space="preserve">
     <value>This account has been deactivated. Ask a workspace admin.</value>
