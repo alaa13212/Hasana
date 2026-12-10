@@ -7,6 +7,7 @@ RUN dotnet publish src/Hasana.Server -c Release -o /app -p:Version=$VERSION
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
+COPY --from=build /src/LICENSE /src/THIRD-PARTY-NOTICES.md ./
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Hasana.Server.dll"]

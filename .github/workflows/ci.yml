@@ -27,6 +27,8 @@ jobs:
         run: dotnet format Hasana.slnx --verify-no-changes --no-restore
       - name: No ponytail comments
         run: sh scripts/no-ponytail.sh
+      - name: Third-party notices are up to date
+        run: sh scripts/third-party-notices.sh --check
       - name: Inspectcode
         run: sh scripts/inspect.sh
       - name: Test
