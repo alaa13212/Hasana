@@ -1,5 +1,12 @@
 <section id="@Id" class="flex flex-col gap-2">
-    <h2 class="text-lg font-bold">@Heading</h2>
+    @if (HeadingLevel == 3)
+    {
+        <h3 class="font-bold">@Heading</h3>
+    }
+    else
+    {
+        <h2 class="text-lg font-bold">@Heading</h2>
+    }
     @ChildContent
 </section>
 
@@ -11,6 +18,10 @@
     /// <summary>The words that name the section.</summary>
     [Parameter, EditorRequired]
     public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The level of the heading: 2 for a section of a page, 3 for a section inside one.</summary>
+    [Parameter]
+    public int HeadingLevel { get; set; } = 2;
 
     /// <summary>What the section holds.</summary>
     [Parameter, EditorRequired]

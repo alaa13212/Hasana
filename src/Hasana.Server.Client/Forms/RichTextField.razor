@@ -1,0 +1,72 @@
+@implements IAsyncDisposable
+@using System.Linq.Expressions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserEditor Editor
+@inject IStringLocalizer<Strings> Localizer
+
+<span id="@LabelId" class="label">@Label</span>
+<div id="@ToolbarId" class="flex flex-wrap gap-1" role="toolbar" aria-labelledby="@LabelId">
+    @foreach (EditorFormat format in FORMATS)
+    {
+        <button type="button" class="btn btn-sm" @onmousedown:preventDefault @onclick="() => FormatAsync(format)">@Localizer.Name(format)</button>
+    }
+</div>
+<div id="@Id" @ref="_editable" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="@LabelId" dir="auto"
+     class="textarea min-h-32 w-full whitespace-normal" data-link-prompt="@Localizer["EditorLinkPrompt"]"></div>
+<FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
+
+@code {
+    private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
+
+    private ElementReference _editable;
+    private IAsyncDisposable? _attachment;
+
+    /// <summary>The editable element's id, which its label, toolbar and refusal ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The HTML the editor starts with.</summary>
+    [Parameter]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>The form property the HTML goes to.</summary>
+    [Parameter]
+    public Expression<Func<string>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private string LabelId => $"{Id}-label";
+
+    private string ToolbarId => $"{Id}-toolbar";
+
+    private string MessageId => $"{Id}-refusal";
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_attachment is not null)
+            await _attachment.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _attachment = await Editor.AttachAsync(new EditorBinding(_editable, Value, ChangedAsync));
+    }
+
+    private Task FormatAsync(EditorFormat format) => Editor.FormatAsync(_editable, format);
+
+    private async Task ChangedAsync(string html)
+    {
+        await ValueChanged.InvokeAsync(html);
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
+    }
+}

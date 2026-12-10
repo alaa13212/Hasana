@@ -1,0 +1,70 @@
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>An <see cref="IProjectService" /> whose projects the test sets and whose changes it records.</summary>
+internal sealed class StubProjectService : IProjectService
+{
+    public const long LAUNCH = 1;
+    public const long IDEAS = 2;
+    public const long SETUP_TASK = 21;
+    public const long REVIEW_TASK = 22;
+    public const long SECTION = 31;
+
+    public IReadOnlyList<ProjectSummary> Projects { get; set; } =
+    [
+        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, StubTeamService.ART, "Art"),
+        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, StubTeamService.CHARACTERS, "الشخصيات"),
+    ];
+
+    /// <summary>The Launch project's List view: one task in no section and a section with one task.</summary>
+    public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All,
+    [
+        new ProjectSectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
+        new ProjectSectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
+    ]);
+
+    /// <summary>What every change refuses with, or null to accept it.</summary>
+    public Refusal? Refusal { get; set; }
+
+    public List<NewProjectForm> Created { get; } = new();
+
+    public List<NewSectionForm> Sections { get; } = new();
+
+    public List<ProjectQuery> Queries { get; } = new();
+
+    public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => Task.FromResult(Projects);
+
+    public Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Created.Add(new NewProjectForm { Name = form.Name, Kind = form.Kind, TeamId = form.TeamId });
+        return Task.FromResult(100L + Created.Count);
+    }
+
+    public Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
+    {
+        Queries.Add(new ProjectQuery { ProjectId = query.ProjectId, Filter = query.Filter });
+        if (query.ProjectId != LAUNCH)
+            throw new RefusedException(Hasana.Application.Refusals.Refusal.UnknownProject);
+
+        return Task.FromResult(query.Filter is { } filter ? Launch with { Filter = filter } : Launch);
+    }
+
+    public Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Sections.Add(new NewSectionForm { ProjectId = form.ProjectId, Name = form.Name });
+        return Task.FromResult(200L + Sections.Count);
+    }
+
+    private void RefuseIfSet()
+    {
+        if (Refusal is { } refusal)
+            throw new RefusedException(refusal);
+    }
+}

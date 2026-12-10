@@ -1,0 +1,36 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@inject ITaskService TaskService
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded">
+    <FormSection>
+        <TextField Id="@($"quick-add-{Key}")" Label="@Localizer["QuickAddTask"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+    </FormSection>
+</RefusalForm>
+
+@code {
+    private readonly QuickAddForm _form = new();
+
+    /// <summary>The id of the project the task goes in.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The id of the section the task goes in; null for no section.</summary>
+    [Parameter]
+    public long? SectionId { get; set; }
+
+    /// <summary>Runs once a task was added.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    private string Key => SectionId?.ToString() ?? "none";
+
+    private async Task AddAsync(QuickAddForm form)
+    {
+        form.ProjectId = ProjectId;
+        form.SectionId = SectionId;
+        await TaskService.QuickAddAsync(form, CancellationToken.None);
+        form.Name = string.Empty;
+    }
+}

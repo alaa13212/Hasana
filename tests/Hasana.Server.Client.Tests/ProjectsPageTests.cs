@@ -1,0 +1,113 @@
+using Bunit;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Teams;
+using Hasana.Domain.Projects;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class ProjectsPageTests : LocalisedContextBase
+{
+    private readonly StubProjectService _projects = new();
+
+    public ProjectsPageTests()
+    {
+        Services.AddSingleton<IProjectService>(_projects);
+        Services.AddSingleton<ITeamService>(new StubTeamService());
+    }
+
+    [Theory]
+    [InlineData("en", "Projects", "Project name", "Create project")]
+    [InlineData("ar", "المشاريع", "اسم المشروع", "إنشاء مشروع")]
+    public void Projects_speaks_its_language(string code, string title, string projectName, string create)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal(title, page.Find("h1").TextContent.Trim());
+        Assert.Equal(projectName, page.Find("label[for=project-name]").TextContent);
+        Assert.Equal(create, page.Find("button[type=submit]").TextContent);
+    }
+
+    [Fact]
+    public void Each_project_links_to_its_list_with_its_name_as_typed_its_kind_and_its_team()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal("أفكار", page.Find("#projects li:nth-child(1) a bdi[dir=auto]").TextContent);
+        Assert.Equal("/projects/2", page.Find("#projects li:nth-child(1) a").GetAttribute("href"));
+        Assert.Equal("Backlog", page.Find("#projects li:nth-child(1) .badge").TextContent);
+        Assert.Equal("Owned by Art", page.Find("#projects li:nth-child(1) .text-sm").TextContent);
+        Assert.Equal("Delivery project", page.Find("#projects li:nth-child(2) .badge").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "There are no projects yet.")]
+    [InlineData("ar", "لا توجد مشاريع بعد.")]
+    public void No_projects_says_so(string code, string message)
+    {
+        UseLanguage(code);
+        _projects.Projects = [];
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal(message, page.Find("p").TextContent);
+    }
+
+    [Fact]
+    public void Creating_a_project_sends_its_name_kind_and_team()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        page.Find("#project-name").Change("Release 2");
+        page.Find("#project-kind").Change("1");
+        page.Find("#project-team").Change("1");
+        page.Find("form").Submit();
+
+        NewProjectForm sent = Assert.Single(_projects.Created);
+        Assert.Equal(("Release 2", ProjectKind.Backlog, (long?)StubTeamService.ART), (sent.Name, sent.Kind, sent.TeamId));
+    }
+
+    [Theory]
+    [InlineData("en", "Enter the project's name.")]
+    [InlineData("ar", "أدخل اسم المشروع.")]
+    public void A_blank_name_is_refused_before_anything_is_sent(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        page.Find("form").Submit();
+
+        Assert.Empty(_projects.Created);
+        Assert.Equal(refusal, page.Find("#project-name-refusal").TextContent);
+    }
+
+    [Fact]
+    public void A_refusal_from_the_server_shows_on_the_form()
+    {
+        UseLanguage("en");
+        _projects.Refusal = Refusal.ProjectChangeNotAllowed;
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        page.Find("#project-name").Change("Release 2");
+        page.Find("#project-team").Change("1");
+        page.Find("form").Submit();
+
+        Assert.Contains("Only the lead", page.Find("form [role=alert]").TextContent);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Projects_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+
+        AssertFitsAPhone(Render<ProjectsPage>());
+    }
+}
