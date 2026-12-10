@@ -7,5 +7,5 @@ namespace Hasana.Application.Calendar;
 public interface IWorkingCalendarService
 {
     /// <summary>The organisation's work week and time zone as they are now.</summary>
-    Task<CalendarSettings> GetSettingsAsync(CancellationToken cancellationToken);
+    Task<CalendarSettings> GetCalendarSettingsAsync(CancellationToken cancellationToken);
 }

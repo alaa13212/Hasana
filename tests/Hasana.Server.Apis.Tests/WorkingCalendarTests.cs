@@ -20,7 +20,7 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
 
-        CalendarSettings settings = await server.Api<IWorkingCalendarService>(browser).GetSettingsAsync(Ct);
+        CalendarSettings settings = await server.Api<IWorkingCalendarService>(browser).GetCalendarSettingsAsync(Ct);
 
         Assert.Equal(SetupForm.DEFAULT_WORK_WEEK, settings.WorkWeek);
         Assert.Equal("Asia/Riyadh", settings.TimeZone);
@@ -33,7 +33,7 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
         await server.Api<ISetupService>().SetUpAsync(SetupTests.Form(), Ct);
 
         RemoteServiceException refusal = await Assert.ThrowsAsync<RemoteServiceException>(
-            () => server.Api<IWorkingCalendarService>(new CookieContainer()).GetSettingsAsync(Ct));
+            () => server.Api<IWorkingCalendarService>(new CookieContainer()).GetCalendarSettingsAsync(Ct));
 
         Assert.Equal((int)HttpStatusCode.Unauthorized, refusal.StatusCode);
     }
@@ -46,11 +46,11 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         IWorkingCalendarService calendars = server.Api<IWorkingCalendarService>(browser);
-        WorkingCalendar sundayToThursday = new(await calendars.GetSettingsAsync(Ct), server.Clock);
+        WorkingCalendar sundayToThursday = new(await calendars.GetCalendarSettingsAsync(Ct), server.Clock);
         DateOnly dueBeforeTheChange = sundayToThursday.AddWorkingDays(sundayToThursday.Today, 3);
 
         await ChangeWorkWeekAsync(database, [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday]);
-        WorkingCalendar mondayToFriday = new(await calendars.GetSettingsAsync(Ct), server.Clock);
+        WorkingCalendar mondayToFriday = new(await calendars.GetCalendarSettingsAsync(Ct), server.Clock);
 
         Assert.Equal(new DateOnly(2026, 12, 13), dueBeforeTheChange);
         Assert.Equal(new DateOnly(2026, 12, 11), mondayToFriday.AddWorkingDays(mondayToFriday.Today, 3));
