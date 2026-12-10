@@ -121,9 +121,9 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(true, new[] { "Home", "Organisation settings", "Invite people" })]
+    [InlineData(true, new[] { "Home", "Organisation settings", "Invite people", "Sign-in provider" })]
     [InlineData(false, new[] { "Home" })]
-    public void Only_a_workspace_admin_finds_Organisation_settings_and_Invite_people_in_the_menu(bool isWorkspaceAdmin, string[] places)
+    public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {
         UseLanguage("en");
         _signIn.State = new SignInState(true, StubSignInService.ADMIN with { IsWorkspaceAdmin = isWorkspaceAdmin }, false);
