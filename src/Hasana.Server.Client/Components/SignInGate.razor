@@ -40,12 +40,20 @@ else
         _state = state;
     }
 
-    /// <summary>The Setup page on a fresh install, the sign-in page without a session, otherwise the shell.</summary>
-    private static string RouteOf(SignInState state)
+    /// <summary>
+    ///     The Setup page on a fresh install, the sign-in page without a session, the authenticator code page for a person
+    ///     who must add a code, otherwise the shell.
+    /// </summary>
+    private string RouteOf(SignInState state)
     {
         if (!state.IsSetUp)
             return SetupPage.ROUTE;
+        if (state.Person is null)
+            return SignInPage.ROUTE;
 
-        return state.Person is null ? SignInPage.ROUTE : Home.ROUTE;
+        return state.ShouldAddAuthenticatorCode && !IsOnAuthenticatorCodePage ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
     }
+
+    private bool IsOnAuthenticatorCodePage =>
+        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] == AuthenticatorCodePage.ROUTE.TrimStart('/');
 }

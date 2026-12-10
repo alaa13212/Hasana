@@ -84,6 +84,38 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Requiring_authenticator_codes_is_a_switch_the_form_sends()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        Assert.False(page.Find("#authenticator-code-required").HasAttribute("checked"));
+        Assert.Equal("Require authenticator codes", page.Find("label[for=authenticator-code-required]").TextContent.Trim());
+
+        page.Find("#authenticator-code-required").Change(true);
+        page.Find("form").Submit();
+
+        Assert.True(Assert.Single(_settings.Forms).IsAuthenticatorCodeRequired);
+    }
+
+    [Theory]
+    [InlineData("en", "Require authenticator codes", "Off", "On")]
+    [InlineData("ar", "طلب رموز المصادقة", "متوقف", "قيد التشغيل")]
+    public void The_change_list_says_whether_authenticator_codes_went_from_off_to_on(string code, string setting, string before, string after)
+    {
+        UseLanguage(code);
+        _settings.Changes.Add(new SettingChange
+        {
+            Setting = OrganisationSetting.AuthenticatorCodeRequirement, From = ["False"], To = ["True"], ChangedBy = "Huda", ChangedAt = NINE_UTC,
+        });
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        IElement change = page.Find("#change-list ol > li");
+        Assert.Equal(setting, change.QuerySelector("p")!.TextContent);
+        Assert.Equal([before, after], change.QuerySelectorAll("dd").Select(value => value.TextContent));
+    }
+
+    [Fact]
     public void Presets_are_added_renamed_reordered_and_removed_while_Other_stays_last()
     {
         UseLanguage("en");

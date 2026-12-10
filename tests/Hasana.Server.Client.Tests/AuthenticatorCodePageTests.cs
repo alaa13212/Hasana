@@ -1,0 +1,114 @@
+using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.AuthenticatorCodes;
+using Hasana.Application.Refusals;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class AuthenticatorCodePageTests : LocalisedContextBase
+{
+    private readonly StubAuthenticatorCodeService _codes = new();
+
+    public AuthenticatorCodePageTests() => Services.AddSingleton<IAuthenticatorCodeService>(_codes);
+
+    [Theory]
+    [InlineData("en", "Authenticator code", "You have no authenticator code.", "Set up an authenticator code")]
+    [InlineData("ar", "رمز المصادقة", "ليس لديك رمز مصادقة.", "إعداد رمز مصادقة")]
+    public void The_page_speaks_its_language(string code, string title, string status, string start)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+
+        Assert.Equal(title, page.Find("h1").TextContent);
+        Assert.Equal(status, page.Find("#authenticator-status").TextContent);
+        Assert.Equal(start, page.Find("#start-setup").TextContent);
+    }
+
+    [Fact]
+    public void Setting_up_shows_the_secret_and_adding_sends_it_with_the_code_the_app_shows()
+    {
+        UseLanguage("en");
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+
+        page.Find("#start-setup").Click();
+        Assert.Equal(StubAuthenticatorCodeService.SETUP.Secret, page.Find("#setup-secret").TextContent);
+        Assert.Equal(StubAuthenticatorCodeService.SETUP.Address, page.Find("#setup-address").GetAttribute("href"));
+        page.Find("#add-code").Change(" 123456 ");
+        page.Find("form").Submit();
+
+        AddAuthenticatorCodeForm sent = Assert.Single(_codes.Adds);
+        Assert.Equal((StubAuthenticatorCodeService.SETUP.Secret, "123456"), (sent.Secret, sent.Code.Trim()));
+    }
+
+    [Fact]
+    public void A_code_the_server_refuses_is_said_and_nothing_changes()
+    {
+        UseLanguage("en");
+        _codes.Refusal = Refusal.WrongAuthenticatorCode;
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+        page.Find("#start-setup").Click();
+
+        page.Find("#add-code").Change("000000");
+        page.Find("form").Submit();
+
+        Assert.Equal("That code is not right, or was already used. Wait for the next one and try again.", page.Find("[role=alert]").TextContent);
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+    }
+
+    [Fact]
+    public void A_member_with_a_code_removes_it_with_a_current_one()
+    {
+        UseLanguage("en");
+        _codes.Status = new AuthenticatorCodeStatus(true, true, false);
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+
+        Assert.Equal("Sign-in asks for a code from your authenticator app.", page.Find("#authenticator-status").TextContent);
+        Assert.Empty(page.FindAll("#start-setup"));
+        page.Find("#remove-code").Change("654321");
+        page.Find("form").Submit();
+
+        Assert.Equal("654321", Assert.Single(_codes.Removes));
+    }
+
+    [Fact]
+    public void A_required_code_says_the_member_must_add_one_and_adding_it_goes_home()
+    {
+        UseLanguage("en");
+        _codes.Status = new AuthenticatorCodeStatus(true, false, true);
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+
+        Assert.Equal("Your workspace admin requires an authenticator code. Add one to continue.", page.Find("#authenticator-required").TextContent);
+        page.Find("#start-setup").Click();
+        page.Find("#add-code").Change("123456");
+        page.Find("form").Submit();
+
+        NavigationHistory visit = Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History);
+        Assert.Equal((Home.ROUTE, true), (visit.Uri, visit.Options.ForceLoad));
+    }
+
+    [Fact]
+    public void Without_a_password_account_there_is_nothing_to_set_up()
+    {
+        UseLanguage("en");
+        _codes.Status = new AuthenticatorCodeStatus(false, false, false);
+
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+
+        Assert.Equal("Authenticator codes protect password accounts, and you have none.", page.Find("#authenticator-status").TextContent);
+        Assert.Empty(page.FindAll("#start-setup"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_page_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+        page.Find("#start-setup").Click();
+
+        AssertFitsAPhone(page);
+    }
+}

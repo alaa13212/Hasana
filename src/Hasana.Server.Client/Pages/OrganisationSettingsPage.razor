@@ -30,6 +30,8 @@
                            @bind-Value="_form.DueDateReasonPresets"/>
             <NumberField Id="attachment-size-limit" Label="@Localizer["AttachmentSizeLimitMegabytes"]"
                          Hint="@Localizer["AttachmentSizeLimitHint", _uploadCeilingMegabytes]" @bind-Value="_form.AttachmentSizeLimitMegabytes"/>
+            <ToggleField Id="authenticator-code-required" Label="@Localizer.Name(OrganisationSetting.AuthenticatorCodeRequirement)"
+                         @bind-Value="_form.IsAuthenticatorCodeRequired"/>
         </RefusalForm>
         @if (_isSaved)
         {

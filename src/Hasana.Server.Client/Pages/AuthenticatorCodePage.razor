@@ -1,0 +1,97 @@
+@attribute [Route(AuthenticatorCodePage.ROUTE)]
+@using Hasana.Application.AuthenticatorCodes
+@inject IAuthenticatorCodeService Codes
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["AuthenticatorCode"]"/>
+
+@if (_status is null)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else
+{
+    <div class="flex max-w-xl flex-col gap-4 py-4">
+        @if (!_status.HasPasswordAccount)
+        {
+            <p id="authenticator-status">@Localizer["AuthenticatorNoPasswordAccount"]</p>
+        }
+        else if (_status.HasCode)
+        {
+            <p id="authenticator-status">@Localizer["AuthenticatorIsSet"]</p>
+            <RefusalForm Model="_remove" Send="RemoveAsync" SubmitText="@Localizer["RemoveAuthenticatorCode"]" OnAccepted="ReloadAsync">
+                <FormSection>
+                    <TextField Id="remove-code" Label="@Localizer["AuthenticatorCodeFromApp"]" Direction="TextDirection.Ltr"
+                               AutoComplete="one-time-code" @bind-Value="_remove.Code"/>
+                </FormSection>
+            </RefusalForm>
+        }
+        else
+        {
+            <p id="authenticator-status">@Localizer["AuthenticatorNotSet"]</p>
+            @if (_status.ShouldAddCode)
+            {
+                <p id="authenticator-required" role="status">@Localizer["AuthenticatorIsRequired"]</p>
+            }
+
+            @if (_setup is null)
+            {
+                <ActionButton Id="start-setup" Class="btn-primary" Text="@Localizer["SetUpAuthenticatorCode"]" OnClick="StartAsync"/>
+            }
+            else
+            {
+                <p>@Localizer["AuthenticatorSetupSteps"]</p>
+                <code id="setup-secret" class="block rounded-box bg-base-200 p-2 break-all" dir="ltr">@_setup.Secret</code>
+                <a id="setup-address" class="link" href="@_setup.Address">@Localizer["OpenInAuthenticatorApp"]</a>
+                <RefusalForm Model="_add" Send="AddAsync" SubmitText="@Localizer["AddAuthenticatorCode"]" OnAccepted="AddedAsync">
+                    <FormSection>
+                        <TextField Id="add-code" Label="@Localizer["AuthenticatorCodeFromApp"]" Direction="TextDirection.Ltr"
+                                   AutoComplete="one-time-code" @bind-Value="_add.Code"/>
+                    </FormSection>
+                </RefusalForm>
+            }
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Where the authenticator code page lives.</summary>
+    public const string ROUTE = "/authenticator-code";
+
+    private readonly AddAuthenticatorCodeForm _add = new();
+    private readonly RemoveAuthenticatorCodeForm _remove = new();
+    private AuthenticatorCodeStatus? _status;
+    private AuthenticatorSetup? _setup;
+
+    protected override async Task OnInitializedAsync() => _status = await Codes.GetStatusAsync(CancellationToken.None);
+
+    private async Task StartAsync()
+    {
+        _setup = await Codes.StartSetupAsync(CancellationToken.None);
+        _add.Secret = _setup.Secret;
+    }
+
+    private Task AddAsync(AddAuthenticatorCodeForm form) => Codes.AddAsync(form, CancellationToken.None);
+
+    private Task RemoveAsync(RemoveAuthenticatorCodeForm form) => Codes.RemoveAsync(form, CancellationToken.None);
+
+    private async Task AddedAsync()
+    {
+        if (_status!.ShouldAddCode)
+        {
+            Navigation.NavigateTo(Home.ROUTE, forceLoad: true);
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _setup = null;
+        _add.Code = string.Empty;
+        _remove.Code = string.Empty;
+        _status = await Codes.GetStatusAsync(CancellationToken.None);
+    }
+}

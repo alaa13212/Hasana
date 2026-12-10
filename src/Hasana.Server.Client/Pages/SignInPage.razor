@@ -1,5 +1,6 @@
 @attribute [Route(SignInPage.ROUTE)]
 @layout EntryLayout
+@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
@@ -16,10 +17,15 @@
 
     @if (state.IsPasswordSignInOn)
     {
-        <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome">
+        <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome" OnRefused="AskForCodeIfNeeded">
             <FormSection>
                 <EmailField Id="email" @bind-Value="_signIn.Email"/>
                 <PasswordField Id="password" @bind-Value="_signIn.Password"/>
+                @if (_isCodeAsked)
+                {
+                    <TextField Id="code" Label="@Localizer["AuthenticatorCode"]" Direction="TextDirection.Ltr" AutoComplete="one-time-code"
+                               @bind-Value="_signIn.Code"/>
+                }
             </FormSection>
         </RefusalForm>
 
@@ -35,8 +41,11 @@
     public const string ROUTE = "/sign-in";
 
     private readonly PasswordSignIn _signIn = new();
+    private bool _isCodeAsked;
 
     private Task SignInAsync(PasswordSignIn signIn) => SignInService.SignInAsync(signIn, CancellationToken.None);
+
+    private void AskForCodeIfNeeded(Refusal refusal) => _isCodeAsked |= refusal == Refusal.AuthenticatorCodeRequired;
 
     private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
 }

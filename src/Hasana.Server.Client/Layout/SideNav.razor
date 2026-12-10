@@ -10,6 +10,9 @@
         <li>
             <NavLink href="teams" ActiveClass="menu-active">@Localizer["Teams"]</NavLink>
         </li>
+        <li>
+            <NavLink href="@AuthenticatorCodePage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["AuthenticatorCode"]</NavLink>
+        </li>
         @if (Person.IsWorkspaceAdmin)
         {
             <li>

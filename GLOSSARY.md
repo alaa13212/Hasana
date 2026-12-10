@@ -54,6 +54,13 @@ _Avoid_: Admin user, superuser, owner
 A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes.
 _Avoid_: Local account, credentials
 
+**Authenticator code**:
+The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, and removing it takes a current code.
+_Avoid_: 2FA code, MFA token, one-time password
+
+**Authenticator code requirement**:
+An organisation setting that makes every password account add an authenticator code before it continues; off by default, and moot while password sign-in is off.
+
 **Session**:
 A browser's signed-in state for one person; a password session ends after 30 days without use.
 _Avoid_: Login (for the state; "sign in" is the act)
