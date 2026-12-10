@@ -10,6 +10,7 @@ internal static class AnalyzerRun
 {
     private const string ASSEMBLY_NAME = "Sample";
     private const string ID_PREFIX = "HSN";
+    private const string ANALYZER_EXCEPTION = "AD0001";
 
     private static readonly ImmutableArray<DiagnosticAnalyzer> ANALYZERS =
     [
@@ -54,6 +55,10 @@ internal static class AnalyzerRun
     private static async Task<string[]> IdsAsync(CSharpCompilation compilation)
     {
         ImmutableArray<Diagnostic> diagnostics = await compilation.WithAnalyzers(ANALYZERS).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+        Diagnostic? crash = diagnostics.FirstOrDefault(diagnostic => diagnostic.Id == ANALYZER_EXCEPTION);
+        if (crash is not null)
+            throw new InvalidOperationException(crash.GetMessage());
+
         return diagnostics.Select(diagnostic => diagnostic.Id).Where(id => id.StartsWith(ID_PREFIX, StringComparison.Ordinal)).Distinct().Order().ToArray();
     }
 }

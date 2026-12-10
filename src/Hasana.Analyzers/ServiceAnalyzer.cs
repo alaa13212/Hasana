@@ -40,22 +40,28 @@ public sealed class ServiceAnalyzer : DiagnosticAnalyzer
     private static void Start(CompilationStartAnalysisContext context)
     {
         INamedTypeSymbol? dbContext = context.Compilation.GetTypeByMetadataName(DB_CONTEXT);
-        ConcurrentDictionary<INamedTypeSymbol, bool> services = new(SymbolEqualityComparer.Default);
-        context.RegisterOperationAction(operationContext => AnalyzeRegistration(operationContext, services), OperationKind.Invocation);
-        context.RegisterCompilationEndAction(endContext => AnalyzeDependencies(endContext, services.Keys, dbContext));
+        Registrations registrations = new();
+        context.RegisterOperationAction(operationContext => AnalyzeRegistration(operationContext, registrations), OperationKind.Invocation);
+        context.RegisterCompilationEndAction(endContext => AnalyzeDependencies(endContext, registrations, dbContext));
     }
 
-    private static void AnalyzeRegistration(OperationAnalysisContext context, ConcurrentDictionary<INamedTypeSymbol, bool> services)
+    private static void AnalyzeRegistration(OperationAnalysisContext context, Registrations registrations)
     {
         IMethodSymbol method = ((IInvocationOperation)context.Operation).TargetMethod;
         if (!IsRegistration(method) || method.TypeArguments[method.TypeArguments.Length - 1] is not INamedTypeSymbol { TypeKind: TypeKind.Class } service)
             return;
 
+        if (method.Parameters.Any(parameter => method.TypeArguments.Contains(parameter.Type, SymbolEqualityComparer.Default)))
+        {
+            registrations.Values.TryAdd(service.OriginalDefinition, true);
+            return;
+        }
+
         if (!LAYERS.TryGetValue(LayerOf(service.ContainingAssembly), out string[]? allowed))
             return;
 
         if (SymbolEqualityComparer.Default.Equals(service.ContainingAssembly, context.Compilation.Assembly))
-            services.TryAdd(service.OriginalDefinition, true);
+            registrations.Services.TryAdd(service.OriginalDefinition, true);
         if (method.Name == HOSTED_SERVICE)
             return;
 
@@ -67,15 +73,16 @@ public sealed class ServiceAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(Descriptors.SERVICE_INTERFACE, context.Operation.Syntax.GetLocation(), service.Name, layers));
     }
 
-    private static void AnalyzeDependencies(CompilationAnalysisContext context, IEnumerable<INamedTypeSymbol> services, INamedTypeSymbol? dbContext)
+    private static void AnalyzeDependencies(CompilationAnalysisContext context, Registrations registrations, INamedTypeSymbol? dbContext)
     {
-        foreach (INamedTypeSymbol service in services)
+        foreach (INamedTypeSymbol service in registrations.Services.Keys)
         {
-            foreach (IMethodSymbol constructor in service.InstanceConstructors)
+            foreach (IMethodSymbol constructor in service.InstanceConstructors.Where(constructor => !constructor.IsImplicitlyDeclared))
             {
-                foreach (IParameterSymbol parameter in constructor.Parameters)
+                foreach (IParameterSymbol parameter in constructor.Parameters.Where(parameter => parameter.Locations.Length > 0))
                 {
-                    if (IsConcreteClass(parameter.Type, dbContext))
+                    bool isValue = parameter.Type is INamedTypeSymbol named && registrations.Values.ContainsKey(named.OriginalDefinition);
+                    if (!isValue && IsConcreteClass(parameter.Type, dbContext))
                         context.ReportDiagnostic(Diagnostic.Create(Descriptors.CONCRETE_DEPENDENCY, parameter.Locations[0], parameter.Type.Name, service.Name));
                 }
             }
@@ -117,5 +124,13 @@ public sealed class ServiceAnalyzer : DiagnosticAnalyzer
         }
 
         return true;
+    }
+
+    /// <summary>The classes this compilation registers: services by type, and values registered as an instance, such as settings read from configuration.</summary>
+    private sealed class Registrations
+    {
+        public ConcurrentDictionary<INamedTypeSymbol, bool> Services { get; } = new(SymbolEqualityComparer.Default);
+
+        public ConcurrentDictionary<INamedTypeSymbol, bool> Values { get; } = new(SymbolEqualityComparer.Default);
     }
 }
