@@ -14,4 +14,7 @@ public sealed record OrganisationSettingValues
 
     /// <summary>The largest file a member attaches, in megabytes.</summary>
     public int AttachmentSizeLimitMegabytes { get; init; }
+
+    /// <summary>Whether every password account must have an authenticator code.</summary>
+    public bool IsAuthenticatorCodeRequired { get; init; }
 }

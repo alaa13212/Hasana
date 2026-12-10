@@ -1,8 +1,10 @@
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.SignIn;
 using Hasana.RemoteService.Server.DependencyInjection;
+using Hasana.Server.Apis.AuthenticatorCodes;
 using Hasana.Server.Apis.SignIn;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.DependencyInjection;
@@ -16,7 +18,11 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddServerApis(this IServiceCollection services)
     {
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(CookieSession.Configure);
-        services.AddAuthorization();
+        services.AddAuthorization(options =>
+        {
+            options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(AuthenticatorCodeGate.AllowsAsync).Build();
+            options.AddPolicy(SessionPolicy.NAME, policy => policy.RequireAuthenticatedUser());
+        });
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();

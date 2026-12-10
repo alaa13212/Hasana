@@ -26,6 +26,9 @@ public sealed record OrganisationSettings
     /// <summary>The largest file a member attaches, in megabytes; never more than <see cref="UploadCeilingMegabytes" />.</summary>
     public int AttachmentSizeLimitMegabytes { get; init; } = Organisation.DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES;
 
+    /// <summary>Whether every password account must have an authenticator code.</summary>
+    public bool IsAuthenticatorCodeRequired { get; init; }
+
     /// <summary>The install's upload ceiling in megabytes, set in install configuration.</summary>
     public int UploadCeilingMegabytes { get; init; }
 
@@ -36,6 +39,7 @@ public sealed record OrganisationSettings
         BacklogCompletionWindowDays = organisation.BacklogCompletionWindowDays,
         DueDateReasonPresets = organisation.DueDateReasonPresets,
         AttachmentSizeLimitMegabytes = organisation.AttachmentSizeLimitWithin(uploadCeilingMegabytes),
+        IsAuthenticatorCodeRequired = organisation.IsAuthenticatorCodeRequired,
         UploadCeilingMegabytes = uploadCeilingMegabytes,
     };
 
@@ -46,5 +50,6 @@ public sealed record OrganisationSettings
         BacklogCompletionWindowDays = BacklogCompletionWindowDays,
         DueDateReasonPresets = DueDateReasonPresets,
         AttachmentSizeLimitMegabytes = AttachmentSizeLimitMegabytes,
+        IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
     };
 }

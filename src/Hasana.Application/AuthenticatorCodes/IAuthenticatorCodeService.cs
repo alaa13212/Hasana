@@ -1,0 +1,40 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.RemoteService;
+using Microsoft.AspNetCore.Authorization;
+
+namespace Hasana.Application.AuthenticatorCodes;
+
+/// <summary>
+///     The authenticator code of the session's person's password account. Every call needs a session, even one held
+///     back until it adds its authenticator code.
+/// </summary>
+[RemoteService]
+public interface IAuthenticatorCodeService
+{
+    /// <summary>Whether the session's person has a password account and an authenticator code, and whether they must add one.</summary>
+    [Authorize(Policy = SessionPolicy.NAME)]
+    Task<AuthenticatorCodeStatus> GetStatusAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     A new secret for the session's person to enter in their authenticator app, nothing saved until they
+    ///     <see cref="AddAsync" /> it; refuses with <see cref="Refusal.NoPasswordAccount" /> without a password account.
+    /// </summary>
+    [Authorize(Policy = SessionPolicy.NAME)]
+    Task<AuthenticatorSetup> StartSetupAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Saves the secret as the session's person's authenticator code once the code their app shows for it matches;
+    ///     refuses with <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.AuthenticatorCodeAlreadySet" /> or
+    ///     <see cref="Refusal.NoPasswordAccount" />.
+    /// </summary>
+    [Authorize(Policy = SessionPolicy.NAME)]
+    Task AddAsync(AddAuthenticatorCodeForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Removes the session's person's authenticator code once the code their app shows matches; refuses with
+    ///     <see cref="Refusal.WrongAuthenticatorCode" /> or <see cref="Refusal.AuthenticatorCodeNotSet" />.
+    /// </summary>
+    [Authorize(Policy = SessionPolicy.NAME)]
+    Task RemoveAsync(RemoveAuthenticatorCodeForm form, CancellationToken cancellationToken);
+}

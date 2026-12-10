@@ -169,11 +169,29 @@ public enum Refusal
 
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
     ProjectChangeNotAllowed,
+    /// <summary>The password account has an authenticator code, and sign-in came without one.</summary>
+    AuthenticatorCodeRequired,
+
+    /// <summary>The authenticator code does not match, or was already used.</summary>
+    WrongAuthenticatorCode,
+
+    /// <summary>The password account already has an authenticator code; remove it before adding another.</summary>
+    AuthenticatorCodeAlreadySet,
+
+    /// <summary>The password account has no authenticator code.</summary>
+    AuthenticatorCodeNotSet,
+
+    /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
+    NoPasswordAccount,
+
     /// <summary>A workspace admin deactivated this person, so they cannot sign in.</summary>
     PersonDeactivated,
 
     /// <summary>A workspace admin cannot deactivate themselves.</summary>
     CannotDeactivateYourself,
+
+    /// <summary>Too many authenticator codes were wrong in a row; every code is refused for a while, whether or not it is right.</summary>
+    TooManyAuthenticatorCodeAttempts,
 
     /// <summary>The sign-in provider's token left out the groups claim, which the Team source needs.</summary>
     ProviderGroupsMissing,

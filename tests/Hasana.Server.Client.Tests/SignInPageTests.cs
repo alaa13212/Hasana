@@ -60,6 +60,27 @@ public sealed class SignInPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_account_with_a_code_is_asked_for_it_and_signs_in_once_it_is_sent()
+    {
+        UseLanguage("en");
+        _signIn.Refusal = Refusal.AuthenticatorCodeRequired;
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+        Assert.Empty(page.FindAll("#code"));
+        page.Find("#email").Change("omar@alnoor.example");
+        page.Find("#password").Change("a long and memorable passphrase");
+
+        page.Find("form").Submit();
+
+        Assert.Equal("Authenticator code", page.Find("label[for=code]").TextContent);
+        Assert.Equal("Enter the code your authenticator app shows.", page.Find("[role=alert]").TextContent);
+        _signIn.Refusal = null;
+        page.Find("#code").Change("123456");
+        page.Find("form").Submit();
+        Assert.Equal("123456", _signIn.SignIns.Last().Code);
+        Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
+    }
+
+    [Fact]
     public void On_a_fresh_install_sign_in_goes_to_the_Setup_page()
     {
         UseLanguage("en");

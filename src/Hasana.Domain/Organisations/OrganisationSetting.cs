@@ -7,6 +7,7 @@ public enum OrganisationSetting
     BacklogCompletionWindow,
     DueDateReasonPresets,
     AttachmentSizeLimit,
+    AuthenticatorCodeRequirement,
     TeamSource,
     GroupMapping,
 }

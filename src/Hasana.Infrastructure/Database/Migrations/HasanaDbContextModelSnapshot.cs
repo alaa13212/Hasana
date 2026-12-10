@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210204408_AddProjectsAndTasks";
+    public override string LastMigrationId => "20261210205332_AddProjectsAndTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -148,6 +148,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text[]")
                     .HasColumnName("due_date_reason_presets");
+
+                b.Property<bool>("IsAuthenticatorCodeRequired")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_authenticator_code_required");
 
                 b.Property<int>("MemberCapacity")
                     .HasColumnType("integer")
@@ -283,6 +287,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("AuthenticatorFailedAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("authenticator_failed_attempts");
+
+                b.Property<long?>("AuthenticatorLastStep")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authenticator_last_step");
+
+                b.Property<DateTimeOffset?>("AuthenticatorLockedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("authenticator_locked_until");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -296,6 +312,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(320)
                     .HasColumnType("character varying(320)")
                     .HasColumnName("email");
+
+                b.Property<string>("EncryptedAuthenticatorSecret")
+                    .HasColumnType("text")
+                    .HasColumnName("encrypted_authenticator_secret");
 
                 b.Property<bool>("IsWorkspaceAdmin")
                     .HasColumnType("boolean")

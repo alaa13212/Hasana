@@ -45,6 +45,7 @@ else
         OrganisationSetting.MemberCapacity => Count("OpenTasksCount", value),
         OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
+        OrganisationSetting.AuthenticatorCodeRequirement => Switch(value),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => Words(MappingText(value)),
         _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "No words write this setting's value."),
@@ -62,6 +63,9 @@ else
 
     private RenderFragment Count(string key, IReadOnlyList<string> value) =>
         @<span>@Localizer[key, value[0].ParseInvariant<int>()]</span>;
+
+    private RenderFragment Switch(IReadOnlyList<string> value) =>
+        @<span>@Localizer[bool.Parse(value[0]) ? "SettingOn" : "SettingOff"]</span>;
 
     private RenderFragment Presets(IReadOnlyList<string> presets) =>
         @<span class="flex flex-wrap gap-1">

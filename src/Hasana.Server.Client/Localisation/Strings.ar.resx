@@ -651,6 +651,66 @@
   <data name="OwningTeam" xml:space="preserve">
     <value>الفريق المالك</value>
   </data>
+  <data name="OrganisationSettingAuthenticatorCodeRequirement" xml:space="preserve">
+    <value>طلب رموز المصادقة</value>
+  </data>
+  <data name="SettingOn" xml:space="preserve">
+    <value>قيد التشغيل</value>
+  </data>
+  <data name="SettingOff" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="AuthenticatorCode" xml:space="preserve">
+    <value>رمز المصادقة</value>
+  </data>
+  <data name="AuthenticatorCodeFromApp" xml:space="preserve">
+    <value>الرمز من تطبيق المصادقة</value>
+  </data>
+  <data name="AuthenticatorNoPasswordAccount" xml:space="preserve">
+    <value>تحمي رموز المصادقة حسابات كلمة المرور، وليس لديك حساب منها.</value>
+  </data>
+  <data name="AuthenticatorIsSet" xml:space="preserve">
+    <value>يطلب تسجيل الدخول رمزًا من تطبيق المصادقة لديك.</value>
+  </data>
+  <data name="AuthenticatorNotSet" xml:space="preserve">
+    <value>ليس لديك رمز مصادقة.</value>
+  </data>
+  <data name="AuthenticatorIsRequired" xml:space="preserve">
+    <value>يشترط مسؤول مساحة العمل رمز مصادقة. أضف رمزًا للمتابعة.</value>
+  </data>
+  <data name="SetUpAuthenticatorCode" xml:space="preserve">
+    <value>إعداد رمز مصادقة</value>
+  </data>
+  <data name="AuthenticatorSetupSteps" xml:space="preserve">
+    <value>أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.</value>
+  </data>
+  <data name="OpenInAuthenticatorApp" xml:space="preserve">
+    <value>فتح في تطبيق المصادقة</value>
+  </data>
+  <data name="AddAuthenticatorCode" xml:space="preserve">
+    <value>إضافة رمز المصادقة</value>
+  </data>
+  <data name="RemoveAuthenticatorCode" xml:space="preserve">
+    <value>إزالة رمز المصادقة</value>
+  </data>
+  <data name="RefusalAuthenticatorCodeRequired" xml:space="preserve">
+    <value>أدخل الرمز الذي يعرضه تطبيق المصادقة.</value>
+  </data>
+  <data name="RefusalWrongAuthenticatorCode" xml:space="preserve">
+    <value>الرمز غير صحيح أو سبق استخدامه. انتظر الرمز التالي وحاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalAuthenticatorCodeAlreadySet" xml:space="preserve">
+    <value>لديك رمز مصادقة بالفعل. أزله قبل إضافة رمز آخر.</value>
+  </data>
+  <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
+    <value>ليس لديك رمز مصادقة.</value>
+  </data>
+  <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
+    <value>أخطأت في إدخال الرمز مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalNoPasswordAccount" xml:space="preserve">
+    <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>
+  </data>
   <data name="OrganisationSettingTeamSource" xml:space="preserve">
     <value>مصدر الفرق</value>
   </data>

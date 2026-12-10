@@ -1,0 +1,69 @@
+using Hasana.Application.Refusals;
+using Hasana.Domain.AuthenticatorCodes;
+using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Secrets;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.AuthenticatorCodes;
+
+internal sealed class AuthenticatorCodeChecks(HasanaDbContext db, IOrganisationSecrets secrets, TimeProvider clock) : IAuthenticatorCodeChecks
+{
+    private const int MAX_FAILED_ATTEMPTS = 5;
+    private static readonly TimeSpan LOCK_TIME = TimeSpan.FromMinutes(15);
+
+    public async Task AcceptAsync(Person person, string code, CancellationToken cancellationToken)
+    {
+        if (person.EncryptedAuthenticatorSecret is not { } sealedSecret)
+            throw new RefusedException(Refusal.AuthenticatorCodeNotSet);
+
+        DateTimeOffset now = clock.GetUtcNow();
+        int taken = await db.People
+            .Where(candidate => candidate.Id == person.Id
+                && (candidate.AuthenticatorFailedAttempts < MAX_FAILED_ATTEMPTS
+                    || (candidate.AuthenticatorLockedUntil != null && candidate.AuthenticatorLockedUntil <= now)))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(candidate => candidate.AuthenticatorFailedAttempts,
+                    candidate => candidate.AuthenticatorFailedAttempts < MAX_FAILED_ATTEMPTS ? candidate.AuthenticatorFailedAttempts + 1 : 1)
+                .SetProperty(candidate => candidate.AuthenticatorLockedUntil, (DateTimeOffset?)null), cancellationToken);
+        if (taken == 0)
+            throw new RefusedException(Refusal.TooManyAuthenticatorCodeAttempts);
+
+        person.AuthenticatorLockedUntil = null;
+        AuthenticatorSecret secret = new(secrets.Decrypt(sealedSecret));
+        long? step = secret.MatchingStep(code.Trim(), now);
+        if (step is { } matched && await UseUpAsync(person, matched, cancellationToken))
+            return;
+
+        await db.People
+            .Where(candidate => candidate.Id == person.Id && candidate.AuthenticatorFailedAttempts >= MAX_FAILED_ATTEMPTS && candidate.AuthenticatorLockedUntil == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.AuthenticatorLockedUntil, now + LOCK_TIME), cancellationToken);
+        throw new RefusedException(Refusal.WrongAuthenticatorCode);
+    }
+
+    public async Task<bool> ShouldAddAsync(Person person, CancellationToken cancellationToken)
+    {
+        if (person.HasAuthenticatorCode || !person.HasPasswordAccount)
+            return false;
+
+        bool isRequired = await db.Organisations.AnyAsync(organisation => organisation.IsAuthenticatorCodeRequired, cancellationToken);
+        SignInProvider? provider = await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        return person.MustAddAuthenticatorCode(isRequired, SignInProvider.IsPasswordSignInOn(provider));
+    }
+
+    private async Task<bool> UseUpAsync(Person person, long step, CancellationToken cancellationToken)
+    {
+        int used = await db.People
+            .Where(candidate => candidate.Id == person.Id && (candidate.AuthenticatorLastStep == null || candidate.AuthenticatorLastStep < step))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(candidate => candidate.AuthenticatorLastStep, step)
+                .SetProperty(candidate => candidate.AuthenticatorFailedAttempts, 0), cancellationToken);
+        if (used == 0)
+            return false;
+
+        person.AuthenticatorLastStep = step;
+        person.AuthenticatorFailedAttempts = 0;
+        return true;
+    }
+}

@@ -1,8 +1,10 @@
 using System.Net;
+using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Domain.AuthenticatorCodes;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
@@ -31,6 +33,7 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
         Assert.Equal(14, settings.BacklogCompletionWindowDays);
         Assert.Empty(settings.DueDateReasonPresets);
         Assert.Equal(Organisation.DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES, settings.AttachmentSizeLimitMegabytes);
+        Assert.False(settings.IsAuthenticatorCodeRequired);
         Assert.Equal(UploadCeiling.DEFAULT_MEGABYTES, settings.UploadCeilingMegabytes);
         Assert.Empty(await install.Admin.GetChangesAsync(Ct));
     }
@@ -76,6 +79,26 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
             ],
             changes.Select(change => (change.Setting, change.From.ToArray(), change.To.ToArray(), change.ChangedAt)));
         Assert.All(changes, change => Assert.Equal("Huda Al-Harbi", change.ChangedBy));
+    }
+
+    [Fact]
+    public async Task Requiring_authenticator_codes_and_lifting_it_are_listed_as_setting_changes()
+    {
+        await using Install install = await SetUpAsync();
+        await install.AdminAddsACodeAsync();
+        await install.Admin.ChangeAsync(Form(form => form.IsAuthenticatorCodeRequired = true), Ct);
+        install.Server.Clock.Advance(TimeSpan.FromHours(1));
+        await install.Admin.ChangeAsync(Form(form => form.IsAuthenticatorCodeRequired = false), Ct);
+
+        IReadOnlyList<SettingChange> changes = await install.Admin.GetChangesAsync(Ct);
+
+        Assert.Equal(
+            [
+                (OrganisationSetting.AuthenticatorCodeRequirement, "True", "False", HasanaServer.START.AddHours(1)),
+                (OrganisationSetting.AuthenticatorCodeRequirement, "False", "True", HasanaServer.START),
+            ],
+            changes.Select(change => (change.Setting, change.From.Single(), change.To.Single(), change.ChangedAt)));
+        Assert.False((await install.Member.GetAsync(Ct)).IsAuthenticatorCodeRequired);
     }
 
     [Fact]
@@ -227,7 +250,7 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
         await AddMemberAsync(database);
         CookieContainer memberBrowser = new();
         await server.Api<ISignInService>(memberBrowser).SignInAsync(new PasswordSignIn { Email = MEMBER_EMAIL, Password = SetupTests.PASSWORD }, Ct);
-        return new Install(server, server.Api<IOrganisationSettingsService>(adminBrowser), server.Api<IOrganisationSettingsService>(memberBrowser));
+        return new Install(server, adminBrowser, server.Api<IOrganisationSettingsService>(adminBrowser), server.Api<IOrganisationSettingsService>(memberBrowser));
     }
 
     /// <summary>Adds a person with a password account who is not a workspace admin, as an accepted invite would.</summary>
@@ -241,9 +264,18 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
     }
 
     /// <summary>A set-up server and the settings API as its workspace admin and as a member call it.</summary>
-    private sealed record Install(HasanaServer Server, IOrganisationSettingsService Admin, IOrganisationSettingsService Member) : IAsyncDisposable
+    private sealed record Install(HasanaServer Server, CookieContainer AdminBrowser, IOrganisationSettingsService Admin, IOrganisationSettingsService Member) : IAsyncDisposable
     {
         public ValueTask DisposeAsync() => Server.DisposeAsync();
+
+        /// <summary>The workspace admin adds an authenticator code, so requiring codes does not hold them back.</summary>
+        public async Task AdminAddsACodeAsync()
+        {
+            IAuthenticatorCodeService codes = Server.Api<IAuthenticatorCodeService>(AdminBrowser);
+            AuthenticatorSetup setup = await codes.StartSetupAsync(Ct);
+            string code = new AuthenticatorSecret(setup.Secret).CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow()));
+            await codes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Code = code }, Ct);
+        }
 
         /// <summary>Checks the workspace admin's form, changed by <paramref name="change" />, is refused and changes nothing.</summary>
         public async Task AssertRefusedAsync(Refusal expected, Action<OrganisationSettingsForm> change)

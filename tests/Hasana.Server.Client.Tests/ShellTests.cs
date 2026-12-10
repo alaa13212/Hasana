@@ -7,6 +7,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -121,8 +122,8 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(true, new[] { "Home", "Teams", "Projects", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source" })]
-    [InlineData(false, new[] { "Home", "Teams", "Projects" })]
+    [InlineData(true, new[] { "Home", "Teams", "Projects", "Authenticator code", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source" })]
+    [InlineData(false, new[] { "Home", "Teams", "Projects", "Authenticator code" })]
     public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {
         UseLanguage("en");
@@ -131,6 +132,30 @@ public sealed class ShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         Assert.Equal(places, shell.FindAll(".drawer-side a").Select(link => link.TextContent));
+    }
+
+    [Fact]
+    public void A_person_who_must_add_an_authenticator_code_is_sent_to_add_it_before_anything_else()
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(true, StubSignInService.ADMIN, false, ShouldAddAuthenticatorCode: true);
+
+        Render<MainLayout>();
+
+        Assert.Equal(AuthenticatorCodePage.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
+    }
+
+    [Fact]
+    public void On_the_authenticator_code_page_a_person_who_must_add_one_stays()
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(true, StubSignInService.ADMIN, false, ShouldAddAuthenticatorCode: true);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(AuthenticatorCodePage.ROUTE);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History);
+        Assert.NotNull(shell.Find("nav.navbar"));
     }
 
     [Fact]

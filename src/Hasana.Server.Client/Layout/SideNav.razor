@@ -13,6 +13,9 @@
         <li>
             <NavLink href="@ProjectsPage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["Projects"]</NavLink>
         </li>
+        <li>
+            <NavLink href="@AuthenticatorCodePage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["AuthenticatorCode"]</NavLink>
+        </li>
         @if (Person.IsWorkspaceAdmin)
         {
             <li>
