@@ -134,7 +134,15 @@ A task under another task, in the project of its parent, kept in an order its ed
 Capturing a To do task in a project's List view by typing its name alone and submitting.
 
 **Task pane**:
-The panel beside the List view that shows one task's name, rich description, status and subtasks and where they are changed; opened by clicking the task's row, with the name selected when the click lands on the name.
+The panel beside the List view that shows one task's name, Rich text description, status and subtasks and where they are changed; opened by clicking the task's row, with the name selected when the click lands on the name.
+
+**Rich text**:
+Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).
+_Avoid_: HTML description, Formatted text
+
+**Mention**:
+A link in Rich text that names a person, task or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item that no longer exists shows only its text.
+_Avoid_: Tag, @-name
 
 **Requester**:
 The person who asked for a task's work; follows it and is told when it closes.
