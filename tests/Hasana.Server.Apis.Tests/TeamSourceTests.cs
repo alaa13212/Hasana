@@ -263,6 +263,20 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal("Engineering", mappings.Single(mapping => mapping.Group == "engineers").TeamName);
     }
 
+    [Fact]
+    public async Task The_last_group_mapped_to_workspace_admin_cannot_be_removed_while_the_providers_groups_are_the_source()
+    {
+        await SwitchToGroupsAsync();
+        long adminMapping = (await _source.GetAsync(Ct)).Mappings.Single(mapping => mapping.TeamId is null).Id;
+
+        await AssertRefusedAsync(Refusal.NoAdminGroupMapped, () => _source.UnmapGroupAsync(adminMapping, Ct));
+        Assert.Single((await _source.GetAsync(Ct)).Mappings);
+
+        await _source.MapGroupAsync(new GroupMappingForm { Group = "more-admins", IsWorkspaceAdmin = true }, Ct);
+        await _source.UnmapGroupAsync(adminMapping, Ct);
+        Assert.Single((await _source.GetAsync(Ct)).Mappings);
+    }
+
     private static GroupMappingForm Map(string group, (long TeamId, TeamRole Role) seat) => new() { Group = group, TeamId = seat.TeamId, Role = seat.Role };
 
     private static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>

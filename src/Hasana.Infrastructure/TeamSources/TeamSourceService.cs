@@ -76,11 +76,19 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         GroupMapping mapping = await db.GroupMappings.Include(candidate => candidate.Team).SingleOrDefaultAsync(candidate => candidate.Id == mappingId, cancellationToken)
                                ?? throw new RefusedException(Refusal.UnknownGroupMapping);
+        if (mapping.IsWorkspaceAdmin && await IsLastAdminGroupUnderProviderAsync(mapping.Id, cancellationToken))
+            throw new RefusedException(Refusal.NoAdminGroupMapped);
+
         Add(admin, MappingChange(mapping.Describe(mapping.Team?.Name), []));
         db.GroupMappings.Remove(mapping);
         await db.SaveChangesAsync(cancellationToken);
         return await ReadAsync(cancellationToken);
     }
+
+    /// <summary>Whether the provider's groups are the Team source and no other group than <paramref name="mappingId" /> is mapped to workspace admin.</summary>
+    private async Task<bool> IsLastAdminGroupUnderProviderAsync(long mappingId, CancellationToken cancellationToken) =>
+        await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups
+        && !await db.GroupMappings.AnyAsync(other => other.TeamId == null && other.Id != mappingId, cancellationToken);
 
     private static OrganisationSettingChange MappingChange(string[] from, string[] to) =>
         new() { Setting = OrganisationSetting.GroupMapping, From = from, To = to };
