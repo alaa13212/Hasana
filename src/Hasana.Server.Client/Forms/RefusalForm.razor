@@ -61,7 +61,7 @@
     {
         _messages.Clear();
         foreach (FieldRefusal refusal in RefusalRules.Check(Model))
-            _messages.Add(new FieldIdentifier(Model, refusal.Field), Localizer.Explain(refusal.Refusal));
+            _messages.Add(new FieldIdentifier(Model, refusal.Field), Localizer.Name(refusal.Refusal));
 
         _editContext.NotifyValidationStateChanged();
     }
@@ -71,7 +71,7 @@
         _messages.Clear(args.FieldIdentifier);
         _messages.Clear(WholeForm);
         foreach (FieldRefusal refusal in RefusalRules.Check(Model).Where(refusal => refusal.Field == args.FieldIdentifier.FieldName))
-            _messages.Add(args.FieldIdentifier, Localizer.Explain(refusal.Refusal));
+            _messages.Add(args.FieldIdentifier, Localizer.Name(refusal.Refusal));
 
         _editContext.NotifyValidationStateChanged();
     }
@@ -89,7 +89,7 @@
         }
 
         string? field = RefusalRules.FieldOf(typeof(TModel), refusal.Value);
-        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Explain(refusal.Value));
+        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refusal.Value));
         _editContext.NotifyValidationStateChanged();
         await OnRefused.InvokeAsync(refusal.Value);
     }

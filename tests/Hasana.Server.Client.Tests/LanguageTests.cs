@@ -87,7 +87,7 @@ public sealed class LanguageTests
         HashSet<string> english = Keys(CultureInfo.InvariantCulture);
         HashSet<string> arabic = Keys(CultureInfo.GetCultureInfo(Language.ARABIC.Code));
 
-        Assert.All(Enum.GetValues<Refusal>().Select(RefusalExtensions.KeyOf), key =>
+        Assert.All(Enum.GetValues<Refusal>().Select(EnumStringExtensions.KeyOf), key =>
         {
             Assert.Contains(key, english);
             Assert.Contains(key, arabic);

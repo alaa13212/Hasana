@@ -4,11 +4,11 @@
 
 @if (Refusal is { } refusal && IsSmall)
 {
-    <p class="text-sm text-error" role="alert">@Localizer.Explain(refusal)</p>
+    <p class="text-sm text-error" role="alert">@Localizer.Name(refusal)</p>
 }
 else if (Refusal is { } shown)
 {
-    <div role="alert" class="alert alert-error">@Localizer.Explain(shown)</div>
+    <div role="alert" class="alert alert-error">@Localizer.Name(shown)</div>
 }
 
 @code {
