@@ -4,16 +4,17 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 @inject IBrowserKeyboard Keyboard
+@implements IAsyncDisposable
 
 <label class="label" for="@Id">@Label</label>
 <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
     <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
-            @ref="_trigger" @onclick="Toggle">
+            @ref="_trigger" @onclick="ToggleAsync">
         @(Value?.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture) ?? Localizer["PickDate"].Value)
     </button>
     @if (_isOpen)
     {
-        <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="Close"></button>
+        <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="CloseAsync"></button>
         <div class="dropdown-content z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
              @ref="_dialog" @onkeydown="HandleKeyAsync">
             <div class="flex items-center justify-between gap-2">
@@ -100,6 +101,7 @@
     private readonly Dictionary<DateOnly, ElementReference> _days = new();
     private ElementReference _trigger;
     private ElementReference _dialog;
+    private IAsyncDisposable? _keyDefaults;
     private bool _isOpen;
     private bool _shouldStopScrolling;
     private bool _shouldFocusDay;
@@ -124,6 +126,8 @@
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
+    public ValueTask DisposeAsync() => AllowScrollingAsync();
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await StopScrollingAsync();
@@ -137,7 +141,18 @@
             return;
 
         _shouldStopScrolling = false;
-        await Keyboard.PreventDefaultsAsync(_dialog, NAVIGATION_KEYS);
+        _keyDefaults = await Keyboard.PreventDefaultsAsync(_dialog, NAVIGATION_KEYS);
+    }
+
+    /// <summary>Lets the navigation keys act on the page again.</summary>
+    private async ValueTask AllowScrollingAsync()
+    {
+        if (_keyDefaults is null)
+            return;
+
+        IAsyncDisposable keyDefaults = _keyDefaults;
+        _keyDefaults = null;
+        await keyDefaults.DisposeAsync();
     }
 
     private async Task FocusDayAsync()
@@ -156,11 +171,11 @@
         day == Value ? SELECTED_DAY_CLASS : isWorkingDay ? null : SHADED_DAY_CLASS,
     }.OfType<string>());
 
-    private void Toggle()
+    private async Task ToggleAsync()
     {
         if (_isOpen)
         {
-            Close();
+            await CloseAsync();
             return;
         }
 
@@ -170,17 +185,18 @@
         _shouldFocusDay = true;
     }
 
-    private void Close()
+    private async Task CloseAsync()
     {
         _isOpen = false;
         _days.Clear();
+        await AllowScrollingAsync();
     }
 
     private async Task HandleKeyAsync(KeyboardEventArgs key)
     {
         if (key.Key == ESCAPE_KEY)
         {
-            Close();
+            await CloseAsync();
             await _trigger.FocusAsync();
             return;
         }
@@ -217,7 +233,7 @@
 
     private async Task PickAsync(DateOnly day)
     {
-        Close();
+        await CloseAsync();
         Value = day;
         await ValueChanged.InvokeAsync(day);
         await _trigger.FocusAsync();

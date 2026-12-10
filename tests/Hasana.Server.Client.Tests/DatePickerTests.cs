@@ -120,6 +120,30 @@ public sealed class DatePickerTests : LocalisedContextBase
             Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]).Order());
     }
 
+    [Fact]
+    public void Closing_the_picker_lets_its_keys_scroll_the_page_again()
+    {
+        BunitJSModuleInterop keyboard = JSInterop.SetupModule(KEYBOARD_MODULE);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown("Escape");
+
+        keyboard.VerifyInvoke("remove");
+    }
+
+    [Fact]
+    public async Task Removing_the_open_picker_lets_its_keys_scroll_the_page_again()
+    {
+        BunitJSModuleInterop keyboard = JSInterop.SetupModule(KEYBOARD_MODULE);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        await DisposeComponentsAsync();
+
+        keyboard.VerifyInvoke("remove");
+    }
+
     [Theory]
     [InlineData("en", "Pick a date")]
     [InlineData("ar", "اختر تاريخًا")]
