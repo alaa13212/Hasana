@@ -12,6 +12,7 @@ using Hasana.Application.People;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
+using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.AuthenticatorCodes;
@@ -29,6 +30,7 @@ using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
 using Hasana.Infrastructure.Teams;
+using Hasana.Infrastructure.TeamSources;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -87,6 +89,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthenticatorCodeGate, AuthenticatorCodeGateCheck>();
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<IGroupMemberships, GroupMemberships>();
+        services.AddScoped<ITeamSourceService, TeamSourceService>();
         if (!shouldRunJobs)
             return services;
 

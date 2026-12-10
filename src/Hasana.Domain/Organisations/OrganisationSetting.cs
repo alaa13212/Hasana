@@ -8,4 +8,6 @@ public enum OrganisationSetting
     DueDateReasonPresets,
     AttachmentSizeLimit,
     AuthenticatorCodeRequirement,
+    TeamSource,
+    GroupMapping,
 }

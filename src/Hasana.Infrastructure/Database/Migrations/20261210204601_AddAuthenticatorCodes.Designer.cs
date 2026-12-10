@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261210203943_AddAuthenticatorCodes")]
+[Migration("20261210204601_AddAuthenticatorCodes")]
 partial class AddAuthenticatorCodes
 {
     /// <inheritdoc />
@@ -164,6 +164,12 @@ partial class AddAuthenticatorCodes
                 b.Property<DateTimeOffset>("SetUpAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("set_up_at");
+
+                b.Property<string>("TeamSource")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("team_source");
 
                 b.Property<string>("TimeZone")
                     .IsRequired()
@@ -434,6 +440,62 @@ partial class AddAuthenticatorCodes
                 b.ToTable("sign_in_providers");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Teams.GroupMapping", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Group")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("group");
+
+                b.Property<string>("Role")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_group_mappings");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_group_mappings_team_id");
+
+                var index = b.HasIndex("Group", "TeamId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_group_mappings_group_team_id");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("group_mappings");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.SeenGroup", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_seen_at");
+
+                b.HasKey("Name")
+                    .HasName("pk_seen_groups");
+
+                b.ToTable("seen_groups");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>
             {
                 var id = b.Property<long>("Id")
@@ -569,6 +631,17 @@ partial class AddAuthenticatorCodes
                     .HasConstraintName("fk_admin_sign_in_links_people_person_id");
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.GroupMapping", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_group_mappings_teams_team_id");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>

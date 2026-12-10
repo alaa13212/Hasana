@@ -163,4 +163,22 @@ public enum Refusal
 
     /// <summary>Too many authenticator codes were wrong in a row; every code is refused for a while, whether or not it is right.</summary>
     TooManyAuthenticatorCodeAttempts,
+
+    /// <summary>The sign-in provider's token left out the groups claim, which the Team source needs.</summary>
+    ProviderGroupsMissing,
+
+    /// <summary>Team memberships follow the sign-in provider's groups, so Hasana does not change them.</summary>
+    MembershipsFollowProvider,
+
+    /// <summary>No group is mapped to workspace admin, so nobody would stay a workspace admin under the provider's groups.</summary>
+    NoAdminGroupMapped,
+
+    /// <summary>The group name is empty or longer than the limit.</summary>
+    MissingGroupName,
+
+    /// <summary>No group mapping has this id.</summary>
+    UnknownGroupMapping,
+
+    /// <summary>The Team source is not Hasana or the provider's groups.</summary>
+    UnknownTeamSource,
 }

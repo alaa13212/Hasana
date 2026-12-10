@@ -2,8 +2,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -17,6 +19,7 @@ internal sealed class ProviderSignIns(
     IProviderClient client,
     IPendingProviderSignIn pending,
     ICurrentSession session,
+    IGroupMemberships groupMemberships,
     TimeProvider clock,
     ILogger<ProviderSignIns> logger) : IProviderSignIns
 {
@@ -46,9 +49,21 @@ internal sealed class ProviderSignIns(
         if (!opened.Provider.AllowsEmail(identity.Email))
             throw new RefusedException(Refusal.ProviderEmailNotAllowed);
 
+        TeamSource source = await db.ReadTeamSourceAsync(cancellationToken);
+        if (source == TeamSource.ProviderGroups && identity.Groups is null)
+        {
+            logger.LogWarning("Provider sign-in refused, the ID token has no groups claim while the Team source is the provider's groups");
+            throw new RefusedException(Refusal.ProviderGroupsMissing);
+        }
+
         Person person = await JoinAsync(identity, identity.Email, cancellationToken);
         if (person.IsDeactivated)
             throw new RefusedException(Refusal.PersonDeactivated);
+
+        if (identity.Groups is { } groups && source == TeamSource.ProviderGroups)
+            await groupMemberships.FollowAsync(person, groups, cancellationToken);
+        else if (identity.Groups is { } seen)
+            await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
         await session.StartAsync(SignedInPerson.From(person), identity.RefreshToken);
     }

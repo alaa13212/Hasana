@@ -627,6 +627,114 @@
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>
   </data>
+  <data name="OrganisationSettingTeamSource" xml:space="preserve">
+    <value>مصدر الفرق</value>
+  </data>
+  <data name="OrganisationSettingGroupMapping" xml:space="preserve">
+    <value>ربط المجموعات</value>
+  </data>
+  <data name="TeamSourceHasana" xml:space="preserve">
+    <value>تُدار في Hasana</value>
+  </data>
+  <data name="TeamSourceProviderGroups" xml:space="preserve">
+    <value>مجموعات المزوّد</value>
+  </data>
+  <data name="NoMapping" xml:space="preserve">
+    <value>لا ربط</value>
+  </data>
+  <data name="GroupMappedToAdmin" xml:space="preserve">
+    <value>{0} ← مسؤول مساحة العمل</value>
+  </data>
+  <data name="GroupMappedToRole" xml:space="preserve">
+    <value>{0} ← {1} في {2}</value>
+  </data>
+  <data name="TeamSource" xml:space="preserve">
+    <value>مصدر الفرق</value>
+  </data>
+  <data name="TeamSourceHasanaStatus" xml:space="preserve">
+    <value>عضويات الفرق تُدار في Hasana.</value>
+  </data>
+  <data name="TeamSourceProviderGroupsStatus" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد عند كل تسجيل دخول، ولا يغيّرها Hasana.</value>
+  </data>
+  <data name="UseProviderGroups" xml:space="preserve">
+    <value>استخدام مجموعات المزوّد</value>
+  </data>
+  <data name="UseHasanaForTeams" xml:space="preserve">
+    <value>إدارة الفرق في Hasana</value>
+  </data>
+  <data name="SwitchToHasanaHint" xml:space="preserve">
+    <value>العودة تُبقي العضويات كما هي الآن، ويستطيع مسؤولو مساحة العمل والقادة تعديلها من جديد.</value>
+  </data>
+  <data name="ConnectProviderFirstHint" xml:space="preserve">
+    <value>اربط مزوّد تسجيل دخول قبل استخدام مجموعاته.</value>
+  </data>
+  <data name="GroupMappings" xml:space="preserve">
+    <value>ربط المجموعات</value>
+  </data>
+  <data name="NoGroupMappings" xml:space="preserve">
+    <value>لم تُربط أي مجموعة بعد.</value>
+  </data>
+  <data name="MapGroup" xml:space="preserve">
+    <value>ربط مجموعة</value>
+  </data>
+  <data name="GroupName" xml:space="preserve">
+    <value>المجموعة</value>
+  </data>
+  <data name="GroupNameHint" xml:space="preserve">
+    <value>كما يرسلها المزوّد تمامًا.</value>
+  </data>
+  <data name="GroupIsWorkspaceAdmin" xml:space="preserve">
+    <value>أعضاء هذه المجموعة مسؤولو مساحة العمل</value>
+  </data>
+  <data name="Team" xml:space="preserve">
+    <value>الفريق</value>
+  </data>
+  <data name="ChooseTeam" xml:space="preserve">
+    <value>اختر فريقًا</value>
+  </data>
+  <data name="SaveMapping" xml:space="preserve">
+    <value>حفظ الربط</value>
+  </data>
+  <data name="RemoveMapping" xml:space="preserve">
+    <value>إزالة ربط {0}</value>
+  </data>
+  <data name="UnmappedGroups" xml:space="preserve">
+    <value>مجموعات ظهرت في عمليات دخول حديثة</value>
+  </data>
+  <data name="UnmappedGroupsHint" xml:space="preserve">
+    <value>اختر مجموعة لربطها.</value>
+  </data>
+  <data name="NoUnmappedGroups" xml:space="preserve">
+    <value>كل مجموعة ظهرت حديثًا مربوطة.</value>
+  </data>
+  <data name="MemberlessTeams" xml:space="preserve">
+    <value>فرق بلا أعضاء</value>
+  </data>
+  <data name="NoMemberlessTeams" xml:space="preserve">
+    <value>لكل فريق أعضاء.</value>
+  </data>
+  <data name="MembershipsFollowProvider" xml:space="preserve">
+    <value>العضويات تتبع مجموعات المزوّد، لذا تتغيّر عند تسجيل دخول كل عضو التالي.</value>
+  </data>
+  <data name="RefusalProviderGroupsMissing" xml:space="preserve">
+    <value>لم يرسل مزوّد تسجيل الدخول مجموعاتك، لذا لا يستطيع Hasana منحك الصلاحيات الصحيحة. اطلب ممن يدير المزوّد أن يرسل مطالبة المجموعات.</value>
+  </data>
+  <data name="RefusalMembershipsFollowProvider" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا لا يمكن تغييرها هنا.</value>
+  </data>
+  <data name="RefusalNoAdminGroupMapped" xml:space="preserve">
+    <value>اربط مجموعة بمسؤول مساحة العمل أولًا، حتى يبقى أحدٌ مسؤولًا عن مساحة العمل.</value>
+  </data>
+  <data name="RefusalMissingGroupName" xml:space="preserve">
+    <value>اكتب اسم المجموعة.</value>
+  </data>
+  <data name="RefusalUnknownGroupMapping" xml:space="preserve">
+    <value>هذا الربط لم يعد موجودًا.</value>
+  </data>
+  <data name="RefusalUnknownTeamSource" xml:space="preserve">
+    <value>اختر Hasana أو مجموعات المزوّد.</value>
+  </data>
   <data name="RefusalPersonDeactivated" xml:space="preserve">
     <value>تم تعطيل هذا الحساب. اسأل مسؤول مساحة العمل.</value>
   </data>

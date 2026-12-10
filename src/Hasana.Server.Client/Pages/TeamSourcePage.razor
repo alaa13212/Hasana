@@ -1,0 +1,163 @@
+@attribute [Route(TeamSourcePage.ROUTE)]
+@using Hasana.Application.Refusals
+@using Hasana.Application.Teams
+@using Hasana.Application.TeamSources
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamSourceService TeamSourceService
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["TeamSource"]"/>
+
+@if (_settings is null || _teams is null)
+{
+    @if (_refusal is { } loadRefusal)
+    {
+        <RefusalAlert Refusal="loadRefusal"/>
+    }
+    else
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+}
+else
+{
+    <div class="flex max-w-xl flex-col gap-6 py-4">
+        <section class="flex flex-col gap-2">
+            <p id="team-source-status">@Localizer[_settings.Source == TeamSource.Hasana ? "TeamSourceHasanaStatus" : "TeamSourceProviderGroupsStatus"]</p>
+            <ActionButton Id="switch-team-source" Class="btn-outline" Text="@Localizer[IsProviderSource ? "UseHasanaForTeams" : "UseProviderGroups"]"
+                          IsDisabled="!IsProviderSource && !_settings.IsProviderConnected" OnClick="SwitchAsync"/>
+            @if (IsProviderSource)
+            {
+                <p id="switch-team-source-hint" class="label whitespace-normal">@Localizer["SwitchToHasanaHint"]</p>
+            }
+            else if (!_settings.IsProviderConnected)
+            {
+                <p id="switch-team-source-hint" class="label whitespace-normal">@Localizer["ConnectProviderFirstHint"]</p>
+            }
+            @if (_refusal is { } refusal)
+            {
+                <RefusalAlert Refusal="refusal" IsSmall="true"/>
+            }
+        </section>
+
+        <PageSection Heading="@Localizer["GroupMappings"]">
+            <ItemList TItem="MappedGroup" Id="group-mappings" Items="_settings.Mappings" EmptyText="@Localizer["NoGroupMappings"]">
+                <ItemTemplate Context="mapping">
+                    <span class="list-col-grow" dir="auto">@MappingText(mapping)</span>
+                    <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                                  AriaLabel="@Localizer["RemoveMapping", mapping.Group]" OnClick="() => UnmapAsync(mapping)"/>
+                </ItemTemplate>
+            </ItemList>
+
+            <RefusalForm Model="_form" Send="MapAsync" SubmitText="@Localizer["SaveMapping"]" OnAccepted="ForgetMapping">
+                <FormSection Legend="@Localizer["MapGroup"]">
+                    <TextField Id="mapping-group" Label="@Localizer["GroupName"]" Direction="TextDirection.Ltr" Hint="@Localizer["GroupNameHint"]"
+                               MaxLength="GroupMapping.MAX_GROUP_LENGTH" @bind-Value="_form.Group"/>
+                    <ToggleField Id="mapping-is-admin" Label="@Localizer["GroupIsWorkspaceAdmin"]" @bind-Value="_form.IsWorkspaceAdmin"/>
+                    @if (!_form.IsWorkspaceAdmin)
+                    {
+                        <OptionField TValue="long?" Id="mapping-team" Label="@Localizer["Team"]" Items="TeamChoices" ItemText="TeamText" @bind-Value="_form.TeamId"/>
+                        <EnumField TEnum="TeamRole" Id="mapping-role" Label="@Localizer["Role"]" @bind-Value="_form.Role"/>
+                    }
+                </FormSection>
+            </RefusalForm>
+        </PageSection>
+
+        <PageSection Heading="@Localizer["UnmappedGroups"]">
+            @if (_settings.UnmappedGroups.Count == 0)
+            {
+                <p>@Localizer["NoUnmappedGroups"]</p>
+            }
+            else
+            {
+                <p class="label whitespace-normal">@Localizer["UnmappedGroupsHint"]</p>
+                <div id="unmapped-groups" class="flex flex-wrap gap-2">
+                    @foreach (string group in _settings.UnmappedGroups)
+                    {
+                        <ActionButton Class="btn-outline btn-sm" Text="@group" OnClick="() => PickGroup(group)"/>
+                    }
+                </div>
+            }
+        </PageSection>
+
+        <PageSection Heading="@Localizer["MemberlessTeams"]">
+            <ItemList TItem="MemberlessTeam" Id="memberless-teams" Items="_settings.MemberlessTeams" EmptyText="@Localizer["NoMemberlessTeams"]">
+                <ItemTemplate Context="team">
+                    <a class="link list-col-grow" href="@TeamPage.RouteOf(team.TeamId)"><UserText Text="@team.Name"/></a>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+    </div>
+}
+
+@code {
+    /// <summary>Where a workspace admin chooses the Team source and maps the provider's groups.</summary>
+    public const string ROUTE = "/admin/team-source";
+
+    private readonly GroupMappingForm _form = new();
+    private TeamSourceSettings? _settings;
+    private TeamList? _teams;
+    private Refusal? _refusal;
+
+    private bool IsProviderSource => _settings?.Source == TeamSource.ProviderGroups;
+
+    /// <summary>No team yet, then every team.</summary>
+    private IReadOnlyList<long?> TeamChoices => [null, .. _teams!.Teams.Select(team => (long?)team.Id)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
+            _settings = await TeamSourceService.GetAsync(CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private string TeamText(long? teamId) =>
+        _teams!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+
+    private string MappingText(MappedGroup mapping) => mapping.Role is { } role
+        ? Localizer["GroupMappedToRole", mapping.Group, Localizer.Name(role), mapping.TeamName ?? string.Empty]
+        : Localizer["GroupMappedToAdmin", mapping.Group];
+
+    private async Task MapAsync(GroupMappingForm form) => _settings = await TeamSourceService.MapGroupAsync(form, CancellationToken.None);
+
+    private void ForgetMapping()
+    {
+        _form.Group = string.Empty;
+        _form.IsWorkspaceAdmin = false;
+        _form.TeamId = null;
+        _form.Role = TeamRole.Member;
+    }
+
+    private void PickGroup(string group) => _form.Group = group;
+
+    private Task SwitchAsync() => ActAsync(async () =>
+    {
+        TeamSource target = IsProviderSource ? TeamSource.Hasana : TeamSource.ProviderGroups;
+        _settings = await TeamSourceService.SwitchAsync(new TeamSourceSwitch { Source = target }, CancellationToken.None);
+    });
+
+    private Task UnmapAsync(MappedGroup mapping) =>
+        ActAsync(async () => _settings = await TeamSourceService.UnmapGroupAsync(mapping.Id, CancellationToken.None));
+
+    /// <summary>Runs a change made outside the form and shows what it was refused for, if anything.</summary>
+    private async Task ActAsync(Func<Task> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change();
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+}
