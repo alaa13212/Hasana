@@ -84,6 +84,7 @@
     private const string NON_WORKING_DAY_CLASS = "non-working-day";
     private const string SHADED_DAY_CLASS = "bg-base-300 text-base-content/60";
     private const string SELECTED_DAY_CLASS = "btn-active btn-primary";
+    private const string SELECTED_SHADED_DAY_CLASS = "ring-2 ring-base-300 ring-offset-1";
     private const string ESCAPE_KEY = "Escape";
     private const string ARROW_RIGHT_KEY = "ArrowRight";
     private const string ARROW_LEFT_KEY = "ArrowLeft";
@@ -167,7 +168,8 @@
     {
         DAY_CLASS,
         isWorkingDay ? null : NON_WORKING_DAY_CLASS,
-        day == Value ? SELECTED_DAY_CLASS : isWorkingDay ? null : SHADED_DAY_CLASS,
+        day == Value ? SELECTED_DAY_CLASS : null,
+        isWorkingDay ? null : day == Value ? SELECTED_SHADED_DAY_CLASS : SHADED_DAY_CLASS,
     }.OfType<string>());
 
     private async Task ToggleAsync()

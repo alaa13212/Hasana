@@ -144,6 +144,19 @@ public sealed class DatePickerTests : LocalisedContextBase
         keyboard.VerifyInvoke("remove");
     }
 
+    [Fact]
+    public void A_picked_non_working_day_stays_shaded()
+    {
+        IRenderedComponent<DatePicker> picker = RenderPicker(new DateOnly(2026, 12, 11));
+
+        picker.Find("#due-date").Click();
+
+        IElement picked = picker.Find("[data-date='2026-12-11']");
+        Assert.Contains("btn-primary", picked.ClassList);
+        Assert.Contains("ring-base-300", picked.ClassList);
+        Assert.DoesNotContain("ring-base-300", picker.Find("[data-date='2026-12-10']").ClassList);
+    }
+
     [Theory]
     [InlineData("en", "Pick a date")]
     [InlineData("ar", "اختر تاريخًا")]
