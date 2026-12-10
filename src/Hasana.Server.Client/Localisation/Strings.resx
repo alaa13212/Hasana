@@ -675,4 +675,25 @@
   <data name="RefusalUnknownTeamSource" xml:space="preserve">
     <value>Choose Hasana or the provider's groups.</value>
   </data>
+  <data name="RefusalPersonDeactivated" xml:space="preserve">
+    <value>This account has been deactivated. Ask a workspace admin.</value>
+  </data>
+  <data name="RefusalCannotDeactivateYourself" xml:space="preserve">
+    <value>You cannot deactivate your own account.</value>
+  </data>
+  <data name="People" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="DeactivateIntro" xml:space="preserve">
+    <value>A deactivated person cannot sign in, and their sessions end within 30 minutes.</value>
+  </data>
+  <data name="NoPeople" xml:space="preserve">
+    <value>There are no people yet.</value>
+  </data>
+  <data name="Deactivated" xml:space="preserve">
+    <value>Deactivated</value>
+  </data>
+  <data name="Deactivate" xml:space="preserve">
+    <value>Deactivate</value>
+  </data>
 </root>

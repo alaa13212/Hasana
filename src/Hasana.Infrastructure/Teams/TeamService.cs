@@ -39,6 +39,7 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
 
     public async Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken) =>
         await db.People.AsNoTracking()
+            .Where(person => person.DeactivatedAt == null)
             .OrderBy(person => person.Name)
             .ThenBy(person => person.Id)
             .Select(person => new PersonSummary(person.Id, person.Name, person.Email))

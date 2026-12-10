@@ -57,12 +57,15 @@ internal sealed class ProviderSignIns(
         }
 
         Person person = await JoinAsync(identity, identity.Email, cancellationToken);
+        if (person.IsDeactivated)
+            throw new RefusedException(Refusal.PersonDeactivated);
+
         if (identity.Groups is { } groups && source == TeamSource.ProviderGroups)
             await groupMemberships.FollowAsync(person, groups, cancellationToken);
         else if (identity.Groups is { } seen)
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
-        await session.StartAsync(SignedInPerson.From(person));
+        await session.StartAsync(SignedInPerson.From(person), identity.RefreshToken);
     }
 
     /// <summary>The ticket this browser kept, when <paramref name="finish" /> answers it in time with a code.</summary>

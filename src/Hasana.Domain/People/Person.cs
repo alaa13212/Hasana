@@ -36,5 +36,10 @@ public sealed class Person
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>When a workspace admin deactivated the person, or null while they are active.</summary>
+    public DateTimeOffset? DeactivatedAt { get; set; }
+
+    public bool IsDeactivated => DeactivatedAt is not null;
+
     public bool HasPasswordAccount => PasswordHash is not null;
 }

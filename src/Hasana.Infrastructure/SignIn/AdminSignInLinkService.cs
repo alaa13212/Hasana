@@ -35,14 +35,14 @@ internal sealed class AdminSignInLinkService(HasanaDbContext db, ICurrentSession
 
     /// <summary>
     ///     Uses the link with <paramref name="token" /> and starts a session for its workspace admin; refuses with
-    ///     <see cref="Refusal.InvalidAdminSignInLink" /> when it is unknown, used, expired or its person is no longer an admin.
+    ///     <see cref="Refusal.InvalidAdminSignInLink" /> when it is unknown, used, expired or its person is no longer an active admin.
     /// </summary>
     public async Task SignInAsync(string token, CancellationToken cancellationToken)
     {
         string hash = TokenHashes.Of(token);
         DateTimeOffset now = clock.GetUtcNow();
         int used = await db.AdminSignInLinks
-            .Where(link => link.TokenHash == hash && link.UsedAt == null && link.ExpiresAt > now && link.Person.IsWorkspaceAdmin)
+            .Where(link => link.TokenHash == hash && link.UsedAt == null && link.ExpiresAt > now && link.Person.IsWorkspaceAdmin && link.Person.DeactivatedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(link => link.UsedAt, now), cancellationToken);
         if (used == 0)
             throw new RefusedException(Refusal.InvalidAdminSignInLink);

@@ -14,7 +14,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Hasana.Infrastructure.SignIn;
 
-/// <summary>Talks OpenID Connect to the sign-in provider: reads its configuration and redeems authorization codes.</summary>
+/// <summary>Talks OpenID Connect to the sign-in provider: reads its configuration and redeems authorization codes and refresh tokens.</summary>
 internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvider clock, ILogger<ProviderClient> logger) : IProviderClient
 {
     /// <summary>The name of the <see cref="HttpClient" /> that reaches the provider.</summary>
@@ -91,7 +91,19 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     /// </summary>
     public async Task<ProviderIdentity> RedeemAsync(OpenedProvider provider, ProviderAnswer answer, CancellationToken cancellationToken)
     {
-        string idToken = await RequestIdTokenAsync(provider, answer, cancellationToken);
+        TokenResponse tokens = await RequestTokensAsync(provider, new Dictionary<string, string>
+        {
+            [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.AuthorizationCode,
+            [OpenIdConnectParameterNames.Code] = answer.Code,
+            [OpenIdConnectParameterNames.RedirectUri] = answer.Ticket.CallbackAddress,
+            [CODE_VERIFIER_PARAMETER] = answer.Ticket.CodeVerifier,
+        }, cancellationToken);
+        if (tokens.IdToken is not { } idToken)
+        {
+            logger.LogWarning("Sign-in provider sent no ID token for Issuer={Issuer}", provider.Configuration.Issuer);
+            throw new RefusedException(Refusal.ProviderSignInFailed);
+        }
+
         TokenValidationResult result = await new JsonWebTokenHandler().ValidateTokenAsync(idToken, new TokenValidationParameters
         {
             ValidIssuer = provider.Configuration.Issuer,
@@ -111,7 +123,22 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
-        return new ProviderIdentity(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), GroupsOf(token));
+        return new ProviderIdentity(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), tokens.RefreshToken, GroupsOf(token));
+    }
+
+    /// <summary>
+    ///     Trades <paramref name="refreshToken" /> at <paramref name="provider" /> and answers the refresh token to keep
+    ///     from now on, which is the new one when the provider rotates them; refuses with
+    ///     <see cref="Refusal.ProviderSignInFailed" /> when the provider no longer honours the token.
+    /// </summary>
+    public async Task<string> RefreshAsync(OpenedProvider provider, string refreshToken, CancellationToken cancellationToken)
+    {
+        TokenResponse tokens = await RequestTokensAsync(provider, new Dictionary<string, string>
+        {
+            [OpenIdConnectParameterNames.GrantType] = REFRESH_TOKEN_GRANT,
+            [OpenIdConnectParameterNames.RefreshToken] = refreshToken,
+        }, cancellationToken);
+        return tokens.RefreshToken ?? refreshToken;
     }
 
     /// <summary>Whether now is at or after <paramref name="from" />, when there is one, and before <paramref name="until" />.</summary>
@@ -142,25 +169,19 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         return string.Equals(PayloadText(token, EMAIL_VERIFIED_CLAIM), bool.TrueString, StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task<string> RequestIdTokenAsync(OpenedProvider provider, ProviderAnswer answer, CancellationToken cancellationToken)
+    private async Task<TokenResponse> RequestTokensAsync(OpenedProvider provider, Dictionary<string, string> form, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, provider.Configuration.TokenEndpoint);
-        request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.AuthorizationCode,
-            [OpenIdConnectParameterNames.Code] = answer.Code,
-            [OpenIdConnectParameterNames.RedirectUri] = answer.Ticket.CallbackAddress,
-            [CODE_VERIFIER_PARAMETER] = answer.Ticket.CodeVerifier,
-        });
+        request.Content = new FormUrlEncodedContent(form);
         string credentials = $"{Uri.EscapeDataString(provider.ClientId)}:{Uri.EscapeDataString(provider.ClientSecret)}";
         request.Headers.Authorization = new AuthenticationHeaderValue(BASIC_SCHEME, Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials)));
         try
         {
             using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken);
-            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken) is { IdToken: { } idToken })
-                return idToken;
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken) is { } tokens)
+                return tokens;
 
-            logger.LogWarning("Sign-in provider refused the code with Status={Status} for Issuer={Issuer}", (int)response.StatusCode, provider.Configuration.Issuer);
+            logger.LogWarning("Sign-in provider refused the token request with Status={Status} for Issuer={Issuer}", (int)response.StatusCode, provider.Configuration.Issuer);
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException)
         {
@@ -171,5 +192,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     }
 
     /// <summary>The part of a token endpoint's answer Hasana reads.</summary>
-    private sealed record TokenResponse([property: JsonPropertyName("id_token")] string? IdToken);
+    private sealed record TokenResponse(
+        [property: JsonPropertyName("id_token")] string? IdToken,
+        [property: JsonPropertyName("refresh_token")] string? RefreshToken);
 }
