@@ -169,6 +169,16 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_tasks_name_is_only_as_wide_as_its_words_so_the_rest_of_the_row_is_empty_space()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Contains("self-start", page.Find("#task-name-21").ClassList);
+    }
+
+    [Fact]
     public void Clicking_empty_row_space_only_opens_the_pane()
     {
         UseLanguage("en");

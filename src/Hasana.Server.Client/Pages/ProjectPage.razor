@@ -35,7 +35,7 @@ else
                               ItemId="TaskElementId" OnItemClick="task => OpenAsync(task.Id, false)">
                         <ItemTemplate Context="task">
                             <span class="list-col-grow flex flex-col">
-                                <button id="@($"task-name-{task.Id}")" type="button" class="link text-start" @onclick="() => OpenAsync(task.Id, true)" @onclick:stopPropagation>
+                                <button id="@($"task-name-{task.Id}")" type="button" class="link self-start text-start" @onclick="() => OpenAsync(task.Id, true)" @onclick:stopPropagation>
                                     <UserText Text="@task.Name"/>
                                 </button>
                                 @if (task.SubtaskCount > 0)
