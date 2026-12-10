@@ -1,4 +1,5 @@
 using Hasana.Application.About;
+using Hasana.Application.Calendar;
 using Hasana.Application.Database;
 using Hasana.Application.Jobs;
 using Hasana.Application.Settings;
@@ -6,6 +7,7 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
+using Hasana.Infrastructure.Calendar;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.Organisations;
@@ -49,6 +51,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<ISignInService, SignInService>();
+        services.AddScoped<IWorkingCalendarService, WorkingCalendarService>();
         if (!shouldRunJobs)
             return services;
 

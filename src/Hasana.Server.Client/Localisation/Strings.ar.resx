@@ -219,4 +219,16 @@
   <data name="RefusalInvalidAttachmentSizeLimit" xml:space="preserve">
     <value>استخدم عددًا صحيحًا من الميغابايت بين 1 والحد الأقصى للرفع في هذا التثبيت.</value>
   </data>
+  <data name="PickDate" xml:space="preserve">
+    <value>اختر تاريخًا</value>
+  </data>
+  <data name="PreviousMonth" xml:space="preserve">
+    <value>الشهر السابق</value>
+  </data>
+  <data name="NextMonth" xml:space="preserve">
+    <value>الشهر التالي</value>
+  </data>
+  <data name="NonWorkingDay" xml:space="preserve">
+    <value>خارج أسبوع العمل</value>
+  </data>
 </root>

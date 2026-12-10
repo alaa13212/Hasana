@@ -1,0 +1,230 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.Setup;
+using Hasana.Domain.Calendar;
+using Hasana.Server.Client.Components;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class DatePickerTests : LocalisedContextBase
+{
+    private const string RIGHT_TO_LEFT_MARK = "\u200f";
+    private const string KEYBOARD_MODULE = "./js/keyboard.js";
+
+    private static readonly DateOnly WEDNESDAY = new(2026, 12, 9);
+
+    private readonly WorkingCalendar _calendar = new(
+        new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"),
+        new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
+
+    [Theory]
+    [InlineData("en", "December 2026")]
+    [InlineData("ar", "ديسمبر 2026")]
+    public void The_picker_shades_the_non_working_days_of_its_month(string code, string month)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+
+        picker.Find("#due-date").Click();
+
+        Assert.Equal(month, picker.Find("[aria-live]").TextContent);
+        Assert.Equal(Enumerable.Range(1, 31).Select(day => day.ToString()), Days(picker).Select(day => day.TextContent));
+        Assert.Equal(
+            [4, 5, 11, 12, 18, 19, 25, 26],
+            Days(picker).Where(day => day.ClassList.Contains("non-working-day")).Select(day => int.Parse(day.TextContent)));
+    }
+
+    [Theory]
+    [InlineData("en", "11 Dec 2026")]
+    [InlineData("ar", "11/12/2026")]
+    public void A_non_working_day_can_still_be_picked(string code, string shown)
+    {
+        UseLanguage(code);
+        DateOnly? picked = null;
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY, day => picked = day);
+        picker.Find("#due-date").Click();
+
+        picker.Find("[data-date='2026-12-11']").Click();
+
+        Assert.Equal(new DateOnly(2026, 12, 11), picked);
+        Assert.Empty(Days(picker));
+        Assert.Equal(shown, picker.Find("#due-date").TextContent.Replace(RIGHT_TO_LEFT_MARK, string.Empty).Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "ArrowRight")]
+    [InlineData("ar", "ArrowLeft")]
+    public void Arrow_keys_move_to_the_next_day_in_the_reading_direction(string code, string nextDayKey)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown(nextDayKey);
+
+        Assert.Equal("2026-12-10", FocusedDay(picker).GetAttribute("data-date"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Moving_down_past_the_end_of_the_month_shows_the_next_month(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(new DateOnly(2026, 12, 30));
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown("ArrowDown");
+
+        Assert.Equal("2027-01-06", FocusedDay(picker).GetAttribute("data-date"));
+        Assert.Equal(31, Days(picker).Count());
+    }
+
+    [Fact]
+    public void Escape_closes_the_picker_without_picking()
+    {
+        bool hasPicked = false;
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY, _ => hasPicked = true);
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown("Escape");
+
+        Assert.Empty(Days(picker));
+        Assert.False(hasPicked);
+    }
+
+    [Fact]
+    public void Escape_closes_the_picker_from_a_month_button()
+    {
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        picker.FindAll("[role=dialog] button[aria-label]")[0].KeyDown("Escape");
+
+        Assert.Empty(Days(picker));
+    }
+
+    [Fact]
+    public void The_open_picker_stops_its_arrow_and_page_keys_from_scrolling_the_page()
+    {
+        BunitJSModuleInterop keyboard = JSInterop.SetupModule(KEYBOARD_MODULE);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+
+        picker.Find("#due-date").Click();
+
+        JSRuntimeInvocation call = keyboard.VerifyInvoke("preventKeyDefaults");
+        Assert.Equal(picker.Find("[role=dialog]").GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(call.Arguments[0]).Id);
+        Assert.Equal(
+            ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"],
+            Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]).Order());
+    }
+
+    [Fact]
+    public void Closing_the_picker_lets_its_keys_scroll_the_page_again()
+    {
+        BunitJSModuleInterop keyboard = JSInterop.SetupModule(KEYBOARD_MODULE);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown("Escape");
+
+        keyboard.VerifyInvoke("remove");
+    }
+
+    [Fact]
+    public async Task Removing_the_open_picker_lets_its_keys_scroll_the_page_again()
+    {
+        BunitJSModuleInterop keyboard = JSInterop.SetupModule(KEYBOARD_MODULE);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        await DisposeComponentsAsync();
+
+        keyboard.VerifyInvoke("remove");
+    }
+
+    [Theory]
+    [InlineData("en", "Home", "2026-12-06")]
+    [InlineData("en", "End", "2026-12-12")]
+    [InlineData("ar", "Home", "2026-12-05")]
+    [InlineData("ar", "End", "2026-12-11")]
+    public void Home_and_End_move_to_the_ends_of_the_week(string code, string key, string day)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown(key);
+
+        Assert.Equal(day, FocusedDay(picker).GetAttribute("data-date"));
+    }
+
+    [Fact]
+    public void A_picked_non_working_day_stays_shaded()
+    {
+        IRenderedComponent<DatePicker> picker = RenderPicker(new DateOnly(2026, 12, 11));
+
+        picker.Find("#due-date").Click();
+
+        IElement picked = picker.Find("[data-date='2026-12-11']");
+        Assert.Contains("btn-primary", picked.ClassList);
+        Assert.Contains("ring-base-300", picked.ClassList);
+        Assert.DoesNotContain("ring-base-300", picker.Find("[data-date='2026-12-10']").ClassList);
+    }
+
+    [Theory]
+    [InlineData("en", "Pick a date")]
+    [InlineData("ar", "اختر تاريخًا")]
+    public void With_no_date_yet_the_picker_opens_on_today_in_the_organisation_time_zone(string code, string prompt)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(null);
+        string shownBeforeOpening = picker.Find("#due-date").TextContent.Trim();
+
+        picker.Find("#due-date").Click();
+
+        Assert.Equal(prompt, shownBeforeOpening);
+        Assert.Equal("2026-12-08", FocusedDay(picker).GetAttribute("data-date"));
+        Assert.Equal("2026-12-08", picker.Find("[aria-current=date]").GetAttribute("data-date"));
+    }
+
+    [Theory]
+    [InlineData("en", "January 2027")]
+    [InlineData("ar", "يناير 2027")]
+    public void The_next_month_button_turns_the_page(string code, string month)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        picker.FindAll("[role=dialog] button[aria-label]")[1].Click();
+
+        Assert.Equal(month, picker.Find("[aria-live]").TextContent);
+        Assert.Equal(31, Days(picker).Count());
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_open_picker_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+
+        picker.Find("#due-date").Click();
+
+        AssertFitsAPhone(picker);
+    }
+
+    private static IElement FocusedDay(IRenderedComponent<DatePicker> picker) => picker.Find("[data-date][tabindex='0']");
+
+    private IRenderedComponent<DatePicker> RenderPicker(DateOnly? value, Action<DateOnly?>? picked = null) =>
+        Render<DatePicker>(parameters => parameters
+            .Add(component => component.Id, "due-date")
+            .Add(component => component.Label, "Due date")
+            .Add(component => component.Calendar, _calendar)
+            .Add(component => component.Value, value)
+            .Add(component => component.ValueChanged, day => picked?.Invoke(day)));
+
+    private static IEnumerable<IElement> Days(IRenderedComponent<DatePicker> picker) => picker.FindAll("[data-date]");
+}

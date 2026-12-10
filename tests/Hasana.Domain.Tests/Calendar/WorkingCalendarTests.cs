@@ -1,0 +1,127 @@
+using System.Globalization;
+using Hasana.Application.Setup;
+using Hasana.Domain.Calendar;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Domain.Tests.Calendar;
+
+public sealed class WorkingCalendarTests
+{
+    private static readonly DateOnly WEDNESDAY = new(2026, 12, 9);
+    private static readonly DateOnly SUNDAY = new(2026, 12, 13);
+
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public void N_working_days_skip_the_days_outside_the_work_week()
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        Assert.Equal(SUNDAY, calendar.AddWorkingDays(WEDNESDAY, 2));
+    }
+
+    [Fact]
+    public void N_working_days_count_from_the_creation_day_in_the_organisation_time_zone()
+    {
+        WorkingCalendar calendar = Riyadh();
+        DateTimeOffset createdAfterRiyadhMidnight = new(2026, 12, 9, 21, 30, 0, TimeSpan.Zero);
+
+        Assert.Equal(SUNDAY, calendar.AddWorkingDays(calendar.DayOf(createdAfterRiyadhMidnight), 1));
+    }
+
+    [Fact]
+    public void Today_turns_over_at_midnight_in_the_organisation_time_zone()
+    {
+        WorkingCalendar calendar = Riyadh();
+        _clock.SetUtcNow(new DateTimeOffset(2026, 12, 8, 20, 59, 59, TimeSpan.Zero));
+        DateOnly beforeMidnight = calendar.Today;
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(new DateOnly(2026, 12, 8), beforeMidnight);
+        Assert.Equal(WEDNESDAY, calendar.Today);
+    }
+
+    [Fact]
+    public void A_task_is_late_once_its_due_date_has_ended_in_the_organisation_time_zone()
+    {
+        WorkingCalendar calendar = Riyadh();
+        DateOnly due = new(2026, 12, 8);
+        _clock.SetUtcNow(new DateTimeOffset(2026, 12, 8, 20, 59, 59, TimeSpan.Zero));
+        bool isLateOnItsLastSecond = calendar.IsLate(due);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.False(isLateOnItsLastSecond);
+        Assert.True(calendar.IsLate(due));
+    }
+
+    [Theory]
+    [InlineData("2026-12-09", "2026-12-13", 2)]
+    [InlineData("2026-12-10", "2026-12-12", 0)]
+    [InlineData("2026-12-11", "2026-12-19", 5)]
+    [InlineData("2026-12-13", "2026-12-13", 0)]
+    public void Working_days_between_two_dates_count_the_working_days_after_the_first_up_to_the_second(string start, string end, int expected)
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        Assert.Equal(expected, calendar.WorkingDaysBetween(Day(start), Day(end)));
+    }
+
+    [Fact]
+    public void An_end_before_the_start_has_no_working_days_between()
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        Assert.Equal(0, calendar.WorkingDaysBetween(SUNDAY, WEDNESDAY));
+    }
+
+    [Fact]
+    public void N_working_days_follow_whichever_days_make_up_the_work_week()
+    {
+        WorkingCalendar calendar = new(
+            new CalendarSettings([DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday], "Europe/London"),
+            _clock);
+
+        Assert.Equal(new DateOnly(2026, 12, 14), calendar.AddWorkingDays(new DateOnly(2026, 12, 10), 2));
+    }
+
+    [Theory]
+    [InlineData("2026-12-11", false)]
+    [InlineData("2026-12-12", false)]
+    [InlineData("2026-12-13", true)]
+    [InlineData("2027-03-10", true)]
+    public void Every_day_of_the_work_week_is_a_working_day_holidays_included(string day, bool isWorkingDay)
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        Assert.Equal(isWorkingDay, calendar.IsWorkingDay(Day(day)));
+    }
+
+    [Fact]
+    public void A_work_week_with_no_days_is_refused()
+    {
+        Assert.Throws<ArgumentException>(() => new WorkingCalendar(new CalendarSettings([], "Asia/Riyadh"), _clock));
+    }
+
+    [Fact]
+    public void Adding_a_negative_number_of_working_days_is_refused()
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => calendar.AddWorkingDays(WEDNESDAY, -1));
+    }
+
+    [Fact]
+    public void Zero_working_days_end_on_the_start_day_even_when_it_is_not_a_working_day()
+    {
+        WorkingCalendar calendar = Riyadh();
+        DateOnly friday = new(2026, 12, 11);
+
+        Assert.Equal(friday, calendar.AddWorkingDays(friday, 0));
+    }
+
+    private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
+
+    private static DateOnly Day(string isoDate) => DateOnly.Parse(isoDate, CultureInfo.InvariantCulture);
+}

@@ -219,4 +219,16 @@
   <data name="RefusalInvalidAttachmentSizeLimit" xml:space="preserve">
     <value>Use a whole number of megabytes from 1 up to this install's upload ceiling.</value>
   </data>
+  <data name="PickDate" xml:space="preserve">
+    <value>Pick a date</value>
+  </data>
+  <data name="PreviousMonth" xml:space="preserve">
+    <value>Previous month</value>
+  </data>
+  <data name="NextMonth" xml:space="preserve">
+    <value>Next month</value>
+  </data>
+  <data name="NonWorkingDay" xml:space="preserve">
+    <value>Outside the work week</value>
+  </data>
 </root>
