@@ -40,7 +40,8 @@ internal static class MarkdownExtensions
 
     /// <summary>
     ///     The document as HTML. A <c>hasana:</c> link in <paramref name="items" /> shows that item; any link, autolink or image whose
-    ///     address is unresolved or not https, http or mailto shows only its bracket text.
+    ///     address is unresolved or not https, http or mailto shows only its bracket text. An image from another site shows as a link
+    ///     to it, so a reader's browser never fetches it on its own.
     /// </summary>
     public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<HasanaLink, LinkedItem> items)
     {
@@ -67,6 +68,8 @@ internal static class MarkdownExtensions
 
         if (!HasAllowedScheme(link.Url))
             KeepOnlyText(link);
+        else
+            link.IsImage = false;
     }
 
     private static bool HasAllowedScheme(string? address)

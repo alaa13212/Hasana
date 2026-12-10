@@ -75,8 +75,16 @@ public sealed class MarkdownRenderingTests
     [InlineData("[x](http://example.com)", "<a href=\"http://example.com\">x</a>")]
     [InlineData("[x](mailto:sara@example.com)", "<a href=\"mailto:sara@example.com\">x</a>")]
     [InlineData("<https://example.com>", "<a href=\"https://example.com\">https://example.com</a>")]
-    [InlineData("![pic](https://example.com/p.png)", "<img src=\"https://example.com/p.png\" alt=\"pic\" />")]
     public void A_link_with_an_allowed_scheme_stays(string markdown, string expected) => Assert.Contains(expected, Render(markdown));
+
+    [Fact]
+    public void An_image_from_another_site_is_a_link_to_it_so_readers_never_fetch_it()
+    {
+        string html = Render("![pic](https://example.com/p.png)");
+
+        Assert.DoesNotContain("<img", html);
+        Assert.Contains("<a href=\"https://example.com/p.png\">pic</a>", html);
+    }
 
     [Fact]
     public void A_person_link_shows_the_current_name_without_a_link()
