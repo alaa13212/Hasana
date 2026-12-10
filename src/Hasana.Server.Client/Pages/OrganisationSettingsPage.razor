@@ -1,0 +1,82 @@
+@attribute [Route(OrganisationSettingsPage.ROUTE)]
+@using Hasana.Application.Refusals
+@using Hasana.Application.Settings
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Organisations
+@using Hasana.Server.Client.Extensions
+@inject IOrganisationSettingsService SettingsService
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex max-w-xl flex-col gap-6">
+    <PageHeading Text="@Localizer["OrganisationSettings"]"/>
+
+    @if (!Person.IsWorkspaceAdmin)
+    {
+        <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
+    }
+    else if (_form is null)
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+    else
+    {
+        <RefusalForm Model="_form" Send="ChangeAsync" SubmitText="@Localizer["SaveChanges"]" OnAccepted="ShowSavedAsync">
+            <NumberField Id="member-capacity" Label="@Localizer.Name(OrganisationSetting.MemberCapacity)" Hint="@Localizer["MemberCapacityHint"]"
+                         @bind-Value="_form.MemberCapacity"/>
+            <NumberField Id="backlog-completion-window" Label="@Localizer.Name(OrganisationSetting.BacklogCompletionWindow)"
+                         Hint="@Localizer["BacklogCompletionWindowHint"]" @bind-Value="_form.BacklogCompletionWindowDays"/>
+            <NameListField Id="due-date-reasons" Legend="@Localizer.Name(OrganisationSetting.DueDateReasonPresets)" AddText="@Localizer["AddReason"]"
+                           RowLabel="ReasonLabel" FixedLast="@Localizer["OtherReason"]" MaxLength="OrganisationSettings.MAX_DUE_DATE_REASON_PRESET_LENGTH"
+                           @bind-Value="_form.DueDateReasonPresets"/>
+            <NumberField Id="attachment-size-limit" Label="@Localizer["AttachmentSizeLimitMegabytes"]"
+                         Hint="@Localizer["AttachmentSizeLimitHint", _uploadCeilingMegabytes]" @bind-Value="_form.AttachmentSizeLimitMegabytes"/>
+        </RefusalForm>
+        @if (_isSaved)
+        {
+            <p class="text-success" role="status">@Localizer["ChangesSaved"]</p>
+        }
+
+        <PageSection Id="change-list" Heading="@Localizer["ChangeList"]">
+            <SettingChangeList Changes="_changes"/>
+        </PageSection>
+    }
+</div>
+
+@code {
+    /// <summary>Where the Organisation settings page lives.</summary>
+    public const string ROUTE = "/organisation-settings";
+
+    private OrganisationSettingsForm? _form;
+    private int _uploadCeilingMegabytes;
+    private IReadOnlyList<SettingChange> _changes = [];
+    private bool _isSaved;
+
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Person.IsWorkspaceAdmin)
+            return;
+
+        OrganisationSettings settings = await SettingsService.GetAsync(CancellationToken.None);
+        _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
+        _uploadCeilingMegabytes = settings.UploadCeilingMegabytes;
+        _form = settings.ToForm();
+    }
+
+    private Task ChangeAsync(OrganisationSettingsForm form)
+    {
+        _isSaved = false;
+        return SettingsService.ChangeAsync(form, CancellationToken.None);
+    }
+
+    private async Task ShowSavedAsync()
+    {
+        _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
+        _isSaved = true;
+    }
+
+    private string ReasonLabel(int number) => Localizer["ReasonNumber", number];
+}

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
@@ -38,7 +39,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor) : ICurrentSes
 
     public Task StartAsync(SignedInPerson person)
     {
-        Claim id = new(ClaimTypes.NameIdentifier, person.Id.ToString(CultureInfo.InvariantCulture));
+        Claim id = new(ClaimTypes.NameIdentifier, person.Id.ToInvariantString());
         ClaimsPrincipal principal = new(new ClaimsIdentity([id], CookieAuthenticationDefaults.AuthenticationScheme));
         return Http.SignInAsync(principal, new AuthenticationProperties { IsPersistent = true });
     }

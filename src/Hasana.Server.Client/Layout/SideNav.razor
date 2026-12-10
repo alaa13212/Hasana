@@ -1,3 +1,4 @@
+@using Hasana.Application.SignIn
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="drawer-side z-20">
@@ -6,5 +7,17 @@
         <li>
             <NavLink href="" Match="NavLinkMatch.All" ActiveClass="menu-active">@Localizer["Home"]</NavLink>
         </li>
+        @if (Person.IsWorkspaceAdmin)
+        {
+            <li>
+                <NavLink href="@OrganisationSettingsPage.ROUTE" ActiveClass="menu-active">@Localizer["OrganisationSettings"]</NavLink>
+            </li>
+        }
     </ul>
 </div>
+
+@code {
+    /// <summary>The person signed in, whose rights decide which places are listed.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+}

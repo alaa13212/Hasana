@@ -1,0 +1,44 @@
+@using System.Linq.Expressions
+@inject IStringLocalizer<Strings> Localizer
+
+<label class="label" for="@Id">@Label</label>
+<InputNumber id="@Id" class="input w-full" min="@MIN" step="1" inputmode="numeric" aria-describedby="@DescribedBy"
+             ParsingErrorMessage="@Localizer["WholeNumberNeeded"]" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+@if (Hint is not null)
+{
+    <p id="@HintId" class="label whitespace-normal">@Hint</p>
+}
+<FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
+
+@code {
+    /// <summary>The smallest number the browser's arrows go down to.</summary>
+    private const int MIN = 1;
+
+    /// <summary>The input's element id, which its hint and refusal ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public int Value { get; set; }
+
+    [Parameter]
+    public EventCallback<int> ValueChanged { get; set; }
+
+    /// <summary>The form property the whole number goes to.</summary>
+    [Parameter]
+    public Expression<Func<int>> ValueExpression { get; set; } = null!;
+
+    /// <summary>The words shown under the input before anything is refused.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
+
+    private string HintId => $"{Id}-hint";
+
+    private string MessageId => $"{Id}-refusal";
+
+    private string DescribedBy => Hint is null ? MessageId : $"{HintId} {MessageId}";
+}

@@ -1,0 +1,230 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.Refusals;
+using Hasana.Application.Settings;
+using Hasana.Application.SignIn;
+using Hasana.Domain.Organisations;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class OrganisationSettingsPageTests : LocalisedContextBase
+{
+    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
+
+    private static readonly DateTimeOffset NINE_UTC = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
+
+    private readonly StubOrganisationSettingsService _settings = new()
+    {
+        Settings = new OrganisationSettings
+        {
+            MemberCapacity = 6,
+            BacklogCompletionWindowDays = 14,
+            DueDateReasonPresets = ["Scope changed", "Waiting on another team"],
+            AttachmentSizeLimitMegabytes = 25,
+            UploadCeilingMegabytes = 40,
+        },
+    };
+
+    public OrganisationSettingsPageTests()
+    {
+        FakeTimeProvider browserClock = new();
+        browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Asia/Riyadh"));
+        Services.AddSingleton<TimeProvider>(browserClock);
+        Services.AddSingleton<IOrganisationSettingsService>(_settings);
+    }
+
+    [Theory]
+    [InlineData("en", "Organisation settings", "Member capacity", "Due date reasons", "Other", "At most 40 MB, this install's upload ceiling.")]
+    [InlineData("ar", "إعدادات المنظمة", "سعة العضو", "أسباب تغيير تاريخ الاستحقاق", "أخرى", "40 ميغابايت على الأكثر، وهو الحد الأقصى للرفع في هذا التثبيت.")]
+    public void The_page_speaks_its_language(string code, string title, string capacity, string reasons, string other, string ceilingHint)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        Assert.Equal(title, page.Find("h1").TextContent);
+        Assert.Equal(capacity, page.Find("label[for=member-capacity]").TextContent);
+        Assert.Equal(reasons, page.Find("fieldset legend").TextContent);
+        Assert.StartsWith(other, page.Find("#due-date-reasons-fixed").TextContent.Trim());
+        Assert.Equal(ceilingHint, page.Find("#attachment-size-limit-hint").TextContent);
+    }
+
+    [Fact]
+    public void The_form_starts_from_the_settings_as_they_stand()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        Assert.Equal("6", page.Find("#member-capacity").GetAttribute("value"));
+        Assert.Equal("14", page.Find("#backlog-completion-window").GetAttribute("value"));
+        Assert.Equal(["Scope changed", "Waiting on another team"], Presets(page));
+        Assert.Equal("25", page.Find("#attachment-size-limit").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Saving_sends_the_settings_and_shows_the_change_list_again()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.MemberCapacity, From = ["6"], To = ["8"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+
+        page.Find("#member-capacity").Change("8");
+        page.Find("#backlog-completion-window").Change("30");
+        page.Find("#attachment-size-limit").Change("40");
+        page.Find("form").Submit();
+
+        OrganisationSettingsForm sent = Assert.Single(_settings.Forms);
+        Assert.Equal((8, 30, 40), (sent.MemberCapacity, sent.BacklogCompletionWindowDays, sent.AttachmentSizeLimitMegabytes));
+        Assert.Equal("Changes saved.", page.Find("[role=status]").TextContent);
+        Assert.Single(page.FindAll("#change-list ol > li"));
+    }
+
+    [Fact]
+    public void Presets_are_added_renamed_reordered_and_removed_while_Other_stays_last()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        page.Find("#due-date-reasons-add").Click();
+        page.Find("#due-date-reasons-2").Change("Priorities changed");
+        page.Find("#due-date-reasons-0").Change("Scope grew");
+        page.Find("#due-date-reasons-2-up").Click();
+        page.Find("#due-date-reasons-1-remove").Click();
+        page.Find("#due-date-reasons-0-down").Click();
+
+        Assert.Equal(["Waiting on another team", "Scope grew"], Presets(page));
+        IElement last = page.FindAll("fieldset ol > li").Last();
+        Assert.Equal("due-date-reasons-fixed", last.Id);
+        Assert.Empty(last.QuerySelectorAll("input, button"));
+        page.Find("form").Submit();
+        Assert.Equal(["Waiting on another team", "Scope grew"], Assert.Single(_settings.Forms).DueDateReasonPresets);
+    }
+
+    [Fact]
+    public void The_first_preset_cannot_move_up_and_the_last_cannot_move_down()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        Assert.True(page.Find("#due-date-reasons-0-up").HasAttribute("disabled"));
+        Assert.True(page.Find("#due-date-reasons-1-down").HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("en", "Use a whole number of open tasks, at least 1.")]
+    [InlineData("ar", "استخدم عددًا صحيحًا من المهام المفتوحة، 1 على الأقل.")]
+    public void A_member_capacity_under_1_is_refused_before_anything_is_sent(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        page.Find("#member-capacity").Change("0");
+        page.Find("form").Submit();
+
+        Assert.Empty(_settings.Forms);
+        Assert.Equal(refusal, page.Find("#member-capacity-refusal").TextContent);
+    }
+
+    [Fact]
+    public void Two_presets_named_alike_are_refused_before_anything_is_sent()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        page.Find("#due-date-reasons-1").Change("scope changed");
+        page.Find("form").Submit();
+
+        Assert.Empty(_settings.Forms);
+        Assert.Equal("Give each reason a different name.", page.Find("#due-date-reasons-refusal").TextContent);
+    }
+
+    [Fact]
+    public void A_limit_over_the_upload_ceiling_refused_by_the_server_shows_beside_its_answer()
+    {
+        UseLanguage("en");
+        _settings.Refusal = Refusal.InvalidAttachmentSizeLimit;
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        page.Find("#attachment-size-limit").Change("41");
+        page.Find("form").Submit();
+
+        Assert.Equal("Use a whole number of megabytes from 1 up to this install's upload ceiling.", page.Find("#attachment-size-limit-refusal").TextContent);
+        Assert.Empty(page.FindAll("[role=status]"));
+    }
+
+    [Theory]
+    [InlineData("en", "Only a workspace admin can do this.")]
+    [InlineData("ar", "لا يستطيع ذلك إلا مسؤول مساحة العمل.")]
+    public void A_member_who_is_not_a_workspace_admin_gets_the_plain_reason_and_no_form(string code, string reason)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(MEMBER);
+
+        Assert.Equal(reason, page.Find("h1 + p").TextContent);
+        Assert.Empty(page.FindAll("form"));
+    }
+
+    [Theory]
+    [InlineData("en", "Member capacity", "From", "6 open tasks", "8 open tasks", "8 Dec 2026")]
+    [InlineData("ar", "سعة العضو", "من", "المهام المفتوحة: 6", "المهام المفتوحة: 8", "2026")]
+    public void The_change_list_says_who_changed_what_from_what_to_what_and_when(
+        string code, string setting, string from, string before, string after, string date)
+    {
+        UseLanguage(code);
+        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.MemberCapacity, From = ["6"], To = ["8"], ChangedBy = "هدى الحربي", ChangedAt = NINE_UTC });
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        IElement change = page.Find("#change-list ol > li");
+        Assert.Equal(setting, change.QuerySelector("p")!.TextContent);
+        Assert.Equal([from, before], change.QuerySelectorAll("dt, dd").Take(2).Select(cell => cell.TextContent));
+        Assert.Equal(after, change.QuerySelectorAll("dd")[1].TextContent);
+        Assert.Equal("هدى الحربي", change.QuerySelector("bdi[dir=auto]")!.TextContent);
+        IElement time = change.QuerySelector("time")!;
+        Assert.Contains(date, time.TextContent);
+        Assert.Contains("12", time.TextContent);
+        Assert.Equal("2026-12-08T09:00:00.0000000+00:00", time.GetAttribute("datetime"));
+    }
+
+    [Fact]
+    public void Preset_changes_list_each_name_as_it_was_typed()
+    {
+        UseLanguage("en");
+        _settings.Changes.Add(new SettingChange
+        {
+            Setting = OrganisationSetting.DueDateReasonPresets,
+            From = [],
+            To = ["تغير النطاق", "Waiting"],
+            ChangedBy = "Huda",
+            ChangedAt = NINE_UTC,
+        });
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        IElement[] values = page.FindAll("#change-list ol dd").ToArray();
+        Assert.Equal("None", values[0].TextContent.Trim());
+        Assert.Equal(["تغير النطاق", "Waiting"], values[1].QuerySelectorAll(".badge bdi[dir=auto]").Select(name => name.TextContent));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_page_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.AttachmentSizeLimit, From = ["25"], To = ["40"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+
+        AssertFitsAPhone(RenderAs(StubSignInService.ADMIN));
+    }
+
+    private IRenderedComponent<OrganisationSettingsPage> RenderAs(SignedInPerson person) =>
+        Render<OrganisationSettingsPage>(parameters => parameters.AddCascadingValue(person));
+
+    private static IEnumerable<string?> Presets(IRenderedComponent<OrganisationSettingsPage> page) =>
+        page.FindAll("#due-date-reasons-0, #due-date-reasons-1, #due-date-reasons-2").Select(input => input.GetAttribute("value"));
+}

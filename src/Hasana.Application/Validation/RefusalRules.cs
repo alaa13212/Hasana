@@ -13,6 +13,13 @@ public static class RefusalRules
             .Select(rule => new FieldRefusal(rule.Property.Name, rule.Attribute.Refusal))
             .ToList();
 
+    /// <summary>Refuses with the first rule <paramref name="form" />'s answers fail, if any.</summary>
+    public static void Enforce(object form)
+    {
+        if (Check(form) is [{ } first, ..])
+            throw new RefusedException(first.Refusal);
+    }
+
     /// <summary>The property of <paramref name="formType" /> whose rule refuses with <paramref name="refusal" />; null when no answer does.</summary>
     public static string? FieldOf(Type formType, Refusal refusal) =>
         RulesOf(formType).Where(rule => rule.Attribute.Refusal == refusal).Select(rule => rule.Property.Name).FirstOrDefault();

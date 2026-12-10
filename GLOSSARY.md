@@ -18,6 +18,24 @@ One organisation's recorded choices for running Hasana: its settings, sign-in pr
 A workspace-wide rule with a default that only workspace admins change, such as the work week or member capacity; one value for the whole workspace.
 _Avoid_: Preference, config
 
+**Change list**:
+The record of every organisation setting change: who changed which setting, from what, to what and when; each entry keeps the values it recorded.
+
+**Member capacity**:
+The number of open tasks a member carries before triage shows them as full; an organisation setting, 6 by default.
+
+**Backlog completion window**:
+How many days of completed work a Backlog shows by default; an organisation setting, 14 days by default.
+
+**Due date reason preset**:
+A named reason a workspace admin offers for changing a Due date, in the order they choose; Other always follows the presets.
+
+**Attachment size limit**:
+The largest file a member may attach; an organisation setting that never exceeds the upload ceiling.
+
+**Upload ceiling**:
+The largest attachment size limit an install allows, set in install configuration.
+
 **Organisation branding**:
 The organisation's name, logo and brand colour, shown beside the Hasana name wherever people see the product; Hasana itself is never renamed.
 _Avoid_: White-label, theme

@@ -2,7 +2,9 @@ using System.Collections;
 using System.Globalization;
 using System.Resources;
 using Hasana.Application.Refusals;
+using Hasana.Application.Settings;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Organisations;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
@@ -82,17 +84,16 @@ public sealed class LanguageTests
     }
 
     [Fact]
-    public void Every_refusal_has_its_own_words_in_English_and_Arabic()
+    public void Every_shown_enum_value_has_its_own_words_in_English_and_Arabic()
     {
-        HashSet<string> english = Keys(CultureInfo.InvariantCulture);
-        HashSet<string> arabic = Keys(CultureInfo.GetCultureInfo(Language.ARABIC.Code));
-
-        Assert.All(Enum.GetValues<Refusal>().Select(EnumStringExtensions.KeyOf), key =>
-        {
-            Assert.Contains(key, english);
-            Assert.Contains(key, arabic);
-        });
+        AssertEveryValueHasWords<Refusal>();
+        AssertEveryValueHasWords<OrganisationSetting>();
     }
+
+    [Theory]
+    [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
+    public void No_preset_may_take_the_name_Other_has_in_any_listed_language(string code) =>
+        Assert.Contains(RESOURCES.GetString("OtherReason", CultureInfo.GetCultureInfo(code)), OrganisationSettings.OTHER_REASON_NAMES);
 
     [Fact]
     public void An_Arabic_string_with_no_translation_falls_back_to_English()
@@ -113,5 +114,17 @@ public sealed class LanguageTests
     {
         ResourceSet? set = RESOURCES.GetResourceSet(culture, createIfNotExists: true, tryParents: false);
         return set is null ? [] : set.Cast<DictionaryEntry>().Select(entry => (string)entry.Key).ToHashSet();
+    }
+
+    private static void AssertEveryValueHasWords<TEnum>() where TEnum : struct, Enum
+    {
+        HashSet<string> english = Keys(CultureInfo.InvariantCulture);
+        HashSet<string> arabic = Keys(CultureInfo.GetCultureInfo(Language.ARABIC.Code));
+
+        Assert.All(Enum.GetValues<TEnum>().Select(EnumStringExtensions.KeyOf), key =>
+        {
+            Assert.Contains(key, english);
+            Assert.Contains(key, arabic);
+        });
     }
 }

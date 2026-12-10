@@ -114,4 +114,109 @@
   <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
     <value>That email and password don't match an account.</value>
   </data>
+  <data name="OrganisationSettings" xml:space="preserve">
+    <value>Organisation settings</value>
+  </data>
+  <data name="OrganisationSettingMemberCapacity" xml:space="preserve">
+    <value>Member capacity</value>
+  </data>
+  <data name="MemberCapacityHint" xml:space="preserve">
+    <value>Open tasks a member carries before triage shows them as full.</value>
+  </data>
+  <data name="OrganisationSettingBacklogCompletionWindow" xml:space="preserve">
+    <value>Backlog completion window</value>
+  </data>
+  <data name="BacklogCompletionWindowHint" xml:space="preserve">
+    <value>Days of completed work a Backlog shows by default.</value>
+  </data>
+  <data name="OrganisationSettingDueDateReasonPresets" xml:space="preserve">
+    <value>Due date reasons</value>
+  </data>
+  <data name="OtherReason" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="AlwaysLast" xml:space="preserve">
+    <value>Always last</value>
+  </data>
+  <data name="AddReason" xml:space="preserve">
+    <value>Add reason</value>
+  </data>
+  <data name="ReasonNumber" xml:space="preserve">
+    <value>Reason {0}</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="OrganisationSettingAttachmentSizeLimit" xml:space="preserve">
+    <value>Attachment size limit</value>
+  </data>
+  <data name="AttachmentSizeLimitMegabytes" xml:space="preserve">
+    <value>Attachment size limit (MB)</value>
+  </data>
+  <data name="AttachmentSizeLimitHint" xml:space="preserve">
+    <value>At most {0} MB, this install's upload ceiling.</value>
+  </data>
+  <data name="SaveChanges" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="ChangesSaved" xml:space="preserve">
+    <value>Changes saved.</value>
+  </data>
+  <data name="ChangeList" xml:space="preserve">
+    <value>Change list</value>
+  </data>
+  <data name="NoSettingChanges" xml:space="preserve">
+    <value>No setting has changed yet.</value>
+  </data>
+  <data name="ChangedFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="ChangedTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="OpenTasksCount" xml:space="preserve">
+    <value>{0} open tasks</value>
+  </data>
+  <data name="DaysCount" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="MegabytesCount" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="NoReasons" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="DetailSeparator" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="WholeNumberNeeded" xml:space="preserve">
+    <value>Use a whole number.</value>
+  </data>
+  <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
+    <value>Only a workspace admin can do this.</value>
+  </data>
+  <data name="RefusalInvalidMemberCapacity" xml:space="preserve">
+    <value>Use a whole number of open tasks, at least 1.</value>
+  </data>
+  <data name="RefusalInvalidBacklogCompletionWindow" xml:space="preserve">
+    <value>Use a whole number of days, at least 1.</value>
+  </data>
+  <data name="RefusalInvalidDueDateReasonPreset" xml:space="preserve">
+    <value>Give each reason a name of up to 100 characters, and keep to 20 reasons.</value>
+  </data>
+  <data name="RefusalDuplicateDueDateReasonPreset" xml:space="preserve">
+    <value>Give each reason a different name.</value>
+  </data>
+  <data name="RefusalOtherDueDateReasonPreset" xml:space="preserve">
+    <value>Other always comes last, so give this reason a different name.</value>
+  </data>
+  <data name="RefusalInvalidAttachmentSizeLimit" xml:space="preserve">
+    <value>Use a whole number of megabytes from 1 up to this install's upload ceiling.</value>
+  </data>
 </root>
