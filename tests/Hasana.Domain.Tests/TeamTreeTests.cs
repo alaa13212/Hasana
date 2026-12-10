@@ -41,7 +41,7 @@ public sealed class TeamTreeTests
         WorkspaceStanding artDirector = Standing((ART, TeamRole.Lead));
 
         foreach (long team in new[] { ART, CHARACTERS, RIGGING, ENVIRONMENTS })
-            Assert.True(TREE.RightsIn(team, artDirector).Has(TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam));
+            Assert.True(TREE.RightsIn(team, artDirector).Has(TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.WorkOnProjects));
 
         Assert.Equal(TeamRights.NONE, TREE.RightsIn(ENGINEERING, artDirector));
     }
@@ -69,8 +69,8 @@ public sealed class TeamTreeTests
     {
         WorkspaceStanding dispatcher = Standing((CHARACTERS, TeamRole.Dispatcher));
 
-        Assert.Equal(new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch), TREE.RightsIn(CHARACTERS, dispatcher));
-        Assert.Equal(new TeamRights(null, TeamRight.Dispatch), TREE.RightsIn(RIGGING, dispatcher));
+        Assert.Equal(new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch | TeamRight.WorkOnProjects), TREE.RightsIn(CHARACTERS, dispatcher));
+        Assert.Equal(new TeamRights(null, TeamRight.Dispatch | TeamRight.WorkOnProjects), TREE.RightsIn(RIGGING, dispatcher));
         Assert.Equal(TeamRights.NONE, TREE.RightsIn(ART, dispatcher));
     }
 
@@ -79,15 +79,34 @@ public sealed class TeamTreeTests
     {
         WorkspaceStanding rigger = Standing((RIGGING, TeamRole.Member));
 
-        Assert.Equal(new TeamRights(TeamRole.Member, TeamRight.None), TREE.RightsIn(RIGGING, rigger));
+        Assert.Equal(new TeamRights(TeamRole.Member, TeamRight.WorkOnProjects), TREE.RightsIn(RIGGING, rigger));
         Assert.Equal(TeamRights.NONE, TREE.RightsIn(CHARACTERS, rigger));
     }
 
-    [Theory]
-    [InlineData(TeamRole.Member)]
-    [InlineData(TeamRole.Guest)]
-    public void Members_and_guests_hold_their_role_and_no_rights(TeamRole role) =>
-        Assert.Equal(new TeamRights(role, TeamRight.None), TREE.RightsIn(ART, Standing((ART, role))));
+    [Fact]
+    public void A_member_works_on_their_teams_projects_and_manages_nothing() =>
+        Assert.Equal(new TeamRights(TeamRole.Member, TeamRight.WorkOnProjects), TREE.RightsIn(ART, Standing((ART, TeamRole.Member))));
+
+    [Fact]
+    public void A_guest_holds_their_role_and_no_rights() =>
+        Assert.Equal(new TeamRights(TeamRole.Guest, TeamRight.None), TREE.RightsIn(ART, Standing((ART, TeamRole.Guest))));
+
+    [Fact]
+    public void A_lead_and_a_parent_lead_work_on_the_projects_of_every_team_they_lead()
+    {
+        WorkspaceStanding artDirector = Standing((ART, TeamRole.Lead));
+
+        Assert.All(new[] { ART, RIGGING }, team => Assert.True(TREE.RightsIn(team, artDirector).Has(TeamRight.WorkOnProjects)));
+        Assert.False(TREE.RightsIn(ENGINEERING, artDirector).Has(TeamRight.WorkOnProjects));
+    }
+
+    [Fact]
+    public void A_parent_members_role_gives_no_work_on_the_projects_below()
+    {
+        TeamRights rights = TREE.RightsIn(RIGGING, Standing((ART, TeamRole.Member)));
+
+        Assert.False(rights.Has(TeamRight.WorkOnProjects));
+    }
 
     [Fact]
     public void Every_team_a_person_belongs_to_counts_equally()
@@ -107,6 +126,15 @@ public sealed class TeamTreeTests
         TeamRights rights = TREE.RightsIn(RIGGING, admin);
 
         Assert.Equal(TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move, rights.Rights);
+    }
+
+    [Fact]
+    public void A_workspace_admin_works_on_projects_only_through_a_role_they_hold()
+    {
+        WorkspaceStanding admin = new(true, new Dictionary<long, TeamRole> { [ART] = TeamRole.Member });
+
+        Assert.True(TREE.RightsIn(ART, admin).Has(TeamRight.WorkOnProjects));
+        Assert.False(TREE.RightsIn(ENGINEERING, admin).Has(TeamRight.WorkOnProjects));
     }
 
     [Fact]

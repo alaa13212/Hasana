@@ -125,7 +125,7 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
 
         TeamList list = await artDirector.Teams.GetTeamsAsync(Ct);
         Assert.All([characters, rigging, faces], team =>
-            Assert.Equal(new TeamRights(null, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam), Find(list, team).Rights));
+            Assert.Equal(new TeamRights(null, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.WorkOnProjects), Find(list, team).Rights));
         Assert.Equal(TeamRights.NONE, Find(list, engineering).Rights);
         await AssertRefusedAsync(Refusal.MembershipChangeNotAllowed, () => artDirector.Teams.SetMemberAsync(rigger.AsMemberOf(engineering, TeamRole.Member), Ct));
     }
