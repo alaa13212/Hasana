@@ -18,4 +18,10 @@ public sealed class RichTextTests
         Assert.Equal("<b>x</b>", "<b onclick=\"a()\">x</b><script>a()</script>".Sanitise());
         Assert.DoesNotContain("javascript", "<a href=\"javascript:a()\">x</a>".Sanitise());
     }
+
+    [Fact]
+    public void A_list_a_browser_wraps_in_a_paragraph_is_stored_as_valid_nesting_beside_two_empty_paragraphs()
+    {
+        Assert.Equal("<p></p><ol><li>one</li></ol><p></p>", "<p><ol><li>one</li></ol></p>".Sanitise());
+    }
 }
