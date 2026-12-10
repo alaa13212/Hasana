@@ -2,10 +2,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Organisations;
-using Hasana.Infrastructure.People;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -53,6 +52,6 @@ internal sealed class SetupService(
             throw new RefusedException(Refusal.AlreadySetUp);
         }
 
-        await session.StartAsync(admin.ToSignedInPerson());
+        await session.StartAsync(SignedInPerson.From(admin));
     }
 }

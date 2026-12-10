@@ -1,6 +1,6 @@
-using Hasana.Infrastructure.Jobs;
-using Hasana.Infrastructure.Organisations;
-using Hasana.Infrastructure.People;
+using Hasana.Domain.Jobs;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 

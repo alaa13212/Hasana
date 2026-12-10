@@ -1,4 +1,5 @@
 using Hasana.Application.Jobs;
+using Hasana.Domain.Jobs;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;

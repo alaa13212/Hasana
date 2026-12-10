@@ -1,0 +1,22 @@
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Refusal is { } refusal && IsSmall)
+{
+    <p class="text-sm text-error" role="alert">@Localizer.Name(refusal)</p>
+}
+else if (Refusal is { } shown)
+{
+    <div role="alert" class="alert alert-error">@Localizer.Name(shown)</div>
+}
+
+@code {
+    /// <summary>What an action outside a form was refused for; null to show nothing.</summary>
+    [Parameter]
+    public Refusal? Refusal { get; set; }
+
+    /// <summary>Whether the refusal shows as small text under a control instead of an alert box.</summary>
+    [Parameter]
+    public bool IsSmall { get; set; }
+}

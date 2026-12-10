@@ -1,0 +1,42 @@
+<button id="@Id" type="button" class="btn @Class" disabled="@(_isRunning || IsDisabled)" aria-label="@AriaLabel" @onclick="RunAsync">@Text</button>
+
+@code {
+    private bool _isRunning;
+
+    /// <summary>The button's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The words on the button.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The daisyUI button classes beside <c>btn</c>, such as <c>btn-primary</c>.</summary>
+    [Parameter]
+    public string Class { get; set; } = string.Empty;
+
+    /// <summary>The words a screen reader says instead of <see cref="Text" />; null to read the text.</summary>
+    [Parameter]
+    public string? AriaLabel { get; set; }
+
+    /// <summary>Whether the action is not open now.</summary>
+    [Parameter]
+    public bool IsDisabled { get; set; }
+
+    /// <summary>The action; the button stays disabled until it finishes.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+
+    private async Task RunAsync()
+    {
+        _isRunning = true;
+        try
+        {
+            await OnClick.InvokeAsync();
+        }
+        finally
+        {
+            _isRunning = false;
+        }
+    }
+}

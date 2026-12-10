@@ -3,10 +3,10 @@ using Hasana.Application.Database;
 using Hasana.Application.Jobs;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
-using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.DataProtection;
@@ -45,7 +45,7 @@ public static class ServiceCollectionExtensions
         if (!shouldRunJobs)
             return services;
 
-        services.AddScoped<JobLeases>();
+        services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
         return services;
     }

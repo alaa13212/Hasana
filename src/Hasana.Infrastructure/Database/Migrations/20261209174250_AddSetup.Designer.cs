@@ -25,7 +25,7 @@ partial class AddSetup
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("Hasana.Infrastructure.Jobs.Job", b =>
+        modelBuilder.Entity("Hasana.Domain.Jobs.Job", b =>
             {
                 var id = b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -74,7 +74,7 @@ partial class AddSetup
                 b.ToTable("jobs");
             });
 
-        modelBuilder.Entity("Hasana.Infrastructure.Organisations.Organisation", b =>
+        modelBuilder.Entity("Hasana.Domain.Organisations.Organisation", b =>
             {
                 b.Property<int>("Id")
                     .HasColumnType("integer")
@@ -113,7 +113,7 @@ partial class AddSetup
                 b.ToTable("organisations");
             });
 
-        modelBuilder.Entity("Hasana.Infrastructure.People.Person", b =>
+        modelBuilder.Entity("Hasana.Domain.People.Person", b =>
             {
                 var id = b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
