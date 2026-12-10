@@ -139,4 +139,10 @@ public enum Refusal
 
     /// <summary>A team cannot be placed under itself or a team below it.</summary>
     TeamBelowItself,
+
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in.</summary>
+    PersonDeactivated,
+
+    /// <summary>A workspace admin cannot deactivate themselves.</summary>
+    CannotDeactivateYourself,
 }

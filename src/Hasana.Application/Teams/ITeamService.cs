@@ -13,7 +13,7 @@ public interface ITeamService
     /// <summary>The people who belong to a team, strongest role first; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
     Task<IReadOnlyList<TeamMember>> GetMembersAsync(long teamId, CancellationToken cancellationToken);
 
-    /// <summary>Every person in the workspace, ordered by name, to pick from when adding someone to a team.</summary>
+    /// <summary>Every active person in the workspace, ordered by name, to pick from when adding someone to a team.</summary>
     Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken);
 
     /// <summary>

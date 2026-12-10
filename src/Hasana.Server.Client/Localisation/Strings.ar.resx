@@ -567,4 +567,25 @@
   <data name="RefusalTeamBelowItself" xml:space="preserve">
     <value>لا يمكن وضع الفريق تحت نفسه أو تحت فريق أدنى منه.</value>
   </data>
+  <data name="RefusalPersonDeactivated" xml:space="preserve">
+    <value>تم تعطيل هذا الحساب. اسأل مسؤول مساحة العمل.</value>
+  </data>
+  <data name="RefusalCannotDeactivateYourself" xml:space="preserve">
+    <value>لا يمكنك تعطيل حسابك بنفسك.</value>
+  </data>
+  <data name="People" xml:space="preserve">
+    <value>الأشخاص</value>
+  </data>
+  <data name="DeactivateIntro" xml:space="preserve">
+    <value>لا يستطيع الشخص المعطَّل تسجيل الدخول، وتنتهي جلساته خلال 30 دقيقة.</value>
+  </data>
+  <data name="NoPeople" xml:space="preserve">
+    <value>لا يوجد أشخاص بعد.</value>
+  </data>
+  <data name="Deactivated" xml:space="preserve">
+    <value>معطَّل</value>
+  </data>
+  <data name="Deactivate" xml:space="preserve">
+    <value>تعطيل</value>
+  </data>
 </root>

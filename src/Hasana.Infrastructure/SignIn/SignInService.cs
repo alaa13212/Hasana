@@ -45,6 +45,9 @@ internal sealed class SignInService(
         if (person is null || result == PasswordVerificationResult.Failed)
             throw new RefusedException(Refusal.WrongEmailOrPassword);
 
+        if (person.IsDeactivated)
+            throw new RefusedException(Refusal.PersonDeactivated);
+
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
         {
             person.PasswordHash = hasher.HashPassword(person, signIn.Password);

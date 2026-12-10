@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
@@ -11,11 +12,15 @@ internal sealed class PasswordLinkCompletion(HasanaDbContext db, IPasswordHasher
 {
     /// <summary>
     ///     Saves <paramref name="password" /> as the link's person's password with the link removed, then starts their session;
-    ///     false, with nothing saved, when another request used the link first.
+    ///     false, with nothing saved, when another request used the link first; refuses with <see cref="Refusal.PersonDeactivated" />
+    ///     for a deactivated person.
     /// </summary>
     public async Task<bool> TryCompleteAsync(IPasswordLink link, string password, CancellationToken cancellationToken)
     {
         Person person = link.Person;
+        if (person.IsDeactivated)
+            throw new RefusedException(Refusal.PersonDeactivated);
+
         person.PasswordHash = hasher.HashPassword(person, password);
         db.Remove(link);
         try

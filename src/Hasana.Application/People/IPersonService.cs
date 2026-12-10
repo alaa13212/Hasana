@@ -1,0 +1,25 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+using Microsoft.AspNetCore.Authorization;
+
+namespace Hasana.Application.People;
+
+/// <summary>
+///     The people of the workspace, managed by workspace admins; calls refuse anyone else with
+///     <see cref="Refusal.NotWorkspaceAdmin" />.
+/// </summary>
+[RemoteService]
+public interface IPersonService
+{
+    /// <summary>Every person in the workspace, deactivated ones included, ordered by name.</summary>
+    [Authorize]
+    Task<IReadOnlyList<ListedPerson>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Deactivates a person: they cannot sign in from now on and their sessions end at the next re-check, within
+    ///     <see cref="SignIn.SessionRecheck.INTERVAL" />. Refuses with <see cref="Refusal.UnknownPerson" /> and, for the
+    ///     caller themselves, <see cref="Refusal.CannotDeactivateYourself" />.
+    /// </summary>
+    [Authorize]
+    Task DeactivateAsync(long personId, CancellationToken cancellationToken);
+}
