@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.SignIn;
 
-/// <summary>The last step of an <see cref="IPasswordLink" />: sets the password, uses the link up and starts a session.</summary>
+/// <summary>The last step of an <see cref="IPasswordLink" />: sets the password, uses the link up and starts a session unless the person has an authenticator code.</summary>
 internal sealed class PasswordLinkCompletion(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session) : IPasswordLinkCompletion
 {
     /// <summary>
@@ -27,7 +27,9 @@ internal sealed class PasswordLinkCompletion(HasanaDbContext db, IPasswordHasher
             return false;
         }
 
-        await session.StartAsync(SignedInPerson.From(person));
+        if (!person.HasAuthenticatorCode)
+            await session.StartAsync(SignedInPerson.From(person));
+
         return true;
     }
 }

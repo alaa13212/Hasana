@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
+using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,8 @@ internal sealed class SignInService(
     ICurrentSession session,
     IEmailSender sender,
     IProviderSignIns providerSignIns,
-    IAdminSignInLinkService adminSignInLinks) : ISignInService
+    IAdminSignInLinkService adminSignInLinks,
+    IAuthenticatorCodeChecks codeChecks) : ISignInService
 {
     /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));
@@ -30,7 +32,8 @@ internal sealed class SignInService(
             person is null ? null : SignedInPerson.From(person),
             sender.CanSend,
             SignInProvider.IsPasswordSignInOn(provider),
-            provider is not null);
+            provider is not null,
+            person is not null && await codeChecks.ShouldAddAsync(person, cancellationToken));
     }
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
@@ -44,6 +47,14 @@ internal sealed class SignInService(
         PasswordVerificationResult result = hasher.VerifyHashedPassword(person ?? new Person(), person?.PasswordHash ?? NOBODY_HASH, signIn.Password);
         if (person is null || result == PasswordVerificationResult.Failed)
             throw new RefusedException(Refusal.WrongEmailOrPassword);
+
+        if (person.HasAuthenticatorCode)
+        {
+            if (string.IsNullOrWhiteSpace(signIn.Code))
+                throw new RefusedException(Refusal.AuthenticatorCodeRequired);
+
+            await codeChecks.AcceptAsync(person, signIn.Code, cancellationToken);
+        }
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
         {

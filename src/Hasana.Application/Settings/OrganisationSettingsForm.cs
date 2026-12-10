@@ -23,6 +23,9 @@ public sealed class OrganisationSettingsForm
     [PositiveNumber(Refusal.InvalidAttachmentSizeLimit)]
     public int AttachmentSizeLimitMegabytes { get; set; } = Organisation.DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES;
 
+    /// <summary>Whether every password account must have an authenticator code.</summary>
+    public bool IsAuthenticatorCodeRequired { get; set; }
+
     /// <summary>The values the form holds.</summary>
     public OrganisationSettingValues ToValues() => new()
     {
@@ -30,5 +33,6 @@ public sealed class OrganisationSettingsForm
         BacklogCompletionWindowDays = BacklogCompletionWindowDays,
         DueDateReasonPresets = DueDateReasonPresets,
         AttachmentSizeLimitMegabytes = AttachmentSizeLimitMegabytes,
+        IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
     };
 }

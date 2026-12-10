@@ -1,4 +1,5 @@
 using Hasana.Application.About;
+using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Calendar;
 using Hasana.Application.Database;
 using Hasana.Application.Email;
@@ -12,6 +13,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
+using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Email;
@@ -77,6 +79,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
         services.AddScoped<IAdminSignInLinkService, AdminSignInLinkService>();
         services.AddScoped<ISignInProviderService, SignInProviderService>();
+        services.AddScoped<IAuthenticatorCodeChecks, AuthenticatorCodeChecks>();
+        services.AddScoped<IAuthenticatorCodeService, AuthenticatorCodeService>();
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<ITeamService, TeamService>();
         if (!shouldRunJobs)

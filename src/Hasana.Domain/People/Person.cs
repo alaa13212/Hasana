@@ -34,7 +34,22 @@ public sealed class Person
     /// </summary>
     [StringLength(MAX_PROVIDER_SUBJECT_LENGTH)] public string? ProviderSubject { get; set; }
 
+    /// <summary>The person's authenticator code's secret, sealed so only Hasana reads it, or null when they have no authenticator code.</summary>
+    public string? EncryptedAuthenticatorSecret { get; set; }
+
+    /// <summary>The step of the last authenticator code accepted, so a code works once; null until one is.</summary>
+    public long? AuthenticatorLastStep { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public bool HasPasswordAccount => PasswordHash is not null;
+
+    public bool HasAuthenticatorCode => EncryptedAuthenticatorSecret is not null;
+
+    /// <summary>
+    ///     Whether the person is held back until they add an authenticator code: codes are required, password sign-in is
+    ///     on, and they have a password account without one.
+    /// </summary>
+    public bool MustAddAuthenticatorCode(bool isRequired, bool isPasswordSignInOn) =>
+        isRequired && isPasswordSignInOn && HasPasswordAccount && !HasAuthenticatorCode;
 }

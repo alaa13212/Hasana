@@ -139,4 +139,19 @@ public enum Refusal
 
     /// <summary>A team cannot be placed under itself or a team below it.</summary>
     TeamBelowItself,
+
+    /// <summary>The password account has an authenticator code, and sign-in came without one.</summary>
+    AuthenticatorCodeRequired,
+
+    /// <summary>The authenticator code does not match, or was already used.</summary>
+    WrongAuthenticatorCode,
+
+    /// <summary>The password account already has an authenticator code; remove it before adding another.</summary>
+    AuthenticatorCodeAlreadySet,
+
+    /// <summary>The password account has no authenticator code.</summary>
+    AuthenticatorCodeNotSet,
+
+    /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
+    NoPasswordAccount,
 }

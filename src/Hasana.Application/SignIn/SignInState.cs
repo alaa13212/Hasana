@@ -8,4 +8,5 @@ public sealed record SignInState(
     SignedInPerson? Person,
     bool CanResetPassword,
     bool IsPasswordSignInOn = true,
-    bool IsProviderConnected = false);
+    bool IsProviderConnected = false,
+    bool ShouldAddAuthenticatorCode = false);
