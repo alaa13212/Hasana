@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261210180516_AddProjectsAndTasks")]
+[Migration("20261210203721_AddProjectsAndTasks")]
 partial class AddProjectsAndTasks
 {
     /// <inheritdoc />
@@ -278,6 +278,10 @@ partial class AddProjectsAndTasks
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeactivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deactivated_at");
 
                 b.Property<string>("Email")
                     .IsRequired()

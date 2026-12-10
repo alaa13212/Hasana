@@ -169,4 +169,9 @@ public enum Refusal
 
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
     ProjectChangeNotAllowed,
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in.</summary>
+    PersonDeactivated,
+
+    /// <summary>A workspace admin cannot deactivate themselves.</summary>
+    CannotDeactivateYourself,
 }

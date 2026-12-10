@@ -47,7 +47,10 @@ internal sealed class ProviderSignIns(
             throw new RefusedException(Refusal.ProviderEmailNotAllowed);
 
         Person person = await JoinAsync(identity, identity.Email, cancellationToken);
-        await session.StartAsync(SignedInPerson.From(person));
+        if (person.IsDeactivated)
+            throw new RefusedException(Refusal.PersonDeactivated);
+
+        await session.StartAsync(SignedInPerson.From(person), identity.RefreshToken);
     }
 
     /// <summary>The ticket this browser kept, when <paramref name="finish" /> answers it in time with a code.</summary>

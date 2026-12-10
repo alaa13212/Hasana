@@ -8,6 +8,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Projects;
+using Hasana.Application.People;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
@@ -79,6 +80,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderClient, ProviderClient>();
         services.AddScoped<IProviderConnections, ProviderConnections>();
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
+        services.AddScoped<ISessionRechecks, SessionRechecks>();
+        services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<IAdminSignInLinkService, AdminSignInLinkService>();
         services.AddScoped<ISignInProviderService, SignInProviderService>();
         services.AddScoped<ITeamRights, TeamRightsService>();
