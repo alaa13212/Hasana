@@ -18,7 +18,7 @@ internal partial class AddTeamSource : Migration
             type: "character varying(30)",
             maxLength: 30,
             nullable: false,
-            defaultValue: "Hasana");
+            defaultValue: "");
 
         migrationBuilder.CreateTable(
             name: "group_mappings",
@@ -37,7 +37,8 @@ internal partial class AddTeamSource : Migration
                     name: "fk_group_mappings_teams_team_id",
                     column: x => x.team_id,
                     principalTable: "teams",
-                    principalColumn: "id");
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(

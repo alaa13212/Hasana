@@ -277,6 +277,17 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Single((await _source.GetAsync(Ct)).Mappings);
     }
 
+    [Fact]
+    public async Task Removing_a_team_removes_its_group_mappings_and_never_turns_them_into_workspace_admin_mappings()
+    {
+        await _source.MapGroupAsync(Map("art-staff", (_art, TeamRole.Lead)), Ct);
+
+        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM teams WHERE id = {_art}", Ct);
+
+        Assert.Empty((await _source.GetAsync(Ct)).Mappings);
+    }
+
     private static GroupMappingForm Map(string group, (long TeamId, TeamRole Role) seat) => new() { Group = group, TeamId = seat.TeamId, Role = seat.Role };
 
     private static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>

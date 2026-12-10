@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210180138_AddTeamSource";
+    public override string LastMigrationId => "20261210203303_AddTeamSource";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -616,6 +616,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_group_mappings_teams_team_id");
 
                 b.Navigation("Team");

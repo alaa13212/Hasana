@@ -12,6 +12,7 @@ internal sealed class GroupMappingConfiguration : IEntityTypeConfiguration<Group
     public void Configure(EntityTypeBuilder<GroupMapping> builder)
     {
         builder.Property(mapping => mapping.Role).HasConversion<string>().HasMaxLength(MAX_ROLE_LENGTH);
+        builder.HasOne(mapping => mapping.Team).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(mapping => new { mapping.Group, mapping.TeamId }).IsUnique().AreNullsDistinct(false);
     }
 }

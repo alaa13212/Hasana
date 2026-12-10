@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261210180138_AddTeamSource")]
+[Migration("20261210203303_AddTeamSource")]
 partial class AddTeamSource
 {
     /// <inheritdoc />
@@ -614,6 +614,7 @@ partial class AddTeamSource
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_group_mappings_teams_team_id");
 
                 b.Navigation("Team");
