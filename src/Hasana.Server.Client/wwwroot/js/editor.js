@@ -14,6 +14,7 @@ const COMMANDS = {
  */
 export function attach(element, html, listener) {
     element.innerHTML = html;
+    document.execCommand("defaultParagraphSeparator", false, "p");
 
     function changed() {
         listener.invokeMethodAsync("Changed", element.innerHTML);
