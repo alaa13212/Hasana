@@ -13,7 +13,7 @@ namespace Hasana.Infrastructure.Settings;
 
 internal sealed class OrganisationSettingsService(
     HasanaDbContext db,
-    CurrentPerson currentPerson,
+    ICurrentPerson currentPerson,
     UploadCeiling ceiling,
     TimeProvider clock) : IOrganisationSettingsService
 {

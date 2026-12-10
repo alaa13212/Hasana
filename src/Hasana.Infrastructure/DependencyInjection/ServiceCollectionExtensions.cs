@@ -45,7 +45,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPasswordHasher<Person>, PasswordHasher<Person>>();
         services.TryAddScoped<ICurrentSession, NoSession>();
         services.AddSingleton(UploadCeiling.Read(configuration));
-        services.AddScoped<CurrentPerson>();
+        services.AddScoped<ICurrentPerson, CurrentPerson>();
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<ISignInService, SignInService>();
