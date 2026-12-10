@@ -26,7 +26,10 @@ public sealed class WorkingCalendar
     /// <summary>The date <paramref name="moment" /> falls on in the organisation's time zone.</summary>
     public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, _timeZone).DateTime);
 
-    /// <summary>The <paramref name="count" />th working day after <paramref name="from" />.</summary>
+    /// <summary>
+    ///     The <paramref name="count" />th working day after <paramref name="from" />; <paramref name="from" /> itself,
+    ///     working day or not, when <paramref name="count" /> is zero.
+    /// </summary>
     public DateOnly AddWorkingDays(DateOnly from, int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);

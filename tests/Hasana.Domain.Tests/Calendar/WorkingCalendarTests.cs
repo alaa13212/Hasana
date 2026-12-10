@@ -112,6 +112,15 @@ public sealed class WorkingCalendarTests
         Assert.Throws<ArgumentOutOfRangeException>(() => calendar.AddWorkingDays(WEDNESDAY, -1));
     }
 
+    [Fact]
+    public void Zero_working_days_end_on_the_start_day_even_when_it_is_not_a_working_day()
+    {
+        WorkingCalendar calendar = Riyadh();
+        DateOnly friday = new(2026, 12, 11);
+
+        Assert.Equal(friday, calendar.AddWorkingDays(friday, 0));
+    }
+
     private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
 
     private static DateOnly Day(string isoDate) => DateOnly.Parse(isoDate, CultureInfo.InvariantCulture);
