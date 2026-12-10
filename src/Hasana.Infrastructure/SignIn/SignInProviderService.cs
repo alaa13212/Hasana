@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.SignIn;
 
-internal sealed class SignInProviderService(HasanaDbContext db, ProviderConnections connections, ICurrentSession session) : ISignInProviderService
+internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnections connections, ICurrentSession session) : ISignInProviderService
 {
     public async Task<SignInProviderSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {

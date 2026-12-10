@@ -14,8 +14,8 @@ internal sealed class SignInService(
     IPasswordHasher<Person> hasher,
     ICurrentSession session,
     IEmailSender sender,
-    ProviderSignIns providerSignIns,
-    AdminSignInLinkService adminSignInLinks) : ISignInService
+    IProviderSignIns providerSignIns,
+    IAdminSignInLinkService adminSignInLinks) : ISignInService
 {
     /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));

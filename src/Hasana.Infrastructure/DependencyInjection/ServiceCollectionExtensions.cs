@@ -68,13 +68,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IEmailWriter, EmailWriter>();
         services.TryAddScoped<IPendingProviderSignIn, NoPendingProviderSignIn>();
-        services.AddSingleton<OrganisationSecrets>();
+        services.AddSingleton<IOrganisationSecrets, OrganisationSecrets>();
         services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME);
-        services.AddScoped<ProviderClient>();
-        services.AddScoped<ProviderConnections>();
-        services.AddScoped<ProviderSignIns>();
-        services.AddScoped<AdminSignInLinkService>();
-        services.AddScoped<IAdminSignInLinkService>(provider => provider.GetRequiredService<AdminSignInLinkService>());
+        services.AddScoped<IProviderClient, ProviderClient>();
+        services.AddScoped<IProviderConnections, ProviderConnections>();
+        services.AddScoped<IProviderSignIns, ProviderSignIns>();
+        services.AddScoped<IAdminSignInLinkService, AdminSignInLinkService>();
         services.AddScoped<ISignInProviderService, SignInProviderService>();
         if (!shouldRunJobs)
             return services;

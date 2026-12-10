@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 namespace Hasana.Infrastructure.Secrets;
 
 /// <summary>Encrypts and decrypts organisation secrets kept at rest, such as a sign-in provider's client secret.</summary>
-internal sealed class OrganisationSecrets
+internal sealed class OrganisationSecrets : IOrganisationSecrets
 {
     /// <summary>The install configuration key that holds the secret key.</summary>
     public const string KEY_SETTING = "Hasana:SecretKey";

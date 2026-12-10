@@ -15,7 +15,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace Hasana.Infrastructure.SignIn;
 
 /// <summary>Talks OpenID Connect to the sign-in provider: reads its configuration and redeems authorization codes.</summary>
-internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvider clock, ILogger<ProviderClient> logger)
+internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvider clock, ILogger<ProviderClient> logger) : IProviderClient
 {
     /// <summary>The name of the <see cref="HttpClient" /> that reaches the provider.</summary>
     public const string HTTP_CLIENT_NAME = "SignInProvider";

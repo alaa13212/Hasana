@@ -17,7 +17,7 @@ internal sealed class SetupService(
     HasanaDbContext db,
     IPasswordHasher<Person> hasher,
     ICurrentSession session,
-    ProviderConnections connections,
+    IProviderConnections connections,
     TimeProvider clock) : ISetupService
 {
     public async Task<SetupOutcome> SetUpAsync(SetupForm form, CancellationToken cancellationToken)

@@ -11,7 +11,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 namespace Hasana.Infrastructure.SignIn;
 
 /// <summary>Connects the organisation's sign-in provider and opens it for sign-in.</summary>
-internal sealed class ProviderConnections(HasanaDbContext db, ProviderClient client, OrganisationSecrets secrets, TimeProvider clock)
+internal sealed class ProviderConnections(HasanaDbContext db, IProviderClient client, IOrganisationSecrets secrets, TimeProvider clock) : IProviderConnections
 {
     /// <summary>The connected provider, or null when none is.</summary>
     public Task<SignInProvider?> FindAsync(CancellationToken cancellationToken) =>

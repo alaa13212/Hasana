@@ -13,12 +13,12 @@ namespace Hasana.Infrastructure.SignIn;
 /// <summary>Signs people in through the sign-in provider, joining each to the person with their verified email.</summary>
 internal sealed class ProviderSignIns(
     HasanaDbContext db,
-    ProviderConnections connections,
-    ProviderClient client,
+    IProviderConnections connections,
+    IProviderClient client,
     IPendingProviderSignIn pending,
     ICurrentSession session,
     TimeProvider clock,
-    ILogger<ProviderSignIns> logger)
+    ILogger<ProviderSignIns> logger) : IProviderSignIns
 {
     public async Task<string> StartAsync(ProviderSignInStart start, CancellationToken cancellationToken)
     {
