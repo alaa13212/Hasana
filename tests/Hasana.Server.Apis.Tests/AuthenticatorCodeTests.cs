@@ -249,6 +249,26 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_count_of_five_with_no_lock_time_written_is_locked_for_fifteen_minutes_and_then_recovers()
+    {
+        await using Install install = await InstallAsync();
+        string secret = await install.OmarAddsACodeAsync();
+        await using HasanaDbContext db = TestDatabase.Open(install.Database);
+        await db.People.Where(person => person.Email == OMAR_EMAIL).ExecuteUpdateAsync(person => person
+            .SetProperty(omar => omar.AuthenticatorFailedAttempts, 5)
+            .SetProperty(omar => omar.AuthenticatorLockedUntil, (DateTimeOffset?)null), Ct);
+        ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
+
+        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct));
+        install.Server.Clock.Advance(TimeSpan.FromMinutes(14));
+        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct));
+        install.Server.Clock.Advance(TimeSpan.FromMinutes(2));
+        await signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct);
+
+        Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
+    }
+
+    [Fact]
     public async Task A_correct_code_starts_the_count_again()
     {
         await using Install install = await InstallAsync();
