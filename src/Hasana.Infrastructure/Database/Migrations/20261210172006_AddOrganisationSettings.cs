@@ -17,14 +17,14 @@ internal partial class AddOrganisationSettings : Migration
             table: "organisations",
             type: "integer",
             nullable: false,
-            defaultValue: 25);
+            defaultValue: 0);
 
         migrationBuilder.AddColumn<int>(
             name: "backlog_completion_window_days",
             table: "organisations",
             type: "integer",
             nullable: false,
-            defaultValue: 14);
+            defaultValue: 0);
 
         migrationBuilder.AddColumn<string[]>(
             name: "due_date_reason_presets",
@@ -38,7 +38,7 @@ internal partial class AddOrganisationSettings : Migration
             table: "organisations",
             type: "integer",
             nullable: false,
-            defaultValue: 6);
+            defaultValue: 0);
 
         migrationBuilder.CreateTable(
             name: "organisation_setting_changes",
@@ -50,6 +50,7 @@ internal partial class AddOrganisationSettings : Migration
                 from = table.Column<string[]>(type: "text[]", nullable: false),
                 to = table.Column<string[]>(type: "text[]", nullable: false),
                 changed_by_id = table.Column<long>(type: "bigint", nullable: false),
+                changed_by_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>

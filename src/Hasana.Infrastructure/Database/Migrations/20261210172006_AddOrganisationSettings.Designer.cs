@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261210035721_RecordSettingChangeNames")]
-partial class RecordSettingChangeNames
+[Migration("20261210172006_AddOrganisationSettings")]
+partial class AddOrganisationSettings
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
