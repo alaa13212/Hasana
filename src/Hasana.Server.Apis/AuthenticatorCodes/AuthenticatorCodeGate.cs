@@ -15,8 +15,7 @@ internal static class AuthenticatorCodeGate
         if (context.Resource is not HttpContext http || context.User.Identity?.IsAuthenticated != true || NeedsOnlyASession(http))
             return true;
 
-        IAuthenticatorCodeService codes = http.RequestServices.GetRequiredService<IAuthenticatorCodeService>();
-        return !(await codes.GetStatusAsync(http.RequestAborted)).ShouldAddCode;
+        return !await http.RequestServices.GetRequiredService<IAuthenticatorCodeGate>().MustAddAsync(http.RequestAborted);
     }
 
     private static bool NeedsOnlyASession(HttpContext http) =>

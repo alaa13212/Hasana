@@ -84,6 +84,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISignInProviderService, SignInProviderService>();
         services.AddScoped<IAuthenticatorCodeChecks, AuthenticatorCodeChecks>();
         services.AddScoped<IAuthenticatorCodeService, AuthenticatorCodeService>();
+        services.AddScoped<IAuthenticatorCodeGate, AuthenticatorCodeGateCheck>();
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<ITeamService, TeamService>();
         if (!shouldRunJobs)
