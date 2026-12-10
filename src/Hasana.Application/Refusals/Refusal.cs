@@ -139,4 +139,34 @@ public enum Refusal
 
     /// <summary>A team cannot be placed under itself or a team below it.</summary>
     TeamBelowItself,
+
+    /// <summary>The project name is empty or longer than the limit.</summary>
+    MissingProjectName,
+
+    /// <summary>The project kind is not Delivery or Backlog.</summary>
+    UnknownProjectKind,
+
+    /// <summary>No project has this id.</summary>
+    UnknownProject,
+
+    /// <summary>The section name is empty or longer than the limit.</summary>
+    MissingSectionName,
+
+    /// <summary>No section of the project has this id.</summary>
+    UnknownSection,
+
+    /// <summary>No task has this id.</summary>
+    UnknownTask,
+
+    /// <summary>The task name is empty or longer than the limit.</summary>
+    MissingTaskName,
+
+    /// <summary>The description is longer than the limit.</summary>
+    DescriptionTooLong,
+
+    /// <summary>The status is not one of the task statuses.</summary>
+    UnknownStatus,
+
+    /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
+    ProjectChangeNotAllowed,
 }

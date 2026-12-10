@@ -4,7 +4,9 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +34,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
+
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<Section> Sections => Set<Section>();
+
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

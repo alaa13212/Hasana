@@ -7,8 +7,10 @@ using Hasana.Application.Jobs;
 using Hasana.Application.Settings;
 using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
+using Hasana.Application.Projects;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
@@ -22,9 +24,11 @@ using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Settings;
 using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
+using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.Teams;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -79,6 +83,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISignInProviderService, SignInProviderService>();
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<IProjectAccess, ProjectAccess>();
+        services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<ITaskService, TaskService>();
         if (!shouldRunJobs)
             return services;
 

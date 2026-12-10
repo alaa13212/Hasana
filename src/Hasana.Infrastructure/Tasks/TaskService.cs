@@ -1,0 +1,99 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Application.Validation;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Projects;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Tasks;
+
+internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, TimeProvider clock) : ITaskService
+{
+    public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await FindAsync(taskId, cancellationToken);
+        List<TaskRow> subtasks = await db.Tasks.AsNoTracking()
+            .Where(subtask => subtask.ParentId == taskId)
+            .OrderBy(subtask => subtask.Position)
+            .ThenBy(subtask => subtask.Id)
+            .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id)))
+            .ToListAsync(cancellationToken);
+        return new TaskDetail(task.Id, task.ProjectId, task.Project.Name, task.ParentId, task.Name, task.Description, task.Status,
+            await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks);
+    }
+
+    public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long? teamId = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => (long?)project.TeamId).SingleOrDefaultAsync(cancellationToken);
+        if (teamId is null)
+            throw new RefusedException(Refusal.UnknownProject);
+
+        await access.RequireWorkAsync(teamId.Value, cancellationToken);
+        if (form.SectionId is { } sectionId && !await db.Sections.AnyAsync(section => section.Id == sectionId && section.ProjectId == form.ProjectId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownSection);
+
+        int last = await db.Tasks
+            .Where(task => task.ProjectId == form.ProjectId && task.ParentId == null && task.SectionId == form.SectionId)
+            .MaxAsync(task => (int?)task.Position, cancellationToken) ?? 0;
+        TaskItem added = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, Name = form.Name.Trim(), Position = last + 1, CreatedAt = clock.GetUtcNow() };
+        db.Tasks.Add(added);
+        await db.SaveChangesAsync(cancellationToken);
+        return added.Id;
+    }
+
+    public async Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        TaskItem parent = await FindAsync(form.ParentId, cancellationToken);
+        await access.RequireWorkAsync(parent.Project.TeamId, cancellationToken);
+        int last = await db.Tasks.Where(task => task.ParentId == parent.Id).MaxAsync(task => (int?)task.Position, cancellationToken) ?? 0;
+        TaskItem added = new() { ProjectId = parent.ProjectId, ParentId = parent.Id, Name = form.Name.Trim(), Position = last + 1, CreatedAt = clock.GetUtcNow() };
+        db.Tasks.Add(added);
+        await db.SaveChangesAsync(cancellationToken);
+        return added.Id;
+    }
+
+    public async Task EditTaskAsync(TaskEditForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        TaskItem task = await FindAsync(form.TaskId, cancellationToken);
+        await access.RequireWorkAsync(task.Project.TeamId, cancellationToken);
+        task.Name = form.Name.Trim();
+        task.Description = form.Description.Sanitise();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        TaskItem task = await FindAsync(form.TaskId, cancellationToken);
+        await access.RequireWorkAsync(task.Project.TeamId, cancellationToken);
+        task.SetStatus(form.Status, clock.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
+    {
+        TaskItem subtask = await FindAsync(form.SubtaskId, cancellationToken);
+        if (subtask.ParentId is not { } parentId)
+            throw new RefusedException(Refusal.UnknownTask);
+
+        await access.RequireWorkAsync(subtask.Project.TeamId, cancellationToken);
+        List<TaskItem> siblings = await db.Tasks.Where(task => task.ParentId == parentId).OrderBy(task => task.Position).ThenBy(task => task.Id).ToListAsync(cancellationToken);
+        int to = Math.Clamp(siblings.IndexOf(subtask) + form.Places, 0, siblings.Count - 1);
+        siblings.Remove(subtask);
+        siblings.Insert(to, subtask);
+        for (int index = 0; index < siblings.Count; index++)
+            siblings[index].Position = index + 1;
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The task with <paramref name="taskId" /> and its project; refuses with <see cref="Refusal.UnknownTask" />.</summary>
+    private async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken) =>
+        await db.Tasks.Include(task => task.Project).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
+        ?? throw new RefusedException(Refusal.UnknownTask);
+}

@@ -1,0 +1,92 @@
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Application.Validation;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Projects;
+
+internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, TimeProvider clock) : IProjectService
+{
+    public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) =>
+        await db.Projects.AsNoTracking()
+            .OrderBy(project => project.Name)
+            .ThenBy(project => project.Id)
+            .Select(project => new ProjectSummary(project.Id, project.Name, project.Kind, project.TeamId, project.Team.Name))
+            .ToListAsync(cancellationToken);
+
+    public async Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long teamId = form.TeamId!.Value;
+        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownTeam);
+
+        await access.RequireWorkAsync(teamId, cancellationToken);
+        Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, TeamId = teamId, CreatedAt = clock.GetUtcNow() };
+        db.Projects.Add(project);
+        await db.SaveChangesAsync(cancellationToken);
+        return project.Id;
+    }
+
+    public async Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
+    {
+        Project project = await db.Projects.AsNoTracking().Include(candidate => candidate.Team)
+                              .SingleOrDefaultAsync(candidate => candidate.Id == query.ProjectId, cancellationToken)
+                          ?? throw new RefusedException(Refusal.UnknownProject);
+        TaskFilter filter = query.Filter ?? project.DefaultFilter;
+        IQueryable<TaskItem> tasks = db.Tasks.AsNoTracking().Where(task => task.ProjectId == project.Id && task.ParentId == null);
+        if (filter == TaskFilter.OpenAndRecentlyClosed)
+        {
+            DateTimeOffset since = clock.GetUtcNow().AddDays(-await ReadBacklogWindowDaysAsync(cancellationToken));
+            tasks = tasks.Where(task => task.ClosedAt == null || task.ClosedAt >= since);
+        }
+
+        List<TaskRowEntry> rows = await tasks
+            .OrderBy(task => task.Position)
+            .ThenBy(task => task.Id)
+            .Select(task => new TaskRowEntry(task.SectionId, new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id))))
+            .ToListAsync(cancellationToken);
+        List<Section> sections = await db.Sections.AsNoTracking()
+            .Where(section => section.ProjectId == project.Id)
+            .OrderBy(section => section.Position)
+            .ThenBy(section => section.Id)
+            .ToListAsync(cancellationToken);
+        List<ProjectSectionView> views =
+        [
+            new(null, null, TasksIn(rows, null)),
+            .. sections.Select(section => new ProjectSectionView(section.Id, section.Name, TasksIn(rows, section.Id))),
+        ];
+        return new ProjectDetail(project.Id, project.Name, project.Kind, project.TeamId, project.Team.Name,
+            await access.CanWorkAsync(project.TeamId, cancellationToken), filter, views);
+    }
+
+    public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long? teamId = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => (long?)project.TeamId).SingleOrDefaultAsync(cancellationToken);
+        if (teamId is null)
+            throw new RefusedException(Refusal.UnknownProject);
+
+        await access.RequireWorkAsync(teamId.Value, cancellationToken);
+        int last = await db.Sections.Where(section => section.ProjectId == form.ProjectId).MaxAsync(section => (int?)section.Position, cancellationToken) ?? 0;
+        Section added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = last + 1 };
+        db.Sections.Add(added);
+        await db.SaveChangesAsync(cancellationToken);
+        return added.Id;
+    }
+
+    private static List<TaskRow> TasksIn(List<TaskRowEntry> rows, long? sectionId) =>
+        rows.Where(row => row.SectionId == sectionId).Select(row => row.Row).ToList();
+
+    private async Task<int> ReadBacklogWindowDaysAsync(CancellationToken cancellationToken) =>
+        await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)
+        ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS;
+
+    /// <summary>A task row and the id of the section it sits in.</summary>
+    private sealed record TaskRowEntry(long? SectionId, TaskRow Row);
+}

@@ -1,0 +1,23 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Projects;
+
+[RemoteService]
+public interface IProjectService
+{
+    /// <summary>Every project in the workspace, ordered by name.</summary>
+    Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Creates a project owned by a team and answers its id. Whoever works on the team's projects may; anyone else is
+    ///     refused with <see cref="Refusal.ProjectChangeNotAllowed" />.
+    /// </summary>
+    Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken);
+
+    /// <summary>A project's List view; refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken);
+
+    /// <summary>Adds a section after the project's last one and answers its id, under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken);
+}
