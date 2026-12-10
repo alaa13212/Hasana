@@ -29,6 +29,7 @@ using Hasana.Infrastructure.Settings;
 using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
@@ -96,6 +97,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IRichText, RichTextService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
         if (!shouldRunJobs)

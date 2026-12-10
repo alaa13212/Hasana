@@ -50,36 +50,46 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_task_takes_a_name_and_a_rich_description()
+    public async Task A_task_takes_a_name_and_a_Markdown_description_that_is_stored_as_written_and_shown_as_html()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
+        const string markdown = "Use **bold** lines\n\n- Front <b>raw</b>\n- Click [here](javascript:alert(1)) <script>alert(1)</script>";
 
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = " Sketch the villain ", Description = "<p>Use <strong>bold</strong> lines</p><ul><li>Front</li></ul>" }, Ct);
+        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = " Sketch the villain ", Description = markdown }, Ct);
 
         TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
-        Assert.Equal(("Sketch the villain", "<p>Use <strong>bold</strong> lines</p><ul><li>Front</li></ul>"), (task.Name, task.Description));
+        Assert.Equal(("Sketch the villain", markdown), (task.Name, task.Description));
+        Assert.Contains("<strong>bold</strong>", task.DescriptionHtml);
+        Assert.DoesNotContain("<script", task.DescriptionHtml);
+        Assert.DoesNotContain("<b>", task.DescriptionHtml);
+        Assert.DoesNotContain("javascript:", task.DescriptionHtml);
+        Assert.Contains("&lt;script&gt;", task.DescriptionHtml);
     }
 
     [Fact]
-    public async Task A_description_keeps_its_formatting_and_loses_scripts_and_unsafe_links()
+    public async Task Hasana_links_show_the_current_names_of_people_tasks_and_projects_and_fall_back_to_their_text()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long other = await _mona.QuickAddAsync(_project, "Ink the hero");
+        string markdown = $"[@old](hasana:person/{_mona.Id}) [#old](hasana:task/{other}) [old](hasana:project/{_project}) " +
+                          $"[@gone](hasana:person/{_mona.Id + 1000}) [#gone](hasana:task/{other + 1000}) [gone](hasana:project/{_project + 1000}) ![pic.png](hasana:attachment/1)";
+        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = markdown }, Ct);
 
-        await _mona.Tasks.EditTaskAsync(
-            new TaskEditForm
-            {
-                TaskId = id,
-                Name = "Sketch",
-                Description = """<p onclick="steal()">Hi <script>alert(1)</script><a href="javascript:alert(2)">bad</a> <a href="https://example.com/a">good</a><img src="x" onerror="alert(3)"></p>""",
-            },
-            Ct);
+        string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
 
-        string description = (await _mona.Tasks.GetTaskAsync(id, Ct)).Description;
-        Assert.DoesNotContain("script", description);
-        Assert.DoesNotContain("onclick", description);
-        Assert.DoesNotContain("javascript:", description);
-        Assert.DoesNotContain("<img", description);
-        Assert.Contains("""href="https://example.com/a">good</a>""", description);
+        Assert.Equal(
+            $"<p><span class=\"mention\">Mona Al-Saud</span> <a href=\"/projects/{_project}\" class=\"mention\">#{other} Ink the hero</a> " +
+            $"<a href=\"/projects/{_project}\" class=\"mention\">Spring release</a> @gone #gone gone pic.png</p>\n",
+            html);
+    }
+
+    [Fact]
+    public async Task A_preview_renders_unsaved_Markdown_the_way_a_description_is_shown()
+    {
+        string html = await _mona.Tasks.PreviewDescriptionAsync($"**hi** [@x](hasana:person/{_mona.Id}) <script>x</script>", Ct);
+
+        Assert.Equal("<p><strong>hi</strong> <span class=\"mention\">Mona Al-Saud</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => _mona.Tasks.PreviewDescriptionAsync(new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1), Ct));
     }
 
     [Fact]

@@ -3,13 +3,13 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -20,7 +20,8 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, Tim
             .ThenBy(subtask => subtask.Id)
             .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id)))
             .ToListAsync(cancellationToken);
-        return new TaskDetail(task.Id, task.ProjectId, task.Project.Name, task.ParentId, task.Name, task.Description, task.Status,
+        return new TaskDetail(task.Id, task.ProjectId, task.Project.Name, task.ParentId, task.Name, task.Description,
+            await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks);
     }
 
@@ -62,8 +63,16 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, Tim
         TaskItem task = await FindAsync(form.TaskId, cancellationToken);
         await access.RequireWorkAsync(task.Project.TeamId, cancellationToken);
         task.Name = form.Name.Trim();
-        task.Description = form.Description.Sanitise();
+        task.Description = form.Description;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
+    {
+        if (markdown.Length > TaskItem.MAX_DESCRIPTION_LENGTH)
+            throw new RefusedException(Refusal.DescriptionTooLong);
+
+        return await richText.RenderAsync(markdown, cancellationToken);
     }
 
     public async Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)

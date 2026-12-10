@@ -18,8 +18,14 @@ public interface ITaskService
     /// <summary>Adds a subtask after the task's last one and answers its id, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a task and sets its description, under the same rule as <see cref="QuickAddAsync" />.</summary>
+    /// <summary>Renames a task and sets its description as Markdown, kept as written, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task EditTaskAsync(TaskEditForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The HTML a description written as <paramref name="markdown" /> would show, without saving it; refuses with
+    ///     <see cref="Refusal.DescriptionTooLong" />.
+    /// </summary>
+    Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
     /// <summary>Sets a task's status, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);

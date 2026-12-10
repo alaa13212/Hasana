@@ -12,7 +12,7 @@ public sealed class TaskEditForm
     [RequiredText(Refusal.MissingTaskName, TaskItem.MAX_NAME_LENGTH)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The description as HTML; the server keeps only the formatting the editor offers.</summary>
+    /// <summary>The description as Markdown; the server keeps it as written.</summary>
     [MaxTextLength(Refusal.DescriptionTooLong, TaskItem.MAX_DESCRIPTION_LENGTH)]
     public string Description { get; set; } = string.Empty;
 }

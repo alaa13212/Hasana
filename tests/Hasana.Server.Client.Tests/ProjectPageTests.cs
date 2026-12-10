@@ -229,7 +229,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Open(page, 21);
 
-        Assert.Equal("<p>Rig the <strong>hero</strong></p>", _editor.Html);
+        Assert.Equal("Rig the **hero**", _editor.Html);
         Assert.Equal(
             ["Bold", "Italic", "Underline", "Link", "Numbered list", "Bulleted list", "Heading", "Quote"],
             page.FindAll("#task-description-toolbar button").Select(button => button.TextContent));

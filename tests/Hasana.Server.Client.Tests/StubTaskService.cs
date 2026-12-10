@@ -10,11 +10,11 @@ internal sealed class StubTaskService : ITaskService
     public Dictionary<long, TaskDetail> Tasks { get; } = new()
     {
         [StubProjectService.SETUP_TASK] = new TaskDetail(StubProjectService.SETUP_TASK, StubProjectService.LAUNCH, "Launch", null, "Set up the rig",
-            "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
+            "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
             [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)]),
         [StubProjectService.REVIEW_TASK] = new TaskDetail(StubProjectService.REVIEW_TASK, StubProjectService.LAUNCH, "Launch", null, "Review shots",
-            string.Empty, WorkStatus.ToDo, true, []),
-        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, WorkStatus.Done, true, []),
+            string.Empty, string.Empty, WorkStatus.ToDo, true, []),
+        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, []),
     };
 
     /// <summary>What every change refuses with, or null to accept it.</summary>
@@ -53,6 +53,8 @@ internal sealed class StubTaskService : ITaskService
         Edits.Add(new TaskEditForm { TaskId = form.TaskId, Name = form.Name, Description = form.Description });
         return Task.CompletedTask;
     }
+
+    public Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken) => Task.FromResult($"<p>preview of {markdown}</p>");
 
     public Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {

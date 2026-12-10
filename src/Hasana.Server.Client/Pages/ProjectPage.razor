@@ -91,7 +91,7 @@ else
     public long ProjectId { get; set; }
 
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
-    public static string RouteOf(long projectId) => $"{ProjectsPage.ROUTE}/{projectId}";
+    public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
 
     protected override Task OnParametersSetAsync() => ReloadAsync();
 

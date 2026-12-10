@@ -40,7 +40,7 @@ else
 
 @code {
     /// <summary>Where the list of projects lives.</summary>
-    public const string ROUTE = "/projects";
+    public const string ROUTE = ProjectLink.ROOT;
 
     private readonly NewProjectForm _newProject = new();
     private IReadOnlyList<ProjectSummary>? _projects;
