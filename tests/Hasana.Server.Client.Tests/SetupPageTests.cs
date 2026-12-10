@@ -150,6 +150,73 @@ public sealed class SetupPageTests : LocalisedContextBase
         Assert.EndsWith("/sign-in", Services.GetRequiredService<NavigationManager>().Uri);
     }
 
+    [Fact]
+    public void Connecting_a_provider_asks_its_settings_and_can_switch_the_admin_off_passwords()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
+        Assert.Empty(page.FindAll("#provider-issuer"));
+
+        page.Find("#connect-provider").Change(true);
+        page.Find("#provider-issuer").Change("https://login.alnoor.example");
+        page.Find("#provider-client-id").Change("hasana");
+        page.Find("#provider-client-secret").Change("s3cret");
+        page.Find("#provider-allowed-domains").Change("alnoor.example");
+        page.Find("#admin-uses-provider").Change(true);
+        Assert.Empty(page.FindAll("#password"));
+        page.Find("form").Submit();
+
+        SetupForm sent = Assert.Single(_setup.Forms);
+        Assert.True(sent.ShouldConnectProvider);
+        Assert.True(sent.ShouldAdminUseProvider);
+        Assert.Equal(
+            ("https://login.alnoor.example", "hasana", "s3cret", "alnoor.example"),
+            (sent.ProviderIssuer, sent.ProviderClientId, sent.ProviderClientSecret, sent.ProviderAllowedDomains));
+        Assert.EndsWith("/sign-in/provider/callback", page.Find("#provider-callback-address").TextContent);
+    }
+
+    [Fact]
+    public void An_unfinished_provider_is_refused_before_anything_is_sent()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
+
+        page.Find("#connect-provider").Change(true);
+        page.Find("form").Submit();
+
+        Assert.Empty(_setup.Forms);
+        Assert.Equal("Enter the provider's https address, such as https://login.example.com.", page.Find("#provider-issuer-refusal").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "deactivate them in Hasana")]
+    [InlineData("ar", "عطّل حسابه في Hasana")]
+    public void A_provider_without_refresh_tokens_shows_the_leaver_notice_before_going_home(string code, string notice)
+    {
+        UseLanguage(code);
+        _setup.Outcome = new SetupOutcome(true);
+        IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
+
+        page.Find("form").Submit();
+
+        Assert.Contains(notice, page.Find("#leaver-notice").TextContent);
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+        page.Find("#continue").Click();
+        Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Setup_with_a_provider_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SetupPage> page = Render<SetupPage>();
+
+        page.Find("#connect-provider").Change(true);
+
+        AssertFitsAPhone(page);
+    }
+
     [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Setup_fits_a_phone(string code)

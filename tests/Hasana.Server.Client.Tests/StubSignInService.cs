@@ -14,10 +14,19 @@ internal sealed class StubSignInService : ISignInService
     /// <summary>A state still on its way, answered instead of <see cref="State" /> when set.</summary>
     public Task<SignInState>? PendingState { get; set; }
 
-    /// <summary>What every sign-in refuses with, or null to let it in.</summary>
+    /// <summary>What every sign-in of any kind refuses with, or null to let it in.</summary>
     public Refusal? Refusal { get; set; }
 
     public List<PasswordSignIn> SignIns { get; } = new();
+
+    /// <summary>The address every provider sign-in sends the browser to.</summary>
+    public string ProviderAddress { get; set; } = "https://login.alnoor.example/authorize?state=abc";
+
+    public List<ProviderSignInStart> ProviderStarts { get; } = new();
+
+    public List<ProviderSignInFinish> ProviderFinishes { get; } = new();
+
+    public List<OpenedAdminSignInLink> OpenedAdminSignInLinks { get; } = new();
 
     public int SignOutCount { get; private set; }
 
@@ -33,5 +42,23 @@ internal sealed class StubSignInService : ISignInService
     {
         SignOutCount++;
         return Task.CompletedTask;
+    }
+
+    public Task<string> StartProviderSignInAsync(ProviderSignInStart start, CancellationToken cancellationToken)
+    {
+        ProviderStarts.Add(start);
+        return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.FromResult(ProviderAddress);
+    }
+
+    public Task FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken)
+    {
+        ProviderFinishes.Add(finish);
+        return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.CompletedTask;
+    }
+
+    public Task SignInWithAdminSignInLinkAsync(OpenedAdminSignInLink link, CancellationToken cancellationToken)
+    {
+        OpenedAdminSignInLinks.Add(link);
+        return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.CompletedTask;
     }
 }

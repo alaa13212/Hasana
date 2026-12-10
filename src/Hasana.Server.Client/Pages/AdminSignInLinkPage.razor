@@ -1,0 +1,44 @@
+@attribute [Route(AdminSignInLinkPage.ROUTE)]
+@layout EntryLayout
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["AdminSignInLinkTitle"]"/>
+<p>@Localizer["AdminSignInLinkIntro"]</p>
+
+@if (_refusal is { } refusal)
+{
+    <RefusalAlert Refusal="refusal"/>
+}
+else
+{
+    <ActionButton Id="use-admin-sign-in-link" Class="btn-primary" Text="@Localizer["SignIn"]" OnClick="SignInAsync"/>
+}
+
+@code {
+    /// <summary>Where a one-time admin sign-in link opens, with its token.</summary>
+    public const string ROUTE = "/" + OpenedAdminSignInLink.PATH + "{Token}";
+
+    private Refusal? _refusal;
+
+    /// <summary>The link's token.</summary>
+    [Parameter]
+    public string Token { get; set; } = string.Empty;
+
+    /// <summary>Uses the link, which works once, and goes home.</summary>
+    private async Task SignInAsync()
+    {
+        try
+        {
+            await SignInService.SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = Token }, CancellationToken.None);
+            Navigation.NavigateTo(Home.ROUTE, replace: true);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+}

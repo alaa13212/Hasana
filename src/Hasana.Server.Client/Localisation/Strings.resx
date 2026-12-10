@@ -327,4 +327,133 @@
   <data name="RefusalEmailNotSetUp" xml:space="preserve">
     <value>This install does not send email. Ask a workspace admin to help you sign in.</value>
   </data>
+  <data name="SignInWithProvider" xml:space="preserve">
+    <value>Sign in with your organisation account</value>
+  </data>
+  <data name="SignInProvider" xml:space="preserve">
+    <value>Sign-in provider</value>
+  </data>
+  <data name="SetupProviderIntro" xml:space="preserve">
+    <value>Optionally connect your OpenID Connect provider so people sign in with the accounts they already have.</value>
+  </data>
+  <data name="ConnectProvider" xml:space="preserve">
+    <value>Connect a sign-in provider</value>
+  </data>
+  <data name="ProviderIssuer" xml:space="preserve">
+    <value>Issuer address</value>
+  </data>
+  <data name="ProviderIssuerHint" xml:space="preserve">
+    <value>The https address of your OpenID Connect provider, such as https://login.example.com.</value>
+  </data>
+  <data name="ProviderClientId" xml:space="preserve">
+    <value>Client ID</value>
+  </data>
+  <data name="ProviderClientSecret" xml:space="preserve">
+    <value>Client secret</value>
+  </data>
+  <data name="ProviderClientSecretHint" xml:space="preserve">
+    <value>Hasana stores it encrypted and never shows it again. Type it each time you save.</value>
+  </data>
+  <data name="AllowedDomains" xml:space="preserve">
+    <value>Allowed email domains</value>
+  </data>
+  <data name="AllowedDomainsHint" xml:space="preserve">
+    <value>Only verified emails on these domains can sign in. Separate them with commas.</value>
+  </data>
+  <data name="ProviderCallbackAddress" xml:space="preserve">
+    <value>Register this callback address with your provider:</value>
+  </data>
+  <data name="AdminUsesProvider" xml:space="preserve">
+    <value>I sign in with the provider, not a password</value>
+  </data>
+  <data name="LeaverNotice" xml:space="preserve">
+    <value>Your provider gives Hasana no refresh tokens, so Hasana cannot ask it whether someone has left. When someone leaves, deactivate them in Hasana: that is the fast way to end their access.</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="ProviderConnectedTo" xml:space="preserve">
+    <value>Connected to {0}.</value>
+  </data>
+  <data name="ProviderNotConnected" xml:space="preserve">
+    <value>No sign-in provider is connected.</value>
+  </data>
+  <data name="TryProviderSignIn" xml:space="preserve">
+    <value>Sign in with it now</value>
+  </data>
+  <data name="PasswordSignIn" xml:space="preserve">
+    <value>Password sign-in</value>
+  </data>
+  <data name="PasswordSignInIsOn" xml:space="preserve">
+    <value>People can sign in with a Hasana password.</value>
+  </data>
+  <data name="PasswordSignInIsOff" xml:space="preserve">
+    <value>Password sign-in is off: everyone signs in through the provider.</value>
+  </data>
+  <data name="TurnPasswordSignInOff" xml:space="preserve">
+    <value>Turn password sign-in off</value>
+  </data>
+  <data name="TurnPasswordSignInOn" xml:space="preserve">
+    <value>Turn password sign-in on</value>
+  </data>
+  <data name="TurnPasswordSignInOffHint" xml:space="preserve">
+    <value>Sign in with the provider yourself first, so you know it works.</value>
+  </data>
+  <data name="FinishingSignIn" xml:space="preserve">
+    <value>Signing you in…</value>
+  </data>
+  <data name="AdminSignInLinkTitle" xml:space="preserve">
+    <value>Sign in as workspace admin</value>
+  </data>
+  <data name="AdminSignInLinkIntro" xml:space="preserve">
+    <value>This one-time link was made on the server for when sign-in is not working. It works once.</value>
+  </data>
+  <data name="RefusalPasswordSignInOff" xml:space="preserve">
+    <value>Password sign-in is off. Sign in with your organisation account.</value>
+  </data>
+  <data name="RefusalNoSignInProvider" xml:space="preserve">
+    <value>No sign-in provider is connected.</value>
+  </data>
+  <data name="RefusalInvalidIssuer" xml:space="preserve">
+    <value>Enter the provider's https address, such as https://login.example.com.</value>
+  </data>
+  <data name="RefusalMissingClientId" xml:space="preserve">
+    <value>Enter the client ID your provider gave you.</value>
+  </data>
+  <data name="RefusalMissingClientSecret" xml:space="preserve">
+    <value>Enter the client secret your provider gave you.</value>
+  </data>
+  <data name="RefusalInvalidAllowedDomains" xml:space="preserve">
+    <value>List at least one email domain, such as example.com, separated by commas.</value>
+  </data>
+  <data name="RefusalProviderUnreachable" xml:space="preserve">
+    <value>Hasana could not read the provider's settings at that issuer address. Check the address and try again.</value>
+  </data>
+  <data name="RefusalSecretKeyNotSet" xml:space="preserve">
+    <value>Whoever runs this install must set Hasana__SecretKey before a sign-in provider can be connected.</value>
+  </data>
+  <data name="RefusalProviderSignInFailed" xml:space="preserve">
+    <value>Sign-in with your organisation account did not finish. Please try again.</value>
+  </data>
+  <data name="RefusalProviderEmailNotVerified" xml:space="preserve">
+    <value>Your provider has not verified your email, so Hasana cannot sign you in.</value>
+  </data>
+  <data name="RefusalProviderEmailNotAllowed" xml:space="preserve">
+    <value>Your email is not on one of this workspace's allowed domains.</value>
+  </data>
+  <data name="RefusalEmailLinkedToAnotherProviderAccount" xml:space="preserve">
+    <value>Someone with your email already signs in with another account. Ask a workspace admin.</value>
+  </data>
+  <data name="RefusalProviderSignInNotTried" xml:space="preserve">
+    <value>Sign in with the provider yourself before turning password sign-in off.</value>
+  </data>
+  <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
+    <value>Only workspace admins can do this.</value>
+  </data>
+  <data name="RefusalInvalidAdminSignInLink" xml:space="preserve">
+    <value>This link has been used or has expired. Run the admin-link command again for a new one.</value>
+  </data>
 </root>

@@ -7,7 +7,7 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class ApiAccessTests(PostgresContainer postgres)
 {
-    /// <summary>The only calls anyone may make without a session: what a fresh install and the sign-in page need.</summary>
+    /// <summary>The only calls anyone may make without a session: what a fresh install and signing in need.</summary>
     private static readonly string[] OPEN_TO_ANYONE =
     [
         "AboutService/GetAbout",
@@ -16,9 +16,12 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
         "PasswordResetService/Request",
         "PasswordResetService/Reset",
         "SetupService/SetUp",
+        "SignInService/FinishProviderSignIn",
         "SignInService/GetState",
         "SignInService/SignIn",
+        "SignInService/SignInWithAdminSignInLink",
         "SignInService/SignOut",
+        "SignInService/StartProviderSignIn",
     ];
 
     [Fact]

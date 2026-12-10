@@ -1,0 +1,105 @@
+using System.Net;
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class AdminSignInLinkTests(PostgresContainer postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_admin_link_command_prints_a_link_that_signs_the_first_workspace_admin_in_once()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await SignInProviderTests.SetUpAsync(server);
+
+        (int exitCode, string token) = await IssueAsync(server);
+        ISignInService browser = server.Api<ISignInService>(new CookieContainer());
+        await browser.SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct);
+        RefusedException again = await Assert.ThrowsAsync<RefusedException>(() =>
+            server.Api<ISignInService>(new CookieContainer()).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct));
+
+        Assert.Equal(ExitCodes.SUCCESS, exitCode);
+        SignedInPerson? admin = (await browser.GetStateAsync(Ct)).Person;
+        Assert.Equal("Huda Al-Harbi", admin?.Name);
+        Assert.True(admin?.IsWorkspaceAdmin);
+        Assert.Equal(Refusal.InvalidAdminSignInLink, again.Reason);
+    }
+
+    [Fact]
+    public async Task The_admin_link_command_prints_the_whole_link_on_the_Hasana_address_it_is_given()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await SignInProviderTests.SetUpAsync(server);
+        StringWriter output = new();
+
+        int exitCode = await server.RunAdminLinkAsync(output, SetupTests.ADMIN_EMAIL, "https://hasana.alnoor.example/");
+
+        Assert.Equal(ExitCodes.SUCCESS, exitCode);
+        string link = output.ToString().Split('\n', StringSplitOptions.TrimEntries).Single(line => line.StartsWith("https://", StringComparison.Ordinal));
+        string prefix = $"https://hasana.alnoor.example/{OpenedAdminSignInLink.PATH}";
+        Assert.StartsWith(prefix, link);
+        ISignInService browser = server.Api<ISignInService>(new CookieContainer());
+        await browser.SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = link[prefix.Length..] }, Ct);
+        Assert.True((await browser.GetStateAsync(Ct)).Person?.IsWorkspaceAdmin);
+    }
+
+    [Fact]
+    public async Task An_admin_link_unused_for_an_hour_has_expired()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await SignInProviderTests.SetUpAsync(server);
+        (_, string token) = await IssueAsync(server);
+
+        server.Clock.Advance(TimeSpan.FromHours(1));
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
+            server.Api<ISignInService>(new CookieContainer()).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct));
+        Assert.Equal(Refusal.InvalidAdminSignInLink, refusal.Reason);
+    }
+
+    [Fact]
+    public async Task An_admin_link_signs_in_while_password_sign_in_is_off_and_the_provider_is_down()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        await SignInProviderTests.ConnectAsync(server, admin);
+        await server.SignInThroughProviderAsync(admin, new ProviderAccount("huda", SetupTests.ADMIN_EMAIL));
+        await server.Api<ISignInProviderService>(admin).SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
+        server.Provider.IsDown = true;
+
+        (_, string token) = await IssueAsync(server, SetupTests.ADMIN_EMAIL);
+        ISignInService browser = server.Api<ISignInService>(new CookieContainer());
+        await browser.SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct);
+
+        Assert.True((await browser.GetStateAsync(Ct)).Person?.IsWorkspaceAdmin);
+    }
+
+    [Theory]
+    [InlineData("nobody@alnoor.example")]
+    [InlineData("sara@alnoor.example")]
+    public async Task The_admin_link_command_fails_for_an_email_no_workspace_admin_has(string email)
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        await SignInProviderTests.ConnectAsync(server, admin);
+        await server.SignInThroughProviderAsync(new CookieContainer(), new ProviderAccount("sara", "sara@alnoor.example"));
+
+        StringWriter output = new();
+        int exitCode = await server.RunAdminLinkAsync(output, email);
+
+        Assert.Equal(ExitCodes.FAILURE, exitCode);
+        Assert.DoesNotContain(OpenedAdminSignInLink.PATH, output.ToString());
+    }
+
+    /// <summary>Runs <c>admin-link</c> as the image would, and returns its exit code and the token of the link it printed.</summary>
+    private static async Task<(int ExitCode, string Token)> IssueAsync(HasanaServer server, string? email = null)
+    {
+        StringWriter output = new();
+        int exitCode = await server.RunAdminLinkAsync(output, email is null ? [] : [email]);
+        string path = output.ToString().Split('\n', StringSplitOptions.TrimEntries).Single(line => line.StartsWith('/'));
+        Assert.StartsWith($"/{OpenedAdminSignInLink.PATH}", path);
+        return (exitCode, path[(OpenedAdminSignInLink.PATH.Length + 1)..]);
+    }
+}

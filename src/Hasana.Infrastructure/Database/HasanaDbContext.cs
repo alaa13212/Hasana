@@ -4,6 +4,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Invite> Invites => Set<Invite>();
 
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+
+    public DbSet<SignInProvider> SignInProviders => Set<SignInProvider>();
+
+    public DbSet<AdminSignInLink> AdminSignInLinks => Set<AdminSignInLink>();
 
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

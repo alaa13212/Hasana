@@ -1,0 +1,26 @@
+@using System.Linq.Expressions
+
+<label class="label gap-2 py-1" for="@Id">
+    <InputCheckbox id="@Id" class="toggle toggle-primary" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+    <span class="text-base-content">@Label</span>
+</label>
+
+@code {
+    /// <summary>The input's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the choice.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool Value { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> ValueChanged { get; set; }
+
+    /// <summary>The form property the choice goes to.</summary>
+    [Parameter]
+    public Expression<Func<bool>> ValueExpression { get; set; } = null!;
+}

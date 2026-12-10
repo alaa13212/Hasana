@@ -2,14 +2,20 @@ using Hasana.Application.Email;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.SignIn;
 
-internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session, IEmailSender sender)
-    : ISignInService
+internal sealed class SignInService(
+    HasanaDbContext db,
+    IPasswordHasher<Person> hasher,
+    ICurrentSession session,
+    IEmailSender sender,
+    IProviderSignIns providerSignIns,
+    IAdminSignInLinkService adminSignInLinks) : ISignInService
 {
     /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));
@@ -17,15 +23,21 @@ internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> 
     public async Task<SignInState> GetStateAsync(CancellationToken cancellationToken)
     {
         bool isSetUp = await db.IsSetUpAsync(cancellationToken);
-        if (session.PersonId is not { } id)
-            return new SignInState(isSetUp, null, sender.CanSend);
-
-        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
-        return new SignInState(isSetUp, person is null ? null : SignedInPerson.From(person), sender.CanSend);
+        SignInProvider? provider = await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        Person? person = session.PersonId is { } id ? await db.People.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken) : null;
+        return new SignInState(
+            isSetUp,
+            person is null ? null : SignedInPerson.From(person),
+            sender.CanSend,
+            SignInProvider.IsPasswordSignInOn(provider),
+            provider is not null);
     }
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
     {
+        if (await db.SignInProviders.AnyAsync(provider => provider.IsPasswordSignInOff, cancellationToken))
+            throw new RefusedException(Refusal.PasswordSignInOff);
+
         string email = EmailAddress.Normalise(signIn.Email);
         Person? person = await db.People.SingleOrDefaultAsync(
             candidate => candidate.Email == email && candidate.PasswordHash != null, cancellationToken);
@@ -43,4 +55,13 @@ internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> 
     }
 
     public Task SignOutAsync(CancellationToken cancellationToken) => session.EndAsync();
+
+    public Task<string> StartProviderSignInAsync(ProviderSignInStart start, CancellationToken cancellationToken) =>
+        providerSignIns.StartAsync(start, cancellationToken);
+
+    public Task FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken) =>
+        providerSignIns.FinishAsync(finish, cancellationToken);
+
+    public Task SignInWithAdminSignInLinkAsync(OpenedAdminSignInLink link, CancellationToken cancellationToken) =>
+        adminSignInLinks.SignInAsync(link.Token, cancellationToken);
 }

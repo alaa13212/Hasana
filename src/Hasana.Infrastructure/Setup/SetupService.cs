@@ -4,7 +4,9 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -15,13 +17,20 @@ internal sealed class SetupService(
     HasanaDbContext db,
     IPasswordHasher<Person> hasher,
     ICurrentSession session,
+    IProviderConnections connections,
     TimeProvider clock) : ISetupService
 {
-    public async Task SetUpAsync(SetupForm form, CancellationToken cancellationToken)
+    public async Task<SetupOutcome> SetUpAsync(SetupForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        if (form.ShouldAdminUseProvider && !form.ShouldConnectProvider)
+            throw new RefusedException(Refusal.NoSignInProvider);
         if (await db.IsSetUpAsync(cancellationToken))
             throw new RefusedException(Refusal.AlreadySetUp);
+
+        SignInProvider? provider = form.ToProviderForm() is { } providerForm ? await connections.ConnectAsync(providerForm, cancellationToken) : null;
+        if (provider is not null && form.ShouldAdminUseProvider && !provider.AllowsEmail(form.AdminEmail))
+            throw new RefusedException(Refusal.ProviderEmailNotAllowed);
 
         DateTimeOffset now = clock.GetUtcNow();
         db.Organisations.Add(new Organisation
@@ -40,7 +49,8 @@ internal sealed class SetupService(
             Language = form.AdminLanguage!,
             CreatedAt = now,
         };
-        admin.PasswordHash = hasher.HashPassword(admin, form.Password);
+        if (!form.ShouldAdminUseProvider)
+            admin.PasswordHash = hasher.HashPassword(admin, form.Password);
         db.People.Add(admin);
         try
         {
@@ -52,5 +62,6 @@ internal sealed class SetupService(
         }
 
         await session.StartAsync(SignedInPerson.From(admin));
+        return new SetupOutcome(provider is { HasRefreshTokens: false });
     }
 }

@@ -52,6 +52,7 @@ public enum Refusal
 
     /// <summary>The attachment size limit is under 1 megabyte or over the install's upload ceiling.</summary>
     InvalidAttachmentSizeLimit,
+
     /// <summary>The person invited already has a password account.</summary>
     AlreadyHasPasswordAccount,
 
@@ -69,4 +70,49 @@ public enum Refusal
 
     /// <summary>This install sends no email, so it cannot email a password reset link.</summary>
     EmailNotSetUp,
+
+    /// <summary>Password sign-in is off; people sign in through the sign-in provider.</summary>
+    PasswordSignInOff,
+
+    /// <summary>No sign-in provider is connected.</summary>
+    NoSignInProvider,
+
+    /// <summary>The issuer address is not an https address with no query, such as https://login.example.com.</summary>
+    InvalidIssuer,
+
+    /// <summary>The client id is empty or longer than the limit.</summary>
+    MissingClientId,
+
+    /// <summary>The client secret is empty or longer than the limit.</summary>
+    MissingClientSecret,
+
+    /// <summary>The allowed email domains are empty, or one is not a domain such as alnoor.example.</summary>
+    InvalidAllowedDomains,
+
+    /// <summary>Hasana could not read the provider's OpenID Connect configuration at the issuer address.</summary>
+    ProviderUnreachable,
+
+    /// <summary>Whoever runs the install has not set the key that encrypts organisation secrets.</summary>
+    SecretKeyNotSet,
+
+    /// <summary>The sign-in provider's answer was missing, failed its checks or came too late; sign-in starts again.</summary>
+    ProviderSignInFailed,
+
+    /// <summary>The sign-in provider has not verified the email of the account that signed in.</summary>
+    ProviderEmailNotVerified,
+
+    /// <summary>The email is not on one of the allowed email domains.</summary>
+    ProviderEmailNotAllowed,
+
+    /// <summary>The person with this email already signs in with another account at the sign-in provider.</summary>
+    EmailLinkedToAnotherProviderAccount,
+
+    /// <summary>Password sign-in can be turned off only by a workspace admin who has signed in through the provider.</summary>
+    ProviderSignInNotTried,
+
+    /// <summary>Only workspace admins may do this.</summary>
+    WorkspaceAdminsOnly,
+
+    /// <summary>The admin sign-in link is unknown, already used or expired.</summary>
+    InvalidAdminSignInLink,
 }

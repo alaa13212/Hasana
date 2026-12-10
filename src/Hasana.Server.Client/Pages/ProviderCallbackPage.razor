@@ -1,0 +1,51 @@
+@attribute [Route(ProviderCallbackPage.ROUTE)]
+@layout EntryLayout
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@inject ISignInService SignInService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["SignIn"]"/>
+
+@if (_refusal is { } refusal)
+{
+    <RefusalAlert Refusal="refusal"/>
+    <a id="back-to-sign-in" class="btn btn-primary" href="@SignInPage.ROUTE">@Localizer["BackToSignIn"]</a>
+}
+else
+{
+    <p>@Localizer["FinishingSignIn"]</p>
+}
+
+@code {
+    /// <summary>Where the sign-in provider sends the browser back to.</summary>
+    public const string ROUTE = "/" + ProviderSignInStart.CALLBACK_PATH;
+
+    private Refusal? _refusal;
+
+    /// <summary>The authorization code the provider sent back.</summary>
+    [SupplyParameterFromQuery(Name = "code")]
+    public string? Code { get; set; }
+
+    /// <summary>The state the provider sent back.</summary>
+    [SupplyParameterFromQuery(Name = "state")]
+    public string? State { get; set; }
+
+    /// <summary>The provider's error code, when it sent one.</summary>
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await SignInService.FinishProviderSignInAsync(new ProviderSignInFinish { Code = Code, State = State, Error = Error }, CancellationToken.None);
+            Navigation.NavigateTo(Home.ROUTE, replace: true);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+}

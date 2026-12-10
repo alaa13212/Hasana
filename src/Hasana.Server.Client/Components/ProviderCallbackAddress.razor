@@ -1,0 +1,6 @@
+@using Hasana.Application.SignIn
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<p class="label whitespace-normal">@Localizer["ProviderCallbackAddress"]</p>
+<code id="provider-callback-address" class="block rounded-box bg-base-200 p-2 text-sm break-all" dir="ltr">@ProviderSignInStart.CallbackAddressFor(Navigation.BaseUri)</code>

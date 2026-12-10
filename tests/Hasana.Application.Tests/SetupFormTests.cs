@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
+using Hasana.Application.Validation;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.RemoteService;
@@ -104,6 +105,61 @@ public sealed class SetupFormTests
         Assert.Equal([Refusal.MissingOrganisationName], FormRefusals.Of(form));
     }
 
+    [Fact]
+    public void Without_a_provider_its_answers_are_not_asked() =>
+        Assert.Empty(RefusalsOf(Complete()));
+
+    [Fact]
+    public void With_a_provider_each_of_its_answers_is_asked()
+    {
+        SetupForm form = Complete();
+        form.ShouldConnectProvider = true;
+
+        Assert.Equal(
+            [Refusal.InvalidIssuer, Refusal.MissingClientId, Refusal.MissingClientSecret, Refusal.InvalidAllowedDomains],
+            RefusalsOf(form));
+    }
+
+    [Fact]
+    public void An_admin_on_the_provider_is_asked_no_password()
+    {
+        SetupForm form = Complete();
+        form.Password = string.Empty;
+        form.ShouldAdminUseProvider = true;
+
+        Assert.Empty(RefusalsOf(form));
+    }
+
+    [Theory]
+    [InlineData("https://login.alnoor.example", true)]
+    [InlineData("https://login.alnoor.example/realms/staff/", true)]
+    [InlineData("http://login.alnoor.example", false)]
+    [InlineData("https://login.alnoor.example/?tenant=1", false)]
+    [InlineData("login.alnoor.example", false)]
+    public void A_provider_issuer_is_an_https_address_with_no_query(string issuer, bool isAccepted)
+    {
+        SetupForm form = Complete();
+        (form.ShouldConnectProvider, form.ProviderIssuer) = (true, issuer);
+
+        Assert.Equal(isAccepted, !RefusalsOf(form).Contains(Refusal.InvalidIssuer));
+    }
+
+    [Theory]
+    [InlineData("alnoor.example", true)]
+    [InlineData("AlNoor.example, @alnoor.sa; staff.alnoor.example", true)]
+    [InlineData(" , ", false)]
+    [InlineData("alnoor.example, localhost", false)]
+    [InlineData("huda@alnoor.example", false)]
+    public void Allowed_domains_list_at_least_one_domain_and_nothing_else(string domains, bool isAccepted)
+    {
+        SetupForm form = Complete();
+        (form.ShouldConnectProvider, form.ProviderAllowedDomains) = (true, domains);
+
+        Assert.Equal(isAccepted, !RefusalsOf(form).Contains(Refusal.InvalidAllowedDomains));
+    }
+
+    private static IReadOnlyList<Refusal> RefusalsOf(SetupForm form) =>
+        RefusalRules.Check(form).Select(found => found.Refusal).ToList();
 
     private static SetupForm Complete() => new()
     {

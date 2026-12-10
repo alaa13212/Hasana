@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210173212_AddInvites";
+    public override string LastMigrationId => "20261210173800_AddSignInProvider";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -307,6 +307,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
 
+                b.Property<string>("ProviderSubject")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("provider_subject");
+
                 b.HasKey("Id")
                     .HasName("pk_people");
 
@@ -314,7 +319,97 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_people_email");
 
+                b.HasIndex("ProviderSubject")
+                    .IsUnique()
+                    .HasDatabaseName("ix_people_provider_subject");
+
                 b.ToTable("people");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("token_hash");
+
+                b.Property<DateTimeOffset?>("UsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("used_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_admin_sign_in_links");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_admin_sign_in_links_person_id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_admin_sign_in_links_token_hash");
+
+                b.ToTable("admin_sign_in_links");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SignIn.SignInProvider", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.PrimitiveCollection<string[]>("AllowedDomains")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("allowed_domains");
+
+                b.Property<string>("ClientId")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("ConnectedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("connected_at");
+
+                b.Property<string>("EncryptedClientSecret")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("encrypted_client_secret");
+
+                b.Property<bool>("HasRefreshTokens")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_refresh_tokens");
+
+                b.Property<bool>("IsPasswordSignInOff")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_password_sign_in_off");
+
+                b.Property<string>("Issuer")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("issuer");
+
+                b.HasKey("Id")
+                    .HasName("pk_sign_in_providers");
+
+                b.ToTable("sign_in_providers");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -381,6 +476,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_password_resets_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_admin_sign_in_links_people_person_id");
 
                 b.Navigation("Person");
             });

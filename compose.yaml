@@ -8,6 +8,7 @@ services:
       - "${HASANA_PORT:-8080}:8080"
     environment:
       ConnectionStrings__Hasana: "Host=db;Database=hasana;Username=hasana;Password=${POSTGRES_PASSWORD:-hasana}"
+      Hasana__SecretKey: "${HASANA_SECRET_KEY:-}"
     depends_on:
       db:
         condition: service_healthy

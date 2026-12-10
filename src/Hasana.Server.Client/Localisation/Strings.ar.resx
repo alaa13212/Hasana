@@ -267,6 +267,84 @@
   <data name="ResetLinkSent" xml:space="preserve">
     <value>إن كان لهذا البريد الإلكتروني حساب بكلمة مرور، فرابط إعادة تعيينها في طريقه إليك. يعمل الرابط لمدة {0} دقيقة.</value>
   </data>
+  <data name="SignInWithProvider" xml:space="preserve">
+    <value>تسجيل الدخول بحساب منظمتك</value>
+  </data>
+  <data name="SignInProvider" xml:space="preserve">
+    <value>مزوّد تسجيل الدخول</value>
+  </data>
+  <data name="SetupProviderIntro" xml:space="preserve">
+    <value>يمكنك ربط مزوّد OpenID Connect ليسجّل الناس الدخول بحساباتهم الحالية. هذه الخطوة اختيارية.</value>
+  </data>
+  <data name="ConnectProvider" xml:space="preserve">
+    <value>ربط مزوّد تسجيل دخول</value>
+  </data>
+  <data name="ProviderIssuer" xml:space="preserve">
+    <value>عنوان المُصدِر</value>
+  </data>
+  <data name="ProviderIssuerHint" xml:space="preserve">
+    <value>عنوان https لمزوّد OpenID Connect، مثل https://login.example.com.</value>
+  </data>
+  <data name="ProviderClientId" xml:space="preserve">
+    <value>معرّف العميل</value>
+  </data>
+  <data name="ProviderClientSecret" xml:space="preserve">
+    <value>سرّ العميل</value>
+  </data>
+  <data name="ProviderClientSecretHint" xml:space="preserve">
+    <value>يحفظه Hasana مشفّرًا ولا يعرضه مرة أخرى. اكتبه في كل مرة تحفظ فيها.</value>
+  </data>
+  <data name="AllowedDomains" xml:space="preserve">
+    <value>نطاقات البريد المسموح بها</value>
+  </data>
+  <data name="AllowedDomainsHint" xml:space="preserve">
+    <value>لا يسجّل الدخول إلا من لديه بريد موثَّق على هذه النطاقات. افصل بينها بفواصل.</value>
+  </data>
+  <data name="ProviderCallbackAddress" xml:space="preserve">
+    <value>سجّل عنوان الرجوع هذا لدى المزوّد:</value>
+  </data>
+  <data name="AdminUsesProvider" xml:space="preserve">
+    <value>أسجّل الدخول عبر المزوّد لا بكلمة مرور</value>
+  </data>
+  <data name="LeaverNotice" xml:space="preserve">
+    <value>لا يمنح المزوّد Hasana رموز تحديث، لذا لا يستطيع Hasana أن يسأله إن كان أحد قد غادر. حين يغادر أحد، عطّل حسابه في Hasana: فهذه أسرع طريقة لإنهاء وصوله.</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>متابعة</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>حفظ</value>
+  </data>
+  <data name="ProviderConnectedTo" xml:space="preserve">
+    <value>متصل بـ {0}.</value>
+  </data>
+  <data name="ProviderNotConnected" xml:space="preserve">
+    <value>لا يوجد مزوّد تسجيل دخول متصل.</value>
+  </data>
+  <data name="TryProviderSignIn" xml:space="preserve">
+    <value>سجّل الدخول به الآن</value>
+  </data>
+  <data name="PasswordSignIn" xml:space="preserve">
+    <value>تسجيل الدخول بكلمة المرور</value>
+  </data>
+  <data name="PasswordSignInIsOn" xml:space="preserve">
+    <value>يمكن للناس تسجيل الدخول بكلمة مرور Hasana.</value>
+  </data>
+  <data name="PasswordSignInIsOff" xml:space="preserve">
+    <value>تسجيل الدخول بكلمة المرور متوقف: الجميع يسجّلون الدخول عبر المزوّد.</value>
+  </data>
+  <data name="TurnPasswordSignInOff" xml:space="preserve">
+    <value>إيقاف تسجيل الدخول بكلمة المرور</value>
+  </data>
+  <data name="TurnPasswordSignInOn" xml:space="preserve">
+    <value>تشغيل تسجيل الدخول بكلمة المرور</value>
+  </data>
+  <data name="TurnPasswordSignInOffHint" xml:space="preserve">
+    <value>سجّل الدخول عبر المزوّد بنفسك أولًا لتتأكد أنه يعمل.</value>
+  </data>
+  <data name="FinishingSignIn" xml:space="preserve">
+    <value>جارٍ تسجيل دخولك…</value>
+  </data>
   <data name="BackToSignIn" xml:space="preserve">
     <value>العودة إلى تسجيل الدخول</value>
   </data>
@@ -326,5 +404,56 @@
   </data>
   <data name="RefusalEmailNotSetUp" xml:space="preserve">
     <value>لا يرسل هذا التثبيت بريدًا إلكترونيًا. اطلب من مسؤول مساحة العمل مساعدتك في تسجيل الدخول.</value>
+  </data>
+  <data name="AdminSignInLinkTitle" xml:space="preserve">
+    <value>تسجيل الدخول مشرفًا لمساحة العمل</value>
+  </data>
+  <data name="AdminSignInLinkIntro" xml:space="preserve">
+    <value>أُنشئ هذا الرابط على الخادم لحالات تعطّل تسجيل الدخول، ويعمل مرة واحدة فقط.</value>
+  </data>
+  <data name="RefusalPasswordSignInOff" xml:space="preserve">
+    <value>تسجيل الدخول بكلمة المرور متوقف. سجّل الدخول بحساب منظمتك.</value>
+  </data>
+  <data name="RefusalNoSignInProvider" xml:space="preserve">
+    <value>لا يوجد مزوّد تسجيل دخول متصل.</value>
+  </data>
+  <data name="RefusalInvalidIssuer" xml:space="preserve">
+    <value>أدخل عنوان https للمزوّد، مثل https://login.example.com.</value>
+  </data>
+  <data name="RefusalMissingClientId" xml:space="preserve">
+    <value>أدخل معرّف العميل الذي منحك إياه المزوّد.</value>
+  </data>
+  <data name="RefusalMissingClientSecret" xml:space="preserve">
+    <value>أدخل سرّ العميل الذي منحك إياه المزوّد.</value>
+  </data>
+  <data name="RefusalInvalidAllowedDomains" xml:space="preserve">
+    <value>اذكر نطاق بريد واحدًا على الأقل، مثل example.com، وافصل بين النطاقات بفواصل.</value>
+  </data>
+  <data name="RefusalProviderUnreachable" xml:space="preserve">
+    <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا. تحقّق من العنوان وحاول مجددًا.</value>
+  </data>
+  <data name="RefusalSecretKeyNotSet" xml:space="preserve">
+    <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل ربط مزوّد تسجيل دخول.</value>
+  </data>
+  <data name="RefusalProviderSignInFailed" xml:space="preserve">
+    <value>لم يكتمل تسجيل الدخول بحساب منظمتك. حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalProviderEmailNotVerified" xml:space="preserve">
+    <value>لم يوثّق المزوّد بريدك الإلكتروني، لذا لا يستطيع Hasana تسجيل دخولك.</value>
+  </data>
+  <data name="RefusalProviderEmailNotAllowed" xml:space="preserve">
+    <value>بريدك الإلكتروني ليس على أحد النطاقات المسموح بها في مساحة العمل هذه.</value>
+  </data>
+  <data name="RefusalEmailLinkedToAnotherProviderAccount" xml:space="preserve">
+    <value>يسجّل شخص ببريدك الإلكتروني الدخول بحساب آخر. اسأل مشرف مساحة العمل.</value>
+  </data>
+  <data name="RefusalProviderSignInNotTried" xml:space="preserve">
+    <value>سجّل الدخول عبر المزوّد بنفسك قبل إيقاف تسجيل الدخول بكلمة المرور.</value>
+  </data>
+  <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
+    <value>لا يستطيع هذا إلا مشرفو مساحة العمل.</value>
+  </data>
+  <data name="RefusalInvalidAdminSignInLink" xml:space="preserve">
+    <value>استُخدم هذا الرابط أو انتهت صلاحيته. شغّل الأمر admin-link مجددًا للحصول على رابط جديد.</value>
   </data>
 </root>
