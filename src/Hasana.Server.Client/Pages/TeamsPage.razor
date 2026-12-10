@@ -1,0 +1,45 @@
+@attribute [Route(TeamsPage.ROUTE)]
+@using Hasana.Application.Teams
+@using Hasana.Domain.Names
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["Teams"]"/>
+
+@if (_list is null)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else
+{
+    <div class="flex flex-col gap-4">
+        <TeamTreeMenu Teams="_list.Teams" EmptyText="@Localizer["NoTeams"]"/>
+
+        @if (_list.CanCreateTopTeam)
+        {
+            <RefusalForm Model="_newTeam" Send="CreateAsync" SubmitText="@Localizer["CreateTeam"]" OnAccepted="LoadAsync">
+                <FormSection>
+                    <TextField Id="team-name" Label="@Localizer["TeamName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTeam.Name"/>
+                </FormSection>
+            </RefusalForm>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Where the team tree lives.</summary>
+    public const string ROUTE = "/teams";
+
+    private readonly NewTeamForm _newTeam = new();
+    private TeamList? _list;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task CreateAsync(NewTeamForm form)
+    {
+        await TeamService.CreateTeamAsync(form, CancellationToken.None);
+        form.Name = string.Empty;
+    }
+
+    private async Task LoadAsync() => _list = await TeamService.GetTeamsAsync(CancellationToken.None);
+}

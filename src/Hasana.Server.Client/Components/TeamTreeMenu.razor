@@ -1,0 +1,30 @@
+@using Hasana.Application.Teams
+
+@if (Teams.Any(team => team.ParentId == ParentId))
+{
+    <ul id="@Id" class="menu w-full rounded-box bg-base-200">
+        <TeamBranch Teams="Teams" ParentId="ParentId"/>
+    </ul>
+}
+else
+{
+    <p>@EmptyText</p>
+}
+
+@code {
+    /// <summary>The tree's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>Every team in the workspace.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
+    /// <summary>The team whose sub-teams the tree shows; null for the whole tree.</summary>
+    [Parameter]
+    public long? ParentId { get; set; }
+
+    /// <summary>The words shown when there are no teams under <see cref="ParentId" />.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+}

@@ -150,6 +150,60 @@
   <data name="MoveDown" xml:space="preserve">
     <value>نقل للأسفل</value>
   </data>
+  <data name="Teams" xml:space="preserve">
+    <value>الفرق</value>
+  </data>
+  <data name="TeamName" xml:space="preserve">
+    <value>اسم الفريق</value>
+  </data>
+  <data name="CreateTeam" xml:space="preserve">
+    <value>إنشاء فريق</value>
+  </data>
+  <data name="NoTeams" xml:space="preserve">
+    <value>لا توجد فرق بعد.</value>
+  </data>
+  <data name="TeamNotFound" xml:space="preserve">
+    <value>هذا الفريق غير موجود.</value>
+  </data>
+  <data name="SubTeams" xml:space="preserve">
+    <value>الفرق الفرعية</value>
+  </data>
+  <data name="NoSubTeams" xml:space="preserve">
+    <value>لا توجد فرق فرعية بعد.</value>
+  </data>
+  <data name="SubTeamName" xml:space="preserve">
+    <value>اسم الفريق الفرعي</value>
+  </data>
+  <data name="CreateSubTeam" xml:space="preserve">
+    <value>إنشاء فريق فرعي</value>
+  </data>
+  <data name="Members" xml:space="preserve">
+    <value>الأعضاء</value>
+  </data>
+  <data name="NoMembers" xml:space="preserve">
+    <value>لا أحد في هذا الفريق بعد.</value>
+  </data>
+  <data name="AddPerson" xml:space="preserve">
+    <value>إضافة شخص</value>
+  </data>
+  <data name="Person" xml:space="preserve">
+    <value>الشخص</value>
+  </data>
+  <data name="ChoosePerson" xml:space="preserve">
+    <value>اختر شخصًا</value>
+  </data>
+  <data name="PersonAndEmail" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="Role" xml:space="preserve">
+    <value>الدور</value>
+  </data>
+  <data name="AddToTeam" xml:space="preserve">
+    <value>إضافة إلى الفريق</value>
+  </data>
+  <data name="RemoveMember" xml:space="preserve">
+    <value>إزالة {0}</value>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>إزالة</value>
   </data>
@@ -455,5 +509,62 @@
   </data>
   <data name="RefusalInvalidAdminSignInLink" xml:space="preserve">
     <value>استُخدم هذا الرابط أو انتهت صلاحيته. شغّل الأمر admin-link مجددًا للحصول على رابط جديد.</value>
+  </data>
+  <data name="TeamRoleLead" xml:space="preserve">
+    <value>قائد</value>
+  </data>
+  <data name="TeamRoleDispatcher" xml:space="preserve">
+    <value>موزّع</value>
+  </data>
+  <data name="TeamRoleMember" xml:space="preserve">
+    <value>عضو</value>
+  </data>
+  <data name="TeamRoleGuest" xml:space="preserve">
+    <value>ضيف</value>
+  </data>
+  <data name="YourRole" xml:space="preserve">
+    <value>دورك: {0}</value>
+  </data>
+  <data name="YouLeadAbove" xml:space="preserve">
+    <value>أنت قائد فريق أعلى من هذا الفريق، لذا تعمل قائدًا وموزّعًا له.</value>
+  </data>
+  <data name="YouDispatchAbove" xml:space="preserve">
+    <value>أنت موزّع في فريق أعلى من هذا الفريق، لذا تعمل موزّعًا له.</value>
+  </data>
+  <data name="PlaceTeam" xml:space="preserve">
+    <value>المكان في الشجرة</value>
+  </data>
+  <data name="PlaceUnder" xml:space="preserve">
+    <value>ضعه تحت</value>
+  </data>
+  <data name="TopOfTree" xml:space="preserve">
+    <value>أعلى الشجرة</value>
+  </data>
+  <data name="MoveTeam" xml:space="preserve">
+    <value>نقل الفريق</value>
+  </data>
+  <data name="RefusalMissingTeamName" xml:space="preserve">
+    <value>أدخل اسم الفريق.</value>
+  </data>
+  <data name="RefusalUnknownTeam" xml:space="preserve">
+    <value>هذا الفريق لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalUnknownPerson" xml:space="preserve">
+    <value>اختر شخصًا من القائمة.</value>
+  </data>
+  <data name="RefusalUnknownRole" xml:space="preserve">
+    <value>اختر قائدًا أو موزّعًا أو عضوًا أو ضيفًا.</value>
+  </data>
+  <data name="RefusalTeamCreationNotAllowed" xml:space="preserve">
+    <value>لا ينشئ فريقًا هنا إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
+  </data>
+  <data name="RefusalMembershipChangeNotAllowed" xml:space="preserve">
+    <value>لا يغيّر أعضاء هذا الفريق إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
+  </data>
+  <data name="RefusalTeamMoveNotAllowed" xml:space="preserve">
+    <value>لا ينقل الفريق إلا مسؤول مساحة العمل.</value>
+  </data>
+  <data name="RefusalTeamBelowItself" xml:space="preserve">
+    <value>لا يمكن وضع الفريق تحت نفسه أو تحت فريق أدنى منه.</value>
   </data>
 </root>

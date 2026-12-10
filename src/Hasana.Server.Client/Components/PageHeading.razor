@@ -1,8 +1,21 @@
 <PageTitle>@Text</PageTitle>
-<h1 class="text-xl font-bold">@Text</h1>
+<h1 class="text-xl font-bold">
+    @if (IsTyped)
+    {
+        <UserText Text="@Text"/>
+    }
+    else
+    {
+        @Text
+    }
+</h1>
 
 @code {
     /// <summary>The page's name, shown as its heading and its browser tab title.</summary>
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether the name is one a person typed, such as a team's name, rather than one of Hasana's words.</summary>
+    [Parameter]
+    public bool IsTyped { get; set; }
 }

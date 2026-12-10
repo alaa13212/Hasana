@@ -1,0 +1,46 @@
+@typeparam TValue
+@using System.Linq.Expressions
+
+<OptionPicker TValue="TValue" Id="@Id" Label="@Label" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ChangeAsync"/>
+<FieldMessages Id="@MessageId" Field="Field"/>
+
+@code {
+    /// <summary>The select's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The options, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words shown for an option.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = null!;
+
+    [Parameter]
+    public TValue? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>The form property the picked option goes to.</summary>
+    [Parameter]
+    public Expression<Func<TValue>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string MessageId => $"{Id}-refusal";
+
+    private async Task ChangeAsync(TValue value)
+    {
+        await ValueChanged.InvokeAsync(value);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}

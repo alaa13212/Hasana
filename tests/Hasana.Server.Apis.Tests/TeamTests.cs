@@ -1,0 +1,273 @@
+using System.Net;
+using Hasana.Application.Refusals;
+using Hasana.Application.Setup;
+using Hasana.Application.SignIn;
+using Hasana.Application.Teams;
+using Hasana.Domain.People;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private string _database = string.Empty;
+    private HasanaServer _server = null!;
+    private Caller _admin = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _database = await postgres.CreateDatabaseAsync();
+        _server = new HasanaServer(_database);
+        CookieContainer browser = new();
+        await _server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
+        SignInState state = await _server.Api<ISignInService>(browser).GetStateAsync(Ct);
+        _admin = new Caller(state.Person!.Id, _server.Api<ITeamService>(browser));
+    }
+
+    public async ValueTask DisposeAsync() => await _server.DisposeAsync();
+
+    [Fact]
+    public async Task A_workspace_admin_builds_a_tree_of_any_depth()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        long rigging = await _admin.CreateTeamAsync("Rigging", characters);
+        long faces = await _admin.CreateTeamAsync("Faces", rigging);
+
+        TeamList list = await _admin.Teams.GetTeamsAsync(Ct);
+
+        Assert.True(list.CanCreateTopTeam);
+        Assert.Equal(
+            [("Art", (long?)null), ("Characters", art), ("Faces", rigging), ("Rigging", characters)],
+            list.Teams.Select(team => (team.Name, team.ParentId)));
+        Assert.Equal(TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move, Find(list, faces).Rights.Rights);
+    }
+
+    [Fact]
+    public async Task Only_a_workspace_admin_creates_a_team_at_the_top_of_the_tree()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        Caller lead = await AddPersonAsync("Saad Al-Qahtani");
+        await _admin.Teams.SetMemberAsync(lead.AsMemberOf(art, TeamRole.Lead), Ct);
+
+        await AssertRefusedAsync(Refusal.TeamCreationNotAllowed, () => lead.CreateTeamAsync("Shadow art"));
+        Assert.False((await lead.Teams.GetTeamsAsync(Ct)).CanCreateTopTeam);
+    }
+
+    [Fact]
+    public async Task A_lead_creates_sub_teams_below_their_team_and_nowhere_else()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long engineering = await _admin.CreateTeamAsync("Engineering");
+        Caller lead = await AddPersonAsync("Saad Al-Qahtani");
+        await _admin.Teams.SetMemberAsync(lead.AsMemberOf(art, TeamRole.Lead), Ct);
+
+        long characters = await lead.CreateTeamAsync("Characters", art);
+        long rigging = await lead.CreateTeamAsync("Rigging", characters);
+
+        Assert.Equal(characters, Find(await lead.Teams.GetTeamsAsync(Ct), rigging).ParentId);
+        await AssertRefusedAsync(Refusal.TeamCreationNotAllowed, () => lead.CreateTeamAsync("Tools", engineering));
+    }
+
+    [Theory]
+    [InlineData(TeamRole.Dispatcher)]
+    [InlineData(TeamRole.Member)]
+    [InlineData(TeamRole.Guest)]
+    public async Task Nobody_but_a_lead_or_admin_creates_sub_teams_or_changes_who_belongs(TeamRole role)
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        Caller person = await AddPersonAsync("Mona Al-Saud");
+        Caller other = await AddPersonAsync("Omar Haddad");
+        await _admin.Teams.SetMemberAsync(person.AsMemberOf(art, role), Ct);
+
+        await AssertRefusedAsync(Refusal.TeamCreationNotAllowed, () => person.CreateTeamAsync("Characters", art));
+        await AssertRefusedAsync(Refusal.MembershipChangeNotAllowed, () => person.Teams.SetMemberAsync(other.AsMemberOf(art, TeamRole.Member), Ct));
+        await AssertRefusedAsync(Refusal.MembershipChangeNotAllowed, () => person.Teams.RemoveMemberAsync(art, person.Id, Ct));
+    }
+
+    [Fact]
+    public async Task Admins_and_leads_add_people_set_their_role_and_remove_them()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        Caller lead = await AddPersonAsync("Saad Al-Qahtani");
+        Caller mona = await AddPersonAsync("Mona Al-Saud");
+        await _admin.Teams.SetMemberAsync(lead.AsMemberOf(art, TeamRole.Lead), Ct);
+
+        await lead.Teams.SetMemberAsync(mona.AsMemberOf(art, TeamRole.Guest), Ct);
+        await lead.Teams.SetMemberAsync(mona.AsMemberOf(art, TeamRole.Dispatcher), Ct);
+        Assert.Equal(
+            [("Saad Al-Qahtani", TeamRole.Lead), ("Mona Al-Saud", TeamRole.Dispatcher)],
+            (await mona.Teams.GetMembersAsync(art, Ct)).Select(member => (member.Name, member.Role)));
+
+        await lead.Teams.RemoveMemberAsync(art, mona.Id, Ct);
+        await _admin.Teams.RemoveMemberAsync(art, lead.Id, Ct);
+        Assert.Empty(await _admin.Teams.GetMembersAsync(art, Ct));
+    }
+
+    [Fact]
+    public async Task A_parent_lead_acts_as_lead_and_Dispatcher_of_every_team_below()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        long rigging = await _admin.CreateTeamAsync("Rigging", characters);
+        long engineering = await _admin.CreateTeamAsync("Engineering");
+        Caller artDirector = await AddPersonAsync("Saad Al-Qahtani");
+        Caller rigger = await AddPersonAsync("Mona Al-Saud");
+        await _admin.Teams.SetMemberAsync(artDirector.AsMemberOf(art, TeamRole.Lead), Ct);
+
+        await artDirector.Teams.SetMemberAsync(rigger.AsMemberOf(rigging, TeamRole.Member), Ct);
+        long faces = await artDirector.CreateTeamAsync("Faces", rigging);
+
+        TeamList list = await artDirector.Teams.GetTeamsAsync(Ct);
+        Assert.All([characters, rigging, faces], team =>
+            Assert.Equal(new TeamRights(null, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam), Find(list, team).Rights));
+        Assert.Equal(TeamRights.NONE, Find(list, engineering).Rights);
+        await AssertRefusedAsync(Refusal.MembershipChangeNotAllowed, () => artDirector.Teams.SetMemberAsync(rigger.AsMemberOf(engineering, TeamRole.Member), Ct));
+    }
+
+    [Fact]
+    public async Task A_sub_teams_members_are_not_members_of_its_parent()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        Caller rigger = await AddPersonAsync("Mona Al-Saud");
+        await _admin.Teams.SetMemberAsync(rigger.AsMemberOf(characters, TeamRole.Lead), Ct);
+
+        Assert.Empty(await _admin.Teams.GetMembersAsync(art, Ct));
+        TeamList list = await rigger.Teams.GetTeamsAsync(Ct);
+        Assert.Equal(TeamRights.NONE, Find(list, art).Rights);
+        Assert.Equal(TeamRole.Lead, Find(list, characters).Rights.Role);
+    }
+
+    [Fact]
+    public async Task A_person_belongs_to_several_teams_with_a_role_in_each()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long engineering = await _admin.CreateTeamAsync("Engineering");
+        long qa = await _admin.CreateTeamAsync("QA");
+        Caller mona = await AddPersonAsync("Mona Al-Saud");
+
+        await _admin.Teams.SetMemberAsync(mona.AsMemberOf(art, TeamRole.Lead), Ct);
+        await _admin.Teams.SetMemberAsync(mona.AsMemberOf(engineering, TeamRole.Member), Ct);
+        await _admin.Teams.SetMemberAsync(mona.AsMemberOf(qa, TeamRole.Guest), Ct);
+
+        TeamList list = await mona.Teams.GetTeamsAsync(Ct);
+        Assert.Equal([TeamRole.Lead, TeamRole.Member, TeamRole.Guest], new[] { art, engineering, qa }.Select(team => Find(list, team).Rights.Role));
+    }
+
+    [Fact]
+    public async Task Every_caller_gets_the_same_answer_to_what_a_person_may_do_to_a_team()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        Caller artDirector = await AddPersonAsync("Saad Al-Qahtani");
+        await _admin.Teams.SetMemberAsync(artDirector.AsMemberOf(art, TeamRole.Lead), Ct);
+
+        using IServiceScope scope = _server.Services.CreateScope();
+        ITeamRights rights = scope.ServiceProvider.GetRequiredService<ITeamRights>();
+
+        Assert.Equal(Find(await artDirector.Teams.GetTeamsAsync(Ct), characters).Rights, await rights.GetAsync(artDirector.Id, characters, Ct));
+        Assert.Equal(TeamRights.NONE, await rights.GetAsync(artDirector.Id, characters + 100, Ct));
+    }
+
+    [Fact]
+    public async Task A_workspace_admin_moves_a_team_with_everything_below_it()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        long rigging = await _admin.CreateTeamAsync("Rigging", characters);
+        long animation = await _admin.CreateTeamAsync("Animation");
+
+        await _admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = characters, ParentId = animation }, Ct);
+        await _admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = art, ParentId = rigging }, Ct);
+        await _admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = animation, ParentId = null }, Ct);
+
+        TeamList list = await _admin.Teams.GetTeamsAsync(Ct);
+        Assert.Equal([null, animation, characters, rigging], new[] { animation, characters, rigging, art }.Select(team => Find(list, team).ParentId));
+    }
+
+    [Fact]
+    public async Task A_team_never_goes_under_itself_or_a_team_below_it()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        long rigging = await _admin.CreateTeamAsync("Rigging", characters);
+
+        await AssertRefusedAsync(Refusal.TeamBelowItself, () => _admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = art, ParentId = rigging }, Ct));
+        await AssertRefusedAsync(Refusal.TeamBelowItself, () => _admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = art, ParentId = art }, Ct));
+        Assert.Null(Find(await _admin.Teams.GetTeamsAsync(Ct), art).ParentId);
+    }
+
+    [Fact]
+    public async Task Only_a_workspace_admin_moves_a_team()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        long environments = await _admin.CreateTeamAsync("Environments", art);
+        Caller artDirector = await AddPersonAsync("Saad Al-Qahtani");
+        await _admin.Teams.SetMemberAsync(artDirector.AsMemberOf(art, TeamRole.Lead), Ct);
+
+        await AssertRefusedAsync(Refusal.TeamMoveNotAllowed,
+            () => artDirector.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = characters, ParentId = environments }, Ct));
+    }
+
+    [Fact]
+    public async Task Unknown_teams_and_people_and_blank_names_are_refused()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+
+        await AssertRefusedAsync(Refusal.MissingTeamName, () => _admin.CreateTeamAsync("   "));
+        await AssertRefusedAsync(Refusal.UnknownTeam, () => _admin.CreateTeamAsync("Characters", art + 100));
+        await AssertRefusedAsync(Refusal.UnknownTeam, () => _admin.Teams.GetMembersAsync(art + 100, Ct));
+        await AssertRefusedAsync(Refusal.UnknownPerson,
+            () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = _admin.Id + 100, Role = TeamRole.Member }, Ct));
+        await AssertRefusedAsync(Refusal.UnknownPerson, () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, Role = TeamRole.Member }, Ct));
+        await AssertRefusedAsync(Refusal.UnknownRole,
+            () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = _admin.Id, Role = (TeamRole)42 }, Ct));
+    }
+
+    [Fact]
+    public async Task Anyone_signed_in_sees_every_person_to_pick_from()
+    {
+        Caller mona = await AddPersonAsync("Mona Al-Saud");
+
+        Assert.Equal(["Huda Al-Harbi", "Mona Al-Saud"], (await mona.Teams.GetPeopleAsync(Ct)).Select(person => person.Name));
+    }
+
+    private static TeamSummary Find(TeamList list, long teamId) => list.Teams.Single(team => team.Id == teamId);
+
+    private static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
+        Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
+
+    /// <summary>A person with a password account, added straight to the database and signed in in a browser of their own.</summary>
+    private async Task<Caller> AddPersonAsync(string name)
+    {
+        string email = $"{name.Replace(' ', '.').ToLowerInvariant()}@alnoor.example";
+        Person person = new() { Name = name, Email = email, CreatedAt = HasanaServer.START };
+        person.PasswordHash = new PasswordHasher<Person>().HashPassword(person, SetupTests.PASSWORD);
+        await using (HasanaDbContext db = TestDatabase.Open(_database))
+        {
+            db.People.Add(person);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        CookieContainer browser = new();
+        await _server.Api<ISignInService>(browser).SignInAsync(new PasswordSignIn { Email = email, Password = SetupTests.PASSWORD }, Ct);
+        return new Caller(person.Id, _server.Api<ITeamService>(browser));
+    }
+
+    /// <summary>A signed-in person and the team service as their browser calls it.</summary>
+    private sealed record Caller(long Id, ITeamService Teams)
+    {
+        public Task<long> CreateTeamAsync(string name, long? parentId = null) =>
+            Teams.CreateTeamAsync(new NewTeamForm { Name = name, ParentId = parentId }, Ct);
+
+        /// <summary>This person's membership of <paramref name="teamId" /> with <paramref name="role" />.</summary>
+        public MembershipForm AsMemberOf(long teamId, TeamRole role) => new() { TeamId = teamId, PersonId = Id, Role = role };
+    }
+}

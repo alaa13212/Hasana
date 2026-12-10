@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210173800_AddSignInProvider";
+    public override string LastMigrationId => "20261210174504_AddTeams";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -412,6 +412,63 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("sign_in_providers");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long?>("ParentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("parent_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_teams");
+
+                b.HasIndex("ParentId")
+                    .HasDatabaseName("ix_teams_parent_id");
+
+                b.ToTable("teams");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.TeamMembership", b =>
+            {
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role");
+
+                b.HasKey("TeamId", "PersonId")
+                    .HasName("pk_team_memberships");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_team_memberships_person_id");
+
+                b.ToTable("team_memberships");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
             {
                 var id = b.Property<int>("Id")
@@ -490,6 +547,37 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_admin_sign_in_links_people_person_id");
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Parent")
+                    .WithMany()
+                    .HasForeignKey("ParentId")
+                    .HasConstraintName("fk_teams_teams_parent_id");
+
+                b.Navigation("Parent");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.TeamMembership", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_team_memberships_people_person_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_team_memberships_teams_team_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Team");
             });
 #pragma warning restore 612, 618
     }

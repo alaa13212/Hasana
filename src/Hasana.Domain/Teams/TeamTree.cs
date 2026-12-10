@@ -1,0 +1,47 @@
+namespace Hasana.Domain.Teams;
+
+/// <summary>The workspace's single-parent team tree, which answers what a person may do to each of its teams.</summary>
+public sealed class TeamTree
+{
+    private readonly Dictionary<long, long?> _parents;
+
+    public TeamTree(IEnumerable<TeamNode> teams) => _parents = teams.ToDictionary(team => team.Id, team => team.ParentId);
+
+    public bool Contains(long teamId) => _parents.ContainsKey(teamId);
+
+    /// <summary>The ids of the teams above <paramref name="teamId" />, its parent first and the top of the tree last.</summary>
+    public IEnumerable<long> AncestorsOf(long teamId)
+    {
+        long? parent = _parents.GetValueOrDefault(teamId);
+        for (int depth = 0; parent is { } id && depth < _parents.Count; depth++)
+        {
+            yield return id;
+            parent = _parents.GetValueOrDefault(id);
+        }
+    }
+
+    /// <summary>Whether <paramref name="teamId" /> is <paramref name="otherId" /> or anywhere below it.</summary>
+    public bool IsSameOrBelow(long teamId, long otherId) => teamId == otherId || AncestorsOf(teamId).Contains(otherId);
+
+    /// <summary>
+    ///     What the person with <paramref name="standing" /> may do to <paramref name="teamId" />: a lead of the team or
+    ///     of any team above acts as its lead and Dispatcher, a Dispatcher of the team or any team above acts as its
+    ///     Dispatcher, and leads and workspace admins manage its members and sub-teams; a workspace admin also moves it.
+    /// </summary>
+    public TeamRights RightsIn(long teamId, WorkspaceStanding standing)
+    {
+        if (!Contains(teamId))
+            return TeamRights.NONE;
+
+        TeamRole? role = standing.Roles.TryGetValue(teamId, out TeamRole own) ? own : null;
+        TeamRole[] rolesAbove = AncestorsOf(teamId).Where(standing.Roles.ContainsKey).Select(id => standing.Roles[id]).ToArray();
+        bool isLead = role == TeamRole.Lead || rolesAbove.Contains(TeamRole.Lead);
+        bool isDispatcher = isLead || role == TeamRole.Dispatcher || rolesAbove.Contains(TeamRole.Dispatcher);
+        bool canManage = isLead || standing.IsWorkspaceAdmin;
+        TeamRight rights = (isLead ? TeamRight.Lead : TeamRight.None)
+                           | (isDispatcher ? TeamRight.Dispatch : TeamRight.None)
+                           | (canManage ? TeamRight.ManageMembers | TeamRight.CreateSubTeam : TeamRight.None)
+                           | (standing.IsWorkspaceAdmin ? TeamRight.Move : TeamRight.None);
+        return new TeamRights(role, rights);
+    }
+}

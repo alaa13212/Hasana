@@ -1,0 +1,32 @@
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@foreach (TeamSummary team in Teams.Where(team => team.ParentId == ParentId))
+{
+    <li>
+        <a href="@TeamPage.RouteOf(team.Id)">
+            <UserText Text="@team.Name"/>
+            @if (team.Rights.Role is { } role)
+            {
+                <span class="badge badge-sm">@Localizer.Name(role)</span>
+            }
+        </a>
+        @if (Teams.Any(child => child.ParentId == team.Id))
+        {
+            <ul>
+                <TeamBranch Teams="Teams" ParentId="team.Id"/>
+            </ul>
+        }
+    </li>
+}
+
+@code {
+    /// <summary>Every team in the workspace.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
+    /// <summary>The team whose sub-teams this branch lists; null for the teams at the top of the tree.</summary>
+    [Parameter]
+    public long? ParentId { get; set; }
+}
