@@ -18,17 +18,9 @@
         <div class="dropdown-content z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
              @ref="_dialog" @onkeydown="HandleKeyAsync">
             <div class="flex items-center justify-between gap-2">
-                <button type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["PreviousMonth"]" @onclick="ShowPreviousMonth">
-                    <svg class="size-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/>
-                    </svg>
-                </button>
+                <ChevronButton AriaLabel="@Localizer["PreviousMonth"]" OnClick="ShowPreviousMonth"/>
                 <span class="font-semibold" aria-live="polite">@_focused.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</span>
-                <button type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["NextMonth"]" @onclick="ShowNextMonth">
-                    <svg class="size-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/>
-                    </svg>
-                </button>
+                <ChevronButton IsForward="true" AriaLabel="@Localizer["NextMonth"]" OnClick="ShowNextMonth"/>
             </div>
             <table role="grid" class="text-center">
                 <thead>

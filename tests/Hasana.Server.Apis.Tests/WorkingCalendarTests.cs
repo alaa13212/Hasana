@@ -2,8 +2,8 @@ using System.Net;
 using Hasana.Application.Calendar;
 using Hasana.Application.Setup;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Organisations;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Organisations;
 using Hasana.RemoteService;
 using Microsoft.EntityFrameworkCore;
 
