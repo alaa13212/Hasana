@@ -1,7 +1,10 @@
+using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Localisation;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
@@ -14,8 +17,13 @@ public sealed class ShellTests : LocalisedContextBase
     private const string SET_ROOT_ATTRIBUTE = "document.documentElement.setAttribute";
 
     private readonly StubSignInService _signIn = new();
+    private readonly StubPersonLanguageService _personLanguage = new();
 
-    public ShellTests() => Services.AddSingleton<ISignInService>(_signIn);
+    public ShellTests()
+    {
+        Services.AddSingleton<ISignInService>(_signIn);
+        Services.AddSingleton<IPersonLanguageService>(_personLanguage);
+    }
 
     [Theory]
     [InlineData("en", "Settings", "Home", "Language", "Sign out")]
@@ -27,7 +35,7 @@ public sealed class ShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         Assert.Equal(settings, shell.Find(".dropdown summary").GetAttribute("aria-label"));
-        Assert.Equal(home, shell.Find(".drawer-side a").TextContent);
+        Assert.Equal(home, shell.Find(".drawer-side a[href='']").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
         Assert.Equal(signOut, shell.Find("#sign-out").TextContent);
     }
@@ -81,7 +89,7 @@ public sealed class ShellTests : LocalisedContextBase
     public void The_first_visit_to_a_fresh_install_goes_to_the_Setup_page()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(false, null);
+        _signIn.State = new SignInState(false, null, false);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -93,7 +101,7 @@ public sealed class ShellTests : LocalisedContextBase
     public void Without_a_session_the_shell_goes_to_sign_in()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null);
+        _signIn.State = new SignInState(true, null, false);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -113,12 +121,12 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(true, new[] { "Home", "Organisation settings" })]
+    [InlineData(true, new[] { "Home", "Organisation settings", "Invite people" })]
     [InlineData(false, new[] { "Home" })]
-    public void Only_a_workspace_admin_finds_Organisation_settings_in_the_menu(bool isWorkspaceAdmin, string[] places)
+    public void Only_a_workspace_admin_finds_Organisation_settings_and_Invite_people_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, StubSignInService.ADMIN with { IsWorkspaceAdmin = isWorkspaceAdmin });
+        _signIn.State = new SignInState(true, StubSignInService.ADMIN with { IsWorkspaceAdmin = isWorkspaceAdmin }, false);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -137,5 +145,39 @@ public sealed class ShellTests : LocalisedContextBase
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
         Assert.EndsWith("/sign-in", navigation.Uri);
         Assert.True(navigation.History.First().Options.ForceLoad);
+    }
+
+    [Theory]
+    [InlineData("en", "Invite people")]
+    [InlineData("ar", "دعوة الأشخاص")]
+    public void A_workspace_admin_finds_invites_in_the_menu(string code, string invite)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.Equal(invite, shell.Find(".drawer-side a[href='/invites']").TextContent);
+    }
+
+    [Fact]
+    public void A_person_who_is_not_a_workspace_admin_has_no_invites_in_the_menu()
+    {
+        UseLanguage("en");
+        _signIn.State = new SignInState(true, new SignedInPerson(2, "Omar Haddad", false), false);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.Empty(shell.FindAll(".drawer-side a[href='/invites']"));
+    }
+
+    [Fact]
+    public void A_language_picked_in_the_shell_is_saved_as_the_persons_language()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        shell.Find("dialog select").Change(Language.LISTED.ToList().IndexOf(Language.ARABIC).ToString(CultureInfo.InvariantCulture));
+
+        Assert.Equal([Language.ARABIC], _personLanguage.Saved);
     }
 }

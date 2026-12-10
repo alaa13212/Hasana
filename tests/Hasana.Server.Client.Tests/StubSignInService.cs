@@ -9,7 +9,7 @@ internal sealed class StubSignInService : ISignInService
     /// <summary>The first workspace admin of a set-up install.</summary>
     public static readonly SignedInPerson ADMIN = new(1, "هدى الحربي", true);
 
-    public SignInState State { get; set; } = new(true, ADMIN);
+    public SignInState State { get; set; } = new(true, ADMIN, false);
 
     /// <summary>A state still on its way, answered instead of <see cref="State" /> when set.</summary>
     public Task<SignInState>? PendingState { get; set; }

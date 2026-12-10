@@ -1,3 +1,4 @@
+using Hasana.Application.Email;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
@@ -7,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.SignIn;
 
-internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session) : ISignInService
+internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session, IEmailSender sender)
+    : ISignInService
 {
     /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));
@@ -16,10 +18,10 @@ internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> 
     {
         bool isSetUp = await db.IsSetUpAsync(cancellationToken);
         if (session.PersonId is not { } id)
-            return new SignInState(isSetUp, null);
+            return new SignInState(isSetUp, null, sender.CanSend);
 
         Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
-        return new SignInState(isSetUp, person is null ? null : SignedInPerson.From(person));
+        return new SignInState(isSetUp, person is null ? null : SignedInPerson.From(person), sender.CanSend);
     }
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)

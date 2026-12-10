@@ -1,0 +1,63 @@
+using Hasana.Application.Email;
+using Hasana.Application.PasswordResets;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.PasswordResets;
+using Hasana.Domain.People;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Email;
+using Hasana.Infrastructure.SignIn;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Hasana.Infrastructure.PasswordResets;
+
+internal sealed class PasswordResetService(
+    HasanaDbContext db,
+    IPasswordLinkCompletion completion,
+    IEmailSender sender,
+    IEmailWriter writer,
+    TimeProvider clock,
+    ILogger<PasswordResetService> logger) : IPasswordResetService
+{
+    public async Task RequestAsync(PasswordResetRequest request, CancellationToken cancellationToken)
+    {
+        if (!sender.CanSend)
+            throw new RefusedException(Refusal.EmailNotSetUp);
+
+        RefusalRules.Enforce(request);
+        string email = EmailAddress.Normalise(request.Email);
+        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == email && candidate.PasswordHash != null, cancellationToken);
+        if (person is null)
+            return;
+
+        SecretToken token = SecretToken.Create();
+        PasswordReset reset = await db.PasswordResets.SingleOrDefaultAsync(candidate => candidate.PersonId == person.Id, cancellationToken)
+                              ?? db.PasswordResets.Add(new PasswordReset { Person = person }).Entity;
+        reset.TokenHash = token.Hash;
+        reset.ExpiresAt = clock.GetUtcNow() + PasswordResetLink.LIFETIME;
+        await db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await sender.SendAsync(writer.PasswordReset(person, token.Value), cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError(exception, "Password reset email to PersonId={PersonId} failed", person.Id);
+        }
+    }
+
+    public async Task ResetAsync(PasswordResetForm form, CancellationToken cancellationToken)
+    {
+        string hash = SecretToken.HashOf(form.Token);
+        PasswordReset? reset = await db.PasswordResets.Include(candidate => candidate.Person)
+            .SingleOrDefaultAsync(candidate => candidate.TokenHash == hash, cancellationToken);
+        if (reset is null || reset.IsExpiredAt(clock.GetUtcNow()))
+            throw new RefusedException(Refusal.InvalidPasswordResetLink);
+
+        RefusalRules.Enforce(form);
+        if (!await completion.TryCompleteAsync(reset, form.Password, cancellationToken))
+            throw new RefusedException(Refusal.InvalidPasswordResetLink);
+    }
+}

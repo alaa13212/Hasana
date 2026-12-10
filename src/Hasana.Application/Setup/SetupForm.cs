@@ -37,4 +37,8 @@ public sealed class SetupForm
     /// <summary>The first workspace admin's password.</summary>
     [LongEnoughPassword]
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>The language the first workspace admin reads Hasana in; null when the code sent names no listed language.</summary>
+    [ListedLanguage]
+    public Language? AdminLanguage { get; set; } = Language.WORKSPACE_DEFAULT;
 }

@@ -103,7 +103,7 @@
     <value>Pick one of the listed languages.</value>
   </data>
   <data name="RefusalMissingName" xml:space="preserve">
-    <value>Enter your name.</value>
+    <value>Enter a name.</value>
   </data>
   <data name="RefusalInvalidEmail" xml:space="preserve">
     <value>Enter one email address, such as name@example.com.</value>
@@ -198,6 +198,84 @@
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>Use a whole number.</value>
   </data>
+  <data name="InvitePeople" xml:space="preserve">
+    <value>Invite people</value>
+  </data>
+  <data name="InviteIntro" xml:space="preserve">
+    <value>Invite someone by name and email. They choose their own password from the invite link, which works for {0} days.</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SendInvite" xml:space="preserve">
+    <value>Send invite</value>
+  </data>
+  <data name="InviteEmailed" xml:space="preserve">
+    <value>The invite was emailed. You can also copy the link and send it yourself.</value>
+  </data>
+  <data name="InviteNotEmailed" xml:space="preserve">
+    <value>The invite was not emailed. Copy the link and send it yourself.</value>
+  </data>
+  <data name="InviteLink" xml:space="preserve">
+    <value>Invite link</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="WaitingInvites" xml:space="preserve">
+    <value>Waiting invites</value>
+  </data>
+  <data name="NoWaitingInvites" xml:space="preserve">
+    <value>No invites are waiting.</value>
+  </data>
+  <data name="InviteExpiresOn" xml:space="preserve">
+    <value>Expires {0:d}</value>
+  </data>
+  <data name="InviteExpiredOn" xml:space="preserve">
+    <value>Expired {0:d}</value>
+  </data>
+  <data name="Resend" xml:space="preserve">
+    <value>Resend</value>
+  </data>
+  <data name="AcceptInviteTitle" xml:space="preserve">
+    <value>Join your workspace</value>
+  </data>
+  <data name="InviteOrganisation" xml:space="preserve">
+    <value>Organisation</value>
+  </data>
+  <data name="AcceptInviteIntro" xml:space="preserve">
+    <value>Choose the password you will sign in with.</value>
+  </data>
+  <data name="AcceptInvite" xml:space="preserve">
+    <value>Set password and sign in</value>
+  </data>
+  <data name="ForgotPassword" xml:space="preserve">
+    <value>Forgot your password?</value>
+  </data>
+  <data name="ForgotPasswordTitle" xml:space="preserve">
+    <value>Reset your password</value>
+  </data>
+  <data name="ForgotPasswordIntro" xml:space="preserve">
+    <value>Enter the email you sign in with and we'll email you a link to choose a new password.</value>
+  </data>
+  <data name="SendResetLink" xml:space="preserve">
+    <value>Email me a link</value>
+  </data>
+  <data name="ResetLinkSent" xml:space="preserve">
+    <value>If that email has a password account, a link to reset its password is on its way. The link works for {0} minutes.</value>
+  </data>
+  <data name="BackToSignIn" xml:space="preserve">
+    <value>Back to sign in</value>
+  </data>
+  <data name="ResetPasswordTitle" xml:space="preserve">
+    <value>Choose a new password</value>
+  </data>
+  <data name="SaveNewPassword" xml:space="preserve">
+    <value>Save password and sign in</value>
+  </data>
   <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
     <value>Only a workspace admin can do this.</value>
   </data>
@@ -230,5 +308,23 @@
   </data>
   <data name="NonWorkingDay" xml:space="preserve">
     <value>Outside the work week</value>
+  </data>
+  <data name="RefusalAlreadyHasPasswordAccount" xml:space="preserve">
+    <value>This person already has a password account.</value>
+  </data>
+  <data name="RefusalUnknownInvite" xml:space="preserve">
+    <value>This invite was already accepted.</value>
+  </data>
+  <data name="RefusalInvalidInviteLink" xml:space="preserve">
+    <value>This invite link does not work. It was used, or replaced by a newer one. Ask a workspace admin to send it again.</value>
+  </data>
+  <data name="RefusalInviteExpired" xml:space="preserve">
+    <value>This invite expired. Ask a workspace admin to send it again.</value>
+  </data>
+  <data name="RefusalInvalidPasswordResetLink" xml:space="preserve">
+    <value>This reset link does not work. It was used or expired, so ask for a new one.</value>
+  </data>
+  <data name="RefusalEmailNotSetUp" xml:space="preserve">
+    <value>This install does not send email. Ask a workspace admin to help you sign in.</value>
   </data>
 </root>

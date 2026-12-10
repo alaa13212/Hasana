@@ -1,10 +1,14 @@
+@using Hasana.Application.Localisation
+@inject IPersonLanguageService PersonLanguageService
 @inject IStringLocalizer<Strings> Localizer
 
 <Modal Id="@ID" Title="@Localizer["Language"]">
-    <LanguagePicker/>
+    <LanguagePicker OnPicking="SaveAsync"/>
 </Modal>
 
 @code {
     /// <summary>The id that buttons open the language dialog by.</summary>
     public const string ID = "language-dialog";
+
+    private Task SaveAsync(Language language) => PersonLanguageService.SaveAsync(language, CancellationToken.None);
 }

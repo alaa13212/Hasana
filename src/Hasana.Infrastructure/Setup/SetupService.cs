@@ -37,6 +37,7 @@ internal sealed class SetupService(
             Name = form.AdminName.Trim(),
             Email = EmailAddress.Normalise(form.AdminEmail),
             IsWorkspaceAdmin = true,
+            Language = form.AdminLanguage!,
             CreatedAt = now,
         };
         admin.PasswordHash = hasher.HashPassword(admin, form.Password);

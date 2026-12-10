@@ -1,18 +1,26 @@
 using Hasana.Application.About;
 using Hasana.Application.Calendar;
 using Hasana.Application.Database;
+using Hasana.Application.Email;
+using Hasana.Application.Invites;
 using Hasana.Application.Jobs;
 using Hasana.Application.Settings;
+using Hasana.Application.Localisation;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Calendar;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Email;
+using Hasana.Infrastructure.Invites;
 using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Settings;
+using Hasana.Infrastructure.Localisation;
+using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.DataProtection;
@@ -31,7 +39,7 @@ public static class ServiceCollectionExtensions
     private const string DATA_PROTECTION_APPLICATION = "Hasana";
 
     /// <summary>
-    ///     Registers the database, every Application interface Infrastructure implements, an
+    ///     Registers the database, every Application interface Infrastructure implements, SMTP email, an
     ///     <see cref="ICurrentSession" /> with no session that a host's own registration replaces and, when
     ///     <paramref name="shouldRunJobs" /> is set, the worker that runs queued jobs.
     /// </summary>
@@ -52,6 +60,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IWorkingCalendarService, WorkingCalendarService>();
+        services.AddScoped<IPasswordLinkCompletion, PasswordLinkCompletion>();
+        services.AddScoped<IInviteService, InviteService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddScoped<IPersonLanguageService, PersonLanguageService>();
+        services.AddSingleton(EmailSettings.Read(configuration));
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<IEmailWriter, EmailWriter>();
         if (!shouldRunJobs)
             return services;
 

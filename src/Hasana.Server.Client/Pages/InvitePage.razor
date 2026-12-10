@@ -1,0 +1,64 @@
+@attribute [Route(InviteLink.ROUTE)]
+@layout EntryLayout
+@using Hasana.Application.Invites
+@using Hasana.Application.Refusals
+@inject IInviteService InviteService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["AcceptInviteTitle"]"/>
+
+@if (_refusal is not null)
+{
+    <RefusalAlert Refusal="_refusal"/>
+}
+else if (_details is null)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else
+{
+    <dl class="flex flex-col gap-1">
+        <dt class="text-sm opacity-70">@Localizer["InviteOrganisation"]</dt>
+        <dd id="invite-organisation"><UserText Text="@_details.OrganisationName"/></dd>
+        <dt class="text-sm opacity-70">@Localizer["Name"]</dt>
+        <dd id="invite-name"><UserText Text="@_details.Name"/></dd>
+        <dt class="text-sm opacity-70">@Localizer["Email"]</dt>
+        <dd id="invite-email"><UserText Text="@_details.Email"/></dd>
+    </dl>
+    <p>@Localizer["AcceptInviteIntro"]</p>
+
+    <RefusalForm Model="_form" Send="AcceptAsync" SubmitText="@Localizer["AcceptInvite"]" OnAccepted="GoHome">
+        <FormSection>
+            <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
+        </FormSection>
+    </RefusalForm>
+}
+
+@code {
+    private readonly AcceptInviteForm _form = new();
+    private InviteDetails? _details;
+    private Refusal? _refusal;
+
+    /// <summary>The secret from the invite's link.</summary>
+    [Parameter]
+    public string Token { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _form.Token = Token;
+        _form.Language = Language.Current;
+        try
+        {
+            _details = await InviteService.OpenAsync(Token, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private Task AcceptAsync(AcceptInviteForm form) => InviteService.AcceptAsync(form, CancellationToken.None);
+
+    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
+}

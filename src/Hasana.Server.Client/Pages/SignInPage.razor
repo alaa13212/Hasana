@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<SignInGate Route="@ROUTE">
+<SignInGate Route="@ROUTE" Context="state">
     <PageHeading Text="@Localizer["SignIn"]"/>
 
     <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome">
@@ -14,6 +14,11 @@
             <PasswordField Id="password" @bind-Value="_signIn.Password"/>
         </FormSection>
     </RefusalForm>
+
+    @if (state.CanResetPassword)
+    {
+        <a href="@ForgotPasswordPage.ROUTE" class="link">@Localizer["ForgotPassword"]</a>
+    }
 </SignInGate>
 
 @code {

@@ -17,7 +17,7 @@ public sealed class SetupPageTests : LocalisedContextBase
     private const string BROWSER_TIME_ZONE = "Asia/Riyadh";
 
     private readonly StubSetupService _setup = new();
-    private readonly StubSignInService _signIn = new() { State = new SignInState(false, null) };
+    private readonly StubSignInService _signIn = new() { State = new SignInState(false, null, false) };
 
     public SetupPageTests()
     {
@@ -78,6 +78,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         Assert.Equal(BROWSER_TIME_ZONE, sent.TimeZone);
         Assert.Equal([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Saturday], sent.WorkWeek.Order());
         Assert.Same(Language.ARABIC, sent.DefaultLanguage);
+        Assert.Same(Language.ARABIC, sent.AdminLanguage);
         Assert.Equal("هدى الحربي", sent.AdminName);
         Assert.Equal("huda@alnoor.example", sent.AdminEmail);
         Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
@@ -115,7 +116,7 @@ public sealed class SetupPageTests : LocalisedContextBase
     public void Once_set_up_the_Setup_page_goes_to_sign_in()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null);
+        _signIn.State = new SignInState(true, null, false);
 
         IRenderedComponent<SetupPage> page = Render<SetupPage>();
 
@@ -133,7 +134,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         IRenderedComponent<SetupPage> page = Render<SetupPage>();
         Assert.Empty(page.FindAll("form"));
 
-        state.SetResult(new SignInState(false, null));
+        state.SetResult(new SignInState(false, null, false));
         page.WaitForElement("form");
     }
 

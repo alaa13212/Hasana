@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,5 +21,10 @@ public sealed class Person
     /// <summary>The hash of the person's password account's password, or null when they have no password account.</summary>
     public string? PasswordHash { get; set; }
 
+    /// <summary>The language the person reads Hasana in, which their emails and notices use.</summary>
+    public Language Language { get; set; } = Language.WORKSPACE_DEFAULT;
+
     public DateTimeOffset CreatedAt { get; set; }
+
+    public bool HasPasswordAccount => PasswordHash is not null;
 }

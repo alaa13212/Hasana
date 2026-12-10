@@ -1,3 +1,5 @@
+using Hasana.Application.Invites;
+
 namespace Hasana.Application.Refusals;
 
 /// <summary>A plain reason code for a request Hasana refuses, which the interface shows in the member's language.</summary>
@@ -50,4 +52,21 @@ public enum Refusal
 
     /// <summary>The attachment size limit is under 1 megabyte or over the install's upload ceiling.</summary>
     InvalidAttachmentSizeLimit,
+    /// <summary>The person invited already has a password account.</summary>
+    AlreadyHasPasswordAccount,
+
+    /// <summary>No invite waits under this id; it was accepted, or never sent.</summary>
+    UnknownInvite,
+
+    /// <summary>The invite link is not one Hasana sent, or it was used or replaced by a newer one.</summary>
+    InvalidInviteLink,
+
+    /// <summary>The invite went unused for <see cref="InviteLink.LIFETIME" />; a workspace admin can resend it.</summary>
+    InviteExpired,
+
+    /// <summary>The password reset link is not one Hasana sent, was used, or expired.</summary>
+    InvalidPasswordResetLink,
+
+    /// <summary>This install sends no email, so it cannot email a password reset link.</summary>
+    EmailNotSetUp,
 }

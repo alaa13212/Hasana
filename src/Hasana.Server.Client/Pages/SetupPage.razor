@@ -42,6 +42,7 @@
     {
         _form.TimeZone = Clock.LocalTimeZone.HasIanaId ? Clock.LocalTimeZone.Id : string.Empty;
         _form.DefaultLanguage = Language.Current;
+        _form.AdminLanguage = Language.Current;
     }
 
     private Task SetUpAsync(SetupForm form) => SetupService.SetUpAsync(form, CancellationToken.None);

@@ -1,0 +1,30 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserClipboard Clipboard
+@inject IStringLocalizer<Strings> Localizer
+
+<label class="label" for="@Id">@Label</label>
+<div class="join w-full">
+    <input id="@Id" type="url" class="input join-item w-full" dir="ltr" readonly value="@Link"/>
+    <button id="@($"{Id}-copy")" type="button" class="btn join-item" @onclick="CopyAsync">
+        @(_isCopied ? Localizer["Copied"] : Localizer["Copy"])
+    </button>
+</div>
+
+@code {
+    private bool _isCopied;
+
+    /// <summary>The input's element id, which the copy button's id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the link.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Link { get; set; } = string.Empty;
+
+    protected override void OnParametersSet() => _isCopied = false;
+
+    private async Task CopyAsync() => _isCopied = await Clipboard.CopyAsync(Link);
+}

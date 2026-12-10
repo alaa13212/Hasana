@@ -1,0 +1,111 @@
+@attribute [Route(InvitesPage.ROUTE)]
+@using Hasana.Application.Invites
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Names
+@inject IInviteService InviteService
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["InvitePeople"]"/>
+
+<div class="flex max-w-xl flex-col gap-6">
+    <RefusalAlert Refusal="_refusal"/>
+
+    @if (_refusal != Refusal.NotWorkspaceAdmin)
+    {
+        <p>@Localizer["InviteIntro", InviteLink.LIFETIME.Days]</p>
+
+        <RefusalForm Model="_form" Send="InviteAsync" SubmitText="@Localizer["SendInvite"]" OnAccepted="ShowSentAsync">
+            <FormSection>
+                <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
+                           @bind-Value="_form.Name"/>
+                <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
+            </FormSection>
+        </RefusalForm>
+
+        @if (_sent is not null)
+        {
+            <section id="sent-invite" class="flex flex-col gap-2 rounded-box bg-base-200 p-4" role="status">
+                <p class="font-bold"><UserText Text="@_sentTo"/></p>
+                <p>@(_sent.IsEmailed ? Localizer["InviteEmailed"] : Localizer["InviteNotEmailed"])</p>
+                <CopyLink Id="invite-link" Label="@Localizer["InviteLink"]" Link="@LinkOf(_sent)"/>
+            </section>
+        }
+
+        <PageSection Heading="@Localizer["WaitingInvites"]">
+            <ItemList TItem="WaitingInvite" Items="_invites" EmptyText="@Localizer["NoWaitingInvites"]" ItemId="@(invite => $"invite-{invite.Id}")">
+                <ItemTemplate Context="invite">
+                    <div class="list-col-grow min-w-0">
+                        <p><UserText Text="@invite.Name"/></p>
+                        <p class="text-sm"><UserText Text="@invite.Email"/></p>
+                        <p class="text-sm @(invite.IsExpired ? "text-error" : "opacity-70")">@ExpiryOf(invite)</p>
+                    </div>
+                    <ActionButton Class="btn-sm" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+    }
+</div>
+
+@code {
+    /// <summary>Where workspace admins invite people.</summary>
+    public const string ROUTE = "/invites";
+
+    private readonly InviteForm _form = new();
+    private IReadOnlyList<WaitingInvite>? _invites;
+    private SentInvite? _sent;
+    private string _sentTo = string.Empty;
+    private Refusal? _refusal;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task InviteAsync(InviteForm form)
+    {
+        _sent = await InviteService.InviteAsync(form, CancellationToken.None);
+        _sentTo = form.Name.Trim();
+    }
+
+    private async Task ShowSentAsync()
+    {
+        _form.Name = string.Empty;
+        _form.Email = string.Empty;
+        await LoadAsync();
+    }
+
+    private async Task ResendAsync(WaitingInvite invite)
+    {
+        try
+        {
+            _sent = await InviteService.ResendAsync(invite.Id, CancellationToken.None);
+            _sentTo = invite.Name;
+        }
+        catch (RefusedException refused)
+        {
+            _sent = null;
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _invites = await InviteService.ListAsync(CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private string LinkOf(SentInvite sent) => Navigation.ToAbsoluteUri(InviteLink.PathOf(sent.Token)).AbsoluteUri;
+
+    private string ExpiryOf(WaitingInvite invite)
+    {
+        DateTime expires = TimeZoneInfo.ConvertTime(invite.ExpiresAt, Clock.LocalTimeZone).DateTime;
+        return Localizer[invite.IsExpired ? "InviteExpiredOn" : "InviteExpiresOn", expires];
+    }
+}

@@ -1,0 +1,118 @@
+using Bunit;
+using Hasana.Application.Invites;
+using Hasana.Application.Refusals;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class InvitesPageTests : LocalisedContextBase
+{
+    private static readonly DateTimeOffset EXPIRES = new(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
+
+    private readonly StubInviteService _invites = new();
+
+    public InvitesPageTests()
+    {
+        FakeTimeProvider browserClock = new();
+        browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Asia/Riyadh"));
+        Services.AddSingleton<TimeProvider>(browserClock);
+        Services.AddSingleton<IInviteService>(_invites);
+    }
+
+    [Theory]
+    [InlineData("en", "Invite people", "Name", "Send invite", "Expires 15 Dec 2026", "Resend")]
+    [InlineData("ar", "دعوة الأشخاص", "الاسم", "إرسال الدعوة", "تنتهي في", "إعادة الإرسال")]
+    public void Invites_speak_their_language(string code, string title, string name, string send, string expires, string resend)
+    {
+        UseLanguage(code);
+        _invites.Waiting.Add(new WaitingInvite(7, "سارة", "sara@alnoor.example", EXPIRES, false));
+
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        Assert.Equal(title, page.Find("h1").TextContent);
+        Assert.Equal(name, page.Find("label[for=invite-name]").TextContent);
+        Assert.Equal(send, page.Find("button[type=submit]").TextContent);
+        Assert.Contains(expires, page.Find("#invite-7").TextContent);
+        Assert.Equal(resend, page.Find("#invite-7 button").TextContent);
+    }
+
+    [Fact]
+    public void The_browser_never_fills_in_the_invited_persons_email()
+    {
+        UseLanguage("en");
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        Assert.Equal("off", page.Find("#invite-email").GetAttribute("autocomplete"));
+    }
+
+    [Fact]
+    public void Without_email_the_admin_is_told_to_copy_the_link()
+    {
+        UseLanguage("en");
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        page.Find("#invite-name").Change("Omar Haddad");
+        page.Find("#invite-email").Change("omar@alnoor.example");
+        page.Find("form").Submit();
+
+        InviteForm sent = Assert.Single(_invites.Invites);
+        Assert.Equal(("Omar Haddad", "omar@alnoor.example"), (sent.Name, sent.Email));
+        Assert.Contains("not emailed", page.Find("#sent-invite").TextContent);
+        Assert.Equal("Omar Haddad", page.Find("#sent-invite bdi").TextContent);
+        Assert.Equal($"http://localhost/invite/{StubInviteService.TOKEN}", page.Find("#invite-link").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void With_email_the_admin_is_told_it_was_emailed_and_can_still_copy_the_link()
+    {
+        UseLanguage("en");
+        _invites.IsEmailed = true;
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        page.Find("#invite-name").Change("Omar Haddad");
+        page.Find("#invite-email").Change("omar@alnoor.example");
+        page.Find("form").Submit();
+
+        Assert.Contains("The invite was emailed.", page.Find("#sent-invite").TextContent);
+        page.Find("#invite-link-copy").Click();
+        Assert.Equal("Copied", page.Find("#invite-link-copy").TextContent.Trim());
+    }
+
+    [Fact]
+    public void An_expired_invite_says_so_and_can_be_resent()
+    {
+        UseLanguage("en");
+        _invites.Waiting.Add(new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, true));
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+        Assert.Contains("Expired 15 Dec 2026", page.Find("#invite-7").TextContent);
+
+        page.Find("#invite-7 button").Click();
+
+        Assert.Equal([7L], _invites.Resends);
+        Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent);
+    }
+
+    [Fact]
+    public void A_member_who_is_not_a_workspace_admin_is_told_so_and_sees_no_form()
+    {
+        UseLanguage("en");
+        _invites.ListRefusal = Refusal.NotWorkspaceAdmin;
+
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        Assert.Equal("Only a workspace admin can do this.", page.Find("[role=alert]").TextContent);
+        Assert.Empty(page.FindAll("form"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Invites_fit_a_phone(string code)
+    {
+        UseLanguage(code);
+        _invites.Waiting.Add(new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false));
+
+        AssertFitsAPhone(Render<InvitesPage>());
+    }
+}
