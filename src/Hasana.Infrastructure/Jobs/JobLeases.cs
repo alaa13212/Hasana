@@ -1,3 +1,4 @@
+using Hasana.Domain.Jobs;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;

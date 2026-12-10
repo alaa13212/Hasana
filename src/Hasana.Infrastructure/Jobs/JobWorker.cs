@@ -1,4 +1,5 @@
 using Hasana.Application.Jobs;
+using Hasana.Domain.Jobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

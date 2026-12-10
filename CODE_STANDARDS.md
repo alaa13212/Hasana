@@ -5,9 +5,10 @@
 The build and pre-commit hook enforce whatever a tool can check, and fail on any breach:
 
 - [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
-- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, and multi-line bodies without braces.
+- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, and entities, entity configurations and interfaces in the wrong layer.
 - [`BannedSymbols.txt`](BannedSymbols.txt) bans reading the system clock.
 - [`scripts/no-ponytail.sh`](scripts/no-ponytail.sh) rejects `ponytail:` comments in files the analyzers don't read.
+- [`scripts/check-razor.sh`](scripts/check-razor.sh) rejects raw controls, lists and tables in pages, and components that repeat one shape for different types.
 
 Review checks the rest.
 
@@ -55,11 +56,42 @@ List<Team> teams = new();
   9. Nested types, sorted by name
 - Never use `#region`. Split a large class instead.
 
+## Layers
+
+Each layer depends only on the layers below it: Domain, then Application, then Infrastructure and the server projects. The client depends on Application.
+
+| Layer | Holds | Never holds |
+|---|---|---|
+| `Hasana.Domain` | Entities (every type a `DbSet` holds), value objects, domain rules, and the interfaces domain logic calls | References to any other Hasana project |
+| `Hasana.Application` | `[RemoteService]` interfaces with their forms and results, refusals, validation, and the interfaces for what lies outside: database work, email, jobs, sessions | Implementations of what lies outside |
+| `Hasana.Infrastructure` | Implementations of Domain and Application interfaces, the `DbContext`, `IEntityTypeConfiguration<T>`, migrations, email, outside HTTP | Entities and interfaces |
+| `Hasana.Server`, `Hasana.Server.Apis` | The host and HTTP glue, implementing Application interfaces such as `ICurrentSession` | Entities and interfaces |
+| `Hasana.Server.Client` | Pages, components and the browser seams it implements itself | Entities' persistence and server work |
+
+- Lower layers declare interfaces; higher layers implement them. When Infrastructure needs a seam, declare the interface in Application (or Domain, when domain logic calls it) and implement it in Infrastructure.
+- Put each entity in Domain, beside the value objects it uses, and its `IEntityTypeConfiguration<T>` in Infrastructure.
+- Map an entity to the shape a caller needs with a factory on the target type, such as `SignedInPerson.From(person)`, not a method on the entity that reaches up a layer.
+
 ## Projects
 
 - Each project has an `AssemblyMarker` type for assembly scanning (`typeof(AssemblyMarker).Assembly`), so scanning never depends on an unrelated type staying where it is.
 - Each project that registers services does it in `DependencyInjection/ServiceCollectionExtensions.cs`, one `Add<Layer>` method the host calls. The host never registers a layer's internals itself.
 - The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand.
+
+## Generics
+
+Generics are the design tool against duplication. When two types, members or components differ only in the type they handle, write one generic and pass the type.
+
+- Write `<OptionField TValue="TeamRole">`, not `<TeamRoleField>` beside `<SettingField>`.
+- Write `ToInvariantString<T>(this T value) where T : IFormattable`, not one overload for `int` and another for `long`.
+- Constrain the type parameter to what the body needs (`IFormattable`, `INumber<T>`, `struct, Enum`), so the compiler checks every use.
+- When the varying part is behaviour rather than a type, pass it in (a `Func<T, string>` for an option's text, a `RenderFragment<T>` for a row) instead of copying the component.
+
+## Components
+
+- Build screens from reusable components in `Components/` and `Forms/`. A page composes components and writes no raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<label>`, `<form>`, `<table>`, `<ul>` or `<ol>`.
+- Start with small components, such as `ActionButton` and `RefusalAlert`. Grow a bold one, such as `ItemList<TItem>` or `RefusalForm<TModel>`, when a shape will repeat across many screens: make it generic over the item type and take templates for what varies.
+- Search `Components/` and `Forms/` before writing markup, and extend the component that exists instead of adding a near copy.
 
 ## Control Flow
 
@@ -97,11 +129,11 @@ Read the time only from the injected `TimeProvider`, never `DateTime.Now` or `Da
 
 ## EF Core Entities
 
-Configure each entity mapping at the lowest tier that expresses it:
+Entities live in `Hasana.Domain` (see [Layers](#layers)). Configure each entity mapping at the lowest tier that expresses it:
 
 1. **Conventions.** The context maps names to snake_case, so table and column names come from the `DbSet` and property names. A navigation property beside its `<Navigation>Id` property defines the foreign key, and a required foreign key cascades on delete.
 2. **Attributes** for what conventions miss: `[Key]` on a key not named `Id`, `[Column(TypeName = …)]` for a store type, `[StringLength]`, `[Index]`, and `[ForeignKey]` when the key property breaks the naming pattern or is also the primary key.
-3. **`IEntityTypeConfiguration<T>`** for what attributes cannot express, such as default values, value conversions and query filters.
+3. **`IEntityTypeConfiguration<T>`** in Infrastructure for what attributes cannot express, such as default values, value conversions and query filters.
 
 Configuration that restates a convention is dead code: delete it. `[Table]`, `[Column("name")]` and `HasForeignKey()` appear only where the name or key differs from the convention's result.
 

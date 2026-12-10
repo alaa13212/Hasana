@@ -1,14 +1,12 @@
 using System.ComponentModel.DataAnnotations;
-using Hasana.Application.SignIn;
 using Hasana.Domain.Names;
-using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
-namespace Hasana.Infrastructure.People;
+namespace Hasana.Domain.People;
 
 /// <summary>A person who works in the workspace.</summary>
 [Index(nameof(Email), IsUnique = true)]
-internal sealed class Person
+public sealed class Person
 {
     public long Id { get; set; }
 
@@ -23,6 +21,4 @@ internal sealed class Person
     public string? PasswordHash { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
-
-    public SignedInPerson ToSignedInPerson() => new(Id, Name, IsWorkspaceAdmin);
 }

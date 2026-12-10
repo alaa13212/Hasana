@@ -3,6 +3,8 @@ pre-commit:
   commands:
     logical-css:
       run: sh scripts/check-logical-css.sh
+    razor:
+      run: sh scripts/check-razor.sh
     build:
       run: dotnet build Hasana.slnx -warnaserror
     inspectcode:

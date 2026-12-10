@@ -2,6 +2,12 @@ namespace Hasana.Analyzers.Tests;
 
 public sealed class CodeStandardTests
 {
+    private const string EF_CORE = """
+        namespace Microsoft.EntityFrameworkCore { public class DbContext { } public class DbSet<T> { } public interface IEntityTypeConfiguration<T> { } }
+        namespace Sample { using Microsoft.EntityFrameworkCore;
+
+        """;
+
     private const string CLEAN = """
         using System;
         using System.Threading;
@@ -58,6 +64,7 @@ public sealed class CodeStandardTests
     [InlineData("HSN0011", "class A { event System.Action? Changed; void M() => Changed += () => { }; }")]
     [InlineData("HSN0015", "class A { int M(int[] v) { foreach (int i in v)\n if (i > 1)\n return i;\n return 0; } }")]
     [InlineData("HSN0014", "static class A { static int Twice(this int value) => value * 2; }")]
+    [InlineData("HSN0016", "static class A { static string Text(int value) => value.ToString(); static string Text(long value) => value.ToString(); }")]
     public async Task Each_breach_raises_its_diagnostic(string id, string source)
     {
         string[] ids = await AnalyzerRun.IdsAsync(("Sample/A.cs", source));
@@ -76,5 +83,39 @@ public sealed class CodeStandardTests
         string[] ids = await AnalyzerRun.IdsAsync(("Sample/A.cs", source));
 
         Assert.Contains("HSN0013", ids);
+    }
+
+    [Fact]
+    public async Task One_generic_method_raises_nothing()
+    {
+        const string source = "static class A { static string Text<T>(T value) where T : System.IFormattable => value.ToString(null, null); static string Text(int value, int width) => value.ToString().PadLeft(width); }";
+
+        string[] ids = await AnalyzerRun.IdsAsync(("Sample/A.cs", source));
+
+        Assert.Empty(ids);
+    }
+
+    [Theory]
+    [InlineData("Sample.Infrastructure", "class Team { } class Db : DbContext { DbSet<Team>? Teams { get; } }", "HSN0017")]
+    [InlineData("Sample.Application", "class Team { } class TeamConfiguration : IEntityTypeConfiguration<Team> { }", "HSN0018")]
+    [InlineData("Sample.Infrastructure", "interface ILink { }", "HSN0019")]
+    [InlineData("Sample.Server.Apis", "interface ILink { }", "HSN0019")]
+    public async Task Each_layer_breach_raises_its_diagnostic(string assemblyName, string source, string id)
+    {
+        string[] ids = await AnalyzerRun.IdsInAsync(assemblyName, ("Sample/Db.cs", EF_CORE + source + " }"));
+
+        Assert.Contains(id, ids);
+    }
+
+    [Theory]
+    [InlineData("Sample.Domain", "public interface ILink { }", "HSN0019")]
+    [InlineData("Sample.Application", "public interface ILink { }", "HSN0019")]
+    [InlineData("Sample.Infrastructure", "class Db : DbContext { DbSet<System.Uri>? Uris { get; } }", "HSN0017")]
+    [InlineData("Sample.Infrastructure", "class UriConfiguration : IEntityTypeConfiguration<System.Uri> { }", "HSN0018")]
+    public async Task Each_layer_holding_its_own_types_raises_nothing(string assemblyName, string source, string id)
+    {
+        string[] ids = await AnalyzerRun.IdsInAsync(assemblyName, ("Sample/Db.cs", EF_CORE + source + " }"));
+
+        Assert.DoesNotContain(id, ids);
     }
 }

@@ -3,10 +3,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 
-namespace Hasana.Infrastructure.Organisations;
+namespace Hasana.Domain.Organisations;
 
 /// <summary>The organisation that runs this install and its organisation settings; its one row exists once setup has run.</summary>
-internal sealed class Organisation
+public sealed class Organisation
 {
     /// <summary>The id of the one row.</summary>
     public const int ID = 1;

@@ -2,7 +2,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.People;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,7 +19,7 @@ internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> 
             return new SignInState(isSetUp, null);
 
         Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
-        return new SignInState(isSetUp, person?.ToSignedInPerson());
+        return new SignInState(isSetUp, person is null ? null : SignedInPerson.From(person));
     }
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
@@ -38,7 +37,7 @@ internal sealed class SignInService(HasanaDbContext db, IPasswordHasher<Person> 
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        await session.StartAsync(person.ToSignedInPerson());
+        await session.StartAsync(SignedInPerson.From(person));
     }
 
     public Task SignOutAsync(CancellationToken cancellationToken) => session.EndAsync();

@@ -1,4 +1,5 @@
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Organisations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

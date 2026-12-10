@@ -25,7 +25,7 @@ partial class AddJobs
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("Hasana.Infrastructure.Jobs.Job", b =>
+        modelBuilder.Entity("Hasana.Domain.Jobs.Job", b =>
             {
                 var id = b.Property<long>("Id")
                     .ValueGeneratedOnAdd()

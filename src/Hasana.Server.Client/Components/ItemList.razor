@@ -1,0 +1,42 @@
+@typeparam TItem
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Items is null)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else if (Items.Count == 0)
+{
+    <p>@EmptyText</p>
+}
+else
+{
+    <ul id="@Id" class="list rounded-box bg-base-200">
+        @foreach (TItem item in Items)
+        {
+            <li id="@ItemId?.Invoke(item)" class="list-row items-center">@ItemTemplate(item)</li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>The list's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The items, in the order they are listed; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem>? Items { get; set; }
+
+    /// <summary>What one row shows; a child marked <c>list-col-grow</c> takes the spare width.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ItemTemplate { get; set; } = null!;
+
+    /// <summary>The words shown when there are no items.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The element id of an item's row; null for none.</summary>
+    [Parameter]
+    public Func<TItem, string>? ItemId { get; set; }
+}

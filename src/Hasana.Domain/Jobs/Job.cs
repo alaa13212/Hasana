@@ -2,11 +2,11 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
 
-namespace Hasana.Infrastructure.Jobs;
+namespace Hasana.Domain.Jobs;
 
 /// <summary>A queued background job.</summary>
 [Index(nameof(RunAt))]
-internal sealed class Job
+public sealed class Job
 {
     public long Id { get; set; }
 

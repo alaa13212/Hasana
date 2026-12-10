@@ -3,9 +3,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Organisations;
-using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;

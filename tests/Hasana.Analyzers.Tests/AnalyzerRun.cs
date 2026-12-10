@@ -10,7 +10,6 @@ internal static class AnalyzerRun
 {
     private const string ASSEMBLY_NAME = "Sample";
     private const string ID_PREFIX = "HSN";
-    private const string MARKER_SOURCE = "namespace Sample; public sealed class AssemblyMarker;";
 
     private static readonly ImmutableArray<DiagnosticAnalyzer> ANALYZERS =
     [
@@ -20,6 +19,8 @@ internal static class AnalyzerRun
         new ParameterObjectAnalyzer(),
         new EventAnalyzer(),
         new ControlFlowAnalyzer(),
+        new LayeringAnalyzer(),
+        new RepeatedBodyAnalyzer(),
     ];
 
     private static readonly MetadataReference[] REFERENCES = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -27,14 +28,17 @@ internal static class AnalyzerRun
         .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
         .ToArray();
 
-    public static async Task<string[]> IdsAsync(params (string Path, string Source)[] files)
+    public static Task<string[]> IdsAsync(params (string Path, string Source)[] files) => IdsInAsync(ASSEMBLY_NAME, files);
+
+    /// <summary>The ids raised when the files compile into the named assembly.</summary>
+    public static async Task<string[]> IdsInAsync(string assemblyName, params (string Path, string Source)[] files)
     {
         SyntaxTree[] trees = files
-            .Append((Path: "Sample/AssemblyMarker.cs", Source: MARKER_SOURCE))
+            .Append((Path: "Sample/AssemblyMarker.cs", Source: $"namespace {assemblyName}; public sealed class AssemblyMarker;"))
             .Select(file => CSharpSyntaxTree.ParseText(file.Source, path: file.Path, cancellationToken: TestContext.Current.CancellationToken))
             .ToArray();
         CSharpCompilation compilation = CSharpCompilation.Create(
-            ASSEMBLY_NAME,
+            assemblyName,
             trees,
             REFERENCES,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));

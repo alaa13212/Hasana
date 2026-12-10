@@ -21,6 +21,8 @@ jobs:
           key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
       - name: Logical CSS only
         run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
+      - name: Pages from components, no repeated component shapes
+        run: sh scripts/check-razor.sh && sh scripts/check-razor.test.sh
       - name: Build with analyzers (warnings are errors)
         run: dotnet build Hasana.slnx
       - name: Format

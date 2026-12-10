@@ -1,0 +1,18 @@
+<section id="@Id" class="flex flex-col gap-2">
+    <h2 class="text-lg font-bold">@Heading</h2>
+    @ChildContent
+</section>
+
+@code {
+    /// <summary>The section's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The words that name the section.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>What the section holds.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}
