@@ -1,6 +1,8 @@
 using System.Net;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -43,6 +45,22 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         ISignInService browser = server.Api<ISignInService>(new CookieContainer());
         await browser.SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = link[prefix.Length..] }, Ct);
         Assert.True((await browser.GetStateAsync(Ct)).Person?.IsWorkspaceAdmin);
+    }
+
+    [Fact]
+    public async Task An_admin_link_does_not_sign_in_an_admin_who_has_been_deactivated()
+    {
+        string database = await postgres.CreateDatabaseAsync();
+        await using HasanaServer server = new(database);
+        await SignInProviderTests.SetUpAsync(server);
+        (_, string token) = await IssueAsync(server);
+        await using (HasanaDbContext db = TestDatabase.Open(database))
+            await db.People.ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DeactivatedAt, server.Clock.GetUtcNow()), Ct);
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
+            server.Api<ISignInService>(new CookieContainer()).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct));
+
+        Assert.Equal(Refusal.InvalidAdminSignInLink, refusal.Reason);
     }
 
     [Fact]

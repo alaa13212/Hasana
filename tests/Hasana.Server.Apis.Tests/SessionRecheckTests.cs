@@ -11,6 +11,8 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
 
+    private static readonly ProviderAccount SARA = new("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani");
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -122,6 +124,115 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         Assert.Equal([false, true], people.Select(person => person.IsDeactivated));
     }
 
+    [Fact]
+    public async Task A_provider_session_trades_its_refresh_token_at_every_re_check_and_goes_on()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer sara = await SignedInThroughProviderAsync(server);
+        ISignInService signIn = server.Api<ISignInService>(sara);
+
+        server.Clock.Advance(RECHECK - TimeSpan.FromSeconds(1));
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+        Assert.Equal(0, server.Provider.RefreshCount);
+
+        server.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+        Assert.Equal(1, server.Provider.RefreshCount);
+
+        server.Clock.Advance(RECHECK);
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+        Assert.Equal(2, server.Provider.RefreshCount);
+    }
+
+    [Fact]
+    public async Task A_provider_session_ends_at_the_re_check_after_the_provider_stops_honouring_it()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer sara = await SignedInThroughProviderAsync(server);
+        ISignInService signIn = server.Api<ISignInService>(sara);
+        server.Provider.Revoke(SARA.Subject);
+
+        server.Clock.Advance(RECHECK - TimeSpan.FromSeconds(1));
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+
+        server.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null((await signIn.GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task A_provider_session_ends_at_the_re_check_when_the_provider_cannot_be_reached()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer sara = await SignedInThroughProviderAsync(server);
+        server.Provider.IsDown = true;
+
+        server.Clock.Advance(RECHECK);
+
+        Assert.Null((await server.Api<ISignInService>(sara).GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task A_provider_without_refresh_tokens_leaves_the_re_check_to_the_account_state()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        server.Provider.HasRefreshTokens = false;
+        CookieContainer sara = await SignedInThroughProviderAsync(server);
+        ISignInService signIn = server.Api<ISignInService>(sara);
+        server.Provider.IsDown = true;
+
+        server.Clock.Advance(RECHECK);
+
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+        Assert.Equal(0, server.Provider.RefreshCount);
+    }
+
+    [Fact]
+    public async Task Deactivating_ends_a_provider_session_that_the_provider_still_honours()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        await SignInProviderTests.ConnectAsync(server, admin);
+        CookieContainer sara = new();
+        await server.SignInThroughProviderAsync(sara, SARA);
+        await DeactivateAsync(server.Api<IPersonService>(admin), SARA.Email);
+
+        server.Clock.Advance(RECHECK);
+
+        Assert.Null((await server.Api<ISignInService>(sara).GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task A_deactivated_person_cannot_sign_in_through_the_provider_at_once()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        await SignInProviderTests.ConnectAsync(server, admin);
+        await server.SignInThroughProviderAsync(new CookieContainer(), SARA);
+        await DeactivateAsync(server.Api<IPersonService>(admin), SARA.Email);
+        CookieContainer browser = new();
+        ISignInService signIn = server.Api<ISignInService>(browser);
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => signIn.FinishProviderSignInAsync(answer, Ct));
+
+        Assert.Equal(Refusal.PersonDeactivated, refusal.Reason);
+        Assert.Null((await signIn.GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task A_deactivated_person_cannot_use_an_invite_they_had_not_yet_accepted()
+    {
+        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        SentInvite sent = await server.Api<IInviteService>(admin).InviteAsync(InviteTests.Form(), Ct);
+        await DeactivateAsync(server.Api<IPersonService>(admin), InviteTests.INVITED_EMAIL);
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
+            server.Api<IInviteService>(new CookieContainer()).AcceptAsync(InviteTests.Accept(sent.Token), Ct));
+
+        Assert.Equal(Refusal.PersonDeactivated, refusal.Reason);
+    }
+
     /// <summary>The sign-in service of a browser signed in as the workspace admin of a set-up install.</summary>
     private static async Task<ISignInService> SignedInAdminAsync(HasanaServer server)
     {
@@ -138,11 +249,22 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         return omar;
     }
 
-    private static async Task DeactivateOmarAsync(HasanaServer server, CookieContainer admin)
+    private static Task DeactivateOmarAsync(HasanaServer server, CookieContainer admin) =>
+        DeactivateAsync(server.Api<IPersonService>(admin), InviteTests.INVITED_EMAIL);
+
+    private static async Task DeactivateAsync(IPersonService people, string email)
     {
-        IPersonService people = server.Api<IPersonService>(admin);
-        long omarId = (await people.ListAsync(Ct)).Single(person => !person.IsWorkspaceAdmin).Id;
-        await people.DeactivateAsync(omarId, Ct);
+        long id = (await people.ListAsync(Ct)).Single(person => person.Email == email).Id;
+        await people.DeactivateAsync(id, Ct);
+    }
+
+    /// <summary>Connects the provider as the workspace admin and signs Sara in through it in a new browser; that browser.</summary>
+    private static async Task<CookieContainer> SignedInThroughProviderAsync(HasanaServer server)
+    {
+        await SignInProviderTests.ConnectAsync(server, await SignInProviderTests.SetUpAsync(server));
+        CookieContainer sara = new();
+        Assert.Equal("Sara Al-Qahtani", (await server.SignInThroughProviderAsync(sara, SARA))?.Name);
+        return sara;
     }
 
     private static PasswordSignIn OmarsPassword() => new() { Email = InviteTests.INVITED_EMAIL, Password = InviteTests.INVITED_PASSWORD };
