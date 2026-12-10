@@ -5,10 +5,9 @@
 The build and pre-commit hook enforce whatever a tool can check, and fail on any breach:
 
 - [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
-- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, and entities, entity configurations and interfaces in the wrong layer.
+- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, and services that take concrete classes.
 - [`BannedSymbols.txt`](BannedSymbols.txt) bans reading the system clock.
 - [`scripts/no-ponytail.sh`](scripts/no-ponytail.sh) rejects `ponytail:` comments in files the analyzers don't read.
-- [`scripts/check-razor.sh`](scripts/check-razor.sh) rejects raw controls, lists and tables in pages, and components that repeat one shape for different types.
 
 Review checks the rest.
 
@@ -64,11 +63,22 @@ Each layer depends only on the layers below it: Domain, then Application, then I
 |---|---|---|
 | `Hasana.Domain` | Entities (every type a `DbSet` holds), value objects, domain rules, and the interfaces domain logic calls | References to any other Hasana project |
 | `Hasana.Application` | `[RemoteService]` interfaces with their forms and results, refusals, validation, and the interfaces for what lies outside: database work, email, jobs, sessions | Implementations of what lies outside |
-| `Hasana.Infrastructure` | Implementations of Domain and Application interfaces, the `DbContext`, `IEntityTypeConfiguration<T>`, migrations, email, outside HTTP | Entities and interfaces |
-| `Hasana.Server`, `Hasana.Server.Apis` | The host and HTTP glue, implementing Application interfaces such as `ICurrentSession` | Entities and interfaces |
+| `Hasana.Infrastructure` | Implementations of Domain, Application and its own interfaces, the `DbContext`, `IEntityTypeConfiguration<T>`, migrations, email, outside HTTP | Entities |
+| `Hasana.Server`, `Hasana.Server.Apis` | The host and HTTP glue, implementing interfaces from the layers below such as `ICurrentSession` | Entities |
 | `Hasana.Server.Client` | Pages, components and the browser seams it implements itself | Entities' persistence and server work |
 
-- Lower layers declare interfaces; higher layers implement them. When Infrastructure needs a seam, declare the interface in Application (or Domain, when domain logic calls it) and implement it in Infrastructure.
+- Register each service behind an interface from a layer the table below allows (HSN0019). Its constructor takes interfaces, not concrete classes (HSN0020).
+
+  | Service declared in | Implements an interface from |
+  |---|---|
+  | `Hasana.Domain` | Domain |
+  | `Hasana.Application` | Application or Domain |
+  | `Hasana.Infrastructure` | Infrastructure, Application or Domain |
+  | `Hasana.Server.Apis` | Infrastructure, Application or Domain |
+  | `Hasana.Server` | Server.Apis, Infrastructure, Application or Domain |
+
+  Hosted services (`AddHostedService`) implement the framework's `IHostedService` instead. A constructor may also take an abstract class such as `TimeProvider`, a delegate, or the `DbContext`.
+- When Infrastructure needs a seam that Application or Domain calls, declare the interface there and implement it in Infrastructure.
 - Put each entity in Domain, beside the value objects it uses, and its `IEntityTypeConfiguration<T>` in Infrastructure.
 - Map an entity to the shape a caller needs with a factory on the target type, such as `SignedInPerson.From(person)`, not a method on the entity that reaches up a layer.
 

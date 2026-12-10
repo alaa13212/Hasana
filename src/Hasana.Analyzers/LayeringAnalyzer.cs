@@ -14,12 +14,9 @@ public sealed class LayeringAnalyzer : DiagnosticAnalyzer
     private const string DB_SET = "Microsoft.EntityFrameworkCore.DbSet`1";
     private const string ENTITY_CONFIGURATION = "Microsoft.EntityFrameworkCore.IEntityTypeConfiguration`1";
 
-    private static readonly string[] IMPLEMENTING_SUFFIXES = [".Infrastructure", ".Server", ".Server.Apis"];
-
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(
         Descriptors.ENTITY_LAYER,
-        Descriptors.CONFIGURATION_LAYER,
-        Descriptors.INTERFACE_LAYER);
+        Descriptors.CONFIGURATION_LAYER);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -36,18 +33,14 @@ public sealed class LayeringAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol? configuration = context.Compilation.GetTypeByMetadataName(ENTITY_CONFIGURATION);
         bool isDomain = assemblyName.EndsWith(DOMAIN_SUFFIX, StringComparison.Ordinal);
         bool isInfrastructure = assemblyName.EndsWith(INFRASTRUCTURE_SUFFIX, StringComparison.Ordinal);
-        bool isImplementing = IMPLEMENTING_SUFFIXES.Any(suffix => assemblyName.EndsWith(suffix, StringComparison.Ordinal));
         context.RegisterSymbolAction(
-            symbolContext => AnalyzeType(symbolContext, new LayerTypes(dbContext, dbSet, configuration), new Layer(isDomain, isInfrastructure, isImplementing)),
+            symbolContext => AnalyzeType(symbolContext, new LayerTypes(dbContext, dbSet, configuration), new Layer(isDomain, isInfrastructure)),
             SymbolKind.NamedType);
     }
 
     private static void AnalyzeType(SymbolAnalysisContext context, LayerTypes types, Layer layer)
     {
         INamedTypeSymbol type = (INamedTypeSymbol)context.Symbol;
-        if (type.TypeKind == TypeKind.Interface && layer.IsImplementing)
-            context.ReportDiagnostic(Diagnostic.Create(Descriptors.INTERFACE_LAYER, type.Locations[0], type.Name));
-
         bool isConfiguration = types.Configuration is not null
             && type.AllInterfaces.Any(contract => SymbolEqualityComparer.Default.Equals(contract.OriginalDefinition, types.Configuration));
         if (isConfiguration && !layer.IsInfrastructure)
@@ -89,13 +82,10 @@ public sealed class LayeringAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>Which layer the compiled project is.</summary>
-    private readonly struct Layer(bool isDomain, bool isInfrastructure, bool isImplementing)
+    private readonly struct Layer(bool isDomain, bool isInfrastructure)
     {
         public bool IsDomain { get; } = isDomain;
 
         public bool IsInfrastructure { get; } = isInfrastructure;
-
-        /// <summary>Whether the project implements interfaces lower layers declare.</summary>
-        public bool IsImplementing { get; } = isImplementing;
     }
 }

@@ -23,7 +23,7 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
     private async Task<bool> TryRunNextAsync(CancellationToken stoppingToken)
     {
         await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-        JobLeases leases = scope.ServiceProvider.GetRequiredService<JobLeases>();
+        IJobLeases leases = scope.ServiceProvider.GetRequiredService<IJobLeases>();
         Job? job = await TryClaimNextAsync(leases, stoppingToken);
         if (job is null)
             return false;
@@ -49,7 +49,7 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
         return true;
     }
 
-    private async Task<Job?> TryClaimNextAsync(JobLeases leases, CancellationToken stoppingToken)
+    private async Task<Job?> TryClaimNextAsync(IJobLeases leases, CancellationToken stoppingToken)
     {
         try
         {

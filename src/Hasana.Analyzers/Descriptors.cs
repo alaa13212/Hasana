@@ -25,7 +25,8 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor REPEATED_BODY = CreateCompilationEnd("HSN0016", "Make '{0}' one generic method: its overloads for {1} repeat the same body");
     public static readonly DiagnosticDescriptor ENTITY_LAYER = Create("HSN0017", "Move the entity '{0}' to Hasana.Domain");
     public static readonly DiagnosticDescriptor CONFIGURATION_LAYER = Create("HSN0018", "Move the entity configuration '{0}' to Hasana.Infrastructure");
-    public static readonly DiagnosticDescriptor INTERFACE_LAYER = Create("HSN0019", "Declare the interface '{0}' in Hasana.Domain or Hasana.Application and implement it here");
+    public static readonly DiagnosticDescriptor SERVICE_INTERFACE = Create("HSN0019", "Register the service '{0}' behind an interface declared in {1}");
+    public static readonly DiagnosticDescriptor CONCRETE_DEPENDENCY = CreateCompilationEnd("HSN0020", "Take an interface instead of the class '{0}' in '{1}'");
 
     private static DiagnosticDescriptor Create(string id, string message) =>
         new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);

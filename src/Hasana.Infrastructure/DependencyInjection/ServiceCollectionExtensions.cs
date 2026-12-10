@@ -45,7 +45,7 @@ public static class ServiceCollectionExtensions
         if (!shouldRunJobs)
             return services;
 
-        services.AddScoped<JobLeases>();
+        services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
         return services;
     }

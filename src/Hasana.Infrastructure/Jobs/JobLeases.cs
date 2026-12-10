@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Jobs;
 
 /// <summary>Claims due jobs for a worker for a limited time and records how each claimed job ended.</summary>
-internal sealed class JobLeases(HasanaDbContext db, TimeProvider clock, ILogger<JobLeases> logger)
+internal sealed class JobLeases(HasanaDbContext db, TimeProvider clock, ILogger<JobLeases> logger) : IJobLeases
 {
     public const int MAX_ATTEMPTS = 5;
     public static readonly TimeSpan LEASE = TimeSpan.FromMinutes(5);
