@@ -1,3 +1,5 @@
+const EMPTY_LINE = "<p><br></p>";
+
 const COMMANDS = {
     bold: ["bold"],
     italic: ["italic"],
@@ -13,7 +15,7 @@ const COMMANDS = {
  * handle's remove is called.
  */
 export function attach(element, html, listener) {
-    element.innerHTML = html;
+    element.innerHTML = html || EMPTY_LINE;
     document.execCommand("defaultParagraphSeparator", false, "p");
 
     function changed() {
