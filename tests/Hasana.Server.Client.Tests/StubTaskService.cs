@@ -26,6 +26,8 @@ internal sealed class StubTaskService : ITaskService
 
     public List<TaskEditForm> Edits { get; } = new();
 
+    public List<string> Previews { get; } = new();
+
     public List<TaskStatusForm> Statuses { get; } = new();
 
     public List<MoveSubtaskForm> Moves { get; } = new();
@@ -54,7 +56,12 @@ internal sealed class StubTaskService : ITaskService
         return Task.CompletedTask;
     }
 
-    public Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken) => Task.FromResult($"<p>preview of {markdown}</p>");
+    public Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Previews.Add(markdown);
+        return Task.FromResult($"<p>preview of {markdown}</p>");
+    }
 
     public Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {

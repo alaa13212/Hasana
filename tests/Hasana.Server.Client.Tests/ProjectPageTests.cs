@@ -14,14 +14,14 @@ public sealed class ProjectPageTests : LocalisedContextBase
 {
     private readonly StubProjectService _projects = new();
     private readonly StubTaskService _tasks = new();
-    private readonly StubBrowserEditor _editor = new();
+    private readonly StubBrowserTextArea _textArea = new();
     private readonly StubBrowserElements _elements = new();
 
     public ProjectPageTests()
     {
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<IBrowserEditor>(_editor);
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
     }
 
@@ -154,6 +154,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("form"));
         Assert.Empty(page.FindAll("#task-pane input"));
         Assert.Contains("<strong>hero</strong>", page.Find("#task-pane .task-description").InnerHtml);
+        Assert.Empty(page.FindAll("#task-pane textarea"));
     }
 
     [Fact]
@@ -222,44 +223,113 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_editor_starts_with_the_description_and_every_format_is_offered()
+    public void The_editor_is_a_text_box_holding_the_Markdown_and_every_format_is_offered()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
         Open(page, 21);
 
-        Assert.Equal("Rig the **hero**", _editor.Html);
+        Assert.Equal("Rig the **hero**", page.Find("#task-description").GetAttribute("value"));
+        Assert.Equal("TEXTAREA", page.Find("#task-description").TagName);
         Assert.Equal(
-            ["Bold", "Italic", "Underline", "Link", "Numbered list", "Bulleted list", "Heading", "Quote"],
+            ["Bold", "Italic", "Strikethrough", "Link", "Heading", "Bulleted list", "Numbered list", "Quote", "Code"],
             page.FindAll("#task-description-toolbar button").Select(button => button.TextContent));
     }
 
     [Fact]
-    public void A_format_button_applies_its_format_to_the_editor()
+    public void A_format_button_applies_its_format_and_the_text_the_browser_answers_is_what_saves()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        _textArea.Answer = "Rig the *hero*";
+
+        page.FindAll("#task-description-toolbar button")[1].Click();
+
+        Assert.Equal("Rig the *hero*", page.Find("#task-description").GetAttribute("value"));
+        page.Find("#task-form").Submit();
+        Assert.Equal([EditorFormat.Italic], _textArea.Formats);
+        Assert.Equal("Rig the *hero*", Assert.Single(_tasks.Edits).Description);
+    }
+
+    [Fact]
+    public void A_format_the_browser_could_not_apply_leaves_the_text_alone()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
 
-        page.FindAll("#task-description-toolbar button")[1].Click();
+        page.FindAll("#task-description-toolbar button")[0].Click();
+        page.Find("#task-form").Submit();
 
-        Assert.Equal([EditorFormat.Italic], _editor.Formats);
+        Assert.Equal("Rig the **hero**", Assert.Single(_tasks.Edits).Description);
     }
 
     [Fact]
-    public void Saving_sends_the_name_and_what_was_typed_in_the_editor()
+    public void Saving_sends_the_name_and_what_was_typed_in_the_text_box()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
 
         page.Find("#task-name").Change("Rig the hero");
-        page.InvokeAsync(() => _editor.TypeAsync("<p>New <em>words</em></p>"));
+        page.Find("#task-description").Input("New _words_ and <script>x</script>");
         page.Find("#task-form").Submit();
 
         TaskEditForm sent = Assert.Single(_tasks.Edits);
-        Assert.Equal((StubProjectService.SETUP_TASK, "Rig the hero", "<p>New <em>words</em></p>"), (sent.TaskId, sent.Name, sent.Description));
+        Assert.Equal((StubProjectService.SETUP_TASK, "Rig the hero", "New _words_ and <script>x</script>"), (sent.TaskId, sent.Name, sent.Description));
+    }
+
+    [Fact]
+    public void Preview_shows_what_the_server_renders_for_the_text_typed_so_far_and_Write_returns_to_the_text_box()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        page.Find("#task-description").Input("Typed **now**");
+
+        page.Find("#task-description-preview").Click();
+
+        Assert.Equal(["Typed **now**"], _tasks.Previews);
+        Assert.Equal("<p>preview of Typed **now**</p>", page.Find("#task-description-rendered").InnerHtml);
+        Assert.Empty(page.FindAll("textarea#task-description"));
+        Assert.All(page.FindAll("#task-description-toolbar button"), button => Assert.True(button.HasAttribute("disabled")));
+
+        page.Find("#task-description-write").Click();
+
+        Assert.Equal("Typed **now**", page.Find("#task-description").GetAttribute("value"));
+        Assert.Empty(page.FindAll("#task-description-rendered"));
+    }
+
+    [Fact]
+    public void A_refused_preview_says_why_and_shows_no_html()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        _tasks.Refusal = Refusal.DescriptionTooLong;
+
+        page.Find("#task-description-preview").Click();
+
+        Assert.Empty(page.FindAll("#task-description-rendered"));
+        Assert.NotEmpty(page.Find("#task-description-field [role=alert]").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Write", "Preview")]
+    [InlineData("ar", "كتابة", "معاينة")]
+    public void The_Write_and_Preview_toggle_speaks_its_language(string code, string write, string preview)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Open(page, 21);
+
+        Assert.Equal(write, page.Find("#task-description-write").TextContent);
+        Assert.Equal(preview, page.Find("#task-description-preview").TextContent);
+        Assert.Equal("true", page.Find("#task-description-write").GetAttribute("aria-pressed"));
+        Assert.Equal("auto", page.Find("#task-description").GetAttribute("dir"));
     }
 
     [Fact]

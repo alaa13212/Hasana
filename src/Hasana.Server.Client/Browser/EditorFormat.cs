@@ -1,21 +1,23 @@
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>A formatting the rich text editor applies to the selected text.</summary>
+/// <summary>A piece of Markdown syntax the editor's toolbar wraps the selected text in or puts before its lines.</summary>
 public enum EditorFormat
 {
     Bold,
 
     Italic,
 
-    Underline,
+    Strikethrough,
 
     Link,
 
-    OrderedList,
+    Heading,
 
     BulletList,
 
-    Heading,
+    OrderedList,
 
     Quote,
+
+    Code,
 }

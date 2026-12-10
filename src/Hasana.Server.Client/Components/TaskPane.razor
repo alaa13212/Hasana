@@ -35,7 +35,8 @@
             <RefusalForm Id="task-form" Model="_edit" Send="SaveAsync" SubmitText="@Localizer["SaveTask"]" OnAccepted="ReloadAsync">
                 <FormSection>
                     <TextField Id="task-name" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_edit.Name"/>
-                    <RichTextField Id="task-description" Label="@Localizer["Description"]" @bind-Value="_edit.Description"/>
+                    <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
+                                   @bind-Value="_edit.Description"/>
                 </FormSection>
             </RefusalForm>
             <OptionPicker TValue="WorkStatus" Id="task-status" Label="@Localizer["Status"]" Items="STATUSES" ItemText="Localizer.Name"
@@ -45,7 +46,7 @@
         {
             <p class="text-lg font-bold"><UserText Text="@_task.Name"/></p>
             <span class="badge">@Localizer.Name(_task.Status)</span>
-            <div class="task-description">
+            <div class="task-description rich-text" dir="auto">
                 @if (_task.Description.Length == 0)
                 {
                     <p>@Localizer["NoDescription"]</p>
@@ -157,6 +158,8 @@
         await LoadAsync();
         await OnChanged.InvokeAsync();
     }
+
+    private Task<string> PreviewAsync(string markdown) => TaskService.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
     private Task SaveAsync(TaskEditForm form) => TaskService.EditTaskAsync(form, CancellationToken.None);
 

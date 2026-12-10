@@ -1,28 +1,58 @@
-@implements IAsyncDisposable
 @using System.Linq.Expressions
+@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@inject IBrowserEditor Editor
+@inject IBrowserTextArea TextArea
 @inject IStringLocalizer<Strings> Localizer
 
 <span id="@LabelId" class="label">@Label</span>
-<div id="@ToolbarId" class="flex flex-wrap gap-1" role="toolbar" aria-labelledby="@LabelId">
-    @foreach (EditorFormat format in FORMATS)
+<div id="@FieldId" class="flex flex-col gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="@ToolbarId" class="flex flex-wrap gap-1" role="toolbar" aria-labelledby="@LabelId">
+            @foreach (EditorFormat format in FORMATS)
+            {
+                <button type="button" class="btn btn-sm" disabled="@_isPreview" @onmousedown:preventDefault @onclick="() => FormatAsync(format)">@Localizer.Name(format)</button>
+            }
+        </div>
+        <div class="join" role="group" aria-labelledby="@LabelId">
+            <button id="@WriteId" type="button" class="@ModeClass(!_isPreview)" aria-pressed="@PressedOf(!_isPreview)" @onclick="ShowWriting">@Localizer["EditorWrite"]</button>
+            <button id="@PreviewId" type="button" class="@ModeClass(_isPreview)" aria-pressed="@PressedOf(_isPreview)" @onclick="PreviewAsync">@Localizer["EditorPreview"]</button>
+        </div>
+    </div>
+    @if (_isPreview)
     {
-        <button type="button" class="btn btn-sm" @onmousedown:preventDefault @onclick="() => FormatAsync(format)">@Localizer.Name(format)</button>
+        <RefusalAlert Refusal="_refusal"/>
+        @if (_refusal is null)
+        {
+            <div id="@RenderedId" class="rich-text min-h-32 w-full rounded-field border border-base-300 p-3" dir="auto">
+                @if (_html.Length == 0)
+                {
+                    <p>@Localizer["NoDescription"]</p>
+                }
+                else
+                {
+                    @((MarkupString)_html)
+                }
+            </div>
+        }
     }
+    else
+    {
+        <textarea id="@Id" @ref="_textArea" rows="8" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
+                  value="@Value" @oninput="InputAsync"></textarea>
+    }
+    <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 </div>
-<div id="@Id" @ref="_editable" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="@LabelId" dir="auto"
-     class="textarea min-h-32 w-full whitespace-normal" data-link-prompt="@Localizer["EditorLinkPrompt"]"></div>
-<FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 
 @code {
     private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
 
-    private ElementReference _editable;
-    private IAsyncDisposable? _attachment;
+    private ElementReference _textArea;
+    private bool _isPreview;
+    private string _html = string.Empty;
+    private Refusal? _refusal;
 
-    /// <summary>The editable element's id, which its label, toolbar and refusal ids start with.</summary>
+    /// <summary>The text box's id, which its label, toolbar, toggle and refusal ids start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
@@ -30,43 +60,77 @@
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>The HTML the editor starts with.</summary>
+    /// <summary>The Markdown in the text box.</summary>
     [Parameter]
     public string Value { get; set; } = string.Empty;
 
     [Parameter]
     public EventCallback<string> ValueChanged { get; set; }
 
-    /// <summary>The form property the HTML goes to.</summary>
+    /// <summary>The form property the Markdown goes to.</summary>
     [Parameter]
     public Expression<Func<string>> ValueExpression { get; set; } = null!;
+
+    /// <summary>Answers the HTML that Markdown shows as; refuses with a <see cref="RefusedException" />.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Task<string>> Preview { get; set; } = null!;
+
+    /// <summary>The words that show in an empty text box.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
     private string LabelId => $"{Id}-label";
 
+    private string FieldId => $"{Id}-field";
+
     private string ToolbarId => $"{Id}-toolbar";
+
+    private string WriteId => $"{Id}-write";
+
+    private string PreviewId => $"{Id}-preview";
+
+    private string RenderedId => $"{Id}-rendered";
 
     private string MessageId => $"{Id}-refusal";
 
-    public async ValueTask DisposeAsync()
+    private string TextAreaClass => $"textarea min-h-40 w-full font-mono {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
+
+    private static string ModeClass(bool isActive) => isActive ? "btn btn-sm btn-active join-item" : "btn btn-sm join-item";
+
+    private static string PressedOf(bool isPressed) => isPressed ? "true" : "false";
+
+    private async Task FormatAsync(EditorFormat format)
     {
-        if (_attachment is not null)
-            await _attachment.DisposeAsync();
+        string? text = await TextArea.FormatAsync(_textArea, format);
+        if (text is not null)
+            await ChangeAsync(text);
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            _attachment = await Editor.AttachAsync(new EditorBinding(_editable, Value, ChangedAsync));
-    }
+    private Task InputAsync(ChangeEventArgs change) => ChangeAsync((string?)change.Value ?? string.Empty);
 
-    private Task FormatAsync(EditorFormat format) => Editor.FormatAsync(_editable, format);
-
-    private async Task ChangedAsync(string html)
+    private async Task ChangeAsync(string text)
     {
-        await ValueChanged.InvokeAsync(html);
+        await ValueChanged.InvokeAsync(text);
         EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
+    }
+
+    private void ShowWriting() => _isPreview = false;
+
+    private async Task PreviewAsync()
+    {
+        _refusal = null;
+        try
+        {
+            _html = await Preview(Value);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        _isPreview = true;
     }
 }

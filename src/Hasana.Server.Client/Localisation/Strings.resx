@@ -858,8 +858,8 @@
   <data name="EditorFormatItalic" xml:space="preserve">
     <value>Italic</value>
   </data>
-  <data name="EditorFormatUnderline" xml:space="preserve">
-    <value>Underline</value>
+  <data name="EditorFormatStrikethrough" xml:space="preserve">
+    <value>Strikethrough</value>
   </data>
   <data name="EditorFormatLink" xml:space="preserve">
     <value>Link</value>
@@ -876,8 +876,14 @@
   <data name="EditorFormatQuote" xml:space="preserve">
     <value>Quote</value>
   </data>
-  <data name="EditorLinkPrompt" xml:space="preserve">
-    <value>Link address</value>
+  <data name="EditorFormatCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="EditorWrite" xml:space="preserve">
+    <value>Write</value>
+  </data>
+  <data name="EditorPreview" xml:space="preserve">
+    <value>Preview</value>
   </data>
   <data name="SaveMapping" xml:space="preserve">
     <value>Save mapping</value>
