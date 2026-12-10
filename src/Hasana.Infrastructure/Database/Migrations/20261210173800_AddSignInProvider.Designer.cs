@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261209204525_AddSignInProvider")]
+[Migration("20261210173800_AddSignInProvider")]
 partial class AddSignInProvider
 {
     /// <inheritdoc />
@@ -24,6 +24,54 @@ partial class AddSignInProvider
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<long>("InvitedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("invited_by_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("token_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_invites");
+
+                b.HasIndex("InvitedById")
+                    .HasDatabaseName("ix_invites_invited_by_id");
+
+                b.HasIndex("PersonId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_invites_person_id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_invites_token_hash");
+
+                b.ToTable("invites");
+            });
 
         modelBuilder.Entity("Hasana.Domain.Jobs.Job", b =>
             {
@@ -80,11 +128,28 @@ partial class AddSignInProvider
                     .HasColumnType("integer")
                     .HasColumnName("id");
 
+                b.Property<int>("AttachmentSizeLimitMegabytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("attachment_size_limit_megabytes");
+
+                b.Property<int>("BacklogCompletionWindowDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("backlog_completion_window_days");
+
                 b.Property<string>("DefaultLanguage")
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)")
                     .HasColumnName("default_language");
+
+                b.PrimitiveCollection<string[]>("DueDateReasonPresets")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("due_date_reason_presets");
+
+                b.Property<int>("MemberCapacity")
+                    .HasColumnType("integer")
+                    .HasColumnName("member_capacity");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -113,6 +178,94 @@ partial class AddSignInProvider
                 b.ToTable("organisations");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Organisations.OrganisationSettingChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<long>("ChangedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("changed_by_id");
+
+                b.Property<string>("ChangedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("changed_by_name");
+
+                b.PrimitiveCollection<string[]>("From")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("from");
+
+                b.Property<string>("Setting")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("setting");
+
+                b.PrimitiveCollection<string[]>("To")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("to");
+
+                b.HasKey("Id")
+                    .HasName("pk_organisation_setting_changes");
+
+                b.HasIndex("ChangedAt")
+                    .HasDatabaseName("ix_organisation_setting_changes_changed_at");
+
+                b.HasIndex("ChangedById")
+                    .HasDatabaseName("ix_organisation_setting_changes_changed_by_id");
+
+                b.ToTable("organisation_setting_changes");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.PasswordResets.PasswordReset", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("token_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_password_resets");
+
+                b.HasIndex("PersonId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_password_resets_person_id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_password_resets_token_hash");
+
+                b.ToTable("password_resets");
+            });
+
         modelBuilder.Entity("Hasana.Domain.People.Person", b =>
             {
                 var id = b.Property<long>("Id")
@@ -135,6 +288,12 @@ partial class AddSignInProvider
                 b.Property<bool>("IsWorkspaceAdmin")
                     .HasColumnType("boolean")
                     .HasColumnName("is_workspace_admin");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("language");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -272,6 +431,51 @@ partial class AddSignInProvider
                     .HasName("pk_data_protection_keys");
 
                 b.ToTable("data_protection_keys");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "InvitedBy")
+                    .WithMany()
+                    .HasForeignKey("InvitedById")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_invites_people_invited_by_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_invites_people_person_id");
+
+                b.Navigation("InvitedBy");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Organisations.OrganisationSettingChange", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "ChangedBy")
+                    .WithMany()
+                    .HasForeignKey("ChangedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_organisation_setting_changes_people_changed_by_id");
+
+                b.Navigation("ChangedBy");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.PasswordResets.PasswordReset", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_password_resets_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>

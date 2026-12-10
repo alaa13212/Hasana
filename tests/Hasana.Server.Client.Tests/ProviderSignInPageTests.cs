@@ -9,7 +9,7 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProviderSignInPageTests : LocalisedContextBase
 {
-    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null, true, true) };
+    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null, false, IsPasswordSignInOn: true, IsProviderConnected: true) };
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -47,7 +47,7 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     public void With_password_sign_in_off_only_the_provider_is_offered()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null, false, true);
+        _signIn.State = new SignInState(true, null, false, IsPasswordSignInOn: false, IsProviderConnected: true);
 
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
 
@@ -59,7 +59,7 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     public void Without_a_provider_only_the_password_is_offered()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null);
+        _signIn.State = new SignInState(true, null, false);
 
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
 

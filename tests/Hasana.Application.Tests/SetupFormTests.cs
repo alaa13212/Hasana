@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
+using Hasana.Application.Validation;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.RemoteService;
