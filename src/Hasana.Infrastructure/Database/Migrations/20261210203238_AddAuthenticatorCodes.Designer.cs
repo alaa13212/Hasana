@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261210180533_AddAuthenticatorCodes")]
+[Migration("20261210203238_AddAuthenticatorCodes")]
 partial class AddAuthenticatorCodes
 {
     /// <inheritdoc />
@@ -286,6 +286,10 @@ partial class AddAuthenticatorCodes
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeactivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deactivated_at");
 
                 b.Property<string>("Email")
                     .IsRequired()

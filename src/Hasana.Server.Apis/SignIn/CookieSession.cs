@@ -5,13 +5,19 @@ using Hasana.Domain.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.SignIn;
 
-/// <summary>A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use.</summary>
-internal sealed class CookieSession(IHttpContextAccessor accessor) : ICurrentSession
+/// <summary>
+///     A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use and is re-checked every
+///     <see cref="SessionRecheck.INTERVAL" />.
+/// </summary>
+internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider clock) : ICurrentSession
 {
     private const string COOKIE_NAME = "hasana.session";
+    private const string RECHECKED_AT_ITEM = "hasana.rechecked-at";
+    private const string REFRESH_TOKEN_NAME = "refresh_token";
 
     private static readonly TimeSpan LIFETIME = TimeSpan.FromDays(30);
 
@@ -32,28 +38,69 @@ internal sealed class CookieSession(IHttpContextAccessor accessor) : ICurrentSes
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.ExpireTimeSpan = LIFETIME;
         options.SlidingExpiration = true;
-        options.Events.OnValidatePrincipal = RenewAsync;
+        options.Events.OnValidatePrincipal = ValidateAsync;
         options.Events.OnRedirectToLogin = context => RespondAsync(context, StatusCodes.Status401Unauthorized);
         options.Events.OnRedirectToAccessDenied = context => RespondAsync(context, StatusCodes.Status403Forbidden);
     }
 
-    public Task StartAsync(SignedInPerson person)
+    public Task StartAsync(SignedInPerson person, string? providerRefreshToken = null)
     {
         Claim id = new(ClaimTypes.NameIdentifier, person.Id.ToInvariantString());
         ClaimsPrincipal principal = new(new ClaimsIdentity([id], CookieAuthenticationDefaults.AuthenticationScheme));
-        return Http.SignInAsync(principal, new AuthenticationProperties { IsPersistent = true });
+        AuthenticationProperties properties = new() { IsPersistent = true };
+        MarkRecheckedAt(properties, clock.GetUtcNow());
+        HoldRefreshToken(properties, providerRefreshToken);
+        return Http.SignInAsync(principal, properties);
     }
 
     public Task EndAsync() => Http.SignOutAsync();
 
-    private static Task RenewAsync(CookieValidatePrincipalContext context)
+    private static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
         DateTimeOffset now = context.Options.TimeProvider!.GetUtcNow();
+        if (IsRecheckDue(context.Properties, now) && !await RecheckAsync(context, now))
+            return;
+
         if (context.Properties.IssuedUtc is { } issued && now - issued >= RENEW_AFTER)
             context.ShouldRenew = true;
-
-        return Task.CompletedTask;
     }
+
+    /// <summary>Whether the session went <see cref="SessionRecheck.INTERVAL" /> since its last re-check, or has none on record.</summary>
+    private static bool IsRecheckDue(AuthenticationProperties properties, DateTimeOffset now) =>
+        !properties.Items.TryGetValue(RECHECKED_AT_ITEM, out string? text) ||
+        !DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset checkedAt) ||
+        now - checkedAt >= SessionRecheck.INTERVAL;
+
+    /// <summary>Re-checks the session and seals the outcome into its cookie; false when the session has ended.</summary>
+    private static async Task<bool> RecheckAsync(CookieValidatePrincipalContext context, DateTimeOffset now)
+    {
+        long? personId = long.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
+        SessionRecheck recheck = SessionRecheck.ENDED;
+        if (personId is { } known)
+        {
+            ISessionRechecks rechecks = context.HttpContext.RequestServices.GetRequiredService<ISessionRechecks>();
+            string? refreshToken = context.Properties.GetTokenValue(REFRESH_TOKEN_NAME);
+            recheck = await rechecks.RecheckAsync(new SessionToRecheck(known, refreshToken), context.HttpContext.RequestAborted);
+        }
+
+        if (!recheck.IsLive)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync();
+            return false;
+        }
+
+        MarkRecheckedAt(context.Properties, now);
+        HoldRefreshToken(context.Properties, recheck.ProviderRefreshToken);
+        context.ShouldRenew = true;
+        return true;
+    }
+
+    private static void MarkRecheckedAt(AuthenticationProperties properties, DateTimeOffset at) =>
+        properties.Items[RECHECKED_AT_ITEM] = at.ToString("O", CultureInfo.InvariantCulture);
+
+    private static void HoldRefreshToken(AuthenticationProperties properties, string? providerRefreshToken) =>
+        properties.StoreTokens(providerRefreshToken is null ? [] : [new AuthenticationToken { Name = REFRESH_TOKEN_NAME, Value = providerRefreshToken }]);
 
     private static Task RespondAsync(RedirectContext<CookieAuthenticationOptions> context, int statusCode)
     {

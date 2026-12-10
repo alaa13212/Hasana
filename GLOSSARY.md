@@ -62,8 +62,15 @@ _Avoid_: 2FA code, MFA token, one-time password
 An organisation setting that makes every password account add an authenticator code before it continues; off by default, and moot while password sign-in is off.
 
 **Session**:
-A browser's signed-in state for one person; a password session ends after 30 days without use.
+A browser's signed-in state for one person; a password session ends after 30 days without use, and every session is re-checked every 30 minutes.
 _Avoid_: Login (for the state; "sign in" is the act)
+
+**Re-check**:
+The silent check every 30 minutes that a session's person is still active and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
+
+**Deactivated person**:
+A person a workspace admin turned off: they cannot sign in at once and their sessions end at the next re-check, within 30 minutes; their work and history stay.
+_Avoid_: Disabled, suspended, deleted, offboarded
 
 **Sign-in provider**:
 The one outside service an organisation may connect so its people sign in to Hasana with their existing accounts; without one, people sign in with a Hasana password.

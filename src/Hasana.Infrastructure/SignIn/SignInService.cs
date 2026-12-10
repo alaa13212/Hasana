@@ -48,6 +48,9 @@ internal sealed class SignInService(
         if (person is null || result == PasswordVerificationResult.Failed)
             throw new RefusedException(Refusal.WrongEmailOrPassword);
 
+        if (person.IsDeactivated)
+            throw new RefusedException(Refusal.PersonDeactivated);
+
         if (person.HasAuthenticatorCode)
         {
             if (string.IsNullOrWhiteSpace(signIn.Code))

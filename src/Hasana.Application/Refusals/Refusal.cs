@@ -154,4 +154,10 @@ public enum Refusal
 
     /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
     NoPasswordAccount,
+
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in.</summary>
+    PersonDeactivated,
+
+    /// <summary>A workspace admin cannot deactivate themselves.</summary>
+    CannotDeactivateYourself,
 }
