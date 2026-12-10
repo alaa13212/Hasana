@@ -11,6 +11,9 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class WorkingCalendarTests(PostgresContainer postgres)
 {
+    private static readonly DayOfWeek[] MONDAY_TO_FRIDAY =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -49,10 +52,13 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
         WorkingCalendar sundayToThursday = new(await calendars.GetCalendarSettingsAsync(Ct), server.Clock);
         DateOnly dueBeforeTheChange = sundayToThursday.AddWorkingDays(sundayToThursday.Today, 3);
 
-        await ChangeWorkWeekAsync(database, [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday]);
-        WorkingCalendar mondayToFriday = new(await calendars.GetCalendarSettingsAsync(Ct), server.Clock);
+        await ChangeWorkWeekAsync(database, MONDAY_TO_FRIDAY);
+        CalendarSettings settingsAfterTheChange = await calendars.GetCalendarSettingsAsync(Ct);
+        WorkingCalendar mondayToFriday = new(settingsAfterTheChange, server.Clock);
 
+        Assert.Equal(MONDAY_TO_FRIDAY, settingsAfterTheChange.WorkWeek);
         Assert.Equal(new DateOnly(2026, 12, 13), dueBeforeTheChange);
+        Assert.Equal(dueBeforeTheChange, sundayToThursday.AddWorkingDays(sundayToThursday.Today, 3));
         Assert.Equal(new DateOnly(2026, 12, 11), mondayToFriday.AddWorkingDays(mondayToFriday.Today, 3));
     }
 
