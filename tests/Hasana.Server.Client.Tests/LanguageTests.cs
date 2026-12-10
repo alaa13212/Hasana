@@ -90,6 +90,7 @@ public sealed class LanguageTests
         AssertEveryValueHasWords<Refusal>();
         AssertEveryValueHasWords<OrganisationSetting>();
         AssertEveryValueHasWords<TeamRole>();
+        AssertEveryValueHasWords<TeamSource>();
     }
 
     [Theory]

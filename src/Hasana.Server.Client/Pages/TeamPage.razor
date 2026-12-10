@@ -44,7 +44,11 @@ else
                 </ItemTemplate>
             </ItemList>
 
-            @if (CanManage)
+            @if (IsProviderSource)
+            {
+                <p id="memberships-follow-provider" class="label whitespace-normal">@Localizer["MembershipsFollowProvider"]</p>
+            }
+            else if (CanManage)
             {
                 <RefusalForm Model="_membership" Send="SetMemberAsync" SubmitText="@Localizer["AddToTeam"]" OnAccepted="LoadAsync">
                     <FormSection Legend="@Localizer["AddPerson"]">
@@ -104,7 +108,9 @@ else
 
     private TeamSummary? Team => _list?.Teams.FirstOrDefault(team => team.Id == TeamId);
 
-    private bool CanManage => Team?.Rights.Has(TeamRight.ManageMembers) == true;
+    private bool IsProviderSource => _list?.Source == TeamSource.ProviderGroups;
+
+    private bool CanManage => Team?.Rights.Has(TeamRight.ManageMembers) == true && !IsProviderSource;
 
     private TeamTree Tree => new(_list!.Teams.Select(team => team.ToNode()));
 
@@ -143,7 +149,7 @@ else
             return;
 
         _members = await TeamService.GetMembersAsync(TeamId, CancellationToken.None);
-        _people = team.Rights.Has(TeamRight.ManageMembers) ? await TeamService.GetPeopleAsync(CancellationToken.None) : [];
+        _people = CanManage ? await TeamService.GetPeopleAsync(CancellationToken.None) : [];
         _subTeam.Name = string.Empty;
         _subTeam.ParentId = TeamId;
         _membership.TeamId = TeamId;
