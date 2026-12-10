@@ -621,6 +621,9 @@
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
     <value>You have no authenticator code.</value>
   </data>
+  <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
+    <value>Too many wrong codes. Wait 15 minutes, then try again.</value>
+  </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>Only a password account can have an authenticator code.</value>
   </data>

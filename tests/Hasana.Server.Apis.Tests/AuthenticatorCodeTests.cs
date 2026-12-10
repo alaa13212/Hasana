@@ -230,6 +230,58 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
     }
 
+    [Fact]
+    public async Task After_five_wrong_codes_in_a_row_every_code_is_refused_alike_for_fifteen_minutes()
+    {
+        await using Install install = await InstallAsync();
+        string secret = await install.OmarAddsACodeAsync();
+        ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
+        await install.FailSignInsAsync(secret, 5);
+
+        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct));
+        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(OmarSignIn(install.WrongCode(secret)), Ct));
+        install.Server.Clock.Advance(TimeSpan.FromMinutes(14));
+        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct));
+        install.Server.Clock.Advance(TimeSpan.FromMinutes(2));
+        await signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct);
+
+        Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
+    }
+
+    [Fact]
+    public async Task A_correct_code_starts_the_count_again()
+    {
+        await using Install install = await InstallAsync();
+        string secret = await install.OmarAddsACodeAsync();
+        ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
+        await install.FailSignInsAsync(secret, 4);
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+        await signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct);
+
+        await install.FailSignInsAsync(secret, 4);
+
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+        await signIn.SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct);
+    }
+
+    [Fact]
+    public async Task Wrong_codes_when_removing_a_code_count_towards_the_same_limit()
+    {
+        await using Install install = await InstallAsync();
+        string secret = await install.OmarAddsACodeAsync();
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            await AssertRefusedAsync(Refusal.WrongAuthenticatorCode,
+                () => install.OmarCodes.RemoveAsync(new RemoveAuthenticatorCodeForm { Code = install.WrongCode(secret) }, Ct));
+        }
+
+        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts,
+            () => install.OmarCodes.RemoveAsync(new RemoveAuthenticatorCodeForm { Code = install.CodeFor(secret) }, Ct));
+        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts,
+            () => install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(OmarSignIn(install.CodeFor(secret)), Ct));
+        Assert.True((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
+    }
+
     private static PasswordSignIn OmarSignIn(string code = "") =>
         new() { Email = OMAR_EMAIL, Password = InviteTests.INVITED_PASSWORD, Code = code };
 
@@ -290,6 +342,14 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
             AuthenticatorSetup setup = await OmarCodes.StartSetupAsync(Ct);
             await OmarCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Code = CodeFor(setup.Secret) }, Ct);
             return setup.Secret;
+        }
+
+        /// <summary>Omar's sign-in is tried with <paramref name="count" /> wrong codes, each refused as wrong.</summary>
+        public async Task FailSignInsAsync(string secret, int count)
+        {
+            ISignInService signIn = Server.Api<ISignInService>(new CookieContainer());
+            for (int attempt = 0; attempt < count; attempt++)
+                await AssertRefusedAsync(Refusal.WrongAuthenticatorCode, () => signIn.SignInAsync(OmarSignIn(WrongCode(secret)), Ct));
         }
 
         public async Task AdminRequiresCodesAsync()

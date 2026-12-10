@@ -40,6 +40,12 @@ public sealed class Person
     /// <summary>The step of the last authenticator code accepted, so a code works once; null until one is.</summary>
     public long? AuthenticatorLastStep { get; set; }
 
+    /// <summary>How many authenticator codes in a row were tried without one being right.</summary>
+    public int AuthenticatorFailedAttempts { get; set; }
+
+    /// <summary>Until when every authenticator code is refused after too many wrong ones, or null when none is.</summary>
+    public DateTimeOffset? AuthenticatorLockedUntil { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When a workspace admin deactivated the person, or null while they are active.</summary>

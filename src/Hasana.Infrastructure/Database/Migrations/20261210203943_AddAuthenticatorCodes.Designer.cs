@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261210203238_AddAuthenticatorCodes")]
+[Migration("20261210203943_AddAuthenticatorCodes")]
 partial class AddAuthenticatorCodes
 {
     /// <inheritdoc />
@@ -279,9 +279,17 @@ partial class AddAuthenticatorCodes
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("AuthenticatorFailedAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("authenticator_failed_attempts");
+
                 b.Property<long?>("AuthenticatorLastStep")
                     .HasColumnType("bigint")
                     .HasColumnName("authenticator_last_step");
+
+                b.Property<DateTimeOffset?>("AuthenticatorLockedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("authenticator_locked_until");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")

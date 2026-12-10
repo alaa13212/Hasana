@@ -160,4 +160,7 @@ public enum Refusal
 
     /// <summary>A workspace admin cannot deactivate themselves.</summary>
     CannotDeactivateYourself,
+
+    /// <summary>Too many authenticator codes were wrong in a row; every code is refused for a while, whether or not it is right.</summary>
+    TooManyAuthenticatorCodeAttempts,
 }

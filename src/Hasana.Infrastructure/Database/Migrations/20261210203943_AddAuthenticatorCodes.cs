@@ -1,3 +1,4 @@
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -10,10 +11,23 @@ internal partial class AddAuthenticatorCodes : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<int>(
+            name: "authenticator_failed_attempts",
+            table: "people",
+            type: "integer",
+            nullable: false,
+            defaultValue: 0);
+
         migrationBuilder.AddColumn<long>(
             name: "authenticator_last_step",
             table: "people",
             type: "bigint",
+            nullable: true);
+
+        migrationBuilder.AddColumn<DateTimeOffset>(
+            name: "authenticator_locked_until",
+            table: "people",
+            type: "timestamp with time zone",
             nullable: true);
 
         migrationBuilder.AddColumn<string>(
@@ -34,7 +48,15 @@ internal partial class AddAuthenticatorCodes : Migration
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropColumn(
+            name: "authenticator_failed_attempts",
+            table: "people");
+
+        migrationBuilder.DropColumn(
             name: "authenticator_last_step",
+            table: "people");
+
+        migrationBuilder.DropColumn(
+            name: "authenticator_locked_until",
             table: "people");
 
         migrationBuilder.DropColumn(

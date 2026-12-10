@@ -621,6 +621,9 @@
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
     <value>ليس لديك رمز مصادقة.</value>
   </data>
+  <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
+    <value>أخطأت في إدخال الرمز مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
+  </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>
   </data>
