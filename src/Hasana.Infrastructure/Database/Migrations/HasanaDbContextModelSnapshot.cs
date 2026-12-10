@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210174504_AddTeams";
+    public override string LastMigrationId => "20261210180138_AddTeamSource";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -162,6 +162,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("SetUpAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("set_up_at");
+
+                b.Property<string>("TeamSource")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("team_source");
 
                 b.Property<string>("TimeZone")
                     .IsRequired()
@@ -412,6 +418,62 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("sign_in_providers");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Teams.GroupMapping", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Group")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("group");
+
+                b.Property<string>("Role")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_group_mappings");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_group_mappings_team_id");
+
+                var index = b.HasIndex("Group", "TeamId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_group_mappings_group_team_id");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("group_mappings");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.SeenGroup", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_seen_at");
+
+                b.HasKey("Name")
+                    .HasName("pk_seen_groups");
+
+                b.ToTable("seen_groups");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>
             {
                 var id = b.Property<long>("Id")
@@ -547,6 +609,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_admin_sign_in_links_people_person_id");
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.GroupMapping", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .HasConstraintName("fk_group_mappings_teams_team_id");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>

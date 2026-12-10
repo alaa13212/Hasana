@@ -1,0 +1,128 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.TeamSources;
+using Hasana.Application.Validation;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.People;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Hasana.Infrastructure.TeamSources;
+
+internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson currentPerson, TimeProvider clock) : ITeamSourceService
+{
+    public async Task<TeamSourceSettings> GetAsync(CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        return await ReadAsync(cancellationToken);
+    }
+
+    public async Task<TeamSourceSettings> SwitchAsync(TeamSourceSwitch change, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        RefusalRules.Enforce(change);
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        Organisation organisation = await db.Organisations.FromSql($"SELECT * FROM organisations FOR UPDATE").SingleAsync(cancellationToken);
+        if (organisation.TeamSource != change.Source)
+        {
+            await RefuseUnlessReadyAsync(change.Source, cancellationToken);
+            Add(admin, new OrganisationSettingChange
+            {
+                Setting = OrganisationSetting.TeamSource,
+                From = [organisation.TeamSource.ToString()],
+                To = [change.Source.ToString()],
+            });
+            organisation.TeamSource = change.Source;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return await ReadAsync(cancellationToken);
+    }
+
+    public async Task<TeamSourceSettings> MapGroupAsync(GroupMappingForm form, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        RefusalRules.Enforce(form);
+        long? teamId = form.IsWorkspaceAdmin ? null : form.TeamId;
+        Team? team = teamId is null ? null : await db.Teams.SingleOrDefaultAsync(candidate => candidate.Id == teamId, cancellationToken);
+        if (!form.IsWorkspaceAdmin && team is null)
+            throw new RefusedException(Refusal.UnknownTeam);
+
+        string group = form.Group.Trim();
+        TeamRole? role = form.IsWorkspaceAdmin ? null : form.Role;
+        GroupMapping? existing = await db.GroupMappings.SingleOrDefaultAsync(mapping => mapping.Group == group && mapping.TeamId == teamId, cancellationToken);
+        if (existing is null)
+        {
+            GroupMapping added = new() { Group = group, TeamId = teamId, Role = role };
+            db.GroupMappings.Add(added);
+            Add(admin, MappingChange([], added.Describe(team?.Name)));
+        }
+        else if (existing.Role != role)
+        {
+            string[] before = existing.Describe(team?.Name);
+            existing.Role = role;
+            Add(admin, MappingChange(before, existing.Describe(team?.Name)));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return await ReadAsync(cancellationToken);
+    }
+
+    public async Task<TeamSourceSettings> UnmapGroupAsync(long mappingId, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        GroupMapping mapping = await db.GroupMappings.Include(candidate => candidate.Team).SingleOrDefaultAsync(candidate => candidate.Id == mappingId, cancellationToken)
+                               ?? throw new RefusedException(Refusal.UnknownGroupMapping);
+        Add(admin, MappingChange(mapping.Describe(mapping.Team?.Name), []));
+        db.GroupMappings.Remove(mapping);
+        await db.SaveChangesAsync(cancellationToken);
+        return await ReadAsync(cancellationToken);
+    }
+
+    private static OrganisationSettingChange MappingChange(string[] from, string[] to) =>
+        new() { Setting = OrganisationSetting.GroupMapping, From = from, To = to };
+
+    /// <summary>Refuses the provider's groups as the source while no provider is connected or no group makes anyone a workspace admin.</summary>
+    private async Task RefuseUnlessReadyAsync(TeamSource source, CancellationToken cancellationToken)
+    {
+        if (source != TeamSource.ProviderGroups)
+            return;
+        if (!await db.SignInProviders.AnyAsync(cancellationToken))
+            throw new RefusedException(Refusal.NoSignInProvider);
+        if (!await db.GroupMappings.AnyAsync(mapping => mapping.TeamId == null, cancellationToken))
+            throw new RefusedException(Refusal.NoAdminGroupMapped);
+    }
+
+    /// <summary>Adds <paramref name="change" /> to the change list as made now by <paramref name="admin" />.</summary>
+    private void Add(Person admin, OrganisationSettingChange change)
+    {
+        change.ChangedById = admin.Id;
+        change.ChangedByName = admin.Name;
+        change.ChangedAt = clock.GetUtcNow();
+        db.OrganisationSettingChanges.Add(change);
+    }
+
+    private async Task<TeamSourceSettings> ReadAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset recentSince = clock.GetUtcNow() - SeenGroup.RECENT;
+        List<MappedGroup> mappings = await db.GroupMappings.AsNoTracking()
+            .Select(mapping => new MappedGroup(mapping.Id, mapping.Group, mapping.TeamId, mapping.Team == null ? null : mapping.Team.Name, mapping.Role))
+            .ToListAsync(cancellationToken);
+        HashSet<string> mapped = mappings.Select(mapping => mapping.Group).ToHashSet(StringComparer.Ordinal);
+        List<string> seen = await db.SeenGroups.AsNoTracking().Where(group => group.LastSeenAt >= recentSince).Select(group => group.Name).ToListAsync(cancellationToken);
+        List<MemberlessTeam> memberless = await db.Teams.AsNoTracking()
+            .Where(team => !db.TeamMemberships.Any(membership => membership.TeamId == team.Id))
+            .OrderBy(team => team.Name).ThenBy(team => team.Id)
+            .Select(team => new MemberlessTeam(team.Id, team.Name))
+            .ToListAsync(cancellationToken);
+        return new TeamSourceSettings(
+            await db.ReadTeamSourceAsync(cancellationToken),
+            await db.SignInProviders.AnyAsync(cancellationToken),
+            mappings.OrderBy(mapping => mapping.Group, StringComparer.Ordinal).ThenBy(mapping => mapping.Id).ToList(),
+            seen.Where(group => !mapped.Contains(group)).Order(StringComparer.Ordinal).ToList(),
+            memberless);
+    }
+}

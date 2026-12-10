@@ -78,7 +78,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
         response_types_supported = new[] { "code" },
         subject_types_supported = new[] { "public" },
         id_token_signing_alg_values_supported = new[] { "RS256" },
-        scopes_supported = new[] { "openid", "email", "profile" },
+        scopes_supported = new[] { "openid", "email", "profile", "groups" },
         grant_types_supported = HasRefreshTokens ? new[] { "authorization_code", "refresh_token" } : new[] { "authorization_code" },
     };
 
@@ -90,6 +90,17 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
+        Dictionary<string, object> claims = new()
+        {
+            ["sub"] = grant.Account.Subject,
+            ["email"] = grant.Account.Email,
+            ["email_verified"] = ShouldSendEmailVerifiedAsText ? grant.Account.IsEmailVerified.ToString().ToLowerInvariant() : grant.Account.IsEmailVerified,
+            ["name"] = grant.Account.Name ?? grant.Account.Email,
+            ["nonce"] = grant.Nonce,
+        };
+        if (grant.Account.Groups is { } groups)
+            claims["groups"] = groups.ToArray();
+
         string idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = ISSUER,
@@ -98,14 +109,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
             NotBefore = now,
             Expires = now + TOKEN_LIFETIME,
             SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.RsaSha256),
-            Claims = new Dictionary<string, object>
-            {
-                ["sub"] = grant.Account.Subject,
-                ["email"] = grant.Account.Email,
-                ["email_verified"] = ShouldSendEmailVerifiedAsText ? grant.Account.IsEmailVerified.ToString().ToLowerInvariant() : grant.Account.IsEmailVerified,
-                ["name"] = grant.Account.Name ?? grant.Account.Email,
-                ["nonce"] = grant.Nonce,
-            },
+            Claims = claims,
         });
         return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken });
     }
