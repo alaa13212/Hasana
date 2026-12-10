@@ -111,6 +111,24 @@ A person in another team named when assigning that team; the team's lead or disp
 
 ## Tasks
 
+**Delivery project**:
+A project, owned by one team, whose List view shows every task by default; the kind of project that has an end.
+
+**Backlog**:
+A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
+
+**Section**:
+A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first.
+
+**Subtask**:
+A task under another task, in the project of its parent, kept in an order its editors change.
+
+**Quick add**:
+Capturing a To do task in a project's List view by typing its name alone and submitting.
+
+**Task pane**:
+The panel beside the List view that shows one task's name, rich description, status and subtasks and where they are changed; opened by clicking the task's row, with the name selected when the click lands on the name.
+
 **Requester**:
 The person who asked for a task's work; follows it and is told when it closes.
 _Avoid_: Review requester (that is the review's Author)
