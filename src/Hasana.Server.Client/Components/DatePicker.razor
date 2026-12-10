@@ -92,9 +92,11 @@
     private const string ARROW_UP_KEY = "ArrowUp";
     private const string PAGE_DOWN_KEY = "PageDown";
     private const string PAGE_UP_KEY = "PageUp";
+    private const string HOME_KEY = "Home";
+    private const string END_KEY = "End";
 
     private static readonly string[] NAVIGATION_KEYS =
-        [ARROW_RIGHT_KEY, ARROW_LEFT_KEY, ARROW_DOWN_KEY, ARROW_UP_KEY, PAGE_DOWN_KEY, PAGE_UP_KEY];
+        [ARROW_RIGHT_KEY, ARROW_LEFT_KEY, ARROW_DOWN_KEY, ARROW_UP_KEY, PAGE_DOWN_KEY, PAGE_UP_KEY, HOME_KEY, END_KEY];
 
     private static DateTimeFormatInfo Format => CultureInfo.CurrentCulture.DateTimeFormat;
 
@@ -221,6 +223,8 @@
             ARROW_UP_KEY => _focused.AddDays(-DateTimeFormatExtensions.DAYS_IN_WEEK),
             PAGE_DOWN_KEY => MonthAway(FORWARD),
             PAGE_UP_KEY => MonthAway(BACKWARD),
+            HOME_KEY => Format.FirstDayOfWeekOf(_focused),
+            END_KEY => Format.FirstDayOfWeekOf(_focused).AddDays(DateTimeFormatExtensions.DAYS_IN_WEEK - 1),
             _ => null,
         };
     }

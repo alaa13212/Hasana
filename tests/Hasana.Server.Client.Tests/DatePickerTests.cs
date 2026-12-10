@@ -116,7 +116,7 @@ public sealed class DatePickerTests : LocalisedContextBase
         JSRuntimeInvocation call = keyboard.VerifyInvoke("preventKeyDefaults");
         Assert.Equal(picker.Find("[role=dialog]").GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(call.Arguments[0]).Id);
         Assert.Equal(
-            ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "PageDown", "PageUp"],
+            ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"],
             Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]).Order());
     }
 
@@ -142,6 +142,22 @@ public sealed class DatePickerTests : LocalisedContextBase
         await DisposeComponentsAsync();
 
         keyboard.VerifyInvoke("remove");
+    }
+
+    [Theory]
+    [InlineData("en", "Home", "2026-12-06")]
+    [InlineData("en", "End", "2026-12-12")]
+    [InlineData("ar", "Home", "2026-12-05")]
+    [InlineData("ar", "End", "2026-12-11")]
+    public void Home_and_End_move_to_the_ends_of_the_week(string code, string key, string day)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown(key);
+
+        Assert.Equal(day, FocusedDay(picker).GetAttribute("data-date"));
     }
 
     [Fact]
