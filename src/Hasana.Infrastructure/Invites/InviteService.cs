@@ -16,10 +16,10 @@ namespace Hasana.Infrastructure.Invites;
 
 internal sealed class InviteService(
     HasanaDbContext db,
-    PasswordLinkCompletion completion,
+    IPasswordLinkCompletion completion,
     ICurrentSession session,
     IEmailSender sender,
-    EmailWriter writer,
+    IEmailWriter writer,
     TimeProvider clock,
     ILogger<InviteService> logger) : IInviteService
 {

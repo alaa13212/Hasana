@@ -14,9 +14,9 @@ namespace Hasana.Infrastructure.PasswordResets;
 
 internal sealed class PasswordResetService(
     HasanaDbContext db,
-    PasswordLinkCompletion completion,
+    IPasswordLinkCompletion completion,
     IEmailSender sender,
-    EmailWriter writer,
+    IEmailWriter writer,
     TimeProvider clock,
     ILogger<PasswordResetService> logger) : IPasswordResetService
 {

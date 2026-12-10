@@ -8,7 +8,7 @@ using Hasana.Domain.People;
 namespace Hasana.Infrastructure.Email;
 
 /// <summary>Writes the emails Hasana sends, each in the language its reader gets it in.</summary>
-internal sealed class EmailWriter(EmailSettings settings)
+internal sealed class EmailWriter(EmailSettings settings) : IEmailWriter
 {
     private static readonly ResourceManager STRINGS = new(typeof(EmailStrings));
 

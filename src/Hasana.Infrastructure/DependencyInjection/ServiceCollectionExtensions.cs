@@ -60,13 +60,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IWorkingCalendarService, WorkingCalendarService>();
-        services.AddScoped<PasswordLinkCompletion>();
+        services.AddScoped<IPasswordLinkCompletion, PasswordLinkCompletion>();
         services.AddScoped<IInviteService, InviteService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IPersonLanguageService, PersonLanguageService>();
         services.AddSingleton(EmailSettings.Read(configuration));
         services.AddScoped<IEmailSender, SmtpEmailSender>();
-        services.AddScoped<EmailWriter>();
+        services.AddScoped<IEmailWriter, EmailWriter>();
         if (!shouldRunJobs)
             return services;
 

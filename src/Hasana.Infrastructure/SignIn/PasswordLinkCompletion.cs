@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.SignIn;
 
 /// <summary>The last step of an <see cref="IPasswordLink" />: sets the password, uses the link up and starts a session.</summary>
-internal sealed class PasswordLinkCompletion(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session)
+internal sealed class PasswordLinkCompletion(HasanaDbContext db, IPasswordHasher<Person> hasher, ICurrentSession session) : IPasswordLinkCompletion
 {
     /// <summary>
     ///     Saves <paramref name="password" /> as the link's person's password with the link removed, then starts their session;
