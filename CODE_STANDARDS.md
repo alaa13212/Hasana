@@ -77,7 +77,7 @@ Each layer depends only on the layers below it: Domain, then Application, then I
   | `Hasana.Server.Apis` | Infrastructure, Application or Domain |
   | `Hasana.Server` | Server.Apis, Infrastructure, Application or Domain |
 
-  Hosted services (`AddHostedService`) implement the framework's `IHostedService` instead. A constructor may also take an abstract class such as `TimeProvider`, a delegate, or the `DbContext`.
+  Hosted services (`AddHostedService`) implement the framework's `IHostedService` instead. A constructor may also take an abstract class such as `TimeProvider`, a delegate, the `DbContext`, or a value registered as an instance, such as settings read from configuration (`AddSingleton(EmailSettings.Read(configuration))`).
 - When Infrastructure needs a seam that Application or Domain calls, declare the interface there and implement it in Infrastructure.
 - Put each entity in Domain, beside the value objects it uses, and its `IEntityTypeConfiguration<T>` in Infrastructure.
 - Map an entity to the shape a caller needs with a factory on the target type, such as `SignedInPerson.From(person)`, not a method on the entity that reaches up a layer.
