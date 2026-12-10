@@ -50,7 +50,7 @@ internal sealed class StubProjectService : IProjectService
     {
         Queries.Add(new ProjectQuery { ProjectId = query.ProjectId, Filter = query.Filter });
         if (query.ProjectId != LAUNCH)
-            throw new RefusedException(Hasana.Application.Refusals.Refusal.UnknownProject);
+            throw new RefusedException(Application.Refusals.Refusal.UnknownProject);
 
         return Task.FromResult(query.Filter is { } filter ? Launch with { Filter = filter } : Launch);
     }

@@ -9,7 +9,7 @@ public sealed class SeenGroup
     public static readonly TimeSpan RECENT = TimeSpan.FromDays(30);
 
     /// <summary>The group's name exactly as the sign-in provider sends it.</summary>
-    [Key] [StringLength(GroupMapping.MAX_GROUP_LENGTH)] public string Name { get; set; } = string.Empty;
+    [Key][StringLength(GroupMapping.MAX_GROUP_LENGTH)] public string Name { get; set; } = string.Empty;
 
     public DateTimeOffset LastSeenAt { get; set; }
 }

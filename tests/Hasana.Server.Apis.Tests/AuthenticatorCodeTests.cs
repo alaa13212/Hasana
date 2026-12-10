@@ -375,7 +375,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         public async Task AdminRequiresCodesAsync()
         {
             OrganisationSettings settings = await AdminSettings.GetAsync(Ct);
-            await AdminSettings.ChangeAsync(AuthenticatorCodeTests.Form(settings, isRequired: true), Ct);
+            await AdminSettings.ChangeAsync(Form(settings, isRequired: true), Ct);
         }
     }
 }

@@ -31,7 +31,7 @@ internal sealed class StubTaskService : ITaskService
     public List<MoveSubtaskForm> Moves { get; } = new();
 
     public Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken) =>
-        Tasks.TryGetValue(taskId, out TaskDetail? task) ? Task.FromResult(task) : throw new RefusedException(Hasana.Application.Refusals.Refusal.UnknownTask);
+        Tasks.TryGetValue(taskId, out TaskDetail? task) ? Task.FromResult(task) : throw new RefusedException(Application.Refusals.Refusal.UnknownTask);
 
     public Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {

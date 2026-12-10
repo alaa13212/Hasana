@@ -105,7 +105,11 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
         UseLanguage(code);
         _settings.Changes.Add(new SettingChange
         {
-            Setting = OrganisationSetting.AuthenticatorCodeRequirement, From = ["False"], To = ["True"], ChangedBy = "Huda", ChangedAt = NINE_UTC,
+            Setting = OrganisationSetting.AuthenticatorCodeRequirement,
+            From = ["False"],
+            To = ["True"],
+            ChangedBy = "Huda",
+            ChangedAt = NINE_UTC,
         });
 
         IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
