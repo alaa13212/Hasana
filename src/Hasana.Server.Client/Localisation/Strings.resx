@@ -870,6 +870,9 @@
   <data name="SaveTask" xml:space="preserve">
     <value>Save task</value>
   </data>
+  <data name="PrivateProject" xml:space="preserve">
+    <value>Private project</value>
+  </data>
   <data name="SubtaskOf" xml:space="preserve">
     <value>Subtask of {0}</value>
   </data>

@@ -870,6 +870,9 @@
   <data name="SaveTask" xml:space="preserve">
     <value>حفظ المهمة</value>
   </data>
+  <data name="PrivateProject" xml:space="preserve">
+    <value>مشروع خاص</value>
+  </data>
   <data name="SubtaskOf" xml:space="preserve">
     <value>مهمة فرعية من {0}</value>
   </data>

@@ -3,7 +3,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
@@ -12,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, ICurrentSession session, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, ICurrentSession session, IProjectAccess access, IAssignmentGate assignments, IRichText richText, IVisibility visibility, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -25,7 +27,7 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id)))
             .ToListAsync(cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
-        return new TaskDetail(task.Id, task.ProjectId, task.Project.Name, task.ParentId, task.Name, task.Description,
+        return new TaskDetail(task.Id, task.ProjectId, await ReadOwningProjectNameAsync(task, cancellationToken), task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks,
             task.Assignee is null ? null : PersonSummary.From(task.Assignee), await assignments.MayAssignAsync(task.Project.TeamId, cancellationToken),
@@ -139,6 +141,13 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             siblings[index].Position = index + 1;
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<string?> ReadOwningProjectNameAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await db.Projects.AsNoTracking().Where(scope.Projects).Where(project => project.Id == task.ProjectId)
+            .Select(project => project.Name).SingleOrDefaultAsync(cancellationToken);
     }
 
     private Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken) => tasks.FindAsync(taskId, cancellationToken);

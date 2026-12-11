@@ -3,13 +3,13 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>A task as its pane shows it: the description as Markdown and HTML, the subtasks in order, its projects, fields, tags and followers.</summary>
+/// <summary>A task as its pane shows it; <c>ProjectName</c> is null when the caller may not read the owning project.</summary>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects.</param>
 /// <param name="CanAddToProject">Whether the caller works on the projects of at least one team, so may add the task to one of them.</param>
 public sealed record TaskDetail(
     long Id,
     long ProjectId,
-    string ProjectName,
+    string? ProjectName,
     long? ParentId,
     string Name,
     string Description,

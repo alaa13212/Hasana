@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -56,6 +57,32 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal("/projects/1", pane.Find("#task-homes a").GetAttribute("href"));
         Assert.Contains("in Polish", pane.Find("#task-homes").TextContent);
         Assert.Empty(pane.FindAll("#remove-home-1"));
+    }
+
+    [Theory]
+    [InlineData("en", "Private project")]
+    [InlineData("ar", "مشروع خاص")]
+    public void An_owning_project_the_person_may_not_read_shows_as_a_private_project_link_without_its_name(string code, string privateProject)
+    {
+        UseLanguage(code);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { ProjectId = 9, ProjectName = null, Homes = [new TaskHomeView(1, "Launch", null, null, false)] };
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        IElement link = pane.Find("#task-private-project a");
+        Assert.Equal(privateProject, link.TextContent.Trim());
+        Assert.Equal("/projects/9", link.GetAttribute("href"));
+        Assert.Equal(["Launch"], pane.FindAll("#task-homes a").Select(home => home.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void An_owning_project_the_person_may_read_shows_no_private_project_link()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Empty(pane.FindAll("#task-private-project"));
     }
 
     [Fact]

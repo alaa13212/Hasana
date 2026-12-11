@@ -24,6 +24,10 @@
             }
         </ItemTemplate>
     </ItemList>
+    @if (Detail.ProjectName is null)
+    {
+        <p id="task-private-project" class="text-sm"><a class="link" href="@ProjectLink.PathOf(Detail.ProjectId)">@Localizer["PrivateProject"]</a></p>
+    }
 
     @if (Detail.CanAddToProject && _candidates.Count > 0)
     {
