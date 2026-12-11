@@ -19,7 +19,7 @@ public static class ServiceCollectionExtensions
     /// <summary>
     ///     Registers what a server process needs. With <paramref name="shouldServePages" /> that is the versioned HTTP API, the cookie sessions that sign
     ///     people in to it and the live updates hub; map them with <c>MapRemoteServices()</c> and <c>MapLiveUpdates()</c>. Without it, only a publisher
-    ///     that reaches the browsers on every web container, and only when <paramref name="configuration" /> sets a Redis server. Several web containers share live updates through that server.
+    ///     that reaches the browsers on every web container, and only when <paramref name="configuration" /> sets a Redis server.
     /// </summary>
     public static IServiceCollection AddServerApis(this IServiceCollection services, IConfiguration configuration, bool shouldServePages)
     {

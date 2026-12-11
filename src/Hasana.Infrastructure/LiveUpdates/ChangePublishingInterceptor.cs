@@ -63,7 +63,7 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
         }
     }
 
-    /// <summary>Publishes in the background, so a slow or unreachable publisher never holds the save; it logs a failure instead of throwing.</summary>
+    /// <summary>Publishes the items, logging a failure.</summary>
     private async Task PublishAsync(List<LiveItem> items)
     {
         if (items.Count == 0)
@@ -76,7 +76,7 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Live updates could not be published for {Items} after a save; other browsers keep showing the old data until they refresh. Check that the Redis server in Hasana__Redis is reachable", string.Join(", ", items));
+            logger.LogError(exception, "Live updates could not be published for {Items} after a save; other browsers keep showing the old data until they refresh. If Hasana__Redis is set, check that its Redis server is reachable", string.Join(", ", items));
         }
     }
 }
