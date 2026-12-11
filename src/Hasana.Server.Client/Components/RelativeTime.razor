@@ -1,0 +1,11 @@
+@using System.Globalization
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
+
+<time datetime="@At.ToString("O", CultureInfo.InvariantCulture)" title="@Formatter.BrowserTime(At)" class="text-muted text-sm">@Formatter.RelativeTime(At)</time>
+
+@code {
+    /// <summary>The moment shown, as words relative to now with its date and time in the browser's time zone on hover.</summary>
+    [Parameter, EditorRequired]
+    public DateTimeOffset At { get; set; }
+}

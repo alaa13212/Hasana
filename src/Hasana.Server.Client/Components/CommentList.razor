@@ -1,0 +1,109 @@
+@using Hasana.Application.Comments
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Extensions
+@inject ICommentService Comments
+@inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
+<PageSection Id="comments" Heading="@Localizer["Comments"]" HeadingLevel="3">
+    <RefusalAlert Refusal="_refusal"/>
+    <ItemList TItem="CommentView" Id="comment-list" Items="_comments" EmptyText="@Localizer["NoComments"]">
+        <ItemTemplate Context="comment">
+            <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                <p class="flex flex-wrap items-baseline gap-2 text-sm">
+                    <span class="font-medium"><UserText Text="@comment.Author.Name"/></span>
+                    <RelativeTime At="comment.CreatedAt"/>
+                </p>
+                @if (comment.IsDeleted)
+                {
+                    <p id="@($"comment-deleted-{comment.Id}")" class="text-muted">@Localizer["CommentDeleted"]</p>
+                }
+                else
+                {
+                    <div class="rich-text" dir="auto">@((MarkupString)comment.BodyHtml)</div>
+                }
+            </div>
+            @if (comment.IsOwn && comment.IsDeleted)
+            {
+                <ActionButton Id="@($"restore-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => ChangeAsync(() => Comments.RestoreCommentAsync(comment.Id, CancellationToken.None))"/>
+            }
+            else if (comment.IsOwn)
+            {
+                <ActionButton Id="@($"delete-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => ChangeAsync(() => Comments.DeleteCommentAsync(comment.Id, CancellationToken.None))"/>
+            }
+        </ItemTemplate>
+    </ItemList>
+
+    <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" OnAccepted="AddedAsync">
+        <FormSection>
+            <MentionPicker ProjectId="ProjectId" OnPicked="Mention"/>
+            <RichTextField Id="comment-body" Label="@Localizer["Comment"]" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync" @bind-Value="_form.Body"/>
+        </FormSection>
+    </RefusalForm>
+</PageSection>
+
+@code {
+    private readonly NewCommentForm _form = new();
+    private IReadOnlyList<CommentView>? _comments;
+    private Refusal? _refusal;
+    private long _loaded;
+
+    /// <summary>The id of the task whose comments show.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The id of the task's project, whose tasks can be mentioned.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == TaskId)
+            return;
+
+        _loaded = TaskId;
+        _form.TaskId = TaskId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _comments = await Comments.GetCommentsAsync(TaskId, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            _comments = [];
+        }
+    }
+
+    private Task AddAsync(NewCommentForm form) => Comments.AddCommentAsync(form, CancellationToken.None);
+
+    private Task<string> PreviewAsync(string markdown) => Comments.PreviewCommentAsync(markdown, CancellationToken.None);
+
+    private async Task AddedAsync()
+    {
+        _form.Body = string.Empty;
+        await LoadAsync();
+    }
+
+    private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);
+
+    /// <summary>Runs a change made outside the form, shows what it was refused for, if anything, and shows the comments again.</summary>
+    private async Task ChangeAsync(Func<Task> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change();
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+}

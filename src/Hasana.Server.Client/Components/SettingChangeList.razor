@@ -4,7 +4,8 @@
 @using Hasana.Application.Settings
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
-@inject TimeProvider Clock
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Changes.Count == 0)
@@ -80,6 +81,5 @@ else
         </span>;
 
     /// <summary>When a change was made, in the browser's time zone and the interface language.</summary>
-    private string When(DateTimeOffset changedAt) =>
-        TimeZoneInfo.ConvertTime(changedAt, Clock.LocalTimeZone).ToString("g", CultureInfo.CurrentCulture);
+    private string When(DateTimeOffset changedAt) => Formatter.BrowserTime(changedAt);
 }

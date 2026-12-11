@@ -4,6 +4,7 @@ using System.Resources;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -98,6 +99,7 @@ public sealed class LanguageTests
         AssertEveryValueHasWords<TaskFilter>();
         AssertEveryValueHasWords<EditorFormat>();
         AssertEveryValueHasWords<TeamSource>();
+        AssertEveryValueHasWords<MentionKind>();
     }
 
     [Theory]

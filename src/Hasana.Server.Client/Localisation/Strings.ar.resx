@@ -1008,4 +1008,88 @@
   <data name="WorkMenu" xml:space="preserve">
     <value>العمل</value>
   </data>
+  <data name="RefusalMissingComment" xml:space="preserve">
+    <value>اكتب تعليقًا في حدود 20000 حرف.</value>
+  </data>
+  <data name="RefusalUnknownComment" xml:space="preserve">
+    <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
+    <value>لا يحذف التعليق أو يستعيده إلا كاتبه.</value>
+  </data>
+  <data name="Comments" xml:space="preserve">
+    <value>التعليقات</value>
+  </data>
+  <data name="NoComments" xml:space="preserve">
+    <value>لا توجد تعليقات بعد.</value>
+  </data>
+  <data name="Comment" xml:space="preserve">
+    <value>التعليق</value>
+  </data>
+  <data name="CommentPlaceholder" xml:space="preserve">
+    <value>اكتب تعليقًا</value>
+  </data>
+  <data name="AddComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="DeleteComment" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="RestoreComment" xml:space="preserve">
+    <value>استعادة</value>
+  </data>
+  <data name="CommentDeleted" xml:space="preserve">
+    <value>حُذف هذا التعليق.</value>
+  </data>
+  <data name="Mention" xml:space="preserve">
+    <value>إشارة</value>
+  </data>
+  <data name="MentionKind" xml:space="preserve">
+    <value>الإشارة إلى</value>
+  </data>
+  <data name="MentionTarget" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="InsertMention" xml:space="preserve">
+    <value>إدراج</value>
+  </data>
+  <data name="MentionKindPerson" xml:space="preserve">
+    <value>شخص</value>
+  </data>
+  <data name="MentionKindTask" xml:space="preserve">
+    <value>مهمة</value>
+  </data>
+  <data name="MentionKindTeam" xml:space="preserve">
+    <value>فريق</value>
+  </data>
+  <data name="MentionKindProject" xml:space="preserve">
+    <value>مشروع</value>
+  </data>
+  <data name="MentionKindPortfolio" xml:space="preserve">
+    <value>محفظة</value>
+  </data>
+  <data name="Activity" xml:space="preserve">
+    <value>النشاط</value>
+  </data>
+  <data name="NoActivity" xml:space="preserve">
+    <value>لم يتغير شيء بعد.</value>
+  </data>
+  <data name="ActivityCreated" xml:space="preserve">
+    <value>أنشأ المهمة</value>
+  </data>
+  <data name="ActivityRenamed" xml:space="preserve">
+    <value>غيّر اسم المهمة من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="ActivityDescriptionChanged" xml:space="preserve">
+    <value>غيّر الوصف</value>
+  </data>
+  <data name="ActivityStatusChanged" xml:space="preserve">
+    <value>غيّر الحالة من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityAssigned" xml:space="preserve">
+    <value>أسند المهمة إلى {0}</value>
+  </data>
+  <data name="ActivitySubtaskAdded" xml:space="preserve">
+    <value>أضاف المهمة الفرعية «{0}»</value>
+  </data>
 </root>
