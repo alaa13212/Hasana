@@ -4,7 +4,9 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -33,11 +35,24 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
 
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<Section> Sections => Set<Section>();
+
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
+
+    public DbSet<SeenGroup> SeenGroups => Set<SeenGroup>();
+
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
+
+    /// <summary>Where the workspace's team memberships and roles come from.</summary>
+    public Task<TeamSource> ReadTeamSourceAsync(CancellationToken cancellationToken) =>
+        Organisations.Select(organisation => organisation.TeamSource).SingleAsync(cancellationToken);
 
     /// <summary>The workspace's team tree as it stands.</summary>
     public async Task<TeamTree> ReadTeamTreeAsync(CancellationToken cancellationToken) =>

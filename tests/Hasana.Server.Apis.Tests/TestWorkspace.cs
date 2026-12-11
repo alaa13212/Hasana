@@ -1,0 +1,95 @@
+using System.Net;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Setup;
+using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
+using Hasana.Domain.People;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Identity;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>A set-up workspace on its own database, its workspace admin signed in, with people added and signed in on demand.</summary>
+internal sealed class TestWorkspace : IAsyncDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly string _database;
+
+    public HasanaServer Server { get; }
+
+    public Member Admin { get; private set; } = null!;
+
+    private TestWorkspace(string database, HasanaServer server)
+    {
+        _database = database;
+        Server = server;
+    }
+
+    public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres)
+    {
+        string database = await postgres.CreateDatabaseAsync();
+        TestWorkspace workspace = new(database, new HasanaServer(database));
+        CookieContainer browser = new();
+        await workspace.Server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
+        SignInState state = await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct);
+        workspace.Admin = workspace.SignedIn(browser, state.Person!.Id);
+        return workspace;
+    }
+
+    /// <summary>Fails unless <paramref name="call" /> is refused with <paramref name="expected" />.</summary>
+    public static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
+        Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
+
+    public async ValueTask DisposeAsync() => await Server.DisposeAsync();
+
+    public async Task<long> CreateTeamAsync(string name, long? parentId = null) =>
+        await Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = name, ParentId = parentId }, Ct);
+
+    /// <summary>A person with a password account, added straight to the database, signed in in a browser of their own.</summary>
+    public async Task<Member> AddPersonAsync(string name)
+    {
+        string email = $"{name.Replace(' ', '.').ToLowerInvariant()}@alnoor.example";
+        Person person = new() { Name = name, Email = email, CreatedAt = HasanaServer.START };
+        person.PasswordHash = new PasswordHasher<Person>().HashPassword(person, SetupTests.PASSWORD);
+        await using (HasanaDbContext db = TestDatabase.Open(_database))
+        {
+            db.People.Add(person);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        CookieContainer browser = new();
+        await Server.Api<ISignInService>(browser).SignInAsync(new PasswordSignIn { Email = email, Password = SetupTests.PASSWORD }, Ct);
+        return SignedIn(browser, person.Id);
+    }
+
+    /// <summary>A new person with the team and role of <paramref name="seat" />.</summary>
+    public async Task<Member> AddPersonToAsync(string name, (long TeamId, TeamRole Role) seat)
+    {
+        Member person = await AddPersonAsync(name);
+        await Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = seat.TeamId, PersonId = person.Id, Role = seat.Role }, Ct);
+        return person;
+    }
+
+    private Member SignedIn(CookieContainer browser, long id) =>
+        new(id, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser));
+
+    /// <summary>A signed-in person and the services as their browser calls them.</summary>
+    internal sealed record Member(long Id, ITeamService Teams, IProjectService Projects, ITaskService Tasks)
+    {
+        public Task<long> CreateProjectAsync(string name, long teamId) =>
+            Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId }, Ct);
+
+        public Task<long> CreateBacklogAsync(string name, long teamId) =>
+            Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId, Kind = ProjectKind.Backlog }, Ct);
+
+        public Task<long> QuickAddAsync(long projectId, string name) =>
+            Tasks.QuickAddAsync(new QuickAddForm { ProjectId = projectId, Name = name }, Ct);
+
+        public Task<long> QuickAddAsync(QuickAddForm form) => Tasks.QuickAddAsync(form, Ct);
+    }
+}

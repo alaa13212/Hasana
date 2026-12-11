@@ -84,6 +84,42 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Requiring_authenticator_codes_is_a_switch_the_form_sends()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        Assert.False(page.Find("#authenticator-code-required").HasAttribute("checked"));
+        Assert.Equal("Require authenticator codes", page.Find("label[for=authenticator-code-required]").TextContent.Trim());
+
+        page.Find("#authenticator-code-required").Change(true);
+        page.Find("form").Submit();
+
+        Assert.True(Assert.Single(_settings.Forms).IsAuthenticatorCodeRequired);
+    }
+
+    [Theory]
+    [InlineData("en", "Require authenticator codes", "Off", "On")]
+    [InlineData("ar", "طلب رموز المصادقة", "متوقف", "قيد التشغيل")]
+    public void The_change_list_says_whether_authenticator_codes_went_from_off_to_on(string code, string setting, string before, string after)
+    {
+        UseLanguage(code);
+        _settings.Changes.Add(new SettingChange
+        {
+            Setting = OrganisationSetting.AuthenticatorCodeRequirement,
+            From = ["False"],
+            To = ["True"],
+            ChangedBy = "Huda",
+            ChangedAt = NINE_UTC,
+        });
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        IElement change = page.Find("#change-list ol > li");
+        Assert.Equal(setting, change.QuerySelector("p")!.TextContent);
+        Assert.Equal([before, after], change.QuerySelectorAll("dd").Select(value => value.TextContent));
+    }
+
+    [Fact]
     public void Presets_are_added_renamed_reordered_and_removed_while_Other_stays_last()
     {
         UseLanguage("en");
@@ -210,6 +246,24 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
         IElement[] values = page.FindAll("#change-list ol dd").ToArray();
         Assert.Equal("None", values[0].TextContent.Trim());
         Assert.Equal(["تغير النطاق", "Waiting"], values[1].QuerySelectorAll(".badge bdi[dir=auto]").Select(name => name.TextContent));
+    }
+
+    [Fact]
+    public void Team_source_and_group_mapping_changes_are_written_in_words()
+    {
+        UseLanguage("en");
+        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.TeamSource, From = ["Hasana"], To = ["ProviderGroups"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.GroupMapping, From = [], To = ["art-staff", "Member", "Art"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.GroupMapping, From = ["admins", "WorkspaceAdmin"], To = [], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+
+        Assert.Equal(
+            ["Team source", "Group mapping", "Group mapping"],
+            page.FindAll("#change-list ol li > p.font-medium").Select(name => name.TextContent));
+        Assert.Equal(
+            ["Managed in Hasana", "Provider's groups", "No mapping", "art-staff → Member in Art", "admins → Workspace admin", "No mapping"],
+            page.FindAll("#change-list ol dd").Select(value => value.TextContent.Trim()));
     }
 
     [Theory]

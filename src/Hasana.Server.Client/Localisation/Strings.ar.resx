@@ -567,4 +567,385 @@
   <data name="RefusalTeamBelowItself" xml:space="preserve">
     <value>لا يمكن وضع الفريق تحت نفسه أو تحت فريق أدنى منه.</value>
   </data>
+  <data name="WorkStatusToDo" xml:space="preserve">
+    <value>للتنفيذ</value>
+  </data>
+  <data name="WorkStatusInProgress" xml:space="preserve">
+    <value>قيد التنفيذ</value>
+  </data>
+  <data name="WorkStatusInReview" xml:space="preserve">
+    <value>قيد المراجعة</value>
+  </data>
+  <data name="WorkStatusAwaitingDecision" xml:space="preserve">
+    <value>بانتظار القرار</value>
+  </data>
+  <data name="WorkStatusChangesRequested" xml:space="preserve">
+    <value>مطلوب تعديلات</value>
+  </data>
+  <data name="WorkStatusReviewRejected" xml:space="preserve">
+    <value>رُفضت المراجعة</value>
+  </data>
+  <data name="WorkStatusDone" xml:space="preserve">
+    <value>تم</value>
+  </data>
+  <data name="WorkStatusRejected" xml:space="preserve">
+    <value>مرفوض</value>
+  </data>
+  <data name="ProjectKindDelivery" xml:space="preserve">
+    <value>مشروع تسليم</value>
+  </data>
+  <data name="ProjectKindBacklog" xml:space="preserve">
+    <value>قائمة الأعمال المؤجلة</value>
+  </data>
+  <data name="TaskFilterAll" xml:space="preserve">
+    <value>كل المهام</value>
+  </data>
+  <data name="TaskFilterOpenAndRecentlyClosed" xml:space="preserve">
+    <value>المفتوحة والمغلقة حديثًا</value>
+  </data>
+  <data name="RefusalMissingProjectName" xml:space="preserve">
+    <value>أدخل اسم المشروع.</value>
+  </data>
+  <data name="RefusalUnknownProjectKind" xml:space="preserve">
+    <value>اختر مشروع تسليم أو قائمة الأعمال المؤجلة.</value>
+  </data>
+  <data name="RefusalUnknownProject" xml:space="preserve">
+    <value>هذا المشروع لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalMissingSectionName" xml:space="preserve">
+    <value>أدخل اسم القسم.</value>
+  </data>
+  <data name="RefusalUnknownSection" xml:space="preserve">
+    <value>هذا القسم لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalUnknownTask" xml:space="preserve">
+    <value>هذه المهمة لم تعد موجودة. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalMissingTaskName" xml:space="preserve">
+    <value>أدخل اسم المهمة في حدود 500 حرف.</value>
+  </data>
+  <data name="RefusalDescriptionTooLong" xml:space="preserve">
+    <value>الوصف طويل جدًا. اختصره.</value>
+  </data>
+  <data name="RefusalUnknownStatus" xml:space="preserve">
+    <value>اختر إحدى حالات المهمة.</value>
+  </data>
+  <data name="RefusalProjectChangeNotAllowed" xml:space="preserve">
+    <value>لا ينشئ مشاريع الفريق المالك ولا يغيّرها إلا قائده وموزّعوه وأعضاؤه، أو قائد فريق أعلى منه أو موزّعوه.</value>
+  </data>
+  <data name="Projects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="NoProjects" xml:space="preserve">
+    <value>لا توجد مشاريع بعد.</value>
+  </data>
+  <data name="CreateProject" xml:space="preserve">
+    <value>إنشاء مشروع</value>
+  </data>
+  <data name="ProjectName" xml:space="preserve">
+    <value>اسم المشروع</value>
+  </data>
+  <data name="ProjectKind" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="OwningTeam" xml:space="preserve">
+    <value>الفريق المالك</value>
+  </data>
+  <data name="OrganisationSettingAuthenticatorCodeRequirement" xml:space="preserve">
+    <value>طلب رموز المصادقة</value>
+  </data>
+  <data name="SettingOn" xml:space="preserve">
+    <value>قيد التشغيل</value>
+  </data>
+  <data name="SettingOff" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="AuthenticatorCode" xml:space="preserve">
+    <value>رمز المصادقة</value>
+  </data>
+  <data name="AuthenticatorCodeFromApp" xml:space="preserve">
+    <value>الرمز من تطبيق المصادقة</value>
+  </data>
+  <data name="AuthenticatorNoPasswordAccount" xml:space="preserve">
+    <value>تحمي رموز المصادقة حسابات كلمة المرور، وليس لديك حساب منها.</value>
+  </data>
+  <data name="AuthenticatorIsSet" xml:space="preserve">
+    <value>يطلب تسجيل الدخول رمزًا من تطبيق المصادقة لديك.</value>
+  </data>
+  <data name="AuthenticatorNotSet" xml:space="preserve">
+    <value>ليس لديك رمز مصادقة.</value>
+  </data>
+  <data name="AuthenticatorIsRequired" xml:space="preserve">
+    <value>يشترط مسؤول مساحة العمل رمز مصادقة. أضف رمزًا للمتابعة.</value>
+  </data>
+  <data name="SetUpAuthenticatorCode" xml:space="preserve">
+    <value>إعداد رمز مصادقة</value>
+  </data>
+  <data name="AuthenticatorSetupSteps" xml:space="preserve">
+    <value>أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.</value>
+  </data>
+  <data name="OpenInAuthenticatorApp" xml:space="preserve">
+    <value>فتح في تطبيق المصادقة</value>
+  </data>
+  <data name="AddAuthenticatorCode" xml:space="preserve">
+    <value>إضافة رمز المصادقة</value>
+  </data>
+  <data name="RemoveAuthenticatorCode" xml:space="preserve">
+    <value>إزالة رمز المصادقة</value>
+  </data>
+  <data name="RefusalAuthenticatorCodeRequired" xml:space="preserve">
+    <value>أدخل الرمز الذي يعرضه تطبيق المصادقة.</value>
+  </data>
+  <data name="RefusalWrongAuthenticatorCode" xml:space="preserve">
+    <value>الرمز غير صحيح أو سبق استخدامه. انتظر الرمز التالي وحاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalAuthenticatorCodeAlreadySet" xml:space="preserve">
+    <value>لديك رمز مصادقة بالفعل. أزله قبل إضافة رمز آخر.</value>
+  </data>
+  <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
+    <value>ليس لديك رمز مصادقة.</value>
+  </data>
+  <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
+    <value>أخطأت في إدخال الرمز مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalNoPasswordAccount" xml:space="preserve">
+    <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>
+  </data>
+  <data name="OrganisationSettingTeamSource" xml:space="preserve">
+    <value>مصدر الفرق</value>
+  </data>
+  <data name="OrganisationSettingGroupMapping" xml:space="preserve">
+    <value>ربط المجموعات</value>
+  </data>
+  <data name="TeamSourceHasana" xml:space="preserve">
+    <value>تُدار في Hasana</value>
+  </data>
+  <data name="TeamSourceProviderGroups" xml:space="preserve">
+    <value>مجموعات المزوّد</value>
+  </data>
+  <data name="NoMapping" xml:space="preserve">
+    <value>لا ربط</value>
+  </data>
+  <data name="GroupMappedToAdmin" xml:space="preserve">
+    <value>{0} ← مسؤول مساحة العمل</value>
+  </data>
+  <data name="GroupMappedToRole" xml:space="preserve">
+    <value>{0} ← {1} في {2}</value>
+  </data>
+  <data name="TeamSource" xml:space="preserve">
+    <value>مصدر الفرق</value>
+  </data>
+  <data name="TeamSourceHasanaStatus" xml:space="preserve">
+    <value>عضويات الفرق تُدار في Hasana.</value>
+  </data>
+  <data name="TeamSourceProviderGroupsStatus" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد عند كل تسجيل دخول، ولا يغيّرها Hasana.</value>
+  </data>
+  <data name="UseProviderGroups" xml:space="preserve">
+    <value>استخدام مجموعات المزوّد</value>
+  </data>
+  <data name="UseHasanaForTeams" xml:space="preserve">
+    <value>إدارة الفرق في Hasana</value>
+  </data>
+  <data name="SwitchToHasanaHint" xml:space="preserve">
+    <value>العودة تُبقي العضويات كما هي الآن، ويستطيع مسؤولو مساحة العمل والقادة تعديلها من جديد.</value>
+  </data>
+  <data name="ConnectProviderFirstHint" xml:space="preserve">
+    <value>اربط مزوّد تسجيل دخول قبل استخدام مجموعاته.</value>
+  </data>
+  <data name="GroupMappings" xml:space="preserve">
+    <value>ربط المجموعات</value>
+  </data>
+  <data name="NoGroupMappings" xml:space="preserve">
+    <value>لم تُربط أي مجموعة بعد.</value>
+  </data>
+  <data name="MapGroup" xml:space="preserve">
+    <value>ربط مجموعة</value>
+  </data>
+  <data name="GroupName" xml:space="preserve">
+    <value>المجموعة</value>
+  </data>
+  <data name="GroupNameHint" xml:space="preserve">
+    <value>كما يرسلها المزوّد تمامًا.</value>
+  </data>
+  <data name="GroupIsWorkspaceAdmin" xml:space="preserve">
+    <value>أعضاء هذه المجموعة مسؤولو مساحة العمل</value>
+  </data>
+  <data name="Team" xml:space="preserve">
+    <value>الفريق</value>
+  </data>
+  <data name="ChooseTeam" xml:space="preserve">
+    <value>اختر فريقًا</value>
+  </data>
+  <data name="ProjectNotFound" xml:space="preserve">
+    <value>هذا المشروع غير موجود.</value>
+  </data>
+  <data name="OwnedBy" xml:space="preserve">
+    <value>يملكه {0}</value>
+  </data>
+  <data name="ShowTasks" xml:space="preserve">
+    <value>عرض</value>
+  </data>
+  <data name="QuickAddTask" xml:space="preserve">
+    <value>إضافة مهمة</value>
+  </data>
+  <data name="AddTask" xml:space="preserve">
+    <value>إضافة</value>
+  </data>
+  <data name="NoTasks" xml:space="preserve">
+    <value>لا توجد مهام هنا.</value>
+  </data>
+  <data name="NoSection" xml:space="preserve">
+    <value>بلا قسم</value>
+  </data>
+  <data name="SectionName" xml:space="preserve">
+    <value>اسم القسم</value>
+  </data>
+  <data name="AddSection" xml:space="preserve">
+    <value>إضافة قسم</value>
+  </data>
+  <data name="TaskPane" xml:space="preserve">
+    <value>المهمة</value>
+  </data>
+  <data name="CloseTask" xml:space="preserve">
+    <value>إغلاق المهمة</value>
+  </data>
+  <data name="TaskName" xml:space="preserve">
+    <value>اسم المهمة</value>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="NoDescription" xml:space="preserve">
+    <value>لا يوجد وصف بعد.</value>
+  </data>
+  <data name="DescriptionPlaceholder" xml:space="preserve">
+    <value>صف المهمة</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="SaveTask" xml:space="preserve">
+    <value>حفظ المهمة</value>
+  </data>
+  <data name="SubtaskOf" xml:space="preserve">
+    <value>مهمة فرعية من {0}</value>
+  </data>
+  <data name="Subtasks" xml:space="preserve">
+    <value>المهام الفرعية</value>
+  </data>
+  <data name="SubtaskCount" xml:space="preserve">
+    <value>{0} مهام فرعية</value>
+  </data>
+  <data name="NoSubtasks" xml:space="preserve">
+    <value>لا توجد مهام فرعية بعد.</value>
+  </data>
+  <data name="SubtaskNameLabel" xml:space="preserve">
+    <value>إضافة مهمة فرعية</value>
+  </data>
+  <data name="MoveSubtaskUp" xml:space="preserve">
+    <value>نقل {0} لأعلى</value>
+  </data>
+  <data name="MoveSubtaskDown" xml:space="preserve">
+    <value>نقل {0} لأسفل</value>
+  </data>
+  <data name="TaskNotFound" xml:space="preserve">
+    <value>هذه المهمة غير موجودة.</value>
+  </data>
+  <data name="EditorFormatBold" xml:space="preserve">
+    <value>غامق</value>
+  </data>
+  <data name="EditorFormatItalic" xml:space="preserve">
+    <value>مائل</value>
+  </data>
+  <data name="EditorFormatStrikethrough" xml:space="preserve">
+    <value>مشطوب</value>
+  </data>
+  <data name="EditorFormatLink" xml:space="preserve">
+    <value>رابط</value>
+  </data>
+  <data name="EditorFormatOrderedList" xml:space="preserve">
+    <value>قائمة مرقّمة</value>
+  </data>
+  <data name="EditorFormatBulletList" xml:space="preserve">
+    <value>قائمة نقطية</value>
+  </data>
+  <data name="EditorFormatHeading" xml:space="preserve">
+    <value>عنوان</value>
+  </data>
+  <data name="EditorFormatQuote" xml:space="preserve">
+    <value>اقتباس</value>
+  </data>
+  <data name="EditorFormatCode" xml:space="preserve">
+    <value>شيفرة</value>
+  </data>
+  <data name="EditorWrite" xml:space="preserve">
+    <value>كتابة</value>
+  </data>
+  <data name="EditorPreview" xml:space="preserve">
+    <value>معاينة</value>
+  </data>
+  <data name="SaveMapping" xml:space="preserve">
+    <value>حفظ الربط</value>
+  </data>
+  <data name="RemoveMapping" xml:space="preserve">
+    <value>إزالة ربط {0}</value>
+  </data>
+  <data name="UnmappedGroups" xml:space="preserve">
+    <value>مجموعات ظهرت في عمليات دخول حديثة</value>
+  </data>
+  <data name="UnmappedGroupsHint" xml:space="preserve">
+    <value>اختر مجموعة لربطها.</value>
+  </data>
+  <data name="NoUnmappedGroups" xml:space="preserve">
+    <value>كل مجموعة ظهرت حديثًا مربوطة.</value>
+  </data>
+  <data name="MemberlessTeams" xml:space="preserve">
+    <value>فرق بلا أعضاء</value>
+  </data>
+  <data name="NoMemberlessTeams" xml:space="preserve">
+    <value>لكل فريق أعضاء.</value>
+  </data>
+  <data name="MembershipsFollowProvider" xml:space="preserve">
+    <value>العضويات تتبع مجموعات المزوّد، لذا تتغيّر عند تسجيل دخول كل عضو التالي.</value>
+  </data>
+  <data name="RefusalProviderGroupsMissing" xml:space="preserve">
+    <value>لم يرسل مزوّد تسجيل الدخول مجموعاتك، لذا لا يستطيع Hasana منحك الصلاحيات الصحيحة. اطلب ممن يدير المزوّد أن يرسل مطالبة المجموعات.</value>
+  </data>
+  <data name="RefusalMembershipsFollowProvider" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا لا يمكن تغييرها هنا.</value>
+  </data>
+  <data name="RefusalNoAdminGroupMapped" xml:space="preserve">
+    <value>اربط مجموعة بمسؤول مساحة العمل أولًا، حتى يبقى أحدٌ مسؤولًا عن مساحة العمل.</value>
+  </data>
+  <data name="RefusalMissingGroupName" xml:space="preserve">
+    <value>اكتب اسم المجموعة.</value>
+  </data>
+  <data name="RefusalUnknownGroupMapping" xml:space="preserve">
+    <value>هذا الربط لم يعد موجودًا.</value>
+  </data>
+  <data name="RefusalUnknownTeamSource" xml:space="preserve">
+    <value>اختر Hasana أو مجموعات المزوّد.</value>
+  </data>
+  <data name="RefusalPersonDeactivated" xml:space="preserve">
+    <value>تم تعطيل هذا الحساب. اسأل مسؤول مساحة العمل.</value>
+  </data>
+  <data name="RefusalCannotDeactivateYourself" xml:space="preserve">
+    <value>لا يمكنك تعطيل حسابك بنفسك.</value>
+  </data>
+  <data name="People" xml:space="preserve">
+    <value>الأشخاص</value>
+  </data>
+  <data name="DeactivateIntro" xml:space="preserve">
+    <value>لا يستطيع الشخص المعطَّل تسجيل الدخول، وتنتهي جلساته خلال 30 دقيقة.</value>
+  </data>
+  <data name="NoPeople" xml:space="preserve">
+    <value>لا يوجد أشخاص بعد.</value>
+  </data>
+  <data name="Deactivated" xml:space="preserve">
+    <value>معطَّل</value>
+  </data>
+  <data name="Deactivate" xml:space="preserve">
+    <value>تعطيل</value>
+  </data>
 </root>

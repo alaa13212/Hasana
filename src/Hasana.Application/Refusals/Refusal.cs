@@ -139,4 +139,75 @@ public enum Refusal
 
     /// <summary>A team cannot be placed under itself or a team below it.</summary>
     TeamBelowItself,
+
+    /// <summary>The project name is empty or longer than the limit.</summary>
+    MissingProjectName,
+
+    /// <summary>The project kind is not Delivery or Backlog.</summary>
+    UnknownProjectKind,
+
+    /// <summary>No project has this id.</summary>
+    UnknownProject,
+
+    /// <summary>The section name is empty or longer than the limit.</summary>
+    MissingSectionName,
+
+    /// <summary>No section of the project has this id.</summary>
+    UnknownSection,
+
+    /// <summary>No task has this id.</summary>
+    UnknownTask,
+
+    /// <summary>The task name is empty or longer than the limit.</summary>
+    MissingTaskName,
+
+    /// <summary>The description is longer than the limit.</summary>
+    DescriptionTooLong,
+
+    /// <summary>The status is not one of the task statuses.</summary>
+    UnknownStatus,
+
+    /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
+    ProjectChangeNotAllowed,
+    /// <summary>The password account has an authenticator code, and sign-in came without one.</summary>
+    AuthenticatorCodeRequired,
+
+    /// <summary>The authenticator code does not match, or was already used.</summary>
+    WrongAuthenticatorCode,
+
+    /// <summary>The password account already has an authenticator code; remove it before adding another.</summary>
+    AuthenticatorCodeAlreadySet,
+
+    /// <summary>The password account has no authenticator code.</summary>
+    AuthenticatorCodeNotSet,
+
+    /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
+    NoPasswordAccount,
+
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in.</summary>
+    PersonDeactivated,
+
+    /// <summary>A workspace admin cannot deactivate themselves.</summary>
+    CannotDeactivateYourself,
+
+    /// <summary>Too many authenticator codes were wrong in a row; every code is refused for a while, whether or not it is right.</summary>
+    TooManyAuthenticatorCodeAttempts,
+
+    /// <summary>The sign-in provider's token left out the groups claim, which the Team source needs.</summary>
+    ProviderGroupsMissing,
+
+    /// <summary>Team memberships follow the sign-in provider's groups, so Hasana does not change them.</summary>
+    MembershipsFollowProvider,
+
+    /// <summary>No group is mapped to workspace admin, so nobody would stay a workspace admin under the provider's groups.</summary>
+    NoAdminGroupMapped,
+
+    /// <summary>The group name is empty or longer than the limit.</summary>
+    MissingGroupName,
+
+    /// <summary>No group mapping has this id.</summary>
+    UnknownGroupMapping,
+
+    /// <summary>The Team source is not Hasana or the provider's groups.</summary>
+    UnknownTeamSource,
 }

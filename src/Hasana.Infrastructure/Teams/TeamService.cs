@@ -21,7 +21,8 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
         TeamTree tree = new(teams.Select(team => team.ToNode()));
         return new TeamList(
             standing.IsWorkspaceAdmin,
-            teams.Select(team => new TeamSummary(team.Id, team.Name, team.ParentId, tree.RightsIn(team.Id, standing))).ToList());
+            teams.Select(team => new TeamSummary(team.Id, team.Name, team.ParentId, tree.RightsIn(team.Id, standing))).ToList(),
+            await db.ReadTeamSourceAsync(cancellationToken));
     }
 
     public async Task<IReadOnlyList<TeamMember>> GetMembersAsync(long teamId, CancellationToken cancellationToken)
@@ -38,6 +39,7 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
 
     public async Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken) =>
         await db.People.AsNoTracking()
+            .Where(person => person.DeactivatedAt == null)
             .OrderBy(person => person.Name)
             .ThenBy(person => person.Id)
             .Select(person => new PersonSummary(person.Id, person.Name, person.Email))
@@ -84,6 +86,7 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
     {
         RefusalRules.Enforce(form);
         await RefuseUnlessManagerAsync(form.TeamId, cancellationToken);
+        await RefuseWhileProviderManagesAsync(cancellationToken);
         long personId = form.PersonId!.Value;
         if (!await db.People.AnyAsync(person => person.Id == personId, cancellationToken))
             throw new RefusedException(Refusal.UnknownPerson);
@@ -100,9 +103,17 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
     public async Task RemoveMemberAsync(long teamId, long personId, CancellationToken cancellationToken)
     {
         await RefuseUnlessManagerAsync(teamId, cancellationToken);
+        await RefuseWhileProviderManagesAsync(cancellationToken);
         await db.TeamMemberships
             .Where(membership => membership.TeamId == teamId && membership.PersonId == personId)
             .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.MembershipsFollowProvider" /> while the Team source is the provider's groups.</summary>
+    private async Task RefuseWhileProviderManagesAsync(CancellationToken cancellationToken)
+    {
+        if (await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups)
+            throw new RefusedException(Refusal.MembershipsFollowProvider);
     }
 
     /// <summary>Refuses unless the caller may manage the members of <paramref name="teamId" />.</summary>

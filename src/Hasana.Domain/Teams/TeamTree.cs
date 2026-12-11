@@ -24,9 +24,9 @@ public sealed class TeamTree
     public bool IsSameOrBelow(long teamId, long otherId) => teamId == otherId || AncestorsOf(teamId).Contains(otherId);
 
     /// <summary>
-    ///     What the person with <paramref name="standing" /> may do to <paramref name="teamId" />: a lead of the team or
-    ///     of any team above acts as its lead and Dispatcher, a Dispatcher of the team or any team above acts as its
-    ///     Dispatcher, and leads and workspace admins manage its members and sub-teams; a workspace admin also moves it.
+    ///     What the person with <paramref name="standing" /> may do to <paramref name="teamId" />: leads and Dispatchers of
+    ///     the team or a team above act as its lead and Dispatcher, leads and workspace admins manage its members and
+    ///     sub-teams, admins move it, and its leads, Dispatchers and members work on its projects.
     /// </summary>
     public TeamRights RightsIn(long teamId, WorkspaceStanding standing)
     {
@@ -38,10 +38,12 @@ public sealed class TeamTree
         bool isLead = role == TeamRole.Lead || rolesAbove.Contains(TeamRole.Lead);
         bool isDispatcher = isLead || role == TeamRole.Dispatcher || rolesAbove.Contains(TeamRole.Dispatcher);
         bool canManage = isLead || standing.IsWorkspaceAdmin;
+        bool canWorkOnProjects = isDispatcher || role == TeamRole.Member;
         TeamRight rights = (isLead ? TeamRight.Lead : TeamRight.None)
                            | (isDispatcher ? TeamRight.Dispatch : TeamRight.None)
                            | (canManage ? TeamRight.ManageMembers | TeamRight.CreateSubTeam : TeamRight.None)
-                           | (standing.IsWorkspaceAdmin ? TeamRight.Move : TeamRight.None);
+                           | (standing.IsWorkspaceAdmin ? TeamRight.Move : TeamRight.None)
+                           | (canWorkOnProjects ? TeamRight.WorkOnProjects : TeamRight.None);
         return new TeamRights(role, rights);
     }
 }

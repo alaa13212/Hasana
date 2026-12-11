@@ -1,0 +1,197 @@
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private long _art;
+    private long _project;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartAsync(postgres);
+        _art = await _workspace.CreateTeamAsync("Art");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task Quick_add_captures_a_To_do_task_with_just_its_name()
+    {
+        long id = await _mona.QuickAddAsync(_project, "  Sketch the hero  ");
+
+        TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
+
+        Assert.Equal((id, "Sketch the hero", string.Empty, WorkStatus.ToDo, _project, "Spring release", (long?)null), (task.Id, task.Name, task.Description, task.Status, task.ProjectId, task.ProjectName, task.ParentId));
+        Assert.True(task.CanEdit);
+        Assert.Empty(task.Subtasks);
+    }
+
+    [Fact]
+    public async Task Quick_add_refuses_a_blank_name_a_section_of_another_project_and_an_unknown_project()
+    {
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        long otherSection = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = other, Name = "Design" }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.QuickAddAsync(_project, "   "));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => _mona.QuickAddAsync(new QuickAddForm { ProjectId = _project, SectionId = otherSection, Name = "Sketch" }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _mona.QuickAddAsync(_project + 100, "Sketch"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.QuickAddAsync(_project, new string('x', TaskItem.MAX_NAME_LENGTH + 1)));
+    }
+
+    [Fact]
+    public async Task A_task_takes_a_name_and_a_Markdown_description_that_is_stored_as_written_and_shown_as_html()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        const string markdown = "Use **bold** lines\n\n- Front <b>raw</b>\n- Click [here](javascript:alert(1)) <script>alert(1)</script>";
+
+        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = " Sketch the villain ", Description = markdown }, Ct);
+
+        TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
+        Assert.Equal(("Sketch the villain", markdown), (task.Name, task.Description));
+        Assert.Contains("<strong>bold</strong>", task.DescriptionHtml);
+        Assert.DoesNotContain("<script", task.DescriptionHtml);
+        Assert.DoesNotContain("<b>", task.DescriptionHtml);
+        Assert.DoesNotContain("javascript:", task.DescriptionHtml);
+        Assert.Contains("&lt;script&gt;", task.DescriptionHtml);
+    }
+
+    [Fact]
+    public async Task Hasana_links_show_the_current_names_of_people_tasks_and_projects_and_fall_back_to_their_text()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long other = await _mona.QuickAddAsync(_project, "Ink the hero");
+        string markdown = $"[@old](hasana:person/{_mona.Id}) [#old](hasana:task/{other}) [old](hasana:project/{_project}) " +
+                          $"[@gone](hasana:person/{_mona.Id + 1000}) [#gone](hasana:task/{other + 1000}) [gone](hasana:project/{_project + 1000}) ![pic.png](hasana:attachment/1)";
+        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = markdown }, Ct);
+
+        string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
+
+        Assert.Equal(
+            $"<p><span class=\"mention\">Mona Al-Saud</span> <a href=\"/projects/{_project}\" class=\"mention\">#{other} Ink the hero</a> " +
+            $"<a href=\"/projects/{_project}\" class=\"mention\">Spring release</a> @gone #gone gone pic.png</p>\n",
+            html);
+    }
+
+    [Fact]
+    public async Task A_preview_renders_unsaved_Markdown_the_way_a_description_is_shown()
+    {
+        string html = await _mona.Tasks.PreviewDescriptionAsync($"**hi** [@x](hasana:person/{_mona.Id}) <script>x</script>", Ct);
+
+        Assert.Equal("<p><strong>hi</strong> <span class=\"mention\">Mona Al-Saud</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => _mona.Tasks.PreviewDescriptionAsync(new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1), Ct));
+    }
+
+    [Fact]
+    public async Task Editing_refuses_a_blank_name_an_overlong_description_and_an_unknown_task()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong,
+            () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1) }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id + 100, Name = "Sketch" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.GetTaskAsync(id + 100, Ct));
+    }
+
+    [Fact]
+    public async Task A_task_takes_each_of_the_eight_statuses()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        WorkStatus[] statuses =
+        [
+            WorkStatus.ToDo, WorkStatus.InProgress, WorkStatus.InReview, WorkStatus.AwaitingDecision,
+            WorkStatus.ChangesRequested, WorkStatus.ReviewRejected, WorkStatus.Done, WorkStatus.Rejected,
+        ];
+        Assert.Equal(statuses, Enum.GetValues<WorkStatus>());
+
+        foreach (WorkStatus status in statuses)
+        {
+            await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = status }, Ct);
+            Assert.Equal(status, (await _mona.Tasks.GetTaskAsync(id, Ct)).Status);
+        }
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatus, () => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = (WorkStatus)42 }, Ct));
+    }
+
+    [Fact]
+    public async Task Subtasks_are_ordered_and_move_among_their_siblings()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long first = await AddSubtaskAsync(id, "Outline");
+        long second = await AddSubtaskAsync(id, "Ink");
+        long third = await AddSubtaskAsync(id, "Colour");
+
+        Assert.Equal(["Outline", "Ink", "Colour"], await SubtaskNamesAsync(id));
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = third, Places = -2 }, Ct);
+        Assert.Equal(["Colour", "Outline", "Ink"], await SubtaskNamesAsync(id));
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = third, Places = 1 }, Ct);
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = first, Places = 5 }, Ct);
+        Assert.Equal(["Colour", "Ink", "Outline"], await SubtaskNamesAsync(id));
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = second, Places = -9 }, Ct);
+        Assert.Equal(["Ink", "Colour", "Outline"], await SubtaskNamesAsync(id));
+    }
+
+    [Fact]
+    public async Task A_subtask_is_a_task_of_its_own_that_the_project_list_counts_but_does_not_list()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long subtask = await AddSubtaskAsync(id, "Outline");
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = subtask, Status = WorkStatus.Done }, Ct);
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(subtask, Ct);
+        TaskRow row = Assert.Single((await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Sections.SelectMany(section => section.Tasks));
+
+        Assert.Equal(((long?)id, _project, WorkStatus.Done), (detail.ParentId, detail.ProjectId, detail.Status));
+        Assert.Equal((id, "Sketch", WorkStatus.ToDo, 1), (row.Id, row.Name, row.Status, row.SubtaskCount));
+    }
+
+    [Fact]
+    public async Task Subtasks_refuse_a_blank_name_an_unknown_parent_and_moves_of_a_task_that_is_not_one()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => AddSubtaskAsync(id, " "));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => AddSubtaskAsync(id + 100, "Outline"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = id, Places = 1 }, Ct));
+    }
+
+    [Theory]
+    [InlineData(TeamRole.Guest)]
+    [InlineData(null)]
+    public async Task Anyone_who_does_not_work_on_the_project_reads_its_tasks_and_changes_none(TeamRole? role)
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long subtask = await AddSubtaskAsync(id, "Outline");
+        TestWorkspace.Member person = role is { } teamRole
+            ? await _workspace.AddPersonToAsync("Omar Haddad", (_art, teamRole))
+            : await _workspace.AddPersonAsync("Omar Haddad");
+
+        Assert.False((await person.Tasks.GetTaskAsync(id, Ct)).CanEdit);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => person.QuickAddAsync(_project, "Ink"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => person.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = id, Name = "Ink" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => person.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Ink" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => person.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = WorkStatus.Done }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => person.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask, Places = 1 }, Ct));
+    }
+
+    private Task<long> AddSubtaskAsync(long parentId, string name) =>
+        _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parentId, Name = name }, Ct);
+
+    private async Task<string[]> SubtaskNamesAsync(long taskId) =>
+        (await _mona.Tasks.GetTaskAsync(taskId, Ct)).Subtasks.Select(subtask => subtask.Name).ToArray();
+}

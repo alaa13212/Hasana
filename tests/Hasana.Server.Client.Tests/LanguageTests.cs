@@ -5,7 +5,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
@@ -90,6 +93,11 @@ public sealed class LanguageTests
         AssertEveryValueHasWords<Refusal>();
         AssertEveryValueHasWords<OrganisationSetting>();
         AssertEveryValueHasWords<TeamRole>();
+        AssertEveryValueHasWords<WorkStatus>();
+        AssertEveryValueHasWords<ProjectKind>();
+        AssertEveryValueHasWords<TaskFilter>();
+        AssertEveryValueHasWords<EditorFormat>();
+        AssertEveryValueHasWords<TeamSource>();
     }
 
     [Theory]

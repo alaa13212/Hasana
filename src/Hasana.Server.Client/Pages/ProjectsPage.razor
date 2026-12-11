@@ -1,0 +1,67 @@
+@attribute [Route(ProjectsPage.ROUTE)]
+@using Hasana.Application.Projects
+@using Hasana.Application.Teams
+@using Hasana.Domain.Names
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IProjectService ProjectService
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["Projects"]"/>
+
+@if (_projects is null || _teams is null)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else
+{
+    <div class="flex flex-col gap-4">
+        <ItemList TItem="ProjectSummary" Id="projects" Items="_projects" EmptyText="@Localizer["NoProjects"]">
+            <ItemTemplate Context="project">
+                <div class="list-col-grow flex flex-col">
+                    <a class="link" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
+                    <span class="text-sm">@Localizer["OwnedBy", project.TeamName]</span>
+                </div>
+                <span class="badge">@Localizer.Name(project.Kind)</span>
+            </ItemTemplate>
+        </ItemList>
+
+        <RefusalForm Model="_newProject" Send="CreateAsync" SubmitText="@Localizer["CreateProject"]" OnAccepted="LoadAsync">
+            <FormSection>
+                <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
+                <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
+                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
+                             @bind-Value="_newProject.TeamId"/>
+            </FormSection>
+        </RefusalForm>
+    </div>
+}
+
+@code {
+    /// <summary>Where the list of projects lives.</summary>
+    public const string ROUTE = ProjectLink.ROOT;
+
+    private readonly NewProjectForm _newProject = new();
+    private IReadOnlyList<ProjectSummary>? _projects;
+    private TeamList? _teams;
+
+    /// <summary>No team yet, then every team in the workspace.</summary>
+    private IReadOnlyList<long?> Teams => [null, .. _teams!.Teams.Select(team => (long?)team.Id)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _projects = await ProjectService.GetProjectsAsync(CancellationToken.None);
+
+    private async Task CreateAsync(NewProjectForm form)
+    {
+        await ProjectService.CreateProjectAsync(form, CancellationToken.None);
+        form.Name = string.Empty;
+    }
+
+    private string TeamText(long? teamId) => _teams!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+}

@@ -14,7 +14,7 @@ else
     <ul id="@Id" class="list rounded-box bg-base-200">
         @foreach (TItem item in Items)
         {
-            <li id="@ItemId?.Invoke(item)" class="list-row items-center">@ItemTemplate(item)</li>
+            <li id="@ItemId?.Invoke(item)" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
         }
     </ul>
 }
@@ -35,6 +35,10 @@ else
     /// <summary>The words shown when there are no items.</summary>
     [Parameter, EditorRequired]
     public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>Runs when a row is clicked, outside any control in it that handles the click itself.</summary>
+    [Parameter]
+    public EventCallback<TItem> OnItemClick { get; set; }
 
     /// <summary>The element id of an item's row; null for none.</summary>
     [Parameter]

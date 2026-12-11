@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210174504_AddTeams";
+    public override string LastMigrationId => "20261210205332_AddProjectsAndTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -149,6 +149,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text[]")
                     .HasColumnName("due_date_reason_presets");
 
+                b.Property<bool>("IsAuthenticatorCodeRequired")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_authenticator_code_required");
+
                 b.Property<int>("MemberCapacity")
                     .HasColumnType("integer")
                     .HasColumnName("member_capacity");
@@ -162,6 +166,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("SetUpAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("set_up_at");
+
+                b.Property<string>("TeamSource")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("team_source");
 
                 b.Property<string>("TimeZone")
                     .IsRequired()
@@ -277,15 +287,35 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("AuthenticatorFailedAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("authenticator_failed_attempts");
+
+                b.Property<long?>("AuthenticatorLastStep")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authenticator_last_step");
+
+                b.Property<DateTimeOffset?>("AuthenticatorLockedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("authenticator_locked_until");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeactivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deactivated_at");
 
                 b.Property<string>("Email")
                     .IsRequired()
                     .HasMaxLength(320)
                     .HasColumnType("character varying(320)")
                     .HasColumnName("email");
+
+                b.Property<string>("EncryptedAuthenticatorSecret")
+                    .HasColumnType("text")
+                    .HasColumnName("encrypted_authenticator_secret");
 
                 b.Property<bool>("IsWorkspaceAdmin")
                     .HasColumnType("boolean")
@@ -324,6 +354,76 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_people_provider_subject");
 
                 b.ToTable("people");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_projects");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_projects_team_id");
+
+                b.ToTable("projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_sections");
+
+                b.HasIndex("ProjectId", "Position")
+                    .HasDatabaseName("ix_sections_project_id_position");
+
+                b.ToTable("sections");
             });
 
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
@@ -410,6 +510,128 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_sign_in_providers");
 
                 b.ToTable("sign_in_providers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskItem", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("description");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("name");
+
+                b.Property<long?>("ParentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("parent_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("status");
+
+                b.HasKey("Id")
+                    .HasName("pk_tasks");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_tasks_section_id");
+
+                b.HasIndex("ParentId", "Position")
+                    .HasDatabaseName("ix_tasks_parent_id_position");
+
+                b.HasIndex("ProjectId", "SectionId", "Position")
+                    .HasDatabaseName("ix_tasks_project_id_section_id_position");
+
+                b.ToTable("tasks");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.GroupMapping", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Group")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("group");
+
+                b.Property<string>("Role")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_group_mappings");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_group_mappings_team_id");
+
+                var index = b.HasIndex("Group", "TeamId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_group_mappings_group_team_id");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("group_mappings");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.SeenGroup", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_seen_at");
+
+                b.HasKey("Name")
+                    .HasName("pk_seen_groups");
+
+                b.ToTable("seen_groups");
             });
 
         modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>
@@ -537,6 +759,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_projects_teams_team_id");
+
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_sections_projects_project_id");
+
+                b.Navigation("Project");
+            });
+
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -547,6 +793,43 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_admin_sign_in_links_people_person_id");
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskItem", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Parent")
+                    .WithMany()
+                    .HasForeignKey("ParentId")
+                    .HasConstraintName("fk_tasks_tasks_parent_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_tasks_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Projects.Section", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .HasConstraintName("fk_tasks_sections_section_id");
+
+                b.Navigation("Parent");
+
+                b.Navigation("Project");
+
+                b.Navigation("Section");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.GroupMapping", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_group_mappings_teams_team_id");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Teams.Team", b =>

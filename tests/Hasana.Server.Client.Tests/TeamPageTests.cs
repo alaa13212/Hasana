@@ -74,6 +74,21 @@ public sealed class TeamPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void While_memberships_follow_the_provider_a_manager_sees_them_read_only()
+    {
+        UseLanguage("en");
+        _teams.List = _teams.List with { Source = TeamSource.ProviderGroups };
+
+        IRenderedComponent<TeamPage> page = Show(StubTeamService.CHARACTERS);
+
+        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members bdi").Select(name => name.TextContent));
+        Assert.Empty(page.FindAll("#members select"));
+        Assert.Empty(page.FindAll("#new-member"));
+        Assert.Equal("Memberships follow the provider's groups, so they change at each member's next sign-in.", page.Find("#memberships-follow-provider").TextContent);
+        Assert.NotNull(page.Find("#sub-team-name"));
+    }
+
+    [Fact]
     public void Adding_a_person_offers_only_people_outside_the_team_and_sends_their_role()
     {
         UseLanguage("en");

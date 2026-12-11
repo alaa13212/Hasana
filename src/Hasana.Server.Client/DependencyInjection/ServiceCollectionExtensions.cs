@@ -17,6 +17,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserStorage, BrowserStorage>();
         services.AddSingleton<IBrowserDocument, BrowserDocument>();
         services.AddSingleton<IBrowserKeyboard, BrowserKeyboard>();
+        services.AddSingleton<IBrowserTextArea, BrowserTextArea>();
+        services.AddSingleton<IBrowserElements, BrowserElements>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<LanguageSelection>();
         return services;

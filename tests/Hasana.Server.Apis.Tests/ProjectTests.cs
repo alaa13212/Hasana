@@ -1,0 +1,182 @@
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class ProjectTests(PostgresContainer postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_member_creates_a_Delivery_project_and_a_Backlog_owned_by_their_team()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+
+        long sprint = await mona.CreateProjectAsync("Spring release", art);
+        long ideas = await mona.CreateBacklogAsync("Ideas", art);
+
+        Assert.Equal(
+            [(ideas, "Ideas", ProjectKind.Backlog, art, "Art"), (sprint, "Spring release", ProjectKind.Delivery, art, "Art")],
+            (await mona.Projects.GetProjectsAsync(Ct)).Select(project => (project.Id, project.Name, project.Kind, project.TeamId, project.TeamName)));
+    }
+
+    [Theory]
+    [InlineData(TeamRole.Lead)]
+    [InlineData(TeamRole.Dispatcher)]
+    [InlineData(TeamRole.Member)]
+    public async Task Leads_Dispatchers_and_members_create_projects_for_their_team(TeamRole role)
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member person = await workspace.AddPersonToAsync("Mona Al-Saud", (art, role));
+
+        long project = await person.CreateProjectAsync("Spring release", art);
+
+        Assert.True((await person.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct)).CanEdit);
+    }
+
+    [Fact]
+    public async Task Guests_outsiders_and_admins_with_no_role_in_the_team_create_no_project_there()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        long characters = await workspace.CreateTeamAsync("Characters", art);
+        TestWorkspace.Member guest = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Guest));
+        TestWorkspace.Member outsider = await workspace.AddPersonAsync("Omar Haddad");
+        TestWorkspace.Member artMember = await workspace.AddPersonToAsync("Saad Al-Qahtani", (art, TeamRole.Member));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => guest.CreateProjectAsync("Spring release", art));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => outsider.CreateProjectAsync("Spring release", art));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => workspace.Admin.CreateProjectAsync("Spring release", art));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => artMember.CreateProjectAsync("Rigging", characters));
+        Assert.Empty(await workspace.Admin.Projects.GetProjectsAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_parent_lead_creates_projects_for_the_teams_below()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        long characters = await workspace.CreateTeamAsync("Characters", art);
+        TestWorkspace.Member artDirector = await workspace.AddPersonToAsync("Saad Al-Qahtani", (art, TeamRole.Lead));
+
+        await artDirector.CreateProjectAsync("Rigging", characters);
+
+        Assert.Equal(characters, Assert.Single(await artDirector.Projects.GetProjectsAsync(Ct)).TeamId);
+    }
+
+    [Fact]
+    public async Task Anyone_signed_in_reads_every_project_but_only_those_who_work_on_it_may_change_it()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        TestWorkspace.Member outsider = await workspace.AddPersonAsync("Omar Haddad");
+        long project = await mona.CreateProjectAsync("Spring release", art);
+
+        ProjectDetail seen = await outsider.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct);
+
+        Assert.Equal((project, "Spring release", ProjectKind.Delivery, art, "Art", false), (seen.Id, seen.Name, seen.Kind, seen.TeamId, seen.TeamName, seen.CanEdit));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => outsider.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = "Design" }, Ct));
+    }
+
+    [Fact]
+    public async Task A_Delivery_project_shows_every_task_by_default_and_a_Backlog_the_open_and_recently_closed()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long delivery = await mona.CreateProjectAsync("Spring release", art);
+        long backlog = await mona.CreateBacklogAsync("Ideas", art);
+        foreach (long project in new[] { delivery, backlog })
+        {
+            long old = await mona.QuickAddAsync(project, "Old");
+            await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = old, Status = WorkStatus.Done }, Ct);
+        }
+
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(20));
+        foreach (long project in new[] { delivery, backlog })
+        {
+            long recent = await mona.QuickAddAsync(project, "Recent");
+            await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = recent, Status = WorkStatus.Rejected }, Ct);
+            await mona.QuickAddAsync(project, "Open");
+        }
+
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(3));
+
+        ProjectDetail deliveryView = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = delivery }, Ct);
+        ProjectDetail backlogView = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog }, Ct);
+        ProjectDetail backlogAll = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog, Filter = TaskFilter.All }, Ct);
+        Assert.Equal([TaskFilter.All, TaskFilter.OpenAndRecentlyClosed, TaskFilter.All], [deliveryView.Filter, backlogView.Filter, backlogAll.Filter]);
+        Assert.Equal(["Old", "Recent", "Open"], Names(deliveryView));
+        Assert.Equal(["Recent", "Open"], Names(backlogView));
+        Assert.Equal(["Old", "Recent", "Open"], Names(backlogAll));
+    }
+
+    [Fact]
+    public async Task The_window_follows_the_organisation_setting_and_reopening_a_task_clears_its_close_time()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long backlog = await mona.CreateBacklogAsync("Ideas", art);
+        long task = await mona.QuickAddAsync(backlog, "Sketch");
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(30));
+
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(10));
+
+        Assert.Equal(["Sketch"], Names(await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog }, Ct)));
+    }
+
+    [Fact]
+    public async Task Sections_follow_the_tasks_in_no_section_and_list_their_tasks_in_the_order_added()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+        long design = await mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = "Design" }, Ct);
+        long build = await mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = "Build" }, Ct);
+
+        await mona.QuickAddAsync(new QuickAddForm { ProjectId = project, SectionId = build, Name = "Build B" });
+        await mona.QuickAddAsync(project, "Loose");
+        await mona.QuickAddAsync(new QuickAddForm { ProjectId = project, SectionId = design, Name = "Design A" });
+        await mona.QuickAddAsync(new QuickAddForm { ProjectId = project, SectionId = build, Name = "Build A" });
+
+        ProjectDetail view = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct);
+        Assert.Equal(
+            [((long?)null, (string?)null, new[] { "Loose" }), (design, "Design", ["Design A"]), (build, "Build", ["Build B", "Build A"])],
+            view.Sections.Select(section => (section.Id, section.Name, section.Tasks.Select(task => task.Name).ToArray())));
+    }
+
+    [Fact]
+    public async Task Blank_names_and_unknown_teams_projects_and_kinds_are_refused()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingProjectName, () => mona.CreateProjectAsync("  ", art));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => mona.CreateProjectAsync("Ideas", art + 100));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Ideas" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProjectKind, () => mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Ideas", TeamId = art, Kind = (ProjectKind)42 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project + 100 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingSectionName,
+            () => mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = " " }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject,
+            () => mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project + 100, Name = "Design" }, Ct));
+    }
+
+    private static string[] Names(ProjectDetail view) => view.Sections.SelectMany(section => section.Tasks).Select(task => task.Name).ToArray();
+}

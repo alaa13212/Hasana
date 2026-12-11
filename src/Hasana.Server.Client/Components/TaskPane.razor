@@ -1,0 +1,201 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject ITaskService TaskService
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<aside id="task-pane" class="fixed inset-0 z-30 flex flex-col gap-4 overflow-y-auto bg-base-100 p-4 lg:static lg:z-auto lg:w-1/3 lg:shrink-0">
+    <div class="flex items-center justify-between gap-2">
+        <h2 class="text-lg font-bold">@Localizer["TaskPane"]</h2>
+        <ActionButton Id="close-task" Class="btn-ghost btn-sm" Text="@Localizer["CloseTask"]" OnClick="OnClose"/>
+    </div>
+
+    @if (_isMissing)
+    {
+        <p>@Localizer["TaskNotFound"]</p>
+    }
+    else if (_task is null)
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+    else
+    {
+        @if (_parent is not null)
+        {
+            <p id="subtask-of" dir="auto">@Localizer["SubtaskOf", _parent.Name]</p>
+        }
+
+        <RefusalAlert Refusal="_refusal"/>
+
+        @if (_task.CanEdit)
+        {
+            <RefusalForm Id="task-form" Model="_edit" Send="SaveAsync" SubmitText="@Localizer["SaveTask"]" OnAccepted="ReloadEditedAsync">
+                <FormSection>
+                    <TextField Id="task-name" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_edit.Name"/>
+                    <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
+                                   @bind-Value="_edit.Description"/>
+                </FormSection>
+            </RefusalForm>
+            <OptionPicker TValue="WorkStatus" Id="task-status" Label="@Localizer["Status"]" Items="STATUSES" ItemText="Localizer.Name"
+                          Value="_task.Status" ValueChanged="SetStatusAsync"/>
+        }
+        else
+        {
+            <p class="text-lg font-bold"><UserText Text="@_task.Name"/></p>
+            <span class="badge">@Localizer.Name(_task.Status)</span>
+            <div class="task-description rich-text" dir="auto">
+                @if (_task.Description.Length == 0)
+                {
+                    <p>@Localizer["NoDescription"]</p>
+                }
+                else
+                {
+                    @((MarkupString)_task.DescriptionHtml)
+                }
+            </div>
+        }
+
+        <PageSection Heading="@Localizer["Subtasks"]" HeadingLevel="3">
+            <ItemList TItem="TaskRow" Id="subtasks" Items="_task.Subtasks" EmptyText="@Localizer["NoSubtasks"]">
+                <ItemTemplate Context="subtask">
+                    <span class="list-col-grow subtask-name">
+                        <button id="@($"subtask-open-{subtask.Id}")" type="button" class="link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
+                    </span>
+                    <span class="badge">@Localizer.Name(subtask.Status)</span>
+                    @if (_task.CanEdit)
+                    {
+                        <ActionButton Id="@($"move-up-{subtask.Id}")" Class="btn-ghost btn-sm" Text="↑" AriaLabel="@Localizer["MoveSubtaskUp", subtask.Name]"
+                                      IsDisabled="subtask.Id == _task.Subtasks[0].Id" OnClick="() => MoveAsync(subtask, -1)"/>
+                        <ActionButton Id="@($"move-down-{subtask.Id}")" Class="btn-ghost btn-sm" Text="↓" AriaLabel="@Localizer["MoveSubtaskDown", subtask.Name]"
+                                      IsDisabled="subtask.Id == _task.Subtasks[^1].Id" OnClick="() => MoveAsync(subtask, 1)"/>
+                    }
+                </ItemTemplate>
+            </ItemList>
+
+            @if (_task.CanEdit)
+            {
+                <RefusalForm Id="subtask-form" Model="_subtask" Send="AddSubtaskAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="ReloadAsync">
+                    <FormSection>
+                        <TextField Id="subtask-name" Label="@Localizer["SubtaskNameLabel"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_subtask.Name"/>
+                    </FormSection>
+                </RefusalForm>
+            }
+        </PageSection>
+    }
+</aside>
+
+@code {
+    private static readonly IReadOnlyList<WorkStatus> STATUSES = Enum.GetValues<WorkStatus>();
+
+    private readonly TaskEditForm _edit = new();
+    private readonly NewSubtaskForm _subtask = new();
+    private TaskDetail? _task;
+    private TaskDetail? _parent;
+    private Refusal? _refusal;
+    private bool _isMissing;
+    private bool _isNamePending;
+
+    /// <summary>The id of the task the pane shows.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>Whether to select the name, ready to retype, once the task shows.</summary>
+    [Parameter]
+    public bool SelectName { get; set; }
+
+    /// <summary>Runs when the person closes the pane.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Runs with a subtask's id when the person opens it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs after a change that the list behind the pane shows.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isNamePending = SelectName;
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isNamePending || _task is not { CanEdit: true })
+            return;
+
+        _isNamePending = false;
+        await Elements.SelectTextAsync("task-name");
+    }
+
+    private async Task LoadAsync(bool isEditReset = true)
+    {
+        try
+        {
+            _task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
+            _parent = _task.ParentId is { } parentId ? await TaskService.GetTaskAsync(parentId, CancellationToken.None) : null;
+        }
+        catch (RefusedException)
+        {
+            _isMissing = true;
+            return;
+        }
+
+        if (isEditReset)
+        {
+            _edit.TaskId = _task.Id;
+            _edit.Name = _task.Name;
+            _edit.Description = _task.Description;
+        }
+
+        _subtask.ParentId = _task.Id;
+        _subtask.Name = string.Empty;
+    }
+
+    /// <summary>Reloads after a change that leaves the name and description being typed alone.</summary>
+    private async Task ReloadAsync()
+    {
+        await LoadAsync(isEditReset: false);
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Reloads after the name and description were saved, so they show what the server kept.</summary>
+    private async Task ReloadEditedAsync()
+    {
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task<string> PreviewAsync(string markdown) => TaskService.PreviewDescriptionAsync(markdown, CancellationToken.None);
+
+    private Task SaveAsync(TaskEditForm form) => TaskService.EditTaskAsync(form, CancellationToken.None);
+
+    private Task AddSubtaskAsync(NewSubtaskForm form) => TaskService.AddSubtaskAsync(form, CancellationToken.None);
+
+    private Task SetStatusAsync(WorkStatus status) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));
+
+    private Task MoveAsync(TaskRow subtask, int places) =>
+        ActAsync(() => TaskService.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask.Id, Places = places }, CancellationToken.None));
+
+    /// <summary>Runs a change made outside a form, shows what it was refused for, if anything, and reloads the task.</summary>
+    private async Task ActAsync(Func<Task> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change();
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await ReloadAsync();
+    }
+}

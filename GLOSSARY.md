@@ -54,9 +54,23 @@ _Avoid_: Admin user, superuser, owner
 A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes.
 _Avoid_: Local account, credentials
 
+**Authenticator code**:
+The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, and removing it takes a current code.
+_Avoid_: 2FA code, MFA token, one-time password
+
+**Authenticator code requirement**:
+An organisation setting that makes every password account add an authenticator code before it continues; off by default, and moot while password sign-in is off.
+
 **Session**:
-A browser's signed-in state for one person; a password session ends after 30 days without use.
+A browser's signed-in state for one person; a password session ends after 30 days without use, and every session is re-checked every 30 minutes.
 _Avoid_: Login (for the state; "sign in" is the act)
+
+**Re-check**:
+The silent check every 30 minutes that a session's person is still active and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
+
+**Deactivated person**:
+A person a workspace admin turned off: they cannot sign in at once and their sessions end at the next re-check, within 30 minutes; their work and history stay.
+_Avoid_: Disabled, suspended, deleted, offboarded
 
 **Sign-in provider**:
 The one outside service an organisation may connect so its people sign in to Hasana with their existing accounts; without one, people sign in with a Hasana password.
@@ -103,6 +117,32 @@ _Avoid_: Hand-off (that is an assignee passing their task to another team)
 A person in another team named when assigning that team; the team's lead or dispatcher decides whether to assign them.
 
 ## Tasks
+
+**Delivery project**:
+A project, owned by one team, whose List view shows every task by default; the kind of project that has an end.
+
+**Backlog**:
+A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
+
+**Section**:
+A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first.
+
+**Subtask**:
+A task under another task, in the project of its parent, kept in an order its editors change.
+
+**Quick add**:
+Capturing a To do task in a project's List view by typing its name alone and submitting.
+
+**Task pane**:
+The panel beside the List view that shows one task's name, Rich text description, status and subtasks and where they are changed; opened by clicking the task's row, with the name selected when the click lands on the name.
+
+**Rich text**:
+Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).
+_Avoid_: HTML description, Formatted text
+
+**Mention**:
+A link in Rich text that names a person, task or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item that no longer exists shows only its text.
+_Avoid_: Tag, @-name
 
 **Requester**:
 The person who asked for a task's work; follows it and is told when it closes.

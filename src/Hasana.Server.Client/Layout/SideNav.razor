@@ -10,16 +10,28 @@
         <li>
             <NavLink href="teams" ActiveClass="menu-active">@Localizer["Teams"]</NavLink>
         </li>
+        <li>
+            <NavLink href="@ProjectsPage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["Projects"]</NavLink>
+        </li>
+        <li>
+            <NavLink href="@AuthenticatorCodePage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["AuthenticatorCode"]</NavLink>
+        </li>
         @if (Person.IsWorkspaceAdmin)
         {
             <li>
                 <NavLink href="@OrganisationSettingsPage.ROUTE" ActiveClass="menu-active">@Localizer["OrganisationSettings"]</NavLink>
             </li>
             <li>
+                <NavLink href="@PeoplePage.ROUTE" ActiveClass="menu-active">@Localizer["People"]</NavLink>
+            </li>
+            <li>
                 <NavLink href="@InvitesPage.ROUTE" ActiveClass="menu-active">@Localizer["InvitePeople"]</NavLink>
             </li>
             <li>
                 <NavLink id="nav-sign-in-provider" href="@SignInProviderPage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["SignInProvider"]</NavLink>
+            </li>
+            <li>
+                <NavLink id="nav-team-source" href="@TeamSourcePage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["TeamSource"]</NavLink>
             </li>
         }
     </ul>

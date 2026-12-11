@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
+using Hasana.Domain.Teams;
 
 namespace Hasana.Domain.Organisations;
 
@@ -48,6 +49,12 @@ public sealed class Organisation
     /// <summary>The attachment size limit in megabytes, as a workspace admin set it.</summary>
     public int AttachmentSizeLimitMegabytes { get; set; } = DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES;
 
+    /// <summary>Whether every password account must have an authenticator code.</summary>
+    public bool IsAuthenticatorCodeRequired { get; set; }
+
+    /// <summary>Where the workspace's team memberships and roles come from.</summary>
+    public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
+
     /// <summary>The attachment size limit new work follows: the one set, kept within <paramref name="uploadCeilingMegabytes" />.</summary>
     public int AttachmentSizeLimitWithin(int uploadCeilingMegabytes) => Math.Min(AttachmentSizeLimitMegabytes, uploadCeilingMegabytes);
 
@@ -64,11 +71,13 @@ public sealed class Organisation
             (OrganisationSetting.BacklogCompletionWindow, [BacklogCompletionWindowDays.ToInvariantString()], [settings.BacklogCompletionWindowDays.ToInvariantString()]),
             (OrganisationSetting.DueDateReasonPresets, DueDateReasonPresets, presets),
             (OrganisationSetting.AttachmentSizeLimit, [AttachmentSizeLimitWithin(uploadCeilingMegabytes).ToInvariantString()], [settings.AttachmentSizeLimitMegabytes.ToInvariantString()]),
+            (OrganisationSetting.AuthenticatorCodeRequirement, [IsAuthenticatorCodeRequired.ToString()], [settings.IsAuthenticatorCodeRequired.ToString()]),
         ];
         MemberCapacity = settings.MemberCapacity;
         BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays;
         DueDateReasonPresets = presets;
         AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes;
+        IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
         return values
             .Where(value => !value.From.SequenceEqual(value.To, StringComparer.Ordinal))
             .Select(value => new OrganisationSettingChange { Setting = value.Setting, From = value.From, To = value.To })

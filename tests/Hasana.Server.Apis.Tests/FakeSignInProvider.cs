@@ -24,6 +24,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
 
     private readonly RsaSecurityKey _signingKey = new(RSA.Create(2048)) { KeyId = "fake-key" };
     private readonly Dictionary<string, Grant> _grants = new();
+    private readonly Dictionary<string, string> _refreshTokens = new();
 
     /// <summary>Whether the provider offers the refresh token grant in its configuration.</summary>
     public bool HasRefreshTokens { get; set; } = true;
@@ -33,6 +34,16 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
 
     /// <summary>The email_verified claim as the provider writes it, for providers that send it as text.</summary>
     public bool ShouldSendEmailVerifiedAsText { get; set; }
+
+    /// <summary>How many times Hasana has traded a refresh token for a fresh one.</summary>
+    public int RefreshCount { get; private set; }
+
+    /// <summary>Ends every grant the account with <paramref name="subject" /> gave Hasana, as removing its access at the provider does.</summary>
+    public void Revoke(string subject)
+    {
+        foreach (string token in _refreshTokens.Where(pair => pair.Value == subject).Select(pair => pair.Key).ToList())
+            _refreshTokens.Remove(token);
+    }
 
     /// <summary>
     ///     Plays <paramref name="account" /> signing in at the address Hasana sent the browser to, and returns what the
@@ -78,18 +89,32 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
         response_types_supported = new[] { "code" },
         subject_types_supported = new[] { "public" },
         id_token_signing_alg_values_supported = new[] { "RS256" },
-        scopes_supported = new[] { "openid", "email", "profile" },
+        scopes_supported = new[] { "openid", "email", "profile", "groups" },
         grant_types_supported = HasRefreshTokens ? new[] { "authorization_code", "refresh_token" } : new[] { "authorization_code" },
     };
 
     private async Task<HttpResponseMessage> TokenAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Dictionary<string, StringValues> form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
+        if (form["grant_type"] == "refresh_token")
+            return Refresh(request, form["refresh_token"]!);
+
         if (!IsHasana(request.Headers.Authorization) || !_grants.Remove(form["code"]!, out Grant? grant) ||
             grant.RedirectUri != form["redirect_uri"] || grant.CodeChallenge != ChallengeOf(form["code_verifier"]!))
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
+        Dictionary<string, object> claims = new()
+        {
+            ["sub"] = grant.Account.Subject,
+            ["email"] = grant.Account.Email,
+            ["email_verified"] = ShouldSendEmailVerifiedAsText ? grant.Account.IsEmailVerified.ToString().ToLowerInvariant() : grant.Account.IsEmailVerified,
+            ["name"] = grant.Account.Name ?? grant.Account.Email,
+            ["nonce"] = grant.Nonce,
+        };
+        if (grant.Account.Groups is { } groups)
+            claims["groups"] = groups.ToArray();
+
         string idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = ISSUER,
@@ -98,16 +123,32 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
             NotBefore = now,
             Expires = now + TOKEN_LIFETIME,
             SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.RsaSha256),
-            Claims = new Dictionary<string, object>
-            {
-                ["sub"] = grant.Account.Subject,
-                ["email"] = grant.Account.Email,
-                ["email_verified"] = ShouldSendEmailVerifiedAsText ? grant.Account.IsEmailVerified.ToString().ToLowerInvariant() : grant.Account.IsEmailVerified,
-                ["name"] = grant.Account.Name ?? grant.Account.Email,
-                ["nonce"] = grant.Nonce,
-            },
+            Claims = claims,
         });
-        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken });
+        return Json(new
+        {
+            access_token = "fake-access-token",
+            token_type = "Bearer",
+            expires_in = 300,
+            id_token = idToken,
+            refresh_token = HasRefreshTokens ? IssueRefreshToken(grant.Account.Subject) : null,
+        });
+    }
+
+    private HttpResponseMessage Refresh(HttpRequestMessage request, string refreshToken)
+    {
+        if (!IsHasana(request.Headers.Authorization) || !_refreshTokens.Remove(refreshToken, out string? subject))
+            return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { error = "invalid_grant" }) };
+
+        RefreshCount++;
+        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, refresh_token = IssueRefreshToken(subject) });
+    }
+
+    private string IssueRefreshToken(string subject)
+    {
+        string token = Guid.NewGuid().ToString("N");
+        _refreshTokens[token] = subject;
+        return token;
     }
 
     private static bool IsHasana(AuthenticationHeaderValue? authorization) =>

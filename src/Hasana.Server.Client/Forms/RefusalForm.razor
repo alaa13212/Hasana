@@ -5,16 +5,22 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<EditForm EditContext="_editContext" OnSubmit="SubmitAsync" class="flex flex-col gap-2" novalidate>
+<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="flex flex-col gap-2" novalidate>
     @ChildContent
     <FieldMessages Field="WholeForm"/>
-    <button type="submit" class="btn btn-primary" disabled="@_isSending">@SubmitText</button>
+    <button type="submit" class="btn btn-primary" disabled="@_isSending"
+            @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>
 </EditForm>
 
 @code {
     private EditContext _editContext = null!;
     private ValidationMessageStore _messages = null!;
     private bool _isSending;
+    private bool _isPressing;
+
+    /// <summary>The form's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
 
     /// <summary>The answers, checked against their <see cref="RefusalAttributeBase" /> rules; one model for the form's life.</summary>
     [Parameter, EditorRequired]
@@ -68,6 +74,11 @@
 
     private void CheckChangedAnswer(object? sender, FieldChangedEventArgs args)
     {
+        // Leaving a field to press the button commits it first. Clearing its refusal now would move the button
+        // between press and release, and the click would miss; submitting checks every answer anyway.
+        if (_isPressing)
+            return;
+
         _messages.Clear(args.FieldIdentifier);
         _messages.Clear(WholeForm);
         foreach (FieldRefusal refusal in RefusalRules.Check(Model).Where(refusal => refusal.Field == args.FieldIdentifier.FieldName))
@@ -78,6 +89,7 @@
 
     private async Task SubmitAsync()
     {
+        _isPressing = false;
         if (!await _editContext.ValidateAsync())
             return;
 

@@ -20,4 +20,7 @@ public enum TeamRight
 
     /// <summary>Place the team under another parent, or at the top of the tree.</summary>
     Move = 16,
+
+    /// <summary>Create and edit the team's projects and the tasks in them.</summary>
+    WorkOnProjects = 32,
 }
