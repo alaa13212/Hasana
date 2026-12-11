@@ -54,6 +54,22 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Single(page.FindAll("#task-pane"));
     }
 
+    [Fact]
+    public void Closing_a_pane_the_address_opened_drops_the_task_from_the_address_so_the_pane_stays_shut_until_it_is_named_again()
+    {
+        UseLanguage("en");
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+
+        page.Find("#close-task").Click();
+
+        Assert.Empty(page.FindAll("#task-pane"));
+        Assert.DoesNotContain($"{ProjectLink.TASK_QUERY}=", navigation.Uri);
+        navigation.NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+        Assert.Single(page.FindAll("#task-pane"));
+    }
+
     [Theory]
     [InlineData("en", "Owned by", "No section", "Add a task", "Add section")]
     [InlineData("ar", "يملكه", "بلا قسم", "إضافة مهمة", "إضافة قسم")]

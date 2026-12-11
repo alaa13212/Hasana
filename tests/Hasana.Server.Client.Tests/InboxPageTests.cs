@@ -51,6 +51,19 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_item_no_project_page_shows_is_listed_as_words_without_a_link()
+    {
+        UseLanguage("en");
+        _inbox.Items[0] = _inbox.Items[0] with { ProjectId = null };
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Empty(page.FindAll("#inbox-item-1 a"));
+        Assert.Contains("assigned you", page.Find("#inbox-item-1").TextContent);
+        Assert.Single(page.FindAll("#inbox-item-2 a"));
+    }
+
+    [Fact]
     public void An_item_shows_its_words_its_time_and_links_to_its_task_in_its_project()
     {
         UseLanguage("en");

@@ -1,0 +1,46 @@
+<div class="@($"dropdown dropdown-end {(IsOpen ? "dropdown-open" : null)}")">
+    <button id="@ButtonId" type="button" class="btn btn-ghost btn-xs" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel"
+            @onclick="ToggleAsync">@ButtonText</button>
+    @if (IsOpen)
+    {
+        <div id="@ContentId" class="@($"dropdown-content z-10 flex flex-col rounded-box border border-base-300 bg-base-100 shadow {ContentClass}")">
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Whether the content shows.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs with the new state when the person opens or closes the menu.</summary>
+    [Parameter]
+    public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>The id of the button that opens the menu.</summary>
+    [Parameter, EditorRequired]
+    public string ButtonId { get; set; } = string.Empty;
+
+    /// <summary>The id of the content; none when null.</summary>
+    [Parameter]
+    public string? ContentId { get; set; }
+
+    /// <summary>The words on the button.</summary>
+    [Parameter, EditorRequired]
+    public string ButtonText { get; set; } = string.Empty;
+
+    /// <summary>What the button is called for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string AriaLabel { get; set; } = string.Empty;
+
+    /// <summary>The classes that size and space the content.</summary>
+    [Parameter]
+    public string? ContentClass { get; set; }
+
+    /// <summary>What the menu holds.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private Task ToggleAsync() => IsOpenChanged.InvokeAsync(!IsOpen);
+}

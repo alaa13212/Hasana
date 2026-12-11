@@ -1323,4 +1323,7 @@
   <data name="RefusalUnknownInboxItem" xml:space="preserve">
     <value>That item is no longer in your Inbox. Reload the page.</value>
   </data>
+  <data name="RefusalUnknownSnoozePeriod" xml:space="preserve">
+    <value>Pick how long to snooze the item from the list.</value>
+  </data>
 </root>

@@ -26,7 +26,14 @@ else
         <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@Localizer["NoInboxItems"]" ItemId="ItemElementId">
             <ItemTemplate Context="item">
                 <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                    <a class="@($"link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@ProjectLink.TaskPathOf(item.ProjectId, item.TaskId)">@item.Text</a>
+                    @if (item.ProjectId is { } projectId)
+                    {
+                        <a class="@($"link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@ProjectLink.TaskPathOf(projectId, item.TaskId)">@item.Text</a>
+                    }
+                    else
+                    {
+                        <span class="@(item.IsNew ? "font-semibold" : null)" dir="auto">@item.Text</span>
+                    }
                     <span class="flex flex-wrap items-center gap-2">
                         @if (item.IsNew)
                         {

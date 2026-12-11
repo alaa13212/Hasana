@@ -22,7 +22,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             return;
 
         Notice notice = new() { Kind = NoticeKind.Assigned, ActorId = actorId, TaskId = task.Id, At = clock.GetUtcNow() };
-        await DeliverAsync(notice, [assigneeId], cancellationToken);
+        await DeliverAsync([new Delivery(notice, [assigneeId])], cancellationToken);
     }
 
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)
@@ -34,30 +34,38 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             .Select(membership => new Addressed(membership.TeamId, membership.PersonId))
             .ToListAsync(cancellationToken);
         HashSet<long> told = people.ToHashSet();
-        await DeliverAsync(Mention(comment, NoticeKind.MentionedYou), people, cancellationToken);
+        List<Delivery> deliveries = [new Delivery(Mention(comment, NoticeKind.MentionedYou), people)];
         foreach (long teamId in teams)
         {
             long[] leaders = addressed.Where(row => row.TeamId == teamId).Select(row => row.PersonId).Where(told.Add).ToArray();
-            await DeliverAsync(Mention(comment, NoticeKind.MentionedYourTeam) with { TeamId = teamId }, leaders, cancellationToken);
+            deliveries.Add(new Delivery(Mention(comment, NoticeKind.MentionedYourTeam) with { TeamId = teamId }, leaders));
         }
+
+        await DeliverAsync(deliveries, cancellationToken);
     }
 
     private static Notice Mention(Comment comment, NoticeKind kind) =>
         new() { Kind = kind, ActorId = comment.AuthorId, TaskId = comment.TaskId, At = comment.CreatedAt, Comment = comment };
 
-    private async Task DeliverAsync(Notice notice, long[] personIds, CancellationToken cancellationToken)
+    private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
     {
-        long[] wanted = personIds.Where(id => id != notice.ActorId).Distinct().ToArray();
+        long[] wanted = deliveries.SelectMany(delivery => delivery.PersonIds).Distinct().ToArray();
         if (wanted.Length == 0)
             return;
 
-        List<Person> recipients = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Id) && person.DeactivatedAt == null).ToListAsync(cancellationToken);
-        if (recipients.Count == 0)
-            return;
+        List<Person> active = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Id) && person.DeactivatedAt == null).ToListAsync(cancellationToken);
+        foreach (Delivery delivery in deliveries)
+        {
+            List<Person> recipients = active.Where(person => person.Id != delivery.Notice.ActorId && delivery.PersonIds.Contains(person.Id)).ToList();
+            if (recipients.Count == 0)
+                continue;
 
-        foreach (INoticeChannel channel in channels)
-            await channel.DeliverAsync(notice, recipients, cancellationToken);
+            foreach (INoticeChannel channel in channels)
+                await channel.DeliverAsync(delivery.Notice, recipients, cancellationToken);
+        }
     }
 
     private sealed record Addressed(long TeamId, long PersonId);
+
+    private sealed record Delivery(Notice Notice, long[] PersonIds);
 }

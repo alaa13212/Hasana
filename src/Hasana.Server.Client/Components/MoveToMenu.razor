@@ -4,20 +4,14 @@
 @using Hasana.Server.Client.Browser
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"dropdown dropdown-end {(_isOpen ? "dropdown-open" : null)}")">
-    <button id="@($"move-task-{Task.Id}")" type="button" class="btn btn-ghost btn-xs" aria-expanded="@(_isOpen ? "true" : "false")"
-            aria-label="@Localizer["MoveTaskTo", Task.Name]" @onclick="Toggle">@Localizer["MoveTo"]</button>
-    @if (_isOpen)
-    {
-        <div class="dropdown-content z-10 flex w-64 flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 shadow">
-            <OptionPicker TValue="long?" Id="@($"move-section-{Task.Id}")" Label="@Localizer["MoveSection"]" Items="SectionIds" ItemText="SectionText"
-                          Value="_sectionId" ValueChanged="PickSection" Class="select-sm w-full"/>
-            <OptionPicker TValue="int" Id="@($"move-position-{Task.Id}")" Label="@Localizer["MovePosition"]" Items="Positions"
-                          ItemText="@(position => position.ToString(CultureInfo.CurrentCulture))" @bind-Value="_position" Class="select-sm w-full"/>
-            <ActionButton Id="@($"move-go-{Task.Id}")" Class="btn-primary btn-sm" Text="@Localizer["MoveTask"]" OnClick="MoveAsync"/>
-        </div>
-    }
-</div>
+<DropdownMenu ButtonId="@($"move-task-{Task.Id}")" ButtonText="@Localizer["MoveTo"]" AriaLabel="@Localizer["MoveTaskTo", Task.Name]"
+              ContentClass="w-64 gap-2 p-3" IsOpen="_isOpen" IsOpenChanged="SetOpen">
+    <OptionPicker TValue="long?" Id="@($"move-section-{Task.Id}")" Label="@Localizer["MoveSection"]" Items="SectionIds" ItemText="SectionText"
+                  Value="_sectionId" ValueChanged="PickSection" Class="select-sm w-full"/>
+    <OptionPicker TValue="int" Id="@($"move-position-{Task.Id}")" Label="@Localizer["MovePosition"]" Items="Positions"
+                  ItemText="@(position => position.ToString(CultureInfo.CurrentCulture))" @bind-Value="_position" Class="select-sm w-full"/>
+    <ActionButton Id="@($"move-go-{Task.Id}")" Class="btn-primary btn-sm" Text="@Localizer["MoveTask"]" OnClick="MoveAsync"/>
+</DropdownMenu>
 
 @code {
     private bool _isOpen;
@@ -52,9 +46,9 @@
     private string SectionText(long? sectionId) =>
         Sections.Single(section => section.Id == sectionId).Name ?? Localizer["NoSection"];
 
-    private void Toggle()
+    private void SetOpen(bool isOpen)
     {
-        _isOpen = !_isOpen;
+        _isOpen = isOpen;
         if (!_isOpen)
             return;
 

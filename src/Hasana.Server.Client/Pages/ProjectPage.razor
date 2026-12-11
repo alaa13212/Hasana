@@ -9,6 +9,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <LiveWatch Item="@(new LiveItem(LiveItemKind.Project, ProjectId))" OnChanged="ReloadAsync"/>
@@ -120,6 +121,7 @@ else
     private bool _isMissing;
     private Refusal? _refusal;
     private long? _openTaskId;
+    private long? _namedTaskId;
     private bool _isNameSelected;
     private int _paneKey;
 
@@ -138,12 +140,13 @@ else
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
     public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
 
-    protected override Task OnParametersSetAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        if (OpenTask is { } taskId && taskId != _openTaskId)
-            OpenAsync(taskId, false);
+        if (OpenTask != _namedTaskId && OpenTask is { } taskId)
+            await OpenAsync(taskId, false);
 
-        return ReloadAsync();
+        _namedTaskId = OpenTask;
+        await ReloadAsync();
     }
 
     private bool IsBoard => View == ProjectLink.BOARD_VIEW;
@@ -265,6 +268,9 @@ else
     private Task CloseAsync()
     {
         _openTaskId = null;
+        if (OpenTask is not null)
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, (long?)null), replace: true);
+
         return Task.CompletedTask;
     }
 }

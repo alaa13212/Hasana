@@ -7,6 +7,8 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -246,6 +248,34 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(open, Assert.Single(await InboxOf(omar).GetItemsAsync(InboxQueue.Activity, Ct)).ProjectId);
         Assert.Equal(secret, Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct)).ProjectId);
+    }
+
+    [Fact]
+    public async Task An_item_about_a_task_that_no_project_page_shows_is_still_listed_and_counted_and_marked_seen_without_a_project()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
+        await _mona.AssignAsync(secretTask, _huda.Id);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            await db.TaskHomes.Where(home => home.TaskId == secretTask).ExecuteDeleteAsync(Ct);
+
+        InboxItemView item = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+        Assert.Equal(secretTask, item.TaskId);
+        Assert.Null(item.ProjectId);
+        Assert.Equal(1, Counts(await _hudaInbox.GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.AssignedToMe).NewCount);
+        await _hudaInbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
+        Assert.Equal(0, Counts(await _hudaInbox.GetQueuesAsync(Ct)).Sum(queue => queue.NewCount));
+    }
+
+    [Fact]
+    public async Task Snoozing_for_a_period_that_is_not_one_of_the_periods_is_refused()
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        long itemId = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSnoozePeriod, () => _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = (SnoozePeriod)42 }, Ct));
+
+        Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
     }
 
     [Fact]

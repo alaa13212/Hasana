@@ -1,8 +1,8 @@
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Visibility;
@@ -26,30 +26,31 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     public async Task<IReadOnlyList<InboxItemView>> GetItemsAsync(InboxQueue queue, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<InboxItem> items = await ListedIn(await OwnAsync(cancellationToken)).Where(item => item.Queue == queue)
+        List<InboxItem> items = await ListedIn(Own(scope)).Where(item => item.Queue == queue)
             .Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team)
             .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
             .AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, items.Select(item => item.TaskId).Distinct().ToArray(), cancellationToken))
             .ToDictionary(task => task.Id, task => task.PageProjectId);
         Language language = await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
-        return items.Where(item => pages.GetValueOrDefault(item.TaskId) is not null)
-            .Select(item => ViewOf(new Placed(item, pages[item.TaskId]!.Value), language)).ToList();
+        return items.Select(item => ViewOf(new Placed(item, pages.GetValueOrDefault(item.TaskId)), language)).ToList();
     }
 
     public async Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken)
     {
+        DateTimeOffset now = clock.GetUtcNow();
         List<InboxItem> unseen = await ListedIn(await OwnAsync(cancellationToken)).Where(item => item.Queue == queue && item.SeenAt == null).ToListAsync(cancellationToken);
         foreach (InboxItem item in unseen)
-            item.MarkSeen(clock.GetUtcNow());
+            item.MarkSeen(now);
 
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task SnoozeAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken)
     {
+        RefusalRules.Enforce(form);
         InboxItem item = await FindAsync(form.ItemId, cancellationToken);
-        item.Snooze(clock.GetUtcNow() + form.Period.Duration());
+        item.Snooze(clock.GetUtcNow(), form.Period);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -68,13 +69,12 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     }
 
     /// <summary>The caller's items about tasks they may read and comments that stand, archived and snoozed ones too.</summary>
-    private async Task<IQueryable<InboxItem>> OwnAsync(CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return db.InboxItems.Where(item => item.RecipientId == scope.PersonId
-                                           && (item.Comment == null || item.Comment.DeletedAt == null)
-                                           && db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId));
-    }
+    private async Task<IQueryable<InboxItem>> OwnAsync(CancellationToken cancellationToken) => Own(await visibility.GetScopeAsync(cancellationToken));
+
+    private IQueryable<InboxItem> Own(ReadScope scope) =>
+        db.InboxItems.Where(item => item.RecipientId == scope.PersonId
+                                    && (item.Comment == null || item.Comment.DeletedAt == null)
+                                    && db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId));
 
     private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own)
     {
@@ -85,5 +85,5 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     private async Task<InboxItem> FindAsync(long itemId, CancellationToken cancellationToken) =>
         await (await OwnAsync(cancellationToken)).SingleOrDefaultAsync(item => item.Id == itemId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownInboxItem);
 
-    private sealed record Placed(InboxItem Item, long ProjectId);
+    private sealed record Placed(InboxItem Item, long? ProjectId);
 }

@@ -2,19 +2,13 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"dropdown dropdown-end {(_isOpen ? "dropdown-open" : null)}")">
-    <button id="@($"snooze-{ItemId}")" type="button" class="btn btn-ghost btn-xs" aria-expanded="@(_isOpen ? "true" : "false")"
-            aria-label="@Localizer["SnoozeItem", ItemText]" @onclick="Toggle">@Localizer["Snooze"]</button>
-    @if (_isOpen)
+<DropdownMenu ButtonId="@($"snooze-{ItemId}")" ContentId="@($"snooze-menu-{ItemId}")" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText]"
+              ContentClass="w-48 p-2" @bind-IsOpen="_isOpen">
+    @foreach (SnoozePeriod period in PERIODS)
     {
-        <div id="@($"snooze-menu-{ItemId}")" class="dropdown-content z-10 flex w-48 flex-col rounded-box border border-base-300 bg-base-100 p-2 shadow">
-            @foreach (SnoozePeriod period in PERIODS)
-            {
-                <ActionButton Id="@($"snooze-{ItemId}-{period}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(period)" OnClick="() => PickAsync(period)"/>
-            }
-        </div>
+        <ActionButton Id="@($"snooze-{ItemId}-{period}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(period)" OnClick="() => PickAsync(period)"/>
     }
-</div>
+</DropdownMenu>
 
 @code {
     private static readonly IReadOnlyList<SnoozePeriod> PERIODS = Enum.GetValues<SnoozePeriod>();
@@ -32,8 +26,6 @@
     /// <summary>Runs with the period the person picked.</summary>
     [Parameter]
     public EventCallback<SnoozePeriod> OnPick { get; set; }
-
-    private void Toggle() => _isOpen = !_isOpen;
 
     private async Task PickAsync(SnoozePeriod period)
     {

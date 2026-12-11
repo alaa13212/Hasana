@@ -267,4 +267,6 @@ public enum Refusal
     UnknownTeamSource,
     /// <summary>No Inbox item of the caller has this id, or the task it is about is not one they may read.</summary>
     UnknownInboxItem,
+    /// <summary>The snooze period is not one of the named periods.</summary>
+    UnknownSnoozePeriod,
 }

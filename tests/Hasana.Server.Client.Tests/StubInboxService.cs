@@ -1,7 +1,6 @@
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 
 namespace Hasana.Server.Client.Tests;
@@ -32,12 +31,12 @@ internal sealed class StubInboxService : IInboxService
     public List<InboxQueue> Read { get; } = new();
 
     public Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<InboxQueueSummary>>(Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, Items.Count(item => item.Kind.Queue() == queue && item.IsNew))).ToList());
+        Task.FromResult<IReadOnlyList<InboxQueueSummary>>(Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, Items.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToList());
 
     public Task<IReadOnlyList<InboxItemView>> GetItemsAsync(InboxQueue queue, CancellationToken cancellationToken)
     {
         Read.Add(queue);
-        return Task.FromResult<IReadOnlyList<InboxItemView>>(Items.Where(item => item.Kind.Queue() == queue).ToList());
+        return Task.FromResult<IReadOnlyList<InboxItemView>>(Items.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToList());
     }
 
     public Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken)
@@ -45,7 +44,7 @@ internal sealed class StubInboxService : IInboxService
         RefuseIfSet();
         Seen.Add(queue);
         for (int index = 0; index < Items.Count; index++)
-            Items[index] = Items[index].Kind.Queue() == queue ? Items[index] with { IsNew = false } : Items[index];
+            Items[index] = InboxItem.QueueOf(Items[index].Kind) == queue ? Items[index] with { IsNew = false } : Items[index];
 
         return Task.CompletedTask;
     }

@@ -1,5 +1,4 @@
 using Hasana.Application.Inbox;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
@@ -16,7 +15,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
             db.InboxItems.Add(new InboxItem
             {
                 RecipientId = recipient.Id,
-                Queue = notice.Kind.Queue(),
+                Queue = InboxItem.QueueOf(notice.Kind),
                 Kind = notice.Kind,
                 ActorId = notice.ActorId,
                 TaskId = notice.TaskId,
