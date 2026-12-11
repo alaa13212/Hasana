@@ -1,0 +1,88 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class AssignmentTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _huda = null!;
+    private long _art;
+    private long _task;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartAsync(postgres);
+        _art = await _workspace.CreateTeamAsync("Art");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));
+        _task = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Spring release", _art), "Sketch the hero");
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task A_member_assigns_a_teammate_directly()
+    {
+        Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee);
+
+        await _mona.AssignAsync(_task, _huda.Id);
+
+        Assert.Equal(("Huda Karim", _huda.Id), ((await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Name, (await _huda.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Id));
+    }
+
+    [Fact]
+    public async Task In_a_lead_only_team_only_the_lead_and_Dispatchers_assign()
+    {
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member dispatcher = await _workspace.AddPersonToAsync("Dana Omar", (_art, TeamRole.Dispatcher));
+        await _workspace.MakeLeadOnlyAsync(_art);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => _mona.AssignAsync(_task, _huda.Id));
+        await lead.AssignAsync(_task, _huda.Id);
+        await dispatcher.AssignAsync(_task, _mona.Id);
+
+        Assert.Equal(_mona.Id, (await _huda.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Id);
+    }
+
+    [Fact]
+    public async Task A_parent_lead_assigns_in_a_lead_only_team_below()
+    {
+        long characters = await _workspace.CreateTeamAsync("Characters", _art);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (characters, TeamRole.Member));
+        long task = await lina.QuickAddAsync(await lina.CreateProjectAsync("Heroes", characters), "Sculpt");
+        await _workspace.MakeLeadOnlyAsync(characters);
+
+        await lina.AssignAsync(task, sara.Id);
+
+        Assert.Equal(sara.Id, (await lina.Tasks.GetTaskAsync(task, Ct)).Assignee!.Id);
+    }
+
+    [Fact]
+    public async Task Guests_never_assign_and_are_never_assigned()
+    {
+        TestWorkspace.Member guest = await _workspace.AddPersonToAsync("Gus Farouk", (_art, TeamRole.Guest));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => guest.AssignAsync(_task, _huda.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotBeAssigned, () => _mona.AssignAsync(_task, guest.Id));
+        Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee);
+    }
+
+    [Fact]
+    public async Task Only_people_of_the_owning_team_are_assigned()
+    {
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotInTeam, () => _mona.AssignAsync(_task, outsider.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => outsider.AssignAsync(_task, _huda.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.AssignAsync(_task, _huda.Id + 1000));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.AssignAsync(_task + 1000, _huda.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task }, Ct));
+    }
+}

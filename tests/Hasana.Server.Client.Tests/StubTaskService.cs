@@ -11,10 +11,10 @@ internal sealed class StubTaskService : ITaskService
     {
         [StubProjectService.SETUP_TASK] = new TaskDetail(StubProjectService.SETUP_TASK, StubProjectService.LAUNCH, "Launch", null, "Set up the rig",
             "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
-            [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)]),
+            [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)], null),
         [StubProjectService.REVIEW_TASK] = new TaskDetail(StubProjectService.REVIEW_TASK, StubProjectService.LAUNCH, "Launch", null, "Review shots",
-            string.Empty, string.Empty, WorkStatus.ToDo, true, []),
-        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, []),
+            string.Empty, string.Empty, WorkStatus.ToDo, true, [], null),
+        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [], null),
     };
 
     /// <summary>What every change refuses with, or null to accept it.</summary>
@@ -40,6 +40,12 @@ internal sealed class StubTaskService : ITaskService
         RefuseIfSet();
         QuickAdds.Add(new QuickAddForm { ProjectId = form.ProjectId, SectionId = form.SectionId, Name = form.Name });
         return Task.FromResult(300L + QuickAdds.Count);
+    }
+
+    public Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        return Task.CompletedTask;
     }
 
     public Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)

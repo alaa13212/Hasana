@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210205332_AddProjectsAndTasks";
+    public override string LastMigrationId => "20261211121834_AddAssignment";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -521,6 +521,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<long?>("AssigneeId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_id");
+
                 b.Property<DateTimeOffset?>("ClosedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("closed_at");
@@ -565,6 +569,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_tasks");
+
+                b.HasIndex("AssigneeId")
+                    .HasDatabaseName("ix_tasks_assignee_id");
 
                 b.HasIndex("SectionId")
                     .HasDatabaseName("ix_tasks_section_id");
@@ -646,6 +653,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<bool>("IsLeadOnly")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_lead_only");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -797,6 +808,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskItem", b =>
             {
+                b.HasOne("Hasana.Domain.People.Person", "Assignee")
+                    .WithMany()
+                    .HasForeignKey("AssigneeId")
+                    .HasConstraintName("fk_tasks_people_assignee_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Parent")
                     .WithMany()
                     .HasForeignKey("ParentId")
@@ -813,6 +829,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("SectionId")
                     .HasConstraintName("fk_tasks_sections_section_id");
+
+                b.Navigation("Assignee");
 
                 b.Navigation("Parent");
 
