@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211184804_AddTaskDetailsCommentsAndActivity";
+    public override string LastMigrationId => "20261211212324_AddInbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -163,6 +163,84 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_mentions_kind_target_id");
 
                 b.ToTable("mentions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("ActorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("actor_id");
+
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("archived_at");
+
+                b.Property<long?>("CommentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("comment_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Queue")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("queue");
+
+                b.Property<long>("RecipientId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("recipient_id");
+
+                b.Property<DateTimeOffset?>("SeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("seen_at");
+
+                b.Property<DateTimeOffset?>("SnoozedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("snoozed_until");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_inbox_items");
+
+                b.HasIndex("ActorId")
+                    .HasDatabaseName("ix_inbox_items_actor_id");
+
+                b.HasIndex("CommentId")
+                    .HasDatabaseName("ix_inbox_items_comment_id");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_inbox_items_task_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_inbox_items_team_id");
+
+                b.HasIndex("RecipientId", "Queue", "CreatedAt")
+                    .HasDatabaseName("ix_inbox_items_recipient_id_queue_created_at");
+
+                b.ToTable("inbox_items");
             });
 
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
@@ -1130,6 +1208,52 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_mentions_comments_comment_id");
 
                 b.Navigation("Comment");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Actor")
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_inbox_items_people_actor_id");
+
+                b.HasOne("Hasana.Domain.Comments.Comment", "Comment")
+                    .WithMany()
+                    .HasForeignKey("CommentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_comments_comment_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Recipient")
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_inbox_items_people_recipient_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_inbox_items_tasks_task_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_teams_team_id");
+
+                b.Navigation("Actor");
+
+                b.Navigation("Comment");
+
+                b.Navigation("Recipient");
+
+                b.Navigation("Task");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
