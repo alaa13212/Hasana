@@ -45,7 +45,8 @@ public sealed class ReadScope
             Expression.Invoke(projects, Expression.Property(home, nameof(TaskHome.Project))), home);
         Expression<Func<IEnumerable<TaskHome>, Func<TaskHome, bool>, bool>> any = (homes, predicate) => homes.Any(predicate);
         Expression anyHome = Expression.Invoke(any, Expression.Invoke(homesOf, task), homeInProject);
-        Expression anyParentHome = Expression.Invoke(any, Expression.Invoke(parentHomesOf, task), homeInProject);
+        Expression hasParent = Expression.NotEqual(Expression.Property(task, nameof(TaskItem.Parent)), Expression.Constant(null, typeof(TaskItem)));
+        Expression anyParentHome = Expression.AndAlso(hasParent, Expression.Invoke(any, Expression.Invoke(parentHomesOf, task), homeInProject));
         return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(ownProject, Expression.OrElse(anyHome, anyParentHome)), task);
     }
 }
