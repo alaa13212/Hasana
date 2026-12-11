@@ -1,5 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -26,21 +28,23 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Services.AddSingleton<ITaskHomeService>(_homes);
         Services.AddSingleton<ICustomFieldService>(_fields);
         Services.AddSingleton<ITagService>(_tags);
+        Services.AddSingleton<ICommentService>(new StubCommentService());
+        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
     }
 
     [Theory]
-    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project")]
-    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع")]
-    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject)
+    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Comments", "Activity")]
+    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "التعليقات", "النشاط")]
+    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string comments, string activity)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal([projects, fields, tags, followers], pane.FindAll("#task-pane h3").Skip(1).Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([projects, fields, tags, followers, comments, activity], pane.FindAll("#task-pane h3").Skip(1).Select(heading => heading.TextContent.Trim()));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
     }

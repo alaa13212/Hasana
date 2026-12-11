@@ -1,4 +1,6 @@
 using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -25,6 +27,8 @@ public sealed class BoardTests : LocalisedContextBase
         Services.AddSingleton<ITaskHomeService>(_homes);
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
         Services.AddSingleton<ITagService>(new StubTagService());
+        Services.AddSingleton<ICommentService>(new StubCommentService());
+        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
