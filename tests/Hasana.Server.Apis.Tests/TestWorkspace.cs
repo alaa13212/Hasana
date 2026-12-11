@@ -67,6 +67,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public async Task<long> CreateTeamAsync(string name, long? parentId = null) =>
         await Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = name, ParentId = parentId }, Ct);
 
+    /// <summary>Direct access to this workspace's database.</summary>
+    public HasanaDbContext OpenDatabase() => TestDatabase.Open(_database);
+
     /// <summary>Makes a team lead-only.</summary>
     public async Task MakeLeadOnlyAsync(long teamId)
     {

@@ -168,15 +168,23 @@ A task under another task, in the project of its parent, kept in an order its ed
 Capturing a To do task in a project's List view by typing its name alone and submitting.
 
 **Task pane**:
-The panel beside the List or Board view that shows one task's name, Rich text description, status, subtasks, Homes, Custom fields, Tags and Followers and where they are changed; opened by clicking the task's row or card, with the name selected when the click lands on the name.
+The panel beside the List or Board view that shows one task's name, Rich text description, status, subtasks, Homes, Custom fields, Tags, Followers, Comments and Activity history and where they are changed; opened by clicking the task's row or card, with the name selected when the click lands on the name.
 
 **Rich text**:
 Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item that no longer exists shows only its text.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
 _Avoid_: Tag, @-name
+
+**Comment**:
+Rich text a person writes on a task that anyone who can read the task may add; its Mentions are recorded when it is saved, its author can delete and restore it, and a deleted comment shows only to its author.
+_Avoid_: Reply, Note
+
+**Activity history**:
+A task's record of its changes, newest first: who created, renamed, described, moved to a status, assigned or added a subtask, and when; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+_Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
 The person who asked for a task's work; follows it and is told when it closes.

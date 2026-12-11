@@ -105,6 +105,8 @@
         <TaskFields Detail="_task" OnChanged="ReloadAsync"/>
         <TaskTags Detail="_task" OnChanged="ReloadAsync"/>
         <TaskFollowers Detail="_task" OnChanged="ReloadAsync"/>
+        <CommentList TaskId="TaskId" ProjectId="_task.ProjectId"/>
+        <ActivityList TaskId="TaskId"/>
     }
     </div>
 </aside>

@@ -167,6 +167,18 @@ public enum Refusal
     /// <summary>The description is longer than the limit.</summary>
     DescriptionTooLong,
 
+    /// <summary>The comment is empty.</summary>
+    MissingComment,
+
+    /// <summary>The comment is longer than the limit.</summary>
+    CommentTooLong,
+
+    /// <summary>No comment the caller may see has this id.</summary>
+    UnknownComment,
+
+    /// <summary>Only a comment's author deletes or restores it.</summary>
+    CommentChangeNotAllowed,
+
     /// <summary>The status is not one of the task statuses.</summary>
     UnknownStatus,
 

@@ -10,7 +10,7 @@ namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IVisibility visibility) : ITaskAccess
 {
-    public async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken)
+    public async Task<TaskItem> RequireReadAsync(long taskId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         return await db.Tasks.Include(task => task.Project).Where(scope.Tasks).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
@@ -19,14 +19,14 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
 
     public async Task<TaskItem> FindForChangeAsync(long taskId, CancellationToken cancellationToken)
     {
-        TaskItem task = await FindAsync(taskId, cancellationToken);
+        TaskItem task = await RequireReadAsync(taskId, cancellationToken);
         await projects.RequireWorkAsync(task.Project.TeamId, cancellationToken);
         return task;
     }
 
     public async Task<TaskItem> FindInProjectsAsync(long taskId, CancellationToken cancellationToken)
     {
-        TaskItem task = await FindAsync(taskId, cancellationToken);
+        TaskItem task = await RequireReadAsync(taskId, cancellationToken);
         return task.ParentId is null ? task : throw new RefusedException(Refusal.UnknownTask);
     }
 }

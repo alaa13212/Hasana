@@ -1,0 +1,37 @@
+@using Hasana.Application.Activity
+@using Hasana.Application.LiveUpdates
+@using Hasana.Domain.Activity
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inherits TaskFeedBase<ActivityView>
+@inject ITaskActivityService History
+@inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
+<PageSection Id="activity" Heading="@Localizer["Activity"]" HeadingLevel="3">
+    <ItemList TItem="ActivityView" Id="activity-list" Items="Entries" EmptyText="@Localizer["NoActivity"]">
+        <ItemTemplate Context="entry">
+            <span class="list-col-grow activity-text"><UserText Text="@entry.Actor.Name"/> @Sentence(entry)</span>
+            <RelativeTime At="entry.At"/>
+        </ItemTemplate>
+    </ItemList>
+</PageSection>
+
+@code {
+    protected override Task<IReadOnlyList<ActivityView>> ReadAsync() => History.GetActivityAsync(TaskId, CancellationToken.None);
+
+    /// <summary>What the entry's change was, without the person who made it.</summary>
+    private RenderFragment Sentence(ActivityView entry) => entry.Kind switch
+    {
+        ActivityKind.Created => Words(Localizer["ActivityCreated"]),
+        ActivityKind.Renamed => Localizer.WithUserText("ActivityRenamed", entry.From!, entry.To!),
+        ActivityKind.DescriptionChanged => Words(Localizer["ActivityDescriptionChanged"]),
+        ActivityKind.StatusChanged => Words(Localizer["ActivityStatusChanged", Localizer.Name(Enum.Parse<WorkStatus>(entry.From!)), Localizer.Name(Enum.Parse<WorkStatus>(entry.To!))]),
+        ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", entry.Target!.Name),
+        ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", entry.To!),
+        ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", entry.To!),
+        _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
+    };
+
+    private static RenderFragment Words(string words) => builder => builder.AddContent(0, words);
+}

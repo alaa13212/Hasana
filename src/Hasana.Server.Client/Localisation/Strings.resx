@@ -1152,4 +1152,94 @@
   <data name="CreateField" xml:space="preserve">
     <value>Create field</value>
   </data>
+  <data name="RefusalMissingComment" xml:space="preserve">
+    <value>Write a comment.</value>
+  </data>
+  <data name="RefusalCommentTooLong" xml:space="preserve">
+    <value>The comment is longer than 20000 characters.</value>
+  </data>
+  <data name="RefusalUnknownComment" xml:space="preserve">
+    <value>This comment is no longer there. Reload the page.</value>
+  </data>
+  <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
+    <value>Only a comment's author can delete or restore it.</value>
+  </data>
+  <data name="Comments" xml:space="preserve">
+    <value>Comments</value>
+  </data>
+  <data name="NoComments" xml:space="preserve">
+    <value>No comments yet.</value>
+  </data>
+  <data name="Comment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="CommentPlaceholder" xml:space="preserve">
+    <value>Write a comment</value>
+  </data>
+  <data name="AddComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="DeleteComment" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="RestoreComment" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="CommentDeleted" xml:space="preserve">
+    <value>This comment was deleted.</value>
+  </data>
+  <data name="Mention" xml:space="preserve">
+    <value>Mention</value>
+  </data>
+  <data name="MentionKind" xml:space="preserve">
+    <value>Mention a</value>
+  </data>
+  <data name="MentionTarget" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="InsertMention" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="MentionKindPerson" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="MentionKindTask" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="MentionKindTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="MentionKindProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="MentionKindPortfolio" xml:space="preserve">
+    <value>Portfolio</value>
+  </data>
+  <data name="Activity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="NoActivity" xml:space="preserve">
+    <value>Nothing has changed yet.</value>
+  </data>
+  <data name="ActivityCreated" xml:space="preserve">
+    <value>created the task</value>
+  </data>
+  <data name="ActivityRenamed" xml:space="preserve">
+    <value>renamed the task from “{0}” to “{1}”</value>
+  </data>
+  <data name="ActivityDescriptionChanged" xml:space="preserve">
+    <value>changed the description</value>
+  </data>
+  <data name="ActivityStatusChanged" xml:space="preserve">
+    <value>changed the status from {0} to {1}</value>
+  </data>
+  <data name="ActivityAssigned" xml:space="preserve">
+    <value>assigned the task to {0}</value>
+  </data>
+  <data name="ActivitySubtaskAdded" xml:space="preserve">
+    <value>added the subtask “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskMoved" xml:space="preserve">
+    <value>reordered the subtask “{0}”</value>
+  </data>
 </root>
