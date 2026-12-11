@@ -1,0 +1,36 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.People;
+using Hasana.Domain.Tasks;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.Activity;
+
+/// <summary>One entry in a task's activity history: who changed what, from what, to what and when.</summary>
+[Index(nameof(TaskId), nameof(At))]
+public sealed class TaskActivity : ITaskScoped
+{
+    public const int MAX_VALUE_LENGTH = TaskItem.MAX_NAME_LENGTH;
+
+    public long Id { get; set; }
+
+    public long TaskId { get; set; }
+
+    public long ActorId { get; set; }
+
+    public DateTimeOffset At { get; set; }
+
+    public ActivityKind Kind { get; set; }
+
+    /// <summary>The value before, when the kind records one.</summary>
+    [StringLength(MAX_VALUE_LENGTH)] public string? From { get; set; }
+
+    /// <summary>The value after, when the kind records one.</summary>
+    [StringLength(MAX_VALUE_LENGTH)] public string? To { get; set; }
+
+    /// <summary>The id of the person or subtask the change concerns, when the kind names one.</summary>
+    public long? TargetId { get; set; }
+
+    public TaskItem Task { get; set; } = null!;
+
+    public Person Actor { get; set; } = null!;
+}

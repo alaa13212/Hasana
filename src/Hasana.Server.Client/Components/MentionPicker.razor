@@ -1,0 +1,89 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Teams
+@using Hasana.Domain.Comments
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject ITeamService Teams
+@inject IProjectService Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-col gap-2">
+    <ActionButton Id="mention-open" Class="btn-ghost btn-sm self-start" Text="@Localizer["Mention"]" OnClick="ToggleAsync"/>
+    <RefusalAlert Refusal="_refusal" IsSmall="true"/>
+    @if (_isOpen)
+    {
+        <div class="flex flex-wrap items-end gap-2">
+            <OptionPicker TValue="MentionKind" Id="mention-kind" Label="@Localizer["MentionKind"]" Items="KINDS" ItemText="Localizer.Name" Value="_kind" ValueChanged="PickKind" Class="select-sm w-auto"/>
+            <OptionPicker TValue="MentionTarget" Id="mention-target" Label="@Localizer["MentionTarget"]" Items="Targets" ItemText="@(target => target.Name)" Value="_target" ValueChanged="PickTarget" Class="select-sm w-auto"/>
+            <ActionButton Id="mention-insert" Class="btn-sm btn-primary" Text="@Localizer["InsertMention"]" IsDisabled="_target is null" OnClick="InsertAsync"/>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<MentionKind> KINDS = [MentionKind.Person, MentionKind.Team, MentionKind.Project, MentionKind.Task];
+
+    private readonly List<MentionTarget> _all = new();
+    private MentionKind _kind = MentionKind.Person;
+    private MentionTarget? _target;
+    private bool _isOpen;
+    private Refusal? _refusal;
+
+    /// <summary>The id of the project whose tasks can be mentioned: one the person may read.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Runs with the Markdown link of the mention the person picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<string> OnPicked { get; set; }
+
+    private IReadOnlyList<MentionTarget> Targets => _all.Where(target => target.Kind == _kind).ToList();
+
+    private async Task ToggleAsync()
+    {
+        _isOpen = !_isOpen;
+        if (_isOpen && _all.Count == 0)
+            await LoadAsync();
+
+        _target = Targets.FirstOrDefault();
+    }
+
+    private async Task LoadAsync()
+    {
+        _refusal = null;
+        await AddAsync(async () => (await Teams.GetPeopleAsync(CancellationToken.None)).Select(person => new MentionTarget(MentionKind.Person, person.Id, person.Name)));
+        await AddAsync(async () => (await Teams.GetTeamsAsync(CancellationToken.None)).Teams.Select(team => new MentionTarget(MentionKind.Team, team.Id, team.Name)));
+        await AddAsync(async () => (await Projects.GetProjectsAsync(CancellationToken.None)).Select(project => new MentionTarget(MentionKind.Project, project.Id, project.Name)));
+        await AddAsync(ReadTasksAsync);
+    }
+
+    private async Task<IEnumerable<MentionTarget>> ReadTasksAsync()
+    {
+        ProjectDetail detail = await Projects.GetProjectAsync(new ProjectQuery { ProjectId = ProjectId, Filter = TaskFilter.All }, CancellationToken.None);
+        return detail.Sections.SelectMany(section => section.Tasks).Select(task => new MentionTarget(MentionKind.Task, task.Id, task.Name));
+    }
+
+    /// <summary>Adds what one source lists; a source that refuses shows why and leaves the others' targets.</summary>
+    private async Task AddAsync(Func<Task<IEnumerable<MentionTarget>>> read)
+    {
+        try
+        {
+            _all.AddRange(await read());
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private void PickKind(MentionKind kind)
+    {
+        _kind = kind;
+        _target = Targets.FirstOrDefault();
+    }
+
+    private void PickTarget(MentionTarget target) => _target = target;
+
+    private Task InsertAsync() => OnPicked.InvokeAsync(_target!.ToMarkdown());
+}

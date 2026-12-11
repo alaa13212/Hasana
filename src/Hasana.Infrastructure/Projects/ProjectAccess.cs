@@ -24,6 +24,15 @@ internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVis
             throw new RefusedException(Refusal.ProjectChangeNotAllowed);
     }
 
+    public async Task<bool> CanWorkOnAnyAsync(CancellationToken cancellationToken) =>
+        (await visibility.GetScopeAsync(cancellationToken)).CanWorkOnProjects;
+
+    public async Task RequireWorkOnAnyAsync(CancellationToken cancellationToken)
+    {
+        if (!await CanWorkOnAnyAsync(cancellationToken))
+            throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+    }
+
     public async Task<Project> RequireReadAsync(long projectId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);

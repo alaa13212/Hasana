@@ -1,4 +1,5 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
@@ -23,7 +24,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserKeyboard, BrowserKeyboard>();
         services.AddSingleton<IBrowserTextArea, BrowserTextArea>();
         services.AddSingleton<IBrowserElements, BrowserElements>();
+        services.AddSingleton<IBrowserBoard, BrowserBoard>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
+        services.AddSingleton<IFormatter, Formatter>();
         services.AddSingleton<LanguageSelection>();
         services.AddSingleton<IChangeFeed>(provider =>
         {

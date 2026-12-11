@@ -8,7 +8,7 @@ namespace Hasana.Domain.People;
 /// <summary>A person who works in the workspace.</summary>
 [Index(nameof(Email), IsUnique = true)]
 [Index(nameof(ProviderSubject), IsUnique = true)]
-public sealed class Person
+public sealed class Person : INamed
 {
     /// <summary>The longest subject OpenID Connect allows.</summary>
     private const int MAX_PROVIDER_SUBJECT_LENGTH = 255;

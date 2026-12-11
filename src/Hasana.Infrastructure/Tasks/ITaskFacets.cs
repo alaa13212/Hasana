@@ -1,0 +1,20 @@
+using Hasana.Application.People;
+using Hasana.Application.Tasks;
+
+namespace Hasana.Infrastructure.Tasks;
+
+/// <summary>Reads the parts of a task that are kept beside it, as a task's pane shows them.</summary>
+internal interface ITaskFacets
+{
+    /// <summary>The projects the task lives in that the caller may read, ordered by name.</summary>
+    Task<IReadOnlyList<TaskHomeView>> ReadHomesAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>The tags on the task, ordered by name.</summary>
+    Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>The people following the task, ordered by name.</summary>
+    Task<IReadOnlyList<PersonSummary>> ReadFollowersAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>Every custom field in the order they were created, with the task's value for each.</summary>
+    Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, CancellationToken cancellationToken);
+}

@@ -1,9 +1,11 @@
+@typeparam TValue
 @using System.Linq.Expressions
 @inject IStringLocalizer<Strings> Localizer
 
 <label class="label" for="@Id">@Label</label>
-<InputNumber id="@Id" class="input w-full" min="@MIN" step="1" inputmode="numeric" aria-describedby="@DescribedBy"
-             ParsingErrorMessage="@Localizer["WholeNumberNeeded"]" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+<InputNumber id="@Id" class="@($"input w-full {InputClass}")" min="@(IsWhole ? MIN : null)" step="@(IsWhole ? "1" : "any")"
+             inputmode="@(IsWhole ? "numeric" : "decimal")" aria-describedby="@DescribedBy"
+             ParsingErrorMessage="@Localizer[IsWhole ? "WholeNumberNeeded" : "NumberNeeded"]" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 @if (Hint is not null)
 {
     <p id="@HintId" class="label whitespace-normal">@Hint</p>
@@ -23,14 +25,22 @@
     public string Label { get; set; } = string.Empty;
 
     [Parameter]
-    public int Value { get; set; }
+    public TValue Value { get; set; } = default!;
 
     [Parameter]
-    public EventCallback<int> ValueChanged { get; set; }
+    public EventCallback<TValue> ValueChanged { get; set; }
 
-    /// <summary>The form property the whole number goes to.</summary>
+    /// <summary>The form property the number goes to.</summary>
     [Parameter]
-    public Expression<Func<int>> ValueExpression { get; set; } = null!;
+    public Expression<Func<TValue>> ValueExpression { get; set; } = null!;
+
+    /// <summary>Whether the answer is a whole number from 1 up; false for any number.</summary>
+    [Parameter]
+    public bool IsWhole { get; set; } = true;
+
+    /// <summary>Classes added to the input; null for none.</summary>
+    [Parameter]
+    public string? InputClass { get; set; }
 
     /// <summary>The words shown under the input before anything is refused.</summary>
     [Parameter]

@@ -1,0 +1,121 @@
+@inherits ActingComponentBase
+@using System.Globalization
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@using Hasana.Domain.Names
+@inject ICustomFieldService FieldService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Detail.Fields.Count > 0 || Detail.CanAddToProject)
+{
+    <PageSection Id="task-fields" Heading="@Localizer["CustomFields"]" HeadingLevel="3">
+        <RefusalAlert Refusal="Refusal"/>
+        @foreach (TaskFieldView field in Detail.Fields)
+        {
+            @if (!Detail.CanEdit)
+            {
+                <p @key="field.FieldId" class="text-sm"><span class="label">@field.Name</span> <UserText Text="@ValueText(field)"/></p>
+            }
+            else if (field.Kind == CustomFieldKind.Dropdown)
+            {
+                <OptionPicker TValue="long?" @key="field.FieldId" Id="@($"field-{field.FieldId}")" Label="@field.Name" Items="OptionIds(field)"
+                              ItemText="@(optionId => OptionText(field, optionId))" Value="field.OptionId"
+                              ValueChanged="@(optionId => SetAsync(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"
+                              Class="select-sm w-full"/>
+            }
+            else
+            {
+                SetFieldValueForm answer = FormOf(field);
+                <RefusalForm @key="field.FieldId" Id="@($"field-form-{field.FieldId}")" Model="answer" Send="SendAsync" SubmitText="@Localizer["Save"]"
+                             OnAccepted="OnChanged" IsInline="true">
+                    <FormSection>
+                        @if (field.Kind == CustomFieldKind.Number)
+                        {
+                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@field.Name" IsWhole="false" InputClass="input-sm" @bind-Value="answer.Number"/>
+                        }
+                        else
+                        {
+                            <TextField Id="@($"field-{field.FieldId}")" Label="@field.Name" InputClass="input-sm" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
+                        }
+                    </FormSection>
+                </RefusalForm>
+            }
+        }
+        @if (Detail.CanAddToProject)
+        {
+            <RefusalForm Id="new-field-form" Model="_newField" Send="CreateAsync" SubmitText="@Localizer["CreateField"]" OnAccepted="CreatedAsync">
+                <FormSection Legend="@Localizer["NewCustomField"]">
+                    <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.Name"/>
+                    <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_newField.Kind"/>
+                    @if (_newField.Kind == CustomFieldKind.Dropdown)
+                    {
+                        <NameListField Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]"
+                                       RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.OptionNames"/>
+                    }
+                </FormSection>
+            </RefusalForm>
+        }
+    </PageSection>
+}
+
+@code {
+    private readonly NewCustomFieldForm _newField = new();
+    private readonly Dictionary<long, SetFieldValueForm> _values = new();
+    private readonly Dictionary<long, (string? Text, decimal? Number)> _shown = new();
+
+    /// <summary>The task whose custom fields are shown.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    private static IReadOnlyList<long?> OptionIds(TaskFieldView field) => [null, .. field.Options.Select(option => (long?)option.Id)];
+
+    protected override void OnParametersSet()
+    {
+        foreach (TaskFieldView field in Detail.Fields)
+        {
+            SetFieldValueForm form = FormOf(field);
+            form.TaskId = Detail.Id;
+            if (_shown.TryGetValue(field.FieldId, out (string? Text, decimal? Number) shown) && shown == (field.Text, field.Number))
+                continue;
+
+            form.Text = field.Text ?? string.Empty;
+            form.Number = field.Number;
+            _shown[field.FieldId] = (field.Text, field.Number);
+        }
+    }
+
+    /// <summary>The answer being typed for <paramref name="field" />.</summary>
+    private SetFieldValueForm FormOf(TaskFieldView field)
+    {
+        if (!_values.TryGetValue(field.FieldId, out SetFieldValueForm? form))
+            _values[field.FieldId] = form = new SetFieldValueForm { FieldId = field.FieldId };
+
+        return form;
+    }
+
+    private string OptionText(TaskFieldView field, long? optionId) =>
+        field.Options.FirstOrDefault(option => option.Id == optionId)?.Name ?? Localizer["FieldNone"];
+
+    private string ValueText(TaskFieldView field) => field.Kind switch
+    {
+        CustomFieldKind.Dropdown => OptionText(field, field.OptionId),
+        CustomFieldKind.Number => field.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
+        _ => field.Text ?? string.Empty,
+    };
+
+    private string OptionLabel(int number) => Localizer["FieldOptionNumber", number];
+
+    private async Task CreateAsync(NewCustomFieldForm form) => await FieldService.CreateCustomFieldAsync(form, CancellationToken.None);
+
+    private Task CreatedAsync()
+    {
+        _newField.Name = string.Empty;
+        _newField.Kind = CustomFieldKind.Text;
+        _newField.OptionNames = [];
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
+
+    private Task SetAsync(SetFieldValueForm form) => ActAsync(() => FieldService.SetFieldValueAsync(form, CancellationToken.None));
+}

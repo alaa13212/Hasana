@@ -1,4 +1,6 @@
 using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -25,6 +27,13 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
+        Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
+        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
+        Services.AddSingleton<ITagService>(new StubTagService());
+        Services.AddSingleton<IFollowerService>(new StubFollowerService());
+        Services.AddSingleton<IBrowserBoard>(new StubBrowserBoard());
+        Services.AddSingleton<ICommentService>(new StubCommentService());
+        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
@@ -187,19 +196,19 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Someone_who_may_not_change_the_project_sees_tasks_and_no_forms()
+    public void Someone_who_may_not_change_the_project_sees_tasks_and_only_a_comment_form()
     {
         UseLanguage("en");
         _projects.Launch = _projects.Launch with { CanEdit = false };
-        _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanEdit = false };
+        _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanEdit = false, CanAddToProject = false };
         IRenderedComponent<ProjectPage> page = Show();
 
         page.Find("#task-name-21").Click();
 
-        Assert.Empty(page.FindAll("form"));
+        Assert.Equal(["comment-form"], page.FindAll("form").Select(form => form.Id));
         Assert.Empty(page.FindAll("#task-pane input"));
         Assert.Contains("<strong>hero</strong>", page.Find("#task-pane .task-description").InnerHtml);
-        Assert.Empty(page.FindAll("#task-pane textarea"));
+        Assert.Equal(["comment-body"], page.FindAll("#task-pane textarea").Select(box => box.Id));
     }
 
     [Fact]

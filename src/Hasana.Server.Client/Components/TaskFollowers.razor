@@ -1,0 +1,26 @@
+@inherits ActingComponentBase
+@using Hasana.Application.People
+@using Hasana.Application.Tasks
+@inject IFollowerService Followers
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="task-followers-section" Heading="@Localizer["Followers"]" HeadingLevel="3">
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="PersonSummary" Id="task-followers" Items="Detail.Followers" EmptyText="@Localizer["NoFollowers"]">
+        <ItemTemplate Context="follower">
+            <span class="list-col-grow"><UserText Text="@follower.Name"/></span>
+        </ItemTemplate>
+    </ItemList>
+    <ActionButton Id="follow-task" Class="btn-sm self-start" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
+</PageSection>
+
+@code {
+    /// <summary>The task whose followers are shown.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    private Task ToggleAsync() =>
+        ActAsync(() => Detail.IsFollowing
+            ? Followers.UnfollowTaskAsync(Detail.Id, CancellationToken.None)
+            : Followers.FollowTaskAsync(Detail.Id, CancellationToken.None));
+}

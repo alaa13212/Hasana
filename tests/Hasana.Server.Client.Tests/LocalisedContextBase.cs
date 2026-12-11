@@ -33,6 +33,12 @@ public abstract partial class LocalisedContextBase : BunitContext
     }
 
     /// <summary>
+    ///     Reads <paramref name="text" /> with the narrow no-break space that Linux ICU puts before AM/PM as a plain space, so
+    ///     expected times match on every platform.
+    /// </summary>
+    protected static string? PlainSpaces(string? text) => text?.Replace('\u202F', ' ');
+
+    /// <summary>
     ///     Checks through the markup that <paramref name="screen" /> fits a phone: no inline styles and no fixed width
     ///     wider than a phone. bUnit has no layout engine to measure with.
     /// </summary>

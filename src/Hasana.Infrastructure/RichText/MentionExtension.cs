@@ -17,11 +17,20 @@ internal sealed class MentionExtension : IMarkdownExtension
             html.ObjectRenderers.Add(new MentionRenderer());
     }
 
-    /// <summary>Writes a mention as a link when the item has a page, otherwise as a span, always with its name escaped.</summary>
+    /// <summary>
+    ///     Writes a mention as a link when the item has a page, otherwise as a span, always with its name escaped. A private item is an
+    ///     empty span of the classes <c>mention mention-private</c> with its kind in <c>data-kind</c>, for the page to fill in with words.
+    /// </summary>
     private sealed class MentionRenderer : HtmlObjectRenderer<MentionInline>
     {
         protected override void Write(HtmlRenderer renderer, MentionInline obj)
         {
+            if (obj.Item.PrivateKind is { } kind)
+            {
+                renderer.Write("<span class=\"mention mention-private\" data-kind=\"").Write(kind.ToString().ToLowerInvariant()).Write("\"></span>");
+                return;
+            }
+
             if (obj.Item.Address is { } address)
                 renderer.Write("<a href=\"").WriteEscapeUrl(address).Write("\" class=\"mention\">");
             else

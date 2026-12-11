@@ -1,3 +1,5 @@
+using Hasana.Domain.Activity;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Jobs;
 using Hasana.Domain.Localisation;
@@ -42,6 +44,27 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Section> Sections => Set<Section>();
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
+    public DbSet<TaskHome> TaskHomes => Set<TaskHome>();
+
+    public DbSet<CustomField> CustomFields => Set<CustomField>();
+
+    public DbSet<CustomFieldOption> CustomFieldOptions => Set<CustomFieldOption>();
+
+    public DbSet<TaskFieldValue> TaskFieldValues => Set<TaskFieldValue>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<TaskTag> TaskTags => Set<TaskTag>();
+
+    public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
+
+    public DbSet<Comment> Comments => Set<Comment>();
+
+    public DbSet<Mention> Mentions => Set<Mention>();
+
+    public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
+
     public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
 
     public DbSet<SeenGroup> SeenGroups => Set<SeenGroup>();

@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 
@@ -89,7 +90,7 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_person_link_shows_the_current_name_without_a_link()
     {
-        string html = Render("[@old name](hasana:person/42)", (new HasanaLink(HasanaLinkKind.Person, 42), new LinkedItem("Sara Ali", null)));
+        string html = Render("[@old name](hasana:person/42)", (new MentionLink(MentionKind.Person, 42), new LinkedItem("Sara Ali", null)));
 
         Assert.Equal("<p><span class=\"mention\">Sara Ali</span></p>\n", html);
     }
@@ -97,7 +98,7 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_task_link_shows_the_current_name_and_points_at_its_project()
     {
-        string html = Render("[#118 old](hasana:task/118)", (new HasanaLink(HasanaLinkKind.Task, 118), new LinkedItem("#118 Fix login", "/projects/7")));
+        string html = Render("[#118 old](hasana:task/118)", (new MentionLink(MentionKind.Task, 118), new LinkedItem("#118 Fix login", "/projects/7")));
 
         Assert.Equal("<p><a href=\"/projects/7\" class=\"mention\">#118 Fix login</a></p>\n", html);
     }
@@ -105,21 +106,44 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_project_link_shows_the_current_name()
     {
-        string html = Render("[old](hasana:project/7)", (new HasanaLink(HasanaLinkKind.Project, 7), new LinkedItem("Q1 <Launch>", "/projects/7")));
+        string html = Render("[old](hasana:project/7)", (new MentionLink(MentionKind.Project, 7), new LinkedItem("Q1 <Launch>", "/projects/7")));
 
         Assert.Equal("<p><a href=\"/projects/7\" class=\"mention\">Q1 &lt;Launch&gt;</a></p>\n", html);
     }
 
     [Theory]
-    [InlineData("[@Sara](hasana:person/99)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:team/1)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/abc)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/-1)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/1/2)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/99999999999999999999)", "<p>@Sara</p>\n")]
-    [InlineData("[the plan](hasana:project/5)", "<p>the plan</p>\n")]
-    public void A_hasana_link_that_does_not_resolve_is_its_bracket_text(string markdown, string expected) => Assert.Equal(expected, Render(markdown));
+    [InlineData("[@Sara](hasana:person/99)", "person")]
+    [InlineData("[#118 Fix login](hasana:task/118)", "task")]
+    [InlineData("[Art](hasana:team/1)", "team")]
+    [InlineData("[Q1 Launch](hasana:project/5)", "project")]
+    [InlineData("[Plan](hasana:portfolio/2)", "portfolio")]
+    public void A_mention_that_does_not_resolve_is_a_private_element_of_its_kind_with_no_words_and_never_its_bracket_text(string markdown, string kind) =>
+        Assert.Equal($"<p>{PrivateElement(kind)}</p>\n", Render(markdown));
+
+    [Theory]
+    [InlineData("[@Sara](hasana:person/abc)", "person")]
+    [InlineData("[@Sara](hasana:person/-1)", "person")]
+    [InlineData("[@Sara](hasana:person/)", "person")]
+    [InlineData("[@Sara](hasana:person/1/2)", "person")]
+    [InlineData("[@Sara](hasana:person/99999999999999999999)", "person")]
+    [InlineData("![Sara](hasana:task/5)", "task")]
+    public void A_mention_address_with_a_known_kind_but_no_usable_id_is_still_a_private_element(string markdown, string kind) =>
+        Assert.Equal($"<p>{PrivateElement(kind)}</p>\n", Render(markdown));
+
+    [Theory]
+    [InlineData("[@Sara](hasana:unknown/1)", "@Sara")]
+    [InlineData("[Sara](hasana:)", "Sara")]
+    [InlineData("[Sara](hasana:1/3)", "Sara")]
+    public void A_hasana_address_of_an_unknown_kind_is_not_a_mention_and_shows_its_bracket_text(string markdown, string expected) =>
+        Assert.Equal($"<p>{expected}</p>\n", Render(markdown));
+
+    [Fact]
+    public void A_visible_mention_is_not_private_and_the_same_text_can_hold_both()
+    {
+        string html = Render("[a](hasana:person/1) [b](hasana:person/2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null)));
+
+        Assert.Equal($"<p><span class=\"mention\">Sara</span> {PrivateElement("person")}</p>\n", html);
+    }
 
     [Fact]
     public void An_attachment_image_is_its_bracket_text_for_now()
@@ -130,9 +154,11 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_hasana_link_inside_code_is_code()
     {
-        Assert.Equal("<p><code>[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new HasanaLink(HasanaLinkKind.Person, 1), new LinkedItem("Sara", null))));
+        Assert.Equal("<p><code>[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null))));
     }
 
-    private static string Render(string markdown, params (HasanaLink Link, LinkedItem Item)[] items) =>
+    private static string PrivateElement(string kind) => $"<span class=\"mention mention-private\" data-kind=\"{kind}\"></span>";
+
+    private static string Render(string markdown, params (MentionLink Link, LinkedItem Item)[] items) =>
         markdown.ParseMarkdown().ToHtml(items.ToDictionary(item => item.Link, item => item.Item));
 }

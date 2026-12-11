@@ -143,7 +143,23 @@ _Avoid_: Collaborator, guest (a guest is a team role)
 The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.
 
 **Section**:
-A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first.
+A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first. A task's section is part of its Home.
+
+**Home**:
+A project, and optionally a section of it, that a top-level task is listed in; a task has one or more Homes, so a Backlog task can also join a Delivery project, and its owning project's team keeps the rights over it while every Home's project lists it.
+_Avoid_: Multi-homing, location
+
+**Custom field**:
+A workspace-wide named field of kind Text, Number or Dropdown, with its options for a Dropdown, whose value is set per task; whoever works on the projects of a team may create one.
+_Avoid_: Property, attribute
+
+**Tag**:
+A workspace-wide label, matched by name without regard to case, that people put on tasks.
+_Avoid_: Label, Mention
+
+**Board**:
+A project's other view beside the List, with each section a column of task cards; a card moves to another section or position by dragging or by its Move to menu, both through the same call.
+_Avoid_: Kanban
 
 **Subtask**:
 A task under another task, in the project of its parent, kept in an order its editors change.
@@ -152,15 +168,23 @@ A task under another task, in the project of its parent, kept in an order its ed
 Capturing a To do task in a project's List view by typing its name alone and submitting.
 
 **Task pane**:
-The panel beside the List view that shows one task's name, Rich text description, status and subtasks and where they are changed; opened by clicking the task's row, with the name selected when the click lands on the name.
+The panel beside the List or Board view that shows one task's name, Rich text description, status, subtasks, Homes, Custom fields, Tags, Followers, Comments and Activity history and where they are changed; opened by clicking the task's row or card, with the name selected when the click lands on the name.
 
 **Rich text**:
 Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item that no longer exists shows only its text.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
 _Avoid_: Tag, @-name
+
+**Comment**:
+Rich text a person writes on a task that anyone who can read the task may add; its Mentions are recorded when it is saved, its author can delete and restore it, and a deleted comment shows only to its author.
+_Avoid_: Reply, Note
+
+**Activity history**:
+A task's record of its changes, newest first: who created, renamed, described, moved to a status, assigned or added a subtask, and when; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+_Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
 The person who asked for a task's work; follows it and is told when it closes.
@@ -183,7 +207,7 @@ The first Due date the team committed to, kept when the Due date is pushed by ha
 The people a task has passed through by hand-off, from its Requester to its assignee; the person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
 
 **Follower**:
-A person who receives a task's updates without being its assignee; anyone can follow any task.
+A person who receives a task's updates without being its assignee; anyone who may read a task can follow it, and only for themselves.
 _Avoid_: Collaborator
 
 **Live-update watch**:

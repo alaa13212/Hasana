@@ -67,6 +67,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public async Task<long> CreateTeamAsync(string name, long? parentId = null) =>
         await Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = name, ParentId = parentId }, Ct);
 
+    /// <summary>Direct access to this workspace's database.</summary>
+    public HasanaDbContext OpenDatabase() => TestDatabase.Open(_database);
+
     /// <summary>Makes a team lead-only.</summary>
     public async Task MakeLeadOnlyAsync(long teamId)
     {
@@ -100,10 +103,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     private Member SignedIn(CookieContainer browser, long id) =>
-        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser));
+        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser));
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
-    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks)
+    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers)
     {
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
 

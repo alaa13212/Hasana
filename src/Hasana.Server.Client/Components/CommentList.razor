@@ -1,0 +1,79 @@
+@using Hasana.Application.Comments
+@using Hasana.Application.LiveUpdates
+@using Hasana.Server.Client.Extensions
+@inherits TaskFeedBase<CommentView>
+@inject ICommentService Comments
+@inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
+<PageSection Id="comments" Heading="@Localizer["Comments"]" HeadingLevel="3">
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="CommentView" Id="comment-list" Items="Entries" EmptyText="@Localizer["NoComments"]">
+        <ItemTemplate Context="comment">
+            <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                <p class="flex flex-wrap items-baseline gap-2 text-sm">
+                    <span class="font-medium"><UserText Text="@comment.Author.Name"/></span>
+                    <RelativeTime At="comment.CreatedAt"/>
+                </p>
+                @if (comment.IsDeleted)
+                {
+                    <p id="@($"comment-deleted-{comment.Id}")" class="text-muted">@Localizer["CommentDeleted"]</p>
+                }
+                else
+                {
+                    <div class="rich-text" dir="auto"><RichHtml Html="@comment.BodyHtml"/></div>
+                }
+            </div>
+            @if (comment.IsOwn && comment.IsDeleted)
+            {
+                <ActionButton Id="@($"restore-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => ChangeAsync(() => Comments.RestoreCommentAsync(comment.Id, CancellationToken.None))"/>
+            }
+            else if (comment.IsOwn)
+            {
+                <ActionButton Id="@($"delete-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => ChangeAsync(() => Comments.DeleteCommentAsync(comment.Id, CancellationToken.None))"/>
+            }
+        </ItemTemplate>
+    </ItemList>
+
+    <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" OnAccepted="AddedAsync">
+        <FormSection>
+            <MentionPicker ProjectId="ProjectId" OnPicked="Mention"/>
+            <RichTextField Id="comment-body" Label="@Localizer["Comment"]" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync" @bind-Value="_form.Body"/>
+        </FormSection>
+    </RefusalForm>
+</PageSection>
+
+@code {
+    private readonly NewCommentForm _form = new();
+
+    /// <summary>The id of the project whose tasks can be mentioned: one the person may read and that lists the task.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _form.TaskId = TaskId;
+        await base.OnParametersSetAsync();
+    }
+
+    protected override Task<IReadOnlyList<CommentView>> ReadAsync() => Comments.GetCommentsAsync(TaskId, CancellationToken.None);
+
+    private Task AddAsync(NewCommentForm form) => Comments.AddCommentAsync(form, CancellationToken.None);
+
+    private Task<string> PreviewAsync(string markdown) => Comments.PreviewCommentAsync(markdown, CancellationToken.None);
+
+    private async Task AddedAsync()
+    {
+        _form.Body = string.Empty;
+        await LoadAsync();
+    }
+
+    private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);
+
+    /// <summary>Runs a change made outside the form, shows what it was refused for, if anything, and shows the comments again.</summary>
+    private async Task ChangeAsync(Func<Task> change)
+    {
+        await ActAsync(change);
+        await LoadAsync();
+    }
+}
