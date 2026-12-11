@@ -1,5 +1,4 @@
 using Hasana.Domain.Comments;
-using Hasana.Domain.Localisation;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 
@@ -113,26 +112,23 @@ public sealed class MarkdownRenderingTests
     }
 
     [Theory]
-    [InlineData("[@Sara](hasana:person/99)", "Private person", "شخص خاص")]
-    [InlineData("[#118 Fix login](hasana:task/118)", "Private task", "مهمة خاصة")]
-    [InlineData("[Art](hasana:team/1)", "Private team", "فريق خاص")]
-    [InlineData("[Q1 Launch](hasana:project/5)", "Private project", "مشروع خاص")]
-    [InlineData("[Plan](hasana:portfolio/2)", "Private portfolio", "محفظة خاصة")]
-    public void A_mention_that_does_not_resolve_is_a_private_item_of_its_kind_and_never_its_bracket_text(string markdown, string english, string arabic)
-    {
-        Assert.Equal($"<p><span class=\"mention mention-private\">{english}</span></p>\n", Render(markdown));
-        Assert.Equal($"<p><span class=\"mention mention-private\">{arabic}</span></p>\n", RenderIn(markdown, Language.ARABIC));
-    }
+    [InlineData("[@Sara](hasana:person/99)", "person")]
+    [InlineData("[#118 Fix login](hasana:task/118)", "task")]
+    [InlineData("[Art](hasana:team/1)", "team")]
+    [InlineData("[Q1 Launch](hasana:project/5)", "project")]
+    [InlineData("[Plan](hasana:portfolio/2)", "portfolio")]
+    public void A_mention_that_does_not_resolve_is_a_private_element_of_its_kind_with_no_words_and_never_its_bracket_text(string markdown, string kind) =>
+        Assert.Equal($"<p>{PrivateElement(kind)}</p>\n", Render(markdown));
 
     [Theory]
-    [InlineData("[@Sara](hasana:person/abc)", "Private person")]
-    [InlineData("[@Sara](hasana:person/-1)", "Private person")]
-    [InlineData("[@Sara](hasana:person/)", "Private person")]
-    [InlineData("[@Sara](hasana:person/1/2)", "Private person")]
-    [InlineData("[@Sara](hasana:person/99999999999999999999)", "Private person")]
-    [InlineData("![Sara](hasana:task/5)", "Private task")]
-    public void A_mention_address_with_a_known_kind_but_no_usable_id_is_still_a_private_item(string markdown, string english) =>
-        Assert.Equal($"<p><span class=\"mention mention-private\">{english}</span></p>\n", Render(markdown));
+    [InlineData("[@Sara](hasana:person/abc)", "person")]
+    [InlineData("[@Sara](hasana:person/-1)", "person")]
+    [InlineData("[@Sara](hasana:person/)", "person")]
+    [InlineData("[@Sara](hasana:person/1/2)", "person")]
+    [InlineData("[@Sara](hasana:person/99999999999999999999)", "person")]
+    [InlineData("![Sara](hasana:task/5)", "task")]
+    public void A_mention_address_with_a_known_kind_but_no_usable_id_is_still_a_private_element(string markdown, string kind) =>
+        Assert.Equal($"<p>{PrivateElement(kind)}</p>\n", Render(markdown));
 
     [Theory]
     [InlineData("[@Sara](hasana:unknown/1)", "@Sara")]
@@ -146,7 +142,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[a](hasana:person/1) [b](hasana:person/2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null)));
 
-        Assert.Equal("<p><span class=\"mention\">Sara</span> <span class=\"mention mention-private\">Private person</span></p>\n", html);
+        Assert.Equal($"<p><span class=\"mention\">Sara</span> {PrivateElement("person")}</p>\n", html);
     }
 
     [Fact]
@@ -161,8 +157,8 @@ public sealed class MarkdownRenderingTests
         Assert.Equal("<p><code>[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null))));
     }
 
-    private static string Render(string markdown, params (MentionLink Link, LinkedItem Item)[] items) =>
-        markdown.ParseMarkdown().ToHtml(items.ToDictionary(item => item.Link, item => item.Item), Language.ENGLISH);
+    private static string PrivateElement(string kind) => $"<span class=\"mention mention-private\" data-kind=\"{kind}\"></span>";
 
-    private static string RenderIn(string markdown, Language language) => markdown.ParseMarkdown().ToHtml(new Dictionary<MentionLink, LinkedItem>(), language);
+    private static string Render(string markdown, params (MentionLink Link, LinkedItem Item)[] items) =>
+        markdown.ParseMarkdown().ToHtml(items.ToDictionary(item => item.Link, item => item.Item));
 }

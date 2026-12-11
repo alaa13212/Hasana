@@ -4,7 +4,7 @@ using Hasana.Domain.Names;
 namespace Hasana.Domain.Teams;
 
 /// <summary>A team in the workspace's single-parent team tree.</summary>
-public sealed class Team
+public sealed class Team : INamed
 {
     public long Id { get; set; }
 

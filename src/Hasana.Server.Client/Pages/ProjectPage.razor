@@ -101,7 +101,7 @@ else
 
         @if (_openTaskId is { } taskId)
         {
-            <TaskPane @key="_paneKey" TaskId="taskId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => OpenAsync(id, false)"
+            <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => OpenAsync(id, false)"
                       OnChanged="ReloadAsync"/>
         }
     </div>

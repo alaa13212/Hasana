@@ -30,6 +30,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
         Services.AddSingleton<ITagService>(new StubTagService());
+        Services.AddSingleton<IFollowerService>(new StubFollowerService());
         Services.AddSingleton<IBrowserBoard>(new StubBrowserBoard());
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());

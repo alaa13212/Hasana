@@ -117,7 +117,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await signal.WaitAsync();
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = notes, Text = "Mind the hands" }, Ct);
         await signal.WaitAsync();
-        await _omar.Tasks.FollowTaskAsync(task, Ct);
+        await _omar.Followers.FollowTaskAsync(task, Ct);
         await signal.WaitAsync();
     }
 

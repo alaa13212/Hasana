@@ -30,7 +30,7 @@
     private bool _isOpen;
     private Refusal? _refusal;
 
-    /// <summary>The id of the project whose tasks can be mentioned.</summary>
+    /// <summary>The id of the project whose tasks can be mentioned: one the person may read.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
@@ -52,17 +52,27 @@
     private async Task LoadAsync()
     {
         _refusal = null;
+        await AddAsync(async () => (await Teams.GetPeopleAsync(CancellationToken.None)).Select(person => new MentionTarget(MentionKind.Person, person.Id, person.Name)));
+        await AddAsync(async () => (await Teams.GetTeamsAsync(CancellationToken.None)).Teams.Select(team => new MentionTarget(MentionKind.Team, team.Id, team.Name)));
+        await AddAsync(async () => (await Projects.GetProjectsAsync(CancellationToken.None)).Select(project => new MentionTarget(MentionKind.Project, project.Id, project.Name)));
+        await AddAsync(ReadTasksAsync);
+    }
+
+    private async Task<IEnumerable<MentionTarget>> ReadTasksAsync()
+    {
+        ProjectDetail detail = await Projects.GetProjectAsync(new ProjectQuery { ProjectId = ProjectId, Filter = TaskFilter.All }, CancellationToken.None);
+        return detail.Sections.SelectMany(section => section.Tasks).Select(task => new MentionTarget(MentionKind.Task, task.Id, task.Name));
+    }
+
+    /// <summary>Adds what one source lists; a source that refuses shows why and leaves the others' targets.</summary>
+    private async Task AddAsync(Func<Task<IEnumerable<MentionTarget>>> read)
+    {
         try
         {
-            _all.AddRange((await Teams.GetPeopleAsync(CancellationToken.None)).Select(person => new MentionTarget(MentionKind.Person, person.Id, person.Name)));
-            _all.AddRange((await Teams.GetTeamsAsync(CancellationToken.None)).Teams.Select(team => new MentionTarget(MentionKind.Team, team.Id, team.Name)));
-            _all.AddRange((await Projects.GetProjectsAsync(CancellationToken.None)).Select(project => new MentionTarget(MentionKind.Project, project.Id, project.Name)));
-            ProjectDetail detail = await Projects.GetProjectAsync(new ProjectQuery { ProjectId = ProjectId, Filter = TaskFilter.All }, CancellationToken.None);
-            _all.AddRange(detail.Sections.SelectMany(section => section.Tasks).Select(task => new MentionTarget(MentionKind.Task, task.Id, task.Name)));
+            _all.AddRange(await read());
         }
         catch (RefusedException refused)
         {
-            _all.Clear();
             _refusal = refused.Reason;
         }
     }

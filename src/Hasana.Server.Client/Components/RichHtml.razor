@@ -1,0 +1,21 @@
+@using System.Net
+@using System.Text.RegularExpressions
+@using Hasana.Domain.Comments
+@inject IStringLocalizer<Strings> Localizer
+
+@((MarkupString)Filled)
+
+@code {
+    private static readonly Regex PRIVATE_MENTION = new("<span class=\"mention mention-private\" data-kind=\"([a-z]+)\"></span>", RegexOptions.Compiled);
+
+    /// <summary>The HTML the server rendered from rich text, whose private mentions are empty elements that name only their kind.</summary>
+    [Parameter, EditorRequired]
+    public string Html { get; set; } = string.Empty;
+
+    private string Filled => PRIVATE_MENTION.Replace(Html, FillPrivate);
+
+    private string FillPrivate(Match mention) =>
+        Enum.TryParse(mention.Groups[1].Value, true, out MentionKind kind)
+            ? $"<span class=\"mention mention-private\">{WebUtility.HtmlEncode(Localizer[$"Private{kind}"])}</span>"
+            : mention.Value;
+}

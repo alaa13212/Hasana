@@ -1,4 +1,5 @@
 using Hasana.Application.Activity;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -117,6 +118,107 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((ActivityKind.SubtaskMoved, "Draft", _huda.Id, HasanaServer.START.AddMinutes(5)), (moved.Kind, moved.To, moved.Actor.Id, moved.At));
         Assert.Equal(1, (await _activity.GetActivityAsync(id, Ct)).Count(entry => entry.Kind == ActivityKind.SubtaskMoved));
         Assert.Equal([ActivityKind.Created], await KindsAsync(outline));
+    }
+
+    [Fact]
+    public async Task Setting_and_clearing_a_custom_field_value_records_the_field_and_the_value_and_a_repeat_records_nothing()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes" }, Ct);
+        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", "Large"] }, Ct);
+        long large = (await _mona.Fields.GetCustomFieldsAsync(Ct)).Single(field => field.Id == size).Options.Single(option => option.Name == "Large").Id;
+
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes, Text = "Mind the hands" }, Ct);
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes, Text = "Mind the hands" }, Ct);
+        await _huda.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = size, OptionId = large }, Ct);
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes }, Ct);
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes }, Ct);
+
+        IReadOnlyList<ActivityView> history = await _activity.GetActivityAsync(id, Ct);
+
+        Assert.Equal(
+            [(ActivityKind.FieldCleared, "Notes", null), (ActivityKind.FieldSet, "Size", "Large"), (ActivityKind.FieldSet, "Notes", "Mind the hands"), (ActivityKind.Created, null, null)],
+            history.Select(entry => (entry.Kind, entry.From, entry.To)));
+        Assert.Equal(["Mona Al-Saud", "Huda Nasser", "Mona Al-Saud", "Mona Al-Saud"], history.Select(entry => entry.Actor.Name));
+    }
+
+    [Fact]
+    public async Task Adding_and_removing_a_tag_is_recorded_and_tagging_twice_or_removing_a_tag_that_is_not_on_the_task_records_nothing()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        AddTagForm urgent = new() { TaskId = id, Name = "Urgent" };
+        await _mona.Tags.AddTagAsync(urgent, Ct);
+        await _mona.Tags.AddTagAsync(urgent, Ct);
+        long tag = (await _mona.Tags.GetTagsAsync(Ct)).Single().Id;
+
+        await _huda.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = id, TagId = tag }, Ct);
+        await _huda.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = id, TagId = tag }, Ct);
+
+        IReadOnlyList<ActivityView> history = await _activity.GetActivityAsync(id, Ct);
+        Assert.Equal([(ActivityKind.TagRemoved, "Urgent", null), (ActivityKind.TagAdded, null, "Urgent"), (ActivityKind.Created, null, null)], history.Select(entry => (entry.Kind, entry.From, entry.To)));
+        Assert.Equal("Huda Nasser", history[0].Actor.Name);
+    }
+
+    [Fact]
+    public async Task Adding_a_task_to_a_project_and_taking_it_out_are_recorded_with_the_projects_name()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long ideas = await _mona.CreateBacklogAsync("Ideas", _art);
+
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = id, ProjectId = ideas }, Ct);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = id, ProjectId = ideas }, Ct);
+        await _huda.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = id, ProjectId = ideas }, Ct);
+
+        IReadOnlyList<ActivityView> history = await _activity.GetActivityAsync(id, Ct);
+        Assert.Equal([(ActivityKind.HomeRemoved, "Ideas", null), (ActivityKind.HomeAdded, null, "Ideas"), (ActivityKind.Created, null, null)], history.Select(entry => (entry.Kind, entry.From, entry.To)));
+    }
+
+    [Fact]
+    public async Task Moving_a_task_between_sections_or_positions_is_recorded_and_a_move_that_changes_nothing_records_nothing()
+    {
+        long review = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Review" }, Ct);
+        long first = await _mona.QuickAddAsync(_project, "Sketch");
+        long second = await _mona.QuickAddAsync(_project, "Outline");
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, Position = 1 }, Ct);
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = second, ProjectId = _project, Position = 2 }, Ct);
+
+        await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, Position = 2 }, Ct);
+        await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, SectionId = review }, Ct);
+        await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project }, Ct);
+
+        IReadOnlyList<ActivityView> history = await _activity.GetActivityAsync(first, Ct);
+        Assert.Equal(
+            [(ActivityKind.HomeMoved, "Spring release", null), (ActivityKind.HomeMoved, "Spring release", "Review"), (ActivityKind.HomeMoved, "Spring release", null), (ActivityKind.Created, null, null)],
+            history.Select(entry => (entry.Kind, entry.From, entry.To)));
+        Assert.Equal([ActivityKind.Created], await KindsAsync(second));
+    }
+
+    [Fact]
+    public async Task A_task_home_in_a_project_a_reader_may_not_read_is_left_out_of_the_activity_they_see()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = id, ProjectId = secret }, Ct);
+
+        IReadOnlyList<ActivityView> asOutsider = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(id, Ct);
+
+        Assert.Equal([ActivityKind.HomeAdded, ActivityKind.Created], await KindsAsync(id));
+        Assert.Equal([ActivityKind.Created], asOutsider.Select(entry => entry.Kind));
+    }
+
+    [Fact]
+    public async Task A_person_who_reads_a_task_only_through_a_second_project_sees_its_activity()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = _project }, Ct);
+        await _mona.Tags.AddTagAsync(new AddTagForm { TaskId = secretTask, Name = "Urgent" }, Ct);
+
+        IReadOnlyList<ActivityView> history = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(secretTask, Ct);
+
+        Assert.Equal([ActivityKind.TagAdded, ActivityKind.HomeAdded, ActivityKind.Created], history.Select(entry => entry.Kind));
     }
 
     [Fact]

@@ -31,9 +31,9 @@ public sealed class FollowerTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         TestWorkspace.Member guest = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Guest));
 
-        await omar.Tasks.FollowTaskAsync(_task, Ct);
-        await guest.Tasks.FollowTaskAsync(_task, Ct);
-        await guest.Tasks.FollowTaskAsync(_task, Ct);
+        await omar.Followers.FollowTaskAsync(_task, Ct);
+        await guest.Followers.FollowTaskAsync(_task, Ct);
+        await guest.Followers.FollowTaskAsync(_task, Ct);
 
         TaskDetail seenByOmar = await omar.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal(["Huda Karim", "Omar Haddad"], seenByOmar.Followers.Select(follower => follower.Name));
@@ -43,10 +43,10 @@ public sealed class FollowerTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_follower_stops_following_and_stopping_again_changes_nothing()
     {
-        await _mona.Tasks.FollowTaskAsync(_task, Ct);
+        await _mona.Followers.FollowTaskAsync(_task, Ct);
 
-        await _mona.Tasks.UnfollowTaskAsync(_task, Ct);
-        await _mona.Tasks.UnfollowTaskAsync(_task, Ct);
+        await _mona.Followers.UnfollowTaskAsync(_task, Ct);
+        await _mona.Followers.UnfollowTaskAsync(_task, Ct);
 
         TaskDetail task = await _mona.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal((false, 0), (task.IsFollowing, task.Followers.Count));
@@ -60,7 +60,7 @@ public sealed class FollowerTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
         long task = await huda.QuickAddAsync(secret, "Plan the reorg");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.FollowTaskAsync(task, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.UnfollowTaskAsync(task + 100, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Followers.FollowTaskAsync(task, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Followers.UnfollowTaskAsync(task + 100, Ct));
     }
 }

@@ -1,5 +1,4 @@
 using Hasana.Domain.Comments;
-using Hasana.Domain.Localisation;
 using Hasana.Infrastructure.RichText;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
@@ -41,13 +40,13 @@ internal static class MarkdownExtensions
     }
 
     /// <summary>
-    ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows a private item of its kind
-    ///     in <paramref name="language" />, never its bracket text. A link with another address that is not https, http or mailto
+    ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows an empty private element of its
+    ///     kind, never its bracket text. A link with another address that is not https, http or mailto
     ///     shows only its bracket text. An image from another site shows as a link.
     /// </summary>
-    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items, Language language)
+    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items)
     {
-        Mentioned mentioned = new(items, language);
+        Mentioned mentioned = new(items);
         foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
             Settle(link, mentioned);
 
@@ -91,11 +90,11 @@ internal static class MarkdownExtensions
         link.Remove();
     }
 
-    private sealed record Mentioned(IReadOnlyDictionary<MentionLink, LinkedItem> Items, Language Language)
+    private sealed record Mentioned(IReadOnlyDictionary<MentionLink, LinkedItem> Items)
     {
         public LinkedItem Show(MentionKind kind, LinkInline link) =>
             !link.IsImage && MentionLink.TryParse(link.Url, out MentionLink target) && Items.TryGetValue(target, out LinkedItem item)
                 ? item
-                : LinkedItem.Private(RichTextStrings.PrivateItem(kind, Language));
+                : LinkedItem.Private(kind);
     }
 }

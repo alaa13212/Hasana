@@ -20,6 +20,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     private readonly StubTaskHomeService _homes = new();
     private readonly StubCustomFieldService _fields = new();
     private readonly StubTagService _tags = new();
+    private readonly StubFollowerService _followers = new();
 
     public TaskPaneTests()
     {
@@ -28,6 +29,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Services.AddSingleton<ITaskHomeService>(_homes);
         Services.AddSingleton<ICustomFieldService>(_fields);
         Services.AddSingleton<ITagService>(_tags);
+        Services.AddSingleton<IFollowerService>(_followers);
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());
@@ -265,12 +267,12 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(["Huda Karim"], pane.FindAll("#task-followers .list-row").Select(row => row.TextContent.Trim()));
 
         pane.Find("#follow-task").Click();
-        Assert.Equal([21L], _tasks.Follows);
+        Assert.Equal([21L], _followers.Follows);
 
         _tasks.Tasks[21] = _tasks.Tasks[21] with { IsFollowing = true };
         pane = Show(21);
         pane.Find("#follow-task").Click();
-        Assert.Equal([21L], _tasks.Unfollows);
+        Assert.Equal([21L], _followers.Unfollows);
         Assert.Equal("Unfollow", pane.Find("#follow-task").TextContent.Trim());
     }
 
@@ -301,6 +303,33 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_person_who_reads_a_task_through_the_project_the_pane_was_opened_from_mentions_that_projects_tasks_though_its_owning_project_refuses_them()
+    {
+        UseLanguage("en");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { ProjectId = 9, ProjectName = null };
+
+        IRenderedComponent<TaskPane> pane = Show(21, StubProjectService.LAUNCH);
+
+        pane.Find("#mention-open").Click();
+        pane.Find("#mention-kind").Change("3");
+        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#mention-target option").Select(option => option.TextContent));
+        Assert.DoesNotContain("role=\"alert\"", pane.Find("#comments").InnerHtml);
+    }
+
+    [Fact]
+    public void A_person_who_reads_a_task_only_through_a_home_mentions_that_homes_tasks_when_the_pane_was_not_opened_from_a_project()
+    {
+        UseLanguage("en");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { ProjectId = 9, ProjectName = null, Homes = [new TaskHomeView(StubProjectService.LAUNCH, "Launch", null, null, false)] };
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        pane.Find("#mention-open").Click();
+        pane.Find("#mention-kind").Change("3");
+        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#mention-target option").Select(option => option.TextContent));
+    }
+
+    [Fact]
     public void The_pane_with_every_section_fits_a_phone()
     {
         UseLanguage("en");
@@ -312,4 +341,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
     private IRenderedComponent<TaskPane> Show(long taskId) =>
         Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId));
+
+    private IRenderedComponent<TaskPane> Show(long taskId, long projectId) =>
+        Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId).Add(pane => pane.ProjectId, projectId));
 }

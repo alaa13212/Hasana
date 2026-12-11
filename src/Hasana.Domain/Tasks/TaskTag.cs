@@ -5,7 +5,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>A tag on a task.</summary>
 [PrimaryKey(nameof(TaskId), nameof(TagId))]
 [Index(nameof(TagId))]
-public sealed class TaskTag
+public sealed class TaskTag : ITaskScoped
 {
     public long TaskId { get; set; }
 

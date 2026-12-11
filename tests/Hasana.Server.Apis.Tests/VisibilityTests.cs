@@ -164,7 +164,7 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         string markdown = $"[the task](hasana:task/{secretTask}) [the project](hasana:project/{secretProject})";
         await engineer.Tasks.EditTaskAsync(new TaskEditForm { TaskId = note, Name = "Note", Description = markdown }, Ct);
 
-        const string expected = "<p><span class=\"mention mention-private\">Private task</span> <span class=\"mention mention-private\">Private project</span></p>\n";
+        const string expected = "<p><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n";
         Assert.Equal(expected, (await engineer.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml);
         Assert.Equal(expected, await engineer.Tasks.PreviewDescriptionAsync(markdown, Ct));
         long missing = Math.Max(secretTask, secretProject) + 1000;

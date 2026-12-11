@@ -1,6 +1,7 @@
 using Hasana.Application.Comments;
 using Hasana.Application.Localisation;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
@@ -68,7 +69,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_mention_of_an_unreadable_or_missing_item_shows_as_a_private_item_of_its_kind_in_the_readers_language()
+    public async Task A_mention_of_an_unreadable_or_missing_item_renders_as_a_private_element_of_its_kind_with_no_words_and_the_same_in_every_language()
     {
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
@@ -78,19 +79,15 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         await CommentAsync(_monaComments, "Unrelated");
         await _workspace.Server.Api<IPersonLanguageService>(_omar.Browser).SaveAsync(Language.ARABIC, Ct);
 
-        string english = await _monaComments.PreviewCommentAsync(absent, Ct);
         string unreadable = await _omarComments.PreviewCommentAsync(markdown, Ct);
         string gone = await _omarComments.PreviewCommentAsync(absent, Ct);
 
         Assert.Equal(
-            "<p><span class=\"mention mention-private\">Private person</span> <span class=\"mention mention-private\">Private task</span> <span class=\"mention mention-private\">Private team</span> " +
-            "<span class=\"mention mention-private\">Private project</span> <span class=\"mention mention-private\">Private portfolio</span></p>\n",
-            english);
-        Assert.Equal(
-            "<p><span class=\"mention mention-private\">شخص خاص</span> <span class=\"mention mention-private\">مهمة خاصة</span> <span class=\"mention mention-private\">فريق خاص</span> " +
-            "<span class=\"mention mention-private\">مشروع خاص</span> <span class=\"mention mention-private\">محفظة خاصة</span></p>\n",
+            "<p><span class=\"mention mention-private\" data-kind=\"person\"></span> <span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"team\"></span> " +
+            "<span class=\"mention mention-private\" data-kind=\"project\"></span> <span class=\"mention mention-private\" data-kind=\"portfolio\"></span></p>\n",
             unreadable);
         Assert.Equal(unreadable, gone);
+        Assert.Equal(unreadable, await _monaComments.PreviewCommentAsync(absent, Ct));
     }
 
     [Fact]
@@ -106,8 +103,25 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains($"#{secretTask} Merge teams", asMember);
         Assert.Contains("Reorganisation", asMember);
         Assert.Equal(
-            $"<p><span class=\"mention mention-private\">Private task</span> <span class=\"mention mention-private\">Private project</span> <a href=\"/projects/{(await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId}\" class=\"mention\">#{_task} Sketch the hero</a></p>\n",
+            $"<p><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span> <a href=\"/projects/{(await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId}\" class=\"mention\">#{_task} Sketch the hero</a></p>\n",
             asOutsider);
+    }
+
+    [Fact]
+    public async Task A_person_who_reads_a_task_only_through_a_second_project_comments_on_it_and_mentioning_it_links_to_that_project()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long open = await _mona.CreateProjectAsync("Public board", _art);
+        long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = open }, Ct);
+
+        long id = await _omarComments.AddCommentAsync(new NewCommentForm { TaskId = secretTask, Body = $"See [x](hasana:task/{secretTask}) in [x](hasana:project/{secret})" }, Ct);
+
+        CommentView comment = Assert.Single(await _omarComments.GetCommentsAsync(secretTask, Ct));
+        Assert.Equal(id, comment.Id);
+        Assert.Equal(
+            $"<p>See <a href=\"/projects/{open}\" class=\"mention\">#{secretTask} Merge teams</a> in <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n",
+            comment.BodyHtml);
     }
 
     [Fact]

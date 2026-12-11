@@ -1,14 +1,16 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks) : ITagService
+internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks, IActivityLog activity) : ITagService
 {
     public async Task<IReadOnlyList<TagSummary>> GetTagsAsync(CancellationToken cancellationToken) =>
         await db.Tags.AsNoTracking()
@@ -26,6 +28,7 @@ internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks) : ITagSe
             return;
 
         db.TaskTags.Add(new TaskTag { TaskId = task.Id, Tag = tag });
+        activity.Record(task, new ActivityChange(ActivityKind.TagAdded, To: tag.Name));
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -35,6 +38,12 @@ internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks) : ITagSe
         if (!await db.Tags.AnyAsync(tag => tag.Id == form.TagId, cancellationToken))
             throw new RefusedException(Refusal.UnknownTag);
 
-        await db.TaskTags.Where(taskTag => taskTag.TaskId == task.Id && taskTag.TagId == form.TagId).ExecuteDeleteAsync(cancellationToken);
+        TaskTag? taskTag = await db.TaskTags.Include(item => item.Tag).SingleOrDefaultAsync(item => item.TaskId == task.Id && item.TagId == form.TagId, cancellationToken);
+        if (taskTag is null)
+            return;
+
+        db.TaskTags.Remove(taskTag);
+        activity.Record(task, new ActivityChange(ActivityKind.TagRemoved, From: taskTag.Tag.Name));
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

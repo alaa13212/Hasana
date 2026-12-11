@@ -7,7 +7,7 @@ namespace Hasana.Domain.Comments;
 
 /// <summary>A comment on a task, written as Rich text, which its author can delete and restore.</summary>
 [Index(nameof(TaskId), nameof(CreatedAt))]
-public sealed class Comment
+public sealed class Comment : ITaskScoped
 {
     public const int MAX_BODY_LENGTH = 20_000;
 

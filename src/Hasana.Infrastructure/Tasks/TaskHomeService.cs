@@ -1,15 +1,16 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access) : ITaskHomeService
+internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access, IActivityLog activity) : ITaskHomeService
 {
     public async Task AddHomeAsync(AddHomeForm form, CancellationToken cancellationToken)
     {
@@ -21,8 +22,9 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
         if (await db.TaskHomes.AnyAsync(home => home.TaskId == task.Id && home.ProjectId == projectId, cancellationToken))
             return;
 
-        int position = await db.TaskHomes.NextPositionAsync(projectId, form.SectionId, cancellationToken);
+        int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(projectId, form.SectionId), cancellationToken);
         db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
+        activity.Record(task, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -37,6 +39,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
 
         homes.Remove(leaving);
         db.TaskHomes.Remove(leaving);
+        activity.Record(task, new ActivityChange(ActivityKind.HomeRemoved, From: await ProjectNameAsync(form.ProjectId, cancellationToken), TargetId: form.ProjectId));
         if (task.ProjectId == leaving.ProjectId)
             await HandOverAsync(task, homes[0].ProjectId, cancellationToken);
 
@@ -52,6 +55,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
         TaskHome home = await db.TaskHomes.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.ProjectId == form.ProjectId, cancellationToken)
                         ?? throw new RefusedException(Refusal.TaskNotInProject);
         long? from = home.SectionId;
+        int fromPosition = home.Position;
         List<TaskHome> target = await SectionHomesAsync(new SectionKey(form.ProjectId, form.SectionId), home, cancellationToken);
         target.Insert(Math.Clamp(form.Position - 1, 0, target.Count), home);
         home.SectionId = form.SectionId;
@@ -59,8 +63,20 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
         if (from != form.SectionId)
             await NumberSectionAsync(new SectionKey(form.ProjectId, from), home, cancellationToken);
 
+        if (from != form.SectionId || fromPosition != home.Position)
+            await RecordMoveAsync(task, home, cancellationToken);
+
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    private async Task RecordMoveAsync(TaskItem task, TaskHome home, CancellationToken cancellationToken)
+    {
+        string? section = home.SectionId is { } sectionId ? await db.Sections.Where(item => item.Id == sectionId).Select(item => item.Name).SingleAsync(cancellationToken) : null;
+        activity.Record(task, new ActivityChange(ActivityKind.HomeMoved, From: await ProjectNameAsync(home.ProjectId, cancellationToken), To: section, TargetId: home.ProjectId));
+    }
+
+    private async Task<string> ProjectNameAsync(long projectId, CancellationToken cancellationToken) =>
+        await db.Projects.Where(project => project.Id == projectId).Select(project => project.Name).SingleAsync(cancellationToken);
 
     /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" />.</summary>
     private async Task HandOverAsync(TaskItem task, long projectId, CancellationToken cancellationToken)
@@ -84,7 +100,4 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
         if (sectionId is { } id && !await db.Sections.AnyAsync(section => section.Id == id && section.ProjectId == projectId, cancellationToken))
             throw new RefusedException(Refusal.UnknownSection);
     }
-
-    /// <summary>A project's section, or the tasks in no section when <see cref="SectionId" /> is null.</summary>
-    private readonly record struct SectionKey(long ProjectId, long? SectionId);
 }

@@ -6,7 +6,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>Where a task lives in one project: the section it sits in and its place among that section's tasks.</summary>
 [PrimaryKey(nameof(TaskId), nameof(ProjectId))]
 [Index(nameof(ProjectId), nameof(SectionId), nameof(Position))]
-public sealed class TaskHome
+public sealed class TaskHome : ITaskScoped
 {
     public long TaskId { get; set; }
 

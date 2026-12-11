@@ -8,11 +8,11 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private const string PRIVATE_PERSON = "<span class=\"mention mention-private\">Private person</span>";
-    private const string PRIVATE_TASK = "<span class=\"mention mention-private\">Private task</span>";
-    private const string PRIVATE_PROJECT = "<span class=\"mention mention-private\">Private project</span>";
-    private const string PRIVATE_TEAM = "<span class=\"mention mention-private\">Private team</span>";
-    private const string PRIVATE_PORTFOLIO = "<span class=\"mention mention-private\">Private portfolio</span>";
+    private const string PRIVATE_PERSON = "<span class=\"mention mention-private\" data-kind=\"person\"></span>";
+    private const string PRIVATE_TASK = "<span class=\"mention mention-private\" data-kind=\"task\"></span>";
+    private const string PRIVATE_PROJECT = "<span class=\"mention mention-private\" data-kind=\"project\"></span>";
+    private const string PRIVATE_TEAM = "<span class=\"mention mention-private\" data-kind=\"team\"></span>";
+    private const string PRIVATE_PORTFOLIO = "<span class=\"mention mention-private\" data-kind=\"portfolio\"></span>";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

@@ -115,6 +115,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
         services.AddScoped<ITagService, TagService>();
+        services.AddScoped<IFollowerService, FollowerService>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<IRichText, RichTextService>();
