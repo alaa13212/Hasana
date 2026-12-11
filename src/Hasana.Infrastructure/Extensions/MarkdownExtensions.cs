@@ -22,10 +22,10 @@ internal static class MarkdownExtensions
     /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables, strikethrough and task lists, with raw HTML read as text.</summary>
     public static MarkdownDocument ParseMarkdown(this string markdown) => Markdown.Parse(markdown, PIPELINE);
 
-    /// <summary>The person, task and project links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
+    /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
     public static IReadOnlyList<HasanaLink> Mentions(this string markdown) => markdown.ParseMarkdown().Mentions();
 
-    /// <summary>The person, task and project links of the document, each once, in the order they first appear.</summary>
+    /// <summary>The person, task, team, project and portfolio links of the document, each once, in the order they first appear.</summary>
     public static IReadOnlyList<HasanaLink> Mentions(this MarkdownDocument document)
     {
         List<HasanaLink> mentions = new();

@@ -84,6 +84,18 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_team_mention_shows_the_current_team_name_and_a_portfolio_or_missing_team_falls_back_to_its_text()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        string markdown = $"[@old](hasana:team/{_art}) [@gone](hasana:team/{_art + 1000}) [Plan](hasana:portfolio/1)";
+        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = markdown }, Ct);
+
+        string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
+
+        Assert.Equal($"<p><a href=\"/teams/{_art}\" class=\"mention\">Art</a> @gone Plan</p>\n", html);
+    }
+
+    [Fact]
     public async Task A_preview_renders_unsaved_Markdown_the_way_a_description_is_shown()
     {
         string html = await _mona.Tasks.PreviewDescriptionAsync($"**hi** [@x](hasana:person/{_mona.Id}) <script>x</script>", Ct);

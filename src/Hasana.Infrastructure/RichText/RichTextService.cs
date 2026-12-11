@@ -1,4 +1,5 @@
 using Hasana.Application.Projects;
+using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -23,6 +24,8 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         foreach ((HasanaLink link, LinkedItem item) in await ReadProjectsAsync(IdsOf(mentions, HasanaLinkKind.Project), scope, cancellationToken))
             items[link] = item;
 
+        await AddTeamsAsync(IdsOf(mentions, HasanaLinkKind.Team), items, cancellationToken);
+
         return document.ToHtml(items);
     }
 
@@ -37,6 +40,16 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         List<Named> people = await db.People.AsNoTracking().Where(person => ids.Contains(person.Id)).Select(person => new Named(person.Id, person.Name)).ToListAsync(cancellationToken);
         foreach (Named person in people)
             items[new HasanaLink(HasanaLinkKind.Person, person.Id)] = new LinkedItem(person.Name, null);
+    }
+
+    private async Task AddTeamsAsync(long[] ids, Dictionary<HasanaLink, LinkedItem> items, CancellationToken cancellationToken)
+    {
+        if (ids.Length == 0)
+            return;
+
+        List<Named> teams = await db.Teams.AsNoTracking().Where(team => ids.Contains(team.Id)).Select(team => new Named(team.Id, team.Name)).ToListAsync(cancellationToken);
+        foreach (Named team in teams)
+            items[new HasanaLink(HasanaLinkKind.Team, team.Id)] = new LinkedItem(team.Name, TeamLink.PathOf(team.Id));
     }
 
     private async Task<List<(HasanaLink Link, LinkedItem Item)>> ReadTasksAsync(long[] ids, ReadScope scope, CancellationToken cancellationToken)

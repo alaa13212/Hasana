@@ -13,6 +13,8 @@ internal readonly record struct HasanaLink(HasanaLinkKind Kind, long Id)
         ["person"] = HasanaLinkKind.Person,
         ["task"] = HasanaLinkKind.Task,
         ["project"] = HasanaLinkKind.Project,
+        ["team"] = HasanaLinkKind.Team,
+        ["portfolio"] = HasanaLinkKind.Portfolio,
         ["attachment"] = HasanaLinkKind.Attachment,
     };
 

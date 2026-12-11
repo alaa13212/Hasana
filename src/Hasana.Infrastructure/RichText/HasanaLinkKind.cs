@@ -9,5 +9,9 @@ internal enum HasanaLinkKind
 
     Project,
 
+    Team,
+
+    Portfolio,
+
     Attachment,
 }
