@@ -249,6 +249,9 @@
   <data name="DetailSeparator" xml:space="preserve">
     <value>·</value>
   </data>
+  <data name="NumberNeeded" xml:space="preserve">
+    <value>Use a number.</value>
+  </data>
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>Use a whole number.</value>
   </data>
@@ -824,6 +827,9 @@
   </data>
   <data name="NoTasks" xml:space="preserve">
     <value>No tasks here.</value>
+  </data>
+  <data name="NoTaskProjects" xml:space="preserve">
+    <value>This task is not in any project.</value>
   </data>
   <data name="NoSection" xml:space="preserve">
     <value>No section</value>

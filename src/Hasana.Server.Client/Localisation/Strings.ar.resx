@@ -249,6 +249,9 @@
   <data name="DetailSeparator" xml:space="preserve">
     <value>·</value>
   </data>
+  <data name="NumberNeeded" xml:space="preserve">
+    <value>استخدم رقمًا.</value>
+  </data>
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>استخدم عددًا صحيحًا.</value>
   </data>
@@ -824,6 +827,9 @@
   </data>
   <data name="NoTasks" xml:space="preserve">
     <value>لا توجد مهام هنا.</value>
+  </data>
+  <data name="NoTaskProjects" xml:space="preserve">
+    <value>هذه المهمة ليست في أي مشروع.</value>
   </data>
   <data name="NoSection" xml:space="preserve">
     <value>بلا قسم</value>

@@ -25,12 +25,20 @@
             }
             else
             {
-                <label @key="field.FieldId" class="input input-sm w-full">
-                    <span class="label">@field.Name</span>
-                    <input id="@($"field-{field.FieldId}")" type="@(field.Kind == CustomFieldKind.Number ? "number" : "text")" step="@(field.Kind == CustomFieldKind.Number ? "any" : null)"
-                           dir="auto" maxlength="@(field.Kind == CustomFieldKind.Text ? CustomField.MAX_TEXT_LENGTH : null)" value="@InputText(field)"
-                           @onchange="args => ChangeAsync(field, args.Value?.ToString())"/>
-                </label>
+                SetFieldValueForm answer = FormOf(field);
+                <RefusalForm @key="field.FieldId" Id="@($"field-form-{field.FieldId}")" Model="answer" Send="SendAsync" SubmitText="@Localizer["Save"]"
+                             OnAccepted="OnChanged" IsInline="true">
+                    <FormSection>
+                        @if (field.Kind == CustomFieldKind.Number)
+                        {
+                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@field.Name" IsWhole="false" InputClass="input-sm" @bind-Value="answer.Number"/>
+                        }
+                        else
+                        {
+                            <TextField Id="@($"field-{field.FieldId}")" Label="@field.Name" InputClass="input-sm" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
+                        }
+                    </FormSection>
+                </RefusalForm>
             }
         }
         @if (Detail.CanAddToProject)
@@ -52,6 +60,8 @@
 
 @code {
     private readonly NewCustomFieldForm _newField = new();
+    private readonly Dictionary<long, SetFieldValueForm> _values = new();
+    private readonly Dictionary<long, (string? Text, decimal? Number)> _shown = new();
 
     /// <summary>The task whose custom fields are shown.</summary>
     [Parameter, EditorRequired]
@@ -59,8 +69,29 @@
 
     private static IReadOnlyList<long?> OptionIds(TaskFieldView field) => [null, .. field.Options.Select(option => (long?)option.Id)];
 
-    private static string? InputText(TaskFieldView field) =>
-        field.Kind == CustomFieldKind.Number ? field.Number?.ToString(CultureInfo.InvariantCulture) : field.Text;
+    protected override void OnParametersSet()
+    {
+        foreach (TaskFieldView field in Detail.Fields)
+        {
+            SetFieldValueForm form = FormOf(field);
+            form.TaskId = Detail.Id;
+            if (_shown.TryGetValue(field.FieldId, out (string? Text, decimal? Number) shown) && shown == (field.Text, field.Number))
+                continue;
+
+            form.Text = field.Text ?? string.Empty;
+            form.Number = field.Number;
+            _shown[field.FieldId] = (field.Text, field.Number);
+        }
+    }
+
+    /// <summary>The answer being typed for <paramref name="field" />.</summary>
+    private SetFieldValueForm FormOf(TaskFieldView field)
+    {
+        if (!_values.TryGetValue(field.FieldId, out SetFieldValueForm? form))
+            _values[field.FieldId] = form = new SetFieldValueForm { FieldId = field.FieldId };
+
+        return form;
+    }
 
     private string OptionText(TaskFieldView field, long? optionId) =>
         field.Options.FirstOrDefault(option => option.Id == optionId)?.Name ?? Localizer["FieldNone"];
@@ -71,17 +102,6 @@
         CustomFieldKind.Number => field.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
         _ => field.Text ?? string.Empty,
     };
-
-    private Task ChangeAsync(TaskFieldView field, string? value)
-    {
-        SetFieldValueForm form = new() { TaskId = Detail.Id, FieldId = field.FieldId };
-        if (field.Kind == CustomFieldKind.Number)
-            form.Number = decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal number) ? number : null;
-        else
-            form.Text = value ?? string.Empty;
-
-        return SetAsync(form);
-    }
 
     private string OptionLabel(int number) => Localizer["FieldOptionNumber", number];
 
@@ -94,6 +114,8 @@
         _newField.OptionNames = [];
         return OnChanged.InvokeAsync();
     }
+
+    private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
 
     private Task SetAsync(SetFieldValueForm form) => ActAsync(() => FieldService.SetFieldValueAsync(form, CancellationToken.None));
 }

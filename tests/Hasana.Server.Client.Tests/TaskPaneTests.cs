@@ -131,9 +131,12 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
 
         pane.Find("#field-1").Change("Mind the feet");
+        pane.Find("#field-form-1").Submit();
         pane.Find("#field-2").Change("4");
+        pane.Find("#field-form-2").Submit();
         pane.Find("#field-3").Change("1");
         pane.Find("#field-2").Change("");
+        pane.Find("#field-form-2").Submit();
 
         Assert.Equal(
             [("Mind the feet", (decimal?)null, (long?)null), (string.Empty, 4m, null), (string.Empty, null, 10), (string.Empty, null, null)],
@@ -248,8 +251,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
         _fields.Refusal = Refusal.InvalidFieldValue;
 
         pane.Find("#field-1").Change("x");
+        pane.Find("#field-form-1").Submit();
 
-        Assert.Equal("This value does not fit the field.", pane.Find("#task-fields [role=alert]").TextContent.Trim());
+        Assert.Equal("This value does not fit the field.", pane.Find("#field-form-1 [role=alert]").TextContent.Trim());
     }
 
     [Fact]

@@ -8,7 +8,7 @@
 
 <PageSection Id="task-projects-section" Heading="@Localizer["TaskProjects"]" HeadingLevel="3">
     <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="TaskHomeView" Id="task-homes" Items="Detail.Homes" EmptyText="@Localizer["NoTasks"]">
+    <ItemList TItem="TaskHomeView" Id="task-homes" Items="Detail.Homes" EmptyText="@Localizer["NoTaskProjects"]">
         <ItemTemplate Context="home">
             <span class="list-col-grow flex flex-wrap items-baseline gap-x-2">
                 <a class="link" href="@ProjectLink.PathOf(home.ProjectId)"><UserText Text="@home.ProjectName"/></a>

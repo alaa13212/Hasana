@@ -3,20 +3,19 @@ import Sortable from "./sortable.esm.js";
 const COLUMN = "[data-board-column]";
 const CARD = "[data-task-id]";
 const TOUCH_HOLD_MS = 200;
+const ANIMATION_MS = 120;
+const TOUCH_START_THRESHOLD_PX = 4;
+const DROPPED_CALLBACK = "OnDropped";
 
-/**
- * Lets the cards of the board be dragged between its columns, by mouse or by a held touch, until the returned handle's
- * remove is called. A drop puts the card back where the page had it and reports the move to receiver, so the page
- * redraws the board from the server's answer.
- */
+/** Lets the cards of the board be dragged between its columns until the returned handle's remove is called. */
 export function enableDragging(board, receiver) {
     const sortables = [...board.querySelectorAll(COLUMN)].map(column => Sortable.create(column, {
         group: board.id,
         draggable: CARD,
-        animation: 120,
+        animation: ANIMATION_MS,
         delay: TOUCH_HOLD_MS,
         delayOnTouchOnly: true,
-        touchStartThreshold: 4,
+        touchStartThreshold: TOUCH_START_THRESHOLD_PX,
         onEnd: event => report(event, receiver),
     }));
 
@@ -35,5 +34,5 @@ function report(event, receiver) {
     item.remove();
     from.insertBefore(item, from.querySelectorAll(CARD)[oldIndex] ?? null);
     const sectionId = to.dataset.sectionId ? Number(to.dataset.sectionId) : null;
-    receiver.invokeMethodAsync("OnDropped", { taskId: Number(item.dataset.taskId), sectionId, position: newIndex + 1 });
+    receiver.invokeMethodAsync(DROPPED_CALLBACK, { taskId: Number(item.dataset.taskId), sectionId, position: newIndex + 1 });
 }

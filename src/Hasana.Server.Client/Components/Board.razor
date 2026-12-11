@@ -1,6 +1,6 @@
+@inherits ActingComponentBase
 @implements IAsyncDisposable
 @using Hasana.Application.Projects
-@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
@@ -8,7 +8,7 @@
 @inject IBrowserBoard Browser
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalAlert Refusal="_refusal"/>
+<RefusalAlert Refusal="Refusal"/>
 <div id="board" @ref="_board" class="board flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3">
     @foreach (ProjectSectionView section in Columns)
     {
@@ -28,8 +28,8 @@
             <div id="@($"board-column-{KeyOf(section.Id)}")" class="board-cards flex min-h-12 flex-col gap-2" data-board-column data-section-id="@section.Id">
                 @foreach (TaskRow task in section.Tasks)
                 {
-                    <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-task-id="@task.Id">
-                        <button id="@($"board-task-name-{task.Id}")" type="button" class="link text-start" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+                    <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-task-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+                        <button id="@($"board-task-name-{task.Id}")" type="button" class="link text-start" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
                             <UserText Text="@task.Name"/>
                         </button>
                         <div class="flex flex-wrap items-center gap-2">
@@ -40,7 +40,7 @@
                             }
                             @if (Detail.CanEdit)
                             {
-                                <span class="ms-auto">
+                                <span class="ms-auto" @onclick:stopPropagation>
                                     <MoveToMenu Task="task" Sections="Detail.Sections" OnMove="MoveAsync"/>
                                 </span>
                             }
@@ -64,7 +64,6 @@
     private ElementReference _board;
     private IAsyncDisposable? _dragging;
     private string _dragColumns = string.Empty;
-    private Refusal? _refusal;
 
     /// <summary>The project whose sections are the columns.</summary>
     [Parameter, EditorRequired]
@@ -74,13 +73,13 @@
     [Parameter]
     public long? OpenTaskId { get; set; }
 
-    /// <summary>Runs with a task's id when the person opens it.</summary>
+    /// <summary>Runs with a task's id when the person opens it from its card.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
-    /// <summary>Runs after the board's tasks changed, so the project is read again.</summary>
+    /// <summary>Runs with a task's id when the person opens it from its name.</summary>
     [Parameter]
-    public EventCallback OnChanged { get; set; }
+    public EventCallback<long> OnOpenName { get; set; }
 
     /// <summary>The sections in order, leaving out the tasks-in-no-section column when it is empty beside named ones.</summary>
     private IEnumerable<ProjectSectionView> Columns =>
@@ -112,18 +111,6 @@
 
     private Task DropAsync(BoardDrop drop) => InvokeAsync(() => MoveAsync(drop));
 
-    private async Task MoveAsync(BoardDrop drop)
-    {
-        _refusal = null;
-        try
-        {
-            await HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = drop.TaskId, ProjectId = Detail.Id, SectionId = drop.SectionId, Position = drop.Position }, CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await OnChanged.InvokeAsync();
-    }
+    private Task MoveAsync(BoardDrop drop) =>
+        ActAsync(() => HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = drop.TaskId, ProjectId = Detail.Id, SectionId = drop.SectionId, Position = drop.Position }, CancellationToken.None));
 }

@@ -16,6 +16,7 @@ public sealed class BoardTests : LocalisedContextBase
     private readonly StubTaskService _tasks = new();
     private readonly StubTaskHomeService _homes = new();
     private readonly StubBrowserBoard _board = new();
+    private readonly StubBrowserElements _elements = new();
 
     public BoardTests()
     {
@@ -26,7 +27,7 @@ public sealed class BoardTests : LocalisedContextBase
         Services.AddSingleton<ITagService>(new StubTagService());
         Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserBoard>(_board);
     }
 
@@ -60,7 +61,7 @@ public sealed class BoardTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Clicking_a_cards_name_opens_the_task_beside_the_board()
+    public void Clicking_a_cards_name_opens_the_pane_with_the_name_selected()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -68,6 +69,19 @@ public sealed class BoardTests : LocalisedContextBase
         page.Find("#board-task-name-22").Click();
 
         Assert.Equal("Review shots", page.Find("#task-pane #task-name").GetAttribute("value"));
+        Assert.Equal(1, _elements.Selections);
+    }
+
+    [Fact]
+    public void Clicking_empty_card_space_only_opens_the_pane()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#board-task-22").Click();
+
+        Assert.Equal("Review shots", page.Find("#task-pane #task-name").GetAttribute("value"));
+        Assert.Equal(0, _elements.Selections);
     }
 
     [Fact]

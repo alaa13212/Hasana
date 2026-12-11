@@ -1,21 +1,25 @@
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
+using Hasana.Application.Visibility;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access) : ITaskFacets
+internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVisibility visibility) : ITaskFacets
 {
     public async Task<IReadOnlyList<TaskHomeView>> ReadHomesAsync(long taskId, CancellationToken cancellationToken)
     {
-        List<HomeEntry> homes = await db.TaskHomes.AsNoTracking()
-            .Where(home => home.TaskId == taskId)
-            .OrderBy(home => home.Project.Name).ThenBy(home => home.ProjectId)
-            .Select(home => new HomeEntry(home.ProjectId, home.Project.Name, home.Project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name))
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<HomeEntry> homes = await (
+                from project in db.Projects.AsNoTracking().Where(scope.Projects)
+                join home in db.TaskHomes.Where(item => item.TaskId == taskId) on project.Id equals home.ProjectId
+                orderby project.Name, project.Id
+                select new HomeEntry(project.Id, project.Name, project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name))
             .ToListAsync(cancellationToken);
         List<TaskHomeView> views = new();
         foreach (HomeEntry home in homes)

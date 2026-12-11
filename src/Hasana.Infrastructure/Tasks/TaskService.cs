@@ -41,10 +41,9 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         if (form.SectionId is { } sectionId && !await db.Sections.AnyAsync(section => section.Id == sectionId && section.ProjectId == form.ProjectId, cancellationToken))
             throw new RefusedException(Refusal.UnknownSection);
 
-        int last = await db.TaskHomes.Where(home => home.ProjectId == form.ProjectId && home.SectionId == form.SectionId)
-            .MaxAsync(home => (int?)home.Position, cancellationToken) ?? 0;
+        int position = await db.TaskHomes.NextPositionAsync(form.ProjectId, form.SectionId, cancellationToken);
         TaskItem added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
-        added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = last + 1 });
+        added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = position });
         db.Tasks.Add(added);
         await db.SaveChangesAsync(cancellationToken);
         return added.Id;

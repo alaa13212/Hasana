@@ -3,6 +3,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,9 +21,8 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
         if (await db.TaskHomes.AnyAsync(home => home.TaskId == task.Id && home.ProjectId == projectId, cancellationToken))
             return;
 
-        int last = await db.TaskHomes.Where(home => home.ProjectId == projectId && home.SectionId == form.SectionId)
-            .MaxAsync(home => (int?)home.Position, cancellationToken) ?? 0;
-        db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId, Position = last + 1 });
+        int position = await db.TaskHomes.NextPositionAsync(projectId, form.SectionId, cancellationToken);
+        db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
         await db.SaveChangesAsync(cancellationToken);
     }
 

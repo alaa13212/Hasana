@@ -127,6 +127,19 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_reader_of_a_task_sees_only_the_projects_it_lives_in_that_they_may_read()
+    {
+        long engineering = (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _delivery }, Ct)).TeamId;
+        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+        long task = await _huda.QuickAddAsync(secret, "Plan the reorg");
+        await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _delivery }, Ct);
+
+        Assert.Equal(["Spring release"], (await omar.Tasks.GetTaskAsync(task, Ct)).Homes.Select(home => home.ProjectName));
+        Assert.Equal(["Reorg", "Spring release"], (await _huda.Tasks.GetTaskAsync(task, Ct)).Homes.Select(home => home.ProjectName));
+    }
+
+    [Fact]
     public async Task A_task_leaves_a_project_but_never_its_last_one_and_the_next_project_takes_over_the_ownership()
     {
         long task = await _mona.QuickAddAsync(_backlog, "Sketch the hero");

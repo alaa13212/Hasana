@@ -54,7 +54,8 @@ else
 
             @if (IsBoard)
             {
-                <Board Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnChanged="ReloadAsync"/>
+                <Board Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                       OnChanged="ReloadAsync"/>
             }
             else
             {

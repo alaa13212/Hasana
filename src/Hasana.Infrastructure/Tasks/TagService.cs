@@ -3,6 +3,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
@@ -20,7 +21,7 @@ internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks) : ITagSe
         RefusalRules.Enforce(form);
         TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         string name = form.Name.Trim();
-        Tag tag = await db.Tags.FirstOrDefaultAsync(item => item.Name.ToLower() == name.ToLower(), cancellationToken) ?? new Tag { Name = name };
+        Tag tag = await db.Tags.WhereNameIs(item => item.Name, name).FirstOrDefaultAsync(cancellationToken) ?? new Tag { Name = name };
         if (tag.Id != 0 && await db.TaskTags.AnyAsync(taskTag => taskTag.TaskId == task.Id && taskTag.TagId == tag.Id, cancellationToken))
             return;
 

@@ -9,7 +9,7 @@ public abstract class ActingComponentBase : ComponentBase
     /// <summary>What the last change was refused for; null when it was accepted.</summary>
     protected Refusal? Refusal { get; private set; }
 
-    /// <summary>Runs after a change was made, so the page reads the task again.</summary>
+    /// <summary>Runs after a change was made, so the page reads what changed again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 

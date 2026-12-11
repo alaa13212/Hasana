@@ -3,6 +3,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,7 +28,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, 
             throw new RefusedException(Refusal.InvalidFieldOptions);
 
         string name = form.Name.Trim();
-        if (await db.CustomFields.AnyAsync(field => field.Name.ToLower() == name.ToLower(), cancellationToken))
+        if (await db.CustomFields.WhereNameIs(field => field.Name, name).AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.DuplicateFieldName);
 
         CustomField field = new() { Name = name, Kind = form.Kind };

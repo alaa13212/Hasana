@@ -12,6 +12,6 @@ internal interface ITaskAccess
     /// <summary>As <see cref="FindAsync" />, then refuses with <see cref="Refusal.ProjectChangeNotAllowed" /> unless the caller works on the owning team's projects.</summary>
     Task<TaskItem> FindForChangeAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="FindAsync" />, but refuses a subtask, which lives in its parent's projects, with <see cref="Refusal.UnknownTask" />.</summary>
+    /// <summary>As <see cref="FindAsync" />, but refuses a subtask with <see cref="Refusal.UnknownTask" />.</summary>
     Task<TaskItem> FindInProjectsAsync(long taskId, CancellationToken cancellationToken);
 }

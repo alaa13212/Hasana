@@ -560,6 +560,11 @@
         background: color-mix(in oklab, var(--color-primary) 8%, transparent);
     }
 
+    /* Leaves horizontal movement on a card to the drag, so a held card is not scrolled along with its row of columns. */
+    .board-card {
+        touch-action: pan-y;
+    }
+
     .board-card-open {
         border-color: var(--color-primary);
     }
