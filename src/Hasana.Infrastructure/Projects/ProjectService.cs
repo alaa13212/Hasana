@@ -43,17 +43,17 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
     {
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
         TaskFilter filter = query.Filter ?? project.DefaultFilter;
-        IQueryable<TaskItem> tasks = db.Tasks.AsNoTracking().Where(task => task.ProjectId == project.Id && task.ParentId == null);
+        IQueryable<TaskHome> homes = db.TaskHomes.AsNoTracking().Where(home => home.ProjectId == project.Id);
         if (filter == TaskFilter.OpenAndRecentlyClosed)
         {
             DateTimeOffset since = clock.GetUtcNow().AddDays(-await ReadBacklogWindowDaysAsync(cancellationToken));
-            tasks = tasks.Where(task => task.ClosedAt == null || task.ClosedAt >= since);
+            homes = homes.Where(home => home.Task.ClosedAt == null || home.Task.ClosedAt >= since);
         }
 
-        List<TaskRowEntry> rows = await tasks
-            .OrderBy(task => task.Position)
-            .ThenBy(task => task.Id)
-            .Select(task => new TaskRowEntry(task.SectionId, new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id))))
+        List<TaskRowEntry> rows = await homes
+            .OrderBy(home => home.Position)
+            .ThenBy(home => home.TaskId)
+            .Select(home => new TaskRowEntry(home.SectionId, new TaskRow(home.TaskId, home.Task.Name, home.Task.Status, db.Tasks.Count(subtask => subtask.ParentId == home.TaskId))))
             .ToListAsync(cancellationToken);
         List<Section> sections = await db.Sections.AsNoTracking()
             .Where(section => section.ProjectId == project.Id)

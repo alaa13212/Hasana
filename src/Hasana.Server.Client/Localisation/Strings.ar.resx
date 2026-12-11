@@ -249,6 +249,9 @@
   <data name="DetailSeparator" xml:space="preserve">
     <value>·</value>
   </data>
+  <data name="NumberNeeded" xml:space="preserve">
+    <value>استخدم رقمًا.</value>
+  </data>
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>استخدم عددًا صحيحًا.</value>
   </data>
@@ -825,6 +828,9 @@
   <data name="NoTasks" xml:space="preserve">
     <value>لا توجد مهام هنا.</value>
   </data>
+  <data name="NoTaskProjects" xml:space="preserve">
+    <value>هذه المهمة ليست في أي مشروع.</value>
+  </data>
   <data name="NoSection" xml:space="preserve">
     <value>بلا قسم</value>
   </data>
@@ -863,6 +869,9 @@
   </data>
   <data name="SaveTask" xml:space="preserve">
     <value>حفظ المهمة</value>
+  </data>
+  <data name="PrivateProject" xml:space="preserve">
+    <value>مشروع خاص</value>
   </data>
   <data name="SubtaskOf" xml:space="preserve">
     <value>مهمة فرعية من {0}</value>
@@ -1007,5 +1016,140 @@
   </data>
   <data name="WorkMenu" xml:space="preserve">
     <value>العمل</value>
+  </data>
+  <data name="ViewList" xml:space="preserve">
+    <value>قائمة</value>
+  </data>
+  <data name="ViewBoard" xml:space="preserve">
+    <value>لوحة</value>
+  </data>
+  <data name="MoveTo" xml:space="preserve">
+    <value>نقل إلى</value>
+  </data>
+  <data name="MoveTaskTo" xml:space="preserve">
+    <value>نقل {0}</value>
+  </data>
+  <data name="MoveSection" xml:space="preserve">
+    <value>القسم</value>
+  </data>
+  <data name="MovePosition" xml:space="preserve">
+    <value>الترتيب</value>
+  </data>
+  <data name="MoveTask" xml:space="preserve">
+    <value>نقل</value>
+  </data>
+  <data name="TaskProjects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="InSection" xml:space="preserve">
+    <value>في {0}</value>
+  </data>
+  <data name="RemoveFromProject" xml:space="preserve">
+    <value>إزالة من {0}</value>
+  </data>
+  <data name="AddTaskToProject" xml:space="preserve">
+    <value>إضافة إلى مشروع</value>
+  </data>
+  <data name="ChooseProject" xml:space="preserve">
+    <value>اختر مشروعًا</value>
+  </data>
+  <data name="TaskProject" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="CustomFields" xml:space="preserve">
+    <value>الحقول</value>
+  </data>
+  <data name="FieldNone" xml:space="preserve">
+    <value>بلا</value>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>الوسوم</value>
+  </data>
+  <data name="NoTags" xml:space="preserve">
+    <value>لا وسوم بعد.</value>
+  </data>
+  <data name="AddTag" xml:space="preserve">
+    <value>إضافة وسم</value>
+  </data>
+  <data name="TagNameLabel" xml:space="preserve">
+    <value>اسم الوسم</value>
+  </data>
+  <data name="AddTagPlaceholder" xml:space="preserve">
+    <value>أضف وسمًا</value>
+  </data>
+  <data name="RemoveTag" xml:space="preserve">
+    <value>إزالة الوسم {0}</value>
+  </data>
+  <data name="Followers" xml:space="preserve">
+    <value>المتابعون</value>
+  </data>
+  <data name="NoFollowers" xml:space="preserve">
+    <value>لا متابعين بعد.</value>
+  </data>
+  <data name="Follow" xml:space="preserve">
+    <value>متابعة</value>
+  </data>
+  <data name="Unfollow" xml:space="preserve">
+    <value>إلغاء المتابعة</value>
+  </data>
+  <data name="CustomFieldKindText" xml:space="preserve">
+    <value>نص</value>
+  </data>
+  <data name="CustomFieldKindNumber" xml:space="preserve">
+    <value>رقم</value>
+  </data>
+  <data name="CustomFieldKindDropdown" xml:space="preserve">
+    <value>قائمة منسدلة</value>
+  </data>
+  <data name="RefusalMissingFieldName" xml:space="preserve">
+    <value>أدخل اسم الحقل في حدود 200 حرف.</value>
+  </data>
+  <data name="RefusalDuplicateFieldName" xml:space="preserve">
+    <value>يوجد حقل آخر بهذا الاسم.</value>
+  </data>
+  <data name="RefusalUnknownFieldKind" xml:space="preserve">
+    <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
+  </data>
+  <data name="RefusalInvalidFieldOptions" xml:space="preserve">
+    <value>تحتاج القائمة المنسدلة إلى خيار واحد على الأقل بأسماء غير مكررة، ولا خيارات لغيرها.</value>
+  </data>
+  <data name="RefusalUnknownField" xml:space="preserve">
+    <value>هذا الحقل لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalInvalidFieldValue" xml:space="preserve">
+    <value>هذه القيمة لا تناسب الحقل.</value>
+  </data>
+  <data name="RefusalMissingTagName" xml:space="preserve">
+    <value>أدخل اسم الوسم في حدود 200 حرف.</value>
+  </data>
+  <data name="RefusalUnknownTag" xml:space="preserve">
+    <value>هذا الوسم لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalTaskNeedsAHome" xml:space="preserve">
+    <value>تبقى المهمة دائمًا في مشروع واحد على الأقل.</value>
+  </data>
+  <data name="RefusalTaskNotInProject" xml:space="preserve">
+    <value>لم تعد هذه المهمة في ذلك المشروع. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="NewCustomField" xml:space="preserve">
+    <value>حقل مخصص جديد</value>
+  </data>
+  <data name="FieldNameLabel" xml:space="preserve">
+    <value>اسم الحقل</value>
+  </data>
+  <data name="FieldKindLabel" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="FieldOptions" xml:space="preserve">
+    <value>الخيارات</value>
+  </data>
+  <data name="AddFieldOption" xml:space="preserve">
+    <value>أضف خيارًا</value>
+  </data>
+  <data name="FieldOptionNumber" xml:space="preserve">
+    <value>الخيار {0}</value>
+  </data>
+  <data name="CreateField" xml:space="preserve">
+    <value>أنشئ الحقل</value>
   </data>
 </root>

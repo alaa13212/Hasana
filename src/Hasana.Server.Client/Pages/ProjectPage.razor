@@ -47,6 +47,18 @@ else
 
             <RefusalAlert Refusal="_refusal"/>
 
+            <div id="view-tabs" role="tablist" class="tabs tabs-border">
+                <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId)">@Localizer["ViewList"]</a>
+                <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId)">@Localizer["ViewBoard"]</a>
+            </div>
+
+            @if (IsBoard)
+            {
+                <Board Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                       OnChanged="ReloadAsync"/>
+            }
+            else
+            {
             <div class="task-table">
                 <div class="task-table-head" aria-hidden="true">
                     <span>@Localizer["TaskNameColumn"]</span>
@@ -69,6 +81,7 @@ else
                     }
                 }
             </div>
+            }
 
             @if (detail.CanEdit)
             {
@@ -114,10 +127,18 @@ else
     [Parameter]
     public long ProjectId { get; set; }
 
+    /// <summary>The view the address names: <see cref="ProjectLink.BOARD_VIEW" /> for the Board, anything else for the List.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
+    public string? View { get; set; }
+
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
     public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
 
     protected override Task OnParametersSetAsync() => ReloadAsync();
+
+    private bool IsBoard => View == ProjectLink.BOARD_VIEW;
+
+    private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 
     private static string TaskElementId(TaskRow task) => $"task-{task.Id}";
 

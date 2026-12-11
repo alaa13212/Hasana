@@ -104,7 +104,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAssignmentGate, AssignmentGate>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<ITaskAccess, TaskAccess>();
+        services.AddScoped<ITaskFacets, TaskFacets>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<ITaskHomeService, TaskHomeService>();
+        services.AddScoped<ICustomFieldService, CustomFieldService>();
+        services.AddScoped<ITagService, TagService>();
         services.AddScoped<IRichText, RichTextService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();

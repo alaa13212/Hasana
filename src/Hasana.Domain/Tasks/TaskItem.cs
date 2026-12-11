@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Domain.Tasks;
 
 /// <summary>A task in a project, or a subtask of another task.</summary>
-[Index(nameof(ProjectId), nameof(SectionId), nameof(Position))]
+[Index(nameof(ProjectId))]
 [Index(nameof(ParentId), nameof(Position))]
 public sealed class TaskItem
 {
@@ -16,11 +16,8 @@ public sealed class TaskItem
 
     public long Id { get; set; }
 
-    /// <summary>The id of the project the task belongs to; a subtask belongs to its parent's project.</summary>
+    /// <summary>The id of the project that owns the task, whose team's rights govern it; a subtask belongs to its parent's project.</summary>
     public long ProjectId { get; set; }
-
-    /// <summary>The id of the section the task sits in; null for a task in no section and for every subtask.</summary>
-    public long? SectionId { get; set; }
 
     /// <summary>The id of the task this one is a subtask of; null for a task in a project's list.</summary>
     public long? ParentId { get; set; }
@@ -32,7 +29,7 @@ public sealed class TaskItem
 
     public WorkStatus Status { get; set; }
 
-    /// <summary>Where the task stands among the tasks of its section, or among its parent's subtasks, counting from 1.</summary>
+    /// <summary>Where a subtask stands among its parent's subtasks, counting from 1; 0 for a task in a project's list.</summary>
     public int Position { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -47,7 +44,8 @@ public sealed class TaskItem
 
     public Person? Assignee { get; set; }
 
-    public Section? Section { get; set; }
+    /// <summary>The projects the task lives in, the one that owns it among them; empty for a subtask.</summary>
+    public List<TaskHome> Homes { get; set; } = new();
 
     public TaskItem? Parent { get; set; }
 

@@ -100,6 +100,11 @@
                 </RefusalForm>
             }
         </PageSection>
+
+        <TaskProjects Detail="_task" OnChanged="ReloadAsync"/>
+        <TaskFields Detail="_task" OnChanged="ReloadAsync"/>
+        <TaskTags Detail="_task" OnChanged="ReloadAsync"/>
+        <TaskFollowers Detail="_task" OnChanged="ReloadAsync"/>
     }
     </div>
 </aside>

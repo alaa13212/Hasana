@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserKeyboard, BrowserKeyboard>();
         services.AddSingleton<IBrowserTextArea, BrowserTextArea>();
         services.AddSingleton<IBrowserElements, BrowserElements>();
+        services.AddSingleton<IBrowserBoard, BrowserBoard>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<LanguageSelection>();
         services.AddSingleton<IChangeFeed>(provider =>

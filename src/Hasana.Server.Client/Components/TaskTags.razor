@@ -1,0 +1,64 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Names
+@inject ITagService TagService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3">
+    <RefusalAlert Refusal="Refusal"/>
+    <div id="task-tags" class="flex flex-wrap gap-2">
+        @foreach (TagSummary tag in Detail.Tags)
+        {
+            <span @key="tag.Id" class="badge badge-lg gap-1">
+                <UserText Text="@tag.Name"/>
+                @if (Detail.CanEdit)
+                {
+                    <button id="@($"remove-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveTag", tag.Name]"
+                            @onclick="() => RemoveAsync(tag)">
+                        <Icon Name="IconName.Close" Class="size-3"/>
+                    </button>
+                }
+            </span>
+        }
+        @if (Detail.Tags.Count == 0)
+        {
+            <p class="text-muted">@Localizer["NoTags"]</p>
+        }
+    </div>
+    @if (Detail.CanEdit)
+    {
+        <RefusalForm Id="add-tag-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTag"]" OnAccepted="NotifyAsync" IsInline="true">
+            <FormSection>
+                <TextField Id="new-tag" Label="@Localizer["TagNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddTagPlaceholder"]"
+                           MaxLength="DisplayName.MAX_LENGTH" Suggestions="_suggestions" @bind-Value="_form.Name"/>
+            </FormSection>
+        </RefusalForm>
+    }
+</PageSection>
+
+@code {
+    private readonly AddTagForm _form = new();
+    private IReadOnlyCollection<string> _suggestions = [];
+
+    /// <summary>The task whose tags are shown.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _form.TaskId = Detail.Id;
+        if (Detail.CanEdit)
+            _suggestions = (await TagService.GetTagsAsync(CancellationToken.None)).Select(tag => tag.Name).ToList();
+    }
+
+    private Task RemoveAsync(TagSummary tag) =>
+        ActAsync(() => TagService.RemoveTagAsync(new RemoveTagForm { TaskId = Detail.Id, TagId = tag.Id }, CancellationToken.None));
+
+    private Task AddAsync(AddTagForm form) => TagService.AddTagAsync(form, CancellationToken.None);
+
+    private Task NotifyAsync()
+    {
+        _form.Name = string.Empty;
+        return OnChanged.InvokeAsync();
+    }
+}
