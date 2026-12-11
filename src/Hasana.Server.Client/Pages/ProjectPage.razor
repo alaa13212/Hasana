@@ -88,7 +88,7 @@ else
                 @if (split.Done.Count > 0)
                 {
                     <PageSection Heading="@Localizer["DoneGroup"]" Class="task-section">
-                        @TaskList(("done", split.Done, detail.CanEdit))
+                        @TaskList(new TaskGroup("done", split.Done, detail.CanEdit))
                     </PageSection>
                 }
             </div>
@@ -160,7 +160,7 @@ else
     {
         ProjectSectionView section = group.Section;
         ProjectDetail detail = group.Detail;
-        @TaskList((KeyOf(section.Id), section.Tasks, detail.CanEdit))
+        @TaskList(new TaskGroup(KeyOf(section.Id), section.Tasks, detail.CanEdit))
 
         @if (detail.CanEdit)
         {
@@ -169,7 +169,7 @@ else
     };
 
     /// <summary>The rows of one group of tasks, whose list is named after <c>Group.Key</c>.</summary>
-    private RenderFragment TaskList((string Key, IReadOnlyList<TaskRow> Tasks, bool CanEdit) group) => __builder =>
+    private RenderFragment TaskList(TaskGroup group) => __builder =>
     {
         <ItemList TItem="TaskRow" Id="@($"tasks-{group.Key}")" Items="group.Tasks" EmptyText="@Localizer["NoTasks"]"
                   ItemId="TaskElementId" ItemClass="RowClass" OnItemClick="task => OpenAsync(task.Id, false)">
@@ -291,4 +291,7 @@ else
         _openTaskId = null;
         return Task.CompletedTask;
     }
+
+    /// <summary>A group of tasks listed together: the key its list is named after, its rows, and whether the caller may change them.</summary>
+    private sealed record TaskGroup(string Key, IReadOnlyList<TaskRow> Tasks, bool CanEdit);
 }

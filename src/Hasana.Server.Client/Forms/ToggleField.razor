@@ -1,7 +1,7 @@
 @using System.Linq.Expressions
 
 <label class="label gap-2 py-1" for="@Id">
-    <InputCheckbox id="@Id" class="toggle toggle-primary" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+    <InputCheckbox id="@Id" class="@($"toggle toggle-primary {Class}")" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
     <span class="text-base-content">@Label</span>
 </label>
 
@@ -13,6 +13,10 @@
     /// <summary>The words that name the choice.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>Extra classes for the switch, such as a smaller size.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     [Parameter]
     public bool Value { get; set; }

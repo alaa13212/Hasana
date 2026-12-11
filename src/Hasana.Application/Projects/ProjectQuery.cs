@@ -1,3 +1,5 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
 using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
@@ -10,6 +12,7 @@ public sealed class ProjectQuery
     public TaskFilter? Filter { get; set; }
 
     /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>
+    [PositiveNumber(Refusal.InvalidCompletionWindow)]
     public int? WindowDays { get; set; }
 
     /// <summary>The date completed work counts from, which wins over <see cref="WindowDays" />; null for none.</summary>

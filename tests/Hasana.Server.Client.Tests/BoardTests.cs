@@ -6,6 +6,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -131,6 +132,31 @@ public sealed class BoardTests : LocalisedContextBase
         MoveTaskForm sent = Assert.Single(_homes.Moves);
         Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION, 1), (sent.TaskId, sent.ProjectId, sent.SectionId, sent.Position));
         Assert.Equal(2, _projects.Queries.Count);
+    }
+
+    [Fact]
+    public async Task A_drop_among_the_visible_cards_of_a_grouped_board_lands_at_the_place_the_server_counts_with_the_hidden_closed_tasks()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with
+        {
+            Sections =
+            [
+                new ProjectSectionView(null, null,
+                [
+                    new TaskRow(StubProjectService.SHIPPED_TASK, "Ship the rig", WorkStatus.Done, 0),
+                    new TaskRow(StubProjectService.SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2),
+                ]),
+                new ProjectSectionView(StubProjectService.SECTION, "Polish", [new TaskRow(StubProjectService.REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
+            ],
+        };
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#group-done").Change(true);
+
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(StubProjectService.REVIEW_TASK, null, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(StubProjectService.REVIEW_TASK, null, 2)));
+
+        Assert.Equal([2, 3], _homes.Moves.Select(move => move.Position));
     }
 
     [Fact]

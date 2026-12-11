@@ -13,10 +13,7 @@
                       Value="Detail.WindowDays" ValueChanged="OnWindowDays" Class="select-sm w-auto"/>
         <CompletionSince Value="Detail.Since" ValueChanged="OnSince"/>
     }
-    <label class="label gap-2 py-1" for="group-done">
-        <input id="group-done" type="checkbox" class="toggle toggle-sm toggle-primary" checked="@IsDoneGrouped" @onchange="GroupAsync"/>
-        <span class="text-base-content">@Localizer["GroupDone"]</span>
-    </label>
+    <ToggleField Id="group-done" Class="toggle-sm" Label="@Localizer["GroupDone"]" Value="IsDoneGrouped" ValueChanged="OnGroupDone" ValueExpression="() => IsDoneGrouped"/>
 </div>
 
 @code {
@@ -48,6 +45,4 @@
     public EventCallback<bool> OnGroupDone { get; set; }
 
     private IReadOnlyList<int> Windows => WINDOW_PRESETS.Append(Detail.WindowDays).Distinct().Order().ToList();
-
-    private Task GroupAsync(ChangeEventArgs args) => OnGroupDone.InvokeAsync(args.Value is true);
 }

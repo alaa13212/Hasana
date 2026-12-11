@@ -147,6 +147,25 @@ public sealed class ProjectTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_since_date_starts_at_midnight_in_the_organisation_time_zone()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+        workspace.Server.Clock.Advance(TimeSpan.FromHours(11));
+        long before = await mona.QuickAddAsync(project, "Before midnight");
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = before, Status = WorkStatus.Done }, Ct);
+        workspace.Server.Clock.Advance(TimeSpan.FromHours(2));
+        long after = await mona.QuickAddAsync(project, "After midnight");
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = after, Status = WorkStatus.Done }, Ct);
+
+        string[] names = await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly, Since = new DateOnly(2026, 12, 9) });
+
+        Assert.Equal(["After midnight"], names);
+    }
+
+    [Fact]
     public async Task A_view_answers_the_window_it_used_and_a_window_under_one_day_is_refused()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
