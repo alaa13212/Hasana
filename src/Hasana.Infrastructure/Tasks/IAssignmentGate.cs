@@ -1,9 +1,10 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Tasks;
 
-/// <summary>Where every way of assigning a person to a team's task is checked against <see cref="Hasana.Domain.Tasks.AssignmentRule" />.</summary>
+/// <summary>Where every way of assigning a person to a team's task is checked against <see cref="AssignmentRule" />.</summary>
 internal interface IAssignmentGate
 {
     /// <summary>Whether the caller may assign people to the tasks of <paramref name="teamId" />.</summary>
