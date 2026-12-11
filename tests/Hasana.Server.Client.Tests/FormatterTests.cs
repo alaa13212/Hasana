@@ -48,6 +48,6 @@ public sealed class FormatterTests : LocalisedContextBase
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("riyadh", TimeSpan.FromHours(3), "Riyadh", "Riyadh"));
         UseLanguage("en");
 
-        Assert.Equal("8 Dec 2026 3:00 PM", Services.GetRequiredService<IFormatter>().BrowserTime(NOW));
+        Assert.Equal("8 Dec 2026 3:00 PM", PlainSpaces(Services.GetRequiredService<IFormatter>().BrowserTime(NOW)));
     }
 }
