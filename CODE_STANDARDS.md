@@ -2,7 +2,7 @@
 
 **We follow the Microsoft [C# coding conventions](https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions) and [.NET Framework design guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), except for the rules below.** Anything not listed here uses the .NET recommendation.
 
-The build and pre-commit hook enforce whatever a tool can check, and fail on any breach:
+The build and pre-commit hook (the same checks CI runs) enforce whatever a tool can check, and fail on any breach:
 
 - [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
 - [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, and services that take concrete classes.
