@@ -25,6 +25,7 @@ else
                     <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
                 </div>
                 <span class="badge">@Localizer.Name(project.Kind)</span>
+                <VisibilityBadge Visibility="project.Visibility"/>
             </ItemTemplate>
         </ItemList>
 
@@ -32,6 +33,7 @@ else
             <FormSection>
                 <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
                 <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
+                <EnumField TEnum="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" @bind-Value="_newProject.Visibility"/>
                 <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
                              @bind-Value="_newProject.TeamId"/>
             </FormSection>

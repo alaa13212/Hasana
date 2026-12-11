@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -21,6 +22,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
+        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
     }
@@ -538,6 +540,95 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         AssertFitsAPhone(page);
     }
+
+    [Theory]
+    [InlineData("en", "People with access", "Add to project")]
+    [InlineData("ar", "أصحاب الوصول", "إضافة إلى المشروع")]
+    public void A_private_project_lists_its_members_and_offers_adding_only_people_who_are_not_members(string code, string heading, string add)
+    {
+        UseLanguage(code);
+        MakeLaunchPrivate();
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#project-members-section h2").TextContent.Trim());
+        Assert.Equal([StubTeamService.SAAD.Name], page.FindAll("#project-members li bdi").Select(name => name.TextContent));
+        Assert.Equal(add, page.Find("#add-project-member-form button[type=submit]").TextContent);
+        Assert.Equal(2, page.Find("#new-project-member").QuerySelectorAll("option").Length - 1);
+        Assert.DoesNotContain(StubTeamService.SAAD.Email, page.Find("#new-project-member").InnerHtml);
+    }
+
+    [Theory]
+    [InlineData("en", "Visibility", "Public to the workspace", "Private")]
+    [InlineData("ar", "الرؤية", "عام لمساحة العمل", "خاص")]
+    public void An_editor_changes_the_visibility_of_a_project(string code, string label, string publicText, string privateText)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal([publicText, privateText], page.FindAll("#project-visibility option").Select(option => option.TextContent));
+        Assert.Equal(label, page.Find("label:has(#project-visibility) .label").TextContent);
+
+        page.Find("#project-visibility").Change("1");
+
+        Assert.Equal((StubProjectService.LAUNCH, ProjectVisibility.Private), (_projects.VisibilityChanges.Single().ProjectId, _projects.VisibilityChanges.Single().Visibility));
+    }
+
+    [Fact]
+    public void Someone_who_cannot_edit_cannot_change_the_visibility()
+    {
+        MakeLaunchPrivate(canEdit: false);
+
+        Assert.Empty(Show().FindAll("#project-visibility"));
+    }
+
+    [Fact]
+    public void A_public_project_has_no_member_list() => Assert.Empty(Show().FindAll("#project-members-section"));
+
+    [Fact]
+    public void An_editor_adds_and_removes_members()
+    {
+        UseLanguage("en");
+        MakeLaunchPrivate();
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#new-project-member").Change("1");
+        page.Find("#add-project-member-form").Submit();
+        page.Find($"#remove-project-member-{StubTeamService.SAAD.Id}").Click();
+
+        Assert.Equal((StubProjectService.LAUNCH, StubTeamService.HUDA.Id), (_projects.Added.Single().ProjectId, _projects.Added.Single().PersonId));
+        Assert.Equal([StubTeamService.SAAD.Id], _projects.Removed);
+        Assert.Equal("Remove Saad Al-Qahtani", page.Find($"#remove-project-member-{StubTeamService.SAAD.Id}").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void Someone_who_cannot_edit_sees_the_members_without_controls()
+    {
+        UseLanguage("en");
+        MakeLaunchPrivate(canEdit: false);
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Single(page.FindAll("#project-members li"));
+        Assert.Empty(page.FindAll("#project-members button"));
+        Assert.Empty(page.FindAll("#add-project-member-form"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_member_list_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        MakeLaunchPrivate();
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+
+        AssertFitsAPhone(Show());
+    }
+
+    private void MakeLaunchPrivate(bool canEdit = true) =>
+        _projects.Launch = _projects.Launch with { Visibility = ProjectVisibility.Private, CanEdit = canEdit };
 
     private static void Open(IRenderedComponent<ProjectPage> page, long taskId) => page.Find($"#task-{taskId}").Click();
 

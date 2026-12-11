@@ -146,6 +146,9 @@ public enum Refusal
     /// <summary>The project kind is not Delivery or Backlog.</summary>
     UnknownProjectKind,
 
+    /// <summary>The project visibility is not Public or Private.</summary>
+    UnknownProjectVisibility,
+
     /// <summary>No project has this id.</summary>
     UnknownProject,
 

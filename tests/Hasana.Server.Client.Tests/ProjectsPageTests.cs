@@ -47,6 +47,24 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Private")]
+    [InlineData("ar", "خاص")]
+    public void A_private_project_is_marked_and_a_public_one_is_not(string code, string marker)
+    {
+        UseLanguage(code);
+        _projects.Projects =
+        [
+            new ProjectSummary(1, "Reorganisation", ProjectKind.Delivery, ProjectVisibility.Private, StubTeamService.ART, "Art"),
+            new ProjectSummary(2, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.ART, "Art"),
+        ];
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal(marker, page.Find("#projects li:nth-child(1) .badge-ghost").TextContent);
+        Assert.Empty(page.FindAll("#projects li:nth-child(2) .badge-ghost"));
+    }
+
+    [Theory]
     [InlineData("en", "There are no projects yet.")]
     [InlineData("ar", "لا توجد مشاريع بعد.")]
     public void No_projects_says_so(string code, string message)
