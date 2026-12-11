@@ -27,6 +27,7 @@ public sealed class BoardTests : LocalisedContextBase
         Services.AddSingleton<ITaskHomeService>(_homes);
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
         Services.AddSingleton<ITagService>(new StubTagService());
+        Services.AddSingleton<IFollowerService>(new StubFollowerService());
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());

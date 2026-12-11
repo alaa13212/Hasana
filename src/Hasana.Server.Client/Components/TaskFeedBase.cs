@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 namespace Hasana.Server.Client.Components;
 
 /// <summary>A list a task shows, read when the task changes and again on request; a task the person may not read shows an empty list.</summary>
-public abstract class TaskFeedBase<TEntry> : ComponentBase
+public abstract class TaskFeedBase<TEntry> : ActingComponentBase
 {
     private long _loaded;
 

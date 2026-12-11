@@ -3,10 +3,12 @@ using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Activity;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -164,7 +166,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_mention_picker_whose_project_is_refused_shows_the_refusal_and_offers_no_targets()
+    public void A_mention_picker_whose_project_is_refused_shows_the_refusal_and_still_offers_people_teams_and_projects_but_no_tasks()
     {
         UseLanguage("en");
         IRenderedComponent<CommentList> list = Render<CommentList>(parameters => parameters
@@ -174,7 +176,32 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         list.Find("#mention-open").Click();
 
         Assert.Contains("role=\"alert\"", list.Markup);
+        Assert.NotEmpty(list.FindAll("#mention-target option"));
+        list.Find("#mention-kind").Change("2");
+        Assert.NotEmpty(list.FindAll("#mention-target option"));
+        list.Find("#mention-kind").Change("3");
         Assert.Empty(list.FindAll("#mention-target option"));
+    }
+
+    [Theory]
+    [InlineData("en", "person", "Private person")]
+    [InlineData("en", "task", "Private task")]
+    [InlineData("en", "team", "Private team")]
+    [InlineData("en", "project", "Private project")]
+    [InlineData("en", "portfolio", "Private portfolio")]
+    [InlineData("ar", "person", "شخص خاص")]
+    [InlineData("ar", "task", "مهمة خاصة")]
+    [InlineData("ar", "team", "فريق خاص")]
+    [InlineData("ar", "project", "مشروع خاص")]
+    [InlineData("ar", "portfolio", "محفظة خاصة")]
+    public void A_private_mention_the_server_leaves_empty_shows_its_kind_in_the_interface_language(string code, string kind, string expected)
+    {
+        UseLanguage(code);
+        _comments.Comments.Add(_comments.Comments[0] with { Id = 3, BodyHtml = $"<p>See <span class=\"mention mention-private\" data-kind=\"{kind}\"></span></p>" });
+
+        IRenderedComponent<CommentList> list = ShowComments();
+
+        Assert.Equal($"<p>See <span class=\"mention mention-private\">{expected}</span></p>", list.FindAll("#comment-list li")[2].QuerySelector(".rich-text")!.InnerHtml);
     }
 
     [Theory]
@@ -210,6 +237,52 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
                 "Mona Al-Saud created the task",
             ],
             list.FindAll("#activity-list li .activity-text").Select(text => text.TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("en", new[]
+    {
+        "Mona Al-Saud set the field “Size” to “Large”",
+        "Mona Al-Saud cleared the field “Notes”",
+        "Mona Al-Saud added the tag “Urgent”",
+        "Mona Al-Saud removed the tag “Urgent”",
+        "Mona Al-Saud added the task to the project “Ideas”",
+        "Mona Al-Saud removed the task from the project “Ideas”",
+        "Mona Al-Saud moved the task to the section “Review” in “Launch”",
+        "Mona Al-Saud moved the task out of any section in “Launch”",
+    })]
+    [InlineData("ar", new[]
+    {
+        "Mona Al-Saud ضبط الحقل «Size» على «Large»",
+        "Mona Al-Saud مسح الحقل «Notes»",
+        "Mona Al-Saud أضاف الوسم «Urgent»",
+        "Mona Al-Saud أزال الوسم «Urgent»",
+        "Mona Al-Saud أضاف المهمة إلى المشروع «Ideas»",
+        "Mona Al-Saud أزال المهمة من المشروع «Ideas»",
+        "Mona Al-Saud نقل المهمة إلى القسم «Review» في «Launch»",
+        "Mona Al-Saud نقل المهمة إلى خارج الأقسام في «Launch»",
+    })]
+    public void Activity_has_a_sentence_for_every_change_to_fields_tags_projects_and_places_in_both_languages(string code, string[] expected)
+    {
+        UseLanguage(code);
+        PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
+        _activity.History.Clear();
+        _activity.History.AddRange(
+        [
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.FieldSet, "Size", "Large", null),
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.FieldCleared, "Notes", null, null),
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.TagAdded, null, "Urgent", null),
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.TagRemoved, "Urgent", null, null),
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeAdded, null, "Ideas", null),
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
+            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
+        ]);
+
+        IRenderedComponent<ActivityList> list = ShowActivity();
+
+        Assert.Equal(expected, list.FindAll("#activity-list li .activity-text").Select(text => text.TextContent.Trim()));
+        Assert.Equal(["Mona Al-Saud", "Size", "Large"], list.FindAll("#activity-list li .activity-text")[0].QuerySelectorAll("bdi").Select(name => name.TextContent));
     }
 
     [Fact]

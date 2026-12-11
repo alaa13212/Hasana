@@ -1,6 +1,4 @@
 using Hasana.Application.LiveUpdates;
-using Hasana.Domain.Activity;
-using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +24,7 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
         _changed.AddRange(eventData.Context!.ChangeTracker.Entries()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(entry => entry.Entity)
-            .Where(entity => entity is Project or Section or TaskItem or TaskHome or TaskFieldValue or TaskTag or TaskFollower or Comment or TaskActivity));
+            .Where(entity => ItemsOf(entity).Any()));
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
@@ -55,24 +53,12 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
             case Section section:
                 yield return new LiveItem(LiveItemKind.Project, section.ProjectId);
                 break;
-            case TaskFieldValue value:
-                yield return new LiveItem(LiveItemKind.Task, value.TaskId);
-                break;
-            case TaskTag tag:
-                yield return new LiveItem(LiveItemKind.Task, tag.TaskId);
-                break;
-            case TaskFollower follower:
-                yield return new LiveItem(LiveItemKind.Task, follower.TaskId);
-                break;
             case TaskHome home:
                 yield return new LiveItem(LiveItemKind.Task, home.TaskId);
                 yield return new LiveItem(LiveItemKind.Project, home.ProjectId);
                 break;
-            case Comment comment:
-                yield return new LiveItem(LiveItemKind.Task, comment.TaskId);
-                break;
-            case TaskActivity activity:
-                yield return new LiveItem(LiveItemKind.Task, activity.TaskId);
+            case ITaskScoped scoped:
+                yield return new LiveItem(LiveItemKind.Task, scoped.TaskId);
                 break;
             case TaskItem task:
                 yield return new LiveItem(LiveItemKind.Task, task.Id);

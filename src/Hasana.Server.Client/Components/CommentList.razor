@@ -1,6 +1,5 @@
 @using Hasana.Application.Comments
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Extensions
 @inherits TaskFeedBase<CommentView>
 @inject ICommentService Comments
@@ -8,7 +7,7 @@
 
 <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
 <PageSection Id="comments" Heading="@Localizer["Comments"]" HeadingLevel="3">
-    <RefusalAlert Refusal="_refusal"/>
+    <RefusalAlert Refusal="Refusal"/>
     <ItemList TItem="CommentView" Id="comment-list" Items="Entries" EmptyText="@Localizer["NoComments"]">
         <ItemTemplate Context="comment">
             <div class="list-col-grow flex min-w-0 flex-col gap-1">
@@ -22,7 +21,7 @@
                 }
                 else
                 {
-                    <div class="rich-text" dir="auto">@((MarkupString)comment.BodyHtml)</div>
+                    <div class="rich-text" dir="auto"><RichHtml Html="@comment.BodyHtml"/></div>
                 }
             </div>
             @if (comment.IsOwn && comment.IsDeleted)
@@ -46,9 +45,8 @@
 
 @code {
     private readonly NewCommentForm _form = new();
-    private Refusal? _refusal;
 
-    /// <summary>The id of the task's project, whose tasks can be mentioned.</summary>
+    /// <summary>The id of the project whose tasks can be mentioned: one the person may read and that lists the task.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
@@ -75,16 +73,7 @@
     /// <summary>Runs a change made outside the form, shows what it was refused for, if anything, and shows the comments again.</summary>
     private async Task ChangeAsync(Func<Task> change)
     {
-        _refusal = null;
-        try
-        {
-            await change();
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
+        await ActAsync(change);
         await LoadAsync();
     }
 }

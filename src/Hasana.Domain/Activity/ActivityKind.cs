@@ -23,4 +23,25 @@ public enum ActivityKind
 
     /// <summary>A subtask was moved to another place among its siblings, with the target id and its name as the to value.</summary>
     SubtaskMoved,
+
+    /// <summary>A custom field's value was set, with the field's name as the from value and the value as the to value.</summary>
+    FieldSet,
+
+    /// <summary>A custom field's value was cleared, with the field's name as the from value.</summary>
+    FieldCleared,
+
+    /// <summary>A tag was added, with its name as the to value.</summary>
+    TagAdded,
+
+    /// <summary>A tag was removed, with its name as the from value.</summary>
+    TagRemoved,
+
+    /// <summary>The task was added to a project, with the project's name as the to value and its id as the target id.</summary>
+    HomeAdded,
+
+    /// <summary>The task was taken out of a project, with the project's name as the from value and its id as the target id.</summary>
+    HomeRemoved,
+
+    /// <summary>The task moved to another section or place in a project, with the project's name as the from value, the section's name as the to value (none for no section) and the project's id as the target id.</summary>
+    HomeMoved,
 }

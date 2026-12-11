@@ -1,7 +1,5 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using Hasana.Domain.Tasks;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
@@ -18,8 +16,4 @@ internal static class QueryableExtensions
         Expression same = Expression.Equal(Expression.Call(name.Body, TO_LOWER), loweredValue.Body);
         return source.Where(Expression.Lambda<Func<T, bool>>(same, name.Parameters));
     }
-
-    /// <summary>The place after the last task of the section <paramref name="sectionId" /> of the project <paramref name="projectId" />, counting from 1; null for tasks in no section.</summary>
-    public static async Task<int> NextPositionAsync(this IQueryable<TaskHome> homes, long projectId, long? sectionId, CancellationToken cancellationToken) =>
-        (await homes.Where(home => home.ProjectId == projectId && home.SectionId == sectionId).MaxAsync(home => (int?)home.Position, cancellationToken) ?? 0) + 1;
 }

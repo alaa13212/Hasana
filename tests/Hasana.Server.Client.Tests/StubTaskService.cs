@@ -42,10 +42,6 @@ internal sealed class StubTaskService : ITaskService
 
     public List<AssignTaskForm> Assignments { get; } = new();
 
-    public List<long> Follows { get; } = new();
-
-    public List<long> Unfollows { get; } = new();
-
     /// <summary>The people the pane offers for any task.</summary>
     public List<PersonSummary> Assignable { get; } = new() { new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") };
 
@@ -95,20 +91,6 @@ internal sealed class StubTaskService : ITaskService
     {
         RefuseIfSet();
         Statuses.Add(new TaskStatusForm { TaskId = form.TaskId, Status = form.Status });
-        return Task.CompletedTask;
-    }
-
-    public Task FollowTaskAsync(long taskId, CancellationToken cancellationToken)
-    {
-        RefuseIfSet();
-        Follows.Add(taskId);
-        return Task.CompletedTask;
-    }
-
-    public Task UnfollowTaskAsync(long taskId, CancellationToken cancellationToken)
-    {
-        RefuseIfSet();
-        Unfollows.Add(taskId);
         return Task.CompletedTask;
     }
 

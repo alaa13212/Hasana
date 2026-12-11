@@ -1242,4 +1242,40 @@
   <data name="ActivitySubtaskMoved" xml:space="preserve">
     <value>reordered the subtask “{0}”</value>
   </data>
+  <data name="ActivityFieldSet" xml:space="preserve">
+    <value>set the field “{0}” to “{1}”</value>
+  </data>
+  <data name="ActivityFieldCleared" xml:space="preserve">
+    <value>cleared the field “{0}”</value>
+  </data>
+  <data name="ActivityTagAdded" xml:space="preserve">
+    <value>added the tag “{0}”</value>
+  </data>
+  <data name="ActivityTagRemoved" xml:space="preserve">
+    <value>removed the tag “{0}”</value>
+  </data>
+  <data name="ActivityHomeAdded" xml:space="preserve">
+    <value>added the task to the project “{0}”</value>
+  </data>
+  <data name="ActivityHomeRemoved" xml:space="preserve">
+    <value>removed the task from the project “{0}”</value>
+  </data>
+  <data name="ActivityHomeMoved" xml:space="preserve">
+    <value>moved the task to the section “{1}” in “{0}”</value>
+  </data>
+  <data name="ActivityHomeMovedOut" xml:space="preserve">
+    <value>moved the task out of any section in “{0}”</value>
+  </data>
+  <data name="PrivatePerson" xml:space="preserve">
+    <value>Private person</value>
+  </data>
+  <data name="PrivateTask" xml:space="preserve">
+    <value>Private task</value>
+  </data>
+  <data name="PrivateTeam" xml:space="preserve">
+    <value>Private team</value>
+  </data>
+  <data name="PrivatePortfolio" xml:space="preserve">
+    <value>Private portfolio</value>
+  </data>
 </root>

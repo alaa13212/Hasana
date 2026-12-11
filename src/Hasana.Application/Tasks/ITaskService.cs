@@ -41,12 +41,6 @@ public interface ITaskService
     /// <summary>The people <see cref="AssignTaskAsync" /> accepts for a task, by name; none when the caller may not assign it.</summary>
     Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>Makes the caller a follower of a task they may read; following twice changes nothing.</summary>
-    Task FollowTaskAsync(long taskId, CancellationToken cancellationToken);
-
-    /// <summary>Stops the caller following a task they may read; not following changes nothing.</summary>
-    Task UnfollowTaskAsync(long taskId, CancellationToken cancellationToken);
-
     /// <summary>Moves a subtask among its siblings, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken);
 }

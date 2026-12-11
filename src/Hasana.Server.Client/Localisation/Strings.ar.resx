@@ -1242,4 +1242,40 @@
   <data name="ActivitySubtaskMoved" xml:space="preserve">
     <value>غيّر ترتيب المهمة الفرعية «{0}»</value>
   </data>
+  <data name="ActivityFieldSet" xml:space="preserve">
+    <value>ضبط الحقل «{0}» على «{1}»</value>
+  </data>
+  <data name="ActivityFieldCleared" xml:space="preserve">
+    <value>مسح الحقل «{0}»</value>
+  </data>
+  <data name="ActivityTagAdded" xml:space="preserve">
+    <value>أضاف الوسم «{0}»</value>
+  </data>
+  <data name="ActivityTagRemoved" xml:space="preserve">
+    <value>أزال الوسم «{0}»</value>
+  </data>
+  <data name="ActivityHomeAdded" xml:space="preserve">
+    <value>أضاف المهمة إلى المشروع «{0}»</value>
+  </data>
+  <data name="ActivityHomeRemoved" xml:space="preserve">
+    <value>أزال المهمة من المشروع «{0}»</value>
+  </data>
+  <data name="ActivityHomeMoved" xml:space="preserve">
+    <value>نقل المهمة إلى القسم «{1}» في «{0}»</value>
+  </data>
+  <data name="ActivityHomeMovedOut" xml:space="preserve">
+    <value>نقل المهمة إلى خارج الأقسام في «{0}»</value>
+  </data>
+  <data name="PrivatePerson" xml:space="preserve">
+    <value>شخص خاص</value>
+  </data>
+  <data name="PrivateTask" xml:space="preserve">
+    <value>مهمة خاصة</value>
+  </data>
+  <data name="PrivateTeam" xml:space="preserve">
+    <value>فريق خاص</value>
+  </data>
+  <data name="PrivatePortfolio" xml:space="preserve">
+    <value>محفظة خاصة</value>
+  </data>
 </root>

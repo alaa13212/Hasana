@@ -6,7 +6,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>A person who follows a task.</summary>
 [PrimaryKey(nameof(TaskId), nameof(PersonId))]
 [Index(nameof(PersonId))]
-public sealed class TaskFollower
+public sealed class TaskFollower : ITaskScoped
 {
     public long TaskId { get; set; }
 

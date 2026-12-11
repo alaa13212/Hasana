@@ -1,15 +1,18 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access) : ICustomFieldService
+internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access, IActivityLog activity) : ICustomFieldService
 {
     public async Task<IReadOnlyList<CustomFieldSummary>> GetCustomFieldsAsync(CancellationToken cancellationToken)
     {
@@ -58,7 +61,27 @@ internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, 
             db.TaskFieldValues.Add(value);
         }
 
+        if (ChangeOf(new FieldEdit(field, existing, value)) is { } change)
+            activity.Record(task, change);
+
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>What <paramref name="value" /> reads as for <paramref name="field" />: its text, its number or its option's name; null when it holds none.</summary>
+    private static string? DescriptionOf(CustomField field, TaskFieldValue? value) =>
+        value?.Text ?? value?.Number?.ToInvariantString() ?? field.Options.SingleOrDefault(option => option.Id == value?.OptionId)?.Name;
+
+    /// <summary>The activity <paramref name="edit" /> makes, or null when the value reads the same after it.</summary>
+    private static ActivityChange? ChangeOf(FieldEdit edit)
+    {
+        string? before = DescriptionOf(edit.Field, edit.Before);
+        string? after = DescriptionOf(edit.Field, edit.After);
+        if (before == after)
+            return null;
+
+        return after is null
+            ? new ActivityChange(ActivityKind.FieldCleared, From: edit.Field.Name)
+            : new ActivityChange(ActivityKind.FieldSet, From: edit.Field.Name, To: after.CutTo(TaskActivity.MAX_VALUE_LENGTH));
     }
 
     /// <summary>The value the form gives for <paramref name="field" />; refuses with <see cref="Refusal.InvalidFieldValue" /> when it answers for another kind.</summary>
@@ -73,4 +96,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, 
         };
         return isForeign ? throw new RefusedException(Refusal.InvalidFieldValue) : new TaskFieldValue { Text = text, Number = form.Number, OptionId = form.OptionId };
     }
+
+    /// <summary>A change of a field's value on one task, from the value it had, if any, to the one it gets.</summary>
+    private sealed record FieldEdit(CustomField Field, TaskFieldValue? Before, TaskFieldValue After);
 }

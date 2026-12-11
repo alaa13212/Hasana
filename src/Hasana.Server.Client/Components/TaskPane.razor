@@ -68,7 +68,7 @@
                 }
                 else
                 {
-                    @((MarkupString)_task.DescriptionHtml)
+                    <RichHtml Html="@_task.DescriptionHtml"/>
                 }
             </div>
         }
@@ -105,7 +105,7 @@
         <TaskFields Detail="_task" OnChanged="ReloadAsync"/>
         <TaskTags Detail="_task" OnChanged="ReloadAsync"/>
         <TaskFollowers Detail="_task" OnChanged="ReloadAsync"/>
-        <CommentList TaskId="TaskId" ProjectId="_task.ProjectId"/>
+        <CommentList TaskId="TaskId" ProjectId="MentionProjectId"/>
         <ActivityList TaskId="TaskId"/>
     }
     </div>
@@ -139,6 +139,10 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
+    /// <summary>The id of the project the pane was opened from; null when it was not opened from a project.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
     /// <summary>Whether to select the name, ready to retype, once the task shows.</summary>
     [Parameter]
     public bool SelectName { get; set; }
@@ -154,6 +158,9 @@
     /// <summary>Runs after a change that the list behind the pane shows.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    /// <summary>The project whose tasks a mention can name: the one the pane was opened from, else the owning project when the person may read it, else the first project they may read that lists the task.</summary>
+    private long MentionProjectId => ProjectId ?? (_task!.ProjectName is null ? _task.Homes.FirstOrDefault()?.ProjectId : null) ?? _task.ProjectId;
 
     protected override async Task OnInitializedAsync()
     {

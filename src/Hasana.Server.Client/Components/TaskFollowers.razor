@@ -1,7 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.People
 @using Hasana.Application.Tasks
-@inject ITaskService TaskService
+@inject IFollowerService Followers
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="task-followers-section" Heading="@Localizer["Followers"]" HeadingLevel="3">
@@ -21,6 +21,6 @@
 
     private Task ToggleAsync() =>
         ActAsync(() => Detail.IsFollowing
-            ? TaskService.UnfollowTaskAsync(Detail.Id, CancellationToken.None)
-            : TaskService.FollowTaskAsync(Detail.Id, CancellationToken.None));
+            ? Followers.UnfollowTaskAsync(Detail.Id, CancellationToken.None)
+            : Followers.FollowTaskAsync(Detail.Id, CancellationToken.None));
 }

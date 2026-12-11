@@ -30,6 +30,14 @@
         ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", entry.Target!.Name),
         ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", entry.To!),
         ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", entry.To!),
+        ActivityKind.FieldSet => Localizer.WithUserText("ActivityFieldSet", entry.From!, entry.To!),
+        ActivityKind.FieldCleared => Localizer.WithUserText("ActivityFieldCleared", entry.From!),
+        ActivityKind.TagAdded => Localizer.WithUserText("ActivityTagAdded", entry.To!),
+        ActivityKind.TagRemoved => Localizer.WithUserText("ActivityTagRemoved", entry.From!),
+        ActivityKind.HomeAdded => Localizer.WithUserText("ActivityHomeAdded", entry.To!),
+        ActivityKind.HomeRemoved => Localizer.WithUserText("ActivityHomeRemoved", entry.From!),
+        ActivityKind.HomeMoved when entry.To is null => Localizer.WithUserText("ActivityHomeMovedOut", entry.From!),
+        ActivityKind.HomeMoved => Localizer.WithUserText("ActivityHomeMoved", entry.From!, entry.To),
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
     };
 
