@@ -1,0 +1,16 @@
+<svg class="@($"icon {Class}")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @foreach (string path in TablerIcons.PathsOf(Name))
+    {
+        <path d="@path"/>
+    }
+</svg>
+
+@code {
+    /// <summary>Which icon to draw.</summary>
+    [Parameter, EditorRequired]
+    public IconName Name { get; set; }
+
+    /// <summary>Classes added to the icon, such as <c>nav-icon</c>.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

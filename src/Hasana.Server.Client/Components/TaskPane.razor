@@ -7,11 +7,12 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<aside id="task-pane" class="fixed inset-0 z-30 flex flex-col gap-4 overflow-y-auto bg-base-100 p-4 lg:static lg:z-auto lg:w-1/3 lg:shrink-0">
-    <div class="flex items-center justify-between gap-2">
-        <h2 class="text-lg font-bold">@Localizer["TaskPane"]</h2>
-        <ActionButton Id="close-task" Class="btn-ghost btn-sm" Text="@Localizer["CloseTask"]" OnClick="OnClose"/>
+<aside id="task-pane" class="task-pane fixed inset-0 z-30 flex flex-col overflow-y-auto bg-base-100 lg:static lg:z-auto lg:w-2/5 lg:max-w-xl lg:shrink-0">
+    <div class="task-pane-bar">
+        <h2 class="text-muted text-sm font-medium">@Localizer["TaskPane"]</h2>
+        <ActionButton Id="close-task" Class="btn-ghost btn-sm btn-square" Text="@Localizer["CloseTask"]" Icon="IconName.Close" AriaLabel="@Localizer["CloseTask"]" OnClick="OnClose"/>
     </div>
+    <div class="flex flex-col gap-5 p-5">
 
     @if (_isMissing)
     {
@@ -25,27 +26,28 @@
     {
         @if (_parent is not null)
         {
-            <p id="subtask-of" dir="auto">@Localizer["SubtaskOf", _parent.Name]</p>
+            <p id="subtask-of" class="text-muted text-sm" dir="auto">@Localizer["SubtaskOf", _parent.Name]</p>
         }
 
         <RefusalAlert Refusal="_refusal"/>
 
         @if (_task.CanEdit)
         {
+            <OptionPicker TValue="WorkStatus" Id="task-status" Label="@Localizer["Status"]" Items="STATUSES" ItemText="Localizer.Name"
+                          Value="_task.Status" ValueChanged="SetStatusAsync" Class="select-sm w-auto self-start"/>
             <RefusalForm Id="task-form" Model="_edit" Send="SaveAsync" SubmitText="@Localizer["SaveTask"]" OnAccepted="ReloadEditedAsync">
                 <FormSection>
-                    <TextField Id="task-name" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_edit.Name"/>
+                    <TextField Id="task-name" Label="@Localizer["TaskName"]" IsLabelHidden="true" InputClass="task-title-input" MaxLength="TaskItem.MAX_NAME_LENGTH"
+                               @bind-Value="_edit.Name"/>
                     <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
                                    @bind-Value="_edit.Description"/>
                 </FormSection>
             </RefusalForm>
-            <OptionPicker TValue="WorkStatus" Id="task-status" Label="@Localizer["Status"]" Items="STATUSES" ItemText="Localizer.Name"
-                          Value="_task.Status" ValueChanged="SetStatusAsync"/>
         }
         else
         {
-            <p class="text-lg font-bold"><UserText Text="@_task.Name"/></p>
-            <span class="badge">@Localizer.Name(_task.Status)</span>
+            <StatusBadge Status="_task.Status"/>
+            <p class="task-title-input"><UserText Text="@_task.Name"/></p>
             <div class="task-description rich-text" dir="auto">
                 @if (_task.Description.Length == 0)
                 {
@@ -64,12 +66,12 @@
                     <span class="list-col-grow subtask-name">
                         <button id="@($"subtask-open-{subtask.Id}")" type="button" class="link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
                     </span>
-                    <span class="badge">@Localizer.Name(subtask.Status)</span>
+                    <StatusBadge Status="subtask.Status"/>
                     @if (_task.CanEdit)
                     {
-                        <ActionButton Id="@($"move-up-{subtask.Id}")" Class="btn-ghost btn-sm" Text="↑" AriaLabel="@Localizer["MoveSubtaskUp", subtask.Name]"
+                        <ActionButton Id="@($"move-up-{subtask.Id}")" Class="btn-ghost btn-sm btn-square" Text="↑" Icon="IconName.ChevronUp" AriaLabel="@Localizer["MoveSubtaskUp", subtask.Name]"
                                       IsDisabled="subtask.Id == _task.Subtasks[0].Id" OnClick="() => MoveAsync(subtask, -1)"/>
-                        <ActionButton Id="@($"move-down-{subtask.Id}")" Class="btn-ghost btn-sm" Text="↓" AriaLabel="@Localizer["MoveSubtaskDown", subtask.Name]"
+                        <ActionButton Id="@($"move-down-{subtask.Id}")" Class="btn-ghost btn-sm btn-square" Text="↓" Icon="IconName.ChevronDown" AriaLabel="@Localizer["MoveSubtaskDown", subtask.Name]"
                                       IsDisabled="subtask.Id == _task.Subtasks[^1].Id" OnClick="() => MoveAsync(subtask, 1)"/>
                     }
                 </ItemTemplate>
@@ -77,14 +79,16 @@
 
             @if (_task.CanEdit)
             {
-                <RefusalForm Id="subtask-form" Model="_subtask" Send="AddSubtaskAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="ReloadAsync">
+                <RefusalForm Id="subtask-form" Model="_subtask" Send="AddSubtaskAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="ReloadAsync" IsInline="true">
                     <FormSection>
-                        <TextField Id="subtask-name" Label="@Localizer["SubtaskNameLabel"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_subtask.Name"/>
+                        <TextField Id="subtask-name" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
+                                   MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_subtask.Name"/>
                     </FormSection>
                 </RefusalForm>
             }
         </PageSection>
     }
+    </div>
 </aside>
 
 @code {

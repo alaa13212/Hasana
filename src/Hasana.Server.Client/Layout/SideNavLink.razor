@@ -1,0 +1,25 @@
+<li>
+    <NavLink id="@Id" href="@Href" Match="Match" ActiveClass="menu-active"><Icon Name="Icon" Class="nav-icon"/>@Text</NavLink>
+</li>
+
+@code {
+    /// <summary>The link's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>Where the link goes, relative to the app's base.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>The place's name.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The place's icon.</summary>
+    [Parameter, EditorRequired]
+    public IconName Icon { get; set; }
+
+    /// <summary>How the address must match for the link to show as current.</summary>
+    [Parameter]
+    public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+}

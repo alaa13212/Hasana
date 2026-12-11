@@ -67,6 +67,45 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_empty_group_of_tasks_in_no_section_is_left_out_beside_named_sections()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with
+        {
+            Sections = [new ProjectSectionView(null, null, []), _projects.Launch.Sections[1]],
+        };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Empty(page.FindAll("#tasks-none, #quick-add-none"));
+    }
+
+    [Fact]
+    public void A_new_project_with_no_sections_offers_its_add_task_row_without_a_section_heading()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with { Sections = [new ProjectSectionView(null, null, [])] };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Empty(page.FindAll("h2"));
+        Assert.NotNull(page.Find("#quick-add-none"));
+    }
+
+    [Fact]
+    public void Ticking_a_task_closes_it_and_ticking_a_done_one_reopens_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#task-21 .check-circle").Click();
+
+        Assert.Equal(WorkStatus.Done, Assert.Single(_tasks.Statuses).Status);
+        Assert.Null(page.FindAll("#task-pane").FirstOrDefault());
+    }
+
+    [Fact]
     public void Choosing_a_filter_reads_the_project_again_with_it()
     {
         UseLanguage("en");
@@ -234,7 +273,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal("TEXTAREA", page.Find("#task-description").TagName);
         Assert.Equal(
             ["Bold", "Italic", "Strikethrough", "Link", "Heading", "Bulleted list", "Numbered list", "Quote", "Code"],
-            page.FindAll("#task-description-toolbar button").Select(button => button.TextContent));
+            page.FindAll("#task-description-toolbar button").Select(button => button.GetAttribute("aria-label")));
+        Assert.All(page.FindAll("#task-description-toolbar button"), button =>
+        {
+            Assert.Equal(button.GetAttribute("aria-label"), button.GetAttribute("title"));
+            Assert.NotNull(button.QuerySelector("svg.icon"));
+        });
     }
 
     [Fact]

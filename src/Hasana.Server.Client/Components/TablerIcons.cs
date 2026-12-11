@@ -1,0 +1,41 @@
+using System.Collections.Frozen;
+
+namespace Hasana.Server.Client.Components;
+
+/// <summary>
+/// The outline paths of the Tabler Icons Hasana uses (v3.51.0, MIT, Copyright (c) 2020-2026 Paweł Kuna), drawn on a 24-unit grid
+/// with a 2-unit round stroke. Copy a new icon's paths from tabler.io/icons and list it here.
+/// </summary>
+public static class TablerIcons
+{
+    private static readonly FrozenDictionary<IconName, string[]> PATHS = new Dictionary<IconName, string[]>
+    {
+        [IconName.Bold] = ["M7 5h6a3.5 3.5 0 0 1 0 7h-6l0 -7", "M13 12h1a3.5 3.5 0 0 1 0 7h-7v-7"],
+        [IconName.Italic] = ["M11 5l6 0", "M7 19l6 0", "M14 5l-4 14"],
+        [IconName.Strikethrough] = ["M5 12l14 0", "M16 6.5a4 2 0 0 0 -4 -1.5h-1a3.5 3.5 0 0 0 0 7h2a3.5 3.5 0 0 1 0 7h-1.5a4 2 0 0 1 -4 -1.5"],
+        [IconName.Link] = ["M9 15l6 -6", "M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464", "M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"],
+        [IconName.Heading] = ["M7 12h10", "M7 5v14", "M17 5v14", "M15 19h4", "M15 5h4", "M5 19h4", "M5 5h4"],
+        [IconName.BulletList] = ["M9 6l11 0", "M9 12l11 0", "M9 18l11 0", "M5 6l0 .01", "M5 12l0 .01", "M5 18l0 .01"],
+        [IconName.OrderedList] = ["M11 6h9", "M11 12h9", "M12 18h8", "M4 16a2 2 0 1 1 4 0c0 .591 -.5 1 -1 1.5l-3 2.5h4", "M6 10v-6l-2 2"],
+        [IconName.Quote] = ["M6 15h15", "M21 19h-15", "M15 11h6", "M21 7h-6", "M9 9h1a1 1 0 1 1 -1 1v-2.5a2 2 0 0 1 2 -2", "M3 9h1a1 1 0 1 1 -1 1v-2.5a2 2 0 0 1 2 -2"],
+        [IconName.Code] = ["M7 8l-4 4l4 4", "M17 8l4 4l-4 4", "M14 4l-4 16"],
+        [IconName.Home] = ["M5 12l-2 0l9 -9l9 9l-2 0", "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7", "M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"],
+        [IconName.Projects] = ["M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -2", "M4 16a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -2"],
+        [IconName.Teams] = ["M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1", "M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M17 10h2a2 2 0 0 1 2 2v1", "M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M3 13v-1a2 2 0 0 1 2 -2h2"],
+        [IconName.Settings] = ["M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065", "M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"],
+        [IconName.Person] = ["M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"],
+        [IconName.Invite] = ["M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M16 19h6", "M19 16v6", "M6 21v-2a4 4 0 0 1 4 -4h4"],
+        [IconName.Key] = ["M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0", "M15 9h.01"],
+        [IconName.Exchange] = ["M7 10h14l-4 -4", "M17 14h-14l4 4"],
+        [IconName.Check] = ["M5 12l5 5l10 -10"],
+        [IconName.Menu] = ["M4 6l16 0", "M4 12l16 0", "M4 18l16 0"],
+        [IconName.ChevronUp] = ["M6 15l6 -6l6 6"],
+        [IconName.ChevronDown] = ["M6 9l6 6l6 -6"],
+        [IconName.ChevronLeft] = ["M15 6l-6 6l6 6"],
+        [IconName.ChevronRight] = ["M9 6l6 6l-6 6"],
+        [IconName.Close] = ["M18 6l-12 12", "M6 6l12 12"],
+    }.ToFrozenDictionary();
+
+    /// <summary>The SVG path data that draws <paramref name="name" />.</summary>
+    public static IReadOnlyList<string> PathsOf(IconName name) => PATHS[name];
+}

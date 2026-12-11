@@ -12,21 +12,15 @@
                        aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
                 <button id="@($"{RowId(index)}-up")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["MoveUp"]"
                         disabled="@(index == 0)" @onclick="() => SwapAsync(index - 1)">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/>
-                    </svg>
+                    <Icon Name="IconName.ChevronUp" Class="size-4"/>
                 </button>
                 <button id="@($"{RowId(index)}-down")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["MoveDown"]"
                         disabled="@(index == Value.Count - 1)" @onclick="() => SwapAsync(index)">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-                    </svg>
+                    <Icon Name="IconName.ChevronDown" Class="size-4"/>
                 </button>
                 <button id="@($"{RowId(index)}-remove")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["Remove"]"
                         @onclick="() => RemoveAsync(index)">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
-                    </svg>
+                    <Icon Name="IconName.Close" Class="size-4"/>
                 </button>
             </li>
         }

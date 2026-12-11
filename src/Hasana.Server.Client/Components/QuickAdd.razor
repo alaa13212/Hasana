@@ -3,9 +3,10 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded">
+<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded" IsInline="true">
     <FormSection>
-        <TextField Id="@($"quick-add-{Key}")" Label="@Localizer["QuickAddTask"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+        <TextField Id="@($"quick-add-{Key}")" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
+                   MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
 </RefusalForm>
 

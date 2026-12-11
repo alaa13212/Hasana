@@ -8,10 +8,13 @@
 <span id="@LabelId" class="label">@Label</span>
 <div id="@FieldId" class="flex flex-col gap-2">
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <div id="@ToolbarId" class="flex flex-wrap gap-1" role="toolbar" aria-labelledby="@LabelId">
+        <div id="@ToolbarId" class="editor-toolbar flex flex-wrap gap-0.5" role="toolbar" aria-labelledby="@LabelId">
             @foreach (EditorFormat format in FORMATS)
             {
-                <button type="button" class="btn btn-sm" disabled="@_isPreview" @onmousedown:preventDefault @onclick="() => FormatAsync(format)">@Localizer.Name(format)</button>
+                <button type="button" class="btn btn-ghost btn-sm btn-square" disabled="@_isPreview" aria-label="@Localizer.Name(format)" title="@Localizer.Name(format)"
+                        @onmousedown:preventDefault @onclick="() => FormatAsync(format)">
+                    <Icon Name="IconOf(format)" Class="size-4"/>
+                </button>
             }
         </div>
         <div class="join" role="group" aria-labelledby="@LabelId">
@@ -96,9 +99,23 @@
 
     private string MessageId => $"{Id}-refusal";
 
-    private string TextAreaClass => $"textarea min-h-40 w-full font-mono {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
+    private string TextAreaClass => $"textarea min-h-40 w-full leading-relaxed {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
 
-    private static string ModeClass(bool isActive) => isActive ? "btn btn-sm btn-active join-item" : "btn btn-sm join-item";
+    private static string ModeClass(bool isActive) => isActive ? "btn btn-xs btn-active join-item" : "btn btn-xs btn-ghost join-item";
+
+    private static IconName IconOf(EditorFormat format) => format switch
+    {
+        EditorFormat.Bold => IconName.Bold,
+        EditorFormat.Italic => IconName.Italic,
+        EditorFormat.Strikethrough => IconName.Strikethrough,
+        EditorFormat.Link => IconName.Link,
+        EditorFormat.Heading => IconName.Heading,
+        EditorFormat.BulletList => IconName.BulletList,
+        EditorFormat.OrderedList => IconName.OrderedList,
+        EditorFormat.Quote => IconName.Quote,
+        EditorFormat.Code => IconName.Code,
+        _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
+    };
 
     private static string PressedOf(bool isPressed) => isPressed ? "true" : "false";
 

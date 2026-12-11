@@ -16,12 +16,13 @@
 }
 else
 {
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-6">
         <ItemList TItem="ProjectSummary" Id="projects" Items="_projects" EmptyText="@Localizer["NoProjects"]">
             <ItemTemplate Context="project">
+                <ProjectTile Name="@project.Name" IsSmall="true"/>
                 <div class="list-col-grow flex flex-col">
-                    <a class="link" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
-                    <span class="text-sm">@Localizer["OwnedBy", project.TeamName]</span>
+                    <a class="link font-medium" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
+                    <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
                 </div>
                 <span class="badge">@Localizer.Name(project.Kind)</span>
             </ItemTemplate>

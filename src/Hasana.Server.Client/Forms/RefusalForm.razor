@@ -5,10 +5,10 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="flex flex-col gap-2" novalidate>
+<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate>
     @ChildContent
     <FieldMessages Field="WholeForm"/>
-    <button type="submit" class="btn btn-primary" disabled="@_isSending"
+    <button type="submit" class="@ButtonClass" disabled="@_isSending"
             @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>
 </EditForm>
 
@@ -38,6 +38,10 @@
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 
+    /// <summary>Whether the form is one short line, such as adding a task: the field and a quiet button that shows while typing.</summary>
+    [Parameter]
+    public bool IsInline { get; set; }
+
     /// <summary>Runs once the server accepts the answers.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
@@ -45,6 +49,10 @@
     /// <summary>Runs when the server refuses the answers, after the refusal shows.</summary>
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
+
+    private string FormClass => IsInline ? "inline-add" : "flex max-w-xl flex-col gap-2";
+
+    private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start";
 
     /// <summary>Where refusals about no single answer show.</summary>
     private FieldIdentifier WholeForm => new(Model, string.Empty);
