@@ -74,6 +74,41 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     }
 
     [Fact]
+    public async Task A_task_added_to_a_second_project_reaches_a_member_watching_that_project_and_one_moved_on_the_board_reaches_both()
+    {
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        await _mona.QuickAddAsync(_project, "Ink the hero");
+        ChangeSignal onOther = new();
+        ChangeSignal onFirst = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
+        await using IAsyncDisposable otherWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, other), onOther.SignalAsync);
+
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = other }, Ct);
+
+        await onOther.WaitAsync();
+        await using IAsyncDisposable firstWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onFirst.SignalAsync);
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = task, ProjectId = _project, Position = 2 }, Ct);
+        await onFirst.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_tag_a_field_value_and_a_follower_reach_a_member_watching_the_task()
+    {
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes" }, Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, task), signal.SignalAsync);
+
+        await _mona.Tags.AddTagAsync(new AddTagForm { TaskId = task, Name = "Urgent" }, Ct);
+        await signal.WaitAsync();
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = notes, Text = "Mind the hands" }, Ct);
+        await signal.WaitAsync();
+        await _omar.Tasks.FollowTaskAsync(task, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task A_section_added_to_a_project_reaches_a_member_watching_the_project()
     {
         ChangeSignal signal = new();

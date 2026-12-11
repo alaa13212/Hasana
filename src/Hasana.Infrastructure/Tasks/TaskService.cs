@@ -1,18 +1,18 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
-using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVisibility visibility, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, ICurrentSession session, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -24,10 +24,14 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
             .ThenBy(subtask => subtask.Id)
             .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id)))
             .ToListAsync(cancellationToken);
+        IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, task.Project.Name, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks,
-            task.Assignee is null ? null : PersonSummary.From(task.Assignee), await assignments.MayAssignAsync(task.Project.TeamId, cancellationToken));
+            task.Assignee is null ? null : PersonSummary.From(task.Assignee), await assignments.MayAssignAsync(task.Project.TeamId, cancellationToken),
+            await facets.ReadHomesAsync(task.ParentId ?? task.Id, cancellationToken), await facets.ReadFieldsAsync(task.Id, cancellationToken),
+            await facets.ReadTagsAsync(task.Id, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
+            await access.CanWorkOnAnyAsync(cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -37,10 +41,10 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
         if (form.SectionId is { } sectionId && !await db.Sections.AnyAsync(section => section.Id == sectionId && section.ProjectId == form.ProjectId, cancellationToken))
             throw new RefusedException(Refusal.UnknownSection);
 
-        int last = await db.Tasks
-            .Where(task => task.ProjectId == form.ProjectId && task.ParentId == null && task.SectionId == form.SectionId)
-            .MaxAsync(task => (int?)task.Position, cancellationToken) ?? 0;
-        TaskItem added = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, Name = form.Name.Trim(), Position = last + 1, CreatedAt = clock.GetUtcNow() };
+        int last = await db.TaskHomes.Where(home => home.ProjectId == form.ProjectId && home.SectionId == form.SectionId)
+            .MaxAsync(home => (int?)home.Position, cancellationToken) ?? 0;
+        TaskItem added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
+        added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = last + 1 });
         db.Tasks.Add(added);
         await db.SaveChangesAsync(cancellationToken);
         return added.Id;
@@ -98,6 +102,29 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
     public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
         await assignments.ListAssignableAsync((await FindAsync(taskId, cancellationToken)).Project.TeamId, cancellationToken);
 
+    public async Task FollowTaskAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await FindAsync(taskId, cancellationToken);
+        long personId = session.RequirePersonId();
+        if (await db.TaskFollowers.AnyAsync(follower => follower.TaskId == task.Id && follower.PersonId == personId, cancellationToken))
+            return;
+
+        db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = personId });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UnfollowTaskAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await FindAsync(taskId, cancellationToken);
+        long personId = session.RequirePersonId();
+        TaskFollower? following = await db.TaskFollowers.SingleOrDefaultAsync(follower => follower.TaskId == task.Id && follower.PersonId == personId, cancellationToken);
+        if (following is null)
+            return;
+
+        db.TaskFollowers.Remove(following);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
     {
         TaskItem subtask = await FindAsync(form.SubtaskId, cancellationToken);
@@ -115,11 +142,5 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>The task with <paramref name="taskId" /> and its project; refuses with <see cref="Refusal.UnknownTask" />.</summary>
-    private async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.Tasks.Include(task => task.Project).Where(scope.Tasks).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
-               ?? throw new RefusedException(Refusal.UnknownTask);
-    }
+    private Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken) => tasks.FindAsync(taskId, cancellationToken);
 }

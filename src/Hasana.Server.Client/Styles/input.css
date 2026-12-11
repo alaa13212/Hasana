@@ -560,6 +560,19 @@
         background: color-mix(in oklab, var(--color-primary) 8%, transparent);
     }
 
+    .board-card-open {
+        border-color: var(--color-primary);
+    }
+
+    /* The card SortableJS lifts while it is dragged and the gap it leaves behind. */
+    .sortable-chosen {
+        box-shadow: 0 4px 12px color-mix(in oklab, var(--color-base-content) 20%, transparent);
+    }
+
+    .sortable-ghost {
+        opacity: 0.4;
+    }
+
     .task-done .link {
         color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
     }

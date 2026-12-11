@@ -1,0 +1,104 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@inject IProjectService ProjectService
+@inject ITaskHomeService HomeService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="task-projects-section" Heading="@Localizer["TaskProjects"]" HeadingLevel="3">
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="TaskHomeView" Id="task-homes" Items="Detail.Homes" EmptyText="@Localizer["NoTasks"]">
+        <ItemTemplate Context="home">
+            <span class="list-col-grow flex flex-wrap items-baseline gap-x-2">
+                <a class="link" href="@ProjectLink.PathOf(home.ProjectId)"><UserText Text="@home.ProjectName"/></a>
+                @if (home.SectionName is { } section)
+                {
+                    <span class="text-muted text-sm"><UserText Text="@Localizer["InSection", section]"/></span>
+                }
+            </span>
+            @if (home.CanEdit && Detail.Homes.Count > 1)
+            {
+                <ActionButton Id="@($"remove-home-{home.ProjectId}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                              AriaLabel="@Localizer["RemoveFromProject", home.ProjectName]" OnClick="() => RemoveAsync(home)"/>
+            }
+        </ItemTemplate>
+    </ItemList>
+
+    @if (Detail.CanAddToProject && _candidates.Count > 0)
+    {
+        <RefusalForm Id="add-home-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTaskToProject"]" OnAccepted="AddedAsync">
+            <FormSection>
+                <OptionField TValue="long?" Id="add-home-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText"
+                             Value="_form.ProjectId" ValueChanged="PickProjectAsync" ValueExpression="() => _form.ProjectId"/>
+                @if (_form.ProjectId is not null)
+                {
+                    <OptionField TValue="long?" Id="add-home-section" Label="@Localizer["MoveSection"]" Items="SectionIds" ItemText="SectionText"
+                                 @bind-Value="_form.SectionId"/>
+                }
+            </FormSection>
+        </RefusalForm>
+    }
+</PageSection>
+
+@code {
+    private readonly AddHomeForm _form = new();
+    private IReadOnlyList<ProjectSummary> _candidates = [];
+    private IReadOnlyList<ProjectSectionView> _sections = [];
+
+    /// <summary>The task whose projects are shown.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>No project yet, then each project the task does not live in.</summary>
+    private IReadOnlyList<long?> ProjectIds => [null, .. _candidates.Select(project => (long?)project.Id)];
+
+    private IReadOnlyList<long?> SectionIds => _sections.Select(section => section.Id).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _form.TaskId = Detail.Id;
+        _candidates = Detail.CanAddToProject
+            ? (await ProjectService.GetProjectsAsync(CancellationToken.None)).Where(project => Detail.Homes.All(home => home.ProjectId != project.Id)).ToList()
+            : [];
+        if (_form.ProjectId is { } picked && _candidates.All(project => project.Id != picked))
+            await PickProjectAsync(null);
+    }
+
+    private string ProjectText(long? projectId) =>
+        _candidates.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
+
+    private string SectionText(long? sectionId) =>
+        _sections.FirstOrDefault(section => section.Id == sectionId)?.Name ?? Localizer["NoSection"];
+
+    private async Task PickProjectAsync(long? projectId)
+    {
+        _form.ProjectId = projectId;
+        _form.SectionId = null;
+        _sections = [];
+        if (projectId is null)
+            return;
+
+        try
+        {
+            _sections = (await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = projectId.Value }, CancellationToken.None))
+                .Sections.Where(section => section.Id is not null).ToList();
+            _sections = [new ProjectSectionView(null, null, []), .. _sections];
+        }
+        catch (RefusedException)
+        {
+            _sections = [new ProjectSectionView(null, null, [])];
+        }
+    }
+
+    private Task AddAsync(AddHomeForm form) => HomeService.AddHomeAsync(form, CancellationToken.None);
+
+    private async Task AddedAsync()
+    {
+        await PickProjectAsync(null);
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveAsync(TaskHomeView home) =>
+        ActAsync(() => HomeService.RemoveHomeAsync(new RemoveHomeForm { TaskId = Detail.Id, ProjectId = home.ProjectId }, CancellationToken.None));
+}

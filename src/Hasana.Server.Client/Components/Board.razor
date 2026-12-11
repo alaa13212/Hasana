@@ -1,0 +1,129 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@inject ITaskHomeService HomeService
+@inject IBrowserBoard Browser
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="_refusal"/>
+<div id="board" @ref="_board" class="board flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3">
+    @foreach (ProjectSectionView section in Columns)
+    {
+        <section @key="section.Id" class="board-column flex w-72 shrink-0 snap-start flex-col gap-2 rounded-box bg-base-200 p-2"
+                 aria-labelledby="@($"board-heading-{KeyOf(section.Id)}")">
+            <h2 id="@($"board-heading-{KeyOf(section.Id)}")" class="section-title flex items-center justify-between gap-2">
+                @if (section.Name is { } name)
+                {
+                    <UserText Text="@name"/>
+                }
+                else
+                {
+                    @Localizer["NoSection"]
+                }
+                <span class="badge badge-sm">@section.Tasks.Count</span>
+            </h2>
+            <div id="@($"board-column-{KeyOf(section.Id)}")" class="board-cards flex min-h-12 flex-col gap-2" data-board-column data-section-id="@section.Id">
+                @foreach (TaskRow task in section.Tasks)
+                {
+                    <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-task-id="@task.Id">
+                        <button id="@($"board-task-name-{task.Id}")" type="button" class="link text-start" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+                            <UserText Text="@task.Name"/>
+                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <StatusBadge Status="task.Status"/>
+                            @if (task.SubtaskCount > 0)
+                            {
+                                <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
+                            }
+                            @if (Detail.CanEdit)
+                            {
+                                <span class="ms-auto">
+                                    <MoveToMenu Task="task" Sections="Detail.Sections" OnMove="MoveAsync"/>
+                                </span>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+            @if (section.Tasks.Count == 0)
+            {
+                <p class="text-muted text-sm">@Localizer["NoTasks"]</p>
+            }
+            @if (Detail.CanEdit)
+            {
+                <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" OnAdded="OnChanged"/>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private ElementReference _board;
+    private IAsyncDisposable? _dragging;
+    private string _dragColumns = string.Empty;
+    private Refusal? _refusal;
+
+    /// <summary>The project whose sections are the columns.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>The id of the task open beside the board; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with a task's id when the person opens it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs after the board's tasks changed, so the project is read again.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>The sections in order, leaving out the tasks-in-no-section column when it is empty beside named ones.</summary>
+    private IEnumerable<ProjectSectionView> Columns =>
+        Detail.Sections.Where(section => section.Id is not null || section.Tasks.Count > 0 || Detail.Sections.Count == 1);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        string columns = Detail.CanEdit ? string.Join(',', Columns.Select(section => KeyOf(section.Id))) : string.Empty;
+        if (columns == _dragColumns)
+            return;
+
+        _dragColumns = columns;
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+
+        _dragging = columns.Length == 0 ? null : await Browser.EnableDraggingAsync(_board, DropAsync);
+    }
+
+    private static string KeyOf(long? sectionId) => sectionId?.ToString() ?? "none";
+
+    private string CardClass(TaskRow task) =>
+        $"board-card flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status == WorkStatus.Done ? "task-done" : null)}";
+
+    private Task DropAsync(BoardDrop drop) => InvokeAsync(() => MoveAsync(drop));
+
+    private async Task MoveAsync(BoardDrop drop)
+    {
+        _refusal = null;
+        try
+        {
+            await HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = drop.TaskId, ProjectId = Detail.Id, SectionId = drop.SectionId, Position = drop.Position }, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+}

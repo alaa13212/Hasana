@@ -143,7 +143,23 @@ _Avoid_: Collaborator, guest (a guest is a team role)
 The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.
 
 **Section**:
-A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first.
+A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first. A task's section is part of its Home.
+
+**Home**:
+A project, and optionally a section of it, that a top-level task is listed in; a task has one or more Homes, so a Backlog task can also join a Delivery project, and its owning project's team keeps the rights over it while every Home's project lists it.
+_Avoid_: Multi-homing, location
+
+**Custom field**:
+A workspace-wide named field of kind Text, Number or Dropdown, with its options for a Dropdown, whose value is set per task; whoever works on the projects of a team may create one.
+_Avoid_: Property, attribute
+
+**Tag**:
+A workspace-wide label, matched by name without regard to case, that people put on tasks.
+_Avoid_: Label, Mention
+
+**Board**:
+A project's other view beside the List, with each section a column of task cards; a card moves to another section or position by dragging or by its Move to menu, both through the same call.
+_Avoid_: Kanban
 
 **Subtask**:
 A task under another task, in the project of its parent, kept in an order its editors change.
@@ -152,7 +168,7 @@ A task under another task, in the project of its parent, kept in an order its ed
 Capturing a To do task in a project's List view by typing its name alone and submitting.
 
 **Task pane**:
-The panel beside the List view that shows one task's name, Rich text description, status and subtasks and where they are changed; opened by clicking the task's row, with the name selected when the click lands on the name.
+The panel beside the List or Board view that shows one task's name, Rich text description, status, subtasks, Homes, Custom fields, Tags and Followers and where they are changed; opened by clicking the task's row or card, with the name selected when the click lands on the name.
 
 **Rich text**:
 Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).
@@ -183,7 +199,7 @@ The first Due date the team committed to, kept when the Due date is pushed by ha
 The people a task has passed through by hand-off, from its Requester to its assignee; the person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
 
 **Follower**:
-A person who receives a task's updates without being its assignee; anyone can follow any task.
+A person who receives a task's updates without being its assignee; anyone who may read a task can follow it, and only for themselves.
 _Avoid_: Collaborator
 
 **Live-update watch**:

@@ -12,10 +12,17 @@ internal sealed class StubTaskService : ITaskService
     {
         [StubProjectService.SETUP_TASK] = new TaskDetail(StubProjectService.SETUP_TASK, StubProjectService.LAUNCH, "Launch", null, "Set up the rig",
             "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
-            [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)], null, true),
+            [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)], null, true,
+            [new TaskHomeView(StubProjectService.IDEAS, "أفكار", null, null, true)],
+            [
+                new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null),
+                new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null),
+                new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11),
+            ],
+            [new TagSummary(1, "Urgent")], [new PersonSummary(7, "Huda Karim", "huda@alnoor.example")], false, true),
         [StubProjectService.REVIEW_TASK] = new TaskDetail(StubProjectService.REVIEW_TASK, StubProjectService.LAUNCH, "Launch", null, "Review shots",
-            string.Empty, string.Empty, WorkStatus.ToDo, true, [], null, true),
-        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [], null, true),
+            string.Empty, string.Empty, WorkStatus.ToDo, true, [], null, true, [], [], [], [], false, true),
+        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [], null, true, [], [], [], [], false, true),
     };
 
     /// <summary>What every change refuses with, or null to accept it.</summary>
@@ -34,6 +41,10 @@ internal sealed class StubTaskService : ITaskService
     public List<MoveSubtaskForm> Moves { get; } = new();
 
     public List<AssignTaskForm> Assignments { get; } = new();
+
+    public List<long> Follows { get; } = new();
+
+    public List<long> Unfollows { get; } = new();
 
     /// <summary>The people the pane offers for any task.</summary>
     public List<PersonSummary> Assignable { get; } = new() { new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") };
@@ -84,6 +95,20 @@ internal sealed class StubTaskService : ITaskService
     {
         RefuseIfSet();
         Statuses.Add(new TaskStatusForm { TaskId = form.TaskId, Status = form.Status });
+        return Task.CompletedTask;
+    }
+
+    public Task FollowTaskAsync(long taskId, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Follows.Add(taskId);
+        return Task.CompletedTask;
+    }
+
+    public Task UnfollowTaskAsync(long taskId, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Unfollows.Add(taskId);
         return Task.CompletedTask;
     }
 

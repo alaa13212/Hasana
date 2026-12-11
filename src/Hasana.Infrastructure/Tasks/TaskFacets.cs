@@ -1,0 +1,60 @@
+using Hasana.Application.People;
+using Hasana.Application.Tasks;
+using Hasana.Domain.People;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Projects;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Tasks;
+
+internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access) : ITaskFacets
+{
+    public async Task<IReadOnlyList<TaskHomeView>> ReadHomesAsync(long taskId, CancellationToken cancellationToken)
+    {
+        List<HomeEntry> homes = await db.TaskHomes.AsNoTracking()
+            .Where(home => home.TaskId == taskId)
+            .OrderBy(home => home.Project.Name).ThenBy(home => home.ProjectId)
+            .Select(home => new HomeEntry(home.ProjectId, home.Project.Name, home.Project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name))
+            .ToListAsync(cancellationToken);
+        List<TaskHomeView> views = new();
+        foreach (HomeEntry home in homes)
+            views.Add(new TaskHomeView(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName, await access.CanWorkAsync(home.TeamId, cancellationToken)));
+
+        return views;
+    }
+
+    public async Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, CancellationToken cancellationToken)
+    {
+        List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options.OrderBy(option => option.Position).ThenBy(option => option.Id))
+            .OrderBy(field => field.Id).ToListAsync(cancellationToken);
+        Dictionary<long, TaskFieldValue> values = await db.TaskFieldValues.AsNoTracking()
+            .Where(value => value.TaskId == taskId)
+            .ToDictionaryAsync(value => value.CustomFieldId, cancellationToken);
+        return fields.Select(field => ViewOf(field, values.GetValueOrDefault(field.Id))).ToList();
+    }
+
+    public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, CancellationToken cancellationToken) =>
+        await db.TaskTags.AsNoTracking()
+            .Where(taskTag => taskTag.TaskId == taskId)
+            .OrderBy(taskTag => taskTag.Tag.Name.ToLower()).ThenBy(taskTag => taskTag.TagId)
+            .Select(taskTag => new TagSummary(taskTag.TagId, taskTag.Tag.Name))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PersonSummary>> ReadFollowersAsync(long taskId, CancellationToken cancellationToken)
+    {
+        List<Person> people = await db.TaskFollowers.AsNoTracking()
+            .Where(follower => follower.TaskId == taskId)
+            .OrderBy(follower => follower.Person.Name).ThenBy(follower => follower.PersonId)
+            .Select(follower => follower.Person)
+            .ToListAsync(cancellationToken);
+        return people.Select(PersonSummary.From).ToList();
+    }
+
+    private static TaskFieldView ViewOf(CustomField field, TaskFieldValue? value) =>
+        new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
+            value?.Text, value?.Number, value?.OptionId);
+
+    /// <summary>A home with the project's name and team and the section's name.</summary>
+    private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName);
+}
