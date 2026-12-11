@@ -41,11 +41,7 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
 
     public async Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        Project project = await db.Projects.AsNoTracking().Include(candidate => candidate.Team).Where(scope.Projects)
-                              .SingleOrDefaultAsync(candidate => candidate.Id == query.ProjectId, cancellationToken)
-                          ?? throw new RefusedException(Refusal.UnknownProject);
-
+        Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
         TaskFilter filter = query.Filter ?? project.DefaultFilter;
         IQueryable<TaskItem> tasks = db.Tasks.AsNoTracking().Where(task => task.ProjectId == project.Id && task.ParentId == null);
         if (filter == TaskFilter.OpenAndRecentlyClosed)
@@ -86,10 +82,7 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
 
     public async Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken)
     {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        if (!await db.Projects.Where(scope.Projects).AnyAsync(project => project.Id == projectId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownProject);
-
+        await access.RequireReadAsync(projectId, cancellationToken);
         return await db.ProjectMembers.AsNoTracking()
             .Where(member => member.ProjectId == projectId)
             .OrderBy(member => member.Person.Name)
@@ -106,15 +99,27 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
         if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
             throw new RefusedException(Refusal.UnknownPerson);
 
-        await db.Database.ExecuteSqlAsync(
-            $"INSERT INTO project_members (project_id, person_id) VALUES ({form.ProjectId}, {personId}) ON CONFLICT (project_id, person_id) DO NOTHING",
-            cancellationToken);
+        if (await db.ProjectMembers.AnyAsync(member => member.ProjectId == form.ProjectId && member.PersonId == personId, cancellationToken))
+            return;
+
+        db.ProjectMembers.Add(new ProjectMember { ProjectId = form.ProjectId, PersonId = personId });
+        await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task RemoveMemberAsync(long projectId, long personId, CancellationToken cancellationToken)
+    public async Task RemoveMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken)
     {
-        await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
-        await db.ProjectMembers.Where(member => member.ProjectId == projectId && member.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
+        RefusalRules.Enforce(form);
+        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
+        long personId = form.PersonId!.Value;
+        await db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
+        await db.Projects.Where(project => project.Id == form.ProjectId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(project => project.Visibility, form.Visibility), cancellationToken);
     }
 
     private static List<TaskRow> TasksIn(List<TaskRowEntry> rows, long? sectionId) =>

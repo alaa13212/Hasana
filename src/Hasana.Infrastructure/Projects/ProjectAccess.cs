@@ -2,6 +2,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -23,14 +24,17 @@ internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVis
             throw new RefusedException(Refusal.ProjectChangeNotAllowed);
     }
 
-    public async Task RequireWorkOnProjectAsync(long projectId, CancellationToken cancellationToken)
+    public async Task<Project> RequireReadAsync(long projectId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long? teamId = await db.Projects.Where(project => project.Id == projectId).Where(scope.Projects)
-            .Select(project => (long?)project.TeamId).SingleOrDefaultAsync(cancellationToken);
-        if (teamId is null)
-            throw new RefusedException(Refusal.UnknownProject);
+        return await db.Projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects)
+                   .SingleOrDefaultAsync(project => project.Id == projectId, cancellationToken)
+               ?? throw new RefusedException(Refusal.UnknownProject);
+    }
 
-        await RequireWorkAsync(teamId.Value, cancellationToken);
+    public async Task RequireWorkOnProjectAsync(long projectId, CancellationToken cancellationToken)
+    {
+        Project project = await RequireReadAsync(projectId, cancellationToken);
+        await RequireWorkAsync(project.TeamId, cancellationToken);
     }
 }

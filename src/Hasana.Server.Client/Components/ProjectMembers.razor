@@ -70,7 +70,7 @@
         _refusal = null;
         try
         {
-            await ProjectService.RemoveMemberAsync(ProjectId, member.PersonId, CancellationToken.None);
+            await ProjectService.RemoveMemberAsync(new ProjectMemberForm { ProjectId = ProjectId, PersonId = member.PersonId }, CancellationToken.None);
         }
         catch (RefusedException refused)
         {

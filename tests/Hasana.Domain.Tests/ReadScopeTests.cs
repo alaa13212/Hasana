@@ -57,8 +57,4 @@ public sealed class ReadScopeTests
         Assert.Equal([joined], new[] { joined, other }.AsQueryable().Where(ART_WORKER.Projects));
         Assert.Equal([joined], new[] { joined, other }.Select(project => new TaskItem { Project = project }).AsQueryable().Where(ART_WORKER.Tasks).Select(task => task.Project));
     }
-
-    [Fact]
-    public void A_task_with_no_project_loaded_is_not_read() =>
-        Assert.False(new[] { new TaskItem() }.AsQueryable().Where(ADMIN.Tasks).Any());
 }

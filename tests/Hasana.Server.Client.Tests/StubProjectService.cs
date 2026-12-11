@@ -44,6 +44,8 @@ internal sealed class StubProjectService : IProjectService
 
     public List<long> Removed { get; } = new();
 
+    public List<ProjectVisibilityForm> VisibilityChanges { get; } = new();
+
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => Task.FromResult(Projects);
 
     public Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)
@@ -79,10 +81,17 @@ internal sealed class StubProjectService : IProjectService
         return Task.CompletedTask;
     }
 
-    public Task RemoveMemberAsync(long projectId, long personId, CancellationToken cancellationToken)
+    public Task RemoveMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Removed.Add(personId);
+        Removed.Add(form.PersonId!.Value);
+        return Task.CompletedTask;
+    }
+
+    public Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        VisibilityChanges.Add(new ProjectVisibilityForm { ProjectId = form.ProjectId, Visibility = form.Visibility });
         return Task.CompletedTask;
     }
 

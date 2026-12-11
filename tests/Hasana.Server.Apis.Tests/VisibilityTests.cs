@@ -73,6 +73,19 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_private_project_is_read_by_the_leads_and_Dispatchers_of_teams_above_its_owning_team_but_not_their_plain_members()
+    {
+        TestWorkspace.Member rigger = await _workspace.AddPersonToAsync("Zaid Mansour", (_characters, TeamRole.Member));
+        long secret = await rigger.CreateProjectAsync("Reorganisation", (_characters, ProjectVisibility.Private));
+        long task = await rigger.QuickAddAsync(secret, "Merge teams");
+        TestWorkspace.Member artDispatcher = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Dispatcher));
+
+        Assert.Equal([secret], (await artDispatcher.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
+        Assert.Equal("Merge teams", (await artDispatcher.Tasks.GetTaskAsync(task, Ct)).Name);
+        Assert.Empty(await _mona.Projects.GetProjectsAsync(Ct));
+    }
+
+    [Fact]
     public async Task A_workspace_admin_reads_every_project_and_task_whatever_its_visibility()
     {
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
@@ -97,13 +110,34 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([secret], (await _omar.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
         Assert.Equal("Merge teams", (await _omar.Tasks.GetTaskAsync(task, Ct)).Name);
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.QuickAddAsync(secret, "Sneak"));
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.Projects.RemoveMemberAsync(secret, _omar.Id, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id }, Ct));
 
-        await _mona.Projects.RemoveMemberAsync(secret, _omar.Id, Ct);
+        await _mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id }, Ct);
 
         Assert.Empty(await _omar.Projects.GetProjectsAsync(Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(task, Ct));
         Assert.Empty(await _mona.Projects.GetMembersAsync(secret, Ct));
+    }
+
+    [Fact]
+    public async Task Whoever_works_on_a_project_changes_its_visibility_and_readers_follow()
+    {
+        long project = await _mona.CreateProjectAsync("Spring release", _art);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => _omar.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Private }, Ct));
+
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Private }, Ct);
+
+        Assert.Empty(await _omar.Projects.GetProjectsAsync(Ct));
+        Assert.Equal(ProjectVisibility.Private, (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct)).Visibility);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject,
+            () => _omar.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Public }, Ct));
+
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Public }, Ct);
+
+        Assert.Equal([project], (await _omar.Projects.GetProjectsAsync(Ct)).Select(candidate => candidate.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProjectVisibility,
+            () => _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = (ProjectVisibility)99 }, Ct));
     }
 
     [Fact]
@@ -112,7 +146,7 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.RemoveMemberAsync(secret, _mona.Id, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _mona.Id }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.GetMembersAsync(secret, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id + 1000 }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret }, Ct));

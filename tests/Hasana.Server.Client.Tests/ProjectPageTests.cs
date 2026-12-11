@@ -503,6 +503,29 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.DoesNotContain(StubTeamService.SAAD.Email, page.Find("#new-project-member").InnerHtml);
     }
 
+    [Theory]
+    [InlineData("en", "Visibility", "Public to the workspace", "Private")]
+    [InlineData("ar", "الرؤية", "عام لمساحة العمل", "خاص")]
+    public void An_editor_changes_the_visibility_of_a_project(string code, string label, string publicText, string privateText)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal([publicText, privateText], page.FindAll("#project-visibility option").Select(option => option.TextContent));
+        Assert.Equal(label, page.Find("label:has(#project-visibility) .label").TextContent);
+
+        page.Find("#project-visibility").Change("1");
+
+        Assert.Equal((StubProjectService.LAUNCH, ProjectVisibility.Private), (_projects.VisibilityChanges.Single().ProjectId, _projects.VisibilityChanges.Single().Visibility));
+    }
+
+    [Fact]
+    public void Someone_who_cannot_edit_cannot_change_the_visibility()
+    {
+        MakeLaunchPrivate(canEdit: false);
+
+        Assert.Empty(Show().FindAll("#project-visibility"));
+    }
+
     [Fact]
     public void A_public_project_has_no_member_list() => Assert.Empty(Show().FindAll("#project-members-section"));
 

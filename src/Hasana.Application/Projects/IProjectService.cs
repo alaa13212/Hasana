@@ -28,5 +28,8 @@ public interface IProjectService
     Task AddMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken);
 
     /// <summary>Removes a person from a project, under the same rule as <see cref="CreateProjectAsync" />.</summary>
-    Task RemoveMemberAsync(long projectId, long personId, CancellationToken cancellationToken);
+    Task RemoveMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken);
+
+    /// <summary>Makes a project public or private, under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken);
 }

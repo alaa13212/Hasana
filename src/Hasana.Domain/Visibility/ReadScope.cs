@@ -4,7 +4,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Visibility;
 
-/// <summary>What one person may read: the one definition every project and task query shares.</summary>
+/// <summary>What one person may read.</summary>
 public sealed class ReadScope
 {
     /// <summary>The id of the person the scope belongs to.</summary>
@@ -13,7 +13,7 @@ public sealed class ReadScope
     /// <summary>The projects the person may read.</summary>
     public Expression<Func<Project, bool>> Projects { get; }
 
-    /// <summary>The tasks the person may read, through the project they sit in.</summary>
+    /// <summary>The tasks the person may read.</summary>
     public Expression<Func<TaskItem, bool>> Tasks { get; }
 
     /// <summary>Creates the scope of <paramref name="personId" /> with <paramref name="reach" />.</summary>
@@ -26,10 +26,13 @@ public sealed class ReadScope
                               || project.Visibility == ProjectVisibility.Public
                               || workedTeamIds.Contains(project.TeamId)
                               || project.Members.Any(member => member.PersonId == personId);
-        Tasks = task => !Equals(task.Project, null)
-                        && (isAdmin
-                            || task.Project.Visibility == ProjectVisibility.Public
-                            || workedTeamIds.Contains(task.Project.TeamId)
-                            || task.Project.Members.Any(member => member.PersonId == personId));
+        Tasks = ThroughProject(Projects);
+    }
+
+    /// <summary>The tasks whose project satisfies <paramref name="projects" />.</summary>
+    private static Expression<Func<TaskItem, bool>> ThroughProject(Expression<Func<Project, bool>> projects)
+    {
+        ParameterExpression task = Expression.Parameter(typeof(TaskItem), "task");
+        return Expression.Lambda<Func<TaskItem, bool>>(Expression.Invoke(projects, Expression.Property(task, nameof(TaskItem.Project))), task);
     }
 }
