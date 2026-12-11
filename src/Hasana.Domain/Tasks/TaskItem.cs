@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,7 +40,12 @@ public sealed class TaskItem
     /// <summary>When the task last reached Done or Rejected; null while it is open.</summary>
     public DateTimeOffset? ClosedAt { get; set; }
 
+    /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
+    public long? AssigneeId { get; set; }
+
     public Project Project { get; set; } = null!;
+
+    public Person? Assignee { get; set; }
 
     public Section? Section { get; set; }
 

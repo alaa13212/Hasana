@@ -633,6 +633,15 @@
   <data name="RefusalProjectChangeNotAllowed" xml:space="preserve">
     <value>لا ينشئ مشاريع الفريق المالك ولا يغيّرها إلا قائده وموزّعوه وأعضاؤه، أو قائد فريق أعلى منه أو موزّعوه.</value>
   </data>
+  <data name="RefusalAssignmentNotAllowed" xml:space="preserve">
+    <value>عندما يقتصر الإسناد على القيادة، لا يسند مهام الفريق إلا قائده أو موزّعوه، أو قائد فريق أعلى منه أو موزّعوه. وفيما عدا ذلك يسندها أعضاؤه، أما الضيوف ومن هم خارجه فلا يسندون إلا إذا كانوا قادة أو موزّعين في فريق أعلى منه.</value>
+  </data>
+  <data name="RefusalGuestCannotBeAssigned" xml:space="preserve">
+    <value>لا تُسنَد المهام إلى الضيوف. اختر قائد الفريق أو موزّعًا أو عضوًا فيه.</value>
+  </data>
+  <data name="RefusalAssigneeNotInTeam" xml:space="preserve">
+    <value>لا تُسنَد المهمة إلا إلى أشخاص من الفريق المالك لها.</value>
+  </data>
   <data name="Projects" xml:space="preserve">
     <value>المشاريع</value>
   </data>
@@ -821,6 +830,12 @@
   </data>
   <data name="DescriptionPlaceholder" xml:space="preserve">
     <value>صف المهمة</value>
+  </data>
+  <data name="Assignee" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>غير مُسنَد</value>
   </data>
   <data name="Status" xml:space="preserve">
     <value>الحالة</value>

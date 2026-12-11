@@ -10,6 +10,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -50,6 +51,13 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public async Task<long> CreateTeamAsync(string name, long? parentId = null) =>
         await Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = name, ParentId = parentId }, Ct);
 
+    /// <summary>Makes a team lead-only.</summary>
+    public async Task MakeLeadOnlyAsync(long teamId)
+    {
+        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await db.Teams.Where(team => team.Id == teamId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.IsLeadOnly, true), Ct);
+    }
+
     /// <summary>A person with a password account, added straight to the database, signed in in a browser of their own.</summary>
     public async Task<Member> AddPersonAsync(string name)
     {
@@ -89,6 +97,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
         public Task<long> QuickAddAsync(long projectId, string name) =>
             Tasks.QuickAddAsync(new QuickAddForm { ProjectId = projectId, Name = name }, Ct);
+
+        public Task AssignAsync(long taskId, long personId) =>
+            Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId }, Ct);
 
         public Task<long> QuickAddAsync(QuickAddForm form) => Tasks.QuickAddAsync(form, Ct);
     }

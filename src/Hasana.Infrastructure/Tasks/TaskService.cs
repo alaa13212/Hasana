@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -9,11 +10,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await FindAsync(taskId, cancellationToken);
+        await db.Entry(task).Reference(item => item.Assignee).LoadAsync(cancellationToken);
         List<TaskRow> subtasks = await db.Tasks.AsNoTracking()
             .Where(subtask => subtask.ParentId == taskId)
             .OrderBy(subtask => subtask.Position)
@@ -22,7 +24,8 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
             .ToListAsync(cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, task.Project.Name, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
-            await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks);
+            await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks,
+            task.Assignee is null ? null : PersonSummary.From(task.Assignee), await assignments.MayAssignAsync(task.Project.TeamId, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -83,6 +86,19 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
         task.SetStatus(form.Status, clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        TaskItem task = await FindAsync(form.TaskId, cancellationToken);
+        long assigneeId = form.PersonId!.Value;
+        await assignments.RequireAsync(task.Project.TeamId, assigneeId, cancellationToken);
+        task.AssigneeId = assigneeId;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
+        await assignments.ListAssignableAsync((await FindAsync(taskId, cancellationToken)).Project.TeamId, cancellationToken);
 
     public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
     {

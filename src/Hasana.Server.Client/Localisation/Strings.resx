@@ -633,6 +633,15 @@
   <data name="RefusalProjectChangeNotAllowed" xml:space="preserve">
     <value>Only the lead, Dispatchers and members of the owning team, or the lead or Dispatchers of a team above it, can create and change its projects.</value>
   </data>
+  <data name="RefusalAssignmentNotAllowed" xml:space="preserve">
+    <value>Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.</value>
+  </data>
+  <data name="RefusalGuestCannotBeAssigned" xml:space="preserve">
+    <value>Guests are never assigned. Choose a lead, Dispatcher or member of the team.</value>
+  </data>
+  <data name="RefusalAssigneeNotInTeam" xml:space="preserve">
+    <value>Only people in the team that owns the task can be assigned to it.</value>
+  </data>
   <data name="Projects" xml:space="preserve">
     <value>Projects</value>
   </data>
@@ -821,6 +830,12 @@
   </data>
   <data name="DescriptionPlaceholder" xml:space="preserve">
     <value>Describe the task</value>
+  </data>
+  <data name="Assignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>Unassigned</value>
   </data>
   <data name="Status" xml:space="preserve">
     <value>Status</value>
