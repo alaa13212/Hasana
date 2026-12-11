@@ -15,6 +15,9 @@ public sealed class Project
 
     public ProjectKind Kind { get; set; }
 
+    /// <summary>Who may read the project and its tasks.</summary>
+    public ProjectVisibility Visibility { get; set; }
+
     /// <summary>The id of the team that owns the project.</summary>
     public long TeamId { get; set; }
 

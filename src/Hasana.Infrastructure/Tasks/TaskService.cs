@@ -1,7 +1,10 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
@@ -9,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVisibility visibility, ICurrentSession session, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -28,7 +31,8 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        long? teamId = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => (long?)project.TeamId).SingleOrDefaultAsync(cancellationToken);
+        ReadScope scope = await ReadScopeAsync(cancellationToken);
+        long? teamId = await db.Projects.Where(project => project.Id == form.ProjectId).Where(scope.Projects).Select(project => (long?)project.TeamId).SingleOrDefaultAsync(cancellationToken);
         if (teamId is null)
             throw new RefusedException(Refusal.UnknownProject);
 
@@ -102,7 +106,13 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
     }
 
     /// <summary>The task with <paramref name="taskId" /> and its project; refuses with <see cref="Refusal.UnknownTask" />.</summary>
-    private async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken) =>
-        await db.Tasks.Include(task => task.Project).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
-        ?? throw new RefusedException(Refusal.UnknownTask);
+    private async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await ReadScopeAsync(cancellationToken);
+        return await db.Tasks.Include(task => task.Project).Where(scope.Tasks).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
+               ?? throw new RefusedException(Refusal.UnknownTask);
+    }
+
+    private async Task<ReadScope> ReadScopeAsync(CancellationToken cancellationToken) =>
+        await visibility.GetScopeAsync(session.PersonId ?? throw new InvalidOperationException("Task requests need a signed-in person."), cancellationToken);
 }

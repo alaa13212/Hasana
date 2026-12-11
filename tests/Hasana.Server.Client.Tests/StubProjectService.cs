@@ -17,12 +17,12 @@ internal sealed class StubProjectService : IProjectService
 
     public IReadOnlyList<ProjectSummary> Projects { get; set; } =
     [
-        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, StubTeamService.ART, "Art"),
-        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, StubTeamService.CHARACTERS, "الشخصيات"),
+        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ProjectVisibility.Workspace, StubTeamService.ART, "Art"),
+        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Workspace, StubTeamService.CHARACTERS, "الشخصيات"),
     ];
 
     /// <summary>The Launch project's List view: one task in no section and a section with one task.</summary>
-    public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All,
+    public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Workspace, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All,
     [
         new ProjectSectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
         new ProjectSectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
@@ -42,7 +42,7 @@ internal sealed class StubProjectService : IProjectService
     public Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Created.Add(new NewProjectForm { Name = form.Name, Kind = form.Kind, TeamId = form.TeamId });
+        Created.Add(new NewProjectForm { Name = form.Name, Kind = form.Kind, Visibility = form.Visibility, TeamId = form.TeamId });
         return Task.FromResult(100L + Created.Count);
     }
 

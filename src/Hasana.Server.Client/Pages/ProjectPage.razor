@@ -30,6 +30,10 @@ else
                         <p id="owned-by" dir="auto">@Localizer["OwnedBy", detail.TeamName]</p>
                         <span aria-hidden="true">·</span>
                         <span class="badge badge-sm">@Localizer.Name(detail.Kind)</span>
+                        @if (detail.Visibility == ProjectVisibility.Private)
+                        {
+                            <span class="badge badge-sm badge-ghost">@Localizer.Name(detail.Visibility)</span>
+                        }
                     </div>
                 </div>
                 <OptionPicker TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name"

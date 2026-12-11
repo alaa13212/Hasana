@@ -597,6 +597,18 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>Backlog</value>
   </data>
+  <data name="ProjectVisibilityWorkspace" xml:space="preserve">
+    <value>Public to the workspace</value>
+  </data>
+  <data name="ProjectVisibilityPrivate" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="ProjectVisibility" xml:space="preserve">
+    <value>Visibility</value>
+  </data>
+  <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
+    <value>Choose public to the workspace or private.</value>
+  </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>All tasks</value>
   </data>

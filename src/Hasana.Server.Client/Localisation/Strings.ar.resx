@@ -597,6 +597,18 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>قائمة الأعمال المؤجلة</value>
   </data>
+  <data name="ProjectVisibilityWorkspace" xml:space="preserve">
+    <value>عام لمساحة العمل</value>
+  </data>
+  <data name="ProjectVisibilityPrivate" xml:space="preserve">
+    <value>خاص</value>
+  </data>
+  <data name="ProjectVisibility" xml:space="preserve">
+    <value>الرؤية</value>
+  </data>
+  <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
+    <value>اختر عامًا لمساحة العمل أو خاصًا.</value>
+  </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>كل المهام</value>
   </data>

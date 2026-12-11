@@ -124,6 +124,17 @@ A project, owned by one team, whose List view shows every task by default; the k
 **Backlog**:
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
 
+**Public project**:
+A project every person in the workspace may read, with its tasks; the default.
+_Avoid_: Open project
+
+**Private project**:
+A project only the people who work on its owning team's projects may read, with its tasks, as members, leads and Dispatchers of that team or a team above it do; guests and workspace admins with no such role do not.
+_Avoid_: Hidden project, restricted project
+
+**Visibility**:
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.
+
 **Section**:
 A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first.
 

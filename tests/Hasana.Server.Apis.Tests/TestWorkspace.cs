@@ -84,6 +84,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
         public Task<long> CreateProjectAsync(string name, long teamId) =>
             Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId }, Ct);
 
+        public Task<long> CreatePrivateProjectAsync(string name, long teamId) =>
+            Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId, Visibility = ProjectVisibility.Private }, Ct);
+
         public Task<long> CreateBacklogAsync(string name, long teamId) =>
             Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId, Kind = ProjectKind.Backlog }, Ct);
 

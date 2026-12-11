@@ -4,11 +4,14 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Projects;
 
-/// <summary>Stores <see cref="Project.Kind" /> as its name.</summary>
+/// <summary>Stores <see cref="Project.Kind" /> and <see cref="Project.Visibility" /> as their names.</summary>
 internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 {
-    private const int MAX_KIND_LENGTH = 20;
+    private const int MAX_NAME_LENGTH = 20;
 
-    public void Configure(EntityTypeBuilder<Project> builder) =>
-        builder.Property(project => project.Kind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
+    public void Configure(EntityTypeBuilder<Project> builder)
+    {
+        builder.Property(project => project.Kind).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
+        builder.Property(project => project.Visibility).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
+    }
 }
