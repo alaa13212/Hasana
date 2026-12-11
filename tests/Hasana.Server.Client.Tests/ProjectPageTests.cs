@@ -423,8 +423,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
 
-        Assert.Equal(["Unassigned", "Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
-        page.Find("#task-assignee").Change("1");
+        Assert.Equal(["Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
+        page.Find("#task-assignee").Change("0");
 
         AssignTaskForm sent = Assert.Single(_tasks.Assignments);
         Assert.Equal((StubProjectService.SETUP_TASK, 7L), (sent.TaskId, sent.PersonId));

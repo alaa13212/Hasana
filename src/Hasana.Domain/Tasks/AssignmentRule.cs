@@ -5,7 +5,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>The rule for assigning a person to a team's task.</summary>
 public static class AssignmentRule
 {
-    /// <summary>Whether someone with <paramref name="assigner" /> rights assigns in a team: a lead or Dispatcher always, a member unless the team is lead-only, a Guest or outsider never.</summary>
+    /// <summary>Whether someone with <paramref name="assigner" /> rights assigns in a team: a lead or Dispatcher always, a member unless the team is lead-only, a Guest or outsider only through a lead or Dispatcher role in a team above.</summary>
     public static bool MayAssign(TeamRights assigner, bool isLeadOnly)
     {
         if (assigner.Has(TeamRight.Dispatch))

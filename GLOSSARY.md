@@ -104,7 +104,7 @@ The lead of a team, acting as lead of every team below it.
 A person who triages a team's intake and assigns its members on the lead's behalf, in that team and every team below it.
 
 **Guest**:
-A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but never assigns, reviews or is assigned.
+A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but is never assigned and never reviews; assigns only as a lead or Dispatcher of a team above.
 
 **Lead-only team**:
 A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.

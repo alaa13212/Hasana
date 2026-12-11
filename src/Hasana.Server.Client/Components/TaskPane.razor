@@ -99,22 +99,19 @@
 </aside>
 
 @code {
+    private static readonly IReadOnlyList<WorkStatus> STATUSES = Enum.GetValues<WorkStatus>();
+
     private RenderFragment AssigneeView => @<text>
         @if (_task!.CanAssign)
         {
-            <OptionPicker TValue="PersonSummary" Id="task-assignee" Label="@Localizer["Assignee"]" Items="_choices" ItemText="ChoiceText"
-                          Value="_task.Assignee ?? NOBODY" ValueChanged="AssignAsync" Class="select-sm w-auto"/>
+            <OptionPicker TValue="PersonSummary" Id="task-assignee" Label="@Localizer["Assignee"]" Items="_choices" ItemText="@(person => person.Name)"
+                          Value="_task.Assignee" ValueChanged="AssignAsync" Class="select-sm w-auto"/>
         }
         else
         {
-            <p id="task-assignee" class="text-sm"><span class="text-muted">@Localizer["Assignee"]:</span> <UserText Text="@(_task.Assignee?.Name ?? Localizer["Unassigned"])"/></p>
+            <p id="task-assignee" class="text-sm"><span class="text-muted">@Localizer["Assignee"]: </span>@if (_task.Assignee is { } assignee) { <UserText Text="@assignee.Name"/> } else { @Localizer["Unassigned"] }</p>
         }
     </text>;
-
-    /// <summary>The choice shown while nobody is assigned; picking it changes nothing.</summary>
-    private static readonly PersonSummary NOBODY = new(0, string.Empty, string.Empty);
-
-    private static readonly IReadOnlyList<WorkStatus> STATUSES = Enum.GetValues<WorkStatus>();
 
     private readonly TaskEditForm _edit = new();
     private readonly NewSubtaskForm _subtask = new();
@@ -209,15 +206,11 @@
         ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));
 
     private Task AssignAsync(PersonSummary person) =>
-        person == NOBODY
-            ? Task.CompletedTask
-            : ActAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, PersonId = person.Id }, CancellationToken.None));
+        ActAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, PersonId = person.Id }, CancellationToken.None));
 
-    private string ChoiceText(PersonSummary person) => person == NOBODY ? Localizer["Unassigned"] : person.Name;
-
-    /// <summary>The people to offer, led by the current assignee when they are not among them, or by an empty choice while nobody is assigned.</summary>
+    /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
     private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>
-        assignee is null ? [NOBODY, .. assignable] : assignable.Contains(assignee) ? assignable : [assignee, .. assignable];
+        assignee is null || assignable.Contains(assignee) ? assignable : [assignee, .. assignable];
 
     private Task MoveAsync(TaskRow subtask, int places) =>
         ActAsync(() => TaskService.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask.Id, Places = places }, CancellationToken.None));

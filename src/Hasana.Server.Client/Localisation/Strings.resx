@@ -634,7 +634,7 @@
     <value>Only the lead, Dispatchers and members of the owning team, or the lead or Dispatchers of a team above it, can create and change its projects.</value>
   </data>
   <data name="RefusalAssignmentNotAllowed" xml:space="preserve">
-    <value>Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it never can.</value>
+    <value>Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.</value>
   </data>
   <data name="RefusalGuestCannotBeAssigned" xml:space="preserve">
     <value>Guests are never assigned. Choose a lead, Dispatcher or member of the team.</value>

@@ -12,15 +12,15 @@ namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class AssignmentGate(HasanaDbContext db, ITeamRights rights, ICurrentSession session) : IAssignmentGate
 {
-    public async Task<bool> MayAssignAsync(long teamId, CancellationToken cancellationToken) =>
-        AssignmentRule.MayAssign(await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken), await IsLeadOnlyAsync(teamId, cancellationToken));
+    public async Task<bool> MayAssignAsync(long teamId, CancellationToken cancellationToken)
+    {
+        AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
+        return AssignmentRule.MayAssign(attempt.Assigner, attempt.IsLeadOnly);
+    }
 
     public async Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken)
     {
-        AssignmentAttempt attempt = new(await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken), await IsLeadOnlyAsync(teamId, cancellationToken), null);
-        if (!AssignmentRule.MayAssign(attempt.Assigner, attempt.IsLeadOnly))
-            return [];
-
+        AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
         List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
             .Where(membership => membership.TeamId == teamId && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
@@ -41,7 +41,7 @@ internal sealed class AssignmentGate(HasanaDbContext db, ITeamRights rights, ICu
             .Where(membership => membership.TeamId == teamId && membership.PersonId == assigneeId)
             .Select(membership => (TeamRole?)membership.Role)
             .SingleOrDefaultAsync(cancellationToken);
-        AssignmentAttempt attempt = new(await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken), await IsLeadOnlyAsync(teamId, cancellationToken), assigneeRole);
+        AssignmentAttempt attempt = await AttemptAsync(teamId, assigneeRole, cancellationToken);
         Refusal? refusal = AssignmentRule.Check(attempt) switch
         {
             AssignmentDenial.AssignerNotAllowed => Refusal.AssignmentNotAllowed,
@@ -53,6 +53,10 @@ internal sealed class AssignmentGate(HasanaDbContext db, ITeamRights rights, ICu
             throw new RefusedException(reason);
     }
 
-    private async Task<bool> IsLeadOnlyAsync(long teamId, CancellationToken cancellationToken) =>
-        await db.Teams.Where(team => team.Id == teamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken);
+    private async Task<AssignmentAttempt> AttemptAsync(long teamId, TeamRole? assigneeRole, CancellationToken cancellationToken)
+    {
+        TeamRights assigner = await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken);
+        bool isLeadOnly = await db.Teams.Where(team => team.Id == teamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken);
+        return new AssignmentAttempt(assigner, isLeadOnly, assigneeRole);
+    }
 }

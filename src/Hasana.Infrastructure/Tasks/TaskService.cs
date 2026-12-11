@@ -15,6 +15,7 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAs
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await FindAsync(taskId, cancellationToken);
+        await db.Entry(task).Reference(item => item.Assignee).LoadAsync(cancellationToken);
         List<TaskRow> subtasks = await db.Tasks.AsNoTracking()
             .Where(subtask => subtask.ParentId == taskId)
             .OrderBy(subtask => subtask.Position)
@@ -118,6 +119,6 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAs
 
     /// <summary>The task with <paramref name="taskId" /> and its project; refuses with <see cref="Refusal.UnknownTask" />.</summary>
     private async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken) =>
-        await db.Tasks.Include(task => task.Project).Include(task => task.Assignee).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
+        await db.Tasks.Include(task => task.Project).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
         ?? throw new RefusedException(Refusal.UnknownTask);
 }
