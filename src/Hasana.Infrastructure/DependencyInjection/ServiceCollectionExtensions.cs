@@ -1,4 +1,6 @@
 using Hasana.Application.About;
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Calendar;
 using Hasana.Application.Database;
@@ -19,6 +21,8 @@ using Hasana.Application.Teams;
 using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
+using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
 using Hasana.Infrastructure.Database;
@@ -104,7 +108,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAssignmentGate, AssignmentGate>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<ITaskAccess, TaskAccess>();
+        services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<IRichText, RichTextService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();

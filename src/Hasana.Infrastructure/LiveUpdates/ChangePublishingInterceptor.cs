@@ -1,4 +1,6 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +26,7 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
         _changed.AddRange(eventData.Context!.ChangeTracker.Entries()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(entry => entry.Entity)
-            .Where(entity => entity is Project or Section or TaskItem));
+            .Where(entity => entity is Project or Section or TaskItem or Comment or TaskActivity));
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
@@ -52,6 +54,12 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
                 break;
             case Section section:
                 yield return new LiveItem(LiveItemKind.Project, section.ProjectId);
+                break;
+            case Comment comment:
+                yield return new LiveItem(LiveItemKind.Task, comment.TaskId);
+                break;
+            case TaskActivity activity:
+                yield return new LiveItem(LiveItemKind.Task, activity.TaskId);
                 break;
             case TaskItem task:
                 yield return new LiveItem(LiveItemKind.Task, task.Id);

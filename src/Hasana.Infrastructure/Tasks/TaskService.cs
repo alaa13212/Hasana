@@ -2,9 +2,9 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
-using Hasana.Application.Visibility;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVisibility visibility, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, ITaskAccess tasks, IActivityLog activity, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -42,6 +42,7 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
             .MaxAsync(task => (int?)task.Position, cancellationToken) ?? 0;
         TaskItem added = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, Name = form.Name.Trim(), Position = last + 1, CreatedAt = clock.GetUtcNow() };
         db.Tasks.Add(added);
+        activity.Record(added, new ActivityChange(ActivityKind.Created));
         await db.SaveChangesAsync(cancellationToken);
         return added.Id;
     }
@@ -54,6 +55,8 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
         int last = await db.Tasks.Where(task => task.ParentId == parent.Id).MaxAsync(task => (int?)task.Position, cancellationToken) ?? 0;
         TaskItem added = new() { ProjectId = parent.ProjectId, ParentId = parent.Id, Name = form.Name.Trim(), Position = last + 1, CreatedAt = clock.GetUtcNow() };
         db.Tasks.Add(added);
+        activity.Record(added, new ActivityChange(ActivityKind.Created));
+        activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
         await db.SaveChangesAsync(cancellationToken);
         return added.Id;
     }
@@ -63,7 +66,14 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
         RefusalRules.Enforce(form);
         TaskItem task = await FindAsync(form.TaskId, cancellationToken);
         await access.RequireWorkAsync(task.Project.TeamId, cancellationToken);
-        task.Name = form.Name.Trim();
+        string name = form.Name.Trim();
+        if (name != task.Name)
+            activity.Record(task, new ActivityChange(ActivityKind.Renamed, task.Name, name));
+
+        if (form.Description != task.Description)
+            activity.Record(task, new ActivityChange(ActivityKind.DescriptionChanged));
+
+        task.Name = name;
         task.Description = form.Description;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -81,6 +91,9 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
         RefusalRules.Enforce(form);
         TaskItem task = await FindAsync(form.TaskId, cancellationToken);
         await access.RequireWorkAsync(task.Project.TeamId, cancellationToken);
+        if (form.Status != task.Status)
+            activity.Record(task, new ActivityChange(ActivityKind.StatusChanged, task.Status.ToString(), form.Status.ToString()));
+
         task.SetStatus(form.Status, clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -91,6 +104,9 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
         TaskItem task = await FindAsync(form.TaskId, cancellationToken);
         long assigneeId = form.PersonId!.Value;
         await assignments.RequireAsync(task.Project.TeamId, assigneeId, cancellationToken);
+        if (assigneeId != task.AssigneeId)
+            activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
+
         task.AssigneeId = assigneeId;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -116,10 +132,5 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IVi
     }
 
     /// <summary>The task with <paramref name="taskId" /> and its project; refuses with <see cref="Refusal.UnknownTask" />.</summary>
-    private async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.Tasks.Include(task => task.Project).Where(scope.Tasks).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
-               ?? throw new RefusedException(Refusal.UnknownTask);
-    }
+    private Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken) => tasks.RequireReadAsync(taskId, cancellationToken);
 }
