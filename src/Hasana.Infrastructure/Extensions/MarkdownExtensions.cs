@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using Hasana.Infrastructure.RichText;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
@@ -23,15 +24,15 @@ internal static class MarkdownExtensions
     public static MarkdownDocument ParseMarkdown(this string markdown) => Markdown.Parse(markdown, PIPELINE);
 
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
-    public static IReadOnlyList<HasanaLink> Mentions(this string markdown) => markdown.ParseMarkdown().Mentions();
+    public static IReadOnlyList<MentionLink> Mentions(this string markdown) => markdown.ParseMarkdown().Mentions();
 
     /// <summary>The person, task, team, project and portfolio links of the document, each once, in the order they first appear.</summary>
-    public static IReadOnlyList<HasanaLink> Mentions(this MarkdownDocument document)
+    public static IReadOnlyList<MentionLink> Mentions(this MarkdownDocument document)
     {
-        List<HasanaLink> mentions = new();
+        List<MentionLink> mentions = new();
         foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !link.IsImage))
         {
-            if (HasanaLink.TryParse(link.Url, out HasanaLink mention) && mention.Kind != HasanaLinkKind.Attachment && !mentions.Contains(mention))
+            if (MentionLink.TryParse(link.Url, out MentionLink mention) && !mentions.Contains(mention))
                 mentions.Add(mention);
         }
 
@@ -43,7 +44,7 @@ internal static class MarkdownExtensions
     ///     address is unresolved or not https, http or mailto shows only its bracket text. An image from another site shows as a link
     ///     to it, so a reader's browser never fetches it on its own.
     /// </summary>
-    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<HasanaLink, LinkedItem> items)
+    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items)
     {
         foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
             Settle(link, items);
@@ -54,9 +55,9 @@ internal static class MarkdownExtensions
         return Markdown.ToHtml(document, PIPELINE);
     }
 
-    private static void Settle(LinkInline link, IReadOnlyDictionary<HasanaLink, LinkedItem> items)
+    private static void Settle(LinkInline link, IReadOnlyDictionary<MentionLink, LinkedItem> items)
     {
-        if (HasanaLink.TryParse(link.Url, out HasanaLink target))
+        if (MentionLink.TryParse(link.Url, out MentionLink target))
         {
             if (!link.IsImage && items.TryGetValue(target, out LinkedItem item))
                 link.ReplaceBy(new MentionInline(item), false);

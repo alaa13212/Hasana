@@ -11,6 +11,6 @@ public enum MentionKind
 
     Project,
 
-    /// <summary>A portfolio; accepted as a target, though no portfolio exists until Phase 2.</summary>
+    /// <summary>A portfolio.</summary>
     Portfolio,
 }

@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 
@@ -89,7 +90,7 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_person_link_shows_the_current_name_without_a_link()
     {
-        string html = Render("[@old name](hasana:person/42)", (new HasanaLink(HasanaLinkKind.Person, 42), new LinkedItem("Sara Ali", null)));
+        string html = Render("[@old name](hasana:person/42)", (new MentionLink(MentionKind.Person, 42), new LinkedItem("Sara Ali", null)));
 
         Assert.Equal("<p><span class=\"mention\">Sara Ali</span></p>\n", html);
     }
@@ -97,7 +98,7 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_task_link_shows_the_current_name_and_points_at_its_project()
     {
-        string html = Render("[#118 old](hasana:task/118)", (new HasanaLink(HasanaLinkKind.Task, 118), new LinkedItem("#118 Fix login", "/projects/7")));
+        string html = Render("[#118 old](hasana:task/118)", (new MentionLink(MentionKind.Task, 118), new LinkedItem("#118 Fix login", "/projects/7")));
 
         Assert.Equal("<p><a href=\"/projects/7\" class=\"mention\">#118 Fix login</a></p>\n", html);
     }
@@ -105,7 +106,7 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_project_link_shows_the_current_name()
     {
-        string html = Render("[old](hasana:project/7)", (new HasanaLink(HasanaLinkKind.Project, 7), new LinkedItem("Q1 <Launch>", "/projects/7")));
+        string html = Render("[old](hasana:project/7)", (new MentionLink(MentionKind.Project, 7), new LinkedItem("Q1 <Launch>", "/projects/7")));
 
         Assert.Equal("<p><a href=\"/projects/7\" class=\"mention\">Q1 &lt;Launch&gt;</a></p>\n", html);
     }
@@ -130,9 +131,9 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void A_hasana_link_inside_code_is_code()
     {
-        Assert.Equal("<p><code>[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new HasanaLink(HasanaLinkKind.Person, 1), new LinkedItem("Sara", null))));
+        Assert.Equal("<p><code>[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null))));
     }
 
-    private static string Render(string markdown, params (HasanaLink Link, LinkedItem Item)[] items) =>
+    private static string Render(string markdown, params (MentionLink Link, LinkedItem Item)[] items) =>
         markdown.ParseMarkdown().ToHtml(items.ToDictionary(item => item.Link, item => item.Item));
 }

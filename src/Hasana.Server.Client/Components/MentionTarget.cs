@@ -15,6 +15,6 @@ public sealed record MentionTarget(MentionKind Kind, long Id, string Name)
             MentionKind.Task => $"#{Id} {Name}",
             _ => Name,
         };
-        return $"[{text.EscapeMarkdownLinkText()}](hasana:{Kind.ToString().ToLowerInvariant()}/{Id})";
+        return $"[{text.EscapeMarkdownLinkText()}]({new MentionLink(Kind, Id).ToAddress()})";
     }
 }

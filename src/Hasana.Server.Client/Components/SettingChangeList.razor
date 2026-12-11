@@ -27,7 +27,7 @@ else
                 </dl>
                 <p class="text-sm opacity-70">
                     <UserText Text="@change.ChangedBy"/> @Localizer["DetailSeparator"]
-                    <time datetime="@change.ChangedAt.ToString("O", CultureInfo.InvariantCulture)">@When(change.ChangedAt)</time>
+                    <time datetime="@change.ChangedAt.ToString("O", CultureInfo.InvariantCulture)">@Formatter.BrowserTime(change.ChangedAt)</time>
                 </p>
             </li>
         }
@@ -79,7 +79,4 @@ else
                 <span class="badge badge-ghost"><UserText Text="@preset"/></span>
             }
         </span>;
-
-    /// <summary>When a change was made, in the browser's time zone and the interface language.</summary>
-    private string When(DateTimeOffset changedAt) => Formatter.BrowserTime(changedAt);
 }

@@ -1,5 +1,5 @@
+using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.RichText;
 
 namespace Hasana.Infrastructure.Tests;
 
@@ -12,8 +12,8 @@ public sealed class MentionTests
 
         Assert.Equal(
             [
-                new HasanaLink(HasanaLinkKind.Person, 42), new HasanaLink(HasanaLinkKind.Task, 118), new HasanaLink(HasanaLinkKind.Project, 7),
-                new HasanaLink(HasanaLinkKind.Team, 3), new HasanaLink(HasanaLinkKind.Portfolio, 2),
+                new MentionLink(MentionKind.Person, 42), new MentionLink(MentionKind.Task, 118), new MentionLink(MentionKind.Project, 7),
+                new MentionLink(MentionKind.Team, 3), new MentionLink(MentionKind.Portfolio, 2),
             ],
             text.Mentions());
     }
@@ -35,11 +35,22 @@ public sealed class MentionTests
     [InlineData("hasana:project/7", "Project", 7)]
     [InlineData("hasana:team/3", "Team", 3)]
     [InlineData("hasana:portfolio/2", "Portfolio", 2)]
-    [InlineData("hasana:attachment/9", "Attachment", 9)]
     public void A_hasana_address_names_its_kind_and_id(string address, string kind, long id)
     {
-        Assert.True(HasanaLink.TryParse(address, out HasanaLink link));
-        Assert.Equal(new HasanaLink(Enum.Parse<HasanaLinkKind>(kind), id), link);
+        Assert.True(MentionLink.TryParse(address, out MentionLink link));
+        Assert.Equal(new MentionLink(Enum.Parse<MentionKind>(kind), id), link);
+    }
+
+    [Theory]
+    [InlineData(MentionKind.Person, 42)]
+    [InlineData(MentionKind.Task, 118)]
+    [InlineData(MentionKind.Team, 3)]
+    [InlineData(MentionKind.Project, 7)]
+    [InlineData(MentionKind.Portfolio, 2)]
+    public void The_address_a_kind_writes_is_the_address_that_reads_back_as_that_kind(MentionKind kind, long id)
+    {
+        Assert.True(MentionLink.TryParse(new MentionLink(kind, id).ToAddress(), out MentionLink link));
+        Assert.Equal(new MentionLink(kind, id), link);
     }
 
     [Theory]
@@ -50,5 +61,7 @@ public sealed class MentionTests
     [InlineData("hasana:person/+3")]
     [InlineData("hasana:person/ 3")]
     [InlineData("hasana:unknown/3")]
-    public void Any_other_address_is_not_a_hasana_link(string address) => Assert.False(HasanaLink.TryParse(address, out _));
+    [InlineData("hasana:attachment/9")]
+    [InlineData("hasana:1/3")]
+    public void Any_other_address_is_not_a_hasana_link(string address) => Assert.False(MentionLink.TryParse(address, out _));
 }

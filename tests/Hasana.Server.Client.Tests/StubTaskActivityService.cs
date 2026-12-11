@@ -12,6 +12,7 @@ internal sealed class StubTaskActivityService : ITaskActivityService
 
     public List<ActivityView> History { get; } =
     [
+        new ActivityView(MONA, StubCommentService.POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
         new ActivityView(HUDA, StubCommentService.POSTED.AddHours(5), ActivityKind.Assigned, null, null, MONA),
         new ActivityView(HUDA, StubCommentService.POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
         new ActivityView(MONA, StubCommentService.POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),

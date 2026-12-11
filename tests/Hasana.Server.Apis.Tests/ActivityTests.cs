@@ -103,6 +103,23 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Moving_a_subtask_records_who_reordered_it_and_when_and_a_move_that_changes_nothing_records_nothing()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long outline = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = id, Name = "Outline" }, Ct);
+        long draft = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = id, Name = "Draft" }, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(5));
+
+        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, Places = -1 }, Ct);
+        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, Places = -1 }, Ct);
+
+        ActivityView moved = (await _activity.GetActivityAsync(id, Ct))[0];
+        Assert.Equal((ActivityKind.SubtaskMoved, "Draft", _huda.Id, HasanaServer.START.AddMinutes(5)), (moved.Kind, moved.To, moved.Actor.Id, moved.At));
+        Assert.Equal(1, (await _activity.GetActivityAsync(id, Ct)).Count(entry => entry.Kind == ActivityKind.SubtaskMoved));
+        Assert.Equal([ActivityKind.Created], await KindsAsync(outline));
+    }
+
+    [Fact]
     public async Task Activity_is_unknown_to_anyone_who_cannot_read_the_task()
     {
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");

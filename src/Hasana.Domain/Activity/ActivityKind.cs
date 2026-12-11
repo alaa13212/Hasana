@@ -20,4 +20,7 @@ public enum ActivityKind
 
     /// <summary>A subtask was added, with the target id and its name as the to value.</summary>
     SubtaskAdded,
+
+    /// <summary>A subtask was moved to another place among its siblings, with the target id and its name as the to value.</summary>
+    SubtaskMoved,
 }

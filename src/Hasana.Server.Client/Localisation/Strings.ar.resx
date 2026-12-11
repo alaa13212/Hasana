@@ -1009,7 +1009,10 @@
     <value>العمل</value>
   </data>
   <data name="RefusalMissingComment" xml:space="preserve">
-    <value>اكتب تعليقًا في حدود 20000 حرف.</value>
+    <value>اكتب تعليقًا.</value>
+  </data>
+  <data name="RefusalCommentTooLong" xml:space="preserve">
+    <value>التعليق أطول من 20000 حرف.</value>
   </data>
   <data name="RefusalUnknownComment" xml:space="preserve">
     <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
@@ -1091,5 +1094,8 @@
   </data>
   <data name="ActivitySubtaskAdded" xml:space="preserve">
     <value>أضاف المهمة الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskMoved" xml:space="preserve">
+    <value>غيّر ترتيب المهمة الفرعية «{0}»</value>
   </data>
 </root>

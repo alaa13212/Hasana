@@ -15,7 +15,7 @@ public interface ICommentService
     /// <summary>Adds a comment as the caller, who may read the task, and answers its id; its mentions are the Hasana links in its text.</summary>
     Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken);
 
-    /// <summary>The HTML a comment written as <paramref name="markdown" /> would show, without saving it; refuses with <see cref="Refusal.MissingComment" /> when it is too long.</summary>
+    /// <summary>The HTML a comment written as <paramref name="markdown" /> would show, without saving it; refuses with <see cref="Refusal.MissingComment" /> when it is blank and <see cref="Refusal.CommentTooLong" /> when it is too long.</summary>
     Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken);
 
     /// <summary>Deletes the caller's own comment; refuses with <see cref="Refusal.UnknownComment" /> or <see cref="Refusal.CommentChangeNotAllowed" />.</summary>

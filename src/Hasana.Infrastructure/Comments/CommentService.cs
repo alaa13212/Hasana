@@ -45,9 +45,7 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
 
     public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
     {
-        if (markdown.Length > Comment.MAX_BODY_LENGTH)
-            throw new RefusedException(Refusal.MissingComment);
-
+        RefusalRules.Enforce(new NewCommentForm { Body = markdown });
         return await richText.RenderAsync(markdown, cancellationToken);
     }
 

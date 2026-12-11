@@ -9,6 +9,7 @@ public sealed class NewCommentForm
 {
     public long TaskId { get; set; }
 
-    [RequiredText(Refusal.MissingComment, Comment.MAX_BODY_LENGTH)]
+    [NotBlank(Refusal.MissingComment)]
+    [MaxTextLength(Refusal.CommentTooLong, Comment.MAX_BODY_LENGTH)]
     public string Body { get; set; } = string.Empty;
 }

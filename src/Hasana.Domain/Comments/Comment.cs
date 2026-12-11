@@ -39,11 +39,11 @@ public sealed class Comment
     /// <summary>Whether the comment is deleted.</summary>
     public bool IsDeleted => DeletedAt is not null;
 
-    /// <summary>Deletes the comment as <paramref name="person" /> at <paramref name="now" />.</summary>
-    public void Delete(long person, DateTimeOffset now)
+    /// <summary>Deletes the comment as the person with <paramref name="personId" /> at <paramref name="now" />.</summary>
+    public void Delete(long personId, DateTimeOffset now)
     {
         DeletedAt = now;
-        DeletedById = person;
+        DeletedById = personId;
     }
 
     /// <summary>Brings a deleted comment back.</summary>

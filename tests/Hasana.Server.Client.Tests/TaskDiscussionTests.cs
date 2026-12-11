@@ -163,6 +163,20 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         Assert.Equal("[@هدى الحربي](hasana:person/10) [أفكار](hasana:project/2) [#22 Review shots](hasana:task/22) ", list.Find("#comment-body").GetAttribute("value"));
     }
 
+    [Fact]
+    public void A_mention_picker_whose_project_is_refused_shows_the_refusal_and_offers_no_targets()
+    {
+        UseLanguage("en");
+        IRenderedComponent<CommentList> list = Render<CommentList>(parameters => parameters
+            .Add(component => component.TaskId, TASK)
+            .Add(component => component.ProjectId, StubProjectService.LAUNCH + 1));
+
+        list.Find("#mention-open").Click();
+
+        Assert.Contains("role=\"alert\"", list.Markup);
+        Assert.Empty(list.FindAll("#mention-target option"));
+    }
+
     [Theory]
     [InlineData("en", new[] { "Mona Al-Saud created the task", "Mona Al-Saud renamed the task from “Sketch” to “Sketch the hero”" })]
     [InlineData("ar", new[] { "Mona Al-Saud أنشأ المهمة", "Mona Al-Saud غيّر اسم المهمة من «Sketch» إلى «Sketch the hero»" })]
@@ -173,7 +187,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         IRenderedComponent<ActivityList> list = ShowActivity();
 
         string[] sentences = list.FindAll("#activity-list li .activity-text").Select(text => text.TextContent.Trim()).ToArray();
-        Assert.Equal(6, sentences.Length);
+        Assert.Equal(7, sentences.Length);
         Assert.Equal(expectedEnds, new[] { sentences[^1], sentences[^2] });
         AssertFitsAPhone(list);
     }
@@ -187,6 +201,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         Assert.Equal(
             [
+                "Mona Al-Saud reordered the subtask “Outline”",
                 "هدى الحربي assigned the task to Mona Al-Saud",
                 "هدى الحربي added the subtask “Outline”",
                 "Mona Al-Saud changed the status from To do to In progress",
@@ -195,6 +210,27 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
                 "Mona Al-Saud created the task",
             ],
             list.FindAll("#activity-list li .activity-text").Select(text => text.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Activity_shows_the_names_people_typed_as_user_text_and_not_as_interface_words()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<ActivityList> list = ShowActivity();
+
+        string[][] typed = list.FindAll("#activity-list li .activity-text").Select(text => text.QuerySelectorAll("bdi").Select(name => name.TextContent).ToArray()).ToArray();
+        Assert.Equal(
+            [
+                ["Mona Al-Saud", "Outline"],
+                ["هدى الحربي", "Mona Al-Saud"],
+                ["هدى الحربي", "Outline"],
+                ["Mona Al-Saud"],
+                ["Mona Al-Saud"],
+                ["Mona Al-Saud", "Sketch", "Sketch the hero"],
+                ["Mona Al-Saud"],
+            ],
+            typed);
     }
 
     [Fact]

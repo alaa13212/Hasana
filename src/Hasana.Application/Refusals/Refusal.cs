@@ -167,8 +167,11 @@ public enum Refusal
     /// <summary>The description is longer than the limit.</summary>
     DescriptionTooLong,
 
-    /// <summary>The comment is empty or longer than the limit.</summary>
+    /// <summary>The comment is empty.</summary>
     MissingComment,
+
+    /// <summary>The comment is longer than the limit.</summary>
+    CommentTooLong,
 
     /// <summary>No comment the caller may see has this id.</summary>
     UnknownComment,

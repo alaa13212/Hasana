@@ -2,13 +2,14 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Server.Client.Extensions
+@inherits TaskFeedBase<CommentView>
 @inject ICommentService Comments
 @inject IStringLocalizer<Strings> Localizer
 
 <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
 <PageSection Id="comments" Heading="@Localizer["Comments"]" HeadingLevel="3">
     <RefusalAlert Refusal="_refusal"/>
-    <ItemList TItem="CommentView" Id="comment-list" Items="_comments" EmptyText="@Localizer["NoComments"]">
+    <ItemList TItem="CommentView" Id="comment-list" Items="Entries" EmptyText="@Localizer["NoComments"]">
         <ItemTemplate Context="comment">
             <div class="list-col-grow flex min-w-0 flex-col gap-1">
                 <p class="flex flex-wrap items-baseline gap-2 text-sm">
@@ -45,13 +46,7 @@
 
 @code {
     private readonly NewCommentForm _form = new();
-    private IReadOnlyList<CommentView>? _comments;
     private Refusal? _refusal;
-    private long _loaded;
-
-    /// <summary>The id of the task whose comments show.</summary>
-    [Parameter, EditorRequired]
-    public long TaskId { get; set; }
 
     /// <summary>The id of the task's project, whose tasks can be mentioned.</summary>
     [Parameter, EditorRequired]
@@ -59,25 +54,11 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loaded == TaskId)
-            return;
-
-        _loaded = TaskId;
         _form.TaskId = TaskId;
-        await LoadAsync();
+        await base.OnParametersSetAsync();
     }
 
-    private async Task LoadAsync()
-    {
-        try
-        {
-            _comments = await Comments.GetCommentsAsync(TaskId, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _comments = [];
-        }
-    }
+    protected override Task<IReadOnlyList<CommentView>> ReadAsync() => Comments.GetCommentsAsync(TaskId, CancellationToken.None);
 
     private Task AddAsync(NewCommentForm form) => Comments.AddCommentAsync(form, CancellationToken.None);
 

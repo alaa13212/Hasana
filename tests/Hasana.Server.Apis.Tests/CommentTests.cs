@@ -80,7 +80,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_comment_refuses_a_blank_or_overlong_body_and_an_unknown_task()
     {
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => CommentAsync(_monaComments, "   "));
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => CommentAsync(_monaComments, new string('x', Comment.MAX_BODY_LENGTH + 1)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.CommentTooLong, () => CommentAsync(_monaComments, new string('x', Comment.MAX_BODY_LENGTH + 1)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
             () => _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task + 100, Body = "Hello" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _monaComments.GetCommentsAsync(_task + 100, Ct));
@@ -92,7 +92,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         string html = await _monaComments.PreviewCommentAsync($"**hi** [@x](hasana:person/{_omar.Id}) <script>x</script>", Ct);
 
         Assert.Equal("<p><strong>hi</strong> <span class=\"mention\">Omar Haddad</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => _monaComments.PreviewCommentAsync(new string('x', Comment.MAX_BODY_LENGTH + 1), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.CommentTooLong, () => _monaComments.PreviewCommentAsync(new string('x', Comment.MAX_BODY_LENGTH + 1), Ct));
     }
 
     [Fact]
