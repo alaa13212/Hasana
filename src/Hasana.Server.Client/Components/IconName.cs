@@ -23,6 +23,8 @@ public enum IconName
 
     Home,
 
+    Inbox,
+
     Projects,
 
     Teams,

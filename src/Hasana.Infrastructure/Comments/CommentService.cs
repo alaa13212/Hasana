@@ -6,13 +6,14 @@ using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRichText richText, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRichText richText, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -39,6 +40,7 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
         Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), Body = form.Body.Trim(), CreatedAt = clock.GetUtcNow() };
         added.Mentions.AddRange(added.Body.Mentions().Select(link => link.ToMention()));
         db.Comments.Add(added);
+        await notices.ProduceMentionsAsync(added, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return added.Id;
     }

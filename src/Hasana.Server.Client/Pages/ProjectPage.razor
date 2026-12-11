@@ -131,10 +131,20 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
 
+    /// <summary>The id of the task whose pane the address opens; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
+    public long? OpenTask { get; set; }
+
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
     public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
 
-    protected override Task OnParametersSetAsync() => ReloadAsync();
+    protected override Task OnParametersSetAsync()
+    {
+        if (OpenTask is { } taskId && taskId != _openTaskId)
+            OpenAsync(taskId, false);
+
+        return ReloadAsync();
+    }
 
     private bool IsBoard => View == ProjectLink.BOARD_VIEW;
 

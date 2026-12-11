@@ -1,0 +1,23 @@
+using System.Globalization;
+using System.Resources;
+using Hasana.Domain.Localisation;
+
+namespace Hasana.Infrastructure.Inbox;
+
+internal sealed class NoticeWriter : INoticeWriter
+{
+    private const char ISOLATE_START = '\u2068';
+    private const char ISOLATE_END = '\u2069';
+
+    private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
+
+    public string Write(NoticeWording wording, Language language)
+    {
+        CultureInfo culture = language.CreateCulture();
+        string key = wording.Kind.ToString();
+        string template = STRINGS.GetString(key, culture) ?? throw new InvalidOperationException($"NoticeStrings has no {key}.");
+        return string.Format(culture, template, Isolate(wording.Actor), Isolate(wording.Task), Isolate(wording.Team));
+    }
+
+    private static string Isolate(string? name) => name is null ? string.Empty : $"{ISOLATE_START}{name}{ISOLATE_END}";
+}

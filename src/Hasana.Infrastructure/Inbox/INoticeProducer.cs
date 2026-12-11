@@ -1,0 +1,17 @@
+using Hasana.Domain.Comments;
+using Hasana.Domain.Tasks;
+
+namespace Hasana.Infrastructure.Inbox;
+
+/// <summary>Produces the notices that the caller's changes call for and hands them to every channel.</summary>
+internal interface INoticeProducer
+{
+    /// <summary>Tells the person with <paramref name="assigneeId" /> that the caller assigned them <paramref name="task" />; nobody is told of assigning themselves.</summary>
+    Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author
+    ///     and anyone deactivated; each is told once, a person named by the comment before a team's lead or Dispatcher.
+    /// </summary>
+    Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken);
+}

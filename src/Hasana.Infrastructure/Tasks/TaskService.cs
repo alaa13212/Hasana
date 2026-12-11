@@ -8,13 +8,14 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, ICurrentSession session, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -108,7 +109,10 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         long assigneeId = form.PersonId!.Value;
         await assignments.RequireAsync(task.Project.TeamId, assigneeId, cancellationToken);
         if (assigneeId != task.AssigneeId)
+        {
             activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
+            await notices.ProduceAssignedAsync(task, assigneeId, cancellationToken);
+        }
 
         task.AssigneeId = assigneeId;
         await db.SaveChangesAsync(cancellationToken);

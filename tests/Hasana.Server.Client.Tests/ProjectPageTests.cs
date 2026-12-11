@@ -11,6 +11,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -38,6 +39,19 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_feed);
+    }
+
+    [Fact]
+    public void An_address_naming_a_task_opens_its_pane_beside_the_list()
+    {
+        UseLanguage("en");
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+
+        Assert.Contains("task-row-open", page.Find($"#task-{StubProjectService.REVIEW_TASK}").ClassName);
+        Assert.Single(page.FindAll("#task-pane"));
     }
 
     [Theory]
