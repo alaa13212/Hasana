@@ -17,11 +17,21 @@ namespace Hasana.Server.Apis.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers the versioned HTTP API, the cookie sessions that sign people in to it and the live updates hub, which several web
-    ///     containers share through the Redis server in <paramref name="configuration" />, if any. Map them with <c>MapRemoteServices()</c> and <c>MapLiveUpdates()</c>.
+    ///     Registers what a server process needs. With <paramref name="shouldServePages" /> that is the versioned HTTP API, the cookie sessions that sign
+    ///     people in to it and the live updates hub; map them with <c>MapRemoteServices()</c> and <c>MapLiveUpdates()</c>. Without it, only a publisher
+    ///     that reaches the browsers on every web container, and only when <paramref name="configuration" /> sets a Redis server. Several web containers share live updates through that server.
     /// </summary>
-    public static IServiceCollection AddServerApis(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddServerApis(this IServiceCollection services, IConfiguration configuration, bool shouldServePages)
     {
+        LiveUpdateSettings settings = LiveUpdateSettings.Read(configuration);
+        if (!shouldServePages)
+        {
+            if (settings.RedisAddress is not null)
+                AddHubPublisher(services, settings);
+
+            return services;
+        }
+
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(CookieSession.Configure);
         services.AddAuthorization(options =>
         {
@@ -31,21 +41,8 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
-        AddHubPublisher(services, LiveUpdateSettings.Read(configuration));
+        AddHubPublisher(services, settings);
         return services.AddRemoteServiceServer().AddApplicationRefusals();
-    }
-
-    /// <summary>
-    ///     Replaces the publisher that publishes nothing with one that reaches the browsers on every web container through the Redis
-    ///     server in <paramref name="configuration" />, for a process that serves no browsers itself; keeps it when no Redis server is set.
-    /// </summary>
-    public static IServiceCollection AddLiveUpdatePublisher(this IServiceCollection services, IConfiguration configuration)
-    {
-        LiveUpdateSettings settings = LiveUpdateSettings.Read(configuration);
-        if (settings.RedisAddress is not null)
-            AddHubPublisher(services, settings);
-
-        return services;
     }
 
     private static void AddHubPublisher(IServiceCollection services, LiveUpdateSettings settings)

@@ -8,7 +8,11 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new LiveItem(ChangeKind.Task, TaskId))" OnChanged="RefreshAsync"/>
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="RefreshAsync"/>
+@if (_task?.ParentId is { } parentId)
+{
+    <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, parentId))" OnChanged="RefreshAsync"/>
+}
 <aside id="task-pane" class="task-pane fixed inset-0 z-30 flex flex-col overflow-y-auto bg-base-100 lg:static lg:z-auto lg:w-2/5 lg:max-w-xl lg:shrink-0">
     <div class="task-pane-bar">
         <h2 class="text-muted text-sm font-medium">@Localizer["TaskPane"]</h2>

@@ -463,6 +463,21 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_subtask_pane_shows_its_parent_s_new_name_when_someone_else_renames_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        page.Find("#subtask-open-41").Click();
+        Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig" };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal("Subtask of Set up the new rig", page.Find("#subtask-of").TextContent);
+    }
+
+    [Fact]
     public void Closing_the_pane_removes_it()
     {
         UseLanguage("en");
@@ -492,13 +507,13 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal([new LiveItem(ChangeKind.Project, StubProjectService.LAUNCH)], _feed.Watching);
+        Assert.Equal([new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)], _feed.Watching);
         _projects.Launch = _projects.Launch with
         {
             Sections = [new ProjectSectionView(null, null, [.. _projects.Launch.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), _projects.Launch.Sections[1]],
         };
 
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(ChangeKind.Project, StubProjectService.LAUNCH)));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)));
 
         Assert.Equal("Grade the reel", page.Find("#task-name-23").TextContent.Trim());
     }
@@ -509,14 +524,14 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        Assert.Contains(new LiveItem(ChangeKind.Task, 21), _feed.Watching);
+        Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
         _tasks.Tasks[21] = _tasks.Tasks[21] with { Subtasks = [.. _tasks.Tasks[21].Subtasks, new TaskRow(43, "Weight the paint", WorkStatus.ToDo, 0)] };
 
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(ChangeKind.Task, 21)));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
         Assert.Equal("Weight the paint", page.Find("#subtask-open-43").TextContent.Trim());
         page.Find("#close-task").Click();
-        Assert.DoesNotContain(new LiveItem(ChangeKind.Task, 21), _feed.Watching);
+        Assert.DoesNotContain(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
     }
 
     [Fact]
@@ -527,13 +542,13 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
         _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig", Description = "Rig it" };
 
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(ChangeKind.Task, 21)));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
         Assert.Equal(("Set up the new rig", "Rig it"), (page.Find("#task-name").GetAttribute("value"), page.Find("#task-description").GetAttribute("value")));
         page.Find("#task-name").Change("My own name");
         _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Theirs again" };
 
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(ChangeKind.Task, 21)));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
         Assert.Equal("My own name", page.Find("#task-name").GetAttribute("value"));
     }

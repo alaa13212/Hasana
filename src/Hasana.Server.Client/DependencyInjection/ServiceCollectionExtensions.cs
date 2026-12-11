@@ -25,10 +25,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserElements, BrowserElements>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<LanguageSelection>();
-        services.AddSingleton<IChangeFeed>(provider => new ChangeFeed(() => ConnectToLiveUpdates(provider.GetRequiredService<NavigationManager>()), provider.GetRequiredService<ILogger<ChangeFeed>>()));
+        services.AddSingleton<IChangeFeed>(provider =>
+        {
+            Uri hubUrl = provider.GetRequiredService<NavigationManager>().ToAbsoluteUri(LiveUpdateMessages.PATH);
+            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), provider.GetRequiredService<ILogger<ChangeFeed>>());
+        });
         return services;
     }
 
-    private static HubConnection ConnectToLiveUpdates(NavigationManager navigation) =>
-        new HubConnectionBuilder().WithUrl(navigation.ToAbsoluteUri(LiveUpdateMessages.PATH)).WithAutomaticReconnect().Build();
+    private static HubConnection ConnectToLiveUpdates(Uri hubUrl) =>
+        new HubConnectionBuilder().WithUrl(hubUrl).WithAutomaticReconnect().Build();
 }

@@ -42,9 +42,9 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
 
     private Task ReadAsync(LiveItem item) => item.Kind switch
     {
-        ChangeKind.ProjectList => projects.GetProjectsAsync(Context.ConnectionAborted),
-        ChangeKind.Project => projects.GetProjectAsync(new ProjectQuery { ProjectId = item.Id }, Context.ConnectionAborted),
-        ChangeKind.Task => tasks.GetTaskAsync(item.Id, Context.ConnectionAborted),
+        LiveItemKind.ProjectList => projects.GetProjectsAsync(Context.ConnectionAborted),
+        LiveItemKind.Project => projects.GetProjectAsync(new ProjectQuery { ProjectId = item.Id }, Context.ConnectionAborted),
+        LiveItemKind.Task => tasks.GetTaskAsync(item.Id, Context.ConnectionAborted),
         _ => throw new HubException(WATCH_REFUSED),
     };
 }

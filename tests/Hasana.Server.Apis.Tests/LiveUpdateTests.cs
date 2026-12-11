@@ -37,7 +37,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     public async Task A_task_added_by_one_member_reaches_another_watching_the_project()
     {
         ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(ChangeKind.Project, _project), signal.SignalAsync);
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
 
         await _mona.QuickAddAsync(_project, "Sketch the hero");
 
@@ -52,8 +52,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         ChangeSignal onSketch = new();
         ChangeSignal onInk = new();
         IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
-        await using IAsyncDisposable sketchWatch = await feed.WatchAsync(new LiveItem(ChangeKind.Task, sketch), onSketch.SignalAsync);
-        await using IAsyncDisposable inkWatch = await feed.WatchAsync(new LiveItem(ChangeKind.Task, ink), onInk.SignalAsync);
+        await using IAsyncDisposable sketchWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, sketch), onSketch.SignalAsync);
+        await using IAsyncDisposable inkWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, ink), onInk.SignalAsync);
 
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = sketch, Status = WorkStatus.InProgress }, Ct);
 
@@ -66,7 +66,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     {
         long parent = await _mona.QuickAddAsync(_project, "Sketch the hero");
         ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(ChangeKind.Task, parent), signal.SignalAsync);
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, parent), signal.SignalAsync);
 
         await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Pose" }, Ct);
 
@@ -77,7 +77,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     public async Task A_section_added_to_a_project_reaches_a_member_watching_the_project()
     {
         ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(ChangeKind.Project, _project), signal.SignalAsync);
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
 
         await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Design" }, Ct);
 
@@ -90,8 +90,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         long sketch = await _mona.QuickAddAsync(_project, "Sketch the hero");
         ChangeSignal signal = new();
         IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
-        IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(ChangeKind.Project, _project), signal.SignalAsync);
-        await using IAsyncDisposable other = await feed.WatchAsync(new LiveItem(ChangeKind.Task, sketch), new ChangeSignal().SignalAsync);
+        IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
+        await using IAsyncDisposable other = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, sketch), new ChangeSignal().SignalAsync);
 
         await watch.DisposeAsync();
         await _mona.QuickAddAsync(_project, "Ink the hero");
@@ -116,8 +116,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await using HubConnection connection = _workspace.Server.Connect(_omar.Browser);
         await connection.StartAsync(Ct);
 
-        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(ChangeKind.Project, _project + 1000), Ct));
-        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(ChangeKind.Task, 1000), Ct));
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Project, _project + 1000), Ct));
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Task, 1000), Ct));
     }
 
     [Fact]
@@ -129,6 +129,19 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         long project = await mona.CreateProjectAsync("Spring release", art);
 
         long task = await mona.QuickAddAsync(project, "Sketch the hero");
+
+        Assert.Equal("Sketch the hero", (await mona.Tasks.GetTaskAsync(task, Ct)).Name);
+    }
+
+    [Fact]
+    public async Task A_change_is_saved_without_waiting_for_a_publisher_that_never_answers()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.HangingPublisher);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+
+        long task = await mona.QuickAddAsync(project, "Sketch the hero").WaitAsync(TimeSpan.FromSeconds(2), Ct);
 
         Assert.Equal("Sketch the hero", (await mona.Tasks.GetTaskAsync(task, Ct)).Name);
     }
@@ -181,7 +194,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         TaskCompletionSource<JsonElement> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.On<JsonElement>(LiveUpdateMessages.CHANGED, received.SetResult);
         await connection.StartAsync(Ct);
-        await connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(ChangeKind.Project, _project), Ct);
+        await connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Project, _project), Ct);
 
         await _mona.QuickAddAsync(_project, "Sketch the hero");
 
@@ -198,7 +211,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Haddad", (art, TeamRole.Member));
         long project = await mona.CreateProjectAsync("Spring release", art);
         ChangeSignal signal = new();
-        await second.ChangeFeed(omar.Browser).WatchAsync(new LiveItem(ChangeKind.Project, project), signal.SignalAsync);
+        await second.ChangeFeed(omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, project), signal.SignalAsync);
 
         await mona.QuickAddAsync(project, "Sketch the hero");
         return signal;

@@ -1,7 +1,7 @@
 namespace Hasana.Application.LiveUpdates;
 
 /// <summary>What kind of item a live update names.</summary>
-public enum ChangeKind
+public enum LiveItemKind
 {
     /// <summary>The workspace's list of projects.</summary>
     ProjectList,

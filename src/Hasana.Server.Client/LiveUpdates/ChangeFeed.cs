@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Hasana.Server.Client.LiveUpdates;
 
-/// <summary>The live updates of one browser, over a single SignalR connection that opens when the first item is watched.</summary>
-/// <param name="connect">Builds the connection to the live updates hub.</param>
-/// <param name="logger">Receives what the hub or the network refused.</param>
-public sealed class ChangeFeed(Func<HubConnection> connect, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
+/// <summary>The live updates of one browser.</summary>
+/// <param name="hubUrl">The hub's address, which <paramref name="logger" /> names when the hub cannot be reached.</param>
+/// <param name="connect">Builds the connection to the hub.</param>
+public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
 {
     private readonly Dictionary<LiveItem, List<Func<Task>>> _watchers = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -151,7 +151,7 @@ public sealed class ChangeFeed(Func<HubConnection> connect, ILogger<ChangeFeed> 
         }
         catch (HttpRequestException exception)
         {
-            logger.LogWarning(exception, "Live updates: the hub could not be reached, so this page will not update until it is reloaded");
+            logger.LogWarning(exception, "Live updates: the hub at {HubUrl} could not be reached, so this page will not update until it is reloaded", hubUrl);
             return false;
         }
     }

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.LiveUpdates;
 
-/// <summary>Tells everyone watching the projects, sections and tasks a save changed once it has committed; a publisher that fails is logged and never fails the save.</summary>
+/// <summary>Tells everyone watching the projects, sections and tasks a save changed once it has committed.</summary>
 internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, ILogger<ChangePublishingInterceptor> logger) : SaveChangesInterceptor
 {
     private static readonly TimeSpan PUBLISH_TIMEOUT = TimeSpan.FromSeconds(5);
@@ -28,12 +28,12 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
-    public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
     {
         List<LiveItem> items = _changed.SelectMany(ItemsOf).Distinct().ToList();
         _changed.Clear();
-        await PublishAsync(items);
-        return result;
+        _ = Task.Run(() => PublishAsync(items), CancellationToken.None);
+        return ValueTask.FromResult(result);
     }
 
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
@@ -48,21 +48,22 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
         {
             case Project project:
                 yield return LiveItem.ProjectList;
-                yield return new LiveItem(ChangeKind.Project, project.Id);
+                yield return new LiveItem(LiveItemKind.Project, project.Id);
                 break;
             case Section section:
-                yield return new LiveItem(ChangeKind.Project, section.ProjectId);
+                yield return new LiveItem(LiveItemKind.Project, section.ProjectId);
                 break;
             case TaskItem task:
-                yield return new LiveItem(ChangeKind.Task, task.Id);
-                yield return new LiveItem(ChangeKind.Project, task.ProjectId);
+                yield return new LiveItem(LiveItemKind.Task, task.Id);
+                yield return new LiveItem(LiveItemKind.Project, task.ProjectId);
                 if (task.ParentId is { } parentId)
-                    yield return new LiveItem(ChangeKind.Task, parentId);
+                    yield return new LiveItem(LiveItemKind.Task, parentId);
 
                 break;
         }
     }
 
+    /// <summary>Publishes in the background, so a slow or unreachable publisher never holds the save; it logs a failure instead of throwing.</summary>
     private async Task PublishAsync(List<LiveItem> items)
     {
         if (items.Count == 0)

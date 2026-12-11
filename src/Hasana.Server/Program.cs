@@ -15,10 +15,7 @@ ProcessRole role = InstallConfiguration.ReadRole(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<PrepareDatabaseOnStart>();
 builder.Services.AddInfrastructure(builder.Configuration, role.ShouldRunJobs);
-if (role.ShouldServePages)
-    builder.Services.AddServerApis(builder.Configuration);
-else
-    builder.Services.AddLiveUpdatePublisher(builder.Configuration);
+builder.Services.AddServerApis(builder.Configuration, role.ShouldServePages);
 
 WebApplication app = builder.Build();
 
