@@ -153,7 +153,7 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_Hasana_link_names_only_the_tasks_and_projects_the_reader_may_read()
+    public async Task A_Hasana_link_names_only_the_tasks_and_projects_the_reader_may_read_and_shows_the_rest_as_private()
     {
         long secretProject = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secretProject, "Merge teams");
@@ -164,8 +164,12 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         string markdown = $"[the task](hasana:task/{secretTask}) [the project](hasana:project/{secretProject})";
         await engineer.Tasks.EditTaskAsync(new TaskEditForm { TaskId = note, Name = "Note", Description = markdown }, Ct);
 
-        Assert.Equal("<p>the task the project</p>\n", (await engineer.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml);
-        Assert.Equal("<p>the task the project</p>\n", await engineer.Tasks.PreviewDescriptionAsync(markdown, Ct));
+        const string expected = "<p><span class=\"mention mention-private\">Private task</span> <span class=\"mention mention-private\">Private project</span></p>\n";
+        Assert.Equal(expected, (await engineer.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml);
+        Assert.Equal(expected, await engineer.Tasks.PreviewDescriptionAsync(markdown, Ct));
+        long missing = Math.Max(secretTask, secretProject) + 1000;
+        string absent = await engineer.Tasks.PreviewDescriptionAsync($"[the task](hasana:task/{missing}) [the project](hasana:project/{missing})", Ct);
+        Assert.Equal(expected, absent);
         string html = (await _mona.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml;
         Assert.Contains("#" + secretTask + " Merge teams", html);
         Assert.Contains("Reorganisation", html);

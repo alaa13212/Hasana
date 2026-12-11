@@ -1,7 +1,9 @@
 using Hasana.Application.Projects;
+using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -10,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
 
-internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility) : IRichText
+internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, ICurrentSession session) : IRichText
 {
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
     {
@@ -27,7 +29,13 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
 
         await AddTeamsAsync(IdsOf(mentions, MentionKind.Team), items, cancellationToken);
 
-        return document.ToHtml(items);
+        return document.ToHtml(items, await ReadLanguageAsync(cancellationToken));
+    }
+
+    private async Task<Language> ReadLanguageAsync(CancellationToken cancellationToken)
+    {
+        Language? language = await db.People.AsNoTracking().Where(person => person.Id == session.PersonId).Select(person => (Language?)person.Language).SingleOrDefaultAsync(cancellationToken);
+        return language ?? Language.WORKSPACE_DEFAULT;
     }
 
     private static long[] IdsOf(IReadOnlyList<MentionLink> mentions, MentionKind kind) =>

@@ -1,6 +1,8 @@
 using Hasana.Application.Comments;
+using Hasana.Application.Localisation;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -63,6 +65,49 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
             $"<p><span class=\"mention\">Omar Haddad</span> <a href=\"/projects/{project}\" class=\"mention\">#{_task} Sketch the hero</a> " +
             $"<a href=\"/teams/{_art}\" class=\"mention\">Art</a> <a href=\"/projects/{project}\" class=\"mention\">Spring release</a></p>\n",
             html);
+    }
+
+    [Fact]
+    public async Task A_mention_of_an_unreadable_or_missing_item_shows_as_a_private_item_of_its_kind_in_the_readers_language()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
+        long missing = secret + secretTask + 1000;
+        string markdown = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{secretTask}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{secret}) [Plan](hasana:portfolio/1)";
+        string absent = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{missing}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{missing}) [Plan](hasana:portfolio/1)";
+        await CommentAsync(_monaComments, "Unrelated");
+        await _workspace.Server.Api<IPersonLanguageService>(_omar.Browser).SaveAsync(Language.ARABIC, Ct);
+
+        string english = await _monaComments.PreviewCommentAsync(absent, Ct);
+        string unreadable = await _omarComments.PreviewCommentAsync(markdown, Ct);
+        string gone = await _omarComments.PreviewCommentAsync(absent, Ct);
+
+        Assert.Equal(
+            "<p><span class=\"mention mention-private\">Private person</span> <span class=\"mention mention-private\">Private task</span> <span class=\"mention mention-private\">Private team</span> " +
+            "<span class=\"mention mention-private\">Private project</span> <span class=\"mention mention-private\">Private portfolio</span></p>\n",
+            english);
+        Assert.Equal(
+            "<p><span class=\"mention mention-private\">شخص خاص</span> <span class=\"mention mention-private\">مهمة خاصة</span> <span class=\"mention mention-private\">فريق خاص</span> " +
+            "<span class=\"mention mention-private\">مشروع خاص</span> <span class=\"mention mention-private\">محفظة خاصة</span></p>\n",
+            unreadable);
+        Assert.Equal(unreadable, gone);
+    }
+
+    [Fact]
+    public async Task A_mention_of_a_task_or_project_a_reader_may_read_shows_it_while_one_they_may_not_shows_as_private()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
+        string markdown = $"[x](hasana:task/{secretTask}) [x](hasana:project/{secret}) [x](hasana:task/{_task})";
+
+        string asMember = await _monaComments.PreviewCommentAsync(markdown, Ct);
+        string asOutsider = await _omarComments.PreviewCommentAsync(markdown, Ct);
+
+        Assert.Contains($"#{secretTask} Merge teams", asMember);
+        Assert.Contains("Reorganisation", asMember);
+        Assert.Equal(
+            $"<p><span class=\"mention mention-private\">Private task</span> <span class=\"mention mention-private\">Private project</span> <a href=\"/projects/{(await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId}\" class=\"mention\">#{_task} Sketch the hero</a></p>\n",
+            asOutsider);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Hasana.Domain.Comments;
+using Hasana.Domain.Localisation;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 
@@ -112,15 +113,41 @@ public sealed class MarkdownRenderingTests
     }
 
     [Theory]
-    [InlineData("[@Sara](hasana:person/99)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:team/1)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/abc)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/-1)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/1/2)", "<p>@Sara</p>\n")]
-    [InlineData("[@Sara](hasana:person/99999999999999999999)", "<p>@Sara</p>\n")]
-    [InlineData("[the plan](hasana:project/5)", "<p>the plan</p>\n")]
-    public void A_hasana_link_that_does_not_resolve_is_its_bracket_text(string markdown, string expected) => Assert.Equal(expected, Render(markdown));
+    [InlineData("[@Sara](hasana:person/99)", "Private person", "شخص خاص")]
+    [InlineData("[#118 Fix login](hasana:task/118)", "Private task", "مهمة خاصة")]
+    [InlineData("[Art](hasana:team/1)", "Private team", "فريق خاص")]
+    [InlineData("[Q1 Launch](hasana:project/5)", "Private project", "مشروع خاص")]
+    [InlineData("[Plan](hasana:portfolio/2)", "Private portfolio", "محفظة خاصة")]
+    public void A_mention_that_does_not_resolve_is_a_private_item_of_its_kind_and_never_its_bracket_text(string markdown, string english, string arabic)
+    {
+        Assert.Equal($"<p><span class=\"mention mention-private\">{english}</span></p>\n", Render(markdown));
+        Assert.Equal($"<p><span class=\"mention mention-private\">{arabic}</span></p>\n", RenderIn(markdown, Language.ARABIC));
+    }
+
+    [Theory]
+    [InlineData("[@Sara](hasana:person/abc)", "Private person")]
+    [InlineData("[@Sara](hasana:person/-1)", "Private person")]
+    [InlineData("[@Sara](hasana:person/)", "Private person")]
+    [InlineData("[@Sara](hasana:person/1/2)", "Private person")]
+    [InlineData("[@Sara](hasana:person/99999999999999999999)", "Private person")]
+    [InlineData("![Sara](hasana:task/5)", "Private task")]
+    public void A_mention_address_with_a_known_kind_but_no_usable_id_is_still_a_private_item(string markdown, string english) =>
+        Assert.Equal($"<p><span class=\"mention mention-private\">{english}</span></p>\n", Render(markdown));
+
+    [Theory]
+    [InlineData("[@Sara](hasana:unknown/1)", "@Sara")]
+    [InlineData("[Sara](hasana:)", "Sara")]
+    [InlineData("[Sara](hasana:1/3)", "Sara")]
+    public void A_hasana_address_of_an_unknown_kind_is_not_a_mention_and_shows_its_bracket_text(string markdown, string expected) =>
+        Assert.Equal($"<p>{expected}</p>\n", Render(markdown));
+
+    [Fact]
+    public void A_visible_mention_is_not_private_and_the_same_text_can_hold_both()
+    {
+        string html = Render("[a](hasana:person/1) [b](hasana:person/2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null)));
+
+        Assert.Equal("<p><span class=\"mention\">Sara</span> <span class=\"mention mention-private\">Private person</span></p>\n", html);
+    }
 
     [Fact]
     public void An_attachment_image_is_its_bracket_text_for_now()
@@ -135,5 +162,7 @@ public sealed class MarkdownRenderingTests
     }
 
     private static string Render(string markdown, params (MentionLink Link, LinkedItem Item)[] items) =>
-        markdown.ParseMarkdown().ToHtml(items.ToDictionary(item => item.Link, item => item.Item));
+        markdown.ParseMarkdown().ToHtml(items.ToDictionary(item => item.Link, item => item.Item), Language.ENGLISH);
+
+    private static string RenderIn(string markdown, Language language) => markdown.ParseMarkdown().ToHtml(new Dictionary<MentionLink, LinkedItem>(), language);
 }

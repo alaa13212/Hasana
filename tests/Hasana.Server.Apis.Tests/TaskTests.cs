@@ -8,6 +8,12 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const string PRIVATE_PERSON = "<span class=\"mention mention-private\">Private person</span>";
+    private const string PRIVATE_TASK = "<span class=\"mention mention-private\">Private task</span>";
+    private const string PRIVATE_PROJECT = "<span class=\"mention mention-private\">Private project</span>";
+    private const string PRIVATE_TEAM = "<span class=\"mention mention-private\">Private team</span>";
+    private const string PRIVATE_PORTFOLIO = "<span class=\"mention mention-private\">Private portfolio</span>";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -67,7 +73,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Hasana_links_show_the_current_names_of_people_tasks_and_projects_and_fall_back_to_their_text()
+    public async Task Hasana_links_show_the_current_names_of_people_tasks_and_projects_and_a_missing_one_shows_as_private()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         long other = await _mona.QuickAddAsync(_project, "Ink the hero");
@@ -79,12 +85,12 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(
             $"<p><span class=\"mention\">Mona Al-Saud</span> <a href=\"/projects/{_project}\" class=\"mention\">#{other} Ink the hero</a> " +
-            $"<a href=\"/projects/{_project}\" class=\"mention\">Spring release</a> @gone #gone gone pic.png</p>\n",
+            $"<a href=\"/projects/{_project}\" class=\"mention\">Spring release</a> {PRIVATE_PERSON} {PRIVATE_TASK} {PRIVATE_PROJECT} pic.png</p>\n",
             html);
     }
 
     [Fact]
-    public async Task A_team_mention_shows_the_current_team_name_and_a_portfolio_or_missing_team_falls_back_to_its_text()
+    public async Task A_team_mention_shows_the_current_team_name_and_a_portfolio_or_missing_team_shows_as_private()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         string markdown = $"[@old](hasana:team/{_art}) [@gone](hasana:team/{_art + 1000}) [Plan](hasana:portfolio/1)";
@@ -92,7 +98,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
 
-        Assert.Equal($"<p><a href=\"/teams/{_art}\" class=\"mention\">Art</a> @gone Plan</p>\n", html);
+        Assert.Equal($"<p><a href=\"/teams/{_art}\" class=\"mention\">Art</a> {PRIVATE_TEAM} {PRIVATE_PORTFOLIO}</p>\n", html);
     }
 
     [Fact]

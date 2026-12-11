@@ -54,6 +54,26 @@ public sealed class MentionTests
     }
 
     [Theory]
+    [InlineData("hasana:person/42", MentionKind.Person)]
+    [InlineData("HASANA:Task/abc", MentionKind.Task)]
+    [InlineData("hasana:team/", MentionKind.Team)]
+    [InlineData("hasana:project/1/2", MentionKind.Project)]
+    [InlineData("hasana:portfolio", MentionKind.Portfolio)]
+    public void A_hasana_address_names_its_kind_whatever_follows_it(string address, MentionKind kind)
+    {
+        Assert.True(MentionLink.TryParseKind(address, out MentionKind read));
+        Assert.Equal(kind, read);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://example.com")]
+    [InlineData("hasana:")]
+    [InlineData("hasana:attachment/9")]
+    [InlineData("hasana:unknown/3")]
+    public void An_address_that_is_not_hasana_or_names_an_unknown_kind_has_no_kind(string? address) => Assert.False(MentionLink.TryParseKind(address, out _));
+
+    [Theory]
     [InlineData("")]
     [InlineData("https://example.com")]
     [InlineData("hasana:person")]

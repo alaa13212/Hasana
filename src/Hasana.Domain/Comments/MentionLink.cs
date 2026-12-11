@@ -29,6 +29,20 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
         return true;
     }
 
+    /// <summary>
+    ///     Reads the kind of a <c>hasana:</c> address, whatever follows it; false for any other address and for an unknown kind. A
+    ///     malformed id still names a kind, so a reader never sees what its link text said.
+    /// </summary>
+    public static bool TryParseKind(string? address, out MentionKind kind)
+    {
+        kind = default;
+        if (address is null || !address.StartsWith(SCHEME, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        string name = address[SCHEME.Length..].Split(SEPARATOR)[0];
+        return KINDS.TryGetValue(name, out kind);
+    }
+
     /// <summary>The address that names the item, such as <c>hasana:task/118</c>.</summary>
     public string ToAddress() => $"{SCHEME}{Kind.ToString().ToLowerInvariant()}{SEPARATOR}{Id.ToInvariantString()}";
 }
