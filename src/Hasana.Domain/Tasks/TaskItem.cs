@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -50,7 +51,7 @@ public sealed class TaskItem
     public TaskItem? Parent { get; set; }
 
     /// <summary>Whether the status closes the task.</summary>
-    public bool IsClosed => Status is WorkStatus.Done or WorkStatus.Rejected;
+    public bool IsClosed => Status.IsClosed();
 
     /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and clearing it when it reopens.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)

@@ -1,0 +1,30 @@
+@using Hasana.Application.Calendar
+@using Hasana.Domain.Calendar
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_calendar is { } calendar)
+{
+    <DatePicker Id="completion-since" Label="@Localizer["CompletionSince"]" Calendar="calendar" Value="Value" ValueChanged="ValueChanged"/>
+    @if (Value is not null)
+    {
+        <ActionButton Id="completion-since-clear" Class="btn-ghost btn-sm" Text="@Localizer["CompletionSinceClear"]" OnClick="ClearAsync"/>
+    }
+}
+
+@code {
+    private WorkingCalendar? _calendar;
+
+    /// <summary>The date completed work counts from; null for none.</summary>
+    [Parameter]
+    public DateOnly? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    protected override async Task OnInitializedAsync() =>
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+
+    private Task ClearAsync() => ValueChanged.InvokeAsync(null);
+}

@@ -127,6 +127,12 @@ A project, owned by one team, whose List view shows every task by default; the k
 **Backlog**:
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
 
+**Completion filter**:
+The one choice on a project's List and Board views of which tasks show by whether they are completed: Incomplete; Incomplete plus completed within a window; Completed only within a window; All. The window is the last N days or since a date.
+
+**Done group**:
+The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
+
 **Public project**:
 A project every person in the workspace may read, with its tasks; the default.
 _Avoid_: Open project

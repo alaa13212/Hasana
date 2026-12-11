@@ -625,7 +625,7 @@
     <value>All tasks</value>
   </data>
   <data name="TaskFilterOpenAndRecentlyClosed" xml:space="preserve">
-    <value>Open and recently closed</value>
+    <value>Incomplete and recently completed</value>
   </data>
   <data name="RefusalMissingProjectName" xml:space="preserve">
     <value>Enter the project's name.</value>
@@ -1277,5 +1277,29 @@
   </data>
   <data name="PrivatePortfolio" xml:space="preserve">
     <value>Private portfolio</value>
+  </data>
+  <data name="TaskFilterIncomplete" xml:space="preserve">
+    <value>Incomplete tasks</value>
+  </data>
+  <data name="TaskFilterCompletedOnly" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="CompletionWindowDays" xml:space="preserve">
+    <value>Completed in the last (days)</value>
+  </data>
+  <data name="CompletionSince" xml:space="preserve">
+    <value>Completed since</value>
+  </data>
+  <data name="CompletionSinceClear" xml:space="preserve">
+    <value>Use days</value>
+  </data>
+  <data name="GroupDone" xml:space="preserve">
+    <value>Group under Done</value>
+  </data>
+  <data name="DoneGroup" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="RefusalInvalidCompletionWindow" xml:space="preserve">
+    <value>Use a whole number of days, at least 1.</value>
   </data>
 </root>

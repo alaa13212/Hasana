@@ -121,6 +121,48 @@ public sealed class ProjectTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task Each_completion_filter_mode_shows_its_tasks_with_the_window_in_days_or_since_a_date()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+        long old = await mona.QuickAddAsync(project, "Old");
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = old, Status = WorkStatus.Done }, Ct);
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(20));
+        long recent = await mona.QuickAddAsync(project, "Recent");
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = recent, Status = WorkStatus.Done }, Ct);
+        await mona.QuickAddAsync(project, "Open");
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(3));
+        DateOnly fiveDaysAgo = DateOnly.FromDateTime(workspace.Server.Clock.GetUtcNow().AddDays(-5).UtcDateTime);
+
+        Assert.Equal(["Open"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.Incomplete }));
+        Assert.Equal(["Recent", "Open"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.OpenAndRecentlyClosed }));
+        Assert.Equal(["Old", "Recent", "Open"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.OpenAndRecentlyClosed, WindowDays = 30 }));
+        Assert.Equal(["Recent", "Open"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.OpenAndRecentlyClosed, Since = fiveDaysAgo }));
+        Assert.Equal(["Recent"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly }));
+        Assert.Equal(["Old", "Recent"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly, WindowDays = 30 }));
+        Assert.Equal(["Recent"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly, Since = fiveDaysAgo }));
+        Assert.Equal(["Old", "Recent", "Open"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.All }));
+    }
+
+    [Fact]
+    public async Task A_view_answers_the_window_it_used_and_a_window_under_one_day_is_refused()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long backlog = await mona.CreateBacklogAsync("Ideas", art);
+        DateOnly since = new(2026, 1, 5);
+
+        ProjectDetail byDefault = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog }, Ct);
+        ProjectDetail chosen = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog, WindowDays = 30, Since = since }, Ct);
+
+        Assert.Equal([(14, (DateOnly?)null), (30, since)], [(byDefault.WindowDays, byDefault.Since), (chosen.WindowDays, chosen.Since)]);
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidCompletionWindow, () => mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog, WindowDays = 0 }, Ct));
+    }
+
+    [Fact]
     public async Task The_window_follows_the_organisation_setting_and_reopening_a_task_clears_its_close_time()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
@@ -177,6 +219,8 @@ public sealed class ProjectTests(PostgresContainer postgres)
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject,
             () => mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project + 100, Name = "Design" }, Ct));
     }
+
+    private static async Task<string[]> NamesAsync(TestWorkspace.Member member, ProjectQuery query) => Names(await member.Projects.GetProjectAsync(query, Ct));
 
     private static string[] Names(ProjectDetail view) => view.Sections.SelectMany(section => section.Tasks).Select(task => task.Name).ToArray();
 }

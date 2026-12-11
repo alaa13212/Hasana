@@ -41,6 +41,9 @@ public enum Refusal
     /// <summary>The Backlog completion window is not a whole number of days, at least 1.</summary>
     InvalidBacklogCompletionWindow,
 
+    /// <summary>The completion window is not a whole number of days, at least 1.</summary>
+    InvalidCompletionWindow,
+
     /// <summary>A Due date reason preset has no name or a name longer than the limit, or there are too many presets.</summary>
     InvalidDueDateReasonPreset,
 

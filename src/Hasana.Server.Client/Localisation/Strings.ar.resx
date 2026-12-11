@@ -625,7 +625,7 @@
     <value>كل المهام</value>
   </data>
   <data name="TaskFilterOpenAndRecentlyClosed" xml:space="preserve">
-    <value>المفتوحة والمغلقة حديثًا</value>
+    <value>غير المكتملة والمكتملة حديثًا</value>
   </data>
   <data name="RefusalMissingProjectName" xml:space="preserve">
     <value>أدخل اسم المشروع.</value>
@@ -1277,5 +1277,29 @@
   </data>
   <data name="PrivatePortfolio" xml:space="preserve">
     <value>محفظة خاصة</value>
+  </data>
+  <data name="TaskFilterIncomplete" xml:space="preserve">
+    <value>المهام غير المكتملة</value>
+  </data>
+  <data name="TaskFilterCompletedOnly" xml:space="preserve">
+    <value>المهام المكتملة</value>
+  </data>
+  <data name="CompletionWindowDays" xml:space="preserve">
+    <value>المكتملة في آخر (أيام)</value>
+  </data>
+  <data name="CompletionSince" xml:space="preserve">
+    <value>المكتملة منذ</value>
+  </data>
+  <data name="CompletionSinceClear" xml:space="preserve">
+    <value>استخدام الأيام</value>
+  </data>
+  <data name="GroupDone" xml:space="preserve">
+    <value>تجميع تحت «تم»</value>
+  </data>
+  <data name="DoneGroup" xml:space="preserve">
+    <value>تم</value>
+  </data>
+  <data name="RefusalInvalidCompletionWindow" xml:space="preserve">
+    <value>استخدم عددًا صحيحًا من الأيام، 1 على الأقل.</value>
   </data>
 </root>

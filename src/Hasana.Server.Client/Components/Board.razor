@@ -2,7 +2,7 @@
 @implements IAsyncDisposable
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @inject ITaskHomeService HomeService
 @inject IBrowserBoard Browser
@@ -28,24 +28,7 @@
             <div id="@($"board-column-{KeyOf(section.Id)}")" class="board-cards flex min-h-12 flex-col gap-2" data-board-column data-section-id="@section.Id">
                 @foreach (TaskRow task in section.Tasks)
                 {
-                    <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-task-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
-                        <button id="@($"board-task-name-{task.Id}")" type="button" class="link text-start" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
-                            <UserText Text="@task.Name"/>
-                        </button>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <StatusBadge Status="task.Status"/>
-                            @if (task.SubtaskCount > 0)
-                            {
-                                <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
-                            }
-                            @if (Detail.CanEdit)
-                            {
-                                <span class="ms-auto" @onclick:stopPropagation>
-                                    <MoveToMenu Task="task" Sections="Detail.Sections" OnMove="MoveAsync"/>
-                                </span>
-                            }
-                        </div>
-                    </article>
+                    @Card(task)
                 }
             </div>
             @if (section.Tasks.Count == 0)
@@ -58,6 +41,20 @@
             }
         </section>
     }
+    @if (Split.Done.Count > 0)
+    {
+        <section class="board-column flex w-72 shrink-0 snap-start flex-col gap-2 rounded-box bg-base-200 p-2" aria-labelledby="board-heading-done">
+            <h2 id="board-heading-done" class="section-title flex items-center justify-between gap-2">
+                <span>@Localizer["DoneGroup"]</span><span class="badge badge-sm">@Split.Done.Count</span>
+            </h2>
+            <div id="board-column-done" class="board-cards flex min-h-12 flex-col gap-2">
+                @foreach (TaskRow task in Split.Done)
+                {
+                    @Card(task)
+                }
+            </div>
+        </section>
+    }
 </div>
 
 @code {
@@ -68,6 +65,10 @@
     /// <summary>The project whose sections are the columns.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>Whether the closed tasks sit in one Done column instead of their sections.</summary>
+    [Parameter]
+    public bool IsDoneGrouped { get; set; }
 
     /// <summary>The id of the task open beside the board; null for none.</summary>
     [Parameter]
@@ -83,7 +84,33 @@
 
     /// <summary>The sections in order, leaving out the tasks-in-no-section column when it is empty beside named ones.</summary>
     private IEnumerable<ProjectSectionView> Columns =>
-        Detail.Sections.Where(section => section.Id is not null || section.Tasks.Count > 0 || Detail.Sections.Count == 1);
+        Split.Sections.Where(section => section.Id is not null || section.Tasks.Count > 0 || Detail.Sections.Count == 1);
+
+    private DoneSplit Split => DoneSplit.Of(Detail.Sections, IsDoneGrouped);
+
+    /// <summary>One task's card, which the person opens by its body or name and moves from its menu.</summary>
+    private RenderFragment Card(TaskRow task) => __builder =>
+    {
+            <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-task-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+                <button id="@($"board-task-name-{task.Id}")" type="button" class="link text-start" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
+                    <UserText Text="@task.Name"/>
+                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <StatusBadge Status="task.Status"/>
+                    @if (task.SubtaskCount > 0)
+                    {
+                        <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
+                    }
+                    @if (Detail.CanEdit)
+                    {
+                        <span class="ms-auto" @onclick:stopPropagation>
+                            <MoveToMenu Task="task" Sections="Detail.Sections" OnMove="MoveAsync"/>
+                        </span>
+                    }
+                </div>
+            </article>
+        
+    };
 
     public async ValueTask DisposeAsync()
     {
@@ -107,7 +134,7 @@
     private static string KeyOf(long? sectionId) => sectionId?.ToString() ?? "none";
 
     private string CardClass(TaskRow task) =>
-        $"board-card flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status == WorkStatus.Done ? "task-done" : null)}";
+        $"board-card flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
 
     private Task DropAsync(BoardDrop drop) => InvokeAsync(() => MoveAsync(drop));
 

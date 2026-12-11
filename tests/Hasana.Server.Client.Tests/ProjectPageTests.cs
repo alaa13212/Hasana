@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -12,6 +13,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -38,6 +40,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
     }
 
     [Theory]
@@ -120,16 +124,100 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Null(page.FindAll("#task-pane").FirstOrDefault());
     }
 
+    [Theory]
+    [InlineData("en", new[] { "Incomplete tasks", "Incomplete and recently completed", "Completed tasks", "All tasks" })]
+    [InlineData("ar", new[] { "المهام غير المكتملة", "غير المكتملة والمكتملة حديثًا", "المهام المكتملة", "كل المهام" })]
+    public void The_completion_filter_offers_its_four_modes_and_choosing_one_reads_the_project_again_with_it(string code, string[] words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(words, page.FindAll("#task-filter option").Select(option => option.TextContent));
+
+        foreach ((TaskFilter filter, int index) in new[] { (TaskFilter.Incomplete, 0), (TaskFilter.OpenAndRecentlyClosed, 1), (TaskFilter.CompletedOnly, 2), (TaskFilter.All, 3) })
+        {
+            page.Find("#task-filter").Change(index.ToString());
+
+            Assert.Equal(filter, _projects.Queries[^1].Filter);
+        }
+    }
+
     [Fact]
-    public void Choosing_a_filter_reads_the_project_again_with_it()
+    public void The_completion_window_is_offered_only_by_the_modes_that_use_it_and_asks_for_its_days_or_date()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal(["All tasks", "Open and recently closed"], page.FindAll("#task-filter option").Select(option => option.TextContent));
+        Assert.Empty(page.FindAll("#completion-window-days"));
 
         page.Find("#task-filter").Change("1");
+        Assert.Equal(["7", "14", "30", "90"], page.FindAll("#completion-window-days option").Select(option => option.TextContent));
+        page.Find("#completion-window-days").Change("2");
+        Assert.Equal((TaskFilter.OpenAndRecentlyClosed, 30, null), (_projects.Queries[^1].Filter, _projects.Queries[^1].WindowDays, _projects.Queries[^1].Since));
 
-        Assert.Equal(TaskFilter.OpenAndRecentlyClosed, _projects.Queries[^1].Filter);
+        page.Find("#completion-since").Click();
+        page.Find("[data-date='2026-12-02']").Click();
+        Assert.Equal(new DateOnly(2026, 12, 2), _projects.Queries[^1].Since);
+
+        page.Find("#completion-since-clear").Click();
+        Assert.Null(_projects.Queries[^1].Since);
+
+        page.Find("#task-filter").Change("3");
+        Assert.Empty(page.FindAll("#completion-window-days"));
+        Assert.Empty(page.FindAll("#completion-since"));
+    }
+
+    [Fact]
+    public void A_window_that_is_not_a_preset_is_still_listed_so_the_backlog_window_shows()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed, WindowDays = 21 };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["7", "14", "21", "30", "90"], page.FindAll("#completion-window-days option").Select(option => option.TextContent));
+        Assert.Equal("2", page.Find("#completion-window-days").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Closed_tasks_are_dimmed_in_the_list()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["task-23", "task-24"], page.FindAll(".task-done").Select(row => row.Id));
+    }
+
+    [Fact]
+    public void Grouping_under_Done_moves_the_closed_tasks_of_every_section_into_one_Done_group()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+
+        page.Find("#group-done").Change(true);
+
+        Assert.Equal(["No section", "Polish", "Done"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["task-23", "task-24"], page.FindAll("#tasks-done li").Select(row => row.Id));
+        Assert.Equal(["task-21"], page.FindAll("#tasks-none li").Select(row => row.Id));
+        Assert.Equal(["task-22"], page.FindAll($"#tasks-{StubProjectService.SECTION} li").Select(row => row.Id));
+        Assert.Empty(page.FindAll("#quick-add-done"));
+
+        page.Find("#group-done").Change(false);
+
+        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Grouping_under_Done_adds_no_group_when_nothing_is_closed()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#group-done").Change(true);
+
+        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
     }
 
     [Fact]

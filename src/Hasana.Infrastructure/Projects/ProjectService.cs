@@ -42,13 +42,20 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
     public async Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
+        if (query.WindowDays is < 1)
+            throw new RefusedException(Refusal.InvalidCompletionWindow);
+
         TaskFilter filter = query.Filter ?? project.DefaultFilter;
+        int windowDays = query.WindowDays ?? await ReadBacklogWindowDaysAsync(cancellationToken);
+        DateTimeOffset since = query.Since is { } day ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : clock.GetUtcNow().AddDays(-windowDays);
         IQueryable<TaskHome> homes = db.TaskHomes.AsNoTracking().Where(home => home.ProjectId == project.Id);
-        if (filter == TaskFilter.OpenAndRecentlyClosed)
+        homes = filter switch
         {
-            DateTimeOffset since = clock.GetUtcNow().AddDays(-await ReadBacklogWindowDaysAsync(cancellationToken));
-            homes = homes.Where(home => home.Task.ClosedAt == null || home.Task.ClosedAt >= since);
-        }
+            TaskFilter.Incomplete => homes.Where(home => home.Task.ClosedAt == null),
+            TaskFilter.OpenAndRecentlyClosed => homes.Where(home => home.Task.ClosedAt == null || home.Task.ClosedAt >= since),
+            TaskFilter.CompletedOnly => homes.Where(home => home.Task.ClosedAt != null && home.Task.ClosedAt >= since),
+            _ => homes,
+        };
 
         List<TaskRowEntry> rows = await homes
             .OrderBy(home => home.Position)
@@ -66,7 +73,7 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             .. sections.Select(section => new ProjectSectionView(section.Id, section.Name, TasksIn(rows, section.Id))),
         ];
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
-            await access.CanWorkAsync(project.TeamId, cancellationToken), filter, views);
+            await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views);
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)

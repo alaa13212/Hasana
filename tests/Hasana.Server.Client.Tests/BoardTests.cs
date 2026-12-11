@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -34,6 +35,8 @@ public sealed class BoardTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserBoard>(_board);
+        Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Theory]
@@ -63,6 +66,33 @@ public sealed class BoardTests : LocalisedContextBase
         Assert.Equal("2 subtasks", page.Find("#board-task-21 .text-sm").TextContent);
         Assert.Equal(["21", "22"], page.FindAll("#board [data-task-id]").Select(card => card.GetAttribute("data-task-id")));
         Assert.Equal(["", "31"], page.FindAll("#board [data-board-column]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
+    }
+
+    [Fact]
+    public void Closed_cards_are_dimmed()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["board-task-23", "board-task-24"], page.FindAll("#board .task-done").Select(card => card.Id));
+    }
+
+    [Fact]
+    public void Grouping_under_Done_gives_the_board_a_last_column_of_the_closed_cards_that_nothing_drops_into()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#group-done").Change(true);
+
+        Assert.Equal(["No section1", "Polish1", "Done2"], page.FindAll("#board h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["board-task-23", "board-task-24"], page.FindAll("#board-column-done article").Select(card => card.Id));
+        Assert.Equal(["", "31"], page.FindAll("#board [data-board-column]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
+        Assert.Single(page.FindAll("#move-task-23"));
+        Assert.Empty(page.FindAll("#quick-add-done"));
     }
 
     [Fact]
