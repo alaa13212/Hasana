@@ -4,16 +4,18 @@
 @inject IChangeFeed Feed
 
 @code {
-    private ChangedItem? _watched;
+    private LiveItem? _watched;
     private IAsyncDisposable? _watch;
 
     /// <summary>The item whose changes by other people are listened for while this component is on the screen.</summary>
     [Parameter, EditorRequired]
-    public ChangedItem Item { get; set; }
+    public LiveItem Item { get; set; }
 
-    /// <summary>Runs when the item changed, so the screen refetches it through the API.</summary>
+    /// <summary>Runs when the item changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    public async ValueTask DisposeAsync() => await StopAsync();
 
     protected override async Task OnParametersSetAsync()
     {
@@ -24,8 +26,6 @@
         _watched = Item;
         _watch = await Feed.WatchAsync(Item, Changed);
     }
-
-    public async ValueTask DisposeAsync() => await StopAsync();
 
     private Task Changed() => OnChanged.InvokeAsync();
 

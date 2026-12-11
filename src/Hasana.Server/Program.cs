@@ -17,6 +17,8 @@ builder.Services.AddHostedService<PrepareDatabaseOnStart>();
 builder.Services.AddInfrastructure(builder.Configuration, role.ShouldRunJobs);
 if (role.ShouldServePages)
     builder.Services.AddServerApis(builder.Configuration);
+else
+    builder.Services.AddLiveUpdatePublisher(builder.Configuration);
 
 WebApplication app = builder.Build();
 

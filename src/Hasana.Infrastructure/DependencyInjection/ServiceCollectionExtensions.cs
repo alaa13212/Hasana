@@ -54,20 +54,22 @@ public static class ServiceCollectionExtensions
     private const string DATA_PROTECTION_APPLICATION = "Hasana";
 
     /// <summary>
-    ///     Registers the database, every Application interface Infrastructure implements, SMTP email, browser state with no
+    ///     Registers the database, every Application interface Infrastructure implements, SMTP email, live updates that publish nothing, browser state with no
     ///     browser that a host's own registrations replace and, when <paramref name="shouldRunJobs" /> is set, the job worker.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool shouldRunJobs)
     {
-        services.AddDbContext<HasanaDbContext>(options => HasanaDatabase.Configure(options,
-            configuration.GetConnectionString(CONNECTION_STRING_NAME)
-            ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}.")));
+        services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
+                configuration.GetConnectionString(CONNECTION_STRING_NAME)
+                ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
+            .AddInterceptors(ChangePublishingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
         services.AddScoped<IAboutService, AboutService>();
         services.AddScoped<IPasswordHasher<Person>, PasswordHasher<Person>>();
         services.TryAddScoped<ICurrentSession, NoSession>();
+        services.AddSingleton<IChangePublisher, NoChangePublisher>();
         services.AddSingleton(UploadCeiling.Read(configuration));
         services.AddScoped<ICurrentPerson, CurrentPerson>();
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
@@ -96,7 +98,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthenticatorCodeGate, AuthenticatorCodeGateCheck>();
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<ITeamService, TeamService>();
-        services.TryAddSingleton<IChangePublisher, NoChangePublisher>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();

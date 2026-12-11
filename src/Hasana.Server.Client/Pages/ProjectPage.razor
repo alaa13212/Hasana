@@ -11,7 +11,7 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new ChangedItem(ChangeKind.Project, ProjectId))" OnChanged="ReloadAsync"/>
+<LiveWatch Item="@(new LiveItem(ChangeKind.Project, ProjectId))" OnChanged="ReloadAsync"/>
 
 @if (_isMissing)
 {

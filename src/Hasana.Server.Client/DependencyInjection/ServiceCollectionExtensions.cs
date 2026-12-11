@@ -25,7 +25,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserElements, BrowserElements>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<LanguageSelection>();
-        services.AddSingleton<IChangeFeed>(provider => new ChangeFeed(() => ConnectToLiveUpdates(provider.GetRequiredService<NavigationManager>())));
+        services.AddSingleton<IChangeFeed>(provider => new ChangeFeed(() => ConnectToLiveUpdates(provider.GetRequiredService<NavigationManager>()), provider.GetRequiredService<ILogger<ChangeFeed>>()));
         return services;
     }
 

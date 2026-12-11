@@ -6,9 +6,9 @@ namespace Hasana.Server.Apis.LiveUpdates;
 /// <summary>Sends each changed item to the connections watching it, on this container and, with Redis set, on every other.</summary>
 internal sealed class HubChangePublisher(IHubContext<ChangesHub> hub) : IChangePublisher
 {
-    public async Task PublishAsync(IReadOnlyList<ChangedItem> items, CancellationToken cancellationToken)
+    public async Task PublishAsync(IReadOnlyList<LiveItem> items, CancellationToken cancellationToken)
     {
-        foreach (ChangedItem item in items)
+        foreach (LiveItem item in items)
             await hub.Clients.Group(item.ToGroupName()).SendAsync(LiveUpdateMessages.CHANGED, item, cancellationToken);
     }
 }

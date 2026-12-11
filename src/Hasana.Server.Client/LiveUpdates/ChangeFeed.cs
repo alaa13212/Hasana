@@ -6,13 +6,14 @@ namespace Hasana.Server.Client.LiveUpdates;
 
 /// <summary>The live updates of one browser, over a single SignalR connection that opens when the first item is watched.</summary>
 /// <param name="connect">Builds the connection to the live updates hub.</param>
-public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyncDisposable
+/// <param name="logger">Receives what the hub or the network refused.</param>
+public sealed class ChangeFeed(Func<HubConnection> connect, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
 {
-    private readonly Dictionary<ChangedItem, List<Func<Task>>> _watchers = new();
+    private readonly Dictionary<LiveItem, List<Func<Task>>> _watchers = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private HubConnection? _connection;
 
-    public async Task<IAsyncDisposable> WatchAsync(ChangedItem item, Func<Task> onChanged)
+    public async Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
     {
         await _gate.WaitAsync();
         try
@@ -40,7 +41,7 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
     }
 
     /// <summary>Stops running <paramref name="onChanged" /> for <paramref name="item" />, and stops the hub sending its updates once nobody here watches it.</summary>
-    internal async Task StopAsync(ChangedItem item, Func<Task> onChanged)
+    internal async Task StopAsync(LiveItem item, Func<Task> onChanged)
     {
         await _gate.WaitAsync();
         try
@@ -60,7 +61,7 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
         if (_connection is null)
         {
             _connection = connect();
-            _connection.On<ChangedItem>(LiveUpdateMessages.CHANGED, ChangedAsync);
+            _connection.On<LiveItem>(LiveUpdateMessages.CHANGED, ChangedAsync);
             _connection.Reconnected += RefreshAsync;
         }
 
@@ -74,9 +75,9 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
         return true;
     }
 
-    private async Task ChangedAsync(ChangedItem item) => await RunAsync(CallbacksOf(item));
+    private async Task ChangedAsync(LiveItem item) => await RunAsync(CallbacksOf(item));
 
-    /// <summary>Asks the hub for every watched item again after the connection returned, and runs every callback because updates may have been missed.</summary>
+    /// <summary>Watches every item again and runs every callback after the connection returned.</summary>
     private async Task RefreshAsync(string? connectionId)
     {
         await WatchAllAsync();
@@ -85,12 +86,12 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
 
     private async Task WatchAllAsync()
     {
-        foreach (ChangedItem item in WatchedItems())
+        foreach (LiveItem item in WatchedItems())
             await TryInvokeAsync(LiveUpdateMessages.WATCH, item);
     }
 
     /// <summary>Adds a callback for an item; true when nobody watched the item before.</summary>
-    private bool Add(ChangedItem item, Func<Task> onChanged)
+    private bool Add(LiveItem item, Func<Task> onChanged)
     {
         lock (_watchers)
         {
@@ -104,7 +105,7 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
     }
 
     /// <summary>Removes a callback of an item; true when nobody watches the item any more.</summary>
-    private bool Remove(ChangedItem item, Func<Task> onChanged)
+    private bool Remove(LiveItem item, Func<Task> onChanged)
     {
         lock (_watchers)
         {
@@ -116,13 +117,13 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
         }
     }
 
-    private List<ChangedItem> WatchedItems()
+    private List<LiveItem> WatchedItems()
     {
         lock (_watchers)
             return _watchers.Keys.ToList();
     }
 
-    private List<Func<Task>> CallbacksOf(ChangedItem item)
+    private List<Func<Task>> CallbacksOf(LiveItem item)
     {
         lock (_watchers)
             return _watchers.GetValueOrDefault(item)?.ToList() ?? new List<Func<Task>>();
@@ -140,21 +141,22 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
             await callback();
     }
 
-    /// <summary>Starts the connection; false when the hub cannot be reached, which leaves the page without live updates.</summary>
-    private static async Task<bool> TryStartAsync(HubConnection connection)
+    /// <summary>Starts the connection; false when the hub cannot be reached.</summary>
+    private async Task<bool> TryStartAsync(HubConnection connection)
     {
         try
         {
             await connection.StartAsync();
             return true;
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException exception)
         {
+            logger.LogWarning(exception, "Live updates: the hub could not be reached, so this page will not update until it is reloaded");
             return false;
         }
     }
 
-    private async Task TryInvokeAsync(string method, ChangedItem item)
+    private async Task TryInvokeAsync(string method, LiveItem item)
     {
         if (_connection is not { State: HubConnectionState.Connected } connection)
             return;
@@ -163,12 +165,13 @@ public sealed class ChangeFeed(Func<HubConnection> connect) : IChangeFeed, IAsyn
         {
             await connection.InvokeAsync(method, item);
         }
-        catch (HubException)
+        catch (HubException exception)
         {
+            logger.LogWarning(exception, "Live updates: the hub refused {Method} for {Kind} {Id}", method, item.Kind, item.Id);
         }
     }
 
-    private sealed class Watch(ChangeFeed feed, ChangedItem item, Func<Task> onChanged) : IAsyncDisposable
+    private sealed class Watch(ChangeFeed feed, LiveItem item, Func<Task> onChanged) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync() => await feed.StopAsync(item, onChanged);
     }

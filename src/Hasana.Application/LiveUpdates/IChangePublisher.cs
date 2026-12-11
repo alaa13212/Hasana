@@ -4,5 +4,5 @@ namespace Hasana.Application.LiveUpdates;
 public interface IChangePublisher
 {
     /// <summary>Sends a live update naming each of <paramref name="items" />.</summary>
-    Task PublishAsync(IReadOnlyList<ChangedItem> items, CancellationToken cancellationToken);
+    Task PublishAsync(IReadOnlyList<LiveItem> items, CancellationToken cancellationToken);
 }

@@ -1,16 +1,50 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Hasana.Server.Apis.LiveUpdates;
 
 /// <summary>The hub a signed-in browser joins to hear that items it shows changed; it names the item and nothing more.</summary>
-internal sealed class ChangesHub : Hub
+internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks) : Hub
 {
-    /// <summary>Starts sending this connection a message whenever <paramref name="item" /> changes.</summary>
+    private const string WATCH_REFUSED = "This item cannot be watched.";
+
+    /// <summary>
+    ///     Starts sending this connection a message whenever <paramref name="item" /> changes, when the person can read it;
+    ///     otherwise throws a <see cref="HubException" /> that says nothing about the item.
+    /// </summary>
     [HubMethodName(LiveUpdateMessages.WATCH)]
-    public Task WatchAsync(ChangedItem item) => Groups.AddToGroupAsync(Context.ConnectionId, item.ToGroupName());
+    public async Task WatchAsync(LiveItem item)
+    {
+        await RequireReadableAsync(item);
+        await Groups.AddToGroupAsync(Context.ConnectionId, item.ToGroupName());
+    }
 
     /// <summary>Stops sending this connection messages about <paramref name="item" />.</summary>
     [HubMethodName(LiveUpdateMessages.UNWATCH)]
-    public Task UnwatchAsync(ChangedItem item) => Groups.RemoveFromGroupAsync(Context.ConnectionId, item.ToGroupName());
+    public Task UnwatchAsync(LiveItem item) => Groups.RemoveFromGroupAsync(Context.ConnectionId, item.ToGroupName());
+
+    private async Task RequireReadableAsync(LiveItem item)
+    {
+        accessor.HttpContext = Context.GetHttpContext();
+        try
+        {
+            await ReadAsync(item);
+        }
+        catch (RefusedException)
+        {
+            throw new HubException(WATCH_REFUSED);
+        }
+    }
+
+    private Task ReadAsync(LiveItem item) => item.Kind switch
+    {
+        ChangeKind.ProjectList => projects.GetProjectsAsync(Context.ConnectionAborted),
+        ChangeKind.Project => projects.GetProjectAsync(new ProjectQuery { ProjectId = item.Id }, Context.ConnectionAborted),
+        ChangeKind.Task => tasks.GetTaskAsync(item.Id, Context.ConnectionAborted),
+        _ => throw new HubException(WATCH_REFUSED),
+    };
 }

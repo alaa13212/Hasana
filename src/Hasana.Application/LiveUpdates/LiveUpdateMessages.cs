@@ -4,7 +4,7 @@ namespace Hasana.Application.LiveUpdates;
 public static class LiveUpdateMessages
 {
     /// <summary>The path of the hub, which a signed-in browser connects to.</summary>
-    public const string PATH = "/api/v1/live";
+    public const string PATH = "/live";
 
     /// <summary>The message a client sends to start receiving updates about an item.</summary>
     public const string WATCH = "Watch";
@@ -12,6 +12,6 @@ public static class LiveUpdateMessages
     /// <summary>The message a client sends to stop receiving updates about an item.</summary>
     public const string UNWATCH = "Unwatch";
 
-    /// <summary>The message the hub sends with a <see cref="ChangedItem" /> when an item changed.</summary>
+    /// <summary>The message the hub sends with a <see cref="LiveItem" /> when an item changed.</summary>
     public const string CHANGED = "Changed";
 }

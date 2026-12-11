@@ -1,4 +1,3 @@
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -11,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, IChangePublisher changes, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) =>
         await db.Projects.AsNoTracking()
@@ -78,7 +77,6 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
         Section added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = last + 1 };
         db.Sections.Add(added);
         await db.SaveChangesAsync(cancellationToken);
-        await changes.PublishAsync([new ChangedItem(ChangeKind.Project, form.ProjectId)], cancellationToken);
         return added.Id;
     }
 

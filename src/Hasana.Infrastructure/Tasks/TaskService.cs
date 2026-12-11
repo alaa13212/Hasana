@@ -1,4 +1,3 @@
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -10,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRichText richText, IChangePublisher changes, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -43,7 +42,6 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
         TaskItem added = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, Name = form.Name.Trim(), Position = last + 1, CreatedAt = clock.GetUtcNow() };
         db.Tasks.Add(added);
         await db.SaveChangesAsync(cancellationToken);
-        await PublishAsync(added, cancellationToken);
         return added.Id;
     }
 
@@ -56,7 +54,6 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
         TaskItem added = new() { ProjectId = parent.ProjectId, ParentId = parent.Id, Name = form.Name.Trim(), Position = last + 1, CreatedAt = clock.GetUtcNow() };
         db.Tasks.Add(added);
         await db.SaveChangesAsync(cancellationToken);
-        await PublishAsync(added, cancellationToken);
         return added.Id;
     }
 
@@ -68,7 +65,6 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
         task.Name = form.Name.Trim();
         task.Description = form.Description;
         await db.SaveChangesAsync(cancellationToken);
-        await PublishAsync(task, cancellationToken);
     }
 
     public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
@@ -86,7 +82,6 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
         await access.RequireWorkAsync(task.Project.TeamId, cancellationToken);
         task.SetStatus(form.Status, clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
-        await PublishAsync(task, cancellationToken);
     }
 
     public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
@@ -104,17 +99,6 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IRi
             siblings[index].Position = index + 1;
 
         await db.SaveChangesAsync(cancellationToken);
-        await PublishAsync(subtask, cancellationToken);
-    }
-
-    /// <summary>Tells everyone watching the task, its parent task or its project that it changed.</summary>
-    private Task PublishAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        List<ChangedItem> items = [new(ChangeKind.Task, task.Id), new(ChangeKind.Project, task.ProjectId)];
-        if (task.ParentId is { } parentId)
-            items.Add(new ChangedItem(ChangeKind.Task, parentId));
-
-        return changes.PublishAsync(items, cancellationToken);
     }
 
     /// <summary>The task with <paramref name="taskId" /> and its project; refuses with <see cref="Refusal.UnknownTask" />.</summary>

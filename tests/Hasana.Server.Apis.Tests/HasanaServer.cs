@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Apis.Tests;
@@ -49,7 +50,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public T Api<T>(CookieContainer cookies) where T : notnull => Api<T>(CreateDefaultClient(new CookieContainerHandler(cookies)));
 
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
-    public IChangeFeed ChangeFeed(CookieContainer cookies) => new ChangeFeed(() => Connect(cookies));
+    public IChangeFeed ChangeFeed(CookieContainer cookies) => new ChangeFeed(() => Connect(cookies), NullLogger<ChangeFeed>.Instance);
 
     /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
     public HubConnection Connect(CookieContainer cookies) => new HubConnectionBuilder()
@@ -96,6 +97,17 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>Configuration for a server whose install shares live updates between web containers through the Redis at <paramref name="address" />.</summary>
     internal static Action<IWebHostBuilder> Redis(string address) => builder => builder.UseSetting("Hasana:Redis", address);
 
+    /// <summary>Configuration for a worker whose install shares live updates through the Redis at <paramref name="address" />.</summary>
+    internal static Action<IWebHostBuilder> WorkerOnRedis(string address) => builder =>
+    {
+        builder.UseSetting(InstallConfiguration.ROLE_KEY, nameof(ProcessRole.Worker));
+        Redis(address)(builder);
+    };
+
+    /// <summary>Configuration for a server whose live updates cannot be published, as when the Redis server is unreachable.</summary>
+    internal static void FailingPublisher(IWebHostBuilder builder) =>
+        builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher, UnreachablePublisher>());
+
     /// <summary>Configuration for a server whose install sends email, into <paramref name="outbox" />.</summary>
     internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
     {
@@ -121,5 +133,10 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         services.AddSingleton(client);
         services.AddApplicationClient();
         return services.BuildServiceProvider().GetRequiredService<T>();
+    }
+
+    private sealed class UnreachablePublisher : IChangePublisher
+    {
+        public Task PublishAsync(IReadOnlyList<LiveItem> items, CancellationToken cancellationToken) => throw new HttpRequestException("Redis is unreachable.");
     }
 }

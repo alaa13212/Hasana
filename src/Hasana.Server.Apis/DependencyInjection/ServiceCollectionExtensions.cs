@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hasana.Server.Apis.DependencyInjection;
 
@@ -30,16 +31,29 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
-        AddLiveUpdates(services, LiveUpdateSettings.Read(configuration));
+        AddHubPublisher(services, LiveUpdateSettings.Read(configuration));
         return services.AddRemoteServiceServer().AddApplicationRefusals();
     }
 
-    private static void AddLiveUpdates(IServiceCollection services, LiveUpdateSettings settings)
+    /// <summary>
+    ///     Replaces the publisher that publishes nothing with one that reaches the browsers on every web container through the Redis
+    ///     server in <paramref name="configuration" />, for a process that serves no browsers itself; keeps it when no Redis server is set.
+    /// </summary>
+    public static IServiceCollection AddLiveUpdatePublisher(this IServiceCollection services, IConfiguration configuration)
+    {
+        LiveUpdateSettings settings = LiveUpdateSettings.Read(configuration);
+        if (settings.RedisAddress is not null)
+            AddHubPublisher(services, settings);
+
+        return services;
+    }
+
+    private static void AddHubPublisher(IServiceCollection services, LiveUpdateSettings settings)
     {
         ISignalRServerBuilder signalR = services.AddSignalR();
         if (settings.RedisAddress is { } address)
             signalR.AddStackExchangeRedis(address);
 
-        services.AddSingleton<IChangePublisher, HubChangePublisher>();
+        services.Replace(ServiceDescriptor.Singleton<IChangePublisher, HubChangePublisher>());
     }
 }

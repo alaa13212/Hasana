@@ -1,0 +1,81 @@
+using Hasana.Application.LiveUpdates;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Hasana.Infrastructure.LiveUpdates;
+
+/// <summary>Tells everyone watching the projects, sections and tasks a save changed once it has committed; a publisher that fails is logged and never fails the save.</summary>
+internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, ILogger<ChangePublishingInterceptor> logger) : SaveChangesInterceptor
+{
+    private static readonly TimeSpan PUBLISH_TIMEOUT = TimeSpan.FromSeconds(5);
+
+    private readonly List<object> _changed = new();
+
+    public static ChangePublishingInterceptor Create(IServiceProvider provider) =>
+        new(provider.GetRequiredService<IChangePublisher>(), provider.GetRequiredService<ILogger<ChangePublishingInterceptor>>());
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        _changed.Clear();
+        _changed.AddRange(eventData.Context!.ChangeTracker.Entries()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(entry => entry.Entity)
+            .Where(entity => entity is Project or Section or TaskItem));
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        List<LiveItem> items = _changed.SelectMany(ItemsOf).Distinct().ToList();
+        _changed.Clear();
+        await PublishAsync(items);
+        return result;
+    }
+
+    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        _changed.Clear();
+        return base.SaveChangesFailedAsync(eventData, cancellationToken);
+    }
+
+    private static IEnumerable<LiveItem> ItemsOf(object entity)
+    {
+        switch (entity)
+        {
+            case Project project:
+                yield return LiveItem.ProjectList;
+                yield return new LiveItem(ChangeKind.Project, project.Id);
+                break;
+            case Section section:
+                yield return new LiveItem(ChangeKind.Project, section.ProjectId);
+                break;
+            case TaskItem task:
+                yield return new LiveItem(ChangeKind.Task, task.Id);
+                yield return new LiveItem(ChangeKind.Project, task.ProjectId);
+                if (task.ParentId is { } parentId)
+                    yield return new LiveItem(ChangeKind.Task, parentId);
+
+                break;
+        }
+    }
+
+    private async Task PublishAsync(List<LiveItem> items)
+    {
+        if (items.Count == 0)
+            return;
+
+        try
+        {
+            using CancellationTokenSource timeout = new(PUBLISH_TIMEOUT);
+            await publisher.PublishAsync(items, timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Live updates could not be published for {Items} after a save; other browsers keep showing the old data until they refresh. Check that the Redis server in Hasana__Redis is reachable", string.Join(", ", items));
+        }
+    }
+}

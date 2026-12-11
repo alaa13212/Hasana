@@ -8,7 +8,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new ChangedItem(ChangeKind.Task, TaskId))" OnChanged="RefreshAsync"/>
+<LiveWatch Item="@(new LiveItem(ChangeKind.Task, TaskId))" OnChanged="RefreshAsync"/>
 <aside id="task-pane" class="task-pane fixed inset-0 z-30 flex flex-col overflow-y-auto bg-base-100 lg:static lg:z-auto lg:w-2/5 lg:max-w-xl lg:shrink-0">
     <div class="task-pane-bar">
         <h2 class="text-muted text-sm font-medium">@Localizer["TaskPane"]</h2>
@@ -139,7 +139,35 @@
         await Elements.SelectTextAsync("task-name");
     }
 
-    private async Task LoadAsync(bool isEditReset = true, bool isSubtaskReset = true)
+    /// <summary>Loads the task and resets the name and description and the subtask name being typed.</summary>
+    private async Task LoadAsync()
+    {
+        if (!await FetchAsync())
+            return;
+
+        ResetEdit();
+        ResetSubtask();
+    }
+
+    /// <summary>Shows what another person changed, leaving alone any name, description or subtask name being typed.</summary>
+    private async Task RefreshAsync()
+    {
+        bool isEdited = _task is not null && (_edit.Name != _task.Name || _edit.Description != _task.Description);
+        if (await FetchAsync() && !isEdited)
+            ResetEdit();
+    }
+
+    /// <summary>Reloads after a change that leaves the name and description being typed alone.</summary>
+    private async Task ReloadAsync()
+    {
+        if (await FetchAsync())
+            ResetSubtask();
+
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Fetches the task and its parent; false, with the task marked missing, when it is refused.</summary>
+    private async Task<bool> FetchAsync()
     {
         try
         {
@@ -149,34 +177,21 @@
         catch (RefusedException)
         {
             _isMissing = true;
-            return;
-        }
-
-        if (isEditReset)
-        {
-            _edit.TaskId = _task.Id;
-            _edit.Name = _task.Name;
-            _edit.Description = _task.Description;
+            return false;
         }
 
         _subtask.ParentId = _task.Id;
-        if (isSubtaskReset)
-            _subtask.Name = string.Empty;
+        return true;
     }
 
-    /// <summary>Shows what another person changed, leaving alone any name, description or subtask name being typed.</summary>
-    private async Task RefreshAsync()
+    private void ResetEdit()
     {
-        bool isEdited = _task is not null && (_edit.Name != _task.Name || _edit.Description != _task.Description);
-        await LoadAsync(isEditReset: !isEdited, isSubtaskReset: false);
+        _edit.TaskId = _task!.Id;
+        _edit.Name = _task.Name;
+        _edit.Description = _task.Description;
     }
 
-    /// <summary>Reloads after a change that leaves the name and description being typed alone.</summary>
-    private async Task ReloadAsync()
-    {
-        await LoadAsync(isEditReset: false);
-        await OnChanged.InvokeAsync();
-    }
+    private void ResetSubtask() => _subtask.Name = string.Empty;
 
     /// <summary>Reloads after the name and description were saved, so they show what the server kept.</summary>
     private async Task ReloadEditedAsync()

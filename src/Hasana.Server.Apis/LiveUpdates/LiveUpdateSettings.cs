@@ -9,9 +9,9 @@ internal sealed record LiveUpdateSettings(string? RedisAddress)
     /// <summary>The configuration key of the Redis address, set as <c>Hasana__Redis</c>.</summary>
     public const string REDIS_KEY = "Hasana:Redis";
 
-    /// <summary>Whether updates travel through Redis.</summary>
-    public bool IsShared => RedisAddress is not null;
-
-    public static LiveUpdateSettings Read(IConfiguration configuration) =>
-        new(string.IsNullOrWhiteSpace(configuration[REDIS_KEY]) ? null : configuration[REDIS_KEY]!.Trim());
+    public static LiveUpdateSettings Read(IConfiguration configuration)
+    {
+        string? address = configuration[REDIS_KEY];
+        return new LiveUpdateSettings(string.IsNullOrWhiteSpace(address) ? null : address.Trim());
+    }
 }
