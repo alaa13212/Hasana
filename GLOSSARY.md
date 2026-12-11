@@ -104,7 +104,10 @@ The lead of a team, acting as lead of every team below it.
 A person who triages a team's intake and assigns its members on the lead's behalf, in that team and every team below it.
 
 **Guest**:
-A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but never assigns, reviews or is assigned.
+A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but is never assigned and never reviews; assigns only as a lead or Dispatcher of a team above.
+
+**Lead-only team**:
+A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.
 
 **Intake**:
 A team's queue of tasks assigned to the team with no person yet; anyone can read it, and its lead and dispatchers act on it.
@@ -123,6 +126,21 @@ A project, owned by one team, whose List view shows every task by default; the k
 
 **Backlog**:
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
+
+**Public project**:
+A project every person in the workspace may read, with its tasks; the default.
+_Avoid_: Open project
+
+**Private project**:
+A project only workspace admins, the people who work on its owning team's projects, and its Project members may read, with its tasks; the people who work on a team's projects are its members, leads and Dispatchers and the leads and Dispatchers of every team above it, and guests and the plain members of a team above are not among them. Whoever works on its owning team's projects may change its visibility after creation.
+_Avoid_: Hidden project, restricted project
+
+**Project member**:
+A person added to a Private project by someone who works on its owning team's projects, so that people outside that team may read the project and its tasks; a project member may read but not change it.
+_Avoid_: Collaborator, guest (a guest is a team role)
+
+**Visibility**:
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.
 
 **Section**:
 A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first.
@@ -167,6 +185,10 @@ The people a task has passed through by hand-off, from its Requester to its assi
 **Follower**:
 A person who receives a task's updates without being its assignee; anyone can follow any task.
 _Avoid_: Collaborator
+
+**Live-update watch**:
+A browser's listening, while a project, a task or the list of projects is on its screen, for other people's changes to that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+_Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
 An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]".

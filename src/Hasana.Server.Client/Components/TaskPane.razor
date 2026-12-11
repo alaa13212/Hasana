@@ -1,3 +1,5 @@
+@using Hasana.Application.People
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
@@ -7,6 +9,11 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="RefreshAsync"/>
+@if (_task?.ParentId is { } parentId)
+{
+    <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, parentId))" OnChanged="RefreshAsync"/>
+}
 <aside id="task-pane" class="task-pane fixed inset-0 z-30 flex flex-col overflow-y-auto bg-base-100 lg:static lg:z-auto lg:w-2/5 lg:max-w-xl lg:shrink-0">
     <div class="task-pane-bar">
         <h2 class="text-muted text-sm font-medium">@Localizer["TaskPane"]</h2>
@@ -33,8 +40,11 @@
 
         @if (_task.CanEdit)
         {
-            <OptionPicker TValue="WorkStatus" Id="task-status" Label="@Localizer["Status"]" Items="STATUSES" ItemText="Localizer.Name"
-                          Value="_task.Status" ValueChanged="SetStatusAsync" Class="select-sm w-auto self-start"/>
+            <div class="flex flex-wrap items-center gap-3">
+                <OptionPicker TValue="WorkStatus" Id="task-status" Label="@Localizer["Status"]" Items="STATUSES" ItemText="Localizer.Name"
+                              Value="_task.Status" ValueChanged="SetStatusAsync" Class="select-sm w-auto"/>
+                @AssigneeView
+            </div>
             <RefusalForm Id="task-form" Model="_edit" Send="SaveAsync" SubmitText="@Localizer["SaveTask"]" OnAccepted="ReloadEditedAsync">
                 <FormSection>
                     <TextField Id="task-name" Label="@Localizer["TaskName"]" IsLabelHidden="true" InputClass="task-title-input" MaxLength="TaskItem.MAX_NAME_LENGTH"
@@ -46,7 +56,10 @@
         }
         else
         {
-            <StatusBadge Status="_task.Status"/>
+            <div class="flex flex-wrap items-center gap-3">
+                <StatusBadge Status="_task.Status"/>
+                @AssigneeView
+            </div>
             <p class="task-title-input"><UserText Text="@_task.Name"/></p>
             <div class="task-description rich-text" dir="auto">
                 @if (_task.Description.Length == 0)
@@ -94,10 +107,23 @@
 @code {
     private static readonly IReadOnlyList<WorkStatus> STATUSES = Enum.GetValues<WorkStatus>();
 
+    private RenderFragment AssigneeView => @<text>
+        @if (_task!.CanAssign)
+        {
+            <OptionPicker TValue="PersonSummary" Id="task-assignee" Label="@Localizer["Assignee"]" Items="_choices" ItemText="@(person => person.Name)"
+                          Value="_task.Assignee" ValueChanged="AssignAsync" Class="select-sm w-auto"/>
+        }
+        else
+        {
+            <p id="task-assignee" class="text-sm"><span class="text-muted">@Localizer["Assignee"]: </span>@if (_task.Assignee is { } assignee) { <UserText Text="@assignee.Name"/> } else { @Localizer["Unassigned"] }</p>
+        }
+    </text>;
+
     private readonly TaskEditForm _edit = new();
     private readonly NewSubtaskForm _subtask = new();
     private TaskDetail? _task;
     private TaskDetail? _parent;
+    private IReadOnlyList<PersonSummary> _choices = [];
     private Refusal? _refusal;
     private bool _isMissing;
     private bool _isNamePending;
@@ -137,7 +163,35 @@
         await Elements.SelectTextAsync("task-name");
     }
 
-    private async Task LoadAsync(bool isEditReset = true)
+    /// <summary>Loads the task and resets the name and description and the subtask name being typed.</summary>
+    private async Task LoadAsync()
+    {
+        if (!await FetchAsync())
+            return;
+
+        ResetEdit();
+        ResetSubtask();
+    }
+
+    /// <summary>Shows what another person changed, leaving alone any name, description or subtask name being typed.</summary>
+    private async Task RefreshAsync()
+    {
+        bool isEdited = _task is not null && (_edit.Name != _task.Name || _edit.Description != _task.Description);
+        if (await FetchAsync() && !isEdited)
+            ResetEdit();
+    }
+
+    /// <summary>Reloads after a change that leaves the name and description being typed alone.</summary>
+    private async Task ReloadAsync()
+    {
+        if (await FetchAsync())
+            ResetSubtask();
+
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Fetches the task and its parent; false, with the task marked missing, when it is refused.</summary>
+    private async Task<bool> FetchAsync()
     {
         try
         {
@@ -147,26 +201,22 @@
         catch (RefusedException)
         {
             _isMissing = true;
-            return;
+            return false;
         }
 
-        if (isEditReset)
-        {
-            _edit.TaskId = _task.Id;
-            _edit.Name = _task.Name;
-            _edit.Description = _task.Description;
-        }
-
+        _choices = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
         _subtask.ParentId = _task.Id;
-        _subtask.Name = string.Empty;
+        return true;
     }
 
-    /// <summary>Reloads after a change that leaves the name and description being typed alone.</summary>
-    private async Task ReloadAsync()
+    private void ResetEdit()
     {
-        await LoadAsync(isEditReset: false);
-        await OnChanged.InvokeAsync();
+        _edit.TaskId = _task!.Id;
+        _edit.Name = _task.Name;
+        _edit.Description = _task.Description;
     }
+
+    private void ResetSubtask() => _subtask.Name = string.Empty;
 
     /// <summary>Reloads after the name and description were saved, so they show what the server kept.</summary>
     private async Task ReloadEditedAsync()
@@ -183,6 +233,13 @@
 
     private Task SetStatusAsync(WorkStatus status) =>
         ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));
+
+    private Task AssignAsync(PersonSummary person) =>
+        ActAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, PersonId = person.Id }, CancellationToken.None));
+
+    /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
+    private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>
+        assignee is null || assignable.Contains(assignee) ? assignable : [assignee, .. assignable];
 
     private Task MoveAsync(TaskRow subtask, int places) =>
         ActAsync(() => TaskService.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask.Id, Places = places }, CancellationToken.None));

@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 
@@ -29,6 +30,16 @@ public interface ITaskService
 
     /// <summary>Sets a task's status, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Assigns a task to a person of its owning team, who is never a Guest. A lead or Dispatcher of the team or a team
+    ///     above may, and a member too unless the team is lead-only; refuses with <see cref="Refusal.AssignmentNotAllowed" />,
+    ///     <see cref="Refusal.GuestCannotBeAssigned" /> or <see cref="Refusal.AssigneeNotInTeam" />.
+    /// </summary>
+    Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>The people <see cref="AssignTaskAsync" /> accepts for a task, by name; none when the caller may not assign it.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>Moves a subtask among its siblings, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken);

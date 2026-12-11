@@ -1,10 +1,13 @@
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,13 +19,16 @@ public sealed class ProjectPageTests : LocalisedContextBase
     private readonly StubTaskService _tasks = new();
     private readonly StubBrowserTextArea _textArea = new();
     private readonly StubBrowserElements _elements = new();
+    private readonly StubChangeFeed _feed = new();
 
     public ProjectPageTests()
     {
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
+        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
+        Services.AddSingleton<IChangeFeed>(_feed);
     }
 
     [Theory]
@@ -417,6 +423,62 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_pane_offers_the_assignable_people_and_choosing_one_assigns_them()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+
+        Assert.Equal(["Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
+        page.Find("#task-assignee").Change("0");
+
+        AssignTaskForm sent = Assert.Single(_tasks.Assignments);
+        Assert.Equal((StubProjectService.SETUP_TASK, 7L), (sent.TaskId, sent.PersonId));
+        Assert.Equal(["Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
+    }
+
+    [Fact]
+    public void A_refused_assignment_shows_what_it_was_refused_for()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        _tasks.Refusal = Refusal.AssignmentNotAllowed;
+
+        page.Find("#task-assignee").Change("1");
+
+        Assert.Contains("lead-only", page.Find("#task-pane [role=alert]").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Assignee:", "Unassigned")]
+    [InlineData("ar", "المُسنَد إليه:", "غير مُسنَد")]
+    public void Someone_who_may_not_assign_sees_the_assignee_without_a_picker(string code, string label, string nobody)
+    {
+        UseLanguage(code);
+        _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanAssign = false };
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Open(page, 21);
+
+        Assert.Empty(page.FindAll("select#task-assignee"));
+        Assert.Equal($"{label} {nobody}", page.Find("p#task-assignee").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Assignee")]
+    [InlineData("ar", "المُسنَد إليه")]
+    public void The_assignee_picker_speaks_its_language(string code, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Open(page, 21);
+
+        Assert.Equal(label, page.Find("label.select:has(#task-assignee) .label").TextContent);
+    }
+
+    [Fact]
     public void The_pane_lists_subtasks_in_order_and_moving_one_sends_how_far()
     {
         UseLanguage("en");
@@ -459,6 +521,21 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_subtask_pane_shows_its_parent_s_new_name_when_someone_else_renames_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        page.Find("#subtask-open-41").Click();
+        Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig" };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal("Subtask of Set up the new rig", page.Find("#subtask-of").TextContent);
+    }
+
+    [Fact]
     public void Closing_the_pane_removes_it()
     {
         UseLanguage("en");
@@ -482,6 +559,157 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         AssertFitsAPhone(page);
     }
+
+    [Theory]
+    [InlineData("en", "People with access", "Add to project")]
+    [InlineData("ar", "أصحاب الوصول", "إضافة إلى المشروع")]
+    public void A_private_project_lists_its_members_and_offers_adding_only_people_who_are_not_members(string code, string heading, string add)
+    {
+        UseLanguage(code);
+        MakeLaunchPrivate();
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#project-members-section h2").TextContent.Trim());
+        Assert.Equal([StubTeamService.SAAD.Name], page.FindAll("#project-members li bdi").Select(name => name.TextContent));
+        Assert.Equal(add, page.Find("#add-project-member-form button[type=submit]").TextContent);
+        Assert.Equal(2, page.Find("#new-project-member").QuerySelectorAll("option").Length - 1);
+        Assert.DoesNotContain(StubTeamService.SAAD.Email, page.Find("#new-project-member").InnerHtml);
+    }
+
+    [Theory]
+    [InlineData("en", "Visibility", "Public to the workspace", "Private")]
+    [InlineData("ar", "الرؤية", "عام لمساحة العمل", "خاص")]
+    public void An_editor_changes_the_visibility_of_a_project(string code, string label, string publicText, string privateText)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal([publicText, privateText], page.FindAll("#project-visibility option").Select(option => option.TextContent));
+        Assert.Equal(label, page.Find("label:has(#project-visibility) .label").TextContent);
+
+        page.Find("#project-visibility").Change("1");
+
+        Assert.Equal((StubProjectService.LAUNCH, ProjectVisibility.Private), (_projects.VisibilityChanges.Single().ProjectId, _projects.VisibilityChanges.Single().Visibility));
+    }
+
+    [Fact]
+    public void Someone_who_cannot_edit_cannot_change_the_visibility()
+    {
+        MakeLaunchPrivate(canEdit: false);
+
+        Assert.Empty(Show().FindAll("#project-visibility"));
+    }
+
+    [Fact]
+    public void A_public_project_has_no_member_list() => Assert.Empty(Show().FindAll("#project-members-section"));
+
+    [Fact]
+    public void An_editor_adds_and_removes_members()
+    {
+        UseLanguage("en");
+        MakeLaunchPrivate();
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#new-project-member").Change("1");
+        page.Find("#add-project-member-form").Submit();
+        page.Find($"#remove-project-member-{StubTeamService.SAAD.Id}").Click();
+
+        Assert.Equal((StubProjectService.LAUNCH, StubTeamService.HUDA.Id), (_projects.Added.Single().ProjectId, _projects.Added.Single().PersonId));
+        Assert.Equal([StubTeamService.SAAD.Id], _projects.Removed);
+        Assert.Equal("Remove Saad Al-Qahtani", page.Find($"#remove-project-member-{StubTeamService.SAAD.Id}").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void Someone_who_cannot_edit_sees_the_members_without_controls()
+    {
+        UseLanguage("en");
+        MakeLaunchPrivate(canEdit: false);
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Single(page.FindAll("#project-members li"));
+        Assert.Empty(page.FindAll("#project-members button"));
+        Assert.Empty(page.FindAll("#add-project-member-form"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_member_list_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        MakeLaunchPrivate();
+        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+
+        AssertFitsAPhone(Show());
+    }
+
+    [Fact]
+    public async Task A_task_added_by_someone_else_appears_in_the_list_without_reloading()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal([new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)], _feed.Watching);
+        _projects.Launch = _projects.Launch with
+        {
+            Sections = [new ProjectSectionView(null, null, [.. _projects.Launch.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), _projects.Launch.Sections[1]],
+        };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)));
+
+        Assert.Equal("Grade the reel", page.Find("#task-name-23").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_subtask_added_by_someone_else_appears_in_the_open_pane_and_the_pane_is_watched_only_while_open()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Subtasks = [.. _tasks.Tasks[21].Subtasks, new TaskRow(43, "Weight the paint", WorkStatus.ToDo, 0)] };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal("Weight the paint", page.Find("#subtask-open-43").TextContent.Trim());
+        page.Find("#close-task").Click();
+        Assert.DoesNotContain(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
+    }
+
+    [Fact]
+    public async Task A_change_by_someone_else_updates_the_fields_untouched_but_keeps_what_is_being_typed()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig", Description = "Rig it" };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal(("Set up the new rig", "Rig it"), (page.Find("#task-name").GetAttribute("value"), page.Find("#task-description").GetAttribute("value")));
+        page.Find("#task-name").Change("My own name");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Theirs again" };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal("My own name", page.Find("#task-name").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_stops_watching()
+    {
+        UseLanguage("en");
+        Show();
+
+        await DisposeComponentsAsync();
+
+        Assert.Empty(_feed.Watching);
+    }
+
+    private void MakeLaunchPrivate(bool canEdit = true) =>
+        _projects.Launch = _projects.Launch with { Visibility = ProjectVisibility.Private, CanEdit = canEdit };
 
     private static void Open(IRenderedComponent<ProjectPage> page, long taskId) => page.Find($"#task-{taskId}").Click();
 

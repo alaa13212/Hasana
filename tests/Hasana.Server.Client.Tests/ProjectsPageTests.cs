@@ -1,8 +1,10 @@
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,11 +13,26 @@ namespace Hasana.Server.Client.Tests;
 public sealed class ProjectsPageTests : LocalisedContextBase
 {
     private readonly StubProjectService _projects = new();
+    private readonly StubChangeFeed _feed = new();
 
     public ProjectsPageTests()
     {
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITeamService>(new StubTeamService());
+        Services.AddSingleton<IChangeFeed>(_feed);
+    }
+
+    [Fact]
+    public async Task A_project_created_by_someone_else_appears_in_the_list_without_reloading()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        Assert.Equal([LiveItem.ProjectList], _feed.Watching);
+        _projects.Projects = [.. _projects.Projects, new ProjectSummary(3, "Summer", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.ART, "Art")];
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
+
+        Assert.Equal(3, page.FindAll("#projects li").Count);
     }
 
     [Theory]
@@ -44,6 +61,24 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Equal("Backlog", page.Find("#projects li:nth-child(1) .badge").TextContent);
         Assert.Equal("Owned by Art", page.Find("#projects li:nth-child(1) .text-sm").TextContent);
         Assert.Equal("Delivery project", page.Find("#projects li:nth-child(2) .badge").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Private")]
+    [InlineData("ar", "خاص")]
+    public void A_private_project_is_marked_and_a_public_one_is_not(string code, string marker)
+    {
+        UseLanguage(code);
+        _projects.Projects =
+        [
+            new ProjectSummary(1, "Reorganisation", ProjectKind.Delivery, ProjectVisibility.Private, StubTeamService.ART, "Art"),
+            new ProjectSummary(2, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.ART, "Art"),
+        ];
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal(marker, page.Find("#projects li:nth-child(1) .badge-ghost").TextContent);
+        Assert.Empty(page.FindAll("#projects li:nth-child(2) .badge-ghost"));
     }
 
     [Theory]

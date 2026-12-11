@@ -1,4 +1,5 @@
 @attribute [Route(ProjectPage.ROUTE)]
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
@@ -9,6 +10,8 @@
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Project, ProjectId))" OnChanged="ReloadAsync"/>
 
 @if (_isMissing)
 {
@@ -30,8 +33,14 @@ else
                         <p id="owned-by" dir="auto">@Localizer["OwnedBy", detail.TeamName]</p>
                         <span aria-hidden="true">·</span>
                         <span class="badge badge-sm">@Localizer.Name(detail.Kind)</span>
+                        <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
                     </div>
                 </div>
+                @if (detail.CanEdit)
+                {
+                    <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
+                                  Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
+                }
                 <OptionPicker TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name"
                               Value="detail.Filter" ValueChanged="FilterAsync" Class="select-sm w-auto"/>
             </div>
@@ -70,6 +79,11 @@ else
                     </FormSection>
                 </RefusalForm>
             }
+
+            @if (detail.Visibility == ProjectVisibility.Private)
+            {
+                <ProjectMembers @key="ProjectId" ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
+            }
         </div>
 
         @if (_openTaskId is { } taskId)
@@ -85,6 +99,7 @@ else
     public const string ROUTE = "/projects/{ProjectId:long}";
 
     private static readonly IReadOnlyList<TaskFilter> FILTERS = Enum.GetValues<TaskFilter>();
+    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
 
     private readonly NewSectionForm _section = new();
     private ProjectDetail? _detail;
@@ -189,6 +204,21 @@ else
     {
         _filter = filter;
         return ReloadAsync();
+    }
+
+    private async Task VisibilityAsync(ProjectVisibility visibility)
+    {
+        _refusal = null;
+        try
+        {
+            await ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await ReloadAsync();
     }
 
     private Task AddSectionAsync(NewSectionForm form) => ProjectService.AddSectionAsync(form, CancellationToken.None);

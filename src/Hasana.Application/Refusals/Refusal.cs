@@ -146,6 +146,9 @@ public enum Refusal
     /// <summary>The project kind is not Delivery or Backlog.</summary>
     UnknownProjectKind,
 
+    /// <summary>The project visibility is not Public or Private.</summary>
+    UnknownProjectVisibility,
+
     /// <summary>No project has this id.</summary>
     UnknownProject,
 
@@ -166,6 +169,15 @@ public enum Refusal
 
     /// <summary>The status is not one of the task statuses.</summary>
     UnknownStatus,
+
+    /// <summary>Only a lead or Dispatcher of the team or a team above assigns its tasks when it is lead-only; a member assigns otherwise, and a Guest or an outsider never does unless they lead or dispatch for a team above it.</summary>
+    AssignmentNotAllowed,
+
+    /// <summary>The person to assign is a Guest of the team, and Guests are never assigned.</summary>
+    GuestCannotBeAssigned,
+
+    /// <summary>The person to assign does not belong to the team that owns the task.</summary>
+    AssigneeNotInTeam,
 
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
     ProjectChangeNotAllowed,

@@ -1,14 +1,20 @@
 using System.Net;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.SignIn;
+using Hasana.Server.Apis.LiveUpdates;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Apis.Tests;
@@ -44,6 +50,18 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// </summary>
     public T Api<T>(CookieContainer cookies) where T : notnull => Api<T>(CreateDefaultClient(new CookieContainerHandler(cookies)));
 
+    /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
+    public IChangeFeed ChangeFeed(CookieContainer cookies) => new ChangeFeed(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), () => Connect(cookies), NullLogger<ChangeFeed>.Instance);
+
+    /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
+    public HubConnection Connect(CookieContainer cookies) => new HubConnectionBuilder()
+        .WithUrl(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), options =>
+        {
+            options.Transports = HttpTransportType.LongPolling;
+            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = Server.CreateHandler() };
+        })
+        .Build();
+
     /// <summary>Starts a provider sign-in through <paramref name="signIn" />: the address the browser goes to the provider at.</summary>
     public static Task<string> StartProviderSignInAsync(ISignInService signIn) =>
         signIn.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = BROWSER_ADDRESS }, TestContext.Current.CancellationToken);
@@ -77,6 +95,24 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
     };
 
+    /// <summary>Configuration for a server whose install shares live updates between web containers through the Redis at <paramref name="address" />.</summary>
+    internal static Action<IWebHostBuilder> Redis(string address) => builder => builder.UseSetting(LiveUpdateSettings.REDIS_KEY, address);
+
+    /// <summary>Configuration for a worker whose install shares live updates through the Redis at <paramref name="address" />.</summary>
+    internal static Action<IWebHostBuilder> WorkerOnRedis(string address) => builder =>
+    {
+        builder.UseSetting(InstallConfiguration.ROLE_KEY, nameof(ProcessRole.Worker));
+        Redis(address)(builder);
+    };
+
+    /// <summary>Configuration for a server whose live updates cannot be published, as when the Redis server is unreachable.</summary>
+    internal static void FailingPublisher(IWebHostBuilder builder) =>
+        builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher, UnreachablePublisher>());
+
+    /// <summary>Configuration for a server whose live updates never finish publishing, as when the Redis server accepts the connection and then says nothing.</summary>
+    internal static void HangingPublisher(IWebHostBuilder builder) =>
+        builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher, SilentPublisher>());
+
     /// <summary>Configuration for a server whose install sends email, into <paramref name="outbox" />.</summary>
     internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
     {
@@ -102,5 +138,15 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         services.AddSingleton(client);
         services.AddApplicationClient();
         return services.BuildServiceProvider().GetRequiredService<T>();
+    }
+
+    private sealed class SilentPublisher : IChangePublisher
+    {
+        public Task PublishAsync(IReadOnlyList<LiveItem> items, CancellationToken cancellationToken) => new TaskCompletionSource().Task.WaitAsync(cancellationToken);
+    }
+
+    private sealed class UnreachablePublisher : IChangePublisher
+    {
+        public Task PublishAsync(IReadOnlyList<LiveItem> items, CancellationToken cancellationToken) => throw new HttpRequestException("Redis is unreachable.");
     }
 }

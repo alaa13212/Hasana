@@ -1,4 +1,5 @@
 @attribute [Route(ProjectsPage.ROUTE)]
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
@@ -8,6 +9,7 @@
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
+<LiveWatch Item="LiveItem.ProjectList" OnChanged="LoadAsync"/>
 <PageHeading Text="@Localizer["Projects"]"/>
 
 @if (_projects is null || _teams is null)
@@ -25,6 +27,7 @@ else
                     <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
                 </div>
                 <span class="badge">@Localizer.Name(project.Kind)</span>
+                <VisibilityBadge Visibility="project.Visibility"/>
             </ItemTemplate>
         </ItemList>
 
@@ -32,6 +35,7 @@ else
             <FormSection>
                 <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
                 <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
+                <EnumField TEnum="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" @bind-Value="_newProject.Visibility"/>
                 <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
                              @bind-Value="_newProject.TeamId"/>
             </FormSection>

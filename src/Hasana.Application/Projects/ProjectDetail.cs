@@ -8,6 +8,7 @@ public sealed record ProjectDetail(
     long Id,
     string Name,
     ProjectKind Kind,
+    ProjectVisibility Visibility,
     long TeamId,
     string TeamName,
     bool CanEdit,

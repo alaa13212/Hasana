@@ -3,8 +3,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -12,7 +14,7 @@ namespace Hasana.Infrastructure.Teams;
 
 internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, TimeProvider clock) : ITeamService
 {
-    private long CallerId => session.PersonId ?? throw new InvalidOperationException("Team requests need a signed-in person.");
+    private long CallerId => session.RequirePersonId();
 
     public async Task<TeamList> GetTeamsAsync(CancellationToken cancellationToken)
     {
@@ -37,13 +39,15 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
         return members.OrderBy(member => member.Role).ThenBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    public async Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken) =>
-        await db.People.AsNoTracking()
+    public async Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken)
+    {
+        List<Person> people = await db.People.AsNoTracking()
             .Where(person => person.DeactivatedAt == null)
             .OrderBy(person => person.Name)
             .ThenBy(person => person.Id)
-            .Select(person => new PersonSummary(person.Id, person.Name, person.Email))
             .ToListAsync(cancellationToken);
+        return people.Select(PersonSummary.From).ToList();
+    }
 
     public async Task<long> CreateTeamAsync(NewTeamForm form, CancellationToken cancellationToken)
     {

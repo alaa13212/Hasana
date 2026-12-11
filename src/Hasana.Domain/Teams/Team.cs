@@ -13,6 +13,9 @@ public sealed class Team
     /// <summary>The id of the team this one sits under; null at the top of the tree.</summary>
     public long? ParentId { get; set; }
 
+    /// <summary>Whether only the team's lead and Dispatchers assign its tasks, not every member.</summary>
+    public bool IsLeadOnly { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public Team? Parent { get; set; }
