@@ -1,8 +1,10 @@
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,11 +13,26 @@ namespace Hasana.Server.Client.Tests;
 public sealed class ProjectsPageTests : LocalisedContextBase
 {
     private readonly StubProjectService _projects = new();
+    private readonly StubChangeFeed _feed = new();
 
     public ProjectsPageTests()
     {
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITeamService>(new StubTeamService());
+        Services.AddSingleton<IChangeFeed>(_feed);
+    }
+
+    [Fact]
+    public async Task A_project_created_by_someone_else_appears_in_the_list_without_reloading()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        Assert.Equal([LiveItem.ProjectList], _feed.Watching);
+        _projects.Projects = [.. _projects.Projects, new ProjectSummary(3, "Summer", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.ART, "Art")];
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
+
+        Assert.Equal(3, page.FindAll("#projects li").Count);
     }
 
     [Theory]

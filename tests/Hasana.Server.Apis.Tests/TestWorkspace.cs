@@ -9,6 +9,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly string _database;
+    private readonly List<HasanaServer> _others = new();
 
     public HasanaServer Server { get; }
 
@@ -31,10 +33,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
         Server = server;
     }
 
-    public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres)
+    public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null)
     {
         string database = await postgres.CreateDatabaseAsync();
-        TestWorkspace workspace = new(database, new HasanaServer(database));
+        TestWorkspace workspace = new(database, new HasanaServer(database, configure));
         CookieContainer browser = new();
         await workspace.Server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         SignInState state = await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct);
@@ -46,7 +48,21 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
         Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
-    public async ValueTask DisposeAsync() => await Server.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        foreach (HasanaServer other in _others)
+            await other.DisposeAsync();
+
+        await Server.DisposeAsync();
+    }
+
+    /// <summary>Another web container on this workspace's database, as a second container of the same install.</summary>
+    public HasanaServer AddServer(Action<IWebHostBuilder>? configure = null)
+    {
+        HasanaServer other = new(_database, configure);
+        _others.Add(other);
+        return other;
+    }
 
     public async Task<long> CreateTeamAsync(string name, long? parentId = null) =>
         await Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = name, ParentId = parentId }, Ct);
@@ -84,10 +100,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     private Member SignedIn(CookieContainer browser, long id) =>
-        new(id, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser));
+        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser));
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
-    internal sealed record Member(long Id, ITeamService Teams, IProjectService Projects, ITaskService Tasks)
+    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks)
     {
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
 

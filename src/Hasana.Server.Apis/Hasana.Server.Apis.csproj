@@ -3,6 +3,12 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hasana.Server.Apis.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Hasana.Application\Hasana.Application.csproj" />
     <ProjectReference Include="..\Hasana.RemoteService.Server\Hasana.RemoteService.Server.csproj" />
     <ProjectReference Include="..\Hasana.RemoteService.Generator\Hasana.RemoteService.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

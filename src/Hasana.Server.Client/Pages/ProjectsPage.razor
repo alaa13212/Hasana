@@ -1,4 +1,5 @@
 @attribute [Route(ProjectsPage.ROUTE)]
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
@@ -8,6 +9,7 @@
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
+<LiveWatch Item="LiveItem.ProjectList" OnChanged="LoadAsync"/>
 <PageHeading Text="@Localizer["Projects"]"/>
 
 @if (_projects is null || _teams is null)

@@ -1,5 +1,9 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hasana.Server.Client.DependencyInjection;
@@ -7,8 +11,8 @@ namespace Hasana.Server.Client.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers the interface's own services: localisation, browser storage, keys and clipboard, the language selection and the
-    ///     browser's clock and time zone.
+    ///     Registers the interface's own services: localisation, browser storage, keys and clipboard, the language selection, the
+    ///     browser's clock and time zone and its live updates.
     /// </summary>
     public static IServiceCollection AddServerClient(this IServiceCollection services)
     {
@@ -21,6 +25,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserElements, BrowserElements>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<LanguageSelection>();
+        services.AddSingleton<IChangeFeed>(provider =>
+        {
+            Uri hubUrl = provider.GetRequiredService<NavigationManager>().ToAbsoluteUri(LiveUpdateMessages.PATH);
+            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), provider.GetRequiredService<ILogger<ChangeFeed>>());
+        });
         return services;
     }
+
+    private static HubConnection ConnectToLiveUpdates(Uri hubUrl) =>
+        new HubConnectionBuilder().WithUrl(hubUrl).WithAutomaticReconnect().Build();
 }

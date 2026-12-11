@@ -1,0 +1,24 @@
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>Counts the live updates a test's watcher received and lets the test wait for the next one.</summary>
+internal sealed class ChangeSignal
+{
+    private static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(30);
+
+    private static readonly TimeSpan QUIET = TimeSpan.FromSeconds(1);
+
+    private readonly SemaphoreSlim _received = new(0);
+
+    /// <summary>The watcher's callback: counts one live update.</summary>
+    public Task SignalAsync()
+    {
+        _received.Release();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Waits for one live update to arrive.</summary>
+    public async Task WaitAsync() => Assert.True(await _received.WaitAsync(TIMEOUT, TestContext.Current.CancellationToken), "No live update arrived.");
+
+    /// <summary>Fails when a live update arrives within a short quiet time.</summary>
+    public async Task AssertNoneAsync() => Assert.False(await _received.WaitAsync(QUIET, TestContext.Current.CancellationToken), "A live update arrived.");
+}

@@ -186,6 +186,10 @@ The people a task has passed through by hand-off, from its Requester to its assi
 A person who receives a task's updates without being its assignee; anyone can follow any task.
 _Avoid_: Collaborator
 
+**Live-update watch**:
+A browser's listening, while a project, a task or the list of projects is on its screen, for other people's changes to that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+_Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
+
 **Agent**:
 An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]".
 _Avoid_: Bot account (an agent has no account of its own)

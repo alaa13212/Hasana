@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -6,6 +7,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +19,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     private readonly StubTaskService _tasks = new();
     private readonly StubBrowserTextArea _textArea = new();
     private readonly StubBrowserElements _elements = new();
+    private readonly StubChangeFeed _feed = new();
 
     public ProjectPageTests()
     {
@@ -25,6 +28,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
+        Services.AddSingleton<IChangeFeed>(_feed);
     }
 
     [Theory]
@@ -517,6 +521,21 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_subtask_pane_shows_its_parent_s_new_name_when_someone_else_renames_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        page.Find("#subtask-open-41").Click();
+        Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig" };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal("Subtask of Set up the new rig", page.Find("#subtask-of").TextContent);
+    }
+
+    [Fact]
     public void Closing_the_pane_removes_it()
     {
         UseLanguage("en");
@@ -625,6 +644,68 @@ public sealed class ProjectPageTests : LocalisedContextBase
         _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
 
         AssertFitsAPhone(Show());
+    }
+
+    [Fact]
+    public async Task A_task_added_by_someone_else_appears_in_the_list_without_reloading()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal([new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)], _feed.Watching);
+        _projects.Launch = _projects.Launch with
+        {
+            Sections = [new ProjectSectionView(null, null, [.. _projects.Launch.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), _projects.Launch.Sections[1]],
+        };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)));
+
+        Assert.Equal("Grade the reel", page.Find("#task-name-23").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_subtask_added_by_someone_else_appears_in_the_open_pane_and_the_pane_is_watched_only_while_open()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Subtasks = [.. _tasks.Tasks[21].Subtasks, new TaskRow(43, "Weight the paint", WorkStatus.ToDo, 0)] };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal("Weight the paint", page.Find("#subtask-open-43").TextContent.Trim());
+        page.Find("#close-task").Click();
+        Assert.DoesNotContain(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
+    }
+
+    [Fact]
+    public async Task A_change_by_someone_else_updates_the_fields_untouched_but_keeps_what_is_being_typed()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig", Description = "Rig it" };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal(("Set up the new rig", "Rig it"), (page.Find("#task-name").GetAttribute("value"), page.Find("#task-description").GetAttribute("value")));
+        page.Find("#task-name").Change("My own name");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Theirs again" };
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Equal("My own name", page.Find("#task-name").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_stops_watching()
+    {
+        UseLanguage("en");
+        Show();
+
+        await DisposeComponentsAsync();
+
+        Assert.Empty(_feed.Watching);
     }
 
     private void MakeLaunchPrivate(bool canEdit = true) =>
