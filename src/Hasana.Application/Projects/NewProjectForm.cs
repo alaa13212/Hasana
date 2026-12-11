@@ -14,7 +14,7 @@ public sealed class NewProjectForm
     public ProjectKind Kind { get; set; } = ProjectKind.Delivery;
 
     [DefinedValue(Refusal.UnknownProjectVisibility)]
-    public ProjectVisibility Visibility { get; set; } = ProjectVisibility.Workspace;
+    public ProjectVisibility Visibility { get; set; } = ProjectVisibility.Public;
 
     /// <summary>The id of the owning team; null until one is picked.</summary>
     [Chosen(Refusal.UnknownTeam)]

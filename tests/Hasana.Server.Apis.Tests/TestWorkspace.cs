@@ -81,11 +81,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
     internal sealed record Member(long Id, ITeamService Teams, IProjectService Projects, ITaskService Tasks)
     {
-        public Task<long> CreateProjectAsync(string name, long teamId) =>
-            Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId }, Ct);
+        public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
 
-        public Task<long> CreatePrivateProjectAsync(string name, long teamId) =>
-            Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId, Visibility = ProjectVisibility.Private }, Ct);
+        public Task<long> CreateProjectAsync(string name, (long TeamId, ProjectVisibility Visibility) place) =>
+            Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = place.TeamId, Visibility = place.Visibility }, Ct);
 
         public Task<long> CreateBacklogAsync(string name, long teamId) =>
             Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = teamId, Kind = ProjectKind.Backlog }, Ct);

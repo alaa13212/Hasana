@@ -25,10 +25,7 @@ else
                     <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
                 </div>
                 <span class="badge">@Localizer.Name(project.Kind)</span>
-                @if (project.Visibility == ProjectVisibility.Private)
-                {
-                    <span class="badge badge-ghost">@Localizer.Name(project.Visibility)</span>
-                }
+                <VisibilityBadge Visibility="project.Visibility"/>
             </ItemTemplate>
         </ItemList>
 

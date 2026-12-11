@@ -30,10 +30,7 @@ else
                         <p id="owned-by" dir="auto">@Localizer["OwnedBy", detail.TeamName]</p>
                         <span aria-hidden="true">·</span>
                         <span class="badge badge-sm">@Localizer.Name(detail.Kind)</span>
-                        @if (detail.Visibility == ProjectVisibility.Private)
-                        {
-                            <span class="badge badge-sm badge-ghost">@Localizer.Name(detail.Visibility)</span>
-                        }
+                        <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
                     </div>
                 </div>
                 <OptionPicker TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name"
@@ -73,6 +70,11 @@ else
                                    InputClass="font-semibold" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_section.Name"/>
                     </FormSection>
                 </RefusalForm>
+            }
+
+            @if (detail.Visibility == ProjectVisibility.Private)
+            {
+                <ProjectMembers @key="ProjectId" ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
             }
         </div>
 

@@ -597,7 +597,7 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>قائمة الأعمال المؤجلة</value>
   </data>
-  <data name="ProjectVisibilityWorkspace" xml:space="preserve">
+  <data name="ProjectVisibilityPublic" xml:space="preserve">
     <value>عام لمساحة العمل</value>
   </data>
   <data name="ProjectVisibilityPrivate" xml:space="preserve">
@@ -605,6 +605,15 @@
   </data>
   <data name="ProjectVisibility" xml:space="preserve">
     <value>الرؤية</value>
+  </data>
+  <data name="ProjectMembers" xml:space="preserve">
+    <value>أصحاب الوصول</value>
+  </data>
+  <data name="NoProjectMembers" xml:space="preserve">
+    <value>لم تتم إضافة أحد. من يعملون على مشاريع الفريق المالك يمكنهم قراءة هذا المشروع أصلًا.</value>
+  </data>
+  <data name="AddToProject" xml:space="preserve">
+    <value>إضافة إلى المشروع</value>
   </data>
   <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
     <value>اختر عامًا لمساحة العمل أو خاصًا.</value>

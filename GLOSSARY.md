@@ -129,8 +129,12 @@ A project every person in the workspace may read, with its tasks; the default.
 _Avoid_: Open project
 
 **Private project**:
-A project only the people who work on its owning team's projects may read, with its tasks, as members, leads and Dispatchers of that team or a team above it do; guests and workspace admins with no such role do not.
+A project only workspace admins, the people who work on its owning team's projects, and its Project members may read, with its tasks; the people who work on a team's projects are its members, leads and Dispatchers and those of the teams above it, and guests are not among them.
 _Avoid_: Hidden project, restricted project
+
+**Project member**:
+A person added to a Private project by someone who works on its owning team's projects, so that people outside that team may read the project and its tasks; a project member may read but not change it.
+_Avoid_: Collaborator, guest (a guest is a team role)
 
 **Visibility**:
 The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.

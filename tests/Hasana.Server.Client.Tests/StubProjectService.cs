@@ -17,12 +17,12 @@ internal sealed class StubProjectService : IProjectService
 
     public IReadOnlyList<ProjectSummary> Projects { get; set; } =
     [
-        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ProjectVisibility.Workspace, StubTeamService.ART, "Art"),
-        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Workspace, StubTeamService.CHARACTERS, "الشخصيات"),
+        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ProjectVisibility.Public, StubTeamService.ART, "Art"),
+        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.CHARACTERS, "الشخصيات"),
     ];
 
     /// <summary>The Launch project's List view: one task in no section and a section with one task.</summary>
-    public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Workspace, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All,
+    public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All,
     [
         new ProjectSectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
         new ProjectSectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
@@ -36,6 +36,13 @@ internal sealed class StubProjectService : IProjectService
     public List<NewSectionForm> Sections { get; } = new();
 
     public List<ProjectQuery> Queries { get; } = new();
+
+    /// <summary>The people the project has as members.</summary>
+    public List<ProjectMemberSummary> Members { get; } = new();
+
+    public List<ProjectMemberForm> Added { get; } = new();
+
+    public List<long> Removed { get; } = new();
 
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => Task.FromResult(Projects);
 
@@ -60,6 +67,23 @@ internal sealed class StubProjectService : IProjectService
         RefuseIfSet();
         Sections.Add(new NewSectionForm { ProjectId = form.ProjectId, Name = form.Name });
         return Task.FromResult(200L + Sections.Count);
+    }
+
+    public Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ProjectMemberSummary>>(Members.ToList());
+
+    public Task AddMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Added.Add(new ProjectMemberForm { ProjectId = form.ProjectId, PersonId = form.PersonId });
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveMemberAsync(long projectId, long personId, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Removed.Add(personId);
+        return Task.CompletedTask;
     }
 
     private void RefuseIfSet()

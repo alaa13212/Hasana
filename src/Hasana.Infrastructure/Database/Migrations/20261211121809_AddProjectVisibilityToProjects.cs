@@ -16,7 +16,7 @@ internal partial class AddProjectVisibilityToProjects : Migration
             type: "character varying(20)",
             maxLength: 20,
             nullable: false,
-            defaultValue: "Workspace");
+            defaultValue: "Public");
     }
 
     /// <inheritdoc />

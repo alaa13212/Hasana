@@ -25,6 +25,9 @@ public sealed class Project
 
     public Team Team { get; set; } = null!;
 
+    /// <summary>The people added to the project.</summary>
+    public List<ProjectMember> Members { get; set; } = new();
+
     /// <summary>The filter the project's List view starts with.</summary>
     public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
 }

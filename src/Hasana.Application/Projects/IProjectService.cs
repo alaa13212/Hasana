@@ -6,7 +6,7 @@ namespace Hasana.Application.Projects;
 [RemoteService]
 public interface IProjectService
 {
-    /// <summary>Every project in the workspace, ordered by name.</summary>
+    /// <summary>Every project the person may read, ordered by name.</summary>
     Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -20,4 +20,13 @@ public interface IProjectService
 
     /// <summary>Adds a section after the project's last one and answers its id, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken);
+
+    /// <summary>The people added to a project, ordered by name; refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>Adds a person to a project, who may then read it; adding someone already added changes nothing. Under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    Task AddMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken);
+
+    /// <summary>Removes a person from a project, under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    Task RemoveMemberAsync(long projectId, long personId, CancellationToken cancellationToken);
 }

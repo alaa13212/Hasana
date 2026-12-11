@@ -1,0 +1,82 @@
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Teams
+@inject IProjectService ProjectService
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-members-section" Heading="@Localizer["ProjectMembers"]">
+    <RefusalAlert Refusal="_refusal"/>
+    <ItemList TItem="ProjectMemberSummary" Id="project-members" Items="_members" EmptyText="@Localizer["NoProjectMembers"]">
+        <ItemTemplate Context="member">
+            <span class="list-col-grow"><UserText Text="@member.Name"/></span>
+            @if (CanEdit)
+            {
+                <ActionButton Id="@($"remove-project-member-{member.PersonId}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                              AriaLabel="@Localizer["RemoveMember", member.Name]" OnClick="() => RemoveAsync(member)"/>
+            }
+        </ItemTemplate>
+    </ItemList>
+
+    @if (CanEdit)
+    {
+        <RefusalForm Id="add-project-member-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddToProject"]" OnAccepted="LoadAsync">
+            <FormSection Legend="@Localizer["AddPerson"]">
+                <OptionField TValue="long?" Id="new-project-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
+                             @bind-Value="_form.PersonId"/>
+            </FormSection>
+        </RefusalForm>
+    }
+</PageSection>
+
+@code {
+    private readonly ProjectMemberForm _form = new();
+    private IReadOnlyList<ProjectMemberSummary> _members = [];
+    private IReadOnlyList<PersonSummary> _people = [];
+    private Refusal? _refusal;
+
+    /// <summary>The id of the project whose members are shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Whether the person may add and remove members.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>No one yet, then every active person who is not a member.</summary>
+    private IReadOnlyList<long?> Candidates =>
+        [null, .. _people.Where(person => _members.All(member => member.PersonId != person.Id)).Select(person => (long?)person.Id)];
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _members = await ProjectService.GetMembersAsync(ProjectId, CancellationToken.None);
+        _people = CanEdit ? await TeamService.GetPeopleAsync(CancellationToken.None) : [];
+        _form.ProjectId = ProjectId;
+        _form.PersonId = null;
+    }
+
+    private string PersonText(long? personId) =>
+        _people.FirstOrDefault(candidate => candidate.Id == personId) is { } person
+            ? Localizer["PersonAndEmail", person.Name, person.Email]
+            : Localizer["ChoosePerson"];
+
+    private Task AddAsync(ProjectMemberForm form) => ProjectService.AddMemberAsync(form, CancellationToken.None);
+
+    private async Task RemoveAsync(ProjectMemberSummary member)
+    {
+        _refusal = null;
+        try
+        {
+            await ProjectService.RemoveMemberAsync(ProjectId, member.PersonId, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+}

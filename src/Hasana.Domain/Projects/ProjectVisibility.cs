@@ -4,8 +4,8 @@ namespace Hasana.Domain.Projects;
 public enum ProjectVisibility
 {
     /// <summary>Everyone in the workspace.</summary>
-    Workspace,
+    Public,
 
-    /// <summary>Only those who work on the owning team's projects.</summary>
+    /// <summary>Workspace admins, those who work on the owning team's projects, and the project's members.</summary>
     Private,
 }

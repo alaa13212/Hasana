@@ -4,30 +4,32 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Visibility;
 
-/// <summary>Everything one person may read, as the one definition that every project and task query and check shares.</summary>
+/// <summary>What one person may read: the one definition every project and task query shares.</summary>
 public sealed class ReadScope
 {
-    private readonly Func<Project, bool> _canReadProject;
-    private readonly Func<TaskItem, bool> _canReadTask;
+    /// <summary>The id of the person the scope belongs to.</summary>
+    public long PersonId { get; }
 
-    /// <summary>The projects the person may read, for a database query.</summary>
+    /// <summary>The projects the person may read.</summary>
     public Expression<Func<Project, bool>> Projects { get; }
 
-    /// <summary>The tasks the person may read, through the project they sit in, for a database query.</summary>
+    /// <summary>The tasks the person may read, through the project they sit in.</summary>
     public Expression<Func<TaskItem, bool>> Tasks { get; }
 
-    /// <summary>Creates the scope of someone who works on the projects of <paramref name="workedTeamIds" />.</summary>
-    public ReadScope(IReadOnlyCollection<long> workedTeamIds)
+    /// <summary>Creates the scope of <paramref name="personId" /> with <paramref name="reach" />.</summary>
+    public ReadScope(long personId, ReadReach reach)
     {
-        Projects = project => project.Visibility == ProjectVisibility.Workspace || workedTeamIds.Contains(project.TeamId);
-        Tasks = task => task.Project.Visibility == ProjectVisibility.Workspace || workedTeamIds.Contains(task.Project.TeamId);
-        _canReadProject = Projects.Compile();
-        _canReadTask = Tasks.Compile();
+        PersonId = personId;
+        bool isAdmin = reach.IsWorkspaceAdmin;
+        IReadOnlyCollection<long> workedTeamIds = reach.WorkedTeamIds;
+        Projects = project => isAdmin
+                              || project.Visibility == ProjectVisibility.Public
+                              || workedTeamIds.Contains(project.TeamId)
+                              || project.Members.Any(member => member.PersonId == personId);
+        Tasks = task => !Equals(task.Project, null)
+                        && (isAdmin
+                            || task.Project.Visibility == ProjectVisibility.Public
+                            || workedTeamIds.Contains(task.Project.TeamId)
+                            || task.Project.Members.Any(member => member.PersonId == personId));
     }
-
-    /// <summary>Whether the person may read <paramref name="project" />.</summary>
-    public bool CanRead(Project project) => _canReadProject(project);
-
-    /// <summary>Whether the person may read <paramref name="task" />, whose project is loaded.</summary>
-    public bool CanRead(TaskItem task) => _canReadTask(task);
 }
