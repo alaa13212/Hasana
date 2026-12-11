@@ -32,7 +32,7 @@
 
         @if (_task.CanEdit)
         {
-            <RefusalForm Id="task-form" Model="_edit" Send="SaveAsync" SubmitText="@Localizer["SaveTask"]" OnAccepted="ReloadAsync">
+            <RefusalForm Id="task-form" Model="_edit" Send="SaveAsync" SubmitText="@Localizer["SaveTask"]" OnAccepted="ReloadEditedAsync">
                 <FormSection>
                     <TextField Id="task-name" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_edit.Name"/>
                     <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
@@ -133,7 +133,7 @@
         await Elements.SelectTextAsync("task-name");
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool isEditReset = true)
     {
         try
         {
@@ -146,14 +146,26 @@
             return;
         }
 
-        _edit.TaskId = _task.Id;
-        _edit.Name = _task.Name;
-        _edit.Description = _task.Description;
+        if (isEditReset)
+        {
+            _edit.TaskId = _task.Id;
+            _edit.Name = _task.Name;
+            _edit.Description = _task.Description;
+        }
+
         _subtask.ParentId = _task.Id;
         _subtask.Name = string.Empty;
     }
 
+    /// <summary>Reloads after a change that leaves the name and description being typed alone.</summary>
     private async Task ReloadAsync()
+    {
+        await LoadAsync(isEditReset: false);
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Reloads after the name and description were saved, so they show what the server kept.</summary>
+    private async Task ReloadEditedAsync()
     {
         await LoadAsync();
         await OnChanged.InvokeAsync();
