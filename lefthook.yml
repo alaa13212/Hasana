@@ -1,17 +1,26 @@
+# Mirrors .github/workflows/ci.yml: pre-commit runs every fast check, pre-push runs the tests.
 pre-commit:
   piped: true
   commands:
     logical-css:
-      run: sh scripts/check-logical-css.sh
+      run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
     build:
       run: dotnet build Hasana.slnx -warnaserror
-    inspectcode:
-      run: sh scripts/inspect.sh
+    format:
+      run: dotnet format Hasana.slnx --verify-no-changes --no-restore
     no-ponytail-comments:
       run: sh scripts/no-ponytail.sh
+    third-party-notices:
+      run: sh scripts/third-party-notices.sh --check
+    inspectcode:
+      run: sh scripts/inspect.sh
 
 pre-push:
   commands:
     leak-guard:
       run: sh scripts/leak-guard.sh
       use_stdin: true
+    test:
+      run: dotnet build Hasana.slnx && dotnet test --no-build
+    release-versioning:
+      run: sh scripts/next-version.test.sh

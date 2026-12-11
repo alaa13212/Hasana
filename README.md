@@ -43,7 +43,7 @@ dotnet build Hasana.slnx
 dotnet test
 ```
 
-`lefthook install` turns on the pre-commit build and inspectcode checks and the pre-push leak guard. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
+`lefthook install` runs the same checks as CI: build, format, inspectcode and the script checks before each commit, and the tests and leak guard before each push. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
 
 ## Releases
 
