@@ -106,6 +106,9 @@ A person who triages a team's intake and assigns its members on the lead's behal
 **Guest**:
 A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but never assigns, reviews or is assigned.
 
+**Lead-only team**:
+A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.
+
 **Intake**:
 A team's queue of tasks assigned to the team with no person yet; anyone can read it, and its lead and dispatchers act on it.
 

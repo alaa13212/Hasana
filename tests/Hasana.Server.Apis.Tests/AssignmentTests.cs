@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -61,6 +62,44 @@ public sealed class AssignmentTests(PostgresContainer postgres) : IAsyncLifetime
         await lina.AssignAsync(task, sara.Id);
 
         Assert.Equal(sara.Id, (await lina.Tasks.GetTaskAsync(task, Ct)).Assignee!.Id);
+    }
+
+    [Fact]
+    public async Task A_Guest_of_a_team_who_leads_a_team_above_assigns_in_it()
+    {
+        long characters = await _workspace.CreateTeamAsync("Characters", _art);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = characters, PersonId = lina.Id, Role = TeamRole.Guest }, Ct);
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (characters, TeamRole.Member));
+        long task = await sara.QuickAddAsync(await sara.CreateProjectAsync("Heroes", characters), "Sculpt");
+        await _workspace.MakeLeadOnlyAsync(characters);
+
+        await lina.AssignAsync(task, sara.Id);
+
+        Assert.Equal(sara.Id, (await lina.Tasks.GetTaskAsync(task, Ct)).Assignee!.Id);
+    }
+
+    [Fact]
+    public async Task A_parent_lead_is_not_assigned_in_a_team_below_without_a_membership_there()
+    {
+        long characters = await _workspace.CreateTeamAsync("Characters", _art);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (characters, TeamRole.Member));
+        long task = await sara.QuickAddAsync(await sara.CreateProjectAsync("Heroes", characters), "Sculpt");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotInTeam, () => sara.AssignAsync(task, lina.Id));
+        Assert.DoesNotContain(lina.Id, (await sara.Tasks.GetAssignableAsync(task, Ct)).Select(person => person.Id));
+    }
+
+    [Fact]
+    public async Task The_assignable_people_are_the_team_without_Guests_for_someone_who_may_assign()
+    {
+        TestWorkspace.Member guest = await _workspace.AddPersonToAsync("Gus Farouk", (_art, TeamRole.Guest));
+
+        Assert.Equal(["Huda Karim", "Mona Al-Saud"], (await _mona.Tasks.GetAssignableAsync(_task, Ct)).Select(person => person.Name));
+        Assert.Empty(await guest.Tasks.GetAssignableAsync(_task, Ct));
+        Assert.True((await _mona.Tasks.GetTaskAsync(_task, Ct)).CanAssign);
+        Assert.False((await guest.Tasks.GetTaskAsync(_task, Ct)).CanAssign);
     }
 
     [Fact]

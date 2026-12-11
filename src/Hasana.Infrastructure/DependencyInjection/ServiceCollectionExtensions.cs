@@ -94,7 +94,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthenticatorCodeGate, AuthenticatorCodeGateCheck>();
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<ITeamService, TeamService>();
-        services.AddScoped<IAssignments, Assignments>();
+        services.AddScoped<IAssignmentGate, AssignmentGate>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();

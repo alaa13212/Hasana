@@ -417,6 +417,62 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_pane_offers_the_assignable_people_and_choosing_one_assigns_them()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+
+        Assert.Equal(["Unassigned", "Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
+        page.Find("#task-assignee").Change("1");
+
+        AssignTaskForm sent = Assert.Single(_tasks.Assignments);
+        Assert.Equal((StubProjectService.SETUP_TASK, 7L), (sent.TaskId, sent.PersonId));
+        Assert.Equal(["Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
+    }
+
+    [Fact]
+    public void A_refused_assignment_shows_what_it_was_refused_for()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        _tasks.Refusal = Refusal.AssignmentNotAllowed;
+
+        page.Find("#task-assignee").Change("1");
+
+        Assert.Contains("lead-only", page.Find("#task-pane [role=alert]").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Assignee:", "Unassigned")]
+    [InlineData("ar", "المُسنَد إليه:", "غير مُسنَد")]
+    public void Someone_who_may_not_assign_sees_the_assignee_without_a_picker(string code, string label, string nobody)
+    {
+        UseLanguage(code);
+        _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanAssign = false };
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Open(page, 21);
+
+        Assert.Empty(page.FindAll("select#task-assignee"));
+        Assert.Equal($"{label} {nobody}", page.Find("p#task-assignee").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Assignee")]
+    [InlineData("ar", "المُسنَد إليه")]
+    public void The_assignee_picker_speaks_its_language(string code, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Open(page, 21);
+
+        Assert.Equal(label, page.Find("label.select:has(#task-assignee) .label").TextContent);
+    }
+
+    [Fact]
     public void The_pane_lists_subtasks_in_order_and_moving_one_sends_how_far()
     {
         UseLanguage("en");

@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -11,10 +12,10 @@ internal sealed class StubTaskService : ITaskService
     {
         [StubProjectService.SETUP_TASK] = new TaskDetail(StubProjectService.SETUP_TASK, StubProjectService.LAUNCH, "Launch", null, "Set up the rig",
             "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
-            [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)], null),
+            [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)], null, true),
         [StubProjectService.REVIEW_TASK] = new TaskDetail(StubProjectService.REVIEW_TASK, StubProjectService.LAUNCH, "Launch", null, "Review shots",
-            string.Empty, string.Empty, WorkStatus.ToDo, true, [], null),
-        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [], null),
+            string.Empty, string.Empty, WorkStatus.ToDo, true, [], null, true),
+        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [], null, true),
     };
 
     /// <summary>What every change refuses with, or null to accept it.</summary>
@@ -32,6 +33,11 @@ internal sealed class StubTaskService : ITaskService
 
     public List<MoveSubtaskForm> Moves { get; } = new();
 
+    public List<AssignTaskForm> Assignments { get; } = new();
+
+    /// <summary>The people the pane offers for any task.</summary>
+    public List<PersonSummary> Assignable { get; } = new() { new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") };
+
     public Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken) =>
         Tasks.TryGetValue(taskId, out TaskDetail? task) ? Task.FromResult(task) : throw new RefusedException(Application.Refusals.Refusal.UnknownTask);
 
@@ -42,9 +48,14 @@ internal sealed class StubTaskService : ITaskService
         return Task.FromResult(300L + QuickAdds.Count);
     }
 
+    public Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PersonSummary>>(Assignable);
+
     public Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
+        Assignments.Add(new AssignTaskForm { TaskId = form.TaskId, PersonId = form.PersonId });
+        Tasks[form.TaskId] = Tasks[form.TaskId] with { Assignee = Assignable.Single(person => person.Id == form.PersonId) };
         return Task.CompletedTask;
     }
 

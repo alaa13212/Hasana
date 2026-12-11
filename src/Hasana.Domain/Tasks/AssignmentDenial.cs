@@ -1,6 +1,6 @@
-namespace Hasana.Domain.Teams;
+namespace Hasana.Domain.Tasks;
 
-/// <summary>Why <see cref="AssignmentRule" /> does not let someone assign a person to a team's task.</summary>
+/// <summary>Why <see cref="AssignmentRule" /> refuses an assignment.</summary>
 public enum AssignmentDenial
 {
     /// <summary>The assigner may not assign in this team: a Guest, someone outside it, or anyone but a lead or Dispatcher while it is lead-only.</summary>

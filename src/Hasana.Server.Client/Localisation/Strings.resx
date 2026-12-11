@@ -831,6 +831,12 @@
   <data name="DescriptionPlaceholder" xml:space="preserve">
     <value>Describe the task</value>
   </data>
+  <data name="Assignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>Unassigned</value>
+  </data>
   <data name="Status" xml:space="preserve">
     <value>Status</value>
   </data>

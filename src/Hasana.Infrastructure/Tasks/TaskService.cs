@@ -6,12 +6,11 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
-using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAssignments assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -24,7 +23,8 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAs
             .ToListAsync(cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, task.Project.Name, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
-            await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks, await FindAssigneeAsync(task.AssigneeId, cancellationToken));
+            await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks,
+            task.Assignee is null ? null : PersonSummary.From(task.Assignee), await assignments.MayAssignAsync(task.Project.TeamId, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -96,6 +96,9 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAs
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
+        await assignments.ListAssignableAsync((await FindAsync(taskId, cancellationToken)).Project.TeamId, cancellationToken);
+
     public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
     {
         TaskItem subtask = await FindAsync(form.SubtaskId, cancellationToken);
@@ -113,13 +116,8 @@ internal sealed class TaskService(HasanaDbContext db, IProjectAccess access, IAs
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<PersonSummary?> FindAssigneeAsync(long? personId, CancellationToken cancellationToken) =>
-        personId is null
-            ? null
-            : await db.People.AsNoTracking().Where(person => person.Id == personId).Select(person => new PersonSummary(person.Id, person.Name, person.Email)).SingleAsync(cancellationToken);
-
     /// <summary>The task with <paramref name="taskId" /> and its project; refuses with <see cref="Refusal.UnknownTask" />.</summary>
     private async Task<TaskItem> FindAsync(long taskId, CancellationToken cancellationToken) =>
-        await db.Tasks.Include(task => task.Project).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
+        await db.Tasks.Include(task => task.Project).Include(task => task.Assignee).SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken)
         ?? throw new RefusedException(Refusal.UnknownTask);
 }

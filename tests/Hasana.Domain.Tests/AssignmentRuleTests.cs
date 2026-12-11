@@ -1,3 +1,4 @@
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Domain.Tests;
@@ -32,6 +33,24 @@ public sealed class AssignmentRuleTests
         TeamRights rights = TREE.RightsIn(CHARACTERS, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [ART] = TeamRole.Dispatcher }));
 
         Assert.Null(AssignmentRule.Check(new AssignmentAttempt(rights, IsLeadOnly: true, TeamRole.Member)));
+    }
+
+    [Theory]
+    [InlineData(TeamRole.Lead)]
+    [InlineData(TeamRole.Dispatcher)]
+    public void A_Guest_of_a_team_who_leads_or_dispatches_a_team_above_assigns_in_it(TeamRole roleAbove)
+    {
+        TeamRights rights = TREE.RightsIn(CHARACTERS, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [ART] = roleAbove, [CHARACTERS] = TeamRole.Guest }));
+
+        Assert.Null(AssignmentRule.Check(new AssignmentAttempt(rights, IsLeadOnly: true, TeamRole.Member)));
+    }
+
+    [Fact]
+    public void A_Guest_of_a_team_who_is_a_member_above_does_not_assign_in_it()
+    {
+        TeamRights rights = TREE.RightsIn(CHARACTERS, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [ART] = TeamRole.Member, [CHARACTERS] = TeamRole.Guest }));
+
+        Assert.Equal(AssignmentDenial.AssignerNotAllowed, AssignmentRule.Check(new AssignmentAttempt(rights, IsLeadOnly: false, TeamRole.Member)));
     }
 
     [Theory]

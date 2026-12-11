@@ -1,0 +1,30 @@
+using Hasana.Domain.Teams;
+
+namespace Hasana.Domain.Tasks;
+
+/// <summary>The rule for assigning a person to a team's task.</summary>
+public static class AssignmentRule
+{
+    /// <summary>Whether someone with <paramref name="assigner" /> rights assigns in a team: a lead or Dispatcher always, a member unless the team is lead-only, a Guest or outsider never.</summary>
+    public static bool MayAssign(TeamRights assigner, bool isLeadOnly)
+    {
+        if (assigner.Has(TeamRight.Dispatch))
+            return true;
+
+        return !isLeadOnly && assigner.Role == TeamRole.Member;
+    }
+
+    /// <summary>Why the assigner may not assign the person, or null when they may.</summary>
+    public static AssignmentDenial? Check(AssignmentAttempt attempt)
+    {
+        if (!MayAssign(attempt.Assigner, attempt.IsLeadOnly))
+            return AssignmentDenial.AssignerNotAllowed;
+
+        return attempt.AssigneeRole switch
+        {
+            null => AssignmentDenial.AssigneeNotInTeam,
+            TeamRole.Guest => AssignmentDenial.AssigneeIsGuest,
+            _ => null,
+        };
+    }
+}

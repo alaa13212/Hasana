@@ -831,6 +831,12 @@
   <data name="DescriptionPlaceholder" xml:space="preserve">
     <value>صف المهمة</value>
   </data>
+  <data name="Assignee" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>غير مُسنَد</value>
+  </data>
   <data name="Status" xml:space="preserve">
     <value>الحالة</value>
   </data>
