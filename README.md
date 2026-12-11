@@ -20,6 +20,7 @@ Install configuration is set in the environment:
 |---|---|---|
 | `ConnectionStrings__Hasana` | none | The PostgreSQL connection string. |
 | `Hasana__Role` | `all` | `all` serves pages and runs background jobs; `web` runs no jobs; `worker` serves no pages. Background jobs queue in PostgreSQL, so a large install can run the same image as web and worker containers with no broker. |
+| `Hasana__Redis` | none | A Redis address such as `redis:6379`. Live updates reach people on the container they are connected to; set it when you run several web containers so a change made on one reaches people on the others. Optional: one container needs only PostgreSQL. |
 | `Hasana__MigrateOnStart` | `true` | `false` stops migrating on start, so you migrate on your own schedule with `docker compose run --rm hasana migrate`, which applies pending migrations and exits. |
 | `Hasana__UploadCeilingMegabytes` | `100` | The largest attachment size limit, in megabytes, any organisation setting may allow. Lowering it lowers a larger limit with it. |
 | `Hasana__Email__SmtpHost` | none | The SMTP server that sends invites and password reset links. Without it Hasana sends no email: invites are copied links and passwords cannot be reset by email. |

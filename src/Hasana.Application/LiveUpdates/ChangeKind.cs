@@ -1,0 +1,11 @@
+namespace Hasana.Application.LiveUpdates;
+
+/// <summary>What kind of item a live update names.</summary>
+public enum ChangeKind
+{
+    /// <summary>A project, whose List view shows its tasks and sections.</summary>
+    Project,
+
+    /// <summary>A task, whose pane shows its name, description, status and subtasks.</summary>
+    Task,
+}

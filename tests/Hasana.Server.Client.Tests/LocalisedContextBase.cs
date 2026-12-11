@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 using Bunit;
 using Hasana.Domain.Localisation;
 using Hasana.Server.Client.DependencyInjection;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Tests;
@@ -18,6 +20,7 @@ public abstract partial class LocalisedContextBase : BunitContext
     protected LocalisedContextBase()
     {
         Services.AddServerClient();
+        Services.AddSingleton<IChangeFeed, StubChangeFeed>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

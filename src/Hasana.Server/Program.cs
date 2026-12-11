@@ -1,6 +1,7 @@
 using Hasana.Infrastructure.DependencyInjection;
 using Hasana.Server;
 using Hasana.Server.Apis.DependencyInjection;
+using Hasana.Server.Apis.Extensions;
 using Hasana.Server.Apis.RemoteServices;
 
 if (args is [MigrateCommand.NAME, ..])
@@ -15,7 +16,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<PrepareDatabaseOnStart>();
 builder.Services.AddInfrastructure(builder.Configuration, role.ShouldRunJobs);
 if (role.ShouldServePages)
-    builder.Services.AddServerApis();
+    builder.Services.AddServerApis(builder.Configuration);
 
 WebApplication app = builder.Build();
 
@@ -25,6 +26,7 @@ if (role.ShouldServePages)
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapRemoteServices().RequireAuthorization();
+    app.MapLiveUpdates();
     app.MapFallbackToFile("index.html");
 }
 

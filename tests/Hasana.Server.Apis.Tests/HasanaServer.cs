@@ -1,12 +1,16 @@
 using System.Net;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.SignIn;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -44,6 +48,18 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// </summary>
     public T Api<T>(CookieContainer cookies) where T : notnull => Api<T>(CreateDefaultClient(new CookieContainerHandler(cookies)));
 
+    /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
+    public IChangeFeed ChangeFeed(CookieContainer cookies) => new ChangeFeed(() => Connect(cookies));
+
+    /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
+    public HubConnection Connect(CookieContainer cookies) => new HubConnectionBuilder()
+        .WithUrl(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), options =>
+        {
+            options.Transports = HttpTransportType.LongPolling;
+            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = Server.CreateHandler() };
+        })
+        .Build();
+
     /// <summary>Starts a provider sign-in through <paramref name="signIn" />: the address the browser goes to the provider at.</summary>
     public static Task<string> StartProviderSignInAsync(ISignInService signIn) =>
         signIn.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = BROWSER_ADDRESS }, TestContext.Current.CancellationToken);
@@ -76,6 +92,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.UseSetting(InstallConfiguration.ROLE_KEY, role.ToString());
         builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
     };
+
+    /// <summary>Configuration for a server whose install shares live updates between web containers through the Redis at <paramref name="address" />.</summary>
+    internal static Action<IWebHostBuilder> Redis(string address) => builder => builder.UseSetting("Hasana:Redis", address);
 
     /// <summary>Configuration for a server whose install sends email, into <paramref name="outbox" />.</summary>
     internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
