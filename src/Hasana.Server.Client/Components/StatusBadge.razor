@@ -1,0 +1,11 @@
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="badge status-badge" data-status="@Status">@Localizer.Name(Status)</span>
+
+@code {
+    /// <summary>The work status shown, as its name after a dot of its colour.</summary>
+    [Parameter, EditorRequired]
+    public WorkStatus Status { get; set; }
+}

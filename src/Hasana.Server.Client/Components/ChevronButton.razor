@@ -1,13 +1,8 @@
 <button type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@AriaLabel" @onclick="OnClick">
-    <svg class="size-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" d="@(IsForward ? FORWARD_PATH : BACKWARD_PATH)"/>
-    </svg>
+    <Icon Name="@(IsForward ? IconName.ChevronRight : IconName.ChevronLeft)" Class="size-4 rtl:rotate-180"/>
 </button>
 
 @code {
-    private const string FORWARD_PATH = "M9 6l6 6-6 6";
-    private const string BACKWARD_PATH = "M15 6l-6 6 6 6";
-
     /// <summary>Whether the chevron points to what comes next in the reading direction, rather than to what came before.</summary>
     [Parameter]
     public bool IsForward { get; set; }

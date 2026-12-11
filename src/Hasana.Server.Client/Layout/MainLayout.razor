@@ -1,12 +1,14 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
 
 <SignInGate Route="@Home.ROUTE" Context="state">
     <CascadingValue Value="state.Person!" IsFixed="true">
         <div class="drawer lg:drawer-open">
-            <input id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
+            <input @key="_drawerKey" id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
             <div class="drawer-content flex min-h-screen flex-col">
                 <TopBar/>
-                <main class="flex-1 p-4 wrap-anywhere">
+                <main class="flex-1 px-4 py-5 wrap-anywhere lg:px-8">
                     @Body
                 </main>
             </div>
@@ -20,4 +22,17 @@
 @code {
     /// <summary>The id of the checkbox that opens the side navigation on narrow screens.</summary>
     public const string DRAWER_ID = "shell-drawer";
+
+    private int _drawerKey;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += CloseDrawer;
+
+    public void Dispose() => Navigation.LocationChanged -= CloseDrawer;
+
+    /// <summary>Closes the side navigation on a narrow screen once a place in it is opened, by drawing its toggle afresh.</summary>
+    private void CloseDrawer(object? sender, LocationChangedEventArgs args)
+    {
+        _drawerKey++;
+        StateHasChanged();
+    }
 }

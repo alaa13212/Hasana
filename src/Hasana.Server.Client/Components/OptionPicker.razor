@@ -1,6 +1,6 @@
 @typeparam TValue
 
-<label class="select">
+<label class="@($"select {Class}")">
     <span class="label">@Label</span>
     <select id="@Id" value="@SelectedIndex" @onchange="ChangeAsync">
         @for (int index = 0; index < Items.Count; index++)
@@ -14,6 +14,10 @@
     /// <summary>The select's element id; null for none.</summary>
     [Parameter]
     public string? Id { get; set; }
+
+    /// <summary>Classes added to the picker, such as <c>select-sm</c>.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>The options, in the order they are listed.</summary>
     [Parameter, EditorRequired]

@@ -1,7 +1,7 @@
 @using System.Linq.Expressions
 
-<label class="label" for="@Id">@Label</label>
-<InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="input w-full" dir="@Direction?.ToString().ToLowerInvariant()"
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
+<InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="@($"input w-full {InputClass}")" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
            autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy"
            Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 @if (Suggestions is not null)
@@ -51,6 +51,18 @@
 
     [Parameter]
     public int? MaxLength { get; set; }
+
+    /// <summary>The words shown in the empty input; null for none.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>Whether the label is read by screen readers only, where the placeholder and place make the answer plain.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
+
+    /// <summary>Classes added to the input, such as <c>task-title-input</c>.</summary>
+    [Parameter]
+    public string? InputClass { get; set; }
 
     /// <summary>The words shown under the input before anything is refused.</summary>
     [Parameter]

@@ -1,4 +1,13 @@
-<button id="@Id" type="button" class="btn @Class" disabled="@(_isRunning || IsDisabled)" aria-label="@AriaLabel" @onclick="RunAsync">@Text</button>
+<button id="@Id" type="button" class="btn @Class" disabled="@(_isRunning || IsDisabled)" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)" @onclick="RunAsync">
+    @if (Icon is { } icon)
+    {
+        <Icon Name="icon" Class="size-4"/>
+    }
+    else
+    {
+        @Text
+    }
+</button>
 
 @code {
     private bool _isRunning;
@@ -14,6 +23,10 @@
     /// <summary>The daisyUI button classes beside <c>btn</c>, such as <c>btn-primary</c>.</summary>
     [Parameter]
     public string Class { get; set; } = string.Empty;
+
+    /// <summary>An icon shown in place of <see cref="Text" />, which <see cref="AriaLabel" /> must then name; null to show the text.</summary>
+    [Parameter]
+    public IconName? Icon { get; set; }
 
     /// <summary>The words a screen reader says instead of <see cref="Text" />; null to read the text.</summary>
     [Parameter]

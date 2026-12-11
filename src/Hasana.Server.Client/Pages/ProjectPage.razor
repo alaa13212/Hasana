@@ -4,8 +4,10 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
+@inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_isMissing)
@@ -18,47 +20,53 @@ else if (_detail is not { } detail)
 }
 else
 {
-    <div class="flex flex-col gap-6 lg:flex-row">
-        <div @key="ProjectId" class="flex min-w-0 flex-1 flex-col gap-6">
-            <div class="flex flex-col gap-1">
-                <PageHeading Text="@detail.Name" IsTyped="true"/>
-                <p id="owned-by" dir="auto">@Localizer["OwnedBy", detail.TeamName]</p>
-                <span class="badge">@Localizer.Name(detail.Kind)</span>
+    <div class="-mx-4 -my-5 flex min-h-full flex-col lg:-mx-8 lg:flex-row">
+        <div @key="ProjectId" class="flex min-w-0 flex-1 flex-col gap-4 px-4 py-5 lg:px-8">
+            <div class="flex flex-wrap items-center gap-3">
+                <ProjectTile Name="@detail.Name"/>
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <PageHeading Text="@detail.Name" IsTyped="true"/>
+                    <div class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
+                        <p id="owned-by" dir="auto">@Localizer["OwnedBy", detail.TeamName]</p>
+                        <span aria-hidden="true">·</span>
+                        <span class="badge badge-sm">@Localizer.Name(detail.Kind)</span>
+                    </div>
+                </div>
                 <OptionPicker TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name"
-                              Value="detail.Filter" ValueChanged="FilterAsync"/>
+                              Value="detail.Filter" ValueChanged="FilterAsync" Class="select-sm w-auto"/>
             </div>
 
-            @foreach (ProjectSectionView section in detail.Sections)
-            {
-                <PageSection Heading="@(section.Name ?? Localizer["NoSection"])">
-                    <ItemList TItem="TaskRow" Id="@($"tasks-{KeyOf(section.Id)}")" Items="section.Tasks" EmptyText="@Localizer["NoTasks"]"
-                              ItemId="TaskElementId" OnItemClick="task => OpenAsync(task.Id, false)">
-                        <ItemTemplate Context="task">
-                            <span class="list-col-grow flex flex-col">
-                                <button id="@($"task-name-{task.Id}")" type="button" class="link self-start text-start" @onclick="() => OpenAsync(task.Id, true)" @onclick:stopPropagation>
-                                    <UserText Text="@task.Name"/>
-                                </button>
-                                @if (task.SubtaskCount > 0)
-                                {
-                                    <span class="text-sm">@Localizer["SubtaskCount", task.SubtaskCount]</span>
-                                }
-                            </span>
-                            <span class="badge">@Localizer.Name(task.Status)</span>
-                        </ItemTemplate>
-                    </ItemList>
+            <RefusalAlert Refusal="_refusal"/>
 
-                    @if (detail.CanEdit)
+            <div class="task-table">
+                <div class="task-table-head" aria-hidden="true">
+                    <span>@Localizer["TaskNameColumn"]</span>
+                    <span>@Localizer["Status"]</span>
+                </div>
+
+                @foreach (ProjectSectionView section in detail.Sections.Where(section => !IsHidden(section, detail)))
+                {
+                    @if (IsUnnamedAndEmpty(section))
                     {
-                        <QuickAdd ProjectId="ProjectId" SectionId="section.Id" OnAdded="ReloadAsync"/>
+                        <section class="task-section flex flex-col">
+                            @SectionBody((section, detail))
+                        </section>
                     }
-                </PageSection>
-            }
+                    else
+                    {
+                        <PageSection Heading="@(section.Name ?? Localizer["NoSection"])" Class="task-section">
+                            @SectionBody((section, detail))
+                        </PageSection>
+                    }
+                }
+            </div>
 
             @if (detail.CanEdit)
             {
-                <RefusalForm Id="add-section-form" Model="_section" Send="AddSectionAsync" SubmitText="@Localizer["AddSection"]" OnAccepted="ReloadAsync">
+                <RefusalForm Id="add-section-form" Model="_section" Send="AddSectionAsync" SubmitText="@Localizer["AddSection"]" OnAccepted="ReloadAsync" IsInline="true">
                     <FormSection>
-                        <TextField Id="section-name" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_section.Name"/>
+                        <TextField Id="section-name" Label="@Localizer["SectionName"]" IsLabelHidden="true" Placeholder="@Localizer["AddSectionPlaceholder"]"
+                                   InputClass="font-semibold" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_section.Name"/>
                     </FormSection>
                 </RefusalForm>
             }
@@ -82,6 +90,7 @@ else
     private ProjectDetail? _detail;
     private TaskFilter? _filter;
     private bool _isMissing;
+    private Refusal? _refusal;
     private long? _openTaskId;
     private bool _isNameSelected;
     private int _paneKey;
@@ -96,6 +105,67 @@ else
     protected override Task OnParametersSetAsync() => ReloadAsync();
 
     private static string TaskElementId(TaskRow task) => $"task-{task.Id}";
+
+    /// <summary>A group's rows and, for an editor, its add-task row.</summary>
+    private RenderFragment SectionBody((ProjectSectionView Section, ProjectDetail Detail) group) => __builder =>
+    {
+        ProjectSectionView section = group.Section;
+        ProjectDetail detail = group.Detail;
+        <ItemList TItem="TaskRow" Id="@($"tasks-{KeyOf(section.Id)}")" Items="section.Tasks" EmptyText="@Localizer["NoTasks"]"
+                  ItemId="TaskElementId" ItemClass="RowClass" OnItemClick="task => OpenAsync(task.Id, false)">
+            <ItemTemplate Context="task">
+                <button type="button" class="check-circle" aria-pressed="@(IsDone(task) ? "true" : "false")" disabled="@(!detail.CanEdit)"
+                        aria-label="@Localizer[IsDone(task) ? "MarkIncomplete" : "MarkComplete", task.Name]"
+                        @onclick="() => ToggleDoneAsync(task)" @onclick:stopPropagation>
+                    <Icon Name="IconName.Check" Class="stroke-3"/>
+                </button>
+                <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <button id="@($"task-name-{task.Id}")" type="button" class="link self-start text-start" @onclick="() => OpenAsync(task.Id, true)" @onclick:stopPropagation>
+                        <UserText Text="@task.Name"/>
+                    </button>
+                    @if (task.SubtaskCount > 0)
+                    {
+                        <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
+                    }
+                </span>
+                <StatusBadge Status="task.Status"/>
+            </ItemTemplate>
+        </ItemList>
+
+        @if (detail.CanEdit)
+        {
+            <QuickAdd ProjectId="ProjectId" SectionId="section.Id" OnAdded="ReloadAsync"/>
+        }
+    };
+
+    /// <summary>Whether the group of tasks in no section is empty while named sections exist, so it is left out.</summary>
+    private static bool IsHidden(ProjectSectionView section, ProjectDetail detail) =>
+        IsUnnamedAndEmpty(section) && detail.Sections.Count > 1;
+
+    /// <summary>Whether the group is the one for tasks in no section and holds none.</summary>
+    private static bool IsUnnamedAndEmpty(ProjectSectionView section) => section.Id is null && section.Tasks.Count == 0;
+
+    private static bool IsDone(TaskRow task) => task.Status == WorkStatus.Done;
+
+    private string RowClass(TaskRow task) =>
+        (task.Id == _openTaskId ? "task-row-open " : null) + (IsDone(task) ? "task-done" : null);
+
+    /// <summary>Closes an open task, or reopens a done one, without opening it.</summary>
+    private async Task ToggleDoneAsync(TaskRow task)
+    {
+        _refusal = null;
+        WorkStatus status = IsDone(task) ? WorkStatus.ToDo : WorkStatus.Done;
+        try
+        {
+            await TaskService.SetStatusAsync(new TaskStatusForm { TaskId = task.Id, Status = status }, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await ReloadAsync();
+    }
 
     private static string KeyOf(long? sectionId) => sectionId?.ToString() ?? "none";
 

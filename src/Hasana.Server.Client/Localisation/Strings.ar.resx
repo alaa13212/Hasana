@@ -948,4 +948,28 @@
   <data name="Deactivate" xml:space="preserve">
     <value>تعطيل</value>
   </data>
+  <data name="WorkspaceAdminMenu" xml:space="preserve">
+    <value>إدارة مساحة العمل</value>
+  </data>
+  <data name="TaskNameColumn" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="MarkComplete" xml:space="preserve">
+    <value>تحديد {0} كمكتملة</value>
+  </data>
+  <data name="MarkIncomplete" xml:space="preserve">
+    <value>إعادة فتح {0}</value>
+  </data>
+  <data name="AddTaskPlaceholder" xml:space="preserve">
+    <value>أضف مهمة…</value>
+  </data>
+  <data name="AddSubtaskPlaceholder" xml:space="preserve">
+    <value>أضف مهمة فرعية…</value>
+  </data>
+  <data name="AddSectionPlaceholder" xml:space="preserve">
+    <value>أضف قسمًا…</value>
+  </data>
+  <data name="WorkMenu" xml:space="preserve">
+    <value>العمل</value>
+  </data>
 </root>

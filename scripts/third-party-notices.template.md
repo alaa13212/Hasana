@@ -15,6 +15,7 @@ The NuGet packages that `Hasana.Server` ships with, transitive dependencies incl
 | .NET runtime and ASP.NET Core shared framework, including the Blazor WebAssembly runtime and the ICU data it carries | the version of the base image and of the runtime packs the build downloads | MIT; the notices of what the runtime bundles are in its own file | Copyright (c) .NET Foundation and Contributors | https://github.com/dotnet/runtime/blob/main/LICENSE.TXT and https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT |
 | Tailwind CSS (compiled into `app.css`) | @TAILWIND_VERSION@ | MIT | Copyright (c) Tailwind Labs, Inc. | https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE |
 | daisyUI (compiled into `app.css`) | @DAISYUI_VERSION@ | MIT | Copyright (c) 2020 Pouya Saadeghi | https://github.com/saadeghi/daisyui/blob/master/LICENSE |
+| Tabler Icons (the outline paths copied into `TablerIcons.cs`) | v3.51.0 | MIT | Copyright (c) 2020-2026 Paweł Kuna | https://github.com/tabler/tabler-icons/blob/main/LICENSE |
 
 The Docker image's base image, `mcr.microsoft.com/dotnet/aspnet`, carries its operating-system packages under their own licences, listed in `/usr/share/doc` inside the image.
 

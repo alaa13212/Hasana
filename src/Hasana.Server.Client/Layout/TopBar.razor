@@ -2,27 +2,27 @@
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
+@implements IDisposable
 
-<nav class="navbar bg-base-100 shadow-sm">
+<nav class="navbar app-topbar">
     <div class="flex-none lg:hidden">
         <label for="@MainLayout.DRAWER_ID" class="btn btn-square btn-ghost" aria-label="@Localizer["OpenMenu"]">
-            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
-            </svg>
+            <Icon Name="IconName.Menu" Class="size-6"/>
         </label>
     </div>
-    <span class="flex-1 px-2 text-lg font-bold">Hasana</span>
-    <details class="dropdown dropdown-end flex-none">
-        <summary class="btn btn-square btn-ghost" aria-label="@Localizer["Settings"]">
-            <svg class="size-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <circle cx="12" cy="5" r="2"/>
-                <circle cx="12" cy="12" r="2"/>
-                <circle cx="12" cy="19" r="2"/>
-            </svg>
+    <span class="flex-1 px-2">
+        <span class="lg:hidden"><span class="brand text-lg">Hasana</span></span>
+    </span>
+    <details @key="_menuKey" class="dropdown dropdown-end flex-none">
+        <summary class="btn btn-circle btn-ghost" aria-label="@Localizer["Settings"]">
+            <span class="avatar-initials" aria-hidden="true">@Initials</span>
         </summary>
-        <ul class="menu dropdown-content z-10 w-52 rounded-box bg-base-100 p-2 shadow-sm">
+        <ul class="menu dropdown-content z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
             <li class="menu-title">
                 <UserText Text="@Person.Name"/>
+            </li>
+            <li>
+                <a id="account-authenticator-code" href="@AuthenticatorCodePage.ROUTE">@Localizer["AuthenticatorCode"]</a>
             </li>
             <li>
                 <button type="button" commandfor="@LanguageDialog.ID" command="show-modal">@Localizer["Language"]</button>
@@ -38,6 +38,23 @@
     /// <summary>The person this browser's session belongs to.</summary>
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
+
+    private int _menuKey;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += CloseMenu;
+
+    public void Dispose() => Navigation.LocationChanged -= CloseMenu;
+
+    /// <summary>Closes the account menu once a place in it is opened, by drawing it afresh.</summary>
+    private void CloseMenu(object? sender, LocationChangedEventArgs args)
+    {
+        _menuKey++;
+        StateHasChanged();
+    }
+
+    /// <summary>Up to two letters from the person's name, for the menu button.</summary>
+    private string Initials =>
+        string.Concat(Person.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
 
     private async Task SignOutAsync()
     {

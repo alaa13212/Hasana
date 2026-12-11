@@ -1,44 +1,61 @@
 @using Hasana.Application.SignIn
 @inject IStringLocalizer<Strings> Localizer
+@inject NavigationManager Navigation
 
 <div class="drawer-side z-20">
     <label for="@MainLayout.DRAWER_ID" class="drawer-overlay" aria-label="@Localizer["CloseMenu"]"></label>
-    <ul class="menu min-h-full w-64 bg-base-200 p-4">
-        <li>
-            <NavLink href="" Match="NavLinkMatch.All" ActiveClass="menu-active">@Localizer["Home"]</NavLink>
-        </li>
-        <li>
-            <NavLink href="teams" ActiveClass="menu-active">@Localizer["Teams"]</NavLink>
-        </li>
-        <li>
-            <NavLink href="@ProjectsPage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["Projects"]</NavLink>
-        </li>
-        <li>
-            <NavLink href="@AuthenticatorCodePage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["AuthenticatorCode"]</NavLink>
-        </li>
+    <div class="app-sidebar flex min-h-full w-64 flex-col gap-4 p-3">
+        <span class="brand px-2 pt-1">
+            <span class="brand-mark" aria-hidden="true"><Icon Name="IconName.Check" Class="size-4"/></span>
+            Hasana
+        </span>
+
+        @* Personal places first, then the shared work, then the workspace's own settings. *@
+        <ul class="menu app-nav">
+            <SideNavLink Href="" Match="NavLinkMatch.All" Text="@Localizer["Home"]" Icon="IconName.Home"/>
+        </ul>
+
+        <ul class="menu app-nav">
+            <li class="menu-title">@Localizer["WorkMenu"]</li>
+            <SideNavLink Href="@ProjectsPage.ROUTE.TrimStart('/')" Text="@Localizer["Projects"]" Icon="IconName.Projects"/>
+            <SideNavLink Href="@TeamsPage.ROUTE.TrimStart('/')" Text="@Localizer["Teams"]" Icon="IconName.Teams"/>
+        </ul>
+
         @if (Person.IsWorkspaceAdmin)
         {
-            <li>
-                <NavLink href="@OrganisationSettingsPage.ROUTE" ActiveClass="menu-active">@Localizer["OrganisationSettings"]</NavLink>
-            </li>
-            <li>
-                <NavLink href="@PeoplePage.ROUTE" ActiveClass="menu-active">@Localizer["People"]</NavLink>
-            </li>
-            <li>
-                <NavLink href="@InvitesPage.ROUTE" ActiveClass="menu-active">@Localizer["InvitePeople"]</NavLink>
-            </li>
-            <li>
-                <NavLink id="nav-sign-in-provider" href="@SignInProviderPage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["SignInProvider"]</NavLink>
-            </li>
-            <li>
-                <NavLink id="nav-team-source" href="@TeamSourcePage.ROUTE.TrimStart('/')" ActiveClass="menu-active">@Localizer["TeamSource"]</NavLink>
-            </li>
+            <ul class="menu app-nav mt-auto">
+                <li>
+                    <details id="admin-menu" open="@IsOnAdminPage">
+                        <summary class="nav-group-title">@Localizer["WorkspaceAdminMenu"]</summary>
+                        <ul>
+                            <SideNavLink Href="@OrganisationSettingsPage.ROUTE" Text="@Localizer["OrganisationSettings"]" Icon="IconName.Settings"/>
+                            <SideNavLink Href="@PeoplePage.ROUTE" Text="@Localizer["People"]" Icon="IconName.Person"/>
+                            <SideNavLink Href="@InvitesPage.ROUTE" Text="@Localizer["InvitePeople"]" Icon="IconName.Invite"/>
+                            <SideNavLink Id="nav-sign-in-provider" Href="@SignInProviderPage.ROUTE.TrimStart('/')" Text="@Localizer["SignInProvider"]" Icon="IconName.Key"/>
+                            <SideNavLink Id="nav-team-source" Href="@TeamSourcePage.ROUTE.TrimStart('/')" Text="@Localizer["TeamSource"]" Icon="IconName.Exchange"/>
+                        </ul>
+                    </details>
+                </li>
+            </ul>
         }
-    </ul>
+    </div>
 </div>
 
 @code {
+    private static readonly string[] ADMIN_ROUTES =
+        [OrganisationSettingsPage.ROUTE, PeoplePage.ROUTE, InvitesPage.ROUTE, SignInProviderPage.ROUTE, TeamSourcePage.ROUTE];
+
     /// <summary>The person signed in, whose rights decide which places are listed.</summary>
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>Whether the page open is one of the admin places, so their group starts open.</summary>
+    private bool IsOnAdminPage
+    {
+        get
+        {
+            string path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+            return ADMIN_ROUTES.Any(route => path.StartsWith(route, StringComparison.OrdinalIgnoreCase));
+        }
+    }
 }
