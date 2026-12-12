@@ -109,15 +109,18 @@ A role in a team whose holder sees and comments on that team's tasks shared with
 **Lead-only team**:
 A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.
 
+**Assignee team**:
+The team a task is assigned to; its rules say who assigns the task, and until a task has one the owning project's team's rules do.
+
 **Intake**:
-A team's queue of tasks assigned to the team with no person yet; anyone can read it, and its lead and dispatchers act on it.
+A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note.
 
 **Forward**:
 Moving an intake item to another team's intake, keeping its requester.
 _Avoid_: Hand-off (that is an assignee passing their task to another team)
 
 **Suggested assignee**:
-A person in another team named when assigning that team; the team's lead or dispatcher decides whether to assign them.
+A person in another team named when assigning that team, or asked for by someone who may not assign them directly; the team's lead or dispatcher decides whether to assign them.
 
 ## Tasks
 
@@ -160,7 +163,7 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks too but see nothing else of the project.
 
 **Section**:
 A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first. A task's section is part of its Home.
@@ -207,7 +210,7 @@ A task's record of its changes: who created, renamed, described, moved to a stat
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
-The person who asked for a task's work; follows it and is told when it closes.
+The person who asked for a task's work, set when they assign a team; reads the task whatever its projects' visibility, follows it and is told when it closes.
 _Avoid_: Review requester (that is the review's Author)
 
 **Requested date**:
@@ -256,7 +259,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, and Activity for mentions of them or of a team they lead or dispatch.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, and Activity for mentions of them or of a team they lead or dispatch.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
