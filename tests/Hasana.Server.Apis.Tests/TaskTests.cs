@@ -123,13 +123,13 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_task_takes_each_of_the_eight_statuses()
+    public async Task A_task_takes_each_of_the_nine_statuses()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         WorkStatus[] statuses =
         [
             WorkStatus.ToDo, WorkStatus.InProgress, WorkStatus.InReview, WorkStatus.AwaitingDecision,
-            WorkStatus.ChangesRequested, WorkStatus.ReviewRejected, WorkStatus.Done, WorkStatus.Rejected,
+            WorkStatus.ChangesRequested, WorkStatus.ReviewRejected, WorkStatus.Done, WorkStatus.Approved, WorkStatus.Rejected,
         ];
         Assert.Equal(statuses, Enum.GetValues<WorkStatus>());
 

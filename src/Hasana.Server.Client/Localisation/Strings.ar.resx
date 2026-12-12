@@ -591,6 +591,9 @@
   <data name="WorkStatusDone" xml:space="preserve">
     <value>تم</value>
   </data>
+  <data name="WorkStatusApproved" xml:space="preserve">
+    <value>معتمدة</value>
+  </data>
   <data name="WorkStatusRejected" xml:space="preserve">
     <value>مرفوض</value>
   </data>

@@ -199,6 +199,46 @@ public sealed class ProjectTests(PostgresContainer postgres)
         Assert.Equal(["Sketch"], Names(await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog }, Ct)));
     }
 
+    [Theory]
+    [InlineData(WorkStatus.ToDo, false)]
+    [InlineData(WorkStatus.InProgress, false)]
+    [InlineData(WorkStatus.InReview, false)]
+    [InlineData(WorkStatus.AwaitingDecision, false)]
+    [InlineData(WorkStatus.Done, true)]
+    [InlineData(WorkStatus.Approved, true)]
+    [InlineData(WorkStatus.ChangesRequested, false)]
+    [InlineData(WorkStatus.ReviewRejected, false)]
+    [InlineData(WorkStatus.Rejected, true)]
+    public async Task A_status_either_leaves_a_task_open_or_counts_it_as_completed(WorkStatus status, bool isClosed)
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+        long task = await mona.QuickAddAsync(project, "Sketch");
+
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = status }, Ct);
+
+        Assert.Equal(isClosed ? [] : ["Sketch"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.Incomplete }));
+        Assert.Equal(isClosed ? ["Sketch"] : [], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly }));
+    }
+
+    [Fact]
+    public async Task Moving_between_closed_statuses_keeps_the_time_the_task_was_completed()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long backlog = await mona.CreateBacklogAsync("Ideas", art);
+        long task = await mona.QuickAddAsync(backlog, "Sketch");
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(20));
+
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Approved }, Ct);
+
+        Assert.Empty(await NamesAsync(mona, new ProjectQuery { ProjectId = backlog }));
+    }
+
     [Fact]
     public async Task Sections_follow_the_tasks_in_no_section_and_list_their_tasks_in_the_order_added()
     {

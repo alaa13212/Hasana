@@ -477,6 +477,7 @@
     .status-badge[data-status=ChangesRequested] { --status-dot: var(--color-accent); }
     .status-badge[data-status=ReviewRejected] { --status-dot: var(--color-error); }
     .status-badge[data-status=Done] { --status-dot: var(--color-success); }
+    .status-badge[data-status=Approved] { --status-dot: var(--color-primary); }
     .status-badge[data-status=Rejected] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
 
     /* The project's list: one table-like surface of sections and rows. */

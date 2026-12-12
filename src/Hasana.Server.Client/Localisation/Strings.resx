@@ -591,6 +591,9 @@
   <data name="WorkStatusDone" xml:space="preserve">
     <value>Done</value>
   </data>
+  <data name="WorkStatusApproved" xml:space="preserve">
+    <value>Approved</value>
+  </data>
   <data name="WorkStatusRejected" xml:space="preserve">
     <value>Rejected</value>
   </data>
