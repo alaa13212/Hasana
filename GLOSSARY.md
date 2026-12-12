@@ -166,7 +166,7 @@ _Avoid_: Favourite, starred project
 The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way until the current round is cancelled or ended by hand, and get no right to change it.
 
 **Section**:
-A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first. A task's section is part of its Home.
+A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
 
 **Home**:
 A project, and optionally a section of it, that a top-level task is listed in; a task has one or more Homes, so a Backlog task can also join a Delivery project, and its owning project's team keeps the rights over it while every Home's project lists it.
@@ -185,7 +185,7 @@ A project's other view beside the List, with each section a column of task cards
 _Avoid_: Kanban
 
 **Subtask**:
-A task under another task, in the project of its parent, kept in an order its editors change.
+A task under another task, in the project of its parent, in one of its parent's sections or in none, and kept there in an order its editors change. A task's row unfolded in the List follows that order without the section names.
 
 **Quick add**:
 Capturing a To do task in a project's List view by typing its name alone and submitting.
@@ -206,7 +206,7 @@ Rich text a person writes on a task that anyone who can read the task may add; i
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned or added a subtask, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
