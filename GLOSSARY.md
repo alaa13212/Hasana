@@ -127,6 +127,22 @@ A project, owned by one team, whose List view shows every task by default; the k
 **Backlog**:
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
 
+**Completion filter**:
+The one choice on a project's List and Board views of which tasks show by whether they are completed: Incomplete; Incomplete plus completed within a window; Completed only within a window; All. The window is the last N days or since a date.
+
+**Completed task**:
+A task whose status is Done, Approved or Rejected. Every other status leaves it open, Changes requested and Review rejected among them: the review is over for the reviewer, but the assignee still has to rework or reject the task.
+_Avoid_: Resolved task
+
+**Review path**:
+The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
+
+**Completion checkbox**:
+The round control on a task's row that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing.
+
+**Done group**:
+The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
+
 **Public project**:
 A project every person in the workspace may read, with its tasks; the default.
 _Avoid_: Open project
@@ -225,6 +241,29 @@ _Avoid_: File (a link attachment has no file), Version (a same-named upload is a
 **Deleted**:
 A task, project, attachment or comment removed from every view and search but kept for 30 days, during which a workspace admin can restore it (and a comment's author can restore their comment); after that, or when an admin purges it, it is gone for good.
 _Avoid_: Trashed, Archived (an archived project stays visible)
+
+## Inbox
+
+**Notice**:
+What Hasana tells people when something happens that concerns them, such as being assigned a task, or mentioned in a comment or a task's description (a saved description tells only those it did not mention before); produced once and delivered by every channel (the Inbox is the in-app one), worded in each recipient's language.
+_Avoid_: Notification, alert
+
+**Inbox**:
+A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
+
+**Inbox queue**:
+One part of the Inbox: Assigned to me for tasks assigned to the member, and Activity for mentions of them or of a team they lead or dispatch.
+
+**New**:
+An Inbox item its recipient has not yet seen; marking a queue seen, or an item coming back from its snooze, changes it.
+_Avoid_: Unread
+
+**Snooze**:
+Putting an Inbox item away for a chosen time (3 hours, 1 day or 1 week), after which it returns to its queue as new.
+
+**Archive**:
+Taking an Inbox item out of its queue for good; it is not a deleted item and does not affect the task.
+_Avoid_: Delete (an archived Inbox item is not Deleted)
 
 ## Reviews
 

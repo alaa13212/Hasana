@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -34,6 +35,8 @@ public sealed class BoardTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserBoard>(_board);
+        Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Theory]
@@ -63,6 +66,33 @@ public sealed class BoardTests : LocalisedContextBase
         Assert.Equal("2 subtasks", page.Find("#board-task-21 .text-sm").TextContent);
         Assert.Equal(["21", "22"], page.FindAll("#board [data-task-id]").Select(card => card.GetAttribute("data-task-id")));
         Assert.Equal(["", "31"], page.FindAll("#board [data-board-column]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
+    }
+
+    [Fact]
+    public void Closed_cards_are_dimmed()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["board-task-23", "board-task-24"], page.FindAll("#board .task-done").Select(card => card.Id));
+    }
+
+    [Fact]
+    public void Grouping_under_Done_gives_the_board_a_last_column_of_the_closed_cards_that_nothing_drops_into()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#group-done").Change(true);
+
+        Assert.Equal(["No section1", "Polish1", "Done2"], page.FindAll("#board h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["board-task-23", "board-task-24"], page.FindAll("#board-column-done article").Select(card => card.Id));
+        Assert.Equal(["", "31"], page.FindAll("#board [data-board-column]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
+        Assert.Single(page.FindAll("#move-task-23"));
+        Assert.Empty(page.FindAll("#quick-add-done"));
     }
 
     [Fact]
@@ -99,8 +129,65 @@ public sealed class BoardTests : LocalisedContextBase
         await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(21, StubProjectService.SECTION, 1)));
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
-        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION, 1), (sent.TaskId, sent.ProjectId, sent.SectionId, sent.Position));
+        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
+        Assert.Equal(((long?)22, false), (sent.NeighbourId, sent.IsAfterNeighbour));
         Assert.Equal(2, _projects.Queries.Count);
+    }
+
+    [Fact]
+    public async Task A_drop_names_the_card_it_lands_before_or_else_the_one_it_lands_after_or_none_in_an_empty_column()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(21, null, 1)));
+
+        Assert.Equal([((long?)22, true), (null, false)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
+    }
+
+    [Fact]
+    public async Task A_drop_on_a_grouped_board_names_a_neighbour_among_the_open_cards_it_shows()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#group-done").Change(true);
+
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(StubProjectService.REVIEW_TASK, null, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(StubProjectService.REVIEW_TASK, null, 2)));
+
+        Assert.Equal([((long?)StubProjectService.SETUP_TASK, false), (StubProjectService.SETUP_TASK, true)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
+    }
+
+    [Fact]
+    public void The_move_to_menu_of_a_grouped_board_counts_and_names_only_the_open_cards_of_a_section()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#group-done").Change(true);
+
+        page.Find($"#move-task-{StubProjectService.SHIPPED_TASK}").Click();
+        Assert.Equal(["1", "2"], page.FindAll($"#move-position-{StubProjectService.SHIPPED_TASK} option").Select(option => option.TextContent));
+        page.Find($"#move-position-{StubProjectService.SHIPPED_TASK}").Change("0");
+        page.Find($"#move-go-{StubProjectService.SHIPPED_TASK}").Click();
+
+        MoveTaskForm sent = Assert.Single(_homes.Moves);
+        Assert.Equal((StubProjectService.SHIPPED_TASK, (long?)null, (long?)StubProjectService.SETUP_TASK, false), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
+    }
+
+    [Fact]
+    public void The_move_to_menu_sends_nothing_when_the_place_is_left_as_it_is()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#move-task-21").Click();
+
+        page.Find("#move-go-21").Click();
+
+        Assert.Empty(_homes.Moves);
+        Assert.Empty(page.FindAll("#move-section-21"));
     }
 
     [Fact]
@@ -153,7 +240,8 @@ public sealed class BoardTests : LocalisedContextBase
         page.Find("#move-go-21").Click();
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
-        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION, 1), (sent.TaskId, sent.ProjectId, sent.SectionId, sent.Position));
+        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
+        Assert.Equal(((long?)22, false), (sent.NeighbourId, sent.IsAfterNeighbour));
         Assert.Empty(page.FindAll("#move-section-21"));
     }
 

@@ -41,6 +41,9 @@ public enum Refusal
     /// <summary>The Backlog completion window is not a whole number of days, at least 1.</summary>
     InvalidBacklogCompletionWindow,
 
+    /// <summary>The completion window is not a whole number of days, at least 1.</summary>
+    InvalidCompletionWindow,
+
     /// <summary>A Due date reason preset has no name or a name longer than the limit, or there are too many presets.</summary>
     InvalidDueDateReasonPreset,
 
@@ -158,6 +161,9 @@ public enum Refusal
     /// <summary>No section of the project has this id.</summary>
     UnknownSection,
 
+    /// <summary>The task a move names as its neighbour is not another task of the section it moves to.</summary>
+    NeighbourNotInSection,
+
     /// <summary>No task has this id.</summary>
     UnknownTask,
 
@@ -265,4 +271,8 @@ public enum Refusal
 
     /// <summary>The Team source is not Hasana or the provider's groups.</summary>
     UnknownTeamSource,
+    /// <summary>No Inbox item of the caller has this id, or the task it is about is not one they may read.</summary>
+    UnknownInboxItem,
+    /// <summary>The snooze period is not one of the named periods.</summary>
+    UnknownSnoozePeriod,
 }

@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
+using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Secrets;
@@ -119,6 +120,10 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.UseSetting("Hasana:Email:PublicUrl", Outbox.PUBLIC_URL);
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(outbox));
     };
+
+    /// <summary>Configuration for a server whose notices also go through <paramref name="channel" />.</summary>
+    internal static Action<IWebHostBuilder> Notices(RecordingNoticeChannel channel) => builder =>
+        builder.ConfigureTestServices(services => services.AddSingleton<INoticeChannel>(channel));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

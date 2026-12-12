@@ -42,6 +42,18 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Inbox")]
+    [InlineData("ar", "الوارد")]
+    public void The_navigation_links_to_the_Inbox_in_the_interface_language(string code, string inbox)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.Equal(inbox, shell.Find(".drawer-side a[href=inbox]").TextContent);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Shell_is_built_from_daisyUI_components(string code)
     {
@@ -122,8 +134,8 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(true, new[] { "Home", "Projects", "Teams", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source" })]
-    [InlineData(false, new[] { "Home", "Projects", "Teams" })]
+    [InlineData(true, new[] { "Home", "Inbox", "Projects", "Teams", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source" })]
+    [InlineData(false, new[] { "Home", "Inbox", "Projects", "Teams" })]
     public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {
         UseLanguage("en");

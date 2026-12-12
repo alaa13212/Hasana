@@ -4,62 +4,62 @@
 @using Hasana.Server.Client.Browser
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"dropdown dropdown-end {(_isOpen ? "dropdown-open" : null)}")">
-    <button id="@($"move-task-{Task.Id}")" type="button" class="btn btn-ghost btn-xs" aria-expanded="@(_isOpen ? "true" : "false")"
-            aria-label="@Localizer["MoveTaskTo", Task.Name]" @onclick="Toggle">@Localizer["MoveTo"]</button>
-    @if (_isOpen)
-    {
-        <div class="dropdown-content z-10 flex w-64 flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 shadow">
-            <OptionPicker TValue="long?" Id="@($"move-section-{Task.Id}")" Label="@Localizer["MoveSection"]" Items="SectionIds" ItemText="SectionText"
-                          Value="_sectionId" ValueChanged="PickSection" Class="select-sm w-full"/>
-            <OptionPicker TValue="int" Id="@($"move-position-{Task.Id}")" Label="@Localizer["MovePosition"]" Items="Positions"
-                          ItemText="@(position => position.ToString(CultureInfo.CurrentCulture))" @bind-Value="_position" Class="select-sm w-full"/>
-            <ActionButton Id="@($"move-go-{Task.Id}")" Class="btn-primary btn-sm" Text="@Localizer["MoveTask"]" OnClick="MoveAsync"/>
-        </div>
-    }
-</div>
+<DropdownMenu ButtonId="@($"move-task-{Task.Id}")" ButtonText="@Localizer["MoveTo"]" AriaLabel="@Localizer["MoveTaskTo", Task.Name]"
+              ContentClass="w-64 gap-2 p-3" IsOpen="_isOpen" IsOpenChanged="SetOpen">
+    <OptionPicker TValue="long?" Id="@($"move-section-{Task.Id}")" Label="@Localizer["MoveSection"]" Items="SectionIds" ItemText="SectionText"
+                  Value="_sectionId" ValueChanged="PickSection" Class="select-sm w-full"/>
+    <OptionPicker TValue="int" Id="@($"move-position-{Task.Id}")" Label="@Localizer["MovePosition"]" Items="Positions"
+                  ItemText="@(position => position.ToString(CultureInfo.CurrentCulture))" @bind-Value="_position" Class="select-sm w-full"/>
+    <ActionButton Id="@($"move-go-{Task.Id}")" Class="btn-primary btn-sm" Text="@Localizer["MoveTask"]" OnClick="MoveAsync"/>
+</DropdownMenu>
 
 @code {
     private bool _isOpen;
     private long? _sectionId;
     private int _position;
+    private int _openedPosition;
 
     /// <summary>The task the menu moves.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
 
-    /// <summary>The sections the task may move to, with the tasks they hold.</summary>
+    /// <summary>The id of the section the task sits in; null for no section.</summary>
+    [Parameter]
+    public long? SectionId { get; set; }
+
+    /// <summary>The sections the task may move to, with the tasks each shows.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ProjectSectionView> Sections { get; set; } = [];
 
-    /// <summary>Runs with the place the person picked.</summary>
+    /// <summary>Runs with the place the person picked, unless it is the one the task has.</summary>
     [Parameter]
     public EventCallback<BoardDrop> OnMove { get; set; }
 
     private IReadOnlyList<long?> SectionIds => Sections.Select(section => section.Id).ToList();
 
-    /// <summary>The places in the picked section, counting the place the task would take there when it is not in it now.</summary>
+    /// <summary>The places in the picked section, counting the place the task would take there when it is not shown in it now.</summary>
     private IReadOnlyList<int> Positions => Enumerable.Range(1, PlacesIn(_sectionId)).ToList();
 
-    private ProjectSectionView CurrentSection => Sections.Single(section => section.Tasks.Any(task => task.Id == Task.Id));
+    private int PlacesIn(long? sectionId) => Sections.Single(section => section.Id == sectionId).Tasks.Count(task => task.Id != Task.Id) + 1;
 
-    private int PlacesIn(long? sectionId)
+    /// <summary>The task's place among those its own section shows; the last one when it is not shown there.</summary>
+    private int CurrentPosition()
     {
-        ProjectSectionView section = Sections.Single(candidate => candidate.Id == sectionId);
-        return section.Tasks.Count + (section == CurrentSection ? 0 : 1);
+        int index = Sections.Single(section => section.Id == SectionId).Tasks.ToList().FindIndex(task => task.Id == Task.Id);
+        return index < 0 ? PlacesIn(SectionId) : index + 1;
     }
 
     private string SectionText(long? sectionId) =>
         Sections.Single(section => section.Id == sectionId).Name ?? Localizer["NoSection"];
 
-    private void Toggle()
+    private void SetOpen(bool isOpen)
     {
-        _isOpen = !_isOpen;
+        _isOpen = isOpen;
         if (!_isOpen)
             return;
 
-        _sectionId = CurrentSection.Id;
-        _position = CurrentSection.Tasks.ToList().FindIndex(task => task.Id == Task.Id) + 1;
+        _sectionId = SectionId;
+        _position = _openedPosition = CurrentPosition();
     }
 
     private void PickSection(long? sectionId)
@@ -71,6 +71,7 @@
     private async Task MoveAsync()
     {
         _isOpen = false;
-        await OnMove.InvokeAsync(new BoardDrop(Task.Id, _sectionId, _position));
+        if (_sectionId != SectionId || _position != _openedPosition)
+            await OnMove.InvokeAsync(new BoardDrop(Task.Id, _sectionId, _position));
     }
 }

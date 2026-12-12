@@ -1,0 +1,89 @@
+using Hasana.Application.Inbox;
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Localisation;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Inbox;
+
+internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, INoticeWriter writer, TimeProvider clock) : IInboxService
+{
+    public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
+    {
+        IQueryable<InboxItem> listed = ListedIn(await OwnAsync(cancellationToken));
+        Dictionary<InboxQueue, int> counts = await listed.Where(item => item.SeenAt == null).GroupBy(item => item.Queue)
+            .Select(group => new { Queue = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Queue, group => group.Count, cancellationToken);
+        return Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, counts.GetValueOrDefault(queue))).ToList();
+    }
+
+    public async Task<IReadOnlyList<InboxItemView>> GetItemsAsync(InboxQueue queue, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<InboxItem> items = await ListedIn(Own(scope)).Where(item => item.Queue == queue)
+            .Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team)
+            .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
+            .AsNoTracking().ToListAsync(cancellationToken);
+        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, items.Select(item => item.TaskId).Distinct().ToArray(), cancellationToken))
+            .ToDictionary(task => task.Id, task => task.PageProjectId);
+        Language language = await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
+        return items.Select(item => ViewOf(new Placed(item, pages.GetValueOrDefault(item.TaskId)), language)).ToList();
+    }
+
+    public async Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        List<InboxItem> unseen = await ListedIn(await OwnAsync(cancellationToken)).Where(item => item.Queue == queue && item.SeenAt == null).ToListAsync(cancellationToken);
+        foreach (InboxItem item in unseen)
+            item.MarkSeen(now);
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SnoozeAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        InboxItem item = await FindAsync(form.ItemId, cancellationToken);
+        item.Snooze(clock.GetUtcNow(), form.Period);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ArchiveAsync(long itemId, CancellationToken cancellationToken)
+    {
+        InboxItem item = await FindAsync(itemId, cancellationToken);
+        item.Archive(clock.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private InboxItemView ViewOf(Placed placed, Language language)
+    {
+        InboxItem item = placed.Item;
+        return new InboxItemView(item.Id, item.Kind, PersonSummary.From(item.Actor), item.TaskId, placed.ProjectId,
+            writer.Write(new NoticeWording(item.Kind, item.Actor.Name, item.Task.Name, item.Team?.Name, item.IsInDescription), language), item.CreatedAt, item.IsNew);
+    }
+
+    /// <summary>The caller's items about tasks they may read and comments that stand, archived and snoozed ones too.</summary>
+    private async Task<IQueryable<InboxItem>> OwnAsync(CancellationToken cancellationToken) => Own(await visibility.GetScopeAsync(cancellationToken));
+
+    private IQueryable<InboxItem> Own(ReadScope scope) =>
+        db.InboxItems.Where(item => item.RecipientId == scope.PersonId
+                                    && (item.Comment == null || item.Comment.DeletedAt == null)
+                                    && db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId));
+
+    private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        return own.Where(item => item.ArchivedAt == null && (item.SnoozedUntil == null || item.SnoozedUntil <= now));
+    }
+
+    private async Task<InboxItem> FindAsync(long itemId, CancellationToken cancellationToken) =>
+        await (await OwnAsync(cancellationToken)).SingleOrDefaultAsync(item => item.Id == itemId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownInboxItem);
+
+    private sealed record Placed(InboxItem Item, long? ProjectId);
+}

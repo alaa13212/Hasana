@@ -23,6 +23,8 @@ public enum IconName
 
     Home,
 
+    Inbox,
+
     Projects,
 
     Teams,
@@ -50,4 +52,12 @@ public enum IconName
     ChevronRight,
 
     Close,
+
+    Clock,
+
+    Checks,
+
+    ArrowBackUp,
+
+    ExclamationMark,
 }

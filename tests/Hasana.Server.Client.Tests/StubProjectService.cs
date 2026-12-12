@@ -14,6 +14,8 @@ internal sealed class StubProjectService : IProjectService
     public const long SETUP_TASK = 21;
     public const long REVIEW_TASK = 22;
     public const long SECTION = 31;
+    public const long SHIPPED_TASK = 23;
+    public const long DROPPED_TASK = 24;
 
     public IReadOnlyList<ProjectSummary> Projects { get; set; } =
     [
@@ -22,11 +24,21 @@ internal sealed class StubProjectService : IProjectService
     ];
 
     /// <summary>The Launch project's List view: one task in no section and a section with one task.</summary>
-    public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All,
+    public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All, 14, null,
     [
         new ProjectSectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
         new ProjectSectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
     ]);
+
+    /// <summary>The Launch project's view with a shipped (Done) and a dropped (Rejected) task, one in each group.</summary>
+    public ProjectDetail LaunchWithClosedTasks => Launch with
+    {
+        Sections =
+        [
+            new ProjectSectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2), new TaskRow(SHIPPED_TASK, "Ship the rig", WorkStatus.Done, 0)]),
+            new ProjectSectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0), new TaskRow(DROPPED_TASK, "Drop the cape", WorkStatus.Rejected, 0)]),
+        ],
+    };
 
     /// <summary>What every change refuses with, or null to accept it.</summary>
     public Refusal? Refusal { get; set; }
@@ -57,11 +69,12 @@ internal sealed class StubProjectService : IProjectService
 
     public Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
-        Queries.Add(new ProjectQuery { ProjectId = query.ProjectId, Filter = query.Filter });
+        Queries.Add(new ProjectQuery { ProjectId = query.ProjectId, Filter = query.Filter, WindowDays = query.WindowDays, Since = query.Since });
         if (query.ProjectId != LAUNCH)
             throw new RefusedException(Application.Refusals.Refusal.UnknownProject);
 
-        return Task.FromResult(query.Filter is { } filter ? Launch with { Filter = filter } : Launch);
+        ProjectDetail shown = query.Filter is { } filter ? Launch with { Filter = filter } : Launch;
+        return Task.FromResult(shown with { WindowDays = query.WindowDays ?? shown.WindowDays, Since = query.Since });
     }
 
     public Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)

@@ -1,0 +1,103 @@
+@attribute [Route(InboxPage.ROUTE)]
+@using Hasana.Application.Inbox
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Inbox
+@inject IInboxService Inbox
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["Inbox"]"/>
+
+@if (_queues is null || _items is null)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else
+{
+    <div class="flex flex-col gap-4">
+        <InboxTabs Queues="_queues" Selected="_queue" OnSelect="SelectAsync"/>
+
+        <div class="flex justify-end">
+            <ActionButton Id="mark-seen" Class="btn-sm" Text="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync"/>
+        </div>
+
+        <RefusalAlert Refusal="_refusal"/>
+
+        <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@Localizer["NoInboxItems"]" ItemId="ItemElementId">
+            <ItemTemplate Context="item">
+                <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                    @if (item.ProjectId is { } projectId)
+                    {
+                        <a class="@($"link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@ProjectLink.TaskPathOf(projectId, item.TaskId)">@item.Text</a>
+                    }
+                    else
+                    {
+                        <span class="@(item.IsNew ? "font-semibold" : null)" dir="auto">@item.Text</span>
+                    }
+                    <span class="flex flex-wrap items-center gap-2">
+                        @if (item.IsNew)
+                        {
+                            <span class="badge badge-primary badge-sm">@Localizer["New"]</span>
+                        }
+                        <RelativeTime At="item.At"/>
+                    </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1">
+                    <SnoozeMenu ItemId="item.Id" ItemText="@item.Text" OnPick="period => SnoozeAsync(item, period)"/>
+                    <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-xs" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text]"
+                                  OnClick="() => ArchiveAsync(item)"/>
+                </div>
+            </ItemTemplate>
+        </ItemList>
+    </div>
+}
+
+@code {
+    /// <summary>Where the Inbox lives.</summary>
+    public const string ROUTE = "/inbox";
+
+    private IReadOnlyList<InboxQueueSummary>? _queues;
+    private IReadOnlyList<InboxItemView>? _items;
+    private InboxQueue _queue = InboxQueue.AssignedToMe;
+    private Refusal? _refusal;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";
+
+    private async Task LoadAsync()
+    {
+        _queues = await Inbox.GetQueuesAsync(CancellationToken.None);
+        _items = await Inbox.GetItemsAsync(_queue, CancellationToken.None);
+    }
+
+    private Task SelectAsync(InboxQueue queue)
+    {
+        _queue = queue;
+        _refusal = null;
+        return LoadAsync();
+    }
+
+    private Task MarkSeenAsync() => ActAsync(() => Inbox.MarkQueueSeenAsync(_queue, CancellationToken.None));
+
+    private Task ArchiveAsync(InboxItemView item) => ActAsync(() => Inbox.ArchiveAsync(item.Id, CancellationToken.None));
+
+    private Task SnoozeAsync(InboxItemView item, SnoozePeriod period) =>
+        ActAsync(() => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));
+
+    /// <summary>Runs <paramref name="change" />, keeps the reason it is refused for, if any, and reads the queues again.</summary>
+    private async Task ActAsync(Func<Task> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change();
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+}

@@ -45,33 +45,9 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
 
     private async Task AddTasksAsync(TaskMentions mentions, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)
     {
-        ReadScope scope = mentions.Scope;
-        long[] ids = mentions.Ids;
-        if (ids.Length == 0)
-            return;
-
-        List<InProject> tasks = await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(task => ids.Contains(task.Id))
-            .Select(task => new InProject(task.Id, task.Name, task.ProjectId, task.ParentId ?? task.Id)).ToListAsync(cancellationToken);
-        long[] listed = tasks.Select(task => task.ListedId).Distinct().ToArray();
-        ILookup<long, long> readable = (await (
-                from home in db.TaskHomes.AsNoTracking().Where(item => listed.Contains(item.TaskId))
-                join project in db.Projects.AsNoTracking().Where(scope.Projects) on home.ProjectId equals project.Id
-                select new { home.TaskId, home.ProjectId })
-            .ToListAsync(cancellationToken)).ToLookup(home => home.TaskId, home => home.ProjectId);
-        foreach (InProject task in tasks)
-            items[new MentionLink(MentionKind.Task, task.Id)] = new LinkedItem($"#{task.Id} {task.Name}", AddressOf(task, readable[task.ListedId].ToList()));
+        foreach (TaskPage task in await db.ReadTaskPagesAsync(mentions.Scope, mentions.Ids, cancellationToken))
+            items[new MentionLink(MentionKind.Task, task.Id)] = new LinkedItem($"#{task.Id} {task.Name}", task.PageProjectId is { } projectId ? ProjectLink.PathOf(projectId) : null);
     }
-
-    /// <summary>The page of the task's owning project when the reader may read it, else of the readable project that lists it with the lowest id, else none.</summary>
-    private static string? AddressOf(InProject task, List<long> readableProjectIds)
-    {
-        if (readableProjectIds.Count == 0)
-            return null;
-
-        return ProjectLink.PathOf(readableProjectIds.Contains(task.ProjectId) ? task.ProjectId : readableProjectIds.Min());
-    }
-
-    private sealed record InProject(long Id, string Name, long ProjectId, long ListedId);
 
     private sealed record Named(long Id, string Name);
 

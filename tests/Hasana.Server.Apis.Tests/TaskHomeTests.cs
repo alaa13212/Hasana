@@ -2,6 +2,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -183,13 +184,15 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
         long colour = await _mona.QuickAddAsync(_backlog, "Colour");
         await _mona.QuickAddAsync(new QuickAddForm { ProjectId = _backlog, SectionId = doing, Name = "Polish" });
 
-        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = sketch, ProjectId = _backlog, SectionId = doing, Position = 1 }, Ct);
+        long polish = await IdOfAsync("Polish");
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = sketch, ProjectId = _backlog, SectionId = doing, NeighbourId = polish }, Ct);
         await AssertColumnsAsync(doing, (["Ink", "Colour"], ["Sketch", "Polish"]));
 
-        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = colour, ProjectId = _backlog, SectionId = null, Position = 1 }, Ct);
+        long ink = await IdOfAsync("Ink");
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = colour, ProjectId = _backlog, NeighbourId = ink }, Ct);
         await AssertColumnsAsync(doing, (["Colour", "Ink"], ["Sketch", "Polish"]));
 
-        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = sketch, ProjectId = _backlog, SectionId = doing, Position = 99 }, Ct);
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = sketch, ProjectId = _backlog, SectionId = doing, NeighbourId = polish, IsAfterNeighbour = true }, Ct);
         await AssertColumnsAsync(doing, (["Colour", "Ink"], ["Polish", "Sketch"]));
     }
 
@@ -202,6 +205,97 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.TaskNotInProject, () => _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = task, ProjectId = _delivery }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = task, ProjectId = _backlog, SectionId = deliverySection }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = task, ProjectId = _backlog }, Ct));
+    }
+
+    [Theory]
+    [InlineData(TaskFilter.Incomplete)]
+    [InlineData(TaskFilter.OpenAndRecentlyClosed)]
+    [InlineData(TaskFilter.CompletedOnly)]
+    public async Task A_task_takes_its_place_beside_a_visible_neighbour_among_the_tasks_the_completion_filter_hides(TaskFilter filter)
+    {
+        (long section, long loose, long first, long second) = await ArrangeHiddenAroundVisibleAsync(filter);
+        Assert.Equal(["Visible 1", "Visible 2"], await SectionNamesAsync(section, filter));
+
+        await MoveAsync(new MoveTaskForm { TaskId = loose, ProjectId = _backlog, SectionId = section, NeighbourId = second });
+        Assert.Equal(["Hidden 1", "Visible 1", "Hidden 2", "Loose", "Visible 2", "Hidden 3"], await SectionNamesAsync(section, TaskFilter.All));
+
+        await MoveAsync(new MoveTaskForm { TaskId = loose, ProjectId = _backlog, SectionId = section, NeighbourId = second, IsAfterNeighbour = true });
+        Assert.Equal(["Hidden 1", "Visible 1", "Hidden 2", "Visible 2", "Loose", "Hidden 3"], await SectionNamesAsync(section, TaskFilter.All));
+
+        await MoveAsync(new MoveTaskForm { TaskId = loose, ProjectId = _backlog, SectionId = section, NeighbourId = first });
+        Assert.Equal(["Hidden 1", "Loose", "Visible 1", "Hidden 2", "Visible 2", "Hidden 3"], await SectionNamesAsync(section, TaskFilter.All));
+    }
+
+    [Theory]
+    [InlineData(TaskFilter.Incomplete)]
+    [InlineData(TaskFilter.OpenAndRecentlyClosed)]
+    [InlineData(TaskFilter.CompletedOnly)]
+    public async Task With_no_neighbour_a_task_goes_last_in_a_section_whose_tasks_are_all_hidden_and_keeps_its_place_in_its_own(TaskFilter filter)
+    {
+        (long section, long loose, long first, _) = await ArrangeHiddenAroundVisibleAsync(filter);
+        long hidden = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _backlog, Name = "Hidden only" }, Ct);
+        foreach (string name in new[] { "Hidden 1", "Hidden 2", "Hidden 3" })
+            await MoveAsync(new MoveTaskForm { TaskId = await IdOfAsync(name), ProjectId = _backlog, SectionId = hidden });
+        Assert.Empty(await SectionNamesAsync(hidden, filter));
+
+        await MoveAsync(new MoveTaskForm { TaskId = loose, ProjectId = _backlog, SectionId = hidden });
+        await MoveAsync(new MoveTaskForm { TaskId = first, ProjectId = _backlog, SectionId = section });
+
+        Assert.Equal(["Hidden 1", "Hidden 2", "Hidden 3", "Loose"], await SectionNamesAsync(hidden, TaskFilter.All));
+        Assert.Equal(["Visible 1", "Visible 2"], await SectionNamesAsync(section, TaskFilter.All));
+    }
+
+    [Fact]
+    public async Task A_neighbour_that_is_not_another_task_of_the_target_section_is_refused()
+    {
+        long doing = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _backlog, Name = "Doing" }, Ct);
+        long task = await _mona.QuickAddAsync(_backlog, "Sketch");
+        long elsewhere = await _mona.QuickAddAsync(_backlog, "Ink");
+        long foreign = await _huda.QuickAddAsync(_delivery, "Ship the build");
+
+        foreach (long neighbour in new[] { task, elsewhere, foreign, foreign + 100 })
+        {
+            await TestWorkspace.AssertRefusedAsync(Refusal.NeighbourNotInSection,
+                () => MoveAsync(new MoveTaskForm { TaskId = task, ProjectId = _backlog, SectionId = doing, NeighbourId = neighbour }));
+        }
+
+        await AssertColumnsAsync(doing, (["Sketch", "Ink"], []));
+    }
+
+    /// <summary>A section holding Hidden 1, Visible 1, Hidden 2, Visible 2 and Hidden 3 under <paramref name="filter" />, and a task Loose outside it.</summary>
+    private async Task<(long Section, long Loose, long First, long Second)> ArrangeHiddenAroundVisibleAsync(TaskFilter filter)
+    {
+        long section = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _backlog, Name = "Doing" }, Ct);
+        Dictionary<string, long> ids = new();
+        foreach (string name in new[] { "Hidden 1", "Visible 1", "Hidden 2", "Visible 2", "Hidden 3" })
+            ids[name] = await _mona.QuickAddAsync(new QuickAddForm { ProjectId = _backlog, SectionId = section, Name = name });
+
+        long loose = await _mona.QuickAddAsync(_backlog, "Loose");
+        bool isCompletedShown = filter == TaskFilter.CompletedOnly;
+        foreach ((string name, long id) in ids)
+        {
+            if (name.StartsWith("Hidden", StringComparison.Ordinal) != isCompletedShown)
+                await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = WorkStatus.Done }, Ct);
+        }
+
+        if (filter == TaskFilter.OpenAndRecentlyClosed)
+            _workspace.Server.Clock.Advance(TimeSpan.FromDays(20));
+
+        return (section, loose, ids["Visible 1"], ids["Visible 2"]);
+    }
+
+    private Task MoveAsync(MoveTaskForm form) => _mona.Homes.MoveTaskAsync(form, Ct);
+
+    private async Task<string[]> SectionNamesAsync(long sectionId, TaskFilter filter)
+    {
+        ProjectDetail view = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _backlog, Filter = filter }, Ct);
+        return view.Sections.Single(item => item.Id == sectionId).Tasks.Select(row => row.Name).ToArray();
+    }
+
+    private async Task<long> IdOfAsync(string name)
+    {
+        ProjectDetail view = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _backlog, Filter = TaskFilter.All }, Ct);
+        return view.Sections.SelectMany(section => section.Tasks).Single(row => row.Name == name).Id;
     }
 
     private async Task AssertColumnsAsync(long section, (string[] NoSection, string[] Doing) expected)

@@ -477,6 +477,7 @@
     .status-badge[data-status=ChangesRequested] { --status-dot: var(--color-accent); }
     .status-badge[data-status=ReviewRejected] { --status-dot: var(--color-error); }
     .status-badge[data-status=Done] { --status-dot: var(--color-success); }
+    .status-badge[data-status=Approved] { --status-dot: var(--color-primary); }
     .status-badge[data-status=Rejected] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
 
     /* The project's list: one table-like surface of sections and rows. */
@@ -582,7 +583,7 @@
         color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
     }
 
-    /* The round tick that closes or reopens a task in one click. */
+    /* The round tick that shows a task's work status, by icon, fill and colour, and changes it. */
     .check-circle {
         display: grid;
         place-items: center;
@@ -606,15 +607,40 @@
         color: var(--color-success);
     }
 
-    .check-circle[aria-pressed=true] {
-        background: var(--color-success);
-        border-color: var(--color-success);
-        color: var(--color-success-content);
+    /* Open tasks on the review path keep an outline in their status colour; completed ones are filled with it. */
+    .check-circle:is([data-status=InReview], [data-status=AwaitingDecision], [data-status=ChangesRequested], [data-status=ReviewRejected]) {
+        border-color: var(--check-colour);
+        color: var(--check-colour);
     }
+
+    .check-circle:is([data-status=Done], [data-status=Approved], [data-status=Rejected]) {
+        background: var(--check-colour);
+        border-color: var(--check-colour);
+        color: var(--color-base-100);
+    }
+
+    .check-circle:is([data-status=InReview], [data-status=AwaitingDecision]) { --check-colour: var(--color-warning); }
+    .check-circle[data-status=ChangesRequested] { --check-colour: var(--color-accent); }
+    .check-circle[data-status=ReviewRejected] { --check-colour: var(--color-error); }
+    .check-circle[data-status=Done] { --check-colour: var(--color-success); }
+    .check-circle[data-status=Approved] { --check-colour: var(--color-primary); }
+    .check-circle[data-status=Rejected] { --check-colour: color-mix(in oklab, var(--color-base-content) 45%, transparent); }
 
     .check-circle:disabled {
         cursor: default;
         opacity: 0.6;
+    }
+
+    /* The custom completion window sits in the filter bar as one row. */
+    .completion-window form {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .completion-window .fieldset {
+        padding: 0;
+        max-inline-size: 14rem;
     }
 
     /* Inline "add" rows: type, press Enter, keep typing. */

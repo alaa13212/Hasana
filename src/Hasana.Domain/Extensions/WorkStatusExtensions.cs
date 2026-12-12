@@ -1,0 +1,12 @@
+using Hasana.Domain.Tasks;
+
+namespace Hasana.Domain.Extensions;
+
+public static class WorkStatusExtensions
+{
+    /// <summary>Whether the status closes a task: Done, Approved or Rejected.</summary>
+    public static bool IsClosed(this WorkStatus status) => status is WorkStatus.Done or WorkStatus.Approved or WorkStatus.Rejected;
+
+    /// <summary>Whether a task in the status is on the review path, where it can go many ways, and not on the simple one between open and Done.</summary>
+    public static bool IsOnReviewPath(this WorkStatus status) => status is not (WorkStatus.ToDo or WorkStatus.InProgress or WorkStatus.Done);
+}

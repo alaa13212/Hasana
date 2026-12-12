@@ -1,0 +1,79 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"dropdown {(_isOpen ? "dropdown-open" : null)}")" @onclick:stopPropagation @onkeydown="CloseOnEscape">
+    <button id="@($"check-{Task.Id}")" type="button" class="check-circle" data-status="@Task.Status" disabled="@(!CanEdit)"
+            aria-haspopup="@(IsMenu ? "true" : null)" aria-expanded="@(IsMenu ? (_isOpen ? "true" : "false") : null)"
+            aria-label="@Localizer[NameKey, Task.Name, Localizer.Name(Task.Status)]" @onclick="ClickAsync">
+        <Icon Name="IconOf(Task.Status)" Class="stroke-3"/>
+    </button>
+    @if (_isOpen && CanEdit)
+    {
+        <div id="@($"status-menu-{Task.Id}")" class="dropdown-content z-10 flex w-56 flex-col rounded-box border border-base-300 bg-base-100 p-1 shadow">
+            @foreach (WorkStatus status in STATUSES)
+            {
+                <button id="@($"status-{Task.Id}-{status}")" type="button" class="@($"btn btn-ghost btn-sm justify-start {(status == Task.Status ? "btn-active" : null)}")"
+                        aria-current="@(status == Task.Status ? "true" : null)" @onclick="() => PickAsync(status)">
+                    @Localizer.Name(status)
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<WorkStatus> STATUSES = Enum.GetValues<WorkStatus>();
+
+    private bool _isOpen;
+
+    /// <summary>The task whose status the checkbox shows.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+
+    /// <summary>Whether the caller may change the task.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Runs with the status the person moves the task to.</summary>
+    [Parameter]
+    public EventCallback<WorkStatus> OnStatus { get; set; }
+
+    /// <summary>Whether a click offers every status instead of opening or closing the task.</summary>
+    private bool IsMenu => Task.Status.IsOnReviewPath();
+
+    private string NameKey => IsMenu ? "CheckChangeStatus" : Task.Status.IsClosed() ? "CheckReopen" : "CheckMarkDone";
+
+    private static IconName IconOf(WorkStatus status) => status switch
+    {
+        WorkStatus.InReview or WorkStatus.AwaitingDecision => IconName.Clock,
+        WorkStatus.ChangesRequested => IconName.ArrowBackUp,
+        WorkStatus.ReviewRejected => IconName.ExclamationMark,
+        WorkStatus.Approved => IconName.Checks,
+        WorkStatus.Rejected => IconName.Close,
+        _ => IconName.Check,
+    };
+
+    private Task ClickAsync()
+    {
+        if (!IsMenu)
+            return OnStatus.InvokeAsync(Task.Status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done);
+
+        _isOpen = !_isOpen;
+        return System.Threading.Tasks.Task.CompletedTask;
+    }
+
+    private Task PickAsync(WorkStatus status)
+    {
+        _isOpen = false;
+        return status == Task.Status ? System.Threading.Tasks.Task.CompletedTask : OnStatus.InvokeAsync(status);
+    }
+
+    private void CloseOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            _isOpen = false;
+    }
+}

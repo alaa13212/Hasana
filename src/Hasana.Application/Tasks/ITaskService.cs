@@ -19,7 +19,7 @@ public interface ITaskService
     /// <summary>Adds a subtask after the task's last one and answers its id, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a task and sets its description as Markdown, kept as written, under the same rule as <see cref="QuickAddAsync" />.</summary>
+    /// <summary>Renames a task and sets its description as Markdown, kept as written, under the same rule as <see cref="QuickAddAsync" />; those the description newly mentions are told.</summary>
     Task EditTaskAsync(TaskEditForm form, CancellationToken cancellationToken);
 
     /// <summary>
