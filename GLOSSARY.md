@@ -223,7 +223,7 @@ Rich text a person writes on a task that anyone who can read the task may add; i
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, Forwards, Declines, merges into another task and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
@@ -276,7 +276,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch and for verdicts on a task assigned to them.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch for verdicts on a task assigned to them, and for questions, Declines and merges of a task they requested.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.

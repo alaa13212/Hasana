@@ -30,8 +30,8 @@ internal static class DbContextExtensions
     }
 
     /// <summary>
-    ///     Runs <paramref name="change" /> in one transaction that holds the rows of the tasks in <paramref name="taskIds" />, so two
-    ///     changes holding the same task run one after the other; it reads what it changes and saves it, and is run again as in
+    ///     Runs <paramref name="change" /> in one transaction that holds the rows of the tasks in <paramref name="taskIds" />; it
+    ///     reads what it changes and saves it, and is run again as in
     ///     <see cref="ChangeResolvingConflictsAsync" />.
     /// </summary>
     public static Task ChangeHoldingTasksAsync(this DbContext db, long[] taskIds, Func<Task> change) =>

@@ -299,6 +299,29 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task A_question_that_mentions_the_Requester_tells_them_once()
+    {
+        await AskAsync(_lina, $"[Mona](hasana:person/{_mona.Id}) which hero?");
+
+        Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct)).Kind);
+    }
+
+    [Fact]
+    public async Task A_task_reopened_while_it_is_declined_waits_in_the_Intake_unless_it_is_Rejected()
+    {
+        for (int round = 0; round < 10; round++)
+        {
+            long task = await _mona.QuickAddAsync(_project, $"Frame {round}");
+            await _mona.AssignTeamAsync(task, _engineering);
+
+            await Task.WhenAll(DeclineAsync(_lina, (task, "No")), _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct));
+
+            bool isRejected = (await _mona.Tasks.GetTaskAsync(task, Ct)).Status == WorkStatus.Rejected;
+            Assert.Equal(!isRejected, (await WaitingAsync(_engineering)).Contains(task));
+        }
+    }
+
     private static async Task<Refusal?> OutcomeAsync(Task call)
     {
         try

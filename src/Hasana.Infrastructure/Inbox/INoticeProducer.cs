@@ -35,6 +35,6 @@ internal interface INoticeProducer
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
 
-    /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller, that <paramref name="question" /> asks them something.</summary>
+    /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller or <paramref name="question" /> mentions them, that it asks them something; the task has a Requester.</summary>
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 }

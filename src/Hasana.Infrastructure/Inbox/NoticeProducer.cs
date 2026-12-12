@@ -47,6 +47,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken)
     {
+        if (question.Mentions.Any(mention => mention.Kind == MentionKind.Person && mention.TargetId == task.RequesterId))
+            return;
+
         Notice notice = new() { Kind = NoticeKind.QuestionAsked, ActorId = question.AuthorId, TaskId = task.Id, At = question.CreatedAt, Comment = question };
         await DeliverAsync([new Delivery(notice, [task.RequesterId!.Value])], cancellationToken);
     }
