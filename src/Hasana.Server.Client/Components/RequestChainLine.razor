@@ -1,0 +1,24 @@
+@using Hasana.Application.People
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="task-chain" class="text-muted flex flex-wrap items-center gap-x-1 text-sm">
+    <span>@Localizer["RequestChain"]:</span>
+    <ol class="flex flex-wrap items-center gap-x-1">
+        @for (int index = 0; index < People.Count; index++)
+        {
+            <li class="flex items-center gap-x-1">
+                @if (index > 0)
+                {
+                    <Icon Name="IconName.ChevronRight" Class="size-3 shrink-0 rtl:rotate-180"/>
+                }
+                <UserText Text="@People[index].Name"/>
+            </li>
+        }
+    </ol>
+</div>
+
+@code {
+    /// <summary>The people of a task's Request chain, its Requester first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+}

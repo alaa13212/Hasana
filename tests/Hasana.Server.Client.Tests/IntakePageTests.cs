@@ -142,6 +142,60 @@ public sealed class IntakePageTests : LocalisedContextBase
         Assert.Equal((21L, "Away next week"), (sent.TaskId, sent.Note));
     }
 
+    [Theory]
+    [InlineData("en", "Hand off", "Hand off to")]
+    [InlineData("ar", "تسليم لفريق آخر", "التسليم إلى")]
+    public void The_assignee_hands_their_task_off_to_another_team(string code, string title, string question)
+    {
+        UseLanguage(code);
+        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanReturn = true };
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+
+        Assert.Equal(title, pane.Find("#hand-off-task-open").TextContent.Trim());
+        Assert.Equal(question, pane.Find("#hand-off-team").ParentElement!.FirstElementChild!.TextContent);
+        pane.Find("#hand-off-team").Change("1");
+        pane.Find("#hand-off-task-form").Submit();
+
+        HandOffForm sent = Assert.Single(_tasks.HandOffs);
+        Assert.Equal((21L, 5L), (sent.TaskId, sent.TeamId));
+    }
+
+    [Fact]
+    public void Someone_who_may_not_hand_the_task_off_is_not_offered_it()
+    {
+        UseLanguage("en");
+        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
+        TaskDetail task = _tasks.Tasks[21];
+
+        foreach (TaskDetail shown in new[] { task, task with { CanReturn = true, CanAssign = false } })
+        {
+            _tasks.Tasks[21] = shown;
+            IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(open => open.TaskId, 21));
+
+            Assert.Empty(pane.FindAll("#hand-off-task-open"));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Request chain:", "handed the task off from Art to Engineering’s Intake")]
+    [InlineData("ar", "سلسلة الطلب:", "سلّم المهمة من فريق Art إلى طلبات فريق Engineering")]
+    public void A_handed_off_task_shows_its_Request_chain_and_history(string code, string heading, string history)
+    {
+        UseLanguage(code);
+        PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { RequestChain = [mona, new PersonSummary(9, "Omar Salem", "omar@alnoor.example")] };
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+        IRenderedComponent<ActivitySentence> entry = Render<ActivitySentence>(parameters => parameters
+            .Add(sentence => sentence.Entry, new ActivityView(mona, default, Domain.Activity.ActivityKind.HandedOff, "Art", "Engineering", null)));
+
+        Assert.StartsWith(heading, pane.Find("#task-chain").TextContent.Trim());
+        Assert.Equal(["Mona Al-Saud", "Omar Salem"], pane.FindAll("#task-chain li").Select(person => person.TextContent.Trim()));
+        Assert.EndsWith(history, entry.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
+        AssertFitsAPhone(pane);
+    }
+
     [Fact]
     public void Someone_who_is_not_the_assignee_is_offered_no_return()
     {

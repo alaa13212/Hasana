@@ -120,6 +120,17 @@
                     {
                         <p id="task-requester" class="text-muted text-sm">@Localizer.WithUserText("RequestedBy", requester.Name)</p>
                     }
+                    @if (task.RequestChain is { } chain)
+                    {
+                        <RequestChainLine People="chain"/>
+                    }
+                    @if (task.CanReturn && task.CanAssign && HandOffTeams.Count > 1)
+                    {
+                        <FormDialog Id="hand-off-task" Title="@Localizer["HandOff"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-ghost btn-sm self-start" Model="_handOff"
+                                    Send="HandOffAsync" OnAccepted="HandedOffAsync">
+                            <OptionField TValue="long?" Id="hand-off-team" Label="@Localizer["HandOffTo"]" Items="HandOffTeams" ItemText="HandOffTeamText" @bind-Value="_handOff.TeamId"/>
+                        </FormDialog>
+                    }
                     @if (task.CanReturn)
                     {
                         <FormDialog Id="return-task" Title="@Localizer["ReturnToIntake"]" ButtonIcon="IconName.ArrowBackUp" ButtonClass="btn-ghost btn-sm self-start" Model="_return"
@@ -181,6 +192,7 @@
     private readonly TaskEditForm _name = new();
     private readonly TaskEditForm _description = new();
     private readonly ReturnTaskForm _return = new();
+    private readonly HandOffForm _handOff = new();
     private TaskFeed? _feed;
     private TaskDetail? _task;
     private TaskDetail? _parent;
@@ -230,6 +242,9 @@
 
     /// <summary>No team while the task has none, then every team.</summary>
     private IReadOnlyList<long?> TeamIds => [.. _task!.AssigneeTeam is null ? new long?[] { null } : [], .. _destinations.Select(team => (long?)team.Id)];
+
+    /// <summary>No team yet, then every team but the task's.</summary>
+    private IReadOnlyList<long?> HandOffTeams => [null, .. _destinations.Where(team => team.Id != _task!.AssigneeTeam?.Id).Select(team => (long?)team.Id)];
 
     protected override async Task OnInitializedAsync()
     {
@@ -316,6 +331,7 @@
         _people = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
         _destinations = _task.CanAssign ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
         _return.TaskId = TaskId;
+        _handOff.TaskId = TaskId;
         return true;
     }
 
@@ -404,6 +420,16 @@
     private async Task SendAssignmentAsync(AssignTaskForm form)
     {
         await ActAsync(() => TaskService.AssignTaskAsync(form, CancellationToken.None));
+        await ReloadAsync();
+    }
+
+    private string HandOffTeamText(long? teamId) => _destinations.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["PickTeam"];
+
+    private Task HandOffAsync(HandOffForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
+
+    private async Task HandedOffAsync()
+    {
+        _handOff.TeamId = null;
         await ReloadAsync();
     }
 
