@@ -6,7 +6,7 @@ namespace Hasana.Infrastructure.Tasks;
 /// <summary>Reads the parts of a task that are kept beside it, as a task's pane shows them.</summary>
 internal interface ITaskFacets
 {
-    /// <summary>The projects the task lives in that the caller may read, ordered by name.</summary>
+    /// <summary>The projects the task lives in that the caller may read, a subtask also where the tasks above it do, ordered by name.</summary>
     Task<IReadOnlyList<TaskHomeView>> ReadHomesAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>The tags on the task that a project of <paramref name="homes" /> lists, ordered by name.</summary>

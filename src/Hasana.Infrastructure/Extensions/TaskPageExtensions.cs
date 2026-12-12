@@ -17,14 +17,16 @@ internal static class TaskPageExtensions
             return [];
 
         List<ReadableTask> tasks = await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(task => taskIds.Contains(task.Id))
-            .Select(task => new ReadableTask(task.Id, task.Name, task.ProjectId, task.ParentId ?? task.Id)).ToListAsync(cancellationToken);
-        long[] listed = tasks.Select(task => task.ListedId).Distinct().ToArray();
+            .Select(task => new ReadableTask(task.Id, task.Name, task.ProjectId)).ToListAsync(cancellationToken);
+        ILookup<long, long> ancestors = (await db.TaskAncestors.AsNoTracking().Where(above => taskIds.Contains(above.TaskId)).ToListAsync(cancellationToken))
+            .ToLookup(above => above.TaskId, above => above.AncestorId);
+        long[] listed = tasks.SelectMany(task => ancestors[task.Id].Append(task.Id)).Distinct().ToArray();
         ILookup<long, long> readable = (await (
                 from home in db.TaskHomes.AsNoTracking().Where(item => listed.Contains(item.TaskId))
                 join project in db.Projects.AsNoTracking().Where(scope.Projects) on home.ProjectId equals project.Id
                 select new { home.TaskId, home.ProjectId })
             .ToListAsync(cancellationToken)).ToLookup(home => home.TaskId, home => home.ProjectId);
-        return tasks.Select(task => new TaskPage(task.Id, task.Name, PageProjectOf(task, readable[task.ListedId].ToList()))).ToList();
+        return tasks.Select(task => new TaskPage(task.Id, task.Name, PageProjectOf(task, ancestors[task.Id].Append(task.Id).SelectMany(id => readable[id]).ToList()))).ToList();
     }
 
     private static long? PageProjectOf(ReadableTask task, List<long> readableProjectIds)
@@ -35,5 +37,5 @@ internal static class TaskPageExtensions
         return readableProjectIds.Contains(task.OwnerProjectId) ? task.OwnerProjectId : readableProjectIds.Min();
     }
 
-    private sealed record ReadableTask(long Id, string Name, long OwnerProjectId, long ListedId);
+    private sealed record ReadableTask(long Id, string Name, long OwnerProjectId);
 }

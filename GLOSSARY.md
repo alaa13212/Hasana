@@ -163,21 +163,21 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way until the current round is cancelled or ended by hand, and get no right to change it.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way until the current round is cancelled or ended by hand, and get no right to change it.
 
 **Section**:
 A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
 
 **Home**:
-A project, and optionally a section of it, that a top-level task is listed in; a task has one or more Homes, so a Backlog task can also join a Delivery project, and its owning project's team keeps the rights over it while every Home's project lists it.
+A project, and optionally a section of it, that a task is listed in; a task has one or more Homes, so a Backlog task can also join a Delivery project, and its owning project's team keeps the rights over it while every Home's project lists it. A subtask, at any depth, inherits the Homes of its parent without being listed there itself, and can be added to other projects, which then list it.
 _Avoid_: Multi-homing, location
 
 **Custom field**:
-A named field of kind Text, Number or Dropdown, with its options for a Dropdown, that belongs to one project and whose value is set per task; whoever may change the project creates, clones, renames, reorders and takes fields off its list, and two fields of one project cannot share a name, case ignored. A task shows the listed fields of the Homes its reader may read, a subtask those of its top-level task with its own values, and a value is kept while its field is off the list or its project no longer lists the task.
+A named field of kind Text, Number or Dropdown, with its options for a Dropdown, that belongs to one project and whose value is set per task; whoever may change the project creates, clones, renames, reorders and takes fields off its list, and two fields of one project cannot share a name, case ignored. A task shows the listed fields of the Homes its reader may read, a subtask, whose Homes include its parent's, with its own values, and a value is kept while its field is off the list or its project no longer lists the task.
 _Avoid_: Property, attribute
 
 **Tag**:
-A label with one of a fixed set of colours that people put on tasks: one for the whole workspace, matched by name without regard to case, and offered by the projects that list it. Adding a name lists the Tag that already has it, else makes one in the colour that project's Tags use least. Whoever may change a project adds Tags to its list and takes them off, and whoever may change any project listing a Tag renames and recolours it everywhere. A task picks from the lists of the Homes its reader may read, a subtask from those of its top-level task, and shows a Tag only while one of them lists it; the task keeps a hidden Tag, which returns with the listing or the Home.
+A label with one of a fixed set of colours that people put on tasks: one for the whole workspace, matched by name without regard to case, and offered by the projects that list it. Adding a name lists the Tag that already has it, else makes one in the colour that project's Tags use least. Whoever may change a project adds Tags to its list and takes them off, and whoever may change any project listing a Tag renames and recolours it everywhere. A task picks from the lists of the Homes its reader may read and shows a Tag only while one of them lists it; the task keeps a hidden Tag, which returns with the listing or the Home.
 _Avoid_: Label, Mention
 
 **Board**:
@@ -185,7 +185,7 @@ A project's other view beside the List, with each section a column of task cards
 _Avoid_: Kanban
 
 **Subtask**:
-A task under another task, in the project of its parent, in one of its parent's sections or in none, and kept there in an order its editors change. A task's row unfolded in the List follows that order without the section names.
+A task under another task, owned by the project that owns its parent and following it when that changes, in one of its parent's sections or in none, and kept there in an order its editors change. A task's row unfolded in the List follows that order without the section names.
 
 **Quick add**:
 Capturing a To do task in a project's List view by typing its name alone and submitting.

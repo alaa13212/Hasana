@@ -14,7 +14,4 @@ internal interface ITaskAccess
 
     /// <summary>Whether the caller may change <paramref name="task" />: they work on the owning team's projects, are its assignee, or lead or dispatch its assignee team.</summary>
     Task<bool> CanChangeAsync(TaskItem task, CancellationToken cancellationToken);
-
-    /// <summary>As <see cref="RequireReadAsync" />, but refuses a subtask with <see cref="Refusal.UnknownTask" />.</summary>
-    Task<TaskItem> FindInProjectsAsync(long taskId, CancellationToken cancellationToken);
 }

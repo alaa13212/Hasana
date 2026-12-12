@@ -17,13 +17,16 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<HomeEntry> homes = await (
                 from project in db.Projects.AsNoTracking().Where(scope.Projects)
-                join home in db.TaskHomes.Where(item => item.TaskId == taskId) on project.Id equals home.ProjectId
+                join home in db.HomesOf(taskId) on project.Id equals home.ProjectId
                 orderby project.Name, project.Id
-                select new HomeEntry(project.Id, project.Name, project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name))
+                select new HomeEntry(project.Id, project.Name, project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name, home.TaskId != taskId))
             .ToListAsync(cancellationToken);
         List<TaskHomeView> views = new();
-        foreach (HomeEntry home in homes)
-            views.Add(new TaskHomeView(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName, await access.CanWorkAsync(home.TeamId, cancellationToken)));
+        foreach (IGrouping<long, HomeEntry> project in homes.GroupBy(home => home.ProjectId))
+        {
+            HomeEntry home = project.FirstOrDefault(entry => !entry.IsInherited) ?? project.First() with { SectionId = null, SectionName = null };
+            views.Add(new TaskHomeView(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName, await access.CanWorkAsync(home.TeamId, cancellationToken), home.IsInherited));
+        }
 
         return views;
     }
@@ -66,6 +69,6 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
             value?.Text, value?.Number, value?.OptionId);
 
-    /// <summary>A home with the project's name and team and the section's name.</summary>
-    private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName);
+    /// <summary>A home with the project's name and team and the section's name, and whether it is that of a task above.</summary>
+    private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName, bool IsInherited);
 }

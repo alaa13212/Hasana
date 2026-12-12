@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
@@ -69,8 +70,12 @@ public sealed class TaskItem : ISectioned
 
     public List<TaskFollower> Followers { get; set; } = new();
 
-    /// <summary>The projects the task lives in, the one that owns it among them; empty for a subtask.</summary>
+    /// <summary>The projects that list the task, the one that owns it among them; for a subtask, only those it was added to itself, beside the ones its ancestors live in.</summary>
     public List<TaskHome> Homes { get; set; } = new();
+
+    /// <summary>Every task above a subtask; empty for a task in a project's list.</summary>
+    [InverseProperty(nameof(TaskAncestor.Task))]
+    public List<TaskAncestor> Ancestors { get; set; } = new();
 
     public TaskItem? Parent { get; set; }
 

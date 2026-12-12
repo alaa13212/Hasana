@@ -107,6 +107,21 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal((21L, 1L), (sent.TaskId, sent.ProjectId));
     }
 
+    [Theory]
+    [InlineData("en", "from the parent task")]
+    [InlineData("ar", "من المهمة الأم")]
+    public void A_subtask_leaves_only_the_projects_it_was_added_to_itself(string code, string inherited)
+    {
+        UseLanguage(code);
+        _tasks.Tasks[41] = _tasks.Tasks[41] with { Homes = [new TaskHomeView(1, "Launch", null, null, true, true), new TaskHomeView(2, "Ideas", null, null, true)] };
+
+        IRenderedComponent<TaskPane> pane = Show(41);
+
+        Assert.Equal([true, false], pane.FindAll("#task-homes li").Select(home => home.TextContent.Contains(inherited, StringComparison.Ordinal)));
+        Assert.Empty(pane.FindAll("#remove-home-1"));
+        Assert.Single(pane.FindAll("#remove-home-2"));
+    }
+
     [Fact]
     public void Adding_the_task_to_a_project_offers_the_other_projects_and_their_sections()
     {

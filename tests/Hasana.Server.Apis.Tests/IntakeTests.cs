@@ -247,6 +247,8 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _mona.AssignTeamAsync(parent, _engineering);
 
+        long deeper = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = sibling, Name = "Order boxes" }, Ct);
+        Assert.True((await _lina.Tasks.GetTaskAsync(deeper, Ct)).CanEdit);
         Assert.Equal(["Tell everyone", "Move desks"], (await _lina.Tasks.GetTaskAsync(parent, Ct)).Subtasks.Select(row => row.Name));
         await _lina.Tasks.GetTaskAsync(sibling, Ct);
     }

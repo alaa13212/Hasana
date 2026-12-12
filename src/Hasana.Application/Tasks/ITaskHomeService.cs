@@ -7,13 +7,16 @@ namespace Hasana.Application.Tasks;
 public interface ITaskHomeService
 {
     /// <summary>
-    ///     Adds a task, but never a subtask, to a project after its section's last task; adding it again changes nothing. Whoever
-    ///     reads the task and works on the project's team's projects may; refuses with <see cref="Refusal.UnknownTask" />,
+    ///     Adds a task to a project after its section's last task, unless it lives there already, itself or through a task above it.
+    ///     Whoever reads the task and works on the project's team's projects may; refuses with <see cref="Refusal.UnknownTask" />,
     ///     <see cref="Refusal.UnknownProject" />, <see cref="Refusal.UnknownSection" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.
     /// </summary>
     Task AddHomeAsync(AddHomeForm form, CancellationToken cancellationToken);
 
-    /// <summary>Takes a task out of a project, under the same rule as <see cref="AddHomeAsync" />; its last project is refused with <see cref="Refusal.TaskNeedsAHome" />.</summary>
+    /// <summary>
+    ///     Takes a task out of a project it was added to, under the same rule as <see cref="AddHomeAsync" />; refuses with
+    ///     <see cref="Refusal.TaskNotInProject" />, or <see cref="Refusal.TaskNeedsAHome" /> for the last one of a task that is no subtask.
+    /// </summary>
     Task RemoveHomeAsync(RemoveHomeForm form, CancellationToken cancellationToken);
 
     /// <summary>

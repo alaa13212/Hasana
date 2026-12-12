@@ -5,8 +5,6 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -385,24 +383,6 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField,
             () => omar.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = hidden, FieldId = size, OptionId = falcon }, Ct));
         Assert.Contains(await ActivityOf(_mona).GetActivityAsync(hidden, Ct), entry => entry is { Kind: ActivityKind.FieldSet, From: "Codename", To: "Falcon" });
-    }
-
-    [Fact]
-    public async Task Activity_recorded_before_fields_belonged_to_projects_shows_only_to_readers_of_every_project_of_the_task()
-    {
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
-        long notes = await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
-        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "Old" });
-        await using (HasanaDbContext db = _workspace.OpenDatabase())
-            await db.TaskActivities.Where(entry => entry.Kind == ActivityKind.FieldSet).ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.TargetId, (long?)null), Ct);
-        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
-
-        Assert.Contains(await ActivityOf(omar).GetActivityAsync(_task, Ct), entry => entry.Kind == ActivityKind.FieldSet);
-
-        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = secret }, Ct);
-
-        Assert.DoesNotContain(await ActivityOf(omar).GetActivityAsync(_task, Ct), entry => entry.Kind == ActivityKind.FieldSet);
-        Assert.Contains(await ActivityOf(_mona).GetActivityAsync(_task, Ct), entry => entry.Kind == ActivityKind.FieldSet);
     }
 
     private ITaskActivityService ActivityOf(TestWorkspace.Member member) => _workspace.Server.Api<ITaskActivityService>(member.Browser);

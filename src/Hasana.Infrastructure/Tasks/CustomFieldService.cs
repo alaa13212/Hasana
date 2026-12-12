@@ -133,8 +133,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, 
         RefusalRules.Enforce(form);
         TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         CustomField field = await FindReadableAsync(form.FieldId, cancellationToken);
-        long topLevelId = await db.ReadTopLevelTaskIdAsync(task, cancellationToken);
-        if (field.IsOffList || !await db.TaskHomes.AnyAsync(home => home.TaskId == topLevelId && home.ProjectId == field.ProjectId, cancellationToken))
+        if (field.IsOffList || !await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == field.ProjectId, cancellationToken))
             throw new RefusedException(Refusal.FieldNotOnTask);
 
         TaskFieldValue value = ValueOf(field, form);

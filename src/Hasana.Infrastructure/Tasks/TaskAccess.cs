@@ -31,10 +31,4 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         return await db.Tasks.Where(scope.HeldTasks).AnyAsync(held => held.Id == task.Id, cancellationToken);
     }
-
-    public async Task<TaskItem> FindInProjectsAsync(long taskId, CancellationToken cancellationToken)
-    {
-        TaskItem task = await RequireReadAsync(taskId, cancellationToken);
-        return task.ParentId is null ? task : throw new RefusedException(Refusal.UnknownTask);
-    }
 }

@@ -17,8 +17,12 @@
                 {
                     <span class="text-muted text-sm"><UserText Text="@Localizer["InSection", section]"/></span>
                 }
+                @if (home.IsInherited)
+                {
+                    <span class="text-muted text-sm">@Localizer["FromParentTask"]</span>
+                }
             </span>
-            @if (home.CanEdit && Detail.Homes.Count > 1)
+            @if (CanRemove(home))
             {
                 <ActionButton Id="@($"remove-home-{home.ProjectId}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close"
                               AriaLabel="@Localizer["RemoveFromProject", home.ProjectName]" OnClick="() => RemoveAsync(home)"/>
@@ -57,6 +61,9 @@
     private IReadOnlyList<long?> ProjectIds => [null, .. _candidates.Select(project => (long?)project.Id)];
 
     private IReadOnlyList<long?> SectionIds => _sections.Select(section => section.Id).ToList();
+
+    /// <summary>Whether the person may take the task out of a project: one it was added to itself, and for a task that is no subtask, not its last.</summary>
+    private bool CanRemove(TaskHomeView home) => home is { CanEdit: true, IsInherited: false } && (Detail.ParentId is not null || Detail.Homes.Count > 1);
 
     protected override async Task OnParametersSetAsync()
     {

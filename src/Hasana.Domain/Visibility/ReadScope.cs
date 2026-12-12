@@ -48,13 +48,17 @@ public sealed class ReadScope
         Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
     }
 
-    /// <summary>The tasks satisfying <paramref name="tasks" /> and the subtasks of those tasks.</summary>
+    /// <summary>The tasks satisfying <paramref name="tasks" /> and their subtasks at any depth.</summary>
     private static Expression<Func<TaskItem, bool>> WithSubtasks(Expression<Func<TaskItem, bool>> tasks)
     {
-        ParameterExpression subtask = Expression.Parameter(typeof(TaskItem), "subtask");
-        Expression parent = Expression.Property(subtask, nameof(TaskItem.Parent));
-        Expression throughParent = Expression.AndAlso(Expression.NotEqual(parent, Expression.Constant(null, typeof(TaskItem))), Expression.Invoke(tasks, parent));
-        return EitherOf(tasks, Expression.Lambda<Func<TaskItem, bool>>(throughParent, subtask));
+        ParameterExpression task = Expression.Parameter(typeof(TaskItem), "task");
+        ParameterExpression above = Expression.Parameter(typeof(TaskAncestor), "above");
+        Expression<Func<TaskItem, IEnumerable<TaskAncestor>>> ancestorsOf = item => item.Ancestors;
+        Expression<Func<TaskAncestor, bool>> isSatisfied = Expression.Lambda<Func<TaskAncestor, bool>>(
+            Expression.Invoke(tasks, Expression.Property(above, nameof(TaskAncestor.Ancestor))), above);
+        Expression<Func<IEnumerable<TaskAncestor>, Func<TaskAncestor, bool>, bool>> any = (ancestors, predicate) => ancestors.Any(predicate);
+        Expression throughAncestor = Expression.Invoke(any, Expression.Invoke(ancestorsOf, task), isSatisfied);
+        return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(Expression.Invoke(tasks, task), throughAncestor), task);
     }
 
     private static Expression<Func<TaskItem, bool>> EitherOf(Expression<Func<TaskItem, bool>> first, Expression<Func<TaskItem, bool>> second)
@@ -63,20 +67,17 @@ public sealed class ReadScope
         return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(Expression.Invoke(first, task), Expression.Invoke(second, task)), task);
     }
 
-    /// <summary>The tasks that live in a project satisfying <paramref name="projects" /> or are listed in one, and the subtasks of those tasks.</summary>
+    /// <summary>The tasks that a project satisfying <paramref name="projects" /> owns or lists, and the subtasks of those tasks.</summary>
     private static Expression<Func<TaskItem, bool>> ThroughProjects(Expression<Func<Project, bool>> projects)
     {
         ParameterExpression task = Expression.Parameter(typeof(TaskItem), "task");
         ParameterExpression home = Expression.Parameter(typeof(TaskHome), "home");
         Expression<Func<TaskItem, IEnumerable<TaskHome>>> homesOf = item => item.Homes;
-        Expression<Func<TaskItem, IEnumerable<TaskHome>>> parentHomesOf = item => item.Parent!.Homes;
         Expression ownProject = Expression.Invoke(projects, Expression.Property(task, nameof(TaskItem.Project)));
         Expression<Func<TaskHome, bool>> homeInProject = Expression.Lambda<Func<TaskHome, bool>>(
             Expression.Invoke(projects, Expression.Property(home, nameof(TaskHome.Project))), home);
         Expression<Func<IEnumerable<TaskHome>, Func<TaskHome, bool>, bool>> any = (homes, predicate) => homes.Any(predicate);
         Expression anyHome = Expression.Invoke(any, Expression.Invoke(homesOf, task), homeInProject);
-        Expression hasParent = Expression.NotEqual(Expression.Property(task, nameof(TaskItem.Parent)), Expression.Constant(null, typeof(TaskItem)));
-        Expression anyParentHome = Expression.AndAlso(hasParent, Expression.Invoke(any, Expression.Invoke(parentHomesOf, task), homeInProject));
-        return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(ownProject, Expression.OrElse(anyHome, anyParentHome)), task);
+        return WithSubtasks(Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(ownProject, anyHome), task));
     }
 }

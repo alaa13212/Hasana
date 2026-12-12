@@ -53,6 +53,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskHome> TaskHomes => Set<TaskHome>();
 
+    public DbSet<TaskAncestor> TaskAncestors => Set<TaskAncestor>();
+
     public DbSet<CustomField> CustomFields => Set<CustomField>();
 
     public DbSet<CustomFieldOption> CustomFieldOptions => Set<CustomFieldOption>();
@@ -93,18 +95,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
 
-    /// <summary>The id of the task in a project's list that <paramref name="task" /> is, or is a subtask of at any depth.</summary>
-    public async Task<long> ReadTopLevelTaskIdAsync(TaskItem task, CancellationToken cancellationToken)
+    /// <summary>The homes of a task and of every task above it, which together are the projects it lives in.</summary>
+    public IQueryable<TaskHome> HomesOf(long taskId)
     {
-        long id = task.Id;
-        long? parentId = task.ParentId;
-        while (parentId is { } parent)
-        {
-            id = parent;
-            parentId = await Tasks.Where(item => item.Id == parent).Select(item => item.ParentId).SingleAsync(cancellationToken);
-        }
-
-        return id;
+        IQueryable<long> lineage = TaskAncestors.Where(above => above.TaskId == taskId).Select(above => above.AncestorId)
+            .Concat(Tasks.Where(task => task.Id == taskId).Select(task => task.Id));
+        return TaskHomes.Where(home => lineage.Contains(home.TaskId));
     }
 
     /// <summary>The tags that any of <paramref name="projectIds" /> lists.</summary>

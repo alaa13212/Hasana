@@ -37,7 +37,7 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         bool isReadThroughProject = await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == taskId, cancellationToken);
         List<SectionView> subtasks = await ReadSubtasksAsync(taskId, readable, cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
-        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(await db.ReadTopLevelTaskIdAsync(task, cancellationToken), cancellationToken);
+        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
@@ -82,6 +82,7 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             SubtaskSectionKey section = new(parent.Id, form.SectionId);
             await RequireSubtaskSectionAsync(section, cancellationToken);
             int position = await TaskPositions.NextSubtaskAsync(db.Tasks, section, cancellationToken);
+            List<long> above = await db.TaskAncestors.Where(item => item.TaskId == parent.Id).Select(item => item.AncestorId).ToListAsync(cancellationToken);
             TaskItem added = new()
             {
                 ProjectId = parent.ProjectId,
@@ -90,6 +91,7 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
                 Name = form.Name.Trim(),
                 Position = position,
                 CreatedAt = clock.GetUtcNow(),
+                Ancestors = above.Append(parent.Id).Select(id => new TaskAncestor { AncestorId = id }).ToList(),
             };
             db.Tasks.Add(added);
             activity.Record(added, new ActivityChange(ActivityKind.Created));

@@ -79,7 +79,7 @@ internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks, IProject
     public async Task<TaskTagChoices> GetTaskTagChoicesAsync(TaskTagQuery query, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.FindForChangeAsync(query.TaskId, cancellationToken);
-        IReadOnlyList<TaskHomeView> homes = await ReadHomesAsync(task, cancellationToken);
+        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
         List<TagSummary> offered = await InNameOrder(db.TagsListedBy(homes.Select(home => home.ProjectId).ToList()))
             .Select(tag => new TagSummary(tag.Id, tag.Name, tag.Colour))
             .ToListAsync(cancellationToken);
@@ -100,7 +100,7 @@ internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks, IProject
         await db.ChangeResolvingConflictsAsync(async () =>
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-            TaskHomeView home = NewTagHome(await ReadHomesAsync(task, cancellationToken), [form.OpenedFromProjectId, task.ProjectId])
+            TaskHomeView home = NewTagHome(await facets.ReadHomesAsync(task.Id, cancellationToken), [form.OpenedFromProjectId, task.ProjectId])
                                 ?? throw new RefusedException(Refusal.ProjectChangeNotAllowed);
             await PutAsync(task, await ListAsync(home.ProjectId, form.Name.Trim(), cancellationToken), cancellationToken);
         });
@@ -126,13 +126,10 @@ internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks, IProject
     private static TaskHomeView? NewTagHome(IReadOnlyList<TaskHomeView> homes, IEnumerable<long?> preferred) =>
         preferred.Select(projectId => homes.FirstOrDefault(home => home.ProjectId == projectId && home.CanEdit)).FirstOrDefault(home => home is not null);
 
-    private async Task<IReadOnlyList<TaskHomeView>> ReadHomesAsync(TaskItem task, CancellationToken cancellationToken) =>
-        await facets.ReadHomesAsync(await db.ReadTopLevelTaskIdAsync(task, cancellationToken), cancellationToken);
-
     /// <summary>The tag with <paramref name="tagId" />, when a home of the task that the caller may read lists it.</summary>
     private async Task<Tag> FindOfferedAsync(TaskItem task, long tagId, CancellationToken cancellationToken)
     {
-        IReadOnlyList<TaskHomeView> homes = await ReadHomesAsync(task, cancellationToken);
+        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
         return await db.TagsListedBy(homes.Select(home => home.ProjectId).ToList()).SingleOrDefaultAsync(tag => tag.Id == tagId, cancellationToken)
                ?? throw new RefusedException(Refusal.UnknownTag);
     }

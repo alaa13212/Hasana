@@ -1764,4 +1764,7 @@
   <data name="ActivitySubtaskUnsectioned" xml:space="preserve">
     <value>نقل المهمة الفرعية «{0}» إلى خارج الأقسام</value>
   </data>
+  <data name="FromParentTask" xml:space="preserve">
+    <value>من المهمة الأم</value>
+  </data>
 </root>
