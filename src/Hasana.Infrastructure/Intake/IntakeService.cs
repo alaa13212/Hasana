@@ -9,6 +9,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -156,11 +157,13 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
         return await triage.MayTriageAsync(task, cancellationToken) ? task : throw new RefusedException(Refusal.TriageNotAllowed);
     }
 
-    /// <summary>Makes the task Rejected, ending the round of a review of it.</summary>
+    /// <summary>Makes the task Rejected, ending the round of a review of it and withdrawing its open Decision requests.</summary>
     private async Task RejectAsync(TaskItem task, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        (await reviews.FindAsync(task.Id, cancellationToken))?.SetByHand(WorkStatus.Rejected, now);
+        TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+        state.Work?.SetByHand(WorkStatus.Rejected, now);
+        activity.Withdraw(task, new Withdrawal(state.Decisions.Where(decision => decision.IsOpen), now));
         activity.MoveStatus(task, new StatusMove(WorkStatus.Rejected, now));
     }
 

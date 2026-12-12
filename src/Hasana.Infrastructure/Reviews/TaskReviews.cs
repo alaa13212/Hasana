@@ -1,3 +1,4 @@
+using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
@@ -18,6 +19,32 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
             .AsSplitQuery()
             .SingleOrDefaultAsync(review => review.TaskId == taskId, cancellationToken);
 
+    public async Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        WorkReview? review = await FindAsync(task.Id, cancellationToken);
+        List<DecisionRequest> decisions = await db.DecisionRequests
+            .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Options.OrderBy(option => option.Position))
+            .Where(decision => decision.TaskId == task.Id)
+            .OrderBy(decision => decision.Id)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        return new TaskReviewState(review, decisions, task.Project.ShouldCompleteOnApproval);
+    }
+
+    public async Task<IReadOnlyList<DecisionView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
+    {
+        List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTrackingWithIdentityResolution()
+            .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Author)
+            .Include(decision => decision.Rounds).ThenInclude(round => round.Decider)
+            .Include(decision => decision.Rounds).ThenInclude(round => round.Options.OrderBy(option => option.Position))
+            .Where(decision => decision.TaskId == task.Id)
+            .OrderBy(decision => decision.Id)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        Viewer viewer = new(session.RequirePersonId(), canChange);
+        return decisions.Select(decision => ViewOf(decision, viewer)).ToList();
+    }
+
     public async Task<WorkReviewView?> ReadAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
         WorkReview? review = await db.WorkReviews.AsNoTrackingWithIdentityResolution()
@@ -35,6 +62,22 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable => ViewOf(deliverable, new Viewer(personId, canAmend))).ToList();
         return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, canAmend && !isReviewer, canChange && review.IsPending);
     }
+
+    private static DecisionView ViewOf(DecisionRequest decision, Viewer viewer)
+    {
+        bool isDecider = decision.CurrentRound.DeciderId == viewer.PersonId;
+        return new DecisionView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
+            decision.Rounds.Select(ViewOf).ToList(),
+            decision.IsWaiting && isDecider,
+            viewer.CanAmend && decision.IsWaiting && !isDecider,
+            viewer.CanAmend && decision.IsSentBack,
+            viewer.CanAmend && decision.IsOpen);
+    }
+
+    private static DecisionRoundView ViewOf(DecisionRound round) =>
+        new(round.Number, PersonSummary.From(round.Author), PersonSummary.From(round.Decider), round.Question, round.Context, round.AnswerBy,
+            round.Options.Select(option => new DecisionOptionView(option.Id, option.Name, option.TradeOff, option.IsChosen)).ToList(),
+            round.AskedAt, round.Outcome, round.Answer, round.DecidedAt);
 
     private static bool IsAsked(Deliverable deliverable, long personId) => deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId);
 

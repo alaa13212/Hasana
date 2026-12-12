@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.Decisions;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -111,10 +112,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     private Member SignedIn(CookieContainer browser, long id) =>
-        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser));
+        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionService>(browser));
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
-    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections)
+    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections, IDecisionService Decisions)
     {
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
 

@@ -54,4 +54,16 @@
   <data name="MergedAsDuplicate" xml:space="preserve">
     <value>أُغلقت المهمة {1} كمكررة بواسطة {0}</value>
   </data>
+  <data name="DecisionRequested" xml:space="preserve">
+    <value>طلب منك {0} اتخاذ قرار بشأن {1}</value>
+  </data>
+  <data name="DecisionMade" xml:space="preserve">
+    <value>اتخذ {0} قرارًا بشأن {1}</value>
+  </data>
+  <data name="DecisionRevisionAsked" xml:space="preserve">
+    <value>طلب {0} تعديل السؤال في {1}</value>
+  </data>
+  <data name="ProposalDeclined" xml:space="preserve">
+    <value>رفض {0} المقترح في {1}</value>
+  </data>
 </root>

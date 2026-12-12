@@ -1,0 +1,116 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Tasks;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.Reviews;
+
+/// <summary>A review asking which way to go on a task, answered in numbered rounds; a task may have several.</summary>
+[Index(nameof(TaskId))]
+public sealed class DecisionRequest : ITaskScoped
+{
+    public long Id { get; set; }
+
+    public long TaskId { get; set; }
+
+    /// <summary>Whether the task cannot be completed while the request is open.</summary>
+    public bool IsRequired { get; set; }
+
+    /// <summary>Counts the changes to the request, so that two made at once never overwrite each other.</summary>
+    [ConcurrencyCheck]
+    public int Version { get; set; }
+
+    /// <summary>The rounds, the first one first.</summary>
+    public List<DecisionRound> Rounds { get; set; } = new();
+
+    public TaskItem Task { get; set; } = null!;
+
+    public DecisionRound CurrentRound => Rounds.MaxBy(round => round.Number) ?? throw new InvalidOperationException("A Decision request has a round once asked.");
+
+    /// <summary>Whether the decider's answer is waited for.</summary>
+    public bool IsWaiting => CurrentRound is { EndedAt: null, Outcome: null };
+
+    /// <summary>Whether the request is neither decided nor withdrawn: it waits for its decider, or for its Author to ask again.</summary>
+    public bool IsOpen => CurrentRound is { EndedAt: null, Outcome: null or DecisionOutcome.RevisionAsked };
+
+    /// <summary>Whether the current round was sent back for the Author to revise.</summary>
+    public bool IsSentBack => CurrentRound is { EndedAt: null, Outcome: DecisionOutcome.RevisionAsked };
+
+    /// <summary>Whether a decision is recorded.</summary>
+    public bool IsDecided => CurrentRound.Outcome is DecisionOutcome.OptionPicked or DecisionOutcome.Answered or DecisionOutcome.Declined;
+
+    /// <summary>Starts the next round, asking <paramref name="terms" />.</summary>
+    public void Ask(DecisionTerms terms, DecisionStart start)
+    {
+        DecisionRound round = new() { Number = Rounds.Count + 1, AuthorId = start.AuthorId, AskedAt = start.At };
+        Rounds.Add(round);
+        Change(terms);
+    }
+
+    /// <summary>Asks <paramref name="terms" /> in the current round instead, keeping an option whose name and trade-off stay.</summary>
+    public void Change(DecisionTerms terms)
+    {
+        DecisionRound round = CurrentRound;
+        round.Question = terms.Question;
+        round.Context = terms.Context;
+        round.DeciderId = terms.DeciderId;
+        round.AnswerBy = terms.AnswerBy;
+        List<DecisionOption> before = round.Options.ToList();
+        round.Options.Clear();
+        foreach ((int index, DecisionOptionTerms option) in terms.Options.Index())
+        {
+            DecisionOption kept = before.FirstOrDefault(item => item.Name == option.Name && item.TradeOff == option.TradeOff)
+                                  ?? new DecisionOption { Name = option.Name, TradeOff = option.TradeOff };
+            kept.Position = index + 1;
+            round.Options.Add(kept);
+        }
+
+        Version++;
+    }
+
+    /// <summary>Takes whether the request holds the task's completion.</summary>
+    public void Require(bool isRequired)
+    {
+        if (IsRequired == isRequired)
+            return;
+
+        IsRequired = isRequired;
+        Version++;
+    }
+
+    /// <summary>Why the decision is not taken, or null when it is.</summary>
+    public DecisionDenial? Check(DecisionAttempt attempt)
+    {
+        if (CurrentRound.DeciderId != attempt.DeciderId)
+            return DecisionDenial.NotTheDecider;
+
+        if (!IsWaiting)
+            return DecisionDenial.NotWaiting;
+
+        if (attempt.Version != Version)
+            return DecisionDenial.Changed;
+
+        return attempt.Outcome == DecisionOutcome.OptionPicked && CurrentRound.Options.All(option => option.Id != attempt.OptionId)
+            ? DecisionDenial.UnknownOption
+            : null;
+    }
+
+    /// <summary>Records at <paramref name="now" /> a decision <see cref="Check" /> allows.</summary>
+    public void Decide(DecisionAttempt attempt, DateTimeOffset now)
+    {
+        DecisionRound round = CurrentRound;
+        round.Outcome = attempt.Outcome;
+        round.Answer = attempt.Answer;
+        round.DecidedAt = now;
+        foreach (DecisionOption option in round.Options)
+            option.IsChosen = attempt.Outcome == DecisionOutcome.OptionPicked && option.Id == attempt.OptionId;
+
+        Version++;
+    }
+
+    /// <summary>Withdraws the open request at <paramref name="now" />.</summary>
+    public void Withdraw(DateTimeOffset now)
+    {
+        CurrentRound.EndedAt = now;
+        Version++;
+    }
+}

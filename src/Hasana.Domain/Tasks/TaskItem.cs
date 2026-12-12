@@ -87,6 +87,9 @@ public sealed class TaskItem : ISectioned
     /// <summary>The task's Work review; null while nobody asked for one.</summary>
     public WorkReview? Review { get; set; }
 
+    /// <summary>The task's Decision requests.</summary>
+    public List<DecisionRequest> Decisions { get; set; } = new();
+
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();
 

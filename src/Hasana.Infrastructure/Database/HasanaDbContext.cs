@@ -91,6 +91,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ReviewVerdict> ReviewVerdicts => Set<ReviewVerdict>();
 
+    public DbSet<DecisionRequest> DecisionRequests => Set<DecisionRequest>();
+
+    public DbSet<DecisionRound> DecisionRounds => Set<DecisionRound>();
+
+    public DbSet<DecisionOption> DecisionOptions => Set<DecisionOption>();
+
     public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
 
     public DbSet<SeenGroup> SeenGroups => Set<SeenGroup>();

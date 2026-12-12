@@ -54,4 +54,16 @@
   <data name="MergedAsDuplicate" xml:space="preserve">
     <value>{0} closed {1} as a duplicate</value>
   </data>
+  <data name="DecisionRequested" xml:space="preserve">
+    <value>{0} asked you to decide on {1}</value>
+  </data>
+  <data name="DecisionMade" xml:space="preserve">
+    <value>{0} decided on {1}</value>
+  </data>
+  <data name="DecisionRevisionAsked" xml:space="preserve">
+    <value>{0} asked for the question on {1} to be revised</value>
+  </data>
+  <data name="ProposalDeclined" xml:space="preserve">
+    <value>{0} declined the proposal on {1}</value>
+  </data>
 </root>

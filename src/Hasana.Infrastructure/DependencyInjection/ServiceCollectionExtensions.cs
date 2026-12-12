@@ -1,3 +1,4 @@
+using Hasana.Application.Decisions;
 using Hasana.Application.About;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
@@ -122,6 +123,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskFacets, TaskFacets>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<ITaskReviewers, TaskReviewers>();
+        services.AddScoped<IDecisionService, DecisionService>();
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();

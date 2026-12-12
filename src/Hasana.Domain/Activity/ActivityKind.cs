@@ -89,4 +89,10 @@ public enum ActivityKind
 
     /// <summary>The assignee handed the task off, from their team's name to the other's, with the new team's id as the target id.</summary>
     HandedOff,
+
+    /// <summary>A waiting Decision request changed, with its question as the to value.</summary>
+    DecisionChanged,
+
+    /// <summary>A Decision request was withdrawn, with its question as the to value.</summary>
+    DecisionWithdrawn,
 }

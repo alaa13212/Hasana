@@ -46,6 +46,9 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether the review is neither decided nor waited on, after its pending rounds were ended.</summary>
     public bool IsWithdrawn => Outcome == ReviewOutcome.Pending && !IsWaiting;
 
+    /// <summary>Whether a deliverable that is not optional has a round nothing ended, so that the verdicts still speak for the task.</summary>
+    public bool IsStanding => Required.Any(deliverable => !deliverable.IsOver);
+
     private IEnumerable<Deliverable> Required => Deliverables.Where(deliverable => !deliverable.IsOptional);
 
     /// <summary>The status the review gives its task, in a project whose approval completes it when <paramref name="isCompletedByApproval" />.</summary>

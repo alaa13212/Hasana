@@ -26,6 +26,6 @@ public interface IReviewService
     /// <exception cref="RefusedException">The caller is not a reviewer the round still hears, or the comment is missing.</exception>
     Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken);
 
-    /// <summary>Who the caller may name to review a task, by name, and who its project requires; nobody when they may not change it.</summary>
+    /// <summary>Who the caller may name to review or decide on a task, by name, and who its project requires; nobody when they may not change it.</summary>
     Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken);
 }

@@ -162,7 +162,7 @@ _Avoid_: Resolved task
 The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
 
 **Completion checkbox**:
-The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing. A task with a review is always treated so, and offers no status only a review gives.
+The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing. A task with a Work review is always treated so, and offers no status only a review gives.
 
 **Done group**:
 The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
@@ -184,7 +184,7 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it. The decider of a Decision request reads them in that way from being asked until the request is withdrawn.
 
 **Section**:
 A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
@@ -227,7 +227,7 @@ Rich text a person writes on a task that anyone who can read the task may add; i
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests and status changes; or only the review's back-and-forth: its rounds, verdicts and changed or cancelled requests. A task under review pins where each Deliverable stands above it. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
@@ -280,7 +280,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch for verdicts on a task assigned to them, and for questions, Declines and merges of a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
@@ -324,8 +324,14 @@ A reviewer's answer on a Deliverable's current round: Approve, Request changes o
 How many Approves a Deliverable needs, chosen per request: all reviewers (the default), any one, or a number of them.
 
 **Decision request**:
-A Review asking which way to go, optionally with options to choose from.
+A Review asking one decider which way to go: a question, optionally options with their trade-offs, context, the date the answer is wanted by (two Working days ahead unless named; nothing happens when it passes) and whether it is Required. A task may have any number, asked together or over time, and is Awaiting decision while one waits, unless a Work review has sent it back. Whoever may change the open task asks, changes and withdraws it. The decider is one active person, not the Author and not a guest of the task's owning or assigning team, and answers once with a Decision. Each asking is a Round; after "None of these, revise" the request stays open and can be asked again, with any part changed. Withdrawing keeps the rounds. A Rejected task, by hand, by Decline or as a duplicate, withdraws its open requests, and so does completing one by hand or by review; moving a task by hand out of Awaiting decision withdraws those waiting.
 _Avoid_: Decision (for the request itself; a decision is its outcome)
+
+**Decision**:
+The decider's answer to a Decision request: an option picked, an answer written, "None of these, revise" or "Decline the proposal", the last two with a comment; an option may carry one too. It puts the task back In progress, unless another request waits or a Work review gives the status. Every outcome but "None of these, revise" closes the request and shows as the task's Decision field and as a card above its activity.
+
+**Required**:
+A Decision request the task cannot be completed past: while it is open, waiting or sent back for revision, nobody marks the task Done or Approved, and an approving Work review does not complete it until the request is decided or withdrawn. A request that is not Required holds nothing up, and is withdrawn when the task completes.
 
 **Review rules**:
 What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress), whether Stale approvals count, and its Required reviewers.

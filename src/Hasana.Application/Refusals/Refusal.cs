@@ -384,7 +384,7 @@ public enum Refusal
     /// <summary>Nobody asked for the task, so there is no Requester to ask.</summary>
     NoRequester,
 
-    /// <summary>The question for the Requester is empty.</summary>
+    /// <summary>The question, for the Requester or a decider, is empty.</summary>
     MissingQuestion,
 
     /// <summary>Declining a task says why.</summary>
@@ -407,4 +407,64 @@ public enum Refusal
 
     /// <summary>A closed task is not handed off.</summary>
     ClosedTaskNotHandedOff,
+
+    /// <summary>The question is longer than the limit.</summary>
+    QuestionTooLong,
+
+    /// <summary>The context of a Decision request is longer than the limit.</summary>
+    DecisionContextTooLong,
+
+    /// <summary>Every option has a name.</summary>
+    MissingOptionName,
+
+    /// <summary>An option's name is longer than the limit.</summary>
+    OptionNameTooLong,
+
+    /// <summary>An option's trade-off is longer than the limit.</summary>
+    TradeOffTooLong,
+
+    /// <summary>Two options of a Decision request have the same name, case ignored.</summary>
+    DuplicateOption,
+
+    /// <summary>A Decision request names who decides.</summary>
+    MissingDecider,
+
+    /// <summary>The Author of a Decision request is not its decider.</summary>
+    AuthorCannotDecide,
+
+    /// <summary>A Guest of the task's owning or assigning team does not decide on it.</summary>
+    GuestCannotDecide,
+
+    /// <summary>The task has no such Decision request.</summary>
+    UnknownDecision,
+
+    /// <summary>Only the person asked records the decision.</summary>
+    NotTheDecider,
+
+    /// <summary>The Decision request is decided, sent back or withdrawn.</summary>
+    DecisionNotWaiting,
+
+    /// <summary>The Decision request changed since the caller read it.</summary>
+    DecisionChanged,
+
+    /// <summary>Only a Decision request sent back for revision is asked again.</summary>
+    DecisionNotSentBack,
+
+    /// <summary>The Decision request is decided or withdrawn already.</summary>
+    DecisionNotOpen,
+
+    /// <summary>The round offers no such option.</summary>
+    UnknownOption,
+
+    /// <summary>The outcome is none of those a decision has.</summary>
+    UnknownDecisionOutcome,
+
+    /// <summary>Writing an answer, asking for a revision and declining the proposal need words.</summary>
+    MissingDecisionComment,
+
+    /// <summary>The words of a decision are longer than the limit.</summary>
+    DecisionCommentTooLong,
+
+    /// <summary>An open required Decision request keeps the task from being completed.</summary>
+    RequiredDecisionOpen,
 }

@@ -20,6 +20,12 @@ internal interface INoticeProducer
     /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which <paramref name="verdict" /> a reviewer gave; nobody is told of their own.</summary>
     Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken);
 
+    /// <summary>Tells the person with <paramref name="deciderId" />, apart from the caller, that they are asked to decide on <paramref name="task" />.</summary>
+    Task ProduceDecisionRequestedAsync(TaskItem task, long deciderId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Author of <paramref name="round" /> and the assignee of <paramref name="task" />, apart from the decider, what was decided.</summary>
+    Task ProduceDecisionAsync(TaskItem task, DecisionRound round, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author
     ///     and anyone deactivated; each is told once, a person named by the comment before a team's lead or Dispatcher.

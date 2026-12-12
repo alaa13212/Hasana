@@ -52,7 +52,8 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()) && !task.IsClosed,
             await reviews.ReadAsync(task, canChange, cancellationToken),
             new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
-            task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()));
+            task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()),
+            await reviews.ReadDecisionsAsync(task, canChange, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -140,19 +141,20 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-            WorkReview? review = await reviews.FindAsync(task.Id, cancellationToken);
+            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             if (form.Status == task.Status)
                 return;
 
             DateTimeOffset now = clock.GetUtcNow();
-            if (review is not null)
-            {
-                if (form.Status.IsSetByReview())
-                    throw new RefusedException(Refusal.StatusSetByReview);
+            if (state.Work is not null && form.Status.IsSetByReview())
+                throw new RefusedException(Refusal.StatusSetByReview);
 
-                review.SetByHand(form.Status, now);
-            }
+            if (form.Status is WorkStatus.Done or WorkStatus.Approved && state.IsHeldByDecision)
+                throw new RefusedException(Refusal.RequiredDecisionOpen);
 
+            state.Work?.SetByHand(form.Status, now);
+            bool isNoLongerAwaited = task.Status == WorkStatus.AwaitingDecision;
+            activity.Withdraw(task, new Withdrawal(state.Decisions.Where(decision => form.Status.IsClosed() ? decision.IsOpen : isNoLongerAwaited && decision.IsWaiting), now));
             activity.MoveStatus(task, new StatusMove(form.Status, now));
             await db.SaveChangesAsync(cancellationToken);
         });

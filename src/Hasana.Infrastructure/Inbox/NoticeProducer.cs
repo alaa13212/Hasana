@@ -74,6 +74,26 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? verdict.Round.AuthorId])], cancellationToken);
     }
 
+    public async Task ProduceDecisionRequestedAsync(TaskItem task, long deciderId, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.DecisionRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, [deciderId])], cancellationToken);
+    }
+
+    public async Task ProduceDecisionAsync(TaskItem task, DecisionRound round, CancellationToken cancellationToken)
+    {
+        NoticeKind kind = round.Outcome switch
+        {
+            DecisionOutcome.OptionPicked or DecisionOutcome.Answered => NoticeKind.DecisionMade,
+            DecisionOutcome.RevisionAsked => NoticeKind.DecisionRevisionAsked,
+            DecisionOutcome.Declined => NoticeKind.ProposalDeclined,
+            _ => throw new ArgumentOutOfRangeException(nameof(round)),
+        };
+        Notice notice = new() { Kind = kind, ActorId = round.DeciderId, TaskId = task.Id, At = round.DecidedAt!.Value };
+        long[] told = task.AssigneeId is { } assigneeId ? [round.AuthorId, assigneeId] : [round.AuthorId];
+        await DeliverAsync([new Delivery(notice, told)], cancellationToken);
+    }
+
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = comment.AuthorId, TaskId = comment.TaskId, At = comment.CreatedAt, Comment = comment };

@@ -38,4 +38,16 @@ public enum NoticeKind
 
     /// <summary>The task the recipient asked for was closed as a duplicate of another.</summary>
     MergedAsDuplicate,
+
+    /// <summary>The recipient is asked to decide, for a first round or a later one.</summary>
+    DecisionRequested,
+
+    /// <summary>A decider picked an option or wrote the answer.</summary>
+    DecisionMade,
+
+    /// <summary>A decider asked for the question to be revised and asked again.</summary>
+    DecisionRevisionAsked,
+
+    /// <summary>A decider declined the proposal.</summary>
+    ProposalDeclined,
 }
