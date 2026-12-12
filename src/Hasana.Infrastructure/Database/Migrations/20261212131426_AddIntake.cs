@@ -28,8 +28,6 @@ internal partial class AddIntake : Migration
             type: "bigint",
             nullable: true);
 
-        migrationBuilder.Sql("UPDATE tasks SET assignee_team_id = projects.team_id FROM projects WHERE projects.id = tasks.project_id AND tasks.assignee_id IS NOT NULL");
-
         migrationBuilder.CreateIndex(
             name: "ix_tasks_assignee_team_id_assignee_id",
             table: "tasks",
