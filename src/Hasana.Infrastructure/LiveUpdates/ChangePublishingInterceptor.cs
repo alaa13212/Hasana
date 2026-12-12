@@ -67,6 +67,17 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
             case CustomFieldOption { CustomField: { } owner }:
                 yield return new LiveItem(LiveItemKind.ProjectFields, owner.ProjectId);
                 break;
+            case Tag tag:
+                foreach (ProjectTag listing in tag.Listings)
+                    yield return new LiveItem(LiveItemKind.ProjectTags, listing.ProjectId);
+
+                break;
+            case ProjectTag listing:
+                yield return new LiveItem(LiveItemKind.ProjectTags, listing.ProjectId);
+                foreach (ProjectTag other in listing.Tag.Listings)
+                    yield return new LiveItem(LiveItemKind.ProjectTags, other.ProjectId);
+
+                break;
             case TaskHome home:
                 yield return new LiveItem(LiveItemKind.Task, home.TaskId);
                 yield return new LiveItem(LiveItemKind.Project, home.ProjectId);

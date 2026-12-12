@@ -61,6 +61,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskTag> TaskTags => Set<TaskTag>();
 
+    public DbSet<ProjectTag> ProjectTags => Set<ProjectTag>();
+
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
     public DbSet<Comment> Comments => Set<Comment>();
@@ -102,6 +104,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
         return id;
     }
+
+    /// <summary>The tags that any of <paramref name="projectIds" /> lists.</summary>
+    public IQueryable<Tag> TagsListedBy(IReadOnlyCollection<long> projectIds) =>
+        Tags.Where(tag => tag.Listings.Any(listing => projectIds.Contains(listing.ProjectId)));
 
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public Task<TeamSource> ReadTeamSourceAsync(CancellationToken cancellationToken) =>

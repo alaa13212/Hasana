@@ -227,8 +227,14 @@ public enum Refusal
     /// <summary>The tag name is empty or longer than the limit.</summary>
     MissingTagName,
 
-    /// <summary>No tag has this id.</summary>
+    /// <summary>No tag the caller may use has this id.</summary>
     UnknownTag,
+
+    /// <summary>Another tag already has this name, ignoring case.</summary>
+    DuplicateTagName,
+
+    /// <summary>The colour is not one a tag can have.</summary>
+    UnknownTagColour,
 
     /// <summary>The task lives in no other project, and a task always keeps one.</summary>
     TaskNeedsAHome,

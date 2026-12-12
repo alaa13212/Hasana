@@ -20,6 +20,10 @@
 {
     <LiveWatch @key="home.ProjectId" Item="@(new LiveItem(LiveItemKind.ProjectFields, home.ProjectId))" OnChanged="RefreshAsync"/>
 }
+@foreach (TaskHomeView home in _task?.Homes ?? [])
+{
+    <LiveWatch @key="@($"tags-{home.ProjectId}")" Item="@(new LiveItem(LiveItemKind.ProjectTags, home.ProjectId))" OnChanged="RefreshAsync"/>
+}
 <aside id="task-pane" class="task-pane fixed inset-0 z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0" aria-label="@Localizer["TaskPane"]">
     <div id="@RESIZER_ID" class="pane-resizer hidden lg:block" role="separator" aria-orientation="vertical" tabindex="0" aria-label="@Localizer["ResizePane"]" title="@Localizer["ResizePaneHint"]"></div>
     <header class="task-pane-head">
@@ -128,7 +132,7 @@
                 </PageSection>
                 <TaskProjects Detail="task" OnChanged="ReloadAsync"/>
                 <TaskFields Detail="task" OnChanged="ReloadAsync"/>
-                <TaskTags Detail="task" OnChanged="ReloadAsync"/>
+                <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadAsync"/>
                 <TaskFollowers Detail="task" OnChanged="ReloadAsync"/>
             </div>
 

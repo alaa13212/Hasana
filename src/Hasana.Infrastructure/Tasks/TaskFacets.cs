@@ -42,12 +42,15 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
             .Select(field => ViewOf(field, values.GetValueOrDefault(field.Id)) with { ProjectName = homes.Count > 1 ? home.ProjectName : null })).ToList();
     }
 
-    public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, CancellationToken cancellationToken) =>
-        await db.TaskTags.AsNoTracking()
-            .Where(taskTag => taskTag.TaskId == taskId)
+    public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)
+    {
+        IQueryable<long> listed = db.TagsListedBy(homes.Select(home => home.ProjectId).ToList()).Select(tag => tag.Id);
+        return await db.TaskTags.AsNoTracking()
+            .Where(taskTag => taskTag.TaskId == taskId && listed.Contains(taskTag.TagId))
             .OrderBy(taskTag => taskTag.Tag.Name.ToLower()).ThenBy(taskTag => taskTag.TagId)
-            .Select(taskTag => new TagSummary(taskTag.TagId, taskTag.Tag.Name))
+            .Select(taskTag => new TagSummary(taskTag.TagId, taskTag.Tag.Name, taskTag.Tag.Colour))
             .ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<PersonSummary>> ReadFollowersAsync(long taskId, CancellationToken cancellationToken)
     {

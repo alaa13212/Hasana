@@ -1549,7 +1549,17 @@
     }
 
     .task-property #task-tags {
+        position: relative;
         padding-block: 0.15rem;
+    }
+
+    .task-property #task-tags > .dropdown {
+        position: static;
+    }
+
+    /* The menu opens across the row of chips, so it stays on a narrow screen wherever its button wraps to. */
+    .task-property #task-tags > .dropdown > .dropdown-content {
+        inset-inline-start: 0;
     }
 
     .task-followers .list {

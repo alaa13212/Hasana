@@ -1,0 +1,20 @@
+@using Hasana.Domain.Tasks
+
+<span class="badge badge-lg tag-chip max-w-full gap-1" data-tone="@((int)Colour)">
+    <UserText Text="@Name"/>
+    @ChildContent
+</span>
+
+@code {
+    /// <summary>The tag's name.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The tag's colour.</summary>
+    [Parameter, EditorRequired]
+    public TagColour Colour { get; set; }
+
+    /// <summary>What stands after the name, such as a button that takes the tag off.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

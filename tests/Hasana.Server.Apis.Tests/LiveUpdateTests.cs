@@ -129,7 +129,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, task), signal.SignalAsync);
 
-        await _mona.Tags.AddTagAsync(new AddTagForm { TaskId = task, Name = "Urgent" }, Ct);
+        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = task, Name = "Urgent" }, Ct);
         await signal.WaitAsync();
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = notes, Text = "Mind the hands" }, Ct);
         await signal.WaitAsync();
@@ -149,6 +149,26 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await _mona.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [new(small.Id, "Tiny")] }, Ct);
         await signal.WaitAsync();
         await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = size }, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_change_to_a_project_s_tags_reaches_a_member_watching_them_and_the_other_projects_of_a_tag()
+    {
+        long other = await _mona.CreateProjectAsync("Autumn release", (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).TeamId);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.ProjectTags, _project), signal.SignalAsync);
+
+        await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = _project, Name = "Urgent" }, Ct);
+        await signal.WaitAsync();
+        long tag = (await _mona.Tags.GetProjectTagsAsync(_project, Ct))[0].Id;
+        await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = other, Name = "Urgent" }, Ct);
+        await signal.WaitAsync();
+        await _mona.Tags.EditTagAsync(new EditTagForm { TagId = tag, Name = "Now", Colour = TagColour.Red }, Ct);
+        await signal.WaitAsync();
+        await _mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = other, TagId = tag }, Ct);
+        await signal.WaitAsync();
+        await _mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = _project, TagId = tag }, Ct);
         await signal.WaitAsync();
     }
 
@@ -214,6 +234,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
 
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Project, _project + 1000), Ct));
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Task, 1000), Ct));
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.ProjectTags, _project + 1000), Ct));
     }
 
     [Fact]

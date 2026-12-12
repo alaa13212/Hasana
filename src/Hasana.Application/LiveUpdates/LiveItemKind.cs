@@ -17,4 +17,7 @@ public enum LiveItemKind
 
     /// <summary>The custom fields of a project, named by the project's id.</summary>
     ProjectFields,
+
+    /// <summary>The tags of a project, named by the project's id.</summary>
+    ProjectTags,
 }

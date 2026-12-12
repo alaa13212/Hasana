@@ -1053,9 +1053,6 @@
   <data name="TagNameLabel" xml:space="preserve">
     <value>اسم الوسم</value>
   </data>
-  <data name="AddTagPlaceholder" xml:space="preserve">
-    <value>أضف وسمًا</value>
-  </data>
   <data name="RemoveTag" xml:space="preserve">
     <value>إزالة الوسم {0}</value>
   </data>
@@ -1102,7 +1099,7 @@
     <value>أدخل اسم الوسم في حدود 200 حرف.</value>
   </data>
   <data name="RefusalUnknownTag" xml:space="preserve">
-    <value>هذا الوسم لم يعد موجودًا. أعد تحميل الصفحة.</value>
+    <value>هذا الوسم لم يعد متاحًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalTaskNeedsAHome" xml:space="preserve">
     <value>تبقى المهمة دائمًا في مشروع واحد على الأقل.</value>
@@ -1691,5 +1688,59 @@
   </data>
   <data name="ActivityReviewCancelled" xml:space="preserve">
     <value>ألغى طلب الموافقة</value>
+  </data>
+  <data name="NewTag" xml:space="preserve">
+    <value>وسم جديد</value>
+  </data>
+  <data name="NoProjectTags" xml:space="preserve">
+    <value>لا وسوم في هذا المشروع بعد.</value>
+  </data>
+  <data name="AddNewTagTo" xml:space="preserve">
+    <value>إضافة وسم جديد إلى {0}</value>
+  </data>
+  <data name="TagColourLabel" xml:space="preserve">
+    <value>اللون</value>
+  </data>
+  <data name="TagColourTeal" xml:space="preserve">
+    <value>فيروزي</value>
+  </data>
+  <data name="TagColourBlue" xml:space="preserve">
+    <value>أزرق</value>
+  </data>
+  <data name="TagColourRed" xml:space="preserve">
+    <value>أحمر</value>
+  </data>
+  <data name="TagColourYellow" xml:space="preserve">
+    <value>أصفر</value>
+  </data>
+  <data name="TagColourPurple" xml:space="preserve">
+    <value>بنفسجي</value>
+  </data>
+  <data name="TagColourGreen" xml:space="preserve">
+    <value>أخضر</value>
+  </data>
+  <data name="TagColourOrange" xml:space="preserve">
+    <value>برتقالي</value>
+  </data>
+  <data name="TagColourCyan" xml:space="preserve">
+    <value>سماوي</value>
+  </data>
+  <data name="TakeTagOffList" xml:space="preserve">
+    <value>إزالة {0} من القائمة</value>
+  </data>
+  <data name="TagSharedWith" xml:space="preserve">
+    <value>يُستخدم أيضًا في {0}. تظهر التغييرات هناك كذلك.</value>
+  </data>
+  <data name="TagSharedWithAndOthers" xml:space="preserve">
+    <value>يُستخدم أيضًا في {0} وفي مشاريع أخرى. تظهر التغييرات هناك كذلك.</value>
+  </data>
+  <data name="TagSharedWithOthers" xml:space="preserve">
+    <value>يُستخدم أيضًا في مشاريع أخرى. تظهر التغييرات هناك كذلك.</value>
+  </data>
+  <data name="RefusalDuplicateTagName" xml:space="preserve">
+    <value>يوجد وسم آخر بهذا الاسم.</value>
+  </data>
+  <data name="RefusalUnknownTagColour" xml:space="preserve">
+    <value>اختر لونًا من الألوان المعروضة.</value>
   </data>
 </root>

@@ -30,10 +30,10 @@ public enum ActivityKind
     /// <summary>A custom field's value was cleared, with the field's name as the from value and the field's id as the target id.</summary>
     FieldCleared,
 
-    /// <summary>A tag was added, with its name as the to value.</summary>
+    /// <summary>A tag was added, with its name as the to value and its id as the target id.</summary>
     TagAdded,
 
-    /// <summary>A tag was removed, with its name as the from value.</summary>
+    /// <summary>A tag was removed, with its name as the from value and its id as the target id.</summary>
     TagRemoved,
 
     /// <summary>The task was added to a project, with the project's name as the to value and its id as the target id.</summary>

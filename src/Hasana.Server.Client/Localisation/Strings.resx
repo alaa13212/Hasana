@@ -1053,9 +1053,6 @@
   <data name="TagNameLabel" xml:space="preserve">
     <value>Tag name</value>
   </data>
-  <data name="AddTagPlaceholder" xml:space="preserve">
-    <value>Add a tag</value>
-  </data>
   <data name="RemoveTag" xml:space="preserve">
     <value>Remove tag {0}</value>
   </data>
@@ -1102,7 +1099,7 @@
     <value>Enter the tag's name, up to 200 characters.</value>
   </data>
   <data name="RefusalUnknownTag" xml:space="preserve">
-    <value>This tag no longer exists. Reload the page.</value>
+    <value>This tag is no longer offered. Reload the page.</value>
   </data>
   <data name="RefusalTaskNeedsAHome" xml:space="preserve">
     <value>A task always stays in at least one project.</value>
@@ -1691,5 +1688,59 @@
   </data>
   <data name="ActivityReviewCancelled" xml:space="preserve">
     <value>cancelled the approval request</value>
+  </data>
+  <data name="NewTag" xml:space="preserve">
+    <value>New tag</value>
+  </data>
+  <data name="NoProjectTags" xml:space="preserve">
+    <value>No tags in this project yet.</value>
+  </data>
+  <data name="AddNewTagTo" xml:space="preserve">
+    <value>Add new tag to {0}</value>
+  </data>
+  <data name="TagColourLabel" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="TagColourTeal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="TagColourBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="TagColourRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="TagColourYellow" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="TagColourPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="TagColourGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="TagColourOrange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="TagColourCyan" xml:space="preserve">
+    <value>Cyan</value>
+  </data>
+  <data name="TakeTagOffList" xml:space="preserve">
+    <value>Take {0} off the list</value>
+  </data>
+  <data name="TagSharedWith" xml:space="preserve">
+    <value>Also used by {0}. Changes show there too.</value>
+  </data>
+  <data name="TagSharedWithAndOthers" xml:space="preserve">
+    <value>Also used by {0} and other projects. Changes show there too.</value>
+  </data>
+  <data name="TagSharedWithOthers" xml:space="preserve">
+    <value>Also used by other projects. Changes show there too.</value>
+  </data>
+  <data name="RefusalDuplicateTagName" xml:space="preserve">
+    <value>Another tag already has this name.</value>
+  </data>
+  <data name="RefusalUnknownTagColour" xml:space="preserve">
+    <value>Pick one of the colours offered.</value>
   </data>
 </root>

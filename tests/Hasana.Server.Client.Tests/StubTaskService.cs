@@ -19,7 +19,7 @@ internal sealed class StubTaskService : ITaskService
                 new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null),
                 new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11),
             ],
-            [new TagSummary(1, "Urgent")], [new PersonSummary(7, "Huda Karim", "huda@alnoor.example")], false, true),
+            [new TagSummary(1, "Urgent", TagColour.Blue)], [new PersonSummary(7, "Huda Karim", "huda@alnoor.example")], false, true),
         [StubProjectService.REVIEW_TASK] = new TaskDetail(StubProjectService.REVIEW_TASK, StubProjectService.LAUNCH, "Launch", null, "Review shots",
             string.Empty, string.Empty, WorkStatus.ToDo, true, [], null, true, [], [], [], [], false, true),
         [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [], null, true, [], [], [], [], false, true),
