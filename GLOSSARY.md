@@ -141,7 +141,7 @@ _Avoid_: Resolved task
 The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
 
 **Completion checkbox**:
-The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing.
+The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing. A task with a review is always treated so, and offers no status only a review gives.
 
 **Done group**:
 The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
@@ -163,7 +163,7 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks too but see nothing else of the project.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way, and get no right to change it.
 
 **Section**:
 A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first. A task's section is part of its Home.
@@ -259,7 +259,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, and Activity for mentions of them or of a team they lead or dispatch.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
@@ -279,7 +279,19 @@ A request for a verdict on a task, answered in numbered rounds; it is either a W
 _Avoid_: Approval, approval subtask (for the Review itself)
 
 **Work review**:
-A Review asking whether the task's output is good to use or merge.
+A Review asking whether the task's output is good to use or merge. A task has at most one, asked for by whoever may change the open task; while it waits the task is In review, and its outcome makes it Approved, Changes requested or Review rejected. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current round, unless the round sent the work back and the task stays open.
+
+**Reviewer**:
+A person the Author names to give a verdict on a review: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review.
+
+**Round**:
+One submission of the work within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
+
+**Verdict**:
+A reviewer's answer on the current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. Any Reject rejects the work at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
+
+**Approval rule**:
+How many Approves a review needs, chosen per request: all reviewers (the default), any one, or a number of them.
 
 **Decision request**:
 A Review asking which way to go, optionally with options to choose from.
