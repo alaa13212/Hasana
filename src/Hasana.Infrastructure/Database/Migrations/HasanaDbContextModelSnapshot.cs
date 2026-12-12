@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212151445_MoveCustomFieldsToProjects";
+    public override string LastMigrationId => "20261212161304_ListTagsInProjects";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -988,6 +988,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("custom_field_options");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
+            {
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long>("TagId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("tag_id");
+
+                b.HasKey("ProjectId", "TagId")
+                    .HasName("pk_project_tags");
+
+                b.HasIndex("TagId")
+                    .HasDatabaseName("ix_project_tags_tag_id");
+
+                b.ToTable("project_tags");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
             {
                 var id = b.Property<long>("Id")
@@ -997,6 +1016,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("Colour")
+                    .HasColumnType("integer")
+                    .HasColumnName("colour");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -1005,10 +1028,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_tags");
-
-                b.HasIndex("Name")
-                    .IsUnique()
-                    .HasDatabaseName("ix_tags_name");
 
                 b.ToTable("tags");
             });
@@ -1673,6 +1692,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("CustomField");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_tags_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
+                    .WithMany("Listings")
+                    .HasForeignKey("TagId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_tags_tags_tag_id");
+
+                b.Navigation("Project");
+
+                b.Navigation("Tag");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskFieldValue", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.CustomField", "CustomField")
@@ -1885,6 +1925,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Tasks.CustomField", b =>
             {
                 b.Navigation("Options");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
+            {
+                b.Navigation("Listings");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskItem", b =>
