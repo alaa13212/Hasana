@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
@@ -31,7 +32,7 @@
                     {
                         ReviewerView? asked = deliverable.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == person.Id);
                         IReadOnlyList<VerdictView> given = deliverable.Rounds[^1].Verdicts.Where(verdict => verdict.Reviewer.Id == person.Id).ToList();
-                        Verdict? decided = given.FirstOrDefault(verdict => verdict.Verdict != Verdict.Comment)?.Verdict;
+                        Verdict? decided = given.LastOrDefault(verdict => verdict.Verdict != Verdict.Comment && !verdict.IsStale)?.Verdict;
                         bool isFromEarlierRound = asked is { IsFromEarlierRound: true };
 
                         <li @key="person.Id" id="reviewer-@deliverable.Id-@person.Id" class="flex flex-col gap-1">
@@ -50,6 +51,10 @@
                                 {
                                     <span class="text-muted text-sm">@Localizer["ApprovedEarlier"]</span>
                                 }
+                                @if (asked is { IsApprovedBeforeChange: true })
+                                {
+                                    <span class="text-muted text-sm">@Localizer["ApprovedBeforeFilesChanged"]</span>
+                                }
                             </div>
                             @foreach (VerdictView verdict in given)
                             {
@@ -65,9 +70,15 @@
                     }
                 </ul>
 
+                <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
+                @if (deliverable.CanAttach)
+                {
+                    <AttachmentAdder Id="@($"round-attach-{deliverable.Id}")" OnChanged="OnChanged"
+                                     Place="@(new AttachmentPlace { TaskId = Detail.Id, DeliverableId = deliverable.Id, Round = deliverable.Rounds[^1].Number })"/>
+                }
                 @if (deliverable.CanAnswer)
                 {
-                    <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" OnAccepted="OnChanged"/>
+                    <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" OnAccepted="OnChanged"/>
                 }
                 @if (deliverable.CanResubmit)
                 {

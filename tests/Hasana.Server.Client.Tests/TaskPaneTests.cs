@@ -42,15 +42,15 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Subtasks", "Activity")]
-    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المهام الفرعية", "النشاط")]
-    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string subtasks, string activity)
+    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Attachments", "Subtasks", "Activity")]
+    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المرفقات", "المهام الفرعية", "النشاط")]
+    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string attachments, string subtasks, string activity)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal([projects, fields, tags, followers, subtasks, activity], pane.FindAll("#task-pane h3").Skip(2).Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([projects, fields, tags, followers, attachments, subtasks, activity], pane.FindAll("#task-pane h3").Skip(2).Select(heading => heading.TextContent.Trim()));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
     }

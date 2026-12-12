@@ -1,0 +1,239 @@
+using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Attachments;
+using Hasana.Application.Comments;
+using Hasana.Application.Intake;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Reviews;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class AttachmentScreenTests : LocalisedContextBase
+{
+    private const long TASK = StubProjectService.SETUP_TASK;
+
+    private static readonly PersonSummary HUDA = new(7, "Huda Karim", "huda@alnoor.example");
+
+    private readonly StubTaskService _tasks = new();
+    private readonly StubCommentService _comments = new();
+    private readonly StubTaskActivityService _history = new();
+    private readonly StubAttachmentService _attachments = new();
+    private readonly StubBrowserFiles _files = new();
+    private readonly StubBrowserTextArea _textAreas = new();
+    private readonly StubReviewService _reviews = new();
+
+    public AttachmentScreenTests()
+    {
+        Services.AddSingleton<ITaskService>(_tasks);
+        Services.AddSingleton<ICommentService>(_comments);
+        Services.AddSingleton<ITaskActivityService>(_history);
+        Services.AddSingleton<IAttachmentService>(_attachments);
+        Services.AddSingleton<IBrowserFiles>(_files);
+        Services.AddSingleton<IBrowserTextArea>(_textAreas);
+        Services.AddSingleton<IReviewService>(_reviews);
+        Services.AddSingleton<IProjectService>(new StubProjectService());
+        Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
+        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
+        Services.AddSingleton<ITagService>(new StubTagService());
+        Services.AddSingleton<IFollowerService>(new StubFollowerService());
+        Services.AddSingleton<IIntakeService>(new StubIntakeService());
+        Services.AddSingleton<ITeamService>(new StubTeamService());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+    }
+
+    [Theory]
+    [InlineData("en", "Attachments", "Attach file", "Add link", "Remove hero.png")]
+    [InlineData("ar", "المرفقات", "إرفاق ملف", "إضافة رابط", "إزالة hero.png")]
+    public void The_pane_lists_the_tasks_files_and_links_and_offers_to_add_more(string code, string heading, string attach, string link, string remove)
+    {
+        UseLanguage(code);
+        Attached(File(1, ("hero.png", true)), Link(2, ("Brief", "https://drive.example/brief")));
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal(heading, pane.Find("#task-attachments h3").TextContent.Trim());
+        Assert.Equal(["/api/v1/attachments/1", "https://drive.example/brief"], pane.FindAll("#task-files a").Select(anchor => anchor.GetAttribute("href")));
+        Assert.All(pane.FindAll("#task-files a"), anchor => Assert.Equal(("_blank", "noopener"), (anchor.GetAttribute("target"), anchor.GetAttribute("rel"))));
+        Assert.Equal("/api/v1/attachments/1", pane.Find("#task-files-1 img").GetAttribute("src"));
+        Assert.Equal("2 KB", pane.Find("#task-files-1 span[dir=ltr]").TextContent);
+        Assert.Equal(attach, pane.Find("#task-attach label span").TextContent);
+        Assert.Equal(link, pane.Find("#task-attach-link-open").TextContent.Trim());
+        Assert.Equal(remove, pane.Find("#remove-task-files-1").GetAttribute("aria-label")!.Replace("⁨", string.Empty).Replace("⁩", string.Empty));
+        AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void A_file_is_taken_off_only_where_the_server_allows_it_and_adding_only_where_the_task_may_change()
+    {
+        UseLanguage("en");
+        _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { CanEdit = false, Attachments = [File(1, ("hero.png", true)) with { CanRemove = false }] };
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Single(pane.FindAll("#task-files-1"));
+        Assert.Empty(pane.FindAll("#remove-task-files-1"));
+        Assert.Empty(pane.FindAll("#task-attach"));
+    }
+
+    [Fact]
+    public void Taking_a_file_off_asks_the_server_and_shows_what_it_refuses()
+    {
+        UseLanguage("en");
+        Attached(File(1, ("hero.png", true)));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#remove-task-files-1").Click();
+        Assert.Equal([1], _attachments.Removed);
+
+        _attachments.Refusal = Refusal.AttachmentChangeNotAllowed;
+        pane.Find("#remove-task-files-1").Click();
+        Assert.Contains("Only the comment's author can remove this.", pane.Find("#task-attachments").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "huge.mov is 20 MB, over the limit of 10 MB.", "take.mp4 was not attached: This round is over.")]
+    [InlineData("ar", "حجم huge.mov هو 20 MB، وهو أكبر من الحد 10 MB.", "لم يُرفق take.mp4: انتهت هذه الجولة.")]
+    public void Picked_files_go_to_the_task_and_each_one_not_taken_says_why(string code, string tooLarge, string refused)
+    {
+        UseLanguage(code);
+        _files.Answer.AddRange([new SentFile("huge.mov", 20 * 1024 * 1024, Refusal: Refusal.AttachmentTooLarge), new SentFile("take.mp4", 5, Refusal: Refusal.ReviewRoundOver)]);
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#task-attach-file").Change("huge.mov");
+
+        FileDestination destination = Assert.Single(_files.Sent);
+        Assert.Equal((TASK, false, StubAttachmentService.SIZE_LIMIT), (destination.Place.TaskId, destination.Place.IsForComment, destination.SizeLimit));
+        Assert.Equal([tooLarge, refused], pane.FindAll("#task-attach [role=alert]").Select(alert => alert.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void A_link_is_checked_before_it_is_sent()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#task-attach-link-url").Change("javascript:alert(1)");
+        pane.Find("#task-attach-link-form").Submit();
+        Assert.Empty(_attachments.Links);
+        Assert.Contains("Enter an address that starts with http:// or https://.", pane.Find("#task-attach-link-form").TextContent);
+
+        pane.Find("#task-attach-link-url").Change("https://drive.example/brief");
+        pane.Find("#task-attach-link-name").Change("Brief");
+        pane.Find("#task-attach-link-form").Submit();
+        NewLinkForm sent = Assert.Single(_attachments.Links);
+        Assert.Equal((TASK, "https://drive.example/brief", "Brief"), (sent.Place.TaskId, sent.Url, sent.Name));
+    }
+
+    [Fact]
+    public void A_comment_keeps_the_files_and_links_picked_for_it_until_it_is_sent()
+    {
+        UseLanguage("en");
+        _files.Answer.AddRange([new SentFile("hero.png", 5, 31), new SentFile("notes.txt", 5, 32)]);
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#comment-attach-file").Change("hero.png");
+        pane.Find("#drop-comment-file-32").Click();
+        pane.Find("#comment-attach-link-url").Change("https://drive.example/brief");
+        pane.Find("#comment-attach-link-form").Submit();
+
+        Assert.True(Assert.Single(_files.Sent).Place.IsForComment);
+        Assert.Equal([32], _attachments.Removed);
+        Assert.Empty(_attachments.Links);
+        Assert.Equal(2, pane.FindAll("#comment-files li").Count);
+        AssertFitsAPhone(pane);
+
+        pane.Find("#comment-form").Submit();
+
+        NewCommentForm added = Assert.Single(_comments.Added);
+        Assert.Equal((string.Empty, "https://drive.example/brief"), (added.Body, Assert.Single(added.Links).Url));
+        Assert.Equal([31], added.AttachmentIds);
+        Assert.Empty(pane.FindAll("#comment-files"));
+    }
+
+    [Fact]
+    public async Task A_picture_pasted_into_the_comment_or_the_description_is_sent_and_shown_in_the_text()
+    {
+        UseLanguage("en");
+        _files.Answer.Add(new SentFile("image[1].png", 5, 31));
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Equal(2, _textAreas.Pastes.Count);
+
+        foreach (Func<Task> paste in _textAreas.Pastes.ToList())
+            await pane.InvokeAsync(paste);
+
+        Assert.Equal(["![image1.png](hasana:attachment/31)", "![image1.png](hasana:attachment/31)"], _textAreas.Inserted);
+        Assert.Equal([false, true], _files.Sent.Select(destination => destination.Place.IsForComment).Order());
+        Assert.Single(pane.FindAll("#comment-files li"));
+    }
+
+    [Fact]
+    public void A_file_taken_off_the_comment_being_written_leaves_its_text_too()
+    {
+        UseLanguage("en");
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#comment-attach-file").Change("hero.png");
+        pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31) and ![x](hasana:attachment/311)");
+
+        pane.Find("#drop-comment-file-31").Click();
+
+        Assert.Equal("See  and ![x](hasana:attachment/311)", pane.Find("#comment-body").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "Approved before the files changed", "attached hero.png to the review")]
+    [InlineData("ar", "وافق قبل تغيّر الملفات", "أرفق hero.png بالمراجعة")]
+    public void A_round_shows_its_files_and_who_approved_before_they_changed(string code, string stale, string change)
+    {
+        UseLanguage(code);
+        Reviewed(new ReviewerView(HUDA, IsApprovedBeforeChange: true));
+        _history.History.Add(new ActivityView(HUDA, StubCommentService.POSTED, ActivityKind.ReviewAttachmentAdded, null, "hero.png", null));
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Contains(stale, pane.Find("#reviewer-5-7").TextContent);
+        Assert.Equal("/api/v1/attachments/1", pane.Find("#round-files-5 a").GetAttribute("href"));
+        Assert.Single(pane.FindAll("#round-attach-5-file"));
+        pane.Find("#feed-mode-Reviews").Change("on");
+        Assert.Contains(change, pane.Find("#task-feed").TextContent.Replace("⁨", string.Empty).Replace("⁩", string.Empty));
+        AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void A_verdict_says_which_files_it_answers()
+    {
+        UseLanguage("en");
+        Reviewed(new ReviewerView(HUDA));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#round-attach-5-file").Change("hero.png");
+        pane.Find("#verdict-form-5").Submit();
+
+        Assert.Equal((5L, 1), (Assert.Single(_files.Sent).Place.DeliverableId, _files.Sent[0].Place.Round));
+        Assert.Equal(3, Assert.Single(_reviews.Verdicts).Revision);
+    }
+
+    private static AttachmentView File(long id, (string Name, bool IsImage) file) => new(id, file.Name, null, 2048, file.IsImage, HUDA, StubCommentService.POSTED, true);
+
+    private static AttachmentView Link(long id, (string Name, string Url) link) => new(id, link.Name, link.Url, 0, false, HUDA, StubCommentService.POSTED, true);
+
+    private void Attached(params AttachmentView[] attachments) => _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { Attachments = attachments };
+
+    private void Reviewed(ReviewerView reviewer)
+    {
+        ReviewRoundView round = new(1, HUDA, StubCommentService.POSTED, [], [File(1, ("hero.png", true))], 3);
+        DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [reviewer], [HUDA], [round], CanAnswer: true, CanAttach: true);
+        _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) };
+    }
+
+    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
+}

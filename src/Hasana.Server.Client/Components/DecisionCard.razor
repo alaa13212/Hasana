@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using System.Globalization
+@using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
 @using Hasana.Server.Client.Extensions
@@ -18,6 +19,12 @@
         <span>@Localizer["AnswerByDate", Round.AnswerBy.ToString("d", CultureInfo.CurrentCulture)]</span>
     </p>
     <DecisionDetails Round="Round"/>
+    <AttachmentList Id="@($"decision-files-{Decision.Id}")" Items="Round.Attachments ?? []" OnChanged="OnChanged"/>
+    @if (Decision.CanAttach)
+    {
+        <AttachmentAdder Id="@($"decision-attach-{Decision.Id}")" OnChanged="OnChanged"
+                         Place="@(new AttachmentPlace { TaskId = TaskId, DecisionRequestId = Decision.Id, Round = Round.Number })"/>
+    }
     @if (!Decision.IsWaiting)
     {
         <DecisionAnswer Round="Round" IsExplained="true"/>

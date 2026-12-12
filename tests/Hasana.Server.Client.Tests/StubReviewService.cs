@@ -57,7 +57,7 @@ internal sealed class StubReviewService : IReviewService
     public Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Verdicts.Add(new VerdictForm { TaskId = form.TaskId, DeliverableId = form.DeliverableId, Round = form.Round, Verdict = form.Verdict, Comment = form.Comment });
+        Verdicts.Add(new VerdictForm { TaskId = form.TaskId, DeliverableId = form.DeliverableId, Round = form.Round, Revision = form.Revision, Verdict = form.Verdict, Comment = form.Comment });
         return Task.CompletedTask;
     }
 

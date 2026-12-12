@@ -78,6 +78,10 @@
                         {
                             <UserText Text="@said.Comment" IsBlock="true"/>
                         }
+                        else if (step.Verdict is null)
+                        {
+                            <AttachmentList Id="@($"feed-round-files-{step.Round.Number}-{entry.At.Ticks}")" Items="step.Round.Attachments ?? []" IsReadOnly="true"/>
+                        }
                     </div>
                 }
                 else if (entry.Decision is { } asked)
@@ -100,6 +104,7 @@
                         else
                         {
                             <DecisionDetails Round="asked.Round"/>
+                            <AttachmentList Id="@($"feed-decision-files-{asked.Round.Number}-{entry.At.Ticks}")" Items="asked.Round.Attachments ?? []" IsReadOnly="true"/>
                         }
                     </div>
                 }
@@ -118,6 +123,7 @@
                         else
                         {
                             <div class="rich-text" dir="auto"><RichHtml Html="@comment.BodyHtml"/></div>
+                            <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
                         }
                     </div>
                     @if (comment.IsOwn && comment.IsDeleted)
@@ -153,6 +159,10 @@
     /// <summary>The task's Decision requests, whose rounds the feed shows and whose decisions it pins.</summary>
     [Parameter]
     public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
+
+    /// <summary>Runs once a comment's file was taken off.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
 
     private IReadOnlyList<FeedEntry>? Shown => _entries?
         .Concat(Review is null ? [] : FeedEntry.Of(Review))
@@ -194,6 +204,12 @@
         {
             _entries = [];
         }
+    }
+
+    private async Task ChangedAsync()
+    {
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
     }
 
     /// <summary>Runs a change to a comment, shows what it was refused for, if anything, and reads the feed again.</summary>

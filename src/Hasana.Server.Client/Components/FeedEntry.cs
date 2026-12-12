@@ -14,7 +14,7 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
 
     /// <summary>Whether the entry is part of a review's back-and-forth.</summary>
     public bool IsOfReview => Step is not null || Decision is not null
-                              || Change?.Kind is ActivityKind.ReviewChanged or ActivityKind.ReviewCancelled or ActivityKind.DecisionChanged or ActivityKind.DecisionWithdrawn;
+                              || Change?.Kind is ActivityKind.ReviewChanged or ActivityKind.ReviewCancelled or ActivityKind.DecisionChanged or ActivityKind.DecisionWithdrawn or ActivityKind.ReviewAttachmentAdded or ActivityKind.ReviewAttachmentRemoved;
 
     public static FeedEntry Of(CommentView comment) => new(comment.CreatedAt, comment, null);
 

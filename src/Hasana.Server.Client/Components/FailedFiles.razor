@@ -1,0 +1,30 @@
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
+@inject IStringLocalizer<Strings> Localizer
+
+@foreach (SentFile file in Files.Where(file => file.Id is null))
+{
+    <p class="validation-message text-sm" role="alert">
+        @if (file.Refusal is Refusal.AttachmentTooLarge)
+        {
+            @Localizer.WithUserText("FileTooLarge", file.Name, Formatter.FileSize(file.Size), Formatter.FileSize(SizeLimit))
+        }
+        else
+        {
+            @Localizer.WithUserText("FileNotSent", file.Name, file.Refusal is { } refusal ? Localizer.Name(refusal) : Localizer["UploadFailed"])
+        }
+    </p>
+}
+
+@code {
+    /// <summary>The files that were to be sent; those that became attachments are left out.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SentFile> Files { get; set; } = [];
+
+    /// <summary>The most bytes a file may be.</summary>
+    [Parameter, EditorRequired]
+    public long SizeLimit { get; set; }
+}

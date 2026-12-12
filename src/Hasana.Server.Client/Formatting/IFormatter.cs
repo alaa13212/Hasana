@@ -8,4 +8,7 @@ public interface IFormatter
 
     /// <summary>The date and time of <paramref name="at" /> in the browser's time zone.</summary>
     string BrowserTime(DateTimeOffset at);
+
+    /// <summary>A size in the largest unit that fits, counted in 1024s, such as "1.5 MB".</summary>
+    string FileSize(long bytes);
 }

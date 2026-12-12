@@ -25,6 +25,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<Application.Decisions.IDecisionRequestService, StubDecisionRequestService>();
         Services.AddSingleton<Application.Calendar.IWorkingCalendarService, StubWorkingCalendarService>();
         Services.AddSingleton<Application.Tasks.ISubtaskSectionService, StubSubtaskSectionService>();
+        Services.AddSingleton<Application.Attachments.IAttachmentService, StubAttachmentService>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

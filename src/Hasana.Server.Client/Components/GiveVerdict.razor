@@ -1,10 +1,11 @@
+@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="_verdict" Id="@($"verdict-form-{DeliverableId}")" Model="_verdict" Send="SendAsync" SubmitText="@Localizer["SendVerdict"]" OnAccepted="AcceptedAsync">
+<RefusalForm @key="_verdict" Id="@($"verdict-form-{DeliverableId}")" Model="_verdict" Send="SendAsync" SubmitText="@Localizer["SendVerdict"]" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
     <ChoiceChips TValue="Verdict" Id="@($"verdict-choice-{DeliverableId}")" Label="@Localizer["VerdictChoice"]" Items="VERDICTS" ItemText="verdict => Localizer.Name(verdict)"
                  IsPicked="verdict => verdict == _verdict.Verdict" ValueChanged="verdict => _verdict.Verdict = verdict"/>
     <TextField Id="@($"verdict-comment-{DeliverableId}")" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
@@ -27,7 +28,11 @@
     [Parameter, EditorRequired]
     public int Round { get; set; }
 
-    /// <summary>Runs once the server took the verdict.</summary>
+    /// <summary>How many times the files of that round had changed when the screen showed them.</summary>
+    [Parameter]
+    public int Revision { get; set; }
+
+    /// <summary>Runs once the server took the verdict, or when what was answered has changed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
 
@@ -36,8 +41,12 @@
         verdict.TaskId = TaskId;
         verdict.DeliverableId = DeliverableId;
         verdict.Round = Round;
+        verdict.Revision = Revision;
         return Reviews.GiveVerdictAsync(verdict, CancellationToken.None);
     }
+
+    /// <summary>Shows the files as they are now, keeping what was chosen and written.</summary>
+    private Task RefusedAsync(Refusal refusal) => refusal == Refusal.ReviewAttachmentsChanged ? OnAccepted.InvokeAsync() : Task.CompletedTask;
 
     private Task AcceptedAsync()
     {

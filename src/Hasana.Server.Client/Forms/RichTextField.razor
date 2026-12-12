@@ -1,8 +1,14 @@
+@implements IDisposable
 @using System.Linq.Expressions
+@using Hasana.Application.Attachments
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Attachments
+@using Hasana.Domain.Comments
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserTextArea TextArea
+@inject IBrowserFiles Files
+@inject IAttachmentService Attachments
 @inject IStringLocalizer<Strings> Localizer
 
 <span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@Label</span>
@@ -44,6 +50,7 @@
         <textarea id="@Id" @ref="_textArea" rows="3" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
                   value="@Value" @oninput="InputAsync"></textarea>
     }
+    <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 </div>
 
@@ -54,6 +61,10 @@
     private bool _isPreview;
     private string _html = string.Empty;
     private Refusal? _refusal;
+    private string? _watched;
+    private IDisposable? _watching;
+    private IReadOnlyList<SentFile> _failed = [];
+    private long _sizeLimit;
 
     /// <summary>The text box's id, which its label, toolbar, toggle and refusal ids start with.</summary>
     [Parameter, EditorRequired]
@@ -86,6 +97,14 @@
     [Parameter]
     public string? Placeholder { get; set; }
 
+    /// <summary>Where a picture pasted into the text box goes; null when pictures cannot be pasted.</summary>
+    [Parameter]
+    public AttachmentPlace? ImagePlace { get; set; }
+
+    /// <summary>Runs with each pasted picture that became an attachment, once the text shows it.</summary>
+    [Parameter]
+    public EventCallback<SentFile> OnImageSent { get; set; }
+
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
@@ -104,6 +123,18 @@
     private string MessageId => $"{Id}-refusal";
 
     private string TextAreaClass => $"textarea editor-text w-full leading-relaxed {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
+
+    public void Dispose() => _watching?.Dispose();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ImagePlace is null || _isPreview || _textArea.Id == _watched)
+            return;
+
+        _watched = _textArea.Id;
+        _watching?.Dispose();
+        _watching = await TextArea.WatchPastedImagesAsync(_textArea, () => InvokeAsync(SendPastedAsync));
+    }
 
     private static string ModeClass(bool isActive) => isActive ? "btn btn-xs btn-active join-item" : "btn btn-xs btn-ghost join-item";
 
@@ -136,6 +167,23 @@
     {
         await ValueChanged.InvokeAsync(text);
         EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
+    }
+
+    private async Task SendPastedAsync()
+    {
+        _sizeLimit = await Attachments.GetSizeLimitAsync(CancellationToken.None);
+        _failed = await Files.SendAsync(_textArea, new FileDestination(ImagePlace!, _sizeLimit));
+        foreach (SentFile file in _failed.Where(file => file.Id is not null))
+        {
+            string name = string.Concat(file.Name.Where(letter => letter is not ('[' or ']' or '\\')));
+            string mark = AttachmentMedia.Of(file.Name).Display == AttachmentDisplay.Image ? "!" : string.Empty;
+            if (await TextArea.InsertAsync(_textArea, $"{mark}[{name}]({new MentionLink(MentionKind.Attachment, file.Id!.Value).ToAddress()})") is { } text)
+                await ChangeAsync(text);
+
+            await OnImageSent.InvokeAsync(file);
+        }
+
+        StateHasChanged();
     }
 
     private void ShowWriting() => _isPreview = false;

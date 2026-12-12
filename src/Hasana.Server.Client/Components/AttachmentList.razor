@@ -1,0 +1,60 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Attachments
+@using Hasana.Server.Client.Formatting
+@inject IAttachmentService Attachments
+@inject IFormatter Formatter
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Items.Count > 0)
+{
+    <ul id="@Id" class="attachments">
+        @foreach (AttachmentView attachment in Items)
+        {
+            <li @key="attachment.Id" id="@Id-@attachment.Id" class="attachment">
+                @if (attachment.IsImage)
+                {
+                    <img class="attachment-thumb" src="@attachment.Address" alt="" loading="lazy"/>
+                }
+                else
+                {
+                    <span class="attachment-thumb">
+                        <Icon Name="attachment.Url is null ? IconName.File : IconName.Link" Class="size-5"/>
+                    </span>
+                }
+                <div class="flex min-w-0 grow flex-col">
+                    <a class="link attachment-name" href="@attachment.Address" target="_blank" rel="noopener"><UserText Text="@attachment.Name"/></a>
+                    <span class="text-muted flex flex-wrap gap-x-2 text-xs">
+                        @if (attachment.Url is null)
+                        {
+                            <span dir="ltr">@Formatter.FileSize(attachment.Size)</span>
+                        }
+                        <UserText Text="@attachment.AddedBy.Name"/>
+                        <RelativeTime At="attachment.AddedAt"/>
+                    </span>
+                </div>
+                @if (!IsReadOnly && attachment.CanRemove)
+                {
+                    <ActionButton Id="@($"remove-{Id}-{attachment.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["RemoveAttachment", attachment.Name]"
+                                  AriaLabel="@Localizer["RemoveAttachment", attachment.Name]" OnClick="() => RemoveAsync(attachment.Id)"/>
+                }
+            </li>
+        }
+    </ul>
+}
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    /// <summary>The list's element id, which its items' and buttons' ids hold.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The files and links listed; nothing shows when there are none.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AttachmentView> Items { get; set; } = [];
+
+    /// <summary>Whether none can be taken off here.</summary>
+    [Parameter]
+    public bool IsReadOnly { get; set; }
+
+    private Task RemoveAsync(long attachmentId) => ActAsync(() => Attachments.RemoveAsync(attachmentId, CancellationToken.None));
+}
