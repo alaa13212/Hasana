@@ -76,15 +76,18 @@ public sealed class Deliverable
     private int RuleNeeds => VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count, ApprovalsAsked));
 
     /// <summary>
-    ///     The Approve or objection of a person that counts now: theirs in the current round, else an Approve they last gave on an earlier
-    ///     round while the current one keeps it.
+    ///     The Approve or objection of a person that counts now: theirs in the current round, else a stale Approve they last gave while the
+    ///     current round keeps it.
     /// </summary>
-    public Verdict? StandingOf(long personId) => AnswerIn(CurrentRound, personId) ?? (IsFromEarlierRound(personId) ? Verdict.Approve : null);
+    public Verdict? StandingOf(long personId) => AnswerIn(CurrentRound, personId) ?? (EarlierAnswerOf(personId) == Verdict.Approve ? Verdict.Approve : null);
 
-    /// <summary>Whether the person counts as approving by an Approve given before the current round.</summary>
-    public bool IsFromEarlierRound(long personId) => EarlierAnswerOf(personId) == Verdict.Approve;
+    /// <summary>Whether the person counts as approving by an Approve given on an earlier round.</summary>
+    public bool IsFromEarlierRound(long personId) => EarlierAnswerOf(personId) == Verdict.Approve && LastAnswerIn(CurrentRound, personId) is null;
 
-    /// <summary>Whether the person approved, requested changes or rejected in the current round.</summary>
+    /// <summary>Whether the person approved the current round before its attachments last changed, and has not answered since.</summary>
+    public bool IsApprovedBeforeChange(long personId) => AnswerIn(CurrentRound, personId) is null && LastAnswerIn(CurrentRound, personId) == Verdict.Approve;
+
+    /// <summary>Whether the person gave an Approve or objection on the current round that is not stale.</summary>
     public bool HasAnswered(long personId) => AnswerIn(CurrentRound, personId) is not null;
 
     /// <summary>Why the verdict is not taken, or null when it is.</summary>
@@ -96,7 +99,10 @@ public sealed class Deliverable
         if (attempt.Round != CurrentRound.Number || IsOver)
             return VerdictDenial.RoundOver;
 
-        return attempt.Verdict != Verdict.Comment && HasAnswered(attempt.ReviewerId) ? VerdictDenial.AlreadyAnswered : null;
+        if (attempt.Verdict != Verdict.Comment && HasAnswered(attempt.ReviewerId))
+            return VerdictDenial.AlreadyAnswered;
+
+        return attempt.Verdict == Verdict.Approve && attempt.Revision != CurrentRound.Revision ? VerdictDenial.AttachmentsChanged : null;
     }
 
     /// <summary>Takes the name, whether it is optional, the reviewers and approval rule of <paramref name="terms" />.</summary>
@@ -112,21 +118,30 @@ public sealed class Deliverable
             reviewer.IsRequired = terms.RequiredIds.Contains(reviewer.PersonId);
     }
 
+    /// <summary>The last Approve or objection the person gave on the round, stale or not.</summary>
+    private static ReviewVerdict? LastGivenIn(ReviewRound round, long personId) =>
+        round.Verdicts.Where(verdict => verdict.ReviewerId == personId && verdict.Kind != Verdict.Comment).MaxBy(verdict => verdict.Revision);
+
+    private static Verdict? LastAnswerIn(ReviewRound round, long personId) => LastGivenIn(round, personId)?.Kind;
+
+    /// <summary>The person's Approve or objection on the round that is not stale: any objection, or an Approve given since its attachments last changed.</summary>
     private static Verdict? AnswerIn(ReviewRound round, long personId) =>
-        round.Verdicts.FirstOrDefault(verdict => verdict.ReviewerId == personId && verdict.Kind != Verdict.Comment)?.Kind;
+        LastGivenIn(round, personId) is { } verdict && (verdict.Kind != Verdict.Approve || verdict.Revision == round.Revision) ? verdict.Kind : null;
 
     /// <summary>Whether the deliverable is not approved without the reviewer: a project rule requires them, or their objection to an earlier round stands.</summary>
     private bool IsNeeded(ReviewReviewer reviewer) => reviewer.IsRequired || EarlierAnswerOf(reviewer.PersonId) is Verdict.RequestChanges or Verdict.Reject;
 
-    /// <summary>The Approve or objection the person last gave on an earlier round; null once they answered the current round or while it keeps no Approves.</summary>
+    /// <summary>
+    ///     The Approve or objection the person last gave, on an earlier round or as a stale Approve of the current one; null once they
+    ///     answered the current round or while it keeps no Approves.
+    /// </summary>
     private Verdict? EarlierAnswerOf(long personId)
     {
         ReviewRound current = CurrentRound;
         if (!current.ShouldKeepApprovals || AnswerIn(current, personId) is not null)
             return null;
 
-        return Rounds.Where(round => round.Number < current.Number).OrderByDescending(round => round.Number)
-            .Select(round => AnswerIn(round, personId)).FirstOrDefault(answer => answer is not null);
+        return Rounds.OrderByDescending(round => round.Number).Select(round => LastAnswerIn(round, personId)).FirstOrDefault(answer => answer is not null);
     }
 
     private bool HasApproved(long personId) => StandingOf(personId) == Verdict.Approve;

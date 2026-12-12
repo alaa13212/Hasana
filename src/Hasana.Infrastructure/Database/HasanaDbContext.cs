@@ -1,4 +1,5 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -76,6 +77,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Comment> Comments => Set<Comment>();
 
     public DbSet<Mention> Mentions => Set<Mention>();
+
+    public DbSet<Attachment> Attachments => Set<Attachment>();
 
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
 

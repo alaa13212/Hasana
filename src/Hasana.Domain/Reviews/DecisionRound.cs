@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -53,6 +54,8 @@ public sealed class DecisionRound
     public DateTimeOffset? DecidedAt { get; set; }
 
     public List<DecisionOption> Options { get; set; } = new();
+
+    public List<Attachment> Attachments { get; set; } = new();
 
     public DecisionRequest Request { get; set; } = null!;
 

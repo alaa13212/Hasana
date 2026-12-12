@@ -86,7 +86,7 @@ Each layer depends only on the layers below it: Domain, then Application, then I
 
 - Each project has an `AssemblyMarker` type for assembly scanning (`typeof(AssemblyMarker).Assembly`), so scanning never depends on an unrelated type staying where it is.
 - Each project that registers services does it in `DependencyInjection/ServiceCollectionExtensions.cs`, one `Add<Layer>` method the host calls. The host never registers a layer's internals itself.
-- The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand.
+- The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand. The bytes of an attached file are the exception: they are streamed to and from endpoints in `Hasana.Server.Apis`, with their addresses in `AttachmentRoutes`.
 
 ## Generics
 

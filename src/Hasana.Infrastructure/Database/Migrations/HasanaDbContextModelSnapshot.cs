@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212204742_AddDecisionRequests";
+    public override string LastMigrationId => "20261212220914_AddAttachments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -78,6 +78,87 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_task_activities_task_id_at");
 
                 b.ToTable("task_activities");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Attachments.Attachment", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("AddedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("added_at");
+
+                b.Property<long>("AddedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("added_by_id");
+
+                b.Property<long?>("CommentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("comment_id");
+
+                b.Property<long?>("DecisionRoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decision_round_id");
+
+                b.Property<bool>("IsDraft")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_draft");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("name");
+
+                b.Property<long?>("ReviewRoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("review_round_id");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size");
+
+                b.Property<string>("StorageKey")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("storage_key");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<string>("Url")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("url");
+
+                b.HasKey("Id")
+                    .HasName("pk_attachments");
+
+                b.HasIndex("AddedById")
+                    .HasDatabaseName("ix_attachments_added_by_id");
+
+                b.HasIndex("CommentId")
+                    .HasDatabaseName("ix_attachments_comment_id");
+
+                b.HasIndex("DecisionRoundId")
+                    .HasDatabaseName("ix_attachments_decision_round_id");
+
+                b.HasIndex("ReviewRoundId")
+                    .HasDatabaseName("ix_attachments_review_round_id");
+
+                b.HasIndex("StorageKey")
+                    .HasDatabaseName("ix_attachments_storage_key");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_attachments_task_id");
+
+                b.ToTable("attachments");
             });
 
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
@@ -956,6 +1037,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("number");
 
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
                 b.Property<bool>("ShouldKeepApprovals")
                     .HasColumnType("boolean")
                     .HasColumnName("should_keep_approvals");
@@ -1005,6 +1090,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ReviewerId")
                     .HasColumnType("bigint")
                     .HasColumnName("reviewer_id");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
 
                 b.Property<long>("RoundId")
                     .HasColumnType("bigint")
@@ -1701,6 +1790,51 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Attachments.Attachment", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "AddedBy")
+                    .WithMany()
+                    .HasForeignKey("AddedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_attachments_people_added_by_id");
+
+                b.HasOne("Hasana.Domain.Comments.Comment", "Comment")
+                    .WithMany("Attachments")
+                    .HasForeignKey("CommentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_comments_comment_id");
+
+                b.HasOne("Hasana.Domain.Reviews.DecisionRound", "DecisionRound")
+                    .WithMany("Attachments")
+                    .HasForeignKey("DecisionRoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_decision_rounds_decision_round_id");
+
+                b.HasOne("Hasana.Domain.Reviews.ReviewRound", "ReviewRound")
+                    .WithMany("Attachments")
+                    .HasForeignKey("ReviewRoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_review_rounds_review_round_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_attachments_tasks_task_id");
+
+                b.Navigation("AddedBy");
+
+                b.Navigation("Comment");
+
+                b.Navigation("DecisionRound");
+
+                b.Navigation("ReviewRound");
+
+                b.Navigation("Task");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Author")
@@ -2377,6 +2511,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
             {
+                b.Navigation("Attachments");
+
                 b.Navigation("Mentions");
             });
 
@@ -2394,6 +2530,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionRound", b =>
             {
+                b.Navigation("Attachments");
+
                 b.Navigation("Options");
             });
 
@@ -2406,6 +2544,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewRound", b =>
             {
+                b.Navigation("Attachments");
+
                 b.Navigation("Verdicts");
             });
 

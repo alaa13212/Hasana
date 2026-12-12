@@ -95,4 +95,16 @@ public enum ActivityKind
 
     /// <summary>A Decision request was withdrawn, with its question as the to value.</summary>
     DecisionWithdrawn,
+
+    /// <summary>An attachment was put on the task, with its name as the to value.</summary>
+    AttachmentAdded,
+
+    /// <summary>An attachment was taken off the task, with its name as the from value.</summary>
+    AttachmentRemoved,
+
+    /// <summary>An attachment was put on a round of a review, with its name as the to value.</summary>
+    ReviewAttachmentAdded,
+
+    /// <summary>An attachment was taken off a round of a review, with its name as the from value.</summary>
+    ReviewAttachmentRemoved,
 }

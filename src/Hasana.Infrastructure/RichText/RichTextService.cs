@@ -1,7 +1,9 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Projects;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -26,6 +28,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, IdsOf(mentions, MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, IdsOf(mentions, MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
         await AddTasksAsync(new TaskMentions(IdsOf(mentions, MentionKind.Task), scope), items, cancellationToken);
+        await AddAttachmentsAsync(new TaskMentions(document.AttachmentIds(), scope), items, cancellationToken);
 
         return document.ToHtml(items);
     }
@@ -41,6 +44,19 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         List<Named> named = await source.Items.AsNoTracking().Where(item => source.Ids.Contains(item.Id)).Select(item => new Named(item.Id, item.Name)).ToListAsync(cancellationToken);
         foreach (Named item in named)
             items[new MentionLink(source.Kind, item.Id)] = new LinkedItem(item.Name, source.AddressOf(item.Id));
+    }
+
+    private async Task AddAttachmentsAsync(TaskMentions mentions, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)
+    {
+        if (mentions.Ids.Length == 0)
+            return;
+
+        List<Attachment> found = await db.ReadableAttachments(mentions.Scope).AsNoTracking().Where(attachment => mentions.Ids.Contains(attachment.Id)).ToListAsync(cancellationToken);
+        foreach (Attachment attachment in found)
+        {
+            items[new MentionLink(MentionKind.Attachment, attachment.Id)] = new LinkedItem(attachment.Name, attachment.Url ?? AttachmentRoutes.ContentPathOf(attachment.Id),
+                File: attachment.Url is null ? AttachmentMedia.Of(attachment.Name).Display : AttachmentDisplay.Browser);
+        }
     }
 
     private async Task AddTasksAsync(TaskMentions mentions, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)

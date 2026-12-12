@@ -85,7 +85,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(
             $"<p><span class=\"mention\">Mona Al-Saud</span> <a href=\"/projects/{_project}\" class=\"mention\">#{other} Ink the hero</a> " +
-            $"<a href=\"/projects/{_project}\" class=\"mention\">Spring release</a> {PRIVATE_PERSON} {PRIVATE_TASK} {PRIVATE_PROJECT} pic.png</p>\n",
+            $"<a href=\"/projects/{_project}\" class=\"mention\">Spring release</a> {PRIVATE_PERSON} {PRIVATE_TASK} {PRIVATE_PROJECT} <span class=\"mention mention-private\" data-kind=\"attachment\"></span></p>\n",
             html);
     }
 

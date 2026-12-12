@@ -99,7 +99,15 @@ public sealed class WorkReview : ITaskScoped
     public void Answer(Deliverable deliverable, ReviewVerdict verdict)
     {
         verdict.Round = deliverable.CurrentRound;
+        verdict.Revision = verdict.Round.Revision;
         verdict.Round.Verdicts.Add(verdict);
+        Version++;
+    }
+
+    /// <summary>Notes that the attachments of the deliverable's current round changed, which makes the Approves given on it stale.</summary>
+    public void ChangeAttachments(Deliverable deliverable)
+    {
+        deliverable.CurrentRound.Revision++;
         Version++;
     }
 

@@ -2121,4 +2121,82 @@
   <data name="RefusalRequiredDecisionOpen" xml:space="preserve">
     <value>ما زال على هذه المهمة طلب قرار مطلوب لم يُحسم.</value>
   </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>المرفقات</value>
+  </data>
+  <data name="AttachFile" xml:space="preserve">
+    <value>إرفاق ملف</value>
+  </data>
+  <data name="AddLink" xml:space="preserve">
+    <value>إضافة رابط</value>
+  </data>
+  <data name="LinkAddress" xml:space="preserve">
+    <value>العنوان على الويب</value>
+  </data>
+  <data name="LinkTitle" xml:space="preserve">
+    <value>العنوان (اختياري)</value>
+  </data>
+  <data name="RemoveAttachment" xml:space="preserve">
+    <value>إزالة {0}</value>
+  </data>
+  <data name="Uploading" xml:space="preserve">
+    <value>جارٍ الرفع…</value>
+  </data>
+  <data name="UploadFailed" xml:space="preserve">
+    <value>تعذّر إرساله. تحقق من الاتصال ثم أعد المحاولة.</value>
+  </data>
+  <data name="FileTooLarge" xml:space="preserve">
+    <value>حجم {0} هو {1}، وهو أكبر من الحد {2}.</value>
+  </data>
+  <data name="FileNotSent" xml:space="preserve">
+    <value>لم يُرفق {0}: {1}</value>
+  </data>
+  <data name="ApprovedBeforeFilesChanged" xml:space="preserve">
+    <value>وافق قبل تغيّر الملفات</value>
+  </data>
+  <data name="PrivateAttachment" xml:space="preserve">
+    <value>مرفق خاص</value>
+  </data>
+  <data name="ActivityAttachmentAdded" xml:space="preserve">
+    <value>أرفق {0}</value>
+  </data>
+  <data name="ActivityAttachmentRemoved" xml:space="preserve">
+    <value>أزال المرفق {0}</value>
+  </data>
+  <data name="ActivityReviewAttachmentAdded" xml:space="preserve">
+    <value>أرفق {0} بالمراجعة</value>
+  </data>
+  <data name="ActivityReviewAttachmentRemoved" xml:space="preserve">
+    <value>أزال {0} من المراجعة</value>
+  </data>
+  <data name="RefusalAttachmentTooLarge" xml:space="preserve">
+    <value>الملف أكبر من الحد الأقصى لحجم المرفقات.</value>
+  </data>
+  <data name="RefusalUnknownAttachment" xml:space="preserve">
+    <value>لا يوجد مرفق كهذا.</value>
+  </data>
+  <data name="RefusalAttachmentChangeNotAllowed" xml:space="preserve">
+    <value>لا يمكن إزالة هذا إلا لكاتب التعليق.</value>
+  </data>
+  <data name="RefusalMissingLink" xml:space="preserve">
+    <value>أدخل العنوان.</value>
+  </data>
+  <data name="RefusalLinkTooLong" xml:space="preserve">
+    <value>العنوان طويل جدًا.</value>
+  </data>
+  <data name="RefusalInvalidLink" xml:space="preserve">
+    <value>أدخل عنوانًا يبدأ بـ http:// أو https://.</value>
+  </data>
+  <data name="RefusalAttachmentNameTooLong" xml:space="preserve">
+    <value>العنوان طويل جدًا.</value>
+  </data>
+  <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
+    <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط.</value>
+  </data>
+  <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
+    <value>تغيّرت الملفات. اطّلع عليها من جديد قبل الموافقة.</value>
+  </data>
+  <data name="MentionKindAttachment" xml:space="preserve">
+    <value>مرفق</value>
+  </data>
 </root>

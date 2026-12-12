@@ -1,3 +1,4 @@
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.RichText;
 using Markdig;
@@ -32,12 +33,19 @@ internal static class MarkdownExtensions
         List<MentionLink> mentions = new();
         foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !link.IsImage))
         {
-            if (MentionLink.TryParse(link.Url, out MentionLink mention) && !mentions.Contains(mention))
+            if (MentionLink.TryParse(link.Url, out MentionLink mention) && mention.Kind != MentionKind.Attachment && !mentions.Contains(mention))
                 mentions.Add(mention);
         }
 
         return mentions;
     }
+
+    /// <summary>The ids of the attachments the document links to or shows, each once.</summary>
+    public static long[] AttachmentIds(this MarkdownDocument document) => document.Descendants<LinkInline>()
+        .Select(link => MentionLink.TryParse(link.Url, out MentionLink target) && target.Kind == MentionKind.Attachment ? target.Id : 0)
+        .Where(id => id > 0)
+        .Distinct()
+        .ToArray();
 
     /// <summary>
     ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows an empty private element of its
@@ -92,9 +100,13 @@ internal static class MarkdownExtensions
 
     private sealed record Mentioned(IReadOnlyDictionary<MentionLink, LinkedItem> Items)
     {
-        public LinkedItem Show(MentionKind kind, LinkInline link) =>
-            !link.IsImage && MentionLink.TryParse(link.Url, out MentionLink target) && Items.TryGetValue(target, out LinkedItem item)
-                ? item
-                : LinkedItem.Private(kind);
+        /// <summary>What the link shows: only an attached file is written as an image, and a picture written as a link stays one.</summary>
+        public LinkedItem Show(MentionKind kind, LinkInline link)
+        {
+            if (!MentionLink.TryParse(link.Url, out MentionLink target) || !Items.TryGetValue(target, out LinkedItem item) || (link.IsImage && item.File is null))
+                return LinkedItem.Private(kind);
+
+            return !link.IsImage && item.File == AttachmentDisplay.Image ? item with { File = AttachmentDisplay.Browser } : item;
+        }
     }
 }

@@ -1,3 +1,4 @@
+using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,12 @@ public sealed class ReviewRound
     /// <summary>Whether an Approve given on an earlier round still counts on this one.</summary>
     public bool ShouldKeepApprovals { get; set; }
 
+    /// <summary>How many times its attachments changed; an Approve given before the last change is stale.</summary>
+    public int Revision { get; set; }
+
     public List<ReviewVerdict> Verdicts { get; set; } = new();
+
+    public List<Attachment> Attachments { get; set; } = new();
 
     public Deliverable Deliverable { get; set; } = null!;
 

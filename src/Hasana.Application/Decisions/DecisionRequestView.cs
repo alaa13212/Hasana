@@ -12,4 +12,5 @@ public sealed record DecisionRequestView(
     bool CanAnswer = false,
     bool CanChange = false,
     bool CanAskAgain = false,
-    bool CanWithdraw = false);
+    bool CanWithdraw = false,
+    bool CanAttach = false);

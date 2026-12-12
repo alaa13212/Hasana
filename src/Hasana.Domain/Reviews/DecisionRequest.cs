@@ -67,6 +67,9 @@ public sealed class DecisionRequest : ITaskScoped
         Version++;
     }
 
+    /// <summary>Notes that the attachments of the current round changed, which moves the request to a new version.</summary>
+    public void ChangeAttachments() => Version++;
+
     /// <summary>Takes whether the request holds the task's completion.</summary>
     public void SetRequired(bool isRequired)
     {

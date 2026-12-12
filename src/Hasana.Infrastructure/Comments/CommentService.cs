@@ -1,8 +1,10 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -19,7 +21,8 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
         long me = session.RequirePersonId();
-        List<Comment> comments = await db.Comments.AsNoTracking().Include(comment => comment.Author)
+        List<Comment> comments = await db.Comments.AsNoTrackingWithIdentityResolution().Include(comment => comment.Author)
+            .Include(comment => comment.Attachments).ThenInclude(attachment => attachment.AddedBy)
             .Where(comment => comment.TaskId == taskId && (comment.DeletedAt == null || comment.AuthorId == me))
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
@@ -27,7 +30,8 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
         foreach (Comment comment in comments)
         {
             string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(new CommentView(comment.Id, PersonSummary.From(comment.Author), comment.Body, html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me));
+            views.Add(new CommentView(comment.Id, PersonSummary.From(comment.Author), comment.Body, html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me,
+                comment.IsDeleted ? [] : comment.Attachments.ToViews(_ => comment.AuthorId == me)));
         }
 
         return views;
@@ -36,13 +40,14 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
     public async Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), Body = form.Body.Trim(), CreatedAt = clock.GetUtcNow() };
-        added.Mentions.AddRange(added.Body.Mentions().Select(link => link.ToMention()));
-        db.Comments.Add(added);
-        await notices.ProduceMentionsAsync(added, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-        return added.Id;
+        long addedId = 0;
+        Func<Task> add = async () => addedId = await SaveAsync(form, cancellationToken);
+        if (form.AttachmentIds.Count == 0)
+            await add();
+        else
+            await db.ChangeHoldingTasksAsync([form.TaskId], add);
+
+        return addedId;
     }
 
     public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
@@ -69,6 +74,44 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
 
         comment.Restore();
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<long> SaveAsync(NewCommentForm form, CancellationToken cancellationToken)
+    {
+        await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), Body = form.Body.Trim(), CreatedAt = clock.GetUtcNow() };
+        added.Mentions.AddRange(added.Body.Mentions().Select(link => link.ToMention()));
+        db.Comments.Add(added);
+        await AttachAsync(added, form, cancellationToken);
+        await notices.ProduceMentionsAsync(added, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return added.Id;
+    }
+
+    /// <summary>Puts on the comment the files its author uploaded for it and its links.</summary>
+    private async Task AttachAsync(Comment comment, NewCommentForm form, CancellationToken cancellationToken)
+    {
+        List<long> ids = form.AttachmentIds.Distinct().ToList();
+        List<Attachment> drafts = await db.Attachments
+            .Where(draft => ids.Contains(draft.Id) && draft.IsDraft && draft.TaskId == comment.TaskId && draft.AddedById == comment.AuthorId)
+            .ToListAsync(cancellationToken);
+        if (drafts.Count != ids.Count)
+            throw new RefusedException(Refusal.UnknownAttachment);
+
+        foreach (Attachment draft in drafts)
+        {
+            draft.IsDraft = false;
+            comment.Attachments.Add(draft);
+        }
+
+        foreach (NewLinkForm link in form.Links)
+        {
+            Attachment added = link.ToLink();
+            added.TaskId = comment.TaskId;
+            added.AddedById = comment.AuthorId;
+            added.AddedAt = comment.CreatedAt;
+            comment.Attachments.Add(added);
+        }
     }
 
     /// <summary>The comment the caller wrote; refuses with <see cref="Refusal.UnknownComment" /> for a comment they may not see and <see cref="Refusal.CommentChangeNotAllowed" /> for another's.</summary>

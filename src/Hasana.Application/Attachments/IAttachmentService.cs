@@ -1,0 +1,19 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Attachments;
+
+[RemoteService]
+public interface IAttachmentService
+{
+    /// <summary>The largest file that may be attached now, in bytes.</summary>
+    Task<long> GetSizeLimitAsync(CancellationToken cancellationToken);
+
+    /// <summary>Attaches a link to a task or a waiting round of one of its reviews, for whoever may change it; the id of the attachment.</summary>
+    /// <exception cref="RefusedException">The address is not http or https, or the place does not take it from the caller.</exception>
+    Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken);
+
+    /// <summary>Takes an attachment off and forgets its file, for whoever may add one to the same place; for a comment's, its author.</summary>
+    /// <exception cref="RefusedException">The caller reads no such attachment, or may not take it off.</exception>
+    Task RemoveAsync(long attachmentId, CancellationToken cancellationToken);
+}

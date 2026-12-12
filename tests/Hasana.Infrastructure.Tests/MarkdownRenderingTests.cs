@@ -146,9 +146,17 @@ public sealed class MarkdownRenderingTests
     }
 
     [Fact]
-    public void An_attachment_image_is_its_bracket_text_for_now()
+    public void An_attachment_the_reader_has_none_of_is_a_private_attachment()
     {
-        Assert.Equal("<p>wireframe.png</p>\n", Render("![wireframe.png](hasana:attachment/9)"));
+        Assert.Equal($"<p>{PrivateElement("attachment")} {PrivateElement("attachment")}</p>\n", Render("![wireframe.png](hasana:attachment/9) [brief](hasana:attachment/x)"));
+    }
+
+    [Fact]
+    public void Only_an_attachment_shows_as_an_image()
+    {
+        string html = Render("![a](hasana:person/1)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null)));
+
+        Assert.Equal($"<p>{PrivateElement("person")}</p>\n", html);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
@@ -37,7 +38,8 @@ public sealed record TaskDetail(
     TriageRights Triage = default,
     IReadOnlyList<PersonSummary>? RequestChain = null,
     PersonSummary? BeforeAssignee = null,
-    IReadOnlyList<DecisionRequestView>? DecisionRequests = null)
+    IReadOnlyList<DecisionRequestView>? DecisionRequests = null,
+    IReadOnlyList<AttachmentView>? Attachments = null)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

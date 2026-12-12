@@ -6,13 +6,16 @@ namespace Hasana.Infrastructure.Jobs;
 
 internal sealed class JobQueue(HasanaDbContext db, TimeProvider clock) : IJobQueue
 {
-    public async Task EnqueueAsync<TJob>(TJob job, CancellationToken cancellationToken) where TJob : notnull
+    public Task EnqueueAsync<TJob>(TJob job, CancellationToken cancellationToken) where TJob : notnull =>
+        EnqueueAtAsync(job, clock.GetUtcNow(), cancellationToken);
+
+    public async Task EnqueueAtAsync<TJob>(TJob job, DateTimeOffset runAt, CancellationToken cancellationToken) where TJob : notnull
     {
         db.Jobs.Add(new Job
         {
             Type = JobRunner<TJob>.Type,
             Payload = JobRunner<TJob>.Serialize(job),
-            RunAt = clock.GetUtcNow(),
+            RunAt = runAt,
         });
         await db.SaveChangesAsync(cancellationToken);
     }

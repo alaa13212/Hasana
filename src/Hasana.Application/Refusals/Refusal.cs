@@ -470,4 +470,31 @@ public enum Refusal
 
     /// <summary>Only the owning team's lead, or the lead of a team above it, changes a project's review rules.</summary>
     ReviewRulesNotAllowed,
+
+    /// <summary>The file is larger than the attachment size limit.</summary>
+    AttachmentTooLarge,
+
+    /// <summary>The caller reads no attachment with this id.</summary>
+    UnknownAttachment,
+
+    /// <summary>Only the author of a comment takes its attachments off.</summary>
+    AttachmentChangeNotAllowed,
+
+    /// <summary>A link has no address.</summary>
+    MissingLink,
+
+    /// <summary>The address of a link is longer than the limit.</summary>
+    LinkTooLong,
+
+    /// <summary>The address of a link is not an http or https address.</summary>
+    InvalidLink,
+
+    /// <summary>The title of a link is longer than the limit.</summary>
+    AttachmentNameTooLong,
+
+    /// <summary>A Deliverable with attachments is removed only once they are taken off.</summary>
+    DeliverableHasAttachments,
+
+    /// <summary>The attachments of the round changed after the reviewer read them.</summary>
+    ReviewAttachmentsChanged,
 }

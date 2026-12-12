@@ -82,6 +82,9 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             if (removed.Any(deliverable => deliverable.HasVerdicts))
                 throw new RefusedException(Refusal.DeliverableHasVerdicts);
 
+            if (removed.Any(deliverable => deliverable.Rounds.Any(round => round.Attachments.Count > 0)))
+                throw new RefusedException(Refusal.DeliverableHasAttachments);
+
             if (asked.Any(pair => pair.Terms.IsOptional && pair.Existing is { IsOptional: false, HasOpenObjection: true }))
                 throw new RefusedException(Refusal.DeliverableSentBack);
 
@@ -179,7 +182,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
             long personId = session.RequirePersonId();
-            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round)) is { } denial)
+            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision)) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
             DateTimeOffset now = clock.GetUtcNow();
@@ -247,6 +250,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         VerdictDenial.NotAReviewer => Refusal.NotAReviewer,
         VerdictDenial.RoundOver => Refusal.ReviewRoundOver,
         VerdictDenial.AlreadyAnswered => Refusal.VerdictAlreadyGiven,
+        VerdictDenial.AttachmentsChanged => Refusal.ReviewAttachmentsChanged,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 

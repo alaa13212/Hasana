@@ -26,6 +26,7 @@ if (role.ShouldServePages)
     app.UseAuthorization();
     app.MapRemoteServices().RequireAuthorization();
     app.MapLiveUpdates();
+    app.MapAttachments();
     app.MapFallbackToFile("index.html");
 }
 

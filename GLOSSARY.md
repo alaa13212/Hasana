@@ -223,11 +223,11 @@ A link in Rich text that names a person, task, team or project by id (`hasana:pe
 _Avoid_: Tag, @-name
 
 **Comment**:
-Rich text a person writes on a task that anyone who can read the task may add; its Mentions are recorded when it is saved, its author can delete and restore it, and a deleted comment shows only to its author.
+Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, its author can delete and restore it, and a deleted comment shows only to its author.
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
@@ -263,7 +263,7 @@ An AI assistant a person connects to Hasana, acting as that person with their ri
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Attachment**:
-A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too.
+A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off removes it for good.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Deleted**:
@@ -300,7 +300,7 @@ A request for a verdict on a task, answered in numbered rounds; it is either a W
 _Avoid_: Approval, approval subtask (for the Review itself)
 
 **Work review**:
-A Review asking whether the task's output is good to use or merge, in one or more Deliverables. A task has at most one, asked for by whoever may change the open task. Its outcome comes from the Deliverables that are not optional: any rejected one makes the task Review rejected, otherwise any sent back makes it Changes requested, it is Approved once all of them are, and until then it is In review. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current rounds, except those of a sent-back review while the task stays open. While the task is open, whoever may change it and does not review it can change the Deliverables, their reviewers and their Approval rules, and pending rounds can be cancelled, which puts the task back In progress unless another Deliverable was sent back. A Deliverable someone has answered stays, and one sent back and not approved since cannot be made optional. The rules of the task's owning project apply.
+A Review asking whether the task's output is good to use or merge, in one or more Deliverables. A task has at most one, asked for by whoever may change the open task. Its outcome comes from the Deliverables that are not optional: any rejected one makes the task Review rejected, otherwise any sent back makes it Changes requested, it is Approved once all of them are, and until then it is In review. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current rounds, except those of a sent-back review while the task stays open. While the task is open, whoever may change it and does not review it can change the Deliverables, their reviewers and their Approval rules, and pending rounds can be cancelled, which puts the task back In progress unless another Deliverable was sent back. A Deliverable someone has answered or that holds Attachments stays, and one sent back and not approved since cannot be made optional. The rules of the task's owning project apply.
 
 **Deliverable**:
 One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. It has a name when the review has several. An optional Deliverable is reviewed like any other but neither holds up the review nor sends the task back.
@@ -315,10 +315,10 @@ A person a project requires on every Deliverable that is not optional, whose App
 One submission of a Deliverable within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
 
 **Stale approval**:
-An Approve given on a round before the current one, so for work that was submitted again since. A project says whether it still counts; where it does, the reviewer is not asked again and may still answer the new round, and whoever objected last has to approve too.
+An Approve given on a round before the current one, or on the current round before an Attachment was put on or taken off it, so for work that changed since. A project says, for each round as it is submitted, whether it still counts; where it does, the reviewer is not asked again and may still answer the round, and whoever objected last has to approve too. Where it does not, the reviewer is waited on again and the task's status follows. Objections never go stale, and on a task an approval closed the files of its rounds can no longer change.
 
 **Verdict**:
-A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. The task's assignee is told of each one, or the round's Author while the task has no assignee. Any Reject rejects the Deliverable at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
+A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one per reviewer per round (again once an Approve is stale), or a Comment, any number. An Approve of files that changed since the reviewer saw them is refused. All but Approve need words. The task's assignee is told of each one, or the round's Author while the task has no assignee. Any Reject rejects the Deliverable at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
 
 **Approval rule**:
 How many Approves a Deliverable needs, chosen per request: all reviewers (the default), any one, or a number of them.

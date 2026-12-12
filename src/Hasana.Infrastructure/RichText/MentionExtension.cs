@@ -1,3 +1,4 @@
+using Hasana.Domain.Attachments;
 using Markdig;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
@@ -31,6 +32,12 @@ internal sealed class MentionExtension : IMarkdownExtension
                 return;
             }
 
+            if (obj.Item is { File: { } display, Address: { } location })
+            {
+                WriteFile(renderer, (location, display, obj.Item.Text));
+                return;
+            }
+
             if (obj.Item.Address is { } address)
                 renderer.Write("<a href=\"").WriteEscapeUrl(address).Write("\" class=\"mention\">");
             else
@@ -38,6 +45,22 @@ internal sealed class MentionExtension : IMarkdownExtension
 
             renderer.WriteEscape(obj.Item.Text);
             renderer.Write(obj.Item.Address is null ? "</span>" : "</a>");
+        }
+
+        /// <summary>A link that opens the file beside the page, holding the picture itself when it is shown in place.</summary>
+        private static void WriteFile(HtmlRenderer renderer, (string Address, AttachmentDisplay Display, string Name) file)
+        {
+            renderer.Write("<a href=\"").WriteEscapeUrl(file.Address).Write("\" class=\"mention\" target=\"_blank\" rel=\"noopener\">");
+            if (file.Display == AttachmentDisplay.Image)
+            {
+                renderer.Write("<img src=\"").WriteEscapeUrl(file.Address).Write("\" loading=\"lazy\" alt=\"");
+                renderer.WriteEscape(file.Name);
+                renderer.Write("\">");
+            }
+            else
+                renderer.WriteEscape(file.Name);
+
+            renderer.Write("</a>");
         }
     }
 }

@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
@@ -6,6 +7,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
@@ -53,7 +55,8 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             await reviews.ReadAsync(task, canChange, cancellationToken),
             new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
             task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()),
-            await reviews.ReadDecisionsAsync(task, canChange, cancellationToken));
+            await reviews.ReadDecisionsAsync(task, canChange, cancellationToken),
+            await ReadAttachmentsAsync(taskId, canChange, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -281,6 +284,18 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             throw new RefusedException(Refusal.TriageNotAllowed);
 
         return new AssignmentPlacement(placement.TeamId, SuggestedAssigneeId: placement.AssigneeId);
+    }
+
+    /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
+    private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<Attachment> attachments = await db.ReadableAttachments(scope).AsNoTracking()
+            .Include(attachment => attachment.AddedBy).Include(attachment => attachment.Comment)
+            .Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null)
+            .ToListAsync(cancellationToken);
+        long me = session.RequirePersonId();
+        return attachments.ToViews(attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
     }
 
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);

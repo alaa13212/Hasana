@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.People;
 using Hasana.Domain.Reviews;
 
@@ -15,4 +16,5 @@ public sealed record DecisionRoundView(
     DateTimeOffset AskedAt,
     DecisionOutcome? Outcome = null,
     string Answer = "",
-    DateTimeOffset? DecidedAt = null);
+    DateTimeOffset? DecidedAt = null,
+    IReadOnlyList<AttachmentView>? Attachments = null);

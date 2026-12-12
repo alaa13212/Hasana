@@ -18,4 +18,5 @@ public sealed record DeliverableView(
     IReadOnlyList<ReviewRoundView> Rounds,
     bool CanAnswer = false,
     bool CanResubmit = false,
-    int? ApprovalsAsked = null);
+    int? ApprovalsAsked = null,
+    bool CanAttach = false);

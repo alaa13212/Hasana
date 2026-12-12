@@ -1,10 +1,12 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.About;
+using Hasana.Application.Attachments;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Calendar;
 using Hasana.Application.Database;
+using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
@@ -26,6 +28,7 @@ using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
@@ -140,6 +143,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IRichText, RichTextService>();
+        services.AddSingleton(AttachmentStorageSettings.Read(configuration));
+        services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
+        services.AddScoped<IAttachmentService, AttachmentService>();
+        services.AddScoped<IAttachmentContentService, AttachmentService>();
+        services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
         if (!shouldRunJobs)

@@ -2121,4 +2121,82 @@
   <data name="RefusalRequiredDecisionOpen" xml:space="preserve">
     <value>A required decision request is still open on this task.</value>
   </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="AttachFile" xml:space="preserve">
+    <value>Attach file</value>
+  </data>
+  <data name="AddLink" xml:space="preserve">
+    <value>Add link</value>
+  </data>
+  <data name="LinkAddress" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="LinkTitle" xml:space="preserve">
+    <value>Title (optional)</value>
+  </data>
+  <data name="RemoveAttachment" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Uploading" xml:space="preserve">
+    <value>Uploading…</value>
+  </data>
+  <data name="UploadFailed" xml:space="preserve">
+    <value>it could not be sent. Check your connection and try again.</value>
+  </data>
+  <data name="FileTooLarge" xml:space="preserve">
+    <value>{0} is {1}, over the limit of {2}.</value>
+  </data>
+  <data name="FileNotSent" xml:space="preserve">
+    <value>{0} was not attached: {1}</value>
+  </data>
+  <data name="ApprovedBeforeFilesChanged" xml:space="preserve">
+    <value>Approved before the files changed</value>
+  </data>
+  <data name="PrivateAttachment" xml:space="preserve">
+    <value>Private attachment</value>
+  </data>
+  <data name="ActivityAttachmentAdded" xml:space="preserve">
+    <value>attached {0}</value>
+  </data>
+  <data name="ActivityAttachmentRemoved" xml:space="preserve">
+    <value>removed the attachment {0}</value>
+  </data>
+  <data name="ActivityReviewAttachmentAdded" xml:space="preserve">
+    <value>attached {0} to the review</value>
+  </data>
+  <data name="ActivityReviewAttachmentRemoved" xml:space="preserve">
+    <value>removed {0} from the review</value>
+  </data>
+  <data name="RefusalAttachmentTooLarge" xml:space="preserve">
+    <value>The file is over the attachment size limit.</value>
+  </data>
+  <data name="RefusalUnknownAttachment" xml:space="preserve">
+    <value>There is no such attachment.</value>
+  </data>
+  <data name="RefusalAttachmentChangeNotAllowed" xml:space="preserve">
+    <value>Only the comment's author can remove this.</value>
+  </data>
+  <data name="RefusalMissingLink" xml:space="preserve">
+    <value>Enter the address.</value>
+  </data>
+  <data name="RefusalLinkTooLong" xml:space="preserve">
+    <value>The address is too long.</value>
+  </data>
+  <data name="RefusalInvalidLink" xml:space="preserve">
+    <value>Enter an address that starts with http:// or https://.</value>
+  </data>
+  <data name="RefusalAttachmentNameTooLong" xml:space="preserve">
+    <value>The title is too long.</value>
+  </data>
+  <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
+    <value>A deliverable with files or links cannot be removed.</value>
+  </data>
+  <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
+    <value>The files changed. Look at them again before approving.</value>
+  </data>
+  <data name="MentionKindAttachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
 </root>

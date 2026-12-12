@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.Attachments;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
 using Hasana.Application.Inbox;
@@ -36,6 +37,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     private FakeSignInProvider? _provider;
 
     public FakeTimeProvider Clock { get; } = new(START);
+
+    /// <summary>The files attached to this server's tasks.</summary>
+    public InMemoryAttachmentStorage Files { get; } = new();
 
     /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
     public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(Clock);
@@ -132,6 +136,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<IAttachmentStorage>(Files);
             services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Provider);
         });
         configure?.Invoke(builder);
