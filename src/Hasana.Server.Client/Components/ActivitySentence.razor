@@ -21,6 +21,8 @@
         ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", Entry.Target!.Name),
         ActivityKind.AssignedToTeam => Localizer.WithUserText("ActivityAssignedToTeam", Entry.To!),
         ActivityKind.ReturnedToIntake => Localizer.WithUserText("ActivityReturnedToIntake", Entry.To!),
+        ActivityKind.ReviewChanged => Words(Localizer["ActivityReviewChanged"]),
+        ActivityKind.ReviewCancelled => Words(Localizer["ActivityReviewCancelled"]),
         ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", Entry.To!),
         ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", Entry.To!),
         ActivityKind.FieldSet => Localizer.WithUserText("ActivityFieldSet", Entry.From!, Entry.To!),

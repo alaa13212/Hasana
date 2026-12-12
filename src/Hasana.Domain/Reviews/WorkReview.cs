@@ -39,17 +39,23 @@ public sealed class WorkReview : ITaskScoped
 
     public int ApprovalsNeeded => VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count, ApprovalsAsked));
 
-    /// <summary>How many reviewers approved in the current round.</summary>
-    public int Approvals => CurrentRound.Verdicts.Count(verdict => verdict.Kind == Verdict.Approve);
+    /// <summary>How many of the reviewers approved in the current round, without those taken off the review.</summary>
+    public int Approvals => CountedVerdicts.Count(verdict => verdict == Verdict.Approve);
 
     /// <summary>What the current round's verdicts decide.</summary>
-    public ReviewOutcome Outcome => VerdictRule.Decide(CurrentRound.Verdicts.Select(verdict => verdict.Kind).ToList(), ApprovalsNeeded);
+    public ReviewOutcome Outcome => VerdictRule.Decide(CountedVerdicts, ApprovalsNeeded);
 
     /// <summary>The ids of the reviewers who have neither approved, requested changes nor rejected in the current round.</summary>
     public IEnumerable<long> WaitingOn => Reviewers.Select(reviewer => reviewer.PersonId).Where(id => !HasDecided(id));
 
-    /// <summary>Whether another round may be asked for: the current one is decided or over.</summary>
-    public bool CanBeResubmitted => CurrentRound.EndedAt is not null || Outcome != ReviewOutcome.Pending;
+    /// <summary>Whether the current round still waits for its outcome.</summary>
+    public bool IsPending => CurrentRound.EndedAt is null && Outcome == ReviewOutcome.Pending;
+
+    /// <summary>The current round's verdicts that decide: the Approves of the reviewers, and every objection, also of those taken off the review.</summary>
+    private List<Verdict> CountedVerdicts => CurrentRound.Verdicts
+        .Where(verdict => verdict.Kind != Verdict.Approve || Reviewers.Any(reviewer => reviewer.PersonId == verdict.ReviewerId))
+        .Select(verdict => verdict.Kind)
+        .ToList();
 
     /// <summary>Starts the next round at <paramref name="now" /> and answers the status it gives the task.</summary>
     public WorkStatus Submit(DateTimeOffset now)
@@ -57,6 +63,27 @@ public sealed class WorkReview : ITaskScoped
         Rounds.Add(new ReviewRound { Number = Rounds.Count + 1, SubmittedAt = now });
         Version++;
         return VerdictRule.StatusOf(ReviewOutcome.Pending);
+    }
+
+    /// <summary>Asks the reviewers and the rule of <paramref name="request" /> instead; the status the task takes, or null when the outcome stays as it was.</summary>
+    public WorkStatus? Change(ReviewRequest request)
+    {
+        ReviewOutcome before = Outcome;
+        Reviewers.RemoveAll(reviewer => !request.ReviewerIds.Contains(reviewer.PersonId));
+        List<long> added = request.ReviewerIds.Where(id => Reviewers.All(reviewer => reviewer.PersonId != id)).ToList();
+        Reviewers.AddRange(added.Select(id => new ReviewReviewer { PersonId = id }));
+        Rule = request.Rule;
+        ApprovalsAsked = request.Rule == ApprovalRule.AtLeast ? request.ApprovalsAsked : null;
+        Version++;
+        return CurrentRound.EndedAt is not null || Outcome == before ? null : VerdictRule.StatusOf(Outcome);
+    }
+
+    /// <summary>Ends the pending round at <paramref name="now" /> and answers the status the task goes back to.</summary>
+    public WorkStatus Cancel(DateTimeOffset now)
+    {
+        CurrentRound.EndedAt = now;
+        Version++;
+        return WorkStatus.InProgress;
     }
 
     /// <summary>Why the verdict is not taken, or null when it is.</summary>

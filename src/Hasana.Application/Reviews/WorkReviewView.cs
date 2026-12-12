@@ -15,4 +15,6 @@ public sealed record WorkReviewView(
     IReadOnlyList<PersonSummary> WaitingOn,
     IReadOnlyList<ReviewRoundView> Rounds,
     bool CanAnswer,
-    bool CanResubmit);
+    bool CanResubmit,
+    bool CanChange = false,
+    bool CanCancel = false);

@@ -15,6 +15,10 @@ internal sealed class StubReviewService : IReviewService
 
     public List<RequestApprovalForm> Requests { get; } = new();
 
+    public List<RequestApprovalForm> Changes { get; } = new();
+
+    public List<long> Cancellations { get; } = new();
+
     public List<VerdictForm> Verdicts { get; } = new();
 
     public List<long> Resubmissions { get; } = new();
@@ -22,7 +26,21 @@ internal sealed class StubReviewService : IReviewService
     public Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Requests.Add(new RequestApprovalForm { TaskId = form.TaskId, ReviewerIds = form.ReviewerIds.ToList(), Rule = form.Rule, ApprovalsAsked = form.ApprovalsAsked });
+        Requests.Add(CopyOf(form));
+        return Task.CompletedTask;
+    }
+
+    public Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Changes.Add(CopyOf(form));
+        return Task.CompletedTask;
+    }
+
+    public Task CancelRequestAsync(long taskId, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Cancellations.Add(taskId);
         return Task.CompletedTask;
     }
 
@@ -42,6 +60,9 @@ internal sealed class StubReviewService : IReviewService
 
     public Task<IReadOnlyList<PersonSummary>> GetCandidatesAsync(long taskId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PersonSummary>>([OMAR, SARA]);
+
+    private static RequestApprovalForm CopyOf(RequestApprovalForm form) =>
+        new() { TaskId = form.TaskId, ReviewerIds = form.ReviewerIds.ToList(), Rule = form.Rule, ApprovalsAsked = form.ApprovalsAsked };
 
     private void RefuseIfSet()
     {

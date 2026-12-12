@@ -68,10 +68,10 @@ public sealed class WorkReviewTests
         WorkReview review = Requested(ApprovalRule.All, SARA, OMAR);
         Answer(review, (SARA, Verdict.RequestChanges));
 
-        Assert.True(review.CanBeResubmitted);
+        Assert.False(review.IsPending);
         review.Submit(NOW);
 
-        Assert.Equal((2, ReviewOutcome.Pending, false), (review.CurrentRound.Number, review.Outcome, review.CanBeResubmitted));
+        Assert.Equal((2, ReviewOutcome.Pending, true), (review.CurrentRound.Number, review.Outcome, review.IsPending));
         Assert.Equal([SARA, OMAR], review.WaitingOn);
         Assert.Equal([Verdict.RequestChanges], review.Rounds[0].Verdicts.Select(verdict => verdict.Kind));
     }

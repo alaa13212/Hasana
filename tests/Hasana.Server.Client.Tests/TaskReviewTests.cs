@@ -253,6 +253,50 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Equal([TASK], _reviews.Resubmissions);
     }
 
+    [Theory]
+    [InlineData("en", "Edit request", "Save request", "Cancel request")]
+    [InlineData("ar", "تعديل الطلب", "حفظ الطلب", "إلغاء الطلب")]
+    public void A_request_is_edited_from_how_it_stands_or_cancelled(string code, string edit, string save, string cancel)
+    {
+        UseLanguage(code);
+        Reviewed(Review(ReviewOutcome.Pending) with { Reviewers = [StubReviewService.SARA], Rule = ApprovalRule.AtLeast, ApprovalsNeeded = 1, CanChange = true, CanCancel = true });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal(edit, pane.Find("#change-review-open").TextContent.Trim());
+        Assert.Equal(save, pane.Find("#change-review-form button[type=submit]").TextContent.Trim());
+        Assert.Equal(cancel, pane.Find("#cancel-review").TextContent.Trim());
+        Assert.Equal("1", pane.Find("#review-approvals").GetAttribute("value"));
+        AssertFitsAPhone(pane);
+        pane.Find("#review-reviewers").Change("1");
+        pane.Find($"#review-reviewers-remove-{StubReviewService.SARA.Id}").Click();
+        pane.Find("#review-rule").Change("0");
+        pane.Find("#change-review-form").Submit();
+
+        RequestApprovalForm sent = Assert.Single(_reviews.Changes);
+        Assert.Equal((TASK, ApprovalRule.All), (sent.TaskId, sent.Rule));
+        Assert.Equal([StubReviewService.OMAR.Id], sent.ReviewerIds);
+        pane.Find("#cancel-review").Click();
+        Assert.Equal([TASK], _reviews.Cancellations);
+    }
+
+    [Fact]
+    public void Editing_and_cancelling_are_not_offered_to_a_reader_and_a_removed_reviewers_words_stay()
+    {
+        UseLanguage("en");
+        Reviewed(Review(ReviewOutcome.Pending) with
+        {
+            Reviewers = [StubReviewService.OMAR],
+            WaitingOn = [StubReviewService.OMAR],
+            Rounds = [new ReviewRoundView(1, SUBMITTED, [new VerdictView(StubReviewService.SARA, Verdict.Comment, "Looking", SUBMITTED)])],
+        });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#change-review-open, #cancel-review"));
+        Assert.Contains("Looking", pane.Find($"#reviewer-{StubReviewService.SARA.Id}").TextContent);
+        Assert.Empty(pane.FindAll($"#reviewer-{StubReviewService.SARA.Id} .status-badge"));
+    }
+
     [Fact]
     public void What_the_server_refuses_a_resubmission_for_shows_by_the_review()
     {

@@ -352,8 +352,9 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
 
         TaskDetail detail = await DetailAsync();
         Assert.Equal((status, true, 1), (detail.Status, detail.Review!.IsOver, detail.Review.Rounds[0].Verdicts.Count));
-        Assert.False((await _omar.Tasks.GetTaskAsync(_task, Ct)).Review!.CanAnswer);
-        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver, () => VerdictAsync(_omar, (Verdict.Reject, "No")));
+        Assert.False((await _sara.Tasks.GetTaskAsync(_task, Ct)).Review!.CanAnswer);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver, () => VerdictAsync(_sara, (Verdict.Reject, "No")));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => VerdictAsync(_omar, (Verdict.Reject, "No")));
         await StatusAsync(WorkStatus.InProgress);
         await _mona.Reviews.ResubmitAsync(_task, Ct);
         Assert.Equal(WorkStatus.InReview, (await DetailAsync()).Status);
@@ -371,7 +372,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
 
         await StatusAsync(WorkStatus.Rejected);
-        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver, () => VerdictAsync(_huda, (Verdict.Reject, "No")));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver, () => VerdictAsync(_sara, (Verdict.Reject, "No")));
         Assert.Equal(WorkStatus.Rejected, (await DetailAsync()).Status);
         await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => _mona.Reviews.ResubmitAsync(_task, Ct));
     }
@@ -386,6 +387,120 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         await VerdictAsync(_omar, (Verdict.RequestChanges, "Wait"));
 
         Assert.Equal(WorkStatus.ChangesRequested, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task A_changed_request_asks_the_reviewers_added_and_forgets_those_taken_off()
+    {
+        await RequestAsync(_sara, _omar);
+
+        await ChangeAsync((ApprovalRule.AtLeast, 1), _sara, _huda);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((WorkStatus.InReview, ApprovalRule.AtLeast, 1), (detail.Status, detail.Review!.Rule, detail.Review.ApprovalsNeeded));
+        Assert.Equal(["Huda Karim", "Sara Nasser"], detail.Review.Reviewers.Select(person => person.Name));
+        Assert.Equal((1, "Mona Al-Saud"), (detail.Review.Rounds.Count, detail.Review.Author.Name));
+        Assert.Single(await Inbox(_huda).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+        Assert.Single(await Inbox(_sara).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_task, Ct));
+        Assert.Empty(await Inbox(_omar).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+        Assert.Contains(await _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct), entry => entry.Kind == ActivityKind.ReviewChanged);
+    }
+
+    [Fact]
+    public async Task Only_the_Approves_of_the_changed_reviewers_count_but_every_objection_stays()
+    {
+        await RequestAsync(_sara, _omar, _huda);
+        await VerdictAsync(_sara, Verdict.Approve);
+
+        await ChangeAsync((ApprovalRule.All, null), _omar, _huda);
+        Assert.Equal((WorkStatus.InReview, 0), ((await DetailAsync()).Status, (await DetailAsync()).Review!.Approvals));
+        await VerdictAsync(_omar, (Verdict.RequestChanges, "Darker"));
+        await ChangeAsync((ApprovalRule.All, null), _huda);
+
+        Assert.Equal((WorkStatus.ChangesRequested, ReviewOutcome.ChangesRequested), ((await DetailAsync()).Status, (await DetailAsync()).Review!.Outcome));
+        await _mona.Reviews.ResubmitAsync(_task, Ct);
+        await VerdictAsync(_huda, Verdict.Approve);
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task A_change_that_leaves_enough_Approves_approves_the_task()
+    {
+        await RequestAsync(_sara, _omar);
+        await VerdictAsync(_sara, Verdict.Approve);
+
+        await ChangeAsync((ApprovalRule.All, null), _sara);
+
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => ChangeAsync((ApprovalRule.All, null), _omar));
+    }
+
+    [Fact]
+    public async Task A_request_is_changed_by_whoever_may_change_the_task_and_does_not_review_it()
+    {
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoReview, () => ChangeAsync((ApprovalRule.All, null), _sara));
+        await RequestAsync(_sara, _omar);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => _sara.Reviews.ChangeRequestAsync(Form(_task, _omar), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.Reviews.ChangeRequestAsync(Form(_task, _sara), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.Reviews.CancelRequestAsync(_task, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => ChangeAsync((ApprovalRule.All, null), _mona));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingReviewer, () => ChangeAsync((ApprovalRule.All, null)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidApprovalCount, () => ChangeAsync((ApprovalRule.AtLeast, 2), _sara));
+        WorkReviewView review = (await DetailAsync()).Review!;
+        Assert.Equal((true, true, 2), (review.CanChange, review.CanCancel, review.Reviewers.Count));
+        Assert.False((await _sara.Tasks.GetTaskAsync(_task, Ct)).Review!.CanChange);
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_hears_nobody_keeps_its_verdicts_and_can_be_asked_again()
+    {
+        await RequestAsync(_sara, _omar);
+        await VerdictAsync(_sara, Verdict.Approve);
+
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((WorkStatus.InProgress, true, 1), (detail.Status, detail.Review!.IsOver, detail.Review.Rounds[0].Verdicts.Count));
+        Assert.Equal((true, true, false), (detail.Review.CanResubmit, detail.Review.CanChange, detail.Review.CanCancel));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_task, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver, () => _mona.Reviews.CancelRequestAsync(_task, Ct));
+        await ChangeAsync((ApprovalRule.All, null), _huda);
+        Assert.Empty(await Inbox(_huda).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+
+        await _mona.Reviews.ResubmitAsync(_task, Ct);
+
+        Assert.Equal((WorkStatus.InReview, 2), ((await DetailAsync()).Status, (await DetailAsync()).Review!.Rounds.Count));
+        Assert.Single(await Inbox(_huda).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+    }
+
+    [Theory]
+    [InlineData(Verdict.Approve, NoticeKind.ReviewApproved, "⁨Omar Salem⁩ approved ⁨Sketch the hero⁩")]
+    [InlineData(Verdict.RequestChanges, NoticeKind.ReviewChangesRequested, "⁨Omar Salem⁩ requested changes to ⁨Sketch the hero⁩")]
+    [InlineData(Verdict.Reject, NoticeKind.ReviewRejected, "⁨Omar Salem⁩ rejected ⁨Sketch the hero⁩")]
+    [InlineData(Verdict.Comment, NoticeKind.ReviewCommented, "⁨Omar Salem⁩ commented on the review of ⁨Sketch the hero⁩")]
+    public async Task The_assignee_is_told_of_each_verdict(Verdict verdict, NoticeKind kind, string text)
+    {
+        await _mona.AssignAsync(_task, _sara.Id);
+        await RequestAsync(_omar);
+
+        await VerdictAsync(_omar, (verdict, "Words"));
+
+        InboxItemView item = Assert.Single(await Inbox(_sara).GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Equal((kind, _task, text), (item.Kind, item.TaskId, item.Text));
+        Assert.Empty(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Empty(await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct));
+    }
+
+    [Fact]
+    public async Task The_Author_is_told_of_a_verdict_while_nobody_is_assigned()
+    {
+        await RequestAsync(_omar);
+
+        await VerdictAsync(_omar, Verdict.Approve);
+
+        Assert.Equal(NoticeKind.ReviewApproved, Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct)).Kind);
     }
 
     [Fact]
@@ -414,6 +529,14 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         form.Rule = terms.Rule;
         form.ApprovalsAsked = terms.Asked;
         return _mona.Reviews.RequestApprovalAsync(form, Ct);
+    }
+
+    private Task ChangeAsync((ApprovalRule Rule, int? Asked) terms, params TestWorkspace.Member[] reviewers)
+    {
+        RequestApprovalForm form = Form(_task, reviewers);
+        form.Rule = terms.Rule;
+        form.ApprovalsAsked = terms.Asked;
+        return _mona.Reviews.ChangeRequestAsync(form, Ct);
     }
 
     private Task VerdictAsync(TestWorkspace.Member reviewer, Verdict verdict) => VerdictAsync(reviewer, (verdict, string.Empty));

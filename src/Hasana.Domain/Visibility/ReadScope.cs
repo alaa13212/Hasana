@@ -42,7 +42,9 @@ public sealed class ReadScope
                                          || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value)));
         Expression<Func<TaskItem, bool>> awaited = WithSubtasks(task => task.RequesterId == personId
                                                                         || task.Followers.Any(follower => follower.PersonId == personId)
-                                                                        || (task.Review != null && task.Review.Reviewers.Any(reviewer => reviewer.PersonId == personId)));
+                                                                        || (task.Review != null
+                                                                            && task.Review.Reviewers.Any(reviewer => reviewer.PersonId == personId)
+                                                                            && !task.Review.Rounds.Any(round => round.EndedAt != null && round.Number == task.Review.Rounds.Count)));
         Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
     }
 

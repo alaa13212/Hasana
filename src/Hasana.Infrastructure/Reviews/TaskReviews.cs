@@ -42,7 +42,9 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         return new WorkReviewView(PersonSummary.From(review.Author), review.Rule, review.Approvals, review.ApprovalsNeeded, review.Outcome, isOver,
             reviewers, reviewers.Where(person => waiting.Contains(person.Id)).ToList(), review.Rounds.Select(ViewOf).ToList(),
             !isOver && waiting.Contains(personId),
-            canChange && !task.IsClosed && !isReviewer && review.CanBeResubmitted);
+            canChange && !task.IsClosed && !isReviewer && !review.IsPending,
+            canChange && !task.IsClosed && !isReviewer,
+            canChange && review.IsPending);
     }
 
     private static ReviewRoundView ViewOf(ReviewRound round) =>

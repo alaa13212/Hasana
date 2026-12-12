@@ -33,4 +33,16 @@
   <data name="ReviewRequested" xml:space="preserve">
     <value>{0} asked you to review {1}</value>
   </data>
+  <data name="ReviewApproved" xml:space="preserve">
+    <value>{0} approved {1}</value>
+  </data>
+  <data name="ReviewChangesRequested" xml:space="preserve">
+    <value>{0} requested changes to {1}</value>
+  </data>
+  <data name="ReviewRejected" xml:space="preserve">
+    <value>{0} rejected {1}</value>
+  </data>
+  <data name="ReviewCommented" xml:space="preserve">
+    <value>{0} commented on the review of {1}</value>
+  </data>
 </root>

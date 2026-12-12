@@ -1677,4 +1677,19 @@
   <data name="NoProjectFields" xml:space="preserve">
     <value>This project has no fields.</value>
   </data>
+  <data name="ChangeReview" xml:space="preserve">
+    <value>Edit request</value>
+  </data>
+  <data name="SaveReview" xml:space="preserve">
+    <value>Save request</value>
+  </data>
+  <data name="CancelReview" xml:space="preserve">
+    <value>Cancel request</value>
+  </data>
+  <data name="ActivityReviewChanged" xml:space="preserve">
+    <value>changed the approval request</value>
+  </data>
+  <data name="ActivityReviewCancelled" xml:space="preserve">
+    <value>cancelled the approval request</value>
+  </data>
 </root>
