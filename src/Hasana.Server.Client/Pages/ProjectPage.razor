@@ -174,11 +174,7 @@ else
         <ItemList TItem="TaskRow" Id="@($"tasks-{group.Key}")" Items="group.Tasks" EmptyText="@Localizer["NoTasks"]"
                   ItemId="TaskElementId" ItemClass="RowClass" OnItemClick="task => OpenAsync(task.Id, false)">
             <ItemTemplate Context="task">
-                <button type="button" class="check-circle" aria-pressed="@(IsDone(task) ? "true" : "false")" disabled="@(!group.CanEdit)"
-                        aria-label="@Localizer[IsDone(task) ? "MarkIncomplete" : "MarkComplete", task.Name]"
-                        @onclick="() => ToggleDoneAsync(task)" @onclick:stopPropagation>
-                    <Icon Name="IconName.Check" Class="stroke-3"/>
-                </button>
+                <CompletionCheck @key="task.Id" Task="task" CanEdit="group.CanEdit" OnStatus="status => SetStatusAsync(task, status)"/>
                 <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
                     <button id="@($"task-name-{task.Id}")" type="button" class="link self-start text-start" @onclick="() => OpenAsync(task.Id, true)" @onclick:stopPropagation>
                         <UserText Text="@task.Name"/>
@@ -200,16 +196,13 @@ else
     /// <summary>Whether the group is the one for tasks in no section and holds none.</summary>
     private static bool IsUnnamedAndEmpty(ProjectSectionView section) => section.Id is null && section.Tasks.Count == 0;
 
-    private static bool IsDone(TaskRow task) => task.Status == WorkStatus.Done;
-
     private string RowClass(TaskRow task) =>
         (task.Id == _openTaskId ? "task-row-open " : null) + (task.Status.IsClosed() ? "task-done" : null);
 
-    /// <summary>Closes an open task, or reopens a done one, without opening it.</summary>
-    private async Task ToggleDoneAsync(TaskRow task)
+    /// <summary>Moves a task to a status from its row, without opening it.</summary>
+    private async Task SetStatusAsync(TaskRow task, WorkStatus status)
     {
         _refusal = null;
-        WorkStatus status = IsDone(task) ? WorkStatus.ToDo : WorkStatus.Done;
         try
         {
             await TaskService.SetStatusAsync(new TaskStatusForm { TaskId = task.Id, Status = status }, CancellationToken.None);

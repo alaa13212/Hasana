@@ -50,4 +50,12 @@ public enum IconName
     ChevronRight,
 
     Close,
+
+    Clock,
+
+    Checks,
+
+    ArrowBackUp,
+
+    ExclamationMark,
 }

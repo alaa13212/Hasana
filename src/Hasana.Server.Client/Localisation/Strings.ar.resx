@@ -1002,11 +1002,14 @@
   <data name="TaskNameColumn" xml:space="preserve">
     <value>الاسم</value>
   </data>
-  <data name="MarkComplete" xml:space="preserve">
-    <value>تحديد {0} كمكتملة</value>
+  <data name="CheckMarkDone" xml:space="preserve">
+    <value>{0}: {1}. تعليمها كمنجزة</value>
   </data>
-  <data name="MarkIncomplete" xml:space="preserve">
-    <value>إعادة فتح {0}</value>
+  <data name="CheckReopen" xml:space="preserve">
+    <value>{0}: {1}. إعادتها إلى التنفيذ</value>
+  </data>
+  <data name="CheckChangeStatus" xml:space="preserve">
+    <value>{0}: {1}. تغيير الحالة</value>
   </data>
   <data name="AddTaskPlaceholder" xml:space="preserve">
     <value>أضف مهمة…</value>

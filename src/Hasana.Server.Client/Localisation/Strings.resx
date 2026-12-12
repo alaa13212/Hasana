@@ -1002,11 +1002,14 @@
   <data name="TaskNameColumn" xml:space="preserve">
     <value>Name</value>
   </data>
-  <data name="MarkComplete" xml:space="preserve">
-    <value>Mark {0} complete</value>
+  <data name="CheckMarkDone" xml:space="preserve">
+    <value>{0}: {1}. Mark done</value>
   </data>
-  <data name="MarkIncomplete" xml:space="preserve">
-    <value>Mark {0} not done</value>
+  <data name="CheckReopen" xml:space="preserve">
+    <value>{0}: {1}. Mark as to do</value>
+  </data>
+  <data name="CheckChangeStatus" xml:space="preserve">
+    <value>{0}: {1}. Change status</value>
   </data>
   <data name="AddTaskPlaceholder" xml:space="preserve">
     <value>Add task…</value>

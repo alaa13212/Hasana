@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
@@ -112,16 +113,117 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.NotNull(page.Find("#quick-add-none"));
     }
 
+    [Theory]
+    [InlineData("en", WorkStatus.ToDo, WorkStatus.Done, "Set up the rig: To do. Mark done")]
+    [InlineData("en", WorkStatus.InProgress, WorkStatus.Done, "Set up the rig: In progress. Mark done")]
+    [InlineData("en", WorkStatus.Done, WorkStatus.ToDo, "Set up the rig: Done. Mark as to do")]
+    [InlineData("ar", WorkStatus.ToDo, WorkStatus.Done, "Set up the rig: للتنفيذ. تعليمها كمنجزة")]
+    [InlineData("ar", WorkStatus.Done, WorkStatus.ToDo, "Set up the rig: تم. إعادتها إلى التنفيذ")]
+    public void The_checkbox_of_a_simple_task_names_its_status_and_one_click_opens_or_closes_it(string code, WorkStatus status, WorkStatus next, string name)
+    {
+        UseLanguage(code);
+        ShowSetupAs(status);
+        IRenderedComponent<ProjectPage> page = Show();
+        IElement check = page.Find("#task-21 .check-circle");
+        Assert.Equal(name, check.GetAttribute("aria-label"));
+        Assert.Null(check.GetAttribute("aria-haspopup"));
+
+        check.Click();
+
+        Assert.Equal((StubProjectService.SETUP_TASK, next), (Assert.Single(_tasks.Statuses).TaskId, _tasks.Statuses[0].Status));
+        Assert.Empty(page.FindAll("#status-menu-21, #task-pane"));
+    }
+
+    [Theory]
+    [InlineData("en", WorkStatus.InReview, "Set up the rig: In review. Change status")]
+    [InlineData("en", WorkStatus.AwaitingDecision, "Set up the rig: Awaiting decision. Change status")]
+    [InlineData("en", WorkStatus.ChangesRequested, "Set up the rig: Changes requested. Change status")]
+    [InlineData("en", WorkStatus.ReviewRejected, "Set up the rig: Review rejected. Change status")]
+    [InlineData("en", WorkStatus.Approved, "Set up the rig: Approved. Change status")]
+    [InlineData("en", WorkStatus.Rejected, "Set up the rig: Rejected. Change status")]
+    [InlineData("ar", WorkStatus.Approved, "Set up the rig: معتمدة. تغيير الحالة")]
+    public void The_checkbox_of_a_task_on_the_review_path_offers_every_status_and_changes_nothing_by_itself(string code, WorkStatus status, string name)
+    {
+        UseLanguage(code);
+        ShowSetupAs(status);
+        IRenderedComponent<ProjectPage> page = Show();
+        IElement check = page.Find("#task-21 .check-circle");
+        Assert.Equal((name, "true", "false"), (check.GetAttribute("aria-label"), check.GetAttribute("aria-haspopup"), check.GetAttribute("aria-expanded")));
+
+        check.Click();
+
+        Assert.Equal("true", page.Find("#task-21 .check-circle").GetAttribute("aria-expanded"));
+        Assert.Equal(Enum.GetValues<WorkStatus>().Length, page.FindAll("#status-menu-21 button").Count);
+        Assert.Equal($"status-21-{status}", Assert.Single(page.FindAll("#status-menu-21 [aria-current=true]")).Id);
+        Assert.Empty(_tasks.Statuses);
+        Assert.Empty(page.FindAll("#task-pane"));
+    }
+
+    [Theory]
+    [InlineData("en", "To do")]
+    [InlineData("ar", null)]
+    public void Choosing_a_status_from_the_checkbox_menu_sets_it_and_closes_the_menu(string code, string? toDo)
+    {
+        UseLanguage(code);
+        ShowSetupAs(WorkStatus.InReview);
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#task-21 .check-circle").Click();
+        if (toDo is not null)
+            Assert.Equal(toDo, page.Find("#status-21-ToDo").TextContent.Trim());
+
+        page.Find("#status-21-Approved").Click();
+
+        Assert.Equal((StubProjectService.SETUP_TASK, WorkStatus.Approved), (Assert.Single(_tasks.Statuses).TaskId, _tasks.Statuses[0].Status));
+        Assert.Empty(page.FindAll("#status-menu-21, #task-pane"));
+    }
+
     [Fact]
-    public void Ticking_a_task_closes_it_and_ticking_a_done_one_reopens_it()
+    public void Escape_closes_the_checkbox_menu_without_changing_the_status()
     {
         UseLanguage("en");
+        ShowSetupAs(WorkStatus.InReview);
         IRenderedComponent<ProjectPage> page = Show();
-
         page.Find("#task-21 .check-circle").Click();
 
-        Assert.Equal(WorkStatus.Done, Assert.Single(_tasks.Statuses).Status);
-        Assert.Null(page.FindAll("#task-pane").FirstOrDefault());
+        page.Find("#status-menu-21").KeyDown(Key.Escape);
+
+        Assert.Empty(page.FindAll("#status-menu-21"));
+        Assert.Empty(_tasks.Statuses);
+    }
+
+    [Theory]
+    [InlineData(WorkStatus.ToDo)]
+    [InlineData(WorkStatus.InReview)]
+    public void Someone_who_may_not_change_the_project_gets_a_disabled_checkbox_that_opens_nothing(WorkStatus status)
+    {
+        UseLanguage("en");
+        ShowSetupAs(status);
+        _projects.Launch = _projects.Launch with { CanEdit = false };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.True(page.Find("#task-21 .check-circle").HasAttribute("disabled"));
+        Assert.Empty(page.FindAll("#status-menu-21"));
+    }
+
+    [Fact]
+    public void Each_group_of_statuses_draws_its_own_checkbox_icon()
+    {
+        UseLanguage("en");
+        WorkStatus[][] groups =
+        [
+            [WorkStatus.ToDo, WorkStatus.InProgress], [WorkStatus.InReview, WorkStatus.AwaitingDecision], [WorkStatus.ChangesRequested],
+            [WorkStatus.ReviewRejected], [WorkStatus.Approved], [WorkStatus.Rejected],
+        ];
+
+        List<string[]> drawn = groups.Select(group => group.Select(status =>
+        {
+            ShowSetupAs(status);
+            return Show().Find("#task-21 .check-circle svg").InnerHtml;
+        }).Distinct().ToArray()).ToList();
+
+        Assert.All(drawn, icons => Assert.Single(icons));
+        Assert.Equal(groups.Length, drawn.Select(icons => icons[0]).Distinct().Count());
     }
 
     [Theory]
@@ -360,7 +462,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         Assert.Equal(
-            ["To do", "In progress", "In review", "Awaiting decision", "Changes requested", "Review rejected", "Done", "Rejected"],
+            ["To do", "In progress", "In review", "Awaiting decision", "Changes requested", "Review rejected", "Done", "Approved", "Rejected"],
             page.FindAll("#task-status option").Select(option => option.TextContent));
     }
 
@@ -804,6 +906,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Empty(_feed.Watching);
     }
+
+    private void ShowSetupAs(WorkStatus status) =>
+        _projects.Launch = _projects.Launch with
+        {
+            Sections = [new ProjectSectionView(null, null, [new TaskRow(StubProjectService.SETUP_TASK, "Set up the rig", status, 0)])],
+        };
 
     private void MakeLaunchPrivate(bool canEdit = true) =>
         _projects.Launch = _projects.Launch with { Visibility = ProjectVisibility.Private, CanEdit = canEdit };
