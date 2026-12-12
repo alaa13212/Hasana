@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -28,12 +29,26 @@ internal static class DbContextExtensions
         }
     }
 
+    /// <summary>
+    ///     Runs <paramref name="change" /> in one transaction that holds the rows of the tasks in <paramref name="taskIds" />; it
+    ///     reads what it changes and saves it, and is run again as in
+    ///     <see cref="ChangeResolvingConflictsAsync" />.
+    /// </summary>
+    public static Task ChangeHoldingTasksAsync(this DbContext db, long[] taskIds, Func<Task> change) =>
+        db.ChangeResolvingConflictsAsync(async () =>
+        {
+            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE");
+            await change();
+            await transaction.CommitAsync();
+        });
+
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
-    /// <summary>Whether another save changed a row first, added the one this save adds, or removed or newly referred to a row this save refers to or removes.</summary>
+    /// <summary>Whether another save changed a row first, added the one this save adds, removed or newly referred to a row this save refers to or removes, or locked rows this save waits for while waiting for its own.</summary>
     private static bool IsLostRace(DbUpdateException exception) =>
         exception is DbUpdateConcurrencyException || exception.IsDuplicate()
-                                                  || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
+                                                  || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.DeadlockDetected };
 }

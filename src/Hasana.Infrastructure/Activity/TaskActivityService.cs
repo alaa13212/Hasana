@@ -15,6 +15,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
     private static readonly ActivityKind[] PROJECT_KINDS = [ActivityKind.HomeAdded, ActivityKind.HomeRemoved, ActivityKind.HomeMoved];
     private static readonly ActivityKind[] FIELD_KINDS = [ActivityKind.FieldSet, ActivityKind.FieldCleared];
     private static readonly ActivityKind[] TAG_KINDS = [ActivityKind.TagAdded, ActivityKind.TagRemoved];
+    private static readonly ActivityKind[] MERGE_KINDS = [ActivityKind.MergedInto, ActivityKind.MergedFrom];
 
     public async Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -26,10 +27,24 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         entries = await WithoutUnreadableProjectsAsync(entries, cancellationToken);
         entries = await WithoutUnreadableFieldsAsync(entries, cancellationToken);
         entries = await WithoutHiddenTagsAsync(taskId, entries, cancellationToken);
+        await HideUnreadableDuplicatesAsync(entries, cancellationToken);
         long[] targetIds = entries.Where(entry => entry.Kind == ActivityKind.Assigned).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
         Dictionary<long, Person> targets = await db.People.AsNoTracking().Where(person => targetIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
         return entries.Select(entry => new ActivityView(PersonSummary.From(entry.Actor), entry.At, entry.Kind, entry.From, entry.To,
             entry.Kind == ActivityKind.Assigned ? PersonSummary.From(targets[entry.TargetId!.Value]) : null)).ToList();
+    }
+
+    /// <summary>Takes the name of a merged task the caller may not read out of the merges that name it.</summary>
+    private async Task HideUnreadableDuplicatesAsync(List<TaskActivity> entries, CancellationToken cancellationToken)
+    {
+        long[] otherIds = entries.Where(entry => MERGE_KINDS.Contains(entry.Kind)).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+        if (otherIds.Length == 0)
+            return;
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        HashSet<long> readable = (await db.Tasks.Where(scope.Tasks).Where(task => otherIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (TaskActivity entry in entries.Where(entry => MERGE_KINDS.Contains(entry.Kind) && !readable.Contains(entry.TargetId!.Value)))
+            entry.To = null;
     }
 
     /// <summary>Leaves out the changes of fields whose project the caller may not read.</summary>

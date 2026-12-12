@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -8,14 +9,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.LiveUpdates;
 
-/// <summary>Tells everyone watching the projects, sections and tasks a save changed once it has committed.</summary>
-internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, ILogger<ChangePublishingInterceptor> logger) : SaveChangesInterceptor
+/// <summary>Tells everyone watching the projects, sections and tasks a save changed once the change has committed.</summary>
+internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, ILogger<ChangePublishingInterceptor> logger) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     private static readonly TimeSpan PUBLISH_TIMEOUT = TimeSpan.FromSeconds(5);
 
     private readonly List<object> _changed = new();
 
     private readonly List<LiveItem> _left = new();
+
+    /// <summary>What the saves of the open transaction changed, to publish when it commits.</summary>
+    private readonly List<LiveItem> _uncommitted = new();
 
     public static ChangePublishingInterceptor Create(IServiceProvider provider) =>
         new(provider.GetRequiredService<IChangePublisher>(), provider.GetRequiredService<ILogger<ChangePublishingInterceptor>>());
@@ -40,8 +44,25 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
     {
         List<LiveItem> items = _changed.SelectMany(ItemsOf).Concat(_left).Distinct().ToList();
         _changed.Clear();
-        _ = Task.Run(() => PublishAsync(items), CancellationToken.None);
+        if (eventData.Context!.Database.CurrentTransaction is null)
+            Publish(items);
+        else
+            _uncommitted.AddRange(items);
+
         return ValueTask.FromResult(result);
+    }
+
+    public ValueTask<DbTransaction> TransactionStartedAsync(DbConnection connection, TransactionEndEventData eventData, DbTransaction result, CancellationToken cancellationToken = default)
+    {
+        _uncommitted.Clear();
+        return ValueTask.FromResult(result);
+    }
+
+    public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Publish(_uncommitted.Distinct().ToList());
+        _uncommitted.Clear();
+        return Task.CompletedTask;
     }
 
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
@@ -97,6 +118,9 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
                 break;
         }
     }
+
+    /// <summary>Publishes the items without holding up the caller.</summary>
+    private void Publish(List<LiveItem> items) => _ = Task.Run(() => PublishAsync(items), CancellationToken.None);
 
     /// <summary>Publishes the items, logging a failure.</summary>
     private async Task PublishAsync(List<LiveItem> items)

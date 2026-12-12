@@ -18,6 +18,41 @@ internal sealed class StubIntakeService : IIntakeService
         new IntakeGroup(2, "Characters", []),
     ];
 
+    public List<OriginalChoice> Originals { get; } = [new OriginalChoice(31, "Rig the hero")];
+
+    public List<AskRequesterForm> Questions { get; } = new();
+
+    public List<DeclineForm> Declines { get; } = new();
+
+    public List<MergeDuplicateForm> Merges { get; } = new();
+
+    public List<ForwardForm> Forwards { get; } = new();
+
+    public List<long> Claims { get; } = new();
+
+    /// <summary>What a claim is refused for; null to accept it.</summary>
+    public Refusal? ClaimRefusal { get; set; }
+
     public Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(long teamId, CancellationToken cancellationToken) =>
         teamId == Groups[0].TeamId ? Task.FromResult<IReadOnlyList<IntakeGroup>>(Groups.ToList()) : throw new RefusedException(Refusal.UnknownTeam);
+
+    public Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken) => Keep(Questions, new AskRequesterForm { TaskId = form.TaskId, Question = form.Question });
+
+    public Task DeclineAsync(DeclineForm form, CancellationToken cancellationToken) => Keep(Declines, new DeclineForm { TaskId = form.TaskId, Reason = form.Reason });
+
+    public Task<IReadOnlyList<OriginalChoice>> GetOriginalsAsync(long taskId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OriginalChoice>>(Originals.ToList());
+
+    public Task MergeAsync(MergeDuplicateForm form, CancellationToken cancellationToken) => Keep(Merges, form);
+
+    public Task ForwardAsync(ForwardForm form, CancellationToken cancellationToken) => Keep(Forwards, new ForwardForm { TaskId = form.TaskId, TeamId = form.TeamId });
+
+    public Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
+        ClaimRefusal is { } refusal ? throw new RefusedException(refusal) : Keep(Claims, taskId);
+
+    private static Task Keep<T>(List<T> sent, T one)
+    {
+        sent.Add(one);
+        return Task.CompletedTask;
+    }
 }

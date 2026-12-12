@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Intake;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
@@ -30,6 +31,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
         Services.AddSingleton<ITagService>(new StubTagService());
         Services.AddSingleton<IFollowerService>(new StubFollowerService());
+        Services.AddSingleton<IIntakeService>(new StubIntakeService());
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());

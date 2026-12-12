@@ -1767,4 +1767,85 @@
   <data name="FromParentTask" xml:space="preserve">
     <value>من المهمة الأم</value>
   </data>
+  <data name="Triage" xml:space="preserve">
+    <value>معالجة الطلب</value>
+  </data>
+  <data name="Claim" xml:space="preserve">
+    <value>أتولاها</value>
+  </data>
+  <data name="AskRequester" xml:space="preserve">
+    <value>اسأل طالب المهمة</value>
+  </data>
+  <data name="Question" xml:space="preserve">
+    <value>سؤالك</value>
+  </data>
+  <data name="Decline" xml:space="preserve">
+    <value>رفض الطلب</value>
+  </data>
+  <data name="DeclineReason" xml:space="preserve">
+    <value>لماذا ترفض الطلب؟</value>
+  </data>
+  <data name="MergeDuplicate" xml:space="preserve">
+    <value>دمج كمهمة مكررة</value>
+  </data>
+  <data name="DuplicateOf" xml:space="preserve">
+    <value>مكررة من المهمة</value>
+  </data>
+  <data name="PickTask" xml:space="preserve">
+    <value>اختر مهمة</value>
+  </data>
+  <data name="Forward" xml:space="preserve">
+    <value>تحويل إلى فريق آخر</value>
+  </data>
+  <data name="ForwardTo" xml:space="preserve">
+    <value>التحويل إلى</value>
+  </data>
+  <data name="PickTeam" xml:space="preserve">
+    <value>اختر فريقًا</value>
+  </data>
+  <data name="ActivityForwarded" xml:space="preserve">
+    <value>حوّل المهمة من فريق {0} إلى طلبات فريق {1}</value>
+  </data>
+  <data name="ActivityAskedRequester" xml:space="preserve">
+    <value>سأل طالب المهمة سؤالًا</value>
+  </data>
+  <data name="ActivityDeclined" xml:space="preserve">
+    <value>رفض المهمة: {0}</value>
+  </data>
+  <data name="ActivityMergedInto" xml:space="preserve">
+    <value>دمج هذه المهمة كمكررة في «{0}»</value>
+  </data>
+  <data name="ActivityMergedFrom" xml:space="preserve">
+    <value>دمج المهمة المكررة «{0}» في هذه المهمة</value>
+  </data>
+  <data name="RefusalNotInIntake" xml:space="preserve">
+    <value>لم تعد المهمة في طلبات الفريق.</value>
+  </data>
+  <data name="RefusalTriageNotAllowed" xml:space="preserve">
+    <value>لا يعالج طلبات الفريق إلا قائده وموزّعو المهام فيه.</value>
+  </data>
+  <data name="RefusalClaimNotAllowed" xml:space="preserve">
+    <value>لا يسمح هذا الفريق لك بتولي مهمة من طلباته.</value>
+  </data>
+  <data name="RefusalNoRequester" xml:space="preserve">
+    <value>لا يوجد طالب لهذه المهمة.</value>
+  </data>
+  <data name="RefusalMissingQuestion" xml:space="preserve">
+    <value>اكتب سؤالك.</value>
+  </data>
+  <data name="RefusalMissingDeclineReason" xml:space="preserve">
+    <value>اذكر سبب الرفض.</value>
+  </data>
+  <data name="RefusalDeclineReasonTooLong" xml:space="preserve">
+    <value>السبب أطول من المسموح.</value>
+  </data>
+  <data name="RefusalMergeIntoItself" xml:space="preserve">
+    <value>لا تكون المهمة مكررة من نفسها.</value>
+  </data>
+  <data name="RefusalMergeIntoRejected" xml:space="preserve">
+    <value>تلك المهمة مرفوضة. اختر المهمة التي ستبقى.</value>
+  </data>
+  <data name="RefusalAlreadyInThatIntake" xml:space="preserve">
+    <value>المهمة موجودة في طلبات ذلك الفريق بالفعل.</value>
+  </data>
 </root>

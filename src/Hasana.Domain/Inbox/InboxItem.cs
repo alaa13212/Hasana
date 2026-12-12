@@ -28,7 +28,7 @@ public sealed class InboxItem
 
     public long TaskId { get; set; }
 
-    /// <summary>The id of the comment that mentions the recipient or their team; null for an assignment or a mention in the task's description.</summary>
+    /// <summary>The id of the comment that mentions the recipient or their team, or asks the recipient a question; null when no comment does.</summary>
     public long? CommentId { get; set; }
 
     /// <summary>The id of the team mentioned, or whose Intake the task landed in; null for any other kind.</summary>

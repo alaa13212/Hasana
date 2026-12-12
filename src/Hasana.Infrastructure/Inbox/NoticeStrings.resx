@@ -45,4 +45,13 @@
   <data name="ReviewCommented" xml:space="preserve">
     <value>{0} commented on the review of {1}</value>
   </data>
+  <data name="QuestionAsked" xml:space="preserve">
+    <value>{0} asked you about {1}</value>
+  </data>
+  <data name="Declined" xml:space="preserve">
+    <value>{0} declined {1}</value>
+  </data>
+  <data name="MergedAsDuplicate" xml:space="preserve">
+    <value>{0} closed {1} as a duplicate</value>
+  </data>
 </root>

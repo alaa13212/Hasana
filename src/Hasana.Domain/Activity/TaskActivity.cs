@@ -27,7 +27,7 @@ public sealed class TaskActivity : ITaskScoped
     /// <summary>The value after, when the kind records one.</summary>
     [StringLength(MAX_VALUE_LENGTH)] public string? To { get; set; }
 
-    /// <summary>The id of the person, subtask, project, custom field or tag the change concerns, when the kind names one.</summary>
+    /// <summary>The id of the person, team, task, project, custom field or tag the change concerns, when the kind names one.</summary>
     public long? TargetId { get; set; }
 
     public TaskItem Task { get; set; } = null!;

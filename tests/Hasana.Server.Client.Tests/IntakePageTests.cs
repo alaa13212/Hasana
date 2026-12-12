@@ -4,6 +4,7 @@ using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Intake;
@@ -179,6 +180,86 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         Assert.EndsWith(sent, first.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
         Assert.EndsWith(returned, second.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Triage", "Claim", "Ask requester", "Forward", "Merge as duplicate", "Decline")]
+    [InlineData("ar", "معالجة الطلب", "أتولاها", "اسأل طالب المهمة", "تحويل إلى فريق آخر", "دمج كمهمة مكررة", "رفض الطلب")]
+    public void The_pane_of_an_Intake_item_offers_the_triage_actions(string code, string title, string claim, string ask, string forward, string merge, string decline)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
+
+        Assert.Equal(title, pane.Find("#task-triage h3").TextContent.Trim());
+        Assert.Equal([claim, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task").Select(button => button.TextContent.Trim()));
+        AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void Each_triage_action_sends_what_was_answered()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
+
+        pane.Find("#claim-task").Click();
+        pane.Find("#ask-question").Change("Which hero?");
+        pane.Find("#ask-requester-form").Submit();
+        pane.Find("#forward-team").Change("1");
+        pane.Find("#forward-task-form").Submit();
+        pane.Find("#merge-original").Change("1");
+        pane.Find("#merge-task-form").Submit();
+        pane.Find("#decline-reason").Change("Out of scope");
+        pane.Find("#decline-task-form").Submit();
+
+        Assert.Equal(21, Assert.Single(_intake.Claims));
+        AskRequesterForm question = Assert.Single(_intake.Questions);
+        ForwardForm forwarded = Assert.Single(_intake.Forwards);
+        MergeDuplicateForm merged = Assert.Single(_intake.Merges);
+        DeclineForm declined = Assert.Single(_intake.Declines);
+        Assert.Equal((21L, "Which hero?"), (question.TaskId, question.Question));
+        Assert.Equal((21L, 5L), (forwarded.TaskId, forwarded.TeamId));
+        Assert.Equal((21L, 31L), (merged.TaskId, merged.OriginalId));
+        Assert.Equal((21L, "Out of scope"), (declined.TaskId, declined.Reason));
+    }
+
+    [Fact]
+    public void A_refused_claim_says_why()
+    {
+        UseLanguage("en");
+        _intake.ClaimRefusal = Refusal.NotInIntake;
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: false, CanClaim: true));
+
+        pane.Find("#claim-task").Click();
+
+        Assert.Contains("The task no longer waits in an Intake.", pane.Markup);
+        Assert.Empty(pane.FindAll("#decline-task-open"));
+    }
+
+    [Theory]
+    [InlineData("en", "forwarded the task from Art to Engineering’s Intake", "declined the task: Out of scope", "merged this task as a duplicate into “Private task”")]
+    [InlineData("ar", "حوّل المهمة من فريق Art إلى طلبات فريق Engineering", "رفض المهمة: Out of scope", "دمج هذه المهمة كمكررة في «مهمة خاصة»")]
+    public void The_history_tells_how_a_task_was_triaged(string code, string forwarded, string declined, string merged)
+    {
+        UseLanguage(code);
+        PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
+
+        IEnumerable<string> sentences = new[]
+        {
+            new ActivityView(mona, default, Domain.Activity.ActivityKind.Forwarded, "Art", "Engineering", null),
+            new ActivityView(mona, default, Domain.Activity.ActivityKind.Declined, null, "Out of scope", null),
+            new ActivityView(mona, default, Domain.Activity.ActivityKind.MergedInto, null, null, null),
+        }.Select(entry => Render<ActivitySentence>(parameters => parameters.Add(sentence => sentence.Entry, entry))
+            .Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim()).ToList();
+
+        Assert.All(sentences.Zip([forwarded, declined, merged]), pair => Assert.EndsWith(pair.Second, pair.First));
+    }
+
+    private IRenderedComponent<TaskPane> ShowTriaged(TriageRights rights)
+    {
+        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Triage = rights, Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") };
+        return Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
     }
 
     private IRenderedComponent<IntakePage> Show() => Render<IntakePage>(parameters => parameters.Add(page => page.TeamId, 1));
