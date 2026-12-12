@@ -1296,6 +1296,15 @@
   <data name="CompletionWindowDays" xml:space="preserve">
     <value>Completed in the last (days)</value>
   </data>
+  <data name="CompletionWindowCustom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="CompletionWindowCustomDays" xml:space="preserve">
+    <value>Number of days</value>
+  </data>
+  <data name="CompletionWindowApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
   <data name="CompletionSince" xml:space="preserve">
     <value>Completed since</value>
   </data>

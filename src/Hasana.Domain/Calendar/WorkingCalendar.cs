@@ -26,11 +26,12 @@ public sealed class WorkingCalendar
     /// <summary>The date <paramref name="moment" /> falls on in the organisation's time zone.</summary>
     public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, _timeZone).DateTime);
 
-    /// <summary>The moment <paramref name="day" /> begins in the organisation's time zone, in UTC.</summary>
+    /// <summary>The moment <paramref name="day" /> begins in the organisation's time zone, in UTC, no earlier than the calendar's first moment.</summary>
     public DateTimeOffset StartOf(DateOnly day)
     {
         DateTime midnight = day.ToDateTime(TimeOnly.MinValue);
-        return new DateTimeOffset(midnight, _timeZone.GetUtcOffset(midnight)).ToUniversalTime();
+        TimeSpan offset = _timeZone.GetUtcOffset(midnight);
+        return midnight - DateTime.MinValue < offset ? DateTimeOffset.MinValue : new DateTimeOffset(midnight, offset).ToUniversalTime();
     }
 
     /// <summary>

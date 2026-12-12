@@ -147,6 +147,20 @@ public sealed class ProjectTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_window_reaching_past_the_start_of_the_calendar_counts_every_completed_task()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+        long task = await mona.QuickAddAsync(project, "Sketch");
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+
+        Assert.Equal(["Sketch"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly, WindowDays = int.MaxValue }));
+        Assert.Equal(["Sketch"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly, Since = DateOnly.MinValue }));
+    }
+
+    [Fact]
     public async Task A_since_date_starts_at_midnight_in_the_organisation_time_zone()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);

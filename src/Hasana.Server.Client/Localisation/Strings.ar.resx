@@ -1296,6 +1296,15 @@
   <data name="CompletionWindowDays" xml:space="preserve">
     <value>المكتملة في آخر (أيام)</value>
   </data>
+  <data name="CompletionWindowCustom" xml:space="preserve">
+    <value>مخصص</value>
+  </data>
+  <data name="CompletionWindowCustomDays" xml:space="preserve">
+    <value>عدد الأيام</value>
+  </data>
+  <data name="CompletionWindowApply" xml:space="preserve">
+    <value>تطبيق</value>
+  </data>
   <data name="CompletionSince" xml:space="preserve">
     <value>المكتملة منذ</value>
   </data>

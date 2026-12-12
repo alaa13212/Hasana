@@ -631,6 +631,18 @@
         opacity: 0.6;
     }
 
+    /* The custom completion window sits in the filter bar as one row. */
+    .completion-window form {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .completion-window .fieldset {
+        padding: 0;
+        max-inline-size: 14rem;
+    }
+
     /* Inline "add" rows: type, press Enter, keep typing. */
     .inline-add {
         display: flex;

@@ -251,7 +251,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#completion-window-days"));
 
         page.Find("#task-filter").Change("1");
-        Assert.Equal(["7", "14", "30", "90"], page.FindAll("#completion-window-days option").Select(option => option.TextContent));
+        Assert.Equal(["7", "14", "30", "90", "Custom"], page.FindAll("#completion-window-days option").Select(option => option.TextContent));
         page.Find("#completion-window-days").Change("2");
         Assert.Equal((TaskFilter.OpenAndRecentlyClosed, 30, null), (_projects.Queries[^1].Filter, _projects.Queries[^1].WindowDays, _projects.Queries[^1].Since));
 
@@ -267,16 +267,63 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#completion-since"));
     }
 
+    [Theory]
+    [InlineData("en", "Custom", "Number of days")]
+    [InlineData("ar", "مخصص", "عدد الأيام")]
+    public void A_custom_window_asks_for_its_days_and_reads_the_project_again_with_them(string code, string custom, string label)
+    {
+        UseLanguage(code);
+        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Empty(page.FindAll("#completion-window-custom"));
+        Assert.Equal(custom, page.FindAll("#completion-window-days option")[^1].TextContent);
+        int reads = _projects.Queries.Count;
+
+        page.Find("#completion-window-days").Change("4");
+        Assert.Equal(reads, _projects.Queries.Count);
+        Assert.Equal(label, page.Find("label[for=completion-window-custom]").TextContent);
+        page.Find("#completion-window-custom").Change("45");
+        page.Find("#completion-window-form").Submit();
+
+        Assert.Equal(45, _projects.Queries[^1].WindowDays);
+        Assert.Equal("4", page.Find("#completion-window-days").GetAttribute("value"));
+        page.Find("#completion-window-days").Change("0");
+        Assert.Equal(7, _projects.Queries[^1].WindowDays);
+        Assert.Empty(page.FindAll("#completion-window-custom"));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    [InlineData("")]
+    [InlineData("2.5")]
+    [InlineData("99999999999")]
+    public void A_custom_window_that_is_not_a_whole_number_of_days_is_refused_and_leaves_the_page_as_it_was(string typed)
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#completion-window-days").Change("4");
+        int reads = _projects.Queries.Count;
+
+        page.Find("#completion-window-custom").Change(typed);
+        page.Find("#completion-window-form").Submit();
+
+        Assert.Contains("Use a whole number of days, at least 1.", page.Find("#completion-window-form").TextContent);
+        Assert.Equal(reads, _projects.Queries.Count);
+        Assert.Equal("Set up the rig", page.Find("#task-name-21").TextContent.Trim());
+    }
+
     [Fact]
-    public void A_window_that_is_not_a_preset_is_still_listed_so_the_backlog_window_shows()
+    public void A_window_that_is_not_a_preset_shows_as_a_custom_one_with_its_days()
     {
         UseLanguage("en");
         _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed, WindowDays = 21 };
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["7", "14", "21", "30", "90"], page.FindAll("#completion-window-days option").Select(option => option.TextContent));
-        Assert.Equal("2", page.Find("#completion-window-days").GetAttribute("value"));
+        Assert.Equal("4", page.Find("#completion-window-days").GetAttribute("value"));
+        Assert.Equal("21", page.Find("#completion-window-custom").GetAttribute("value"));
     }
 
     [Fact]

@@ -1,0 +1,32 @@
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="completion-window">
+    <RefusalForm Id="completion-window-form" Model="_form" Send="SendAsync" SubmitText="@Localizer["CompletionWindowApply"]">
+        <FormSection>
+            <NumberField TValue="int?" Id="completion-window-custom" Label="@Localizer["CompletionWindowCustomDays"]" InputClass="input-sm"
+                         UnreadableMessage="@Localizer["RefusalInvalidCompletionWindow"]" @bind-Value="_form.Days"/>
+        </FormSection>
+    </RefusalForm>
+</div>
+
+@code {
+    private readonly CompletionWindowForm _form = new();
+    private int? _shownDays;
+
+    /// <summary>The days of the window the view uses.</summary>
+    [Parameter]
+    public int Days { get; set; }
+
+    /// <summary>Runs with the days the person asks for, at least 1.</summary>
+    [Parameter]
+    public EventCallback<int> OnDays { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_shownDays != Days)
+            _form.Days = _shownDays = Days;
+    }
+
+    private Task SendAsync(CompletionWindowForm form) => OnDays.InvokeAsync(form.Days!.Value);
+}
