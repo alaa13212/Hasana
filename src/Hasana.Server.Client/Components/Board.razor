@@ -6,21 +6,66 @@
 
 <RefusalAlert Refusal="Refusal"/>
 <div id="board" @ref="Root" class="board flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3">
-    @foreach (BoardColumn column in Columns)
+    @foreach (BoardColumn column in Columns.Where(item => !item.IsNamed && item.CanDrop))
+    {
+        @Column(column)
+    }
+    @if (Columns.Any(item => item.IsNamed))
+    {
+        <div @key="SECTIONS_KEY" class="flex shrink-0 items-start gap-3" data-section-list>
+            @foreach (BoardColumn column in Columns.Where(item => item.IsNamed))
+            {
+                @Column(column)
+            }
+        </div>
+    }
+    @foreach (BoardColumn column in Columns.Where(item => !item.CanDrop))
+    {
+        @Column(column)
+    }
+    @if (Detail.CanEdit)
+    {
+        <div class="board-add-section w-72 shrink-0 snap-start rounded-box p-2">
+            <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
+        </div>
+    }
+</div>
+
+@code {
+    private const string SECTIONS_KEY = "sections";
+
+    /// <summary>The columns in order: the sections, then Done when it holds tasks.</summary>
+    private IEnumerable<BoardColumn> Columns
+    {
+        get
+        {
+            DoneSplit split = Shown;
+            IEnumerable<BoardColumn> sections = ShownSections
+                .Select(section => new BoardColumn(KeyOf(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true));
+            return split.Done.Count == 0 ? sections : sections.Append(new BoardColumn(DONE_KEY, null, Localizer["DoneGroup"], split.Done, null, false));
+        }
+    }
+
+    /// <summary>A column with its heading, its cards and, for an editor, its add-task row.</summary>
+    private RenderFragment Column(BoardColumn column) => __builder =>
     {
         <section @key="column.Key" class="board-column flex w-72 shrink-0 snap-start flex-col gap-2 rounded-box bg-base-200 p-2"
-                 aria-labelledby="@($"board-heading-{column.Key}")">
-            <h2 id="@($"board-heading-{column.Key}")" class="section-title flex items-center justify-between gap-2">
-                @if (column.Name is { } name)
-                {
-                    <UserText Text="@name"/>
-                }
-                else
-                {
-                    @column.Fallback
-                }
-                <span class="text-muted text-sm font-normal">@column.Tasks.Count</span>
-            </h2>
+                 aria-labelledby="@($"board-heading-{column.Key}")" data-drag-id="@(column.IsNamed ? column.SectionId : null)">
+            @if (column.IsNamed)
+            {
+                long sectionId = column.SectionId!.Value;
+                <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit"
+                                HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync" OnRenamed="OnChanged"
+                                OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
+                    <Facts><span class="text-muted text-sm font-normal">@column.Tasks.Count</span></Facts>
+                </SectionHeading>
+            }
+            else
+            {
+                <h2 id="@($"board-heading-{column.Key}")" class="section-title flex items-center justify-between gap-2">
+                    <span>@column.Fallback</span><span class="text-muted text-sm font-normal">@column.Tasks.Count</span>
+                </h2>
+            }
             <div id="@($"board-column-{column.Key}")" class="board-cards flex min-h-12 flex-col gap-2" data-drop-list="@(column.CanDrop ? "" : null)"
                  data-section-id="@(column.CanDrop ? column.SectionId : null)">
                 @foreach (TaskRow task in column.Tasks)
@@ -33,27 +78,7 @@
                 <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" OnAdded="OnChanged"/>
             }
         </section>
-    }
-    @if (Detail.CanEdit)
-    {
-        <div class="board-add-section w-72 shrink-0 snap-start rounded-box p-2">
-            <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
-        </div>
-    }
-</div>
-
-@code {
-    /// <summary>The columns in order: the sections, then Done when it holds tasks.</summary>
-    private IEnumerable<BoardColumn> Columns
-    {
-        get
-        {
-            DoneSplit split = Shown;
-            IEnumerable<BoardColumn> sections = ShownSections
-                .Select(section => new BoardColumn(KeyOf(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true));
-            return split.Done.Count == 0 ? sections : sections.Append(new BoardColumn(DONE_KEY, null, Localizer["DoneGroup"], split.Done, null, false));
-        }
-    }
+    };
 
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task) => __builder =>
@@ -83,5 +108,9 @@
         $"board-card flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
 
     /// <summary>One column of the board: its heading (the section's name, or <c>Fallback</c> when it has none), its tasks, and the section a drop into it goes to when it takes drops.</summary>
-    private sealed record BoardColumn(string Key, string? Name, string Fallback, IReadOnlyList<TaskRow> Tasks, long? SectionId, bool CanDrop);
+    private sealed record BoardColumn(string Key, string? Name, string Fallback, IReadOnlyList<TaskRow> Tasks, long? SectionId, bool CanDrop)
+    {
+        /// <summary>Whether the column is a named section.</summary>
+        public bool IsNamed => SectionId is not null;
+    }
 }

@@ -1,0 +1,103 @@
+@using Hasana.Application.Sections
+@using Hasana.Domain.Names
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="section-heading">
+    @if (CanEdit)
+    {
+        <button id="@HandleIdOf(IdPrefix, SectionId)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", Name]" title="@Localizer["DragToMove"]"
+                @onkeydown="NudgeAsync">
+            <Icon Name="IconName.GripVertical" Class="size-4"/>
+        </button>
+    }
+    @if (Level == 4)
+    {
+        <h4 id="@HeadingId" class="section-title"><UserText Text="@Name"/>@Facts</h4>
+    }
+    else
+    {
+        <h2 id="@HeadingId" class="section-title"><UserText Text="@Name"/>@Facts</h2>
+    }
+    @if (CanEdit)
+    {
+        <span class="section-tools">
+            <FormDialog Id="@($"{IdPrefix}edit-{SectionId}")" Title="@Localizer["EditNamed", Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+                        Model="_rename" Send="Rename" OnAccepted="OnRenamed">
+                <TextField Id="@($"{IdPrefix}edit-{SectionId}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
+            </FormDialog>
+            <ActionButton Id="@($"{IdPrefix}remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
+                          AriaLabel="@Localizer["RemoveSection", Name]" OnClick="OnRemove"/>
+        </span>
+    }
+</div>
+
+@code {
+    private readonly RenameSectionForm _rename = new();
+    private string? _shownName;
+
+    /// <summary>What the section's element ids start with, apart from those of another kind of section.</summary>
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>The id of the project or task whose section it is.</summary>
+    [Parameter, EditorRequired]
+    public long OwnerId { get; set; }
+
+    [Parameter, EditorRequired]
+    public long SectionId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public bool CanEdit { get; set; }
+
+    /// <summary>The level of the heading: 2 for a section of a page, 4 for one inside a part of the Task pane.</summary>
+    [Parameter]
+    public int Level { get; set; } = 2;
+
+    /// <summary>The heading's element id; null for none.</summary>
+    [Parameter]
+    public string? HeadingId { get; set; }
+
+    /// <summary>What follows the name in the heading, such as a count; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Facts { get; set; }
+
+    /// <summary>Sends a new name to the server.</summary>
+    [Parameter, EditorRequired]
+    public Func<RenameSectionForm, Task> Rename { get; set; } = null!;
+
+    /// <summary>Runs once the server accepted a new name.</summary>
+    [Parameter]
+    public EventCallback OnRenamed { get; set; }
+
+    /// <summary>Runs when the person removes the section.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>Runs with -1 or 1 when the person moves the section up or down with the arrow keys on its handle.</summary>
+    [Parameter]
+    public EventCallback<int> OnNudge { get; set; }
+
+    /// <summary>The element id of a section's handle.</summary>
+    public static string HandleIdOf(string idPrefix, long sectionId) => $"{idPrefix}handle-{sectionId}";
+
+    protected override void OnParametersSet()
+    {
+        _rename.OwnerId = OwnerId;
+        _rename.SectionId = SectionId;
+        if (_shownName == Name)
+            return;
+
+        _shownName = Name;
+        _rename.Name = Name;
+    }
+
+    private Task NudgeAsync(KeyboardEventArgs args) => args.Key switch
+    {
+        "ArrowUp" => OnNudge.InvokeAsync(-1),
+        "ArrowDown" => OnNudge.InvokeAsync(1),
+        _ => Task.CompletedTask,
+    };
+}

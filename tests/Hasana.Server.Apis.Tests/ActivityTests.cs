@@ -111,8 +111,8 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         long draft = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = id, Name = "Draft" }, Ct);
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(5));
 
-        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, Places = -1 }, Ct);
-        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, Places = -1 }, Ct);
+        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, NeighbourId = outline }, Ct);
+        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, NeighbourId = outline }, Ct);
 
         ActivityView moved = (await _activity.GetActivityAsync(id, Ct))[0];
         Assert.Equal((ActivityKind.SubtaskMoved, "Draft", _huda.Id, HasanaServer.START.AddMinutes(5)), (moved.Kind, moved.To, moved.Actor.Id, moved.At));

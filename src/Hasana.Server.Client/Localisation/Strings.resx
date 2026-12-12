@@ -1743,4 +1743,25 @@
   <data name="RefusalUnknownTagColour" xml:space="preserve">
     <value>Pick one of the colours offered.</value>
   </data>
+  <data name="RemoveSection" xml:space="preserve">
+    <value>Remove the section {0}</value>
+  </data>
+  <data name="ActivitySubtaskSectionAdded" xml:space="preserve">
+    <value>added the subtask section “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskSectionRenamed" xml:space="preserve">
+    <value>renamed the subtask section “{0}” to “{1}”</value>
+  </data>
+  <data name="ActivitySubtaskSectionMoved" xml:space="preserve">
+    <value>moved the subtask section “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskSectionRemoved" xml:space="preserve">
+    <value>removed the subtask section “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskSectioned" xml:space="preserve">
+    <value>moved the subtask “{0}” to the section “{1}”</value>
+  </data>
+  <data name="ActivitySubtaskUnsectioned" xml:space="preserve">
+    <value>moved the subtask “{0}” out of any section</value>
+  </data>
 </root>

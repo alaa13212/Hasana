@@ -1,3 +1,4 @@
+using Hasana.Application.Sections;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -26,8 +27,8 @@ internal sealed class StubProjectService : IProjectService
     /// <summary>The Launch project's List view: one task in no section and a section with one task.</summary>
     public ProjectDetail Launch { get; set; } = new(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.CHARACTERS, "الشخصيات", true, TaskFilter.All, 14, null,
     [
-        new ProjectSectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
-        new ProjectSectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
+        new SectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
+        new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
     ]);
 
     /// <summary>The Launch project's view with a shipped (Done) and a dropped (Rejected) task, one in each group.</summary>
@@ -35,8 +36,8 @@ internal sealed class StubProjectService : IProjectService
     {
         Sections =
         [
-            new ProjectSectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2), new TaskRow(SHIPPED_TASK, "Ship the rig", WorkStatus.Done, 0)]),
-            new ProjectSectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0), new TaskRow(DROPPED_TASK, "Drop the cape", WorkStatus.Rejected, 0)]),
+            new SectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2), new TaskRow(SHIPPED_TASK, "Ship the rig", WorkStatus.Done, 0)]),
+            new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0), new TaskRow(DROPPED_TASK, "Drop the cape", WorkStatus.Rejected, 0)]),
         ],
     };
 
@@ -48,6 +49,12 @@ internal sealed class StubProjectService : IProjectService
     public List<NewSectionForm> Sections { get; } = new();
 
     public List<ProjectQuery> Queries { get; } = new();
+
+    public List<RenameSectionForm> Renames { get; } = new();
+
+    public List<MoveSectionForm> Moves { get; } = new();
+
+    public List<RemoveSectionForm> Removals { get; } = new();
 
     /// <summary>The people the project has as members.</summary>
     public List<ProjectMemberSummary> Members { get; } = new();
@@ -82,6 +89,27 @@ internal sealed class StubProjectService : IProjectService
         RefuseIfSet();
         Sections.Add(new NewSectionForm { ProjectId = form.ProjectId, Name = form.Name });
         return Task.FromResult(200L + Sections.Count);
+    }
+
+    public Task RenameSectionAsync(RenameSectionForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Renames.Add(new RenameSectionForm { OwnerId = form.OwnerId, SectionId = form.SectionId, Name = form.Name });
+        return Task.CompletedTask;
+    }
+
+    public Task MoveSectionAsync(MoveSectionForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Moves.Add(form);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Removals.Add(form);
+        return Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken) =>

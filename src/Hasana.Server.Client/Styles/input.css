@@ -929,7 +929,7 @@
         gap: 0 !important;
     }
 
-    .task-section > :is(h2, h3) {
+    .task-section > :is(h2, h3, .section-heading) {
         padding: 0.35rem 0.85rem;
     }
 
@@ -1029,6 +1029,33 @@
         }
     }
 
+    /* A named section's name with its handle before it and what changes it at the end. */
+    .section-heading {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .section-heading > .section-title {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .section-tools {
+        display: flex;
+        margin-inline-start: auto;
+    }
+
+    @media (hover: hover) {
+        .section-heading:not(:hover, :focus-within) .section-tools {
+            opacity: 0;
+        }
+
+        .section-heading:hover .drag-handle {
+            opacity: 1;
+        }
+    }
+
     .subtask-rows .list-row {
         padding-inline-start: 5rem !important;
         padding-inline-end: 0.85rem;
@@ -1047,6 +1074,13 @@
 
     .board-column > h2 {
         padding-inline: 0.5rem;
+    }
+
+    .board-column .section-title {
+        display: flex;
+        flex: 1;
+        justify-content: space-between;
+        gap: 0.5rem;
     }
 
     .board-card {
@@ -1673,8 +1707,20 @@
         margin-inline-start: var(--property-name);
     }
 
-    #subtasks .list-row {
+    #subtask-drag .list-row {
         column-gap: 0.4rem;
+    }
+
+    #subtask-drag [data-drop-list] {
+        min-block-size: 0.75rem;
+    }
+
+    .subtask-section {
+        padding-block-start: 0.5rem;
+    }
+
+    .subtask-section .section-title {
+        font-size: 0.875rem;
     }
 
     .subtask-name {
@@ -1682,7 +1728,7 @@
     }
 
     @media (width >= 64rem) {
-        #subtasks .drag-handle {
+        #subtask-drag .drag-handle {
             margin-inline-start: -1.1rem;
             margin-inline-end: -0.35rem;
         }

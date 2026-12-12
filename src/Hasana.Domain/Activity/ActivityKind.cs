@@ -24,6 +24,21 @@ public enum ActivityKind
     /// <summary>A subtask was moved to another place among its siblings, with the target id and its name as the to value.</summary>
     SubtaskMoved,
 
+    /// <summary>A section was added among the subtasks, with its name as the to value.</summary>
+    SubtaskSectionAdded,
+
+    /// <summary>A section of the subtasks was renamed, from and to.</summary>
+    SubtaskSectionRenamed,
+
+    /// <summary>A section of the subtasks was moved to another place, with its name as the to value.</summary>
+    SubtaskSectionMoved,
+
+    /// <summary>A section of the subtasks was removed, with its name as the from value.</summary>
+    SubtaskSectionRemoved,
+
+    /// <summary>A subtask moved to another section, with its name as the from value, the section's name as the to value (none for no section) and the subtask's id as the target id.</summary>
+    SubtaskSectioned,
+
     /// <summary>A custom field's value was set, with the field's name as the from value, the value as the to value and the field's id as the target id.</summary>
     FieldSet,
 

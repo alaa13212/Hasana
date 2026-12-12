@@ -3,10 +3,12 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Positions;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,14 +26,18 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
 
         long projectId = form.ProjectId!.Value;
         await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
-        await RequireSectionAsync(projectId, form.SectionId, cancellationToken);
-        if (await db.TaskHomes.AnyAsync(home => home.TaskId == task.Id && home.ProjectId == projectId, cancellationToken))
-            return;
+        await db.ChangeResolvingConflictsAsync(async () =>
+        {
+            await RequireSectionAsync(projectId, form.SectionId, cancellationToken);
+            if (await db.TaskHomes.AnyAsync(home => home.TaskId == form.TaskId && home.ProjectId == projectId, cancellationToken))
+                return;
 
-        int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(projectId, form.SectionId), cancellationToken);
-        db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
-        activity.Record(task, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
-        await db.SaveChangesAsync(cancellationToken);
+            TaskItem joining = await tasks.FindInProjectsAsync(form.TaskId, cancellationToken);
+            int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(projectId, form.SectionId), cancellationToken);
+            db.TaskHomes.Add(new TaskHome { TaskId = joining.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
+            activity.Record(joining, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
+            await db.SaveChangesAsync(cancellationToken);
+        });
     }
 
     public async Task RemoveHomeAsync(RemoveHomeForm form, CancellationToken cancellationToken)
@@ -53,42 +59,36 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task MoveTaskAsync(MoveTaskForm form, CancellationToken cancellationToken)
-    {
-        TaskItem task = await tasks.FindInProjectsAsync(form.TaskId, cancellationToken);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        await RequireSectionAsync(form.ProjectId, form.SectionId, cancellationToken);
-        TaskHome home = await db.TaskHomes.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.ProjectId == form.ProjectId, cancellationToken)
-                        ?? throw new RefusedException(Refusal.TaskNotInProject);
-        long? from = home.SectionId;
-        int fromPosition = home.Position;
-        List<TaskHome> target = await SectionHomesAsync(new SectionKey(form.ProjectId, form.SectionId), home, cancellationToken);
-        int unnamedPlace = from == form.SectionId ? target.Count(other => other.Position < fromPosition) : target.Count;
-        target.Insert(form.NeighbourId is null ? unnamedPlace : PlaceBeside(form, target), home);
-        home.SectionId = form.SectionId;
-        TaskHome.Number(target);
-        if (from != form.SectionId)
-            await NumberSectionAsync(new SectionKey(form.ProjectId, from), home, cancellationToken);
+    public async Task MoveTaskAsync(MoveTaskForm form, CancellationToken cancellationToken) =>
+        await db.ChangeResolvingConflictsAsync(async () =>
+        {
+            TaskItem task = await tasks.FindInProjectsAsync(form.TaskId, cancellationToken);
+            await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
+            await RequireSectionAsync(form.ProjectId, form.SectionId, cancellationToken);
+            TaskHome home = await db.TaskHomes.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.ProjectId == form.ProjectId, cancellationToken)
+                            ?? throw new RefusedException(Refusal.TaskNotInProject);
+            long? from = home.SectionId;
+            int fromPosition = home.Position;
+            List<TaskHome> target = await SectionHomesAsync(new SectionKey(form.ProjectId, form.SectionId), home, cancellationToken);
+            int unnamedPlace = from == form.SectionId ? target.Count(other => other.Position < fromPosition) : target.Count;
+            target.Insert(target.PlaceFor(form, new NeighbourLookup<TaskHome>(other => other.TaskId, unnamedPlace)), home);
+            home.SectionId = form.SectionId;
+            PositionedList.Number(target);
+            if (from != form.SectionId)
+                await NumberSectionAsync(new SectionKey(form.ProjectId, from), home, cancellationToken);
 
-        if (from != form.SectionId || fromPosition != home.Position)
-            await RecordMoveAsync(task, home, cancellationToken);
+            if (from != form.SectionId || fromPosition != home.Position)
+                await RecordMoveAsync(task, home, cancellationToken);
 
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <summary>The index beside the neighbour <paramref name="form" /> names among <paramref name="others" />, every other task of the target section in order.</summary>
-    private static int PlaceBeside(MoveTaskForm form, List<TaskHome> others)
-    {
-        int neighbour = others.FindIndex(other => other.TaskId == form.NeighbourId);
-        if (neighbour < 0)
-            throw new RefusedException(Refusal.NeighbourNotInSection);
-
-        return form.IsAfterNeighbour ? neighbour + 1 : neighbour;
-    }
+            await db.SaveChangesAsync(cancellationToken);
+        });
 
     private async Task RecordMoveAsync(TaskItem task, TaskHome home, CancellationToken cancellationToken)
     {
-        string? section = home.SectionId is { } sectionId ? await db.Sections.Where(item => item.Id == sectionId).Select(item => item.Name).SingleAsync(cancellationToken) : null;
+        string? section = home.SectionId is { } sectionId
+            ? await db.Sections.Where(item => item.Id == sectionId).Select(item => item.Name).SingleOrDefaultAsync(cancellationToken)
+              ?? throw new RefusedException(Refusal.UnknownSection)
+            : null;
         activity.Record(task, new ActivityChange(ActivityKind.HomeMoved, From: await ProjectNameAsync(home.ProjectId, cancellationToken), To: section, TargetId: home.ProjectId));
     }
 
@@ -110,7 +110,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
 
     /// <summary>Closes the gap a home left in its section, without counting <paramref name="left" />.</summary>
     private async Task NumberSectionAsync(SectionKey section, TaskHome left, CancellationToken cancellationToken) =>
-        TaskHome.Number(await SectionHomesAsync(section, left, cancellationToken));
+        PositionedList.Number(await SectionHomesAsync(section, left, cancellationToken));
 
     private async Task RequireSectionAsync(long projectId, long? sectionId, CancellationToken cancellationToken)
     {

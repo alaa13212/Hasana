@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
@@ -12,7 +13,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(ProjectId))]
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
-public sealed class TaskItem
+public sealed class TaskItem : ISectioned
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -33,7 +34,10 @@ public sealed class TaskItem
 
     public WorkStatus Status { get; set; }
 
-    /// <summary>Where a subtask stands among its parent's subtasks, counting from 1; 0 for a task in a project's list.</summary>
+    /// <summary>The id of its parent's section a subtask sits in; null for no section, and for a task in a project's list.</summary>
+    public long? SectionId { get; set; }
+
+    /// <summary>Where a subtask stands among its parent's subtasks of the same section, counting from 1; 0 for a task in a project's list.</summary>
     public int Position { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -69,6 +73,8 @@ public sealed class TaskItem
     public List<TaskHome> Homes { get; set; } = new();
 
     public TaskItem? Parent { get; set; }
+
+    public SubtaskSection? Section { get; set; }
 
     /// <summary>The task's Work review; null while nobody asked for one.</summary>
     public WorkReview? Review { get; set; }

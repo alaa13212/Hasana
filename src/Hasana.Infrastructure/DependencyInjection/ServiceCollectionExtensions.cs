@@ -123,6 +123,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
+        services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IFollowerService, FollowerService>();
         services.AddScoped<ICommentService, CommentService>();

@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 
@@ -12,7 +13,7 @@ internal sealed class StubTaskService : ITaskService
     {
         [StubProjectService.SETUP_TASK] = new TaskDetail(StubProjectService.SETUP_TASK, StubProjectService.LAUNCH, "Launch", null, "Set up the rig",
             "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
-            [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)], null, true,
+            [new SectionView(null, null, [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)])], null, true,
             [new TaskHomeView(StubProjectService.IDEAS, "أفكار", null, null, true)],
             [
                 new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null),
@@ -21,8 +22,8 @@ internal sealed class StubTaskService : ITaskService
             ],
             [new TagSummary(1, "Urgent", TagColour.Blue)], [new PersonSummary(7, "Huda Karim", "huda@alnoor.example")], false, true),
         [StubProjectService.REVIEW_TASK] = new TaskDetail(StubProjectService.REVIEW_TASK, StubProjectService.LAUNCH, "Launch", null, "Review shots",
-            string.Empty, string.Empty, WorkStatus.ToDo, true, [], null, true, [], [], [], [], false, true),
-        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [], null, true, [], [], [], [], false, true),
+            string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true),
+        [41] = new TaskDetail(41, StubProjectService.LAUNCH, "Launch", StubProjectService.SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true),
     };
 
     /// <summary>What every change refuses with, or null to accept it.</summary>
@@ -86,7 +87,7 @@ internal sealed class StubTaskService : ITaskService
     public Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Subtasks.Add(new NewSubtaskForm { ParentId = form.ParentId, Name = form.Name });
+        Subtasks.Add(new NewSubtaskForm { ParentId = form.ParentId, SectionId = form.SectionId, Name = form.Name });
         return Task.FromResult(400L + Subtasks.Count);
     }
 
@@ -114,7 +115,7 @@ internal sealed class StubTaskService : ITaskService
     public Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Moves.Add(new MoveSubtaskForm { SubtaskId = form.SubtaskId, Places = form.Places });
+        Moves.Add(form);
         return Task.CompletedTask;
     }
 

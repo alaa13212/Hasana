@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Sections;
 using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
@@ -52,7 +53,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal([noSection + "1", "Polish1"], page.FindAll("#board h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([noSection + "1", "Polish1"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal("Set up the rig", page.Find("#board-column-none #board-task-name-21").TextContent.Trim());
         Assert.Equal("Review shots", page.Find("#board-column-31 #board-task-name-22").TextContent.Trim());
         Assert.Equal(addSection, page.Find("#board > :last-child #add-section-form button").TextContent);
@@ -68,7 +69,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         Assert.Equal("In progress", page.Find("#board-task-21 .badge").TextContent);
         Assert.Equal("2 subtasks", page.Find("#board-task-21 .text-sm").TextContent);
-        Assert.Equal(["21", "22"], page.FindAll("#board [data-drag-id]").Select(card => card.GetAttribute("data-drag-id")));
+        Assert.Equal(["21", "22"], page.FindAll("#board .board-card").Select(card => card.GetAttribute("data-drag-id")));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
     }
 
@@ -90,7 +91,7 @@ public sealed class BoardTests : LocalisedContextBase
     {
         UseLanguage("en");
         TaskRow task = new(21, "Set up the rig", WorkStatus.ToDo, 0, new PersonSummary(4, "Huda Karim", "huda@example.com"));
-        _projects.Launch = _projects.Launch with { Sections = [new ProjectSectionView(null, null, [task])] };
+        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [task])] };
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -117,7 +118,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         OpenFilter(page).Find("#group-done").Change(true);
 
-        Assert.Equal(["No section1", "Polish1", "Done2"], page.FindAll("#board h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section1", "Polish1", "Done2"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(["board-task-23", "board-task-24"], page.FindAll("#board-column-done article").Select(card => card.Id));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
         Assert.Empty(page.FindAll("#quick-add-done"));

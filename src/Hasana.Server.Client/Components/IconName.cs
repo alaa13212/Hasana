@@ -72,4 +72,6 @@ public enum IconName
     Filter,
 
     Pencil,
+
+    Trash,
 }

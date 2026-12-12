@@ -1743,4 +1743,25 @@
   <data name="RefusalUnknownTagColour" xml:space="preserve">
     <value>اختر لونًا من الألوان المعروضة.</value>
   </data>
+  <data name="RemoveSection" xml:space="preserve">
+    <value>إزالة القسم {0}</value>
+  </data>
+  <data name="ActivitySubtaskSectionAdded" xml:space="preserve">
+    <value>أضاف قسم المهام الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskSectionRenamed" xml:space="preserve">
+    <value>غيّر اسم قسم المهام الفرعية من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="ActivitySubtaskSectionMoved" xml:space="preserve">
+    <value>نقل قسم المهام الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskSectionRemoved" xml:space="preserve">
+    <value>أزال قسم المهام الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskSectioned" xml:space="preserve">
+    <value>نقل المهمة الفرعية «{0}» إلى القسم «{1}»</value>
+  </data>
+  <data name="ActivitySubtaskUnsectioned" xml:space="preserve">
+    <value>نقل المهمة الفرعية «{0}» إلى خارج الأقسام</value>
+  </data>
 </root>

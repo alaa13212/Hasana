@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Hasana.Application.Comments;
 using Hasana.Application.Reviews;
+using Hasana.Application.Sections;
 using Hasana.Domain.Reviews;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -99,6 +100,24 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Pose" }, Ct);
 
         await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_change_to_sections_reaches_a_member_watching_the_task_or_the_project()
+    {
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        long projectSection = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Ink" }, Ct);
+        ChangeSignal onTask = new();
+        ChangeSignal onProject = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
+        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, task), onTask.SignalAsync);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
+
+        await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = task, Name = "Thumbnails" }, Ct);
+        await onTask.WaitAsync();
+
+        await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = projectSection, Name = "Inking" }, Ct);
+        await onProject.WaitAsync();
     }
 
     [Fact]

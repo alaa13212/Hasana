@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Projects
+@using Hasana.Application.Sections
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @inject IProjectService ProjectService
@@ -46,7 +47,7 @@
 @code {
     private readonly AddHomeForm _form = new();
     private IReadOnlyList<ProjectSummary> _candidates = [];
-    private IReadOnlyList<ProjectSectionView> _sections = [];
+    private IReadOnlyList<SectionView> _sections = [];
 
     /// <summary>The task whose projects are shown.</summary>
     [Parameter, EditorRequired]
@@ -85,11 +86,11 @@
         {
             _sections = (await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = projectId.Value }, CancellationToken.None))
                 .Sections.Where(section => section.Id is not null).ToList();
-            _sections = [new ProjectSectionView(null, null, []), .. _sections];
+            _sections = [new SectionView(null, null, []), .. _sections];
         }
         catch (RefusedException)
         {
-            _sections = [new ProjectSectionView(null, null, [])];
+            _sections = [new SectionView(null, null, [])];
         }
     }
 

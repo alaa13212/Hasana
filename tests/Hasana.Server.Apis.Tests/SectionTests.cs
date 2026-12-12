@@ -1,0 +1,325 @@
+using Hasana.Application.Activity;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Sections;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private const int RACES = 15;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private long _art;
+    private long _project;
+    private long _task;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartAsync(postgres);
+        _art = await _workspace.CreateTeamAsync("Art");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+        _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task Subtasks_are_grouped_in_sections_listed_after_those_in_no_section()
+    {
+        long ink = await AddSubtaskSectionAsync("Ink");
+        await AddSubtaskSectionAsync("Colour");
+        await AddSubtaskAsync("Outline", ink);
+        await AddSubtaskAsync("Brief");
+        await AddSubtaskAsync("Line weight", ink);
+
+        TaskDetail task = await _mona.Tasks.GetTaskAsync(_task, Ct);
+
+        Assert.Equal(["-: Brief", "Ink: Outline, Line weight", "Colour: "], Laid(task.SubtaskSections));
+        Assert.Equal(["Brief", "Outline", "Line weight"], task.Subtasks.Select(subtask => subtask.Name));
+    }
+
+    [Fact]
+    public async Task Subtask_sections_are_renamed_and_reordered()
+    {
+        long ink = await AddSubtaskSectionAsync("Ink");
+        long colour = await AddSubtaskSectionAsync("Colour");
+        long review = await AddSubtaskSectionAsync("Review");
+
+        await _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = ink, Name = " Inking " }, Ct);
+        await _mona.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = _task, SectionId = review, Places = -9 }, Ct);
+        await _mona.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = _task, SectionId = colour, Places = -1 }, Ct);
+        await AddSubtaskSectionAsync("Ship");
+
+        Assert.Equal(["-: ", "Review: ", "Colour: ", "Inking: ", "Ship: "], await SubtaskLayoutAsync());
+    }
+
+    [Fact]
+    public async Task Removing_a_subtask_section_keeps_its_subtasks_after_those_in_no_section_in_the_same_order()
+    {
+        long ink = await AddSubtaskSectionAsync("Ink");
+        long colour = await AddSubtaskSectionAsync("Colour");
+        long first = await AddSubtaskAsync("Outline", ink);
+        long second = await AddSubtaskAsync("Line weight", ink);
+        await AddSubtaskAsync("Brief");
+        await AddSubtaskAsync("Palette", colour);
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = first, SectionId = ink, NeighbourId = second, IsAfterNeighbour = true });
+
+        await _mona.SubtaskSections.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _task, SectionId = ink }, Ct);
+        await AddSubtaskAsync("Proof");
+
+        Assert.Equal(["-: Brief, Line weight, Outline, Proof", "Colour: Palette"], await SubtaskLayoutAsync());
+    }
+
+    [Fact]
+    public async Task A_subtask_moves_within_its_section_and_between_sections()
+    {
+        long ink = await AddSubtaskSectionAsync("Ink");
+        long brief = await AddSubtaskAsync("Brief");
+        long outline = await AddSubtaskAsync("Outline", ink);
+        long weight = await AddSubtaskAsync("Line weight", ink);
+
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = weight, SectionId = ink, NeighbourId = outline });
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = brief, SectionId = ink, NeighbourId = outline, IsAfterNeighbour = true });
+        Assert.Equal(["-: ", "Ink: Line weight, Outline, Brief"], await SubtaskLayoutAsync());
+
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = outline });
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = brief });
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = brief, NeighbourId = outline });
+        Assert.Equal(["-: Brief, Outline", "Ink: Line weight"], await SubtaskLayoutAsync());
+    }
+
+    [Fact]
+    public async Task Unknown_sections_blank_names_and_foreign_neighbours_of_subtasks_are_refused()
+    {
+        long ink = await AddSubtaskSectionAsync("Ink");
+        long other = await _mona.QuickAddAsync(_project, "Ink the hero");
+        long foreign = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = other, Name = "Elsewhere" }, Ct);
+        long subtask = await AddSubtaskAsync("Outline");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingSectionName, () => AddSubtaskSectionAsync(" "));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingSectionName,
+            () => _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = ink, Name = " " }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection,
+            () => _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = foreign, Name = "Mine" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection,
+            () => _mona.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = _task, SectionId = foreign, Places = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection,
+            () => _mona.SubtaskSections.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _task, SectionId = foreign }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => AddSubtaskAsync("Ink", foreign));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask, SectionId = foreign }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NeighbourNotInSection, () => MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask, SectionId = ink, NeighbourId = subtask }));
+    }
+
+    [Fact]
+    public async Task A_subtask_has_sections_of_its_own_for_its_subtasks()
+    {
+        long subtask = await AddSubtaskAsync("Outline");
+        long deeper = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = subtask, Name = "Head" }, Ct);
+        long section = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = deeper, Name = "Face" }, Ct);
+        await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = deeper, SectionId = section, Name = "Eyes" }, Ct);
+
+        Assert.Equal(["-: ", "Face: Eyes"], Laid((await _mona.Tasks.GetTaskAsync(deeper, Ct)).SubtaskSections));
+    }
+
+    [Fact]
+    public async Task An_assignee_who_cannot_read_the_project_changes_the_sections_of_their_task_s_subtasks()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorg", (_art, ProjectVisibility.Private));
+        long writing = await _workspace.CreateTeamAsync("Writing");
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (writing, TeamRole.Member));
+        TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (writing, TeamRole.Lead));
+        long task = await _mona.QuickAddAsync(secret, "Plan the reorg");
+        await _mona.AssignTeamAsync(task, writing);
+        await huda.AssignAsync(task, omar.Id);
+
+        long section = await omar.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = task, Name = "Draft" }, Ct);
+        await omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, SectionId = section, Name = "Outline" }, Ct);
+        await huda.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = task, SectionId = section, Name = "First draft" }, Ct);
+
+        Assert.Equal(["-: ", "First draft: Outline"], Laid((await omar.Tasks.GetTaskAsync(task, Ct)).SubtaskSections));
+    }
+
+    [Fact]
+    public async Task Whoever_may_not_change_a_task_changes_none_of_its_subtask_sections()
+    {
+        long section = await AddSubtaskSectionAsync("Ink");
+        long subtask = await AddSubtaskAsync("Outline");
+        long secret = await _mona.CreateProjectAsync("Reorg", (_art, ProjectVisibility.Private));
+        long hidden = await _mona.QuickAddAsync(secret, "Plan the reorg");
+        long hiddenSection = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = hidden, Name = "Draft" }, Ct);
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+
+        foreach ((Refusal refusal, long task, long target) in new[] { (Refusal.ProjectChangeNotAllowed, _task, section), (Refusal.UnknownTask, hidden, hiddenSection) })
+        {
+            await TestWorkspace.AssertRefusedAsync(refusal, () => omar.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = task, Name = "Mine" }, Ct));
+            await TestWorkspace.AssertRefusedAsync(refusal, () => omar.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = task, SectionId = target, Name = "Mine" }, Ct));
+            await TestWorkspace.AssertRefusedAsync(refusal, () => omar.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = task, SectionId = target, Places = 1 }, Ct));
+            await TestWorkspace.AssertRefusedAsync(refusal, () => omar.SubtaskSections.RemoveSectionAsync(new RemoveSectionForm { OwnerId = task, SectionId = target }, Ct));
+        }
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask, SectionId = section }, Ct));
+    }
+
+    [Fact]
+    public async Task Changes_to_subtask_sections_show_in_the_parent_task_s_activity()
+    {
+        long ink = await AddSubtaskSectionAsync("Ink");
+        long colour = await AddSubtaskSectionAsync("Colour");
+        long outline = await AddSubtaskAsync("Outline");
+        await _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = ink, Name = "Inking" }, Ct);
+        await _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = ink, Name = "Inking" }, Ct);
+        await _mona.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = _task, SectionId = colour, Places = -1 }, Ct);
+        await _mona.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = _task, SectionId = colour, Places = -1 }, Ct);
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = outline, SectionId = ink });
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = outline, SectionId = ink });
+        await MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = outline });
+        await _mona.SubtaskSections.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _task, SectionId = colour }, Ct);
+
+        IReadOnlyList<ActivityView> history = await _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
+
+        Assert.Equal(
+            [
+                (ActivityKind.SubtaskSectionAdded, null, "Ink"),
+                (ActivityKind.SubtaskSectionAdded, null, "Colour"),
+                (ActivityKind.SubtaskSectionRenamed, "Ink", "Inking"),
+                (ActivityKind.SubtaskSectionMoved, null, "Colour"),
+                (ActivityKind.SubtaskSectioned, "Outline", "Inking"),
+                (ActivityKind.SubtaskSectioned, "Outline", null),
+                (ActivityKind.SubtaskSectionRemoved, "Colour", null),
+            ],
+            history.Reverse().Where(entry => entry.Kind is not (ActivityKind.Created or ActivityKind.SubtaskAdded)).Select(entry => (entry.Kind, entry.From, entry.To)));
+    }
+
+    [Fact]
+    public async Task A_project_s_sections_are_renamed_and_reordered()
+    {
+        long ink = await AddProjectSectionAsync("Ink");
+        long colour = await AddProjectSectionAsync("Colour");
+
+        await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = ink, Name = " Inking " }, Ct);
+        await _mona.Projects.MoveSectionAsync(new MoveSectionForm { OwnerId = _project, SectionId = colour, Places = -1 }, Ct);
+        await AddProjectSectionAsync("Ship");
+
+        Assert.Equal(["-: Sketch the hero", "Colour: ", "Inking: ", "Ship: "], await ProjectLayoutAsync());
+    }
+
+    [Fact]
+    public async Task Removing_a_project_s_section_keeps_every_task_after_those_in_no_section_in_the_same_order()
+    {
+        long ink = await AddProjectSectionAsync("Ink");
+        long first = await AddTaskAsync("Outline", ink);
+        long done = await AddTaskAsync("Line weight", ink);
+        await AddTaskAsync("Shading", ink);
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, SectionId = ink, NeighbourId = done, IsAfterNeighbour = true }, Ct);
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
+
+        await _mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = ink }, Ct);
+        await _mona.QuickAddAsync(_project, "Proof");
+
+        Assert.Equal(["-: Sketch the hero, Line weight, Outline, Shading, Proof"], await ProjectLayoutAsync());
+    }
+
+    [Fact]
+    public async Task Only_whoever_works_on_a_project_changes_its_sections()
+    {
+        long section = await AddProjectSectionAsync("Ink");
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = section, Name = "Mine" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Projects.MoveSectionAsync(new MoveSectionForm { OwnerId = _project, SectionId = section, Places = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = section }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection,
+            () => _mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = other, SectionId = section }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingSectionName,
+            () => _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = section, Name = " " }, Ct));
+    }
+
+    [Fact]
+    public async Task A_task_dropped_in_a_project_s_section_while_it_is_removed_is_kept()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long section = await AddProjectSectionAsync($"Race {race}");
+            long task = await _mona.QuickAddAsync(_project, $"Task {race}");
+            string added = $"Added {race}";
+
+            await Task.WhenAll(
+                _mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = section }, Ct),
+                AllowRemovedSectionAsync(() => _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = task, ProjectId = _project, SectionId = section }, Ct)),
+                AllowRemovedSectionAsync(() => AddTaskAsync(added, section)),
+                AllowRemovedSectionAsync(() => _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = section, Name = "Late" }, Ct)));
+
+            ProjectDetail detail = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct);
+            Assert.Single(detail.Sections);
+            Assert.Contains(detail.Sections[0].Tasks, row => row.Id == task);
+        }
+    }
+
+    [Fact]
+    public async Task A_subtask_dropped_in_a_section_while_it_is_removed_is_kept()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long section = await AddSubtaskSectionAsync($"Race {race}");
+            long subtask = await AddSubtaskAsync($"Subtask {race}");
+            string added = $"Added {race}";
+
+            await Task.WhenAll(
+                _mona.SubtaskSections.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _task, SectionId = section }, Ct),
+                AllowRemovedSectionAsync(() => MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask, SectionId = section })),
+                AllowRemovedSectionAsync(() => AddSubtaskAsync(added, section)),
+                AllowRemovedSectionAsync(() => _mona.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = _task, SectionId = section, Places = -1 }, Ct)));
+
+            TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+            Assert.Single(detail.SubtaskSections);
+            Assert.Contains(detail.Subtasks, row => row.Id == subtask);
+        }
+    }
+
+    private static IEnumerable<string> Laid(IEnumerable<SectionView> sections) =>
+        sections.Select(section => $"{section.Name ?? "-"}: {string.Join(", ", section.Tasks.Select(task => task.Name))}");
+
+    private static async Task AllowRemovedSectionAsync(Func<Task> call)
+    {
+        try
+        {
+            await call();
+        }
+        catch (RefusedException refused)
+        {
+            Assert.Equal(Refusal.UnknownSection, refused.Reason);
+        }
+    }
+
+    private Task<long> AddSubtaskSectionAsync(string name) =>
+        _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = _task, Name = name }, Ct);
+
+    private Task<long> AddProjectSectionAsync(string name) =>
+        _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = name }, Ct);
+
+    private Task<long> AddSubtaskAsync(string name, long? sectionId = null) =>
+        _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, SectionId = sectionId, Name = name }, Ct);
+
+    private Task<long> AddTaskAsync(string name, long sectionId) =>
+        _mona.QuickAddAsync(new QuickAddForm { ProjectId = _project, SectionId = sectionId, Name = name });
+
+    private Task MoveSubtaskAsync(MoveSubtaskForm form) => _mona.Tasks.MoveSubtaskAsync(form, Ct);
+
+    private async Task<IEnumerable<string>> SubtaskLayoutAsync() => Laid((await _mona.Tasks.GetTaskAsync(_task, Ct)).SubtaskSections);
+
+    private async Task<IEnumerable<string>> ProjectLayoutAsync() => Laid((await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Sections);
+}

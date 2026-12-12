@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Sections;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Projects;
@@ -21,6 +22,15 @@ public interface IProjectService
 
     /// <summary>Adds a section after the project's last one and answers its id, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Renames a section, under the same rule as <see cref="CreateProjectAsync" />; refuses with <see cref="Refusal.UnknownSection" />.</summary>
+    Task RenameSectionAsync(RenameSectionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Moves a section among the project's sections, under the same rule as <see cref="RenameSectionAsync" />.</summary>
+    Task MoveSectionAsync(MoveSectionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Removes a section, moving its tasks to no section, after those already there and in the same order, under the same rule as <see cref="RenameSectionAsync" />.</summary>
+    Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken);
 
     /// <summary>The people added to a project, ordered by name; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken);

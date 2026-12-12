@@ -1,0 +1,37 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@inject ITaskService TaskService
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalForm Id="@($"subtask-form{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded" IsInline="true">
+    <FormSection>
+        <TextField Id="@($"subtask-name{Key}")" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
+                   MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+    </FormSection>
+</RefusalForm>
+
+@code {
+    private readonly NewSubtaskForm _form = new();
+
+    /// <summary>The id of the task the subtask goes under.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The id of the section the subtask goes in; null for no section.</summary>
+    [Parameter]
+    public long? SectionId { get; set; }
+
+    /// <summary>Runs once a subtask was added.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    private string Key => SectionId is { } sectionId ? $"-{sectionId}" : string.Empty;
+
+    private async Task AddAsync(NewSubtaskForm form)
+    {
+        form.ParentId = TaskId;
+        form.SectionId = SectionId;
+        await TaskService.AddSubtaskAsync(form, CancellationToken.None);
+        form.Name = string.Empty;
+    }
+}

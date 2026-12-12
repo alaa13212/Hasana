@@ -32,7 +32,8 @@ internal static class DbContextExtensions
     public static bool IsDuplicate(this DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
-    /// <summary>Whether another save changed a row first, or added the one this save adds.</summary>
+    /// <summary>Whether another save changed a row first, added the one this save adds, or removed or newly referred to a row this save refers to or removes.</summary>
     private static bool IsLostRace(DbUpdateException exception) =>
-        exception is DbUpdateConcurrencyException || exception.IsDuplicate();
+        exception is DbUpdateConcurrencyException || exception.IsDuplicate()
+                                                  || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
 }

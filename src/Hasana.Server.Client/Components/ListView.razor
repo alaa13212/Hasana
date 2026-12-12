@@ -1,9 +1,8 @@
 @inherits TaskArrangementBase
-@using Hasana.Application.Projects
+@using Hasana.Application.Sections
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Browser
-@inject IBrowserElements Elements
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
@@ -14,10 +13,10 @@
         <span>@Localizer["Status"]</span>
     </div>
 
-    @foreach (ProjectSectionView section in ShownSections)
+    @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
     {
         string key = KeyOf(section.Id);
-        @if (section.Id is null && section.Tasks.Count == 0)
+        @if (section.Tasks.Count == 0)
         {
             <section @key="key" class="task-section flex flex-col">
                 @Body(section)
@@ -25,10 +24,26 @@
         }
         else
         {
-            <PageSection @key="key" Heading="@(section.Name ?? Localizer["NoSection"])" Class="task-section">
+            <PageSection @key="key" Heading="@Localizer["NoSection"]" Class="task-section">
                 @Body(section)
             </PageSection>
         }
+    }
+
+    @if (ShownSections.Any(view => view.Id is not null))
+    {
+        <div @key="SECTIONS_KEY" class="flex flex-col" data-section-list>
+            @foreach (SectionView section in ShownSections.Where(view => view.Id is not null))
+            {
+                long sectionId = section.Id!.Value;
+                <section @key="sectionId" class="task-section flex flex-col" data-drag-id="@sectionId">
+                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit"
+                                    Rename="RenameSectionAsync" OnRenamed="OnChanged" OnRemove="() => RemoveSectionAsync(sectionId)"
+                                    OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
+                    @Body(section)
+                </section>
+            }
+        </div>
     }
 
     @if (Shown.Done is { Count: > 0 } done)
@@ -46,12 +61,14 @@
 }
 
 @code {
+    private const string SECTIONS_KEY = "sections";
+
     private readonly HashSet<long> _expanded = new();
 
     private static string HandleId(TaskRow task) => $"task-handle-{task.Id}";
 
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
-    private RenderFragment Body(ProjectSectionView section) => __builder =>
+    private RenderFragment Body(SectionView section) => __builder =>
     {
         <ul id="@($"tasks-{KeyOf(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
             @Rows(section.Tasks, Detail.CanEdit)
@@ -120,26 +137,10 @@
     /// <summary>Moves a task one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
     private async Task NudgeAsync(TaskRow task, KeyboardEventArgs args)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown") || PlaceBeside(task, args.Key == "ArrowUp") is not { } place)
+        if (args.Key is not ("ArrowUp" or "ArrowDown") || ShownSections.ToList().PlaceBeside(task.Id, args.Key == "ArrowUp") is not { } place)
             return;
 
         await MoveAsync(place);
         await Elements.FocusAsync(HandleId(task));
-    }
-
-    /// <summary>The place one up or down from a task's own; null at either end of the list.</summary>
-    private ItemDrop? PlaceBeside(TaskRow task, bool isUp)
-    {
-        List<ProjectSectionView> sections = ShownSections.ToList();
-        int section = sections.FindIndex(view => view.Tasks.Any(other => other.Id == task.Id));
-        int position = sections[section].Tasks.ToList().FindIndex(other => other.Id == task.Id) + (isUp ? 0 : 2);
-        if (position >= 1 && position <= sections[section].Tasks.Count)
-            return new ItemDrop(task.Id, sections[section].Id, position);
-
-        int next = isUp ? section - 1 : section + 1;
-        if (next < 0 || next == sections.Count)
-            return null;
-
-        return new ItemDrop(task.Id, sections[next].Id, isUp ? sections[next].Tasks.Count + 1 : 1);
     }
 }
