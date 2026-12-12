@@ -4,7 +4,7 @@ using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
 
-/// <summary>What "Request approval" asks: the task, the reviewers and the approval rule.</summary>
+/// <summary>What "Request approval" asks, and changing the request later: the task, the reviewers and the approval rule.</summary>
 public sealed class RequestApprovalForm
 {
     public long TaskId { get; set; }

@@ -4,6 +4,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
+using Hasana.Domain.Activity;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -56,11 +57,55 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         }
     }
 
+    public Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return db.ChangeResolvingConflictsAsync(async () =>
+        {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+            WorkReview review = await RequireReviewAsync(task, cancellationToken);
+            if (task.IsClosed)
+                throw new RefusedException(Refusal.ClosedTaskNotReviewed);
+
+            long personId = session.RequirePersonId();
+            List<long> asked = review.Reviewers.Select(reviewer => reviewer.PersonId).ToList();
+            if (asked.Contains(personId) || form.ReviewerIds.Contains(personId))
+                throw new RefusedException(Refusal.AuthorCannotReview);
+
+            ReviewRequest request = new(review.AuthorId, form.ReviewerIds, form.Rule, form.ApprovalsAsked);
+            if (VerdictRule.Check(request) is { } denial)
+                throw new RefusedException(RefusalOf(denial));
+
+            await RequireReviewersAsync(task, form.ReviewerIds, cancellationToken);
+            activity.Record(task, new ActivityChange(ActivityKind.ReviewChanged));
+            if (review.Change(request) is { } status)
+                activity.MoveStatus(task, new StatusMove(status, clock.GetUtcNow()));
+
+            if (review.CurrentRound.EndedAt is null)
+                await notices.ProduceReviewRequestedAsync(task, form.ReviewerIds.Except(asked).ToList(), cancellationToken);
+
+            await db.SaveChangesAsync(cancellationToken);
+        });
+    }
+
+    public Task CancelRequestAsync(long taskId, CancellationToken cancellationToken) => db.ChangeResolvingConflictsAsync(async () =>
+    {
+        TaskItem task = await tasks.FindForChangeAsync(taskId, cancellationToken);
+        WorkReview review = await RequireReviewAsync(task, cancellationToken);
+        if (!review.IsPending)
+            throw new RefusedException(Refusal.ReviewRoundOver);
+
+        DateTimeOffset now = clock.GetUtcNow();
+        activity.Record(task, new ActivityChange(ActivityKind.ReviewCancelled));
+        activity.MoveStatus(task, new StatusMove(review.Cancel(now), now));
+        await db.SaveChangesAsync(cancellationToken);
+    });
+
     public Task ResubmitAsync(long taskId, CancellationToken cancellationToken) => db.ChangeResolvingConflictsAsync(async () =>
     {
         TaskItem task = await tasks.FindForChangeAsync(taskId, cancellationToken);
         WorkReview review = await RequireReviewAsync(task, cancellationToken);
-        if (!review.CanBeResubmitted)
+        if (review.IsPending)
             throw new RefusedException(Refusal.ReviewStillPending);
 
         if (task.IsClosed)
@@ -98,6 +143,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             if (review.Answer(verdict) is { } status)
                 activity.MoveStatus(task, new StatusMove(status, now));
 
+            await notices.ProduceVerdictAsync(task, verdict, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
     }

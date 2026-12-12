@@ -17,4 +17,16 @@ public enum NoticeKind
 
     /// <summary>The recipient is asked to review the task, for a first round or a later one.</summary>
     ReviewRequested,
+
+    /// <summary>A reviewer approved the recipient's work.</summary>
+    ReviewApproved,
+
+    /// <summary>A reviewer requested changes to the recipient's work.</summary>
+    ReviewChangesRequested,
+
+    /// <summary>A reviewer rejected the recipient's work.</summary>
+    ReviewRejected,
+
+    /// <summary>A reviewer commented on the recipient's work without deciding.</summary>
+    ReviewCommented,
 }

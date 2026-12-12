@@ -3,6 +3,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -39,6 +40,20 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     {
         Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, reviewerIds.ToArray())], cancellationToken);
+    }
+
+    public async Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken)
+    {
+        NoticeKind kind = verdict.Kind switch
+        {
+            Verdict.Approve => NoticeKind.ReviewApproved,
+            Verdict.RequestChanges => NoticeKind.ReviewChangesRequested,
+            Verdict.Reject => NoticeKind.ReviewRejected,
+            Verdict.Comment => NoticeKind.ReviewCommented,
+            _ => throw new ArgumentOutOfRangeException(nameof(verdict)),
+        };
+        Notice notice = new() { Kind = kind, ActorId = verdict.ReviewerId, TaskId = task.Id, At = verdict.At };
+        await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? task.Review!.AuthorId])], cancellationToken);
     }
 
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)

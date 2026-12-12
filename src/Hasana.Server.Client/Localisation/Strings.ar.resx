@@ -1644,4 +1644,19 @@
   <data name="InboxViewReviewsForMe" xml:space="preserve">
     <value>مراجعات بانتظاري</value>
   </data>
+  <data name="ChangeReview" xml:space="preserve">
+    <value>تعديل الطلب</value>
+  </data>
+  <data name="SaveReview" xml:space="preserve">
+    <value>حفظ الطلب</value>
+  </data>
+  <data name="CancelReview" xml:space="preserve">
+    <value>إلغاء الطلب</value>
+  </data>
+  <data name="ActivityReviewChanged" xml:space="preserve">
+    <value>عدّل طلب الموافقة</value>
+  </data>
+  <data name="ActivityReviewCancelled" xml:space="preserve">
+    <value>ألغى طلب الموافقة</value>
+  </data>
 </root>

@@ -50,4 +50,10 @@ public enum ActivityKind
 
     /// <summary>The assignee returned the task to their team's Intake, with their note as the to value and the team's id as the target id.</summary>
     ReturnedToIntake,
+
+    /// <summary>The reviewers or the approval rule of the task's review changed.</summary>
+    ReviewChanged,
+
+    /// <summary>The pending round of the task's review was cancelled.</summary>
+    ReviewCancelled,
 }

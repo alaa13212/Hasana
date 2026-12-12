@@ -33,4 +33,16 @@
   <data name="ReviewRequested" xml:space="preserve">
     <value>طُلبت منك مراجعة المهمة {1} بواسطة {0}</value>
   </data>
+  <data name="ReviewApproved" xml:space="preserve">
+    <value>تمت الموافقة على المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="ReviewChangesRequested" xml:space="preserve">
+    <value>طُلبت تعديلات على المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="ReviewRejected" xml:space="preserve">
+    <value>رُفضت المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="ReviewCommented" xml:space="preserve">
+    <value>أُضيف تعليق على مراجعة المهمة {1} بواسطة {0}</value>
+  </data>
 </root>

@@ -163,7 +163,7 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way, and get no right to change it.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way until the current round is cancelled or ended by hand, and get no right to change it.
 
 **Section**:
 A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first. A task's section is part of its Home.
@@ -259,7 +259,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch and for verdicts on a task assigned to them.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
@@ -279,16 +279,16 @@ A request for a verdict on a task, answered in numbered rounds; it is either a W
 _Avoid_: Approval, approval subtask (for the Review itself)
 
 **Work review**:
-A Review asking whether the task's output is good to use or merge. A task has at most one, asked for by whoever may change the open task; while it waits the task is In review, and its outcome makes it Approved, Changes requested or Review rejected. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current round, unless the round sent the work back and the task stays open.
+A Review asking whether the task's output is good to use or merge. A task has at most one, asked for by whoever may change the open task; while it waits the task is In review, and its outcome makes it Approved, Changes requested or Review rejected. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current round, unless the round sent the work back and the task stays open. While the task is open, whoever may change it and does not review it can change the reviewers and the Approval rule, and a pending round can be cancelled, which puts the task back In progress.
 
 **Reviewer**:
-A person the Author names to give a verdict on a review: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review.
+A person the Author names to give a verdict on a review: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review, until the request is changed. The Approve of a person taken off the review no longer counts; their objection does.
 
 **Round**:
 One submission of the work within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
 
 **Verdict**:
-A reviewer's answer on the current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. Any Reject rejects the work at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
+A reviewer's answer on the current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. The task's assignee is told of each one, or the Author while the task has no assignee. Any Reject rejects the work at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
 
 **Approval rule**:
 How many Approves a review needs, chosen per request: all reviewers (the default), any one, or a number of them.
