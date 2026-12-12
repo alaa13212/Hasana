@@ -65,7 +65,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     {
         InboxItem item = placed.Item;
         return new InboxItemView(item.Id, item.Kind, PersonSummary.From(item.Actor), item.TaskId, placed.ProjectId,
-            writer.Write(new NoticeWording(item.Kind, item.Actor.Name, item.Task.Name, item.Team?.Name), language), item.CreatedAt, item.IsNew);
+            writer.Write(new NoticeWording(item.Kind, item.Actor.Name, item.Task.Name, item.Team?.Name, item.IsInDescription), language), item.CreatedAt, item.IsNew);
     }
 
     /// <summary>The caller's items about tasks they may read and comments that stand, archived and snoozed ones too.</summary>

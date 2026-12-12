@@ -27,25 +27,34 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)
     {
-        long[] people = comment.Mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.TargetId).ToArray();
-        long[] teams = comment.Mentions.Where(mention => mention.Kind == MentionKind.Team).Select(mention => mention.TargetId).ToArray();
+        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = comment.AuthorId, TaskId = comment.TaskId, At = comment.CreatedAt, Comment = comment };
+        await TellMentionedAsync(notice, comment.Mentions.Select(mention => new MentionLink(mention.Kind, mention.TargetId)).ToList(), cancellationToken);
+    }
+
+    public async Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        await TellMentionedAsync(notice, task.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+    }
+
+    private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
+    {
+        long[] people = mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).ToArray();
+        long[] teams = mentions.Where(mention => mention.Kind == MentionKind.Team).Select(mention => mention.Id).ToArray();
         List<Addressed> addressed = await db.TeamMemberships.AsNoTracking()
             .Where(membership => teams.Contains(membership.TeamId) && ADDRESSED_ROLES.Contains(membership.Role))
             .Select(membership => new Addressed(membership.TeamId, membership.PersonId))
             .ToListAsync(cancellationToken);
         HashSet<long> told = people.ToHashSet();
-        List<Delivery> deliveries = [new Delivery(Mention(comment, NoticeKind.MentionedYou), people)];
+        List<Delivery> deliveries = [new Delivery(notice, people)];
         foreach (long teamId in teams)
         {
             long[] leaders = addressed.Where(row => row.TeamId == teamId).Select(row => row.PersonId).Where(told.Add).ToArray();
-            deliveries.Add(new Delivery(Mention(comment, NoticeKind.MentionedYourTeam) with { TeamId = teamId }, leaders));
+            deliveries.Add(new Delivery(notice with { Kind = NoticeKind.MentionedYourTeam, TeamId = teamId }, leaders));
         }
 
         await DeliverAsync(deliveries, cancellationToken);
     }
-
-    private static Notice Mention(Comment comment, NoticeKind kind) =>
-        new() { Kind = kind, ActorId = comment.AuthorId, TaskId = comment.TaskId, At = comment.CreatedAt, Comment = comment };
 
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
     {

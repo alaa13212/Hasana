@@ -14,9 +14,9 @@ public sealed record Notice
 
     public required DateTimeOffset At { get; init; }
 
-    /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for a notice no comment produced.</summary>
+    /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for an assignment or a mention in the task's description.</summary>
     public Comment? Comment { get; init; }
 
-    /// <summary>The id of the team the comment mentions; null unless the kind is <see cref="NoticeKind.MentionedYourTeam" />.</summary>
+    /// <summary>The id of the team mentioned; null unless the kind is <see cref="NoticeKind.MentionedYourTeam" />.</summary>
     public long? TeamId { get; init; }
 }

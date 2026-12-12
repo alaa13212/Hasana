@@ -21,4 +21,10 @@
   <data name="MentionedYourTeam" xml:space="preserve">
     <value>{0} mentioned your team {2} in a comment on {1}</value>
   </data>
+  <data name="MentionedYouInDescription" xml:space="preserve">
+    <value>{0} mentioned you in the description of {1}</value>
+  </data>
+  <data name="MentionedYourTeamInDescription" xml:space="preserve">
+    <value>{0} mentioned your team {2} in the description of {1}</value>
+  </data>
 </root>

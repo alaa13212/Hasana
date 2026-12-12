@@ -14,4 +14,10 @@ internal interface INoticeProducer
     ///     and anyone deactivated; each is told once, a person named by the comment before a team's lead or Dispatcher.
     /// </summary>
     Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells whoever the description of <paramref name="task" /> mentions that <paramref name="previous" /> did not, as
+    ///     <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller, who wrote it.
+    /// </summary>
+    Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
 }

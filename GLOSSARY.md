@@ -229,7 +229,7 @@ _Avoid_: Trashed, Archived (an archived project stays visible)
 ## Inbox
 
 **Notice**:
-What Hasana tells people when something happens that concerns them, such as being assigned a task or mentioned; produced once and delivered by every channel (the Inbox is the in-app one), worded in each recipient's language.
+What Hasana tells people when something happens that concerns them, such as being assigned a task, or mentioned in a comment or a task's description (a saved description tells only those it did not mention before); produced once and delivered by every channel (the Inbox is the in-app one), worded in each recipient's language.
 _Avoid_: Notification, alert
 
 **Inbox**:

@@ -21,4 +21,10 @@
   <data name="MentionedYourTeam" xml:space="preserve">
     <value>تمت الإشارة إلى فريقك {2} في تعليق على المهمة {1} بواسطة {0}</value>
   </data>
+  <data name="MentionedYouInDescription" xml:space="preserve">
+    <value>تمت الإشارة إليك في وصف المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="MentionedYourTeamInDescription" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {2} في وصف المهمة {1} بواسطة {0}</value>
+  </data>
 </root>

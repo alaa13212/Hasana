@@ -3,6 +3,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
@@ -240,7 +241,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long open = await _mona.CreateProjectAsync("Public board", _art);
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
-        await _mona.Homes.AddHomeAsync(new Application.Tasks.AddHomeForm { TaskId = secretTask, ProjectId = open }, Ct);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = open }, Ct);
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
 
         await _monaComments.AddCommentAsync(new NewCommentForm { TaskId = secretTask, Body = $"[@x](hasana:person/{omar.Id})" }, Ct);
@@ -291,6 +292,86 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_description_mentioning_a_person_tells_them_in_their_Activity_queue_in_their_language_and_not_its_writer()
+    {
+        await DescribeAsync(_task, $"Ask [@x](hasana:person/{_huda.Id}) and [@me](hasana:person/{_mona.Id})");
+
+        InboxItemView english = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
+        await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ARABIC, Ct);
+        InboxItemView arabic = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
+
+        Assert.Equal(($"{Isolated("Mona Al-Saud")} mentioned you in the description of {Isolated("Sketch the hero")}", NoticeKind.MentionedYou, _task), (english.Text, english.Kind, english.TaskId));
+        Assert.Equal($"تمت الإشارة إليك في وصف المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", arabic.Text);
+        Assert.Empty(await InboxOf(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
+    }
+
+    [Fact]
+    public async Task Saving_a_description_again_tells_only_those_its_new_mentions_name()
+    {
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
+        string description = $"[@x](hasana:person/{_huda.Id}) [Art](hasana:team/{_art})";
+        await DescribeAsync(_task, description);
+
+        await DescribeAsync(_task, description);
+        await DescribeAsync(_task, $"Before [@Huda](hasana:person/{_huda.Id}), then [Art team](hasana:team/{_art}) after");
+        await DescribeAsync(_task, $"{description} [@y](hasana:person/{sara.Id})");
+
+        Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Single(await InboxOf(lead).GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Single(await InboxOf(sara).GetItemsAsync(InboxQueue.Activity, Ct));
+    }
+
+    [Fact]
+    public async Task A_description_mentioning_a_team_tells_its_lead_and_Dispatchers_but_not_its_members_or_the_leads_above()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long design = await _workspace.CreateTeamAsync("Design", studio);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Lead));
+        TestWorkspace.Member dispatcher = await _workspace.AddPersonToAsync("Dana Omar", (design, TeamRole.Dispatcher));
+        TestWorkspace.Member member = await _workspace.AddPersonToAsync("Sara Nasser", (design, TeamRole.Member));
+        TestWorkspace.Member above = await _workspace.AddPersonToAsync("Omar Haddad", (studio, TeamRole.Lead));
+        await _workspace.Server.Api<IPersonLanguageService>(dispatcher.Browser).SaveAsync(Language.ARABIC, Ct);
+
+        await DescribeAsync(_task, $"[Design](hasana:team/{design})");
+
+        InboxItemView leadItem = Assert.Single(await InboxOf(lead).GetItemsAsync(InboxQueue.Activity, Ct));
+        InboxItemView dispatcherItem = Assert.Single(await InboxOf(dispatcher).GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Equal(($"{Isolated("Mona Al-Saud")} mentioned your team {Isolated("Design")} in the description of {Isolated("Sketch the hero")}", NoticeKind.MentionedYourTeam), (leadItem.Text, leadItem.Kind));
+        Assert.Equal($"تمت الإشارة إلى فريقك {Isolated("Design")} في وصف المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", dispatcherItem.Text);
+        Assert.Empty(await InboxOf(member).GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Empty(await InboxOf(above).GetItemsAsync(InboxQueue.Activity, Ct));
+    }
+
+    [Fact]
+    public async Task A_description_tells_a_lead_it_names_once_and_neither_its_writer_nor_a_deactivated_person()
+    {
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member gone = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Dispatcher));
+        await _workspace.Admin.Teams.SetMemberAsync(new Application.Teams.MembershipForm { TeamId = _art, PersonId = _mona.Id, Role = TeamRole.Dispatcher }, Ct);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            await db.People.Where(person => person.Id == gone.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DeactivatedAt, HasanaServer.START), Ct);
+
+        await DescribeAsync(_task, $"[Art](hasana:team/{_art}) [@x](hasana:person/{lead.Id})");
+
+        Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await InboxOf(lead).GetItemsAsync(InboxQueue.Activity, Ct)).Kind);
+        Assert.Empty(await InboxOf(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
+        await using HasanaDbContext saved = _workspace.OpenDatabase();
+        Assert.Equal([lead.Id], await saved.InboxItems.Select(item => item.RecipientId).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_mention_in_a_subtasks_description_tells_the_person_about_the_subtask()
+    {
+        long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Ink the hero" }, Ct);
+
+        await DescribeAsync(subtask, $"[@x](hasana:person/{_huda.Id})");
+
+        InboxItemView item = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Equal((subtask, $"{Isolated("Mona Al-Saud")} mentioned you in the description of {Isolated("Ink the hero")}"), (item.TaskId, item.Text));
+    }
+
+    [Fact]
     public async Task Items_are_listed_newest_first()
     {
         long second = await _mona.QuickAddAsync((await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId, "Colour the hero");
@@ -329,6 +410,9 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     private IInboxService InboxOf(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);
 
     private Task<long> CommentAsync(string body) => _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body }, Ct);
+
+    private async Task DescribeAsync(long taskId, string description) =>
+        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = taskId, Name = (await _mona.Tasks.GetTaskAsync(taskId, Ct)).Name, Description = description }, Ct);
 
     private static IReadOnlyList<(InboxQueue Queue, int NewCount)> Counts(IReadOnlyList<InboxQueueSummary> queues) =>
         queues.Select(queue => (queue.Queue, queue.NewCount)).ToList();

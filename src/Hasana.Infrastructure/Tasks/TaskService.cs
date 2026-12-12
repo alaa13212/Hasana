@@ -75,11 +75,15 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         if (name != task.Name)
             activity.Record(task, new ActivityChange(ActivityKind.Renamed, task.Name, name));
 
-        if (form.Description != task.Description)
-            activity.Record(task, new ActivityChange(ActivityKind.DescriptionChanged));
-
+        string previous = task.Description;
         task.Name = name;
         task.Description = form.Description;
+        if (task.Description != previous)
+        {
+            activity.Record(task, new ActivityChange(ActivityKind.DescriptionChanged));
+            await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 
