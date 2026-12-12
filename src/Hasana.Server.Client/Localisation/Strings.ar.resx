@@ -1482,4 +1482,166 @@
   <data name="RefusalNoteTooLong" xml:space="preserve">
     <value>الملاحظة أطول من اللازم.</value>
   </data>
+  <data name="Review" xml:space="preserve">
+    <value>المراجعة</value>
+  </data>
+  <data name="RequestApproval" xml:space="preserve">
+    <value>طلب الموافقة</value>
+  </data>
+  <data name="ResubmitReview" xml:space="preserve">
+    <value>طلب الموافقة من جديد</value>
+  </data>
+  <data name="Reviewers" xml:space="preserve">
+    <value>المراجعون</value>
+  </data>
+  <data name="ApprovalRuleLabel" xml:space="preserve">
+    <value>قاعدة الموافقة</value>
+  </data>
+  <data name="ApprovalRuleAll" xml:space="preserve">
+    <value>جميع المراجعين</value>
+  </data>
+  <data name="ApprovalRuleAnyOne" xml:space="preserve">
+    <value>أي مراجع واحد</value>
+  </data>
+  <data name="ApprovalRuleAtLeast" xml:space="preserve">
+    <value>عدد من المراجعين</value>
+  </data>
+  <data name="ApprovalsAsked" xml:space="preserve">
+    <value>عدد الموافقات المطلوبة</value>
+  </data>
+  <data name="VerdictChoice" xml:space="preserve">
+    <value>قرارك</value>
+  </data>
+  <data name="VerdictApprove" xml:space="preserve">
+    <value>موافقة</value>
+  </data>
+  <data name="VerdictRequestChanges" xml:space="preserve">
+    <value>طلب تعديلات</value>
+  </data>
+  <data name="VerdictReject" xml:space="preserve">
+    <value>رفض</value>
+  </data>
+  <data name="VerdictComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="VerdictCommentLabel" xml:space="preserve">
+    <value>تعليق على قرارك</value>
+  </data>
+  <data name="SendVerdict" xml:space="preserve">
+    <value>إرسال القرار</value>
+  </data>
+  <data name="ReviewerWaiting" xml:space="preserve">
+    <value>بالانتظار</value>
+  </data>
+  <data name="ReviewRound" xml:space="preserve">
+    <value>الجولة {0}</value>
+  </data>
+  <data name="ReviewNoVerdicts" xml:space="preserve">
+    <value>لا قرارات.</value>
+  </data>
+  <data name="ReviewWithdrawn" xml:space="preserve">
+    <value>سُحبت المراجعة</value>
+  </data>
+  <data name="ReviewWaitingOn" xml:space="preserve">
+    <value>بانتظار</value>
+  </data>
+  <data name="ReviewChangesRequestedBy" xml:space="preserve">
+    <value>طُلبت تعديلات من</value>
+  </data>
+  <data name="ReviewRejectedBy" xml:space="preserve">
+    <value>رُفض العمل من</value>
+  </data>
+  <data name="NamesTwo" xml:space="preserve">
+    <value>{0} و{1}</value>
+  </data>
+  <data name="ApprovedCountZero" xml:space="preserve">
+    <value>لا موافقات بعد من أصل {1}</value>
+  </data>
+  <data name="ApprovedCountOne" xml:space="preserve">
+    <value>موافقة واحدة من {1}</value>
+  </data>
+  <data name="ApprovedCountTwo" xml:space="preserve">
+    <value>موافقتان من {1}</value>
+  </data>
+  <data name="ApprovedCountFew" xml:space="preserve">
+    <value>{0} موافقات من {1}</value>
+  </data>
+  <data name="ApprovedCountMany" xml:space="preserve">
+    <value>{0} موافقةً من {1}</value>
+  </data>
+  <data name="ApprovedCountOther" xml:space="preserve">
+    <value>{0} موافقة من {1}</value>
+  </data>
+  <data name="NamesAndOthersZero" xml:space="preserve">
+    <value>{0} و{1}</value>
+  </data>
+  <data name="NamesAndOthersOne" xml:space="preserve">
+    <value>{0} و{1} وشخص آخر</value>
+  </data>
+  <data name="NamesAndOthersTwo" xml:space="preserve">
+    <value>{0} و{1} وشخصين آخرين</value>
+  </data>
+  <data name="NamesAndOthersFew" xml:space="preserve">
+    <value>{0} و{1} و{2} أشخاص آخرين</value>
+  </data>
+  <data name="NamesAndOthersMany" xml:space="preserve">
+    <value>{0} و{1} و{2} شخصًا آخر</value>
+  </data>
+  <data name="NamesAndOthersOther" xml:space="preserve">
+    <value>{0} و{1} و{2} شخص آخر</value>
+  </data>
+  <data name="RefusalMissingReviewer" xml:space="preserve">
+    <value>اختر مراجعًا واحدًا على الأقل.</value>
+  </data>
+  <data name="RefusalDuplicateReviewer" xml:space="preserve">
+    <value>اذكر كل مراجع مرة واحدة.</value>
+  </data>
+  <data name="RefusalAuthorCannotReview" xml:space="preserve">
+    <value>لا يمكنك مراجعة طلبك بنفسك.</value>
+  </data>
+  <data name="RefusalGuestCannotReview" xml:space="preserve">
+    <value>ضيوف فريق المهمة لا يراجعون أعماله.</value>
+  </data>
+  <data name="RefusalUnknownApprovalRule" xml:space="preserve">
+    <value>اختر قاعدة موافقة.</value>
+  </data>
+  <data name="RefusalInvalidApprovalCount" xml:space="preserve">
+    <value>أدخل عددًا من 1 إلى عدد المراجعين.</value>
+  </data>
+  <data name="RefusalReviewAlreadyRequested" xml:space="preserve">
+    <value>لهذه المهمة مراجعة بالفعل.</value>
+  </data>
+  <data name="RefusalNoReview" xml:space="preserve">
+    <value>لا مراجعة لهذه المهمة.</value>
+  </data>
+  <data name="RefusalReviewStillPending" xml:space="preserve">
+    <value>المراجعة ما زالت بانتظار مراجعيها.</value>
+  </data>
+  <data name="RefusalClosedTaskNotReviewed" xml:space="preserve">
+    <value>أعد فتح المهمة قبل طلب الموافقة.</value>
+  </data>
+  <data name="RefusalNotAReviewer" xml:space="preserve">
+    <value>مراجعو المهمة وحدهم يقدّمون القرارات.</value>
+  </data>
+  <data name="RefusalReviewRoundOver" xml:space="preserve">
+    <value>انتهت هذه الجولة.</value>
+  </data>
+  <data name="RefusalVerdictAlreadyGiven" xml:space="preserve">
+    <value>قدّمت قرارك في هذه الجولة من قبل.</value>
+  </data>
+  <data name="RefusalUnknownVerdict" xml:space="preserve">
+    <value>اختر قرارًا.</value>
+  </data>
+  <data name="RefusalMissingVerdictComment" xml:space="preserve">
+    <value>اكتب تعليقًا يوضّح السبب.</value>
+  </data>
+  <data name="RefusalVerdictCommentTooLong" xml:space="preserve">
+    <value>التعليق طويل جدًا.</value>
+  </data>
+  <data name="RefusalStatusSetByReview" xml:space="preserve">
+    <value>مراجعة المهمة هي التي تحدد هذه الحالة.</value>
+  </data>
+  <data name="InboxViewReviewsForMe" xml:space="preserve">
+    <value>مراجعات بانتظاري</value>
+  </data>
 </root>

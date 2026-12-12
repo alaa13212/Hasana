@@ -1,9 +1,10 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @inject IStringLocalizer<Strings> Localizer
 
 <MenuBackdrop OnClick="OnClose"/>
 <div id="@($"{IdPrefix}status-menu-{TaskId}")" class="dropdown-content z-20 flex w-56 flex-col rounded-box border border-base-300 bg-base-100 p-1 shadow">
-    @foreach (WorkStatus status in STATUSES)
+    @foreach (WorkStatus status in Offered)
     {
         <button id="@($"{IdPrefix}status-{TaskId}-{status}")" type="button" class="@($"btn btn-ghost btn-sm justify-start {(status == Status ? "btn-active" : null)}")"
                 aria-current="@(status == Status ? "true" : null)" @onclick="() => PickAsync(status)">
@@ -27,6 +28,10 @@
     [Parameter, EditorRequired]
     public WorkStatus Status { get; set; }
 
+    /// <summary>Whether the task has a review, which leaves out the statuses only a review gives.</summary>
+    [Parameter]
+    public bool IsReviewed { get; set; }
+
     /// <summary>Runs with the status picked, unless it is the one the task has.</summary>
     [Parameter]
     public EventCallback<WorkStatus> OnPick { get; set; }
@@ -34,6 +39,8 @@
     /// <summary>Runs when the menu should close.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
+
+    private IEnumerable<WorkStatus> Offered => STATUSES.Where(status => !IsReviewed || status == Status || !status.IsSetByReview());
 
     private async Task PickAsync(WorkStatus status)
     {

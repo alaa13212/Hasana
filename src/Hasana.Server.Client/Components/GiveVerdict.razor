@@ -1,0 +1,42 @@
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IReviewService Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalForm @key="_verdict" Id="verdict-form" Model="_verdict" Send="SendAsync" SubmitText="@Localizer["SendVerdict"]" OnAccepted="AcceptedAsync">
+    <ChoiceChips TValue="Verdict" Id="verdict-choice" Label="@Localizer["VerdictChoice"]" Items="VERDICTS" ItemText="verdict => Localizer.Name(verdict)"
+                 IsPicked="verdict => verdict == _verdict.Verdict" ValueChanged="verdict => _verdict.Verdict = verdict"/>
+    <TextField Id="verdict-comment" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
+</RefusalForm>
+
+@code {
+    private static readonly IReadOnlyList<Verdict> VERDICTS = Enum.GetValues<Verdict>();
+
+    private VerdictForm _verdict = new();
+
+    /// <summary>The id of the task reviewed.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The number of the round the person answers.</summary>
+    [Parameter, EditorRequired]
+    public int Round { get; set; }
+
+    /// <summary>Runs once the server took the verdict.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    private Task SendAsync(VerdictForm verdict)
+    {
+        verdict.TaskId = TaskId;
+        verdict.Round = Round;
+        return Reviews.GiveVerdictAsync(verdict, CancellationToken.None);
+    }
+
+    private Task AcceptedAsync()
+    {
+        _verdict = new VerdictForm();
+        return OnAccepted.InvokeAsync();
+    }
+}

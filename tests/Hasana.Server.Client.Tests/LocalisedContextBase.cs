@@ -21,6 +21,7 @@ public abstract partial class LocalisedContextBase : BunitContext
     {
         Services.AddServerClient();
         Services.AddSingleton<IChangeFeed, StubChangeFeed>();
+        Services.AddSingleton<Application.Reviews.IReviewService, StubReviewService>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

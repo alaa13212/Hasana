@@ -7,6 +7,8 @@ public enum InboxView
 
     TeamIntake,
 
+    ReviewsForMe,
+
     Activity,
 
     Snoozed,

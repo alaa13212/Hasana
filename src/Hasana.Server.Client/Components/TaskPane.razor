@@ -51,6 +51,10 @@
                     <p class="task-title-input"><UserText Text="@titled.Name"/></p>
                 }
             </div>
+            @if (titled.Review is { } reviewed)
+            {
+                <ReviewSummary Review="reviewed"/>
+            }
         }
     </header>
     <div class="task-pane-body">
@@ -70,7 +74,7 @@
                 <PageSection Heading="@Localizer["Status"]" HeadingLevel="3" Class="task-property">
                     @if (task.CanEdit)
                     {
-                        <StatusPicker TaskId="TaskId" Status="task.Status" OnStatus="SetStatusAsync"/>
+                        <StatusPicker TaskId="TaskId" Status="task.Status" IsReviewed="task.Review is not null" OnStatus="SetStatusAsync"/>
                     }
                     else
                     {
@@ -123,6 +127,8 @@
                 <TaskTags Detail="task" OnChanged="ReloadAsync"/>
                 <TaskFollowers Detail="task" OnChanged="ReloadAsync"/>
             </div>
+
+            <TaskReview Detail="task" OnChanged="ReloadAsync"/>
 
             @if (task.CanEdit)
             {
@@ -244,7 +250,7 @@
         await Elements.SelectTextAsync(NAME_ID);
     }
 
-    private static TaskRow RowOf(TaskDetail task) => new(task.Id, task.Name, task.Status, task.Subtasks.Count, task.Assignee);
+    private static TaskRow RowOf(TaskDetail task) => new(task.Id, task.Name, task.Status, task.Subtasks.Count, task.Assignee, task.Review is not null);
 
     /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
     private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>
