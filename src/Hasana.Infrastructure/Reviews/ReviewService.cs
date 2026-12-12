@@ -14,7 +14,6 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Hasana.Infrastructure.Reviews;
 
@@ -51,7 +50,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException exception) when (exception.IsDuplicate())
         {
             throw new RefusedException(Refusal.ReviewAlreadyRequested);
         }

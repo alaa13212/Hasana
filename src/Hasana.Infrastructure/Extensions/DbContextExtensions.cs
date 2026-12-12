@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Hasana.Infrastructure.Extensions;
 
@@ -8,8 +9,8 @@ internal static class DbContextExtensions
     private const int MAX_ATTEMPTS = 50;
 
     /// <summary>
-    ///     Runs <paramref name="change" />, which reads what it changes and saves it, again on fresh data while another save of a row
-    ///     it changes wins the race.
+    ///     Runs <paramref name="change" />, which reads what it changes and saves it, again on fresh data while another save of the
+    ///     same rows wins the race.
     /// </summary>
     public static async Task ChangeResolvingConflictsAsync(this DbContext db, Func<Task> change)
     {
@@ -20,10 +21,18 @@ internal static class DbContextExtensions
                 await change();
                 return;
             }
-            catch (DbUpdateConcurrencyException) when (attempt < MAX_ATTEMPTS)
+            catch (DbUpdateException exception) when (attempt < MAX_ATTEMPTS && IsLostRace(exception))
             {
                 db.ChangeTracker.Clear();
             }
         }
     }
+
+    /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
+    public static bool IsDuplicate(this DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    /// <summary>Whether another save changed a row first, or added the one this save adds.</summary>
+    private static bool IsLostRace(DbUpdateException exception) =>
+        exception is DbUpdateConcurrencyException || exception.IsDuplicate();
 }

@@ -214,6 +214,23 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Two_resubmissions_at_the_same_time_start_one_round()
+    {
+        for (int round = 2; round < 7; round++)
+        {
+            if (round == 2)
+                await RequestAsync(_sara);
+
+            await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, Round = round - 1, Verdict = Verdict.RequestChanges, Comment = "Again" }, Ct);
+            Exception?[] results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Record.ExceptionAsync(() => _mona.Reviews.ResubmitAsync(_task, Ct)).AsTask()));
+
+            Assert.Single(results, result => result is null);
+            Assert.All(results.OfType<Exception>(), result => Assert.Equal(Refusal.ReviewStillPending, Assert.IsType<RefusedException>(result).Reason));
+            Assert.Equal(round, (await DetailAsync()).Review!.Rounds.Count);
+        }
+    }
+
+    [Fact]
     public async Task A_resubmission_leaves_out_reviewers_who_may_no_longer_review()
     {
         await RequestAsync((ApprovalRule.AtLeast, 2), _sara, _omar);
