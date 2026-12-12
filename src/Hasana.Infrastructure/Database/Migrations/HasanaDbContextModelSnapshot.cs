@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212183646_AddClaimingPolicy";
+    public override string LastMigrationId => "20261212193100_AddHandOffs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -988,6 +988,42 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("custom_field_options");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_hand_offs");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_hand_offs_person_id");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_hand_offs_task_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_hand_offs_team_id");
+
+                b.ToTable("hand_offs");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
             {
                 b.Property<long>("ProjectId")
@@ -1754,6 +1790,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("CustomField");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_hand_offs_people_person_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany("HandOffs")
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_hand_offs_tasks_task_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_hand_offs_teams_team_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Task");
+
+                b.Navigation("Team");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
             {
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
@@ -2039,6 +2105,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ancestors");
 
                 b.Navigation("Followers");
+
+                b.Navigation("HandOffs");
 
                 b.Navigation("Homes");
 

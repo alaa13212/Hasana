@@ -45,6 +45,8 @@ internal sealed class StubTaskService : ITaskService
 
     public List<ReturnTaskForm> Returns { get; } = new();
 
+    public List<HandOffForm> HandOffs { get; } = new();
+
     /// <summary>The teams the pane offers for any task; none until a test adds some.</summary>
     public List<TeamChoice> Destinations { get; } = new();
 
@@ -81,6 +83,13 @@ internal sealed class StubTaskService : ITaskService
     {
         RefuseIfSet();
         Returns.Add(new ReturnTaskForm { TaskId = form.TaskId, Note = form.Note });
+        return Task.CompletedTask;
+    }
+
+    public Task HandOffAsync(HandOffForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        HandOffs.Add(new HandOffForm { TaskId = form.TaskId, TeamId = form.TeamId });
         return Task.CompletedTask;
     }
 

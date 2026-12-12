@@ -1848,4 +1848,22 @@
   <data name="RefusalAlreadyInThatIntake" xml:space="preserve">
     <value>المهمة موجودة في طلبات ذلك الفريق بالفعل.</value>
   </data>
+  <data name="HandOff" xml:space="preserve">
+    <value>تسليم لفريق آخر</value>
+  </data>
+  <data name="HandOffTo" xml:space="preserve">
+    <value>التسليم إلى</value>
+  </data>
+  <data name="RequestChain" xml:space="preserve">
+    <value>سلسلة الطلب</value>
+  </data>
+  <data name="ActivityHandedOff" xml:space="preserve">
+    <value>سلّم المهمة من فريق {0} إلى طلبات فريق {1}</value>
+  </data>
+  <data name="RefusalAlreadyInThatTeam" xml:space="preserve">
+    <value>المهمة لدى ذلك الفريق بالفعل.</value>
+  </data>
+  <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
+    <value>أعد فتح المهمة قبل تسليمها.</value>
+  </data>
 </root>

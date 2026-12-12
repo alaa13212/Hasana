@@ -86,4 +86,7 @@ public enum ActivityKind
 
     /// <summary>A duplicate was merged into the task, with that task's name as the to value and its id as the target id.</summary>
     MergedFrom,
+
+    /// <summary>The assignee handed the task off, from their team's name to the other's, with the new team's id as the target id.</summary>
+    HandedOff,
 }

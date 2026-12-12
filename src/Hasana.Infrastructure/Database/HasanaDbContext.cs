@@ -69,6 +69,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
+    public DbSet<HandOff> HandOffs => Set<HandOff>();
+
     public DbSet<Comment> Comments => Set<Comment>();
 
     public DbSet<Mention> Mentions => Set<Mention>();

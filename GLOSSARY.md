@@ -119,6 +119,10 @@ A team's queue of open tasks assigned to the team with no person yet; anyone can
 Moving an intake item to another team's intake, keeping its requester.
 _Avoid_: Hand-off (that is an assignee passing their task to another team)
 
+**Hand-off**:
+An assignee passing their open task to another team, by handing it off or by assigning that team or one of its people, who joins the task's Request chain; the task waits in that team's Intake, unless the assignee may assign that person directly.
+_Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that keeps the team)
+
 **Triage**:
 What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward.
 
@@ -223,7 +227,7 @@ Rich text a person writes on a task that anyone who can read the task may add; i
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, Forwards, Declines, merges into another task and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
@@ -244,7 +248,7 @@ A day of the organisation's one work week, in the organisation's time zone; holi
 The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers.
 
 **Request chain**:
-The people a task has passed through by hand-off, from its Requester to its assignee; the person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
+The people a task has passed through by hand-off, from its Requester to its assignee, each hand-off adding the one who made it, also when it goes back to a team already there; Forwards, returns, Claims and assignments inside a team or by someone else than the assignee add nobody. The person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
 
 **Follower**:
 A person who receives a task's updates without being its assignee; anyone who may read a task can follow it, and only for themselves.

@@ -70,6 +70,9 @@ public sealed class TaskItem : ISectioned
 
     public List<TaskFollower> Followers { get; set; } = new();
 
+    /// <summary>Every time an assignee passed the task to another team.</summary>
+    public List<HandOff> HandOffs { get; set; } = new();
+
     /// <summary>The projects that list the task, the one that owns it among them; for a subtask, only those it was added to itself, beside the ones its ancestors live in.</summary>
     public List<TaskHome> Homes { get; set; } = new();
 
@@ -103,6 +106,28 @@ public sealed class TaskItem : ISectioned
         else if (!isAlreadyClosed)
             ClosedAt = now;
     }
+
+    /// <summary>Whether the person with <paramref name="personId" /> moving the task to <paramref name="placement" /> hands it off: it is open, theirs and leaves their team.</summary>
+    public bool IsHandOff(long personId, AssignmentPlacement placement) => !IsClosed && AssigneeId == personId && AssigneeTeamId != placement.TeamId;
+
+    /// <summary>
+    ///     The people the task passed through: its Requester, whoever handed it off, then its assignee, nobody twice in a row. Needs
+    ///     <see cref="Requester" />, <see cref="Assignee" /> and <see cref="HandOffs" /> with their people loaded.
+    /// </summary>
+    public IReadOnlyList<Person> RequestChain()
+    {
+        List<Person> chain = new();
+        foreach (Person person in HandOffs.OrderBy(handOff => handOff.Id).Select(handOff => handOff.Person).Prepend(Requester).Append(Assignee).OfType<Person>())
+        {
+            if (chain.LastOrDefault()?.Id != person.Id)
+                chain.Add(person);
+        }
+
+        return chain;
+    }
+
+    /// <summary>The one just before the assignee in <see cref="RequestChain" />; null while the task has no assignee or the chain starts with them.</summary>
+    public Person? PersonBeforeAssignee() => Assignee is null ? null : RequestChain().SkipLast(1).LastOrDefault();
 
     /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
     public void Place(AssignmentPlacement placement)
