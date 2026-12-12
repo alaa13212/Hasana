@@ -23,44 +23,40 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
     public async Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-        if (task.IsClosed)
-            throw new RefusedException(Refusal.ClosedTaskNotReviewed);
-
-        if (await db.WorkReviews.AnyAsync(review => review.TaskId == task.Id, cancellationToken))
-            throw new RefusedException(Refusal.ReviewAlreadyRequested);
-
-        long authorId = session.RequirePersonId();
-        if (VerdictRule.Check(new ReviewRequest(authorId, form.ReviewerIds, form.Rule, form.ApprovalsAsked)) is { } denial)
-            throw new RefusedException(RefusalOf(denial));
-
-        await RequireReviewersAsync(task, form.ReviewerIds, cancellationToken);
-        WorkReview added = new()
+        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
-            TaskId = task.Id,
-            AuthorId = authorId,
-            Rule = form.Rule,
-            ApprovalsAsked = form.IsCounted ? form.ApprovalsAsked : null,
-            Reviewers = form.ReviewerIds.Select(id => new ReviewReviewer { PersonId = id }).ToList(),
-        };
-        db.WorkReviews.Add(added);
-        DateTimeOffset now = clock.GetUtcNow();
-        activity.MoveStatus(task, new StatusMove(added.Submit(now), now));
-        await notices.ProduceReviewRequestedAsync(task, form.ReviewerIds, cancellationToken);
-        try
-        {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+            if (task.IsClosed)
+                throw new RefusedException(Refusal.ClosedTaskNotReviewed);
+
+            if (await db.WorkReviews.AnyAsync(review => review.TaskId == task.Id, cancellationToken))
+                throw new RefusedException(Refusal.ReviewAlreadyRequested);
+
+            long authorId = session.RequirePersonId();
+            List<long> required = await ReadRequiredAsync(task, await ReadEligibleAsync(task, cancellationToken), cancellationToken);
+            List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => TermsOf(deliverable, new Seating(required, authorId))).ToList();
+            Require(asked);
+            await RequireReviewersAsync(task, NamedIn(form), cancellationToken);
+            WorkReview added = new() { TaskId = task.Id };
+            db.WorkReviews.Add(added);
+            DateTimeOffset now = clock.GetUtcNow();
+            foreach (DeliverableTerms terms in asked)
+            {
+                Deliverable deliverable = new();
+                deliverable.Apply(terms);
+                added.Add(deliverable, new RoundStart(authorId, now, task.Project.ShouldCountStaleApprovals));
+            }
+
+            activity.MoveStatus(task, new StatusMove(added.StatusWhen(task.Project.ShouldCompleteOnApproval), now));
+            await notices.ProduceReviewRequestedAsync(task, asked.SelectMany(terms => terms.ReviewerIds).Distinct().ToList(), cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception.IsDuplicate())
-        {
-            throw new RefusedException(Refusal.ReviewAlreadyRequested);
-        }
+        });
     }
 
-    public Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken)
+    public async Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        return db.ChangeResolvingConflictsAsync(async () =>
+        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             WorkReview review = await RequireReviewAsync(task, cancellationToken);
@@ -68,27 +64,64 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
                 throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
             long personId = session.RequirePersonId();
-            List<long> asked = review.Reviewers.Select(reviewer => reviewer.PersonId).ToList();
-            if (asked.Contains(personId) || form.ReviewerIds.Contains(personId))
+            HashSet<(long Deliverable, long Person)> before = SeatsOf(review);
+            if (before.Any(seat => seat.Person == personId) || NamedIn(form).Contains(personId))
                 throw new RefusedException(Refusal.AuthorCannotReview);
 
-            ReviewRequest request = new(review.AuthorId, form.ReviewerIds, form.Rule, form.ApprovalsAsked);
-            if (VerdictRule.Check(request) is { } denial)
-                throw new RefusedException(RefusalOf(denial));
+            List<long> named = form.Deliverables.Select(deliverable => deliverable.Id).OfType<long>().ToList();
+            if (named.Distinct().Count() != named.Count || named.Any(id => review.Deliverables.All(deliverable => deliverable.Id != id)))
+                throw new RefusedException(Refusal.UnknownDeliverable);
 
-            await RequireReviewersAsync(task, form.ReviewerIds, cancellationToken);
+            List<long> required = await ReadRequiredAsync(task, await ReadEligibleAsync(task, cancellationToken), cancellationToken);
+            List<(Deliverable? Existing, DeliverableTerms Terms)> asked = form.Deliverables.Select(deliverableForm =>
+            {
+                Deliverable? existing = review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableForm.Id);
+                return (existing, TermsOf(deliverableForm, new Seating(required, existing?.CurrentRound.AuthorId ?? personId)));
+            }).ToList();
+            Require(asked.Select(pair => pair.Terms).ToList());
+            List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id)).ToList();
+            if (removed.Any(deliverable => deliverable.HasVerdicts))
+                throw new RefusedException(Refusal.DeliverableHasVerdicts);
+
+            if (asked.Any(pair => pair.Terms.IsOptional && pair.Existing is { IsOptional: false, IsSentBack: true }))
+                throw new RefusedException(Refusal.DeliverableSentBack);
+
+            await RequireReviewersAsync(task, NamedIn(form), cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.ReviewChanged));
-            if (review.Change(request) is { } status)
-                activity.MoveStatus(task, new StatusMove(status, clock.GetUtcNow()));
+            DateTimeOffset now = clock.GetUtcNow();
+            bool isCompletedByApproval = task.Project.ShouldCompleteOnApproval;
+            WorkStatus status = review.StatusWhen(isCompletedByApproval);
+            bool isWithdrawn = review.IsWithdrawn;
+            foreach (Deliverable deliverable in removed)
+                review.Remove(deliverable);
 
-            if (review.CurrentRound.EndedAt is null)
-                await notices.ProduceReviewRequestedAsync(task, form.ReviewerIds.Except(asked).ToList(), cancellationToken);
+            foreach ((Deliverable? existing, DeliverableTerms terms) in asked)
+            {
+                if (existing is not null)
+                {
+                    review.Change(existing, terms);
+                    continue;
+                }
 
+                Deliverable added = new();
+                added.Apply(terms);
+                review.Add(added, new RoundStart(personId, now, task.Project.ShouldCountStaleApprovals, isWithdrawn));
+            }
+
+            if (review.Deliverables.Any(deliverable => !deliverable.IsOver) && review.StatusWhen(isCompletedByApproval) is { } next && next != status)
+                activity.MoveStatus(task, new StatusMove(next, now));
+
+            await db.SaveChangesAsync(cancellationToken);
+            List<long> told = review.Deliverables.Where(deliverable => !deliverable.IsOver)
+                .SelectMany(deliverable => deliverable.Reviewers.Where(reviewer => !before.Contains((deliverable.Id, reviewer.PersonId))).Select(reviewer => reviewer.PersonId))
+                .Distinct()
+                .ToList();
+            await notices.ProduceReviewRequestedAsync(task, told, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
     }
 
-    public Task CancelRequestAsync(long taskId, CancellationToken cancellationToken) => db.ChangeResolvingConflictsAsync(async () =>
+    public Task CancelRequestAsync(long taskId, CancellationToken cancellationToken) => db.ChangeHoldingTasksAsync([taskId], async () =>
     {
         TaskItem task = await tasks.FindForChangeAsync(taskId, cancellationToken);
         WorkReview review = await RequireReviewAsync(task, cancellationToken);
@@ -96,51 +129,64 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             throw new RefusedException(Refusal.ReviewRoundOver);
 
         DateTimeOffset now = clock.GetUtcNow();
+        bool didWait = review.IsWaiting;
+        review.Cancel(now);
         activity.Record(task, new ActivityChange(ActivityKind.ReviewCancelled));
-        activity.MoveStatus(task, new StatusMove(review.Cancel(now), now));
+        if (didWait)
+            activity.MoveStatus(task, new StatusMove(WorkStatus.InProgress, now));
+
         await db.SaveChangesAsync(cancellationToken);
     });
 
-    public Task ResubmitAsync(long taskId, CancellationToken cancellationToken) => db.ChangeResolvingConflictsAsync(async () =>
+    public Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken) => db.ChangeHoldingTasksAsync([form.TaskId], async () =>
     {
-        TaskItem task = await tasks.FindForChangeAsync(taskId, cancellationToken);
+        TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         WorkReview review = await RequireReviewAsync(task, cancellationToken);
-        if (review.IsPending)
+        Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
+        if (deliverable.IsPending)
             throw new RefusedException(Refusal.ReviewStillPending);
 
         if (task.IsClosed)
             throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
         long authorId = session.RequirePersonId();
-        if (review.Reviewers.Any(reviewer => reviewer.PersonId == authorId))
+        if (deliverable.Reviewers.Any(reviewer => reviewer.PersonId == authorId))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
         List<PersonSummary> eligible = await ReadEligibleAsync(task, cancellationToken);
-        review.Reviewers.RemoveAll(reviewer => eligible.All(person => person.Id != reviewer.PersonId));
-        if (review.Reviewers.Count == 0)
+        List<long> required = deliverable.IsOptional ? [] : (await ReadRequiredAsync(task, eligible, cancellationToken)).Where(id => id != authorId).ToList();
+        List<long> still = deliverable.Reviewers.Select(reviewer => reviewer.PersonId).Where(id => eligible.Any(person => person.Id == id)).Union(required).ToList();
+        if (still.Count == 0)
             throw new RefusedException(Refusal.MissingReviewer);
 
-        review.AuthorId = authorId;
+        review.Change(deliverable, new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, deliverable.ApprovalsAsked));
         DateTimeOffset now = clock.GetUtcNow();
-        activity.MoveStatus(task, new StatusMove(review.Submit(now), now));
-        await notices.ProduceReviewRequestedAsync(task, review.Reviewers.Select(reviewer => reviewer.PersonId).ToList(), cancellationToken);
+        review.Submit(deliverable, new RoundStart(authorId, now, task.Project.ShouldCountStaleApprovals));
+        if (!deliverable.IsOptional)
+            activity.MoveStatus(task, new StatusMove(review.StatusWhen(task.Project.ShouldCompleteOnApproval), now));
+
+        await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.ToList(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     });
 
     public async Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeResolvingConflictsAsync(async () =>
+        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             WorkReview review = await RequireReviewAsync(task, cancellationToken);
+            Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
             long personId = session.RequirePersonId();
-            if (review.Check(new VerdictAttempt(personId, form.Verdict, form.Round)) is { } denial)
+            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round)) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
             DateTimeOffset now = clock.GetUtcNow();
             ReviewVerdict verdict = new() { ReviewerId = personId, Kind = form.Verdict, Comment = form.Comment.Trim(), At = now };
-            if (review.Answer(verdict) is { } status)
+            bool isCompletedByApproval = task.Project.ShouldCompleteOnApproval;
+            WorkStatus before = review.StatusWhen(isCompletedByApproval);
+            review.Answer(deliverable, verdict);
+            if (review.StatusWhen(isCompletedByApproval) is { } status && status != before)
                 activity.MoveStatus(task, new StatusMove(status, now));
 
             await notices.ProduceVerdictAsync(task, verdict, cancellationToken);
@@ -148,15 +194,42 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         });
     }
 
-    public async Task<IReadOnlyList<PersonSummary>> GetCandidatesAsync(long taskId, CancellationToken cancellationToken)
+    public async Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         if (!await tasks.CanChangeAsync(task, cancellationToken))
-            return [];
+            return new ReviewRequestOptions([], []);
 
         long personId = session.RequirePersonId();
-        return (await ReadEligibleAsync(task, cancellationToken)).Where(person => person.Id != personId).ToList();
+        List<PersonSummary> candidates = (await ReadEligibleAsync(task, cancellationToken)).Where(person => person.Id != personId).ToList();
+        List<long> required = await ReadRequiredAsync(task, candidates, cancellationToken);
+        return new ReviewRequestOptions(candidates, candidates.Where(person => required.Contains(person.Id)).ToList());
     }
+
+    private static List<long> NamedIn(RequestApprovalForm form) => form.Deliverables.SelectMany(deliverable => deliverable.ReviewerIds).Distinct().ToList();
+
+    private static HashSet<(long Deliverable, long Person)> SeatsOf(WorkReview review) =>
+        review.Deliverables.SelectMany(deliverable => deliverable.Reviewers.Select(reviewer => (deliverable.Id, reviewer.PersonId))).ToHashSet();
+
+    /// <summary>What the form asks of a deliverable seated as <paramref name="seating" /> says, with the required reviewers added to one that is not optional.</summary>
+    private static DeliverableTerms TermsOf(DeliverableForm form, Seating seating)
+    {
+        List<long> asked = form.IsOptional ? [] : seating.RequiredIds.Where(id => id != seating.AuthorId).ToList();
+        List<long> reviewers = form.ReviewerIds.Concat(asked.Except(form.ReviewerIds)).ToList();
+        if (VerdictRule.Check(new ReviewRequest(seating.AuthorId, reviewers, form.Rule, form.ApprovalsAsked)) is { } denial)
+            throw new RefusedException(RefusalOf(denial));
+
+        return new DeliverableTerms(form.Name.Trim(), form.IsOptional, reviewers, asked, form.Rule, form.ApprovalsAsked);
+    }
+
+    private static void Require(IReadOnlyList<DeliverableTerms> deliverables)
+    {
+        if (VerdictRule.Check(deliverables) is { } denial)
+            throw new RefusedException(RefusalOf(denial));
+    }
+
+    private static Deliverable RequireDeliverable(WorkReview review, long deliverableId) =>
+        review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableId) ?? throw new RefusedException(Refusal.UnknownDeliverable);
 
     private static Refusal RefusalOf(ReviewRequestDenial denial) => denial switch
     {
@@ -164,6 +237,9 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         ReviewRequestDenial.ReviewerTwice => Refusal.DuplicateReviewer,
         ReviewRequestDenial.AuthorReviews => Refusal.AuthorCannotReview,
         ReviewRequestDenial.ApprovalCount => Refusal.InvalidApprovalCount,
+        ReviewRequestDenial.NoRequiredDeliverable => Refusal.NoRequiredDeliverable,
+        ReviewRequestDenial.UnnamedDeliverable => Refusal.MissingDeliverableName,
+        ReviewRequestDenial.DeliverableTwice => Refusal.DuplicateDeliverableName,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 
@@ -175,12 +251,8 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 
-    private async Task<WorkReview> RequireReviewAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        WorkReview review = await reviews.FindAsync(task.Id, cancellationToken) ?? throw new RefusedException(Refusal.NoReview);
-        await db.Entry(task).ReloadAsync(cancellationToken);
-        return review;
-    }
+    private async Task<WorkReview> RequireReviewAsync(TaskItem task, CancellationToken cancellationToken) =>
+        await reviews.FindAsync(task.Id, cancellationToken) ?? throw new RefusedException(Refusal.NoReview);
 
     /// <summary>Refuses unless every one of <paramref name="reviewerIds" /> is an active person who may review <paramref name="task" />.</summary>
     private async Task RequireReviewersAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
@@ -191,6 +263,16 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         List<PersonSummary> eligible = await ReadEligibleAsync(task, cancellationToken);
         if (reviewerIds.Any(id => eligible.All(person => person.Id != id)))
             throw new RefusedException(Refusal.GuestCannotReview);
+    }
+
+    /// <summary>The ids of the people among <paramref name="eligible" /> the owning project of <paramref name="task" /> requires.</summary>
+    private async Task<List<long>> ReadRequiredAsync(TaskItem task, List<PersonSummary> eligible, CancellationToken cancellationToken)
+    {
+        List<long> required = await db.ProjectRequiredReviewers
+            .Where(rule => rule.ProjectId == task.ProjectId)
+            .Select(rule => rule.PersonId)
+            .ToListAsync(cancellationToken);
+        return required.Where(id => eligible.Any(person => person.Id == id)).ToList();
     }
 
     /// <summary>The active people who may review <paramref name="task" />, which needs its project loaded, by name.</summary>
@@ -213,4 +295,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             .ToListAsync(cancellationToken);
         return people.Select(PersonSummary.From).ToList();
     }
+
+    /// <summary>Who a project requires on a deliverable, and who asks for its current round.</summary>
+    private readonly record struct Seating(IReadOnlyList<long> RequiredIds, long AuthorId);
 }

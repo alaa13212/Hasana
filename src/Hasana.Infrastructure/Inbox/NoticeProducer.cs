@@ -71,7 +71,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             _ => throw new ArgumentOutOfRangeException(nameof(verdict)),
         };
         Notice notice = new() { Kind = kind, ActorId = verdict.ReviewerId, TaskId = task.Id, At = verdict.At };
-        await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? task.Review!.AuthorId])], cancellationToken);
+        await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? verdict.Round.AuthorId])], cancellationToken);
     }
 
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)

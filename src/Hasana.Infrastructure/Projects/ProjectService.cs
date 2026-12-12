@@ -8,6 +8,7 @@ using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -176,6 +177,37 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         await db.Projects.Where(project => project.Id == form.ProjectId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(project => project.Visibility, form.Visibility), cancellationToken);
+    }
+
+    public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)
+    {
+        Project project = await access.RequireReadAsync(projectId, cancellationToken);
+        List<Person> required = await db.ProjectRequiredReviewers.AsNoTracking()
+            .Where(rule => rule.ProjectId == projectId)
+            .OrderBy(rule => rule.Person.Name).ThenBy(rule => rule.PersonId)
+            .Select(rule => rule.Person)
+            .ToListAsync(cancellationToken);
+        return new ProjectReviewRules(project.ShouldCompleteOnApproval, project.ShouldCountStaleApprovals, required.Select(PersonSummary.From).ToList());
+    }
+
+    public async Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
+        List<long> wanted = form.RequiredReviewerIds.Distinct().ToList();
+        await db.ChangeHoldingProjectAsync(form.ProjectId, async () =>
+        {
+            Project project = await db.Projects.Include(item => item.RequiredReviewers).SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            List<long> added = wanted.Where(id => project.RequiredReviewers.All(rule => rule.PersonId != id)).ToList();
+            if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Count)
+                throw new RefusedException(Refusal.UnknownPerson);
+
+            project.ShouldCompleteOnApproval = form.ShouldCompleteOnApproval;
+            project.ShouldCountStaleApprovals = form.ShouldCountStaleApprovals;
+            project.RequiredReviewers.RemoveAll(rule => !wanted.Contains(rule.PersonId));
+            project.RequiredReviewers.AddRange(added.Select(id => new ProjectRequiredReviewer { PersonId = id }));
+            await db.SaveChangesAsync(cancellationToken);
+        });
     }
 
     public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)

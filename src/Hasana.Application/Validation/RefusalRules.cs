@@ -13,12 +13,18 @@ public static class RefusalRules
             .Select(rule => new FieldRefusal(rule.Property.Name, rule.Attribute.Refusal))
             .ToList();
 
-    /// <summary>Refuses with the first rule <paramref name="form" />'s answers fail, if any.</summary>
+    /// <summary>Refuses with the first rule the answers of <paramref name="form" />, or of its parts, fail, if any.</summary>
     public static void Enforce(object form)
     {
-        if (Check(form) is [{ } first, ..])
-            throw new RefusedException(first.Refusal);
+        foreach (object part in FormsOf(form))
+        {
+            if (Check(part) is [{ } first, ..])
+                throw new RefusedException(first.Refusal);
+        }
     }
+
+    /// <summary><paramref name="form" />, then its parts when it is an <see cref="ICompositeForm" />.</summary>
+    public static IEnumerable<object> FormsOf(object form) => form is ICompositeForm composite ? composite.Parts.Prepend(form) : [form];
 
     /// <summary>The property of <paramref name="formType" /> whose rule refuses with <paramref name="refusal" />; null when no answer does.</summary>
     public static string? FieldOf(Type formType, Refusal refusal) =>

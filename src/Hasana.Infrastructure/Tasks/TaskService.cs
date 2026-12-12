@@ -141,7 +141,6 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             WorkReview? review = await reviews.FindAsync(task.Id, cancellationToken);
-            await db.Entry(task).ReloadAsync(cancellationToken);
             if (form.Status == task.Status)
                 return;
 

@@ -11,10 +11,17 @@
                 <li @key="person.Id" class="person-chip">
                     <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
                     <UserText Text="@person.Name"/>
-                    <button id="@($"{Id}-remove-{person.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveMember", person.Name]"
-                            @onclick="() => ValueChanged.InvokeAsync(Value.Where(id => id != person.Id).ToList())">
-                        <Icon Name="IconName.Close" Class="size-3"/>
-                    </button>
+                    @if (Locked.Contains(person.Id))
+                    {
+                        <span class="badge badge-ghost badge-sm">@Localizer["RequiredReviewer"]</span>
+                    }
+                    else
+                    {
+                        <button id="@($"{Id}-remove-{person.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveMember", person.Name]"
+                                @onclick="() => ValueChanged.InvokeAsync(Value.Where(id => id != person.Id).ToList())">
+                            <Icon Name="IconName.Close" Class="size-3"/>
+                        </button>
+                    }
                 </li>
             }
         </ul>
@@ -40,6 +47,10 @@
 
     [Parameter]
     public EventCallback<IReadOnlyList<long>> ValueChanged { get; set; }
+
+    /// <summary>The ids of the picked people who cannot be taken off.</summary>
+    [Parameter]
+    public IReadOnlyList<long> Locked { get; set; } = [];
 
     /// <summary>No one, then everyone not picked yet.</summary>
     private IReadOnlyList<long?> Candidates => [null, .. People.Where(person => !Value.Contains(person.Id)).Select(person => (long?)person.Id)];

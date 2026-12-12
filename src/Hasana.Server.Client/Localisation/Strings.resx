@@ -1866,4 +1866,85 @@
   <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
     <value>Reopen the task before handing it off.</value>
   </data>
+  <data name="FeedModeReviews" xml:space="preserve">
+    <value>Reviews</value>
+  </data>
+  <data name="ReviewSubmitted" xml:space="preserve">
+    <value>asked for review</value>
+  </data>
+  <data name="NoReviewActivity" xml:space="preserve">
+    <value>No review activity yet.</value>
+  </data>
+  <data name="DeliverableName" xml:space="preserve">
+    <value>Deliverable name</value>
+  </data>
+  <data name="DeliverableNameHint" xml:space="preserve">
+    <value>Needed only when there are several.</value>
+  </data>
+  <data name="OptionalDeliverable" xml:space="preserve">
+    <value>Optional</value>
+  </data>
+  <data name="OptionalDeliverableToggle" xml:space="preserve">
+    <value>Optional: approval does not wait for it</value>
+  </data>
+  <data name="AddDeliverable" xml:space="preserve">
+    <value>Add deliverable</value>
+  </data>
+  <data name="RemoveDeliverable" xml:space="preserve">
+    <value>Remove deliverable</value>
+  </data>
+  <data name="RequiredReviewer" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="ApprovedEarlier" xml:space="preserve">
+    <value>Approved an earlier round</value>
+  </data>
+  <data name="ReviewRules" xml:space="preserve">
+    <value>Review rules</value>
+  </data>
+  <data name="EditReviewRules" xml:space="preserve">
+    <value>Edit review rules</value>
+  </data>
+  <data name="SaveReviewRules" xml:space="preserve">
+    <value>Save rules</value>
+  </data>
+  <data name="ApprovalCompletesTask" xml:space="preserve">
+    <value>Approval completes the task</value>
+  </data>
+  <data name="ApprovalLeavesTaskOpen" xml:space="preserve">
+    <value>An approved task stays open</value>
+  </data>
+  <data name="StaleApprovalsCount" xml:space="preserve">
+    <value>Approvals still count after the work is submitted again</value>
+  </data>
+  <data name="StaleApprovalsDoNotCount" xml:space="preserve">
+    <value>Approvals are asked again after the work is submitted again</value>
+  </data>
+  <data name="RequiredReviewers" xml:space="preserve">
+    <value>Required reviewers</value>
+  </data>
+  <data name="NoRequiredReviewers" xml:space="preserve">
+    <value>No required reviewers</value>
+  </data>
+  <data name="RefusalNoRequiredDeliverable" xml:space="preserve">
+    <value>Keep at least one deliverable that is not optional.</value>
+  </data>
+  <data name="RefusalMissingDeliverableName" xml:space="preserve">
+    <value>Name every deliverable when there are several.</value>
+  </data>
+  <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
+    <value>Two deliverables have the same name.</value>
+  </data>
+  <data name="RefusalDeliverableNameTooLong" xml:space="preserve">
+    <value>That deliverable name is too long.</value>
+  </data>
+  <data name="RefusalUnknownDeliverable" xml:space="preserve">
+    <value>That deliverable is no longer on the review.</value>
+  </data>
+  <data name="RefusalDeliverableHasVerdicts" xml:space="preserve">
+    <value>A deliverable someone has answered cannot be removed.</value>
+  </data>
+  <data name="RefusalDeliverableSentBack" xml:space="preserve">
+    <value>A deliverable that was sent back cannot be made optional.</value>
+  </data>
 </root>

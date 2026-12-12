@@ -21,6 +21,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed partial class TaskReviewTests : LocalisedContextBase
 {
     private const long TASK = 21;
+    private const long DELIVERABLE = 5;
 
     private static readonly DateTimeOffset SUBMITTED = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
@@ -55,13 +56,13 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(title, pane.Find("#request-approval-open").TextContent.Trim());
-        Assert.Equal(reviewers, pane.Find("label:has(> #review-reviewers) > span").TextContent);
-        Assert.Empty(pane.FindAll("#review-reviewers-picked li"));
-        Assert.Equal(rule, pane.Find("label:has(> #review-rule) > span").TextContent);
-        Assert.Equal([all, any, number], pane.FindAll("#review-rule option").Select(option => option.TextContent));
-        Assert.Empty(pane.FindAll("#review-approvals"));
-        pane.Find("#review-rule").Change("2");
-        Assert.Equal(needed, pane.Find("label[for=review-approvals]").TextContent.Trim());
+        Assert.Equal(reviewers, pane.Find("label:has(> #review-reviewers-0) > span").TextContent);
+        Assert.Empty(pane.FindAll("#review-reviewers-0-picked li"));
+        Assert.Equal(rule, pane.Find("label:has(> #review-rule-0) > span").TextContent);
+        Assert.Equal([all, any, number], pane.FindAll("#review-rule-0 option").Select(option => option.TextContent));
+        Assert.Empty(pane.FindAll("#review-approvals-0"));
+        pane.Find("#review-rule-0").Change("2");
+        Assert.Equal(needed, pane.Find("label[for=review-approvals-0]").TextContent.Trim());
         AssertFitsAPhone(pane);
     }
 
@@ -71,15 +72,16 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find("#review-reviewers").Change("2");
-        pane.Find("#review-reviewers").Change("1");
-        pane.Find("#review-rule").Change("2");
-        pane.Find("#review-approvals").Change("1");
+        pane.Find("#review-reviewers-0").Change("2");
+        pane.Find("#review-reviewers-0").Change("1");
+        pane.Find("#review-rule-0").Change("2");
+        pane.Find("#review-approvals-0").Change("1");
         pane.Find("#request-approval-form").Submit();
 
         RequestApprovalForm sent = Assert.Single(_reviews.Requests);
-        Assert.Equal((TASK, ApprovalRule.AtLeast, 1), (sent.TaskId, sent.Rule, sent.ApprovalsAsked));
-        Assert.Equal([StubReviewService.SARA.Id, StubReviewService.OMAR.Id], sent.ReviewerIds);
+        DeliverableForm asked = Assert.Single(sent.Deliverables);
+        Assert.Equal((TASK, ApprovalRule.AtLeast, 1), (sent.TaskId, asked.Rule, asked.ApprovalsAsked));
+        Assert.Equal([StubReviewService.SARA.Id, StubReviewService.OMAR.Id], asked.ReviewerIds);
     }
 
     [Fact]
@@ -90,7 +92,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
 
         pane.Find("#request-approval-form").Submit();
 
-        Assert.Equal("Pick at least one reviewer.", pane.Find("#review-reviewers-refusal").TextContent);
+        Assert.Equal("Pick at least one reviewer.", pane.Find("#review-reviewers-0-refusal").TextContent);
         Assert.Empty(_reviews.Requests);
     }
 
@@ -114,7 +116,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     public void The_header_says_how_many_approved_and_who_is_waited_on(string code, string header)
     {
         UseLanguage(code);
-        Reviewed(Review(ReviewOutcome.Pending) with { Approvals = 2, ApprovalsNeeded = 3, WaitingOn = [StubReviewService.SARA] });
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { Approvals = 2, ApprovalsNeeded = 3, WaitingOn = [StubReviewService.SARA] });
 
         IRenderedComponent<TaskPane> pane = Show();
 
@@ -142,7 +144,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
             StubReviewService.SARA, StubReviewService.OMAR,
             .. Enumerable.Range(1, 11).Select(index => new PersonSummary(100 + index, $"Person {index}", string.Empty)),
         ];
-        Reviewed(Review(ReviewOutcome.Pending) with { Approvals = approvals, ApprovalsNeeded = 3, WaitingOn = people.Take(waiting).ToList() });
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { Approvals = approvals, ApprovalsNeeded = 3, WaitingOn = people.Take(waiting).ToList() });
 
         IRenderedComponent<TaskPane> pane = Show();
 
@@ -162,12 +164,12 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     {
         UseLanguage(code);
         Verdict verdict = outcome == ReviewOutcome.Rejected ? Verdict.Reject : outcome == ReviewOutcome.ChangesRequested ? Verdict.RequestChanges : Verdict.Approve;
-        Reviewed(Review(outcome) with
+        Reviewed(Deliverable(outcome) with
         {
             IsOver = isOver,
             Approvals = 2,
             ApprovalsNeeded = 2,
-            Rounds = [new ReviewRoundView(1, SUBMITTED, [new VerdictView(StubReviewService.SARA, verdict, "Darker", SUBMITTED)])],
+            Rounds = [Round(1, new VerdictView(StubReviewService.SARA, verdict, "Darker", SUBMITTED))],
         });
 
         IRenderedComponent<TaskPane> pane = Show();
@@ -176,30 +178,130 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Review", "Request changes", "Waiting", "Round 1", "Reject")]
-    [InlineData("ar", "المراجعة", "طلب تعديلات", "بالانتظار", "الجولة 1", "رفض")]
-    public void The_review_lists_each_reviewers_answer_and_keeps_earlier_rounds(string code, string heading, string changes, string waiting, string round, string reject)
+    [InlineData("en", "1 of 3 approved · waiting on Sara Nasser (video), Omar Salem (code)", "Optional")]
+    [InlineData("ar", "موافقة واحدة من 3 · بانتظار Sara Nasser (video)، Omar Salem (code)", "اختياري")]
+    public void The_header_names_each_deliverable_waited_on_and_leaves_out_the_optional_ones(string code, string header, string optional)
     {
         UseLanguage(code);
-        Reviewed(Review(ReviewOutcome.ChangesRequested) with
+        Reviewed(Review(
+            Deliverable(ReviewOutcome.Pending) with { Name = "video", WaitingOn = [StubReviewService.SARA] },
+            Deliverable(ReviewOutcome.Pending) with { Id = 6, Name = "code", WaitingOn = [StubReviewService.OMAR] },
+            Deliverable(ReviewOutcome.Approved) with { Id = 7, Name = "notes", WaitingOn = [] },
+            Deliverable(ReviewOutcome.Pending) with { Id = 8, Name = "poster", IsOptional = true }));
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal(header, HeaderOf(pane));
+        Assert.Equal(optional, pane.Find("#deliverable-8 .badge").TextContent);
+        AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void Each_deliverable_is_answered_and_submitted_again_on_its_own()
+    {
+        UseLanguage("en");
+        Reviewed(Review(
+            Deliverable(ReviewOutcome.ChangesRequested) with { Name = "video", CanResubmit = true },
+            Deliverable(ReviewOutcome.Pending) with { Id = 6, Name = "code", CanAnswer = true }));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#verdict-form-5, #resubmit-review-6"));
+        pane.Find("#verdict-form-6").Submit();
+        pane.Find("#resubmit-review-5").Click();
+
+        Assert.Equal(6, Assert.Single(_reviews.Verdicts).DeliverableId);
+        Assert.Equal(DELIVERABLE, Assert.Single(_reviews.Resubmissions).DeliverableId);
+    }
+
+    [Theory]
+    [InlineData("en", "Add deliverable", "Deliverable name", "Optional: approval does not wait for it", "Remove deliverable", "Required")]
+    [InlineData("ar", "إضافة مُخرَج", "اسم المُخرَج", "اختياري: الاعتماد لا ينتظره", "إزالة المُخرَج", "إلزامي")]
+    public void A_request_takes_several_deliverables_and_keeps_the_required_reviewers_on_those_not_optional(
+        string code, string add, string name, string optional, string remove, string required)
+    {
+        UseLanguage(code);
+        _reviews.Required = [StubReviewService.OMAR];
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#review-optional-0, #remove-deliverable-0"));
+        Assert.Equal(required, pane.Find("#review-reviewers-0-picked .badge").TextContent);
+        Assert.Empty(pane.FindAll($"#review-reviewers-0-remove-{StubReviewService.OMAR.Id}"));
+        Assert.Equal(add, pane.Find("#add-deliverable").TextContent.Trim());
+        pane.Find("#add-deliverable").Click();
+
+        Assert.Equal(name, pane.Find("label[for=review-name-1]").TextContent);
+        Assert.Equal(optional, pane.Find("label:has(> #review-optional-1) > span").TextContent);
+        Assert.Equal(remove, pane.Find("#remove-deliverable-1").TextContent.Trim());
+        AssertFitsAPhone(pane);
+        pane.Find("#review-name-0").Change("video");
+        pane.Find("#review-name-1").Change("poster");
+        pane.Find("#review-optional-1").Change(true);
+        pane.Find($"#review-reviewers-1-remove-{StubReviewService.OMAR.Id}").Click();
+        pane.Find("#review-reviewers-1").Change("2");
+        pane.Find("#request-approval-form").Submit();
+
+        IReadOnlyList<DeliverableForm> sent = Assert.Single(_reviews.Requests).Deliverables;
+        Assert.Equal([("video", false), ("poster", true)], sent.Select(part => (part.Name, part.IsOptional)));
+        Assert.Equal([StubReviewService.OMAR.Id], sent[0].ReviewerIds);
+        Assert.Equal([StubReviewService.SARA.Id], sent[1].ReviewerIds);
+    }
+
+    [Theory]
+    [InlineData("en", "Reviews", "asked for review", "Approved an earlier round", "Required")]
+    [InlineData("ar", "المراجعات", "طلب المراجعة", "وافق على جولة سابقة", "إلزامي")]
+    public void The_activity_pins_where_the_review_stands_and_can_show_the_review_alone(string code, string filter, string asked, string earlier, string required)
+    {
+        UseLanguage(code);
+        Reviewed(Deliverable(ReviewOutcome.Pending) with
+        {
+            Name = "video",
+            Approvals = 1,
+            Reviewers = [new ReviewerView(StubReviewService.SARA, Verdict.Approve, IsFromEarlierRound: true, IsRequired: true), new ReviewerView(StubReviewService.OMAR)],
+            WaitingOn = [StubReviewService.OMAR],
+            Rounds = [Round(1, new VerdictView(StubReviewService.SARA, Verdict.Approve, "Lovely", SUBMITTED)), Round(2)],
+        });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        string sara = pane.Find($"#reviewer-{DELIVERABLE}-{StubReviewService.SARA.Id}").TextContent;
+        Assert.Contains(earlier, sara);
+        Assert.Contains(required, sara);
+        Assert.Contains("video", pane.Find("#review-pinned").TextContent);
+        Assert.Contains("Omar Salem", pane.Find($"#review-pinned-{DELIVERABLE}").TextContent);
+        Assert.Equal(filter, pane.Find("#feed-mode-Reviews").GetAttribute("aria-label"));
+        pane.Find("#feed-mode-Reviews").Change(true);
+
+        IReadOnlyList<IElement> entries = pane.FindAll("#task-feed li");
+        Assert.Equal(3, entries.Count);
+        Assert.Contains(asked, entries[0].TextContent);
+        Assert.Contains("Lovely", string.Concat(entries.Select(entry => entry.TextContent)));
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Review", "Request changes", "Waiting", "Round 1", "Reject")]
+    [InlineData("ar", "المراجعة", "طلب تعديلات", "بالانتظار", "الجولة 1", "رفض")]
+    public void The_review_lists_each_reviewers_answer_and_the_activity_keeps_earlier_rounds(string code, string heading, string changes, string waiting, string round, string reject)
+    {
+        UseLanguage(code);
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with
         {
             Rounds =
             [
-                new ReviewRoundView(1, SUBMITTED, [new VerdictView(StubReviewService.OMAR, Verdict.Reject, "Start over", SUBMITTED)]),
-                new ReviewRoundView(2, SUBMITTED, [new VerdictView(StubReviewService.SARA, Verdict.RequestChanges, "Darker", SUBMITTED)]),
+                Round(1, new VerdictView(StubReviewService.OMAR, Verdict.Reject, "Start over", SUBMITTED)),
+                Round(2, new VerdictView(StubReviewService.SARA, Verdict.RequestChanges, "Darker", SUBMITTED)),
             ],
         });
 
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(heading, pane.Find("#task-review h3").TextContent.Trim());
-        IElement sara = pane.Find($"#reviewer-{StubReviewService.SARA.Id}");
+        IElement sara = pane.Find($"#reviewer-{DELIVERABLE}-{StubReviewService.SARA.Id}");
         Assert.Equal(changes, sara.QuerySelector(".status-badge")!.TextContent.Trim());
         Assert.Contains("Darker", sara.TextContent);
-        Assert.Equal(waiting, pane.Find($"#reviewer-{StubReviewService.OMAR.Id} .status-badge").TextContent.Trim());
-        Assert.Equal(round, pane.Find("#review-round-1 h4").TextContent.Trim());
-        Assert.Equal(reject, pane.Find("#review-round-1 .status-badge").TextContent.Trim());
-        Assert.Contains("Start over", pane.Find("#review-round-1").TextContent);
+        Assert.Equal(waiting, pane.Find($"#reviewer-{DELIVERABLE}-{StubReviewService.OMAR.Id} .status-badge").TextContent.Trim());
+        IElement earlier = pane.FindAll("#task-feed li").Single(entry => entry.TextContent.Contains("Start over"));
+        Assert.Contains(round, WhiteSpace().Replace(earlier.TextContent, " "));
+        Assert.Equal(reject, earlier.QuerySelector(".status-badge")!.TextContent.Trim());
         AssertFitsAPhone(pane);
     }
 
@@ -210,34 +312,34 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         string code, string approve, string changes, string reject, string comment, string send, string missing)
     {
         UseLanguage(code);
-        Reviewed(Review(ReviewOutcome.Pending) with { CanAnswer = true });
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { CanAnswer = true });
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal([approve, changes, reject, comment], pane.FindAll("#verdict-choice input").Select(choice => choice.GetAttribute("aria-label")));
-        Assert.Equal(send, pane.Find("#verdict-form button[type=submit]").TextContent);
-        pane.Find("#verdict-choice-RequestChanges").Change(true);
-        pane.Find("#verdict-form").Submit();
-        Assert.Equal(missing, pane.Find("#verdict-comment-refusal").TextContent);
+        Assert.Equal([approve, changes, reject, comment], pane.FindAll("#verdict-choice-5 input").Select(choice => choice.GetAttribute("aria-label")));
+        Assert.Equal(send, pane.Find("#verdict-form-5 button[type=submit]").TextContent);
+        pane.Find($"#verdict-choice-{DELIVERABLE}-RequestChanges").Change(true);
+        pane.Find("#verdict-form-5").Submit();
+        Assert.Equal(missing, pane.Find("#verdict-comment-5-refusal").TextContent);
         Assert.Empty(_reviews.Verdicts);
-        pane.Find("#verdict-comment").Change("Darker");
-        pane.Find("#verdict-form").Submit();
+        pane.Find("#verdict-comment-5").Change("Darker");
+        pane.Find("#verdict-form-5").Submit();
 
         VerdictForm sent = Assert.Single(_reviews.Verdicts);
-        Assert.Equal((TASK, 1, Verdict.RequestChanges, "Darker"), (sent.TaskId, sent.Round, sent.Verdict, sent.Comment));
+        Assert.Equal((TASK, DELIVERABLE, 1, Verdict.RequestChanges, "Darker"), (sent.TaskId, sent.DeliverableId, sent.Round, sent.Verdict, sent.Comment));
     }
 
     [Fact]
     public void Approve_needs_no_comment_and_only_a_reviewer_still_waited_on_is_asked()
     {
         UseLanguage("en");
-        Reviewed(Review(ReviewOutcome.Pending) with { CanAnswer = true });
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { CanAnswer = true });
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find("#verdict-form").Submit();
+        pane.Find("#verdict-form-5").Submit();
 
         Assert.Equal(Verdict.Approve, Assert.Single(_reviews.Verdicts).Verdict);
-        Reviewed(Review(ReviewOutcome.Pending));
-        Assert.Empty(Show().FindAll("#verdict-form"));
+        Reviewed(Deliverable(ReviewOutcome.Pending));
+        Assert.Empty(Show().FindAll("#verdict-form-5"));
     }
 
     [Theory]
@@ -246,13 +348,14 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     public void Whoever_may_resubmit_asks_the_same_reviewers_again(string code, string text)
     {
         UseLanguage(code);
-        Reviewed(Review(ReviewOutcome.ChangesRequested) with { CanResubmit = true });
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with { CanResubmit = true });
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal(text, pane.Find("#resubmit-review").TextContent.Trim());
-        pane.Find("#resubmit-review").Click();
+        Assert.Equal(text, pane.Find("#resubmit-review-5").TextContent.Trim());
+        pane.Find("#resubmit-review-5").Click();
 
-        Assert.Equal([TASK], _reviews.Resubmissions);
+        ResubmitForm sent = Assert.Single(_reviews.Resubmissions);
+        Assert.Equal((TASK, DELIVERABLE), (sent.TaskId, sent.DeliverableId));
     }
 
     [Theory]
@@ -261,22 +364,23 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     public void A_request_is_edited_from_how_it_stands_or_cancelled(string code, string edit, string save, string cancel)
     {
         UseLanguage(code);
-        Reviewed(Review(ReviewOutcome.Pending) with { Reviewers = [StubReviewService.SARA], Rule = ApprovalRule.AtLeast, ApprovalsNeeded = 1, CanChange = true, CanCancel = true });
+        Reviewed(Review(Deliverable(ReviewOutcome.Pending) with { Reviewers = [new ReviewerView(StubReviewService.SARA)], Rule = ApprovalRule.AtLeast, ApprovalsAsked = 1 }) with { CanChange = true, CanCancel = true });
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(edit, pane.Find("#change-review-open").TextContent.Trim());
         Assert.Equal(save, pane.Find("#change-review-form button[type=submit]").TextContent.Trim());
         Assert.Equal(cancel, pane.Find("#cancel-review").TextContent.Trim());
-        Assert.Equal("1", pane.Find("#review-approvals").GetAttribute("value"));
+        Assert.Equal("1", pane.Find("#review-approvals-0").GetAttribute("value"));
         AssertFitsAPhone(pane);
-        pane.Find("#review-reviewers").Change("1");
-        pane.Find($"#review-reviewers-remove-{StubReviewService.SARA.Id}").Click();
-        pane.Find("#review-rule").Change("0");
+        pane.Find("#review-reviewers-0").Change("1");
+        pane.Find($"#review-reviewers-0-remove-{StubReviewService.SARA.Id}").Click();
+        pane.Find("#review-rule-0").Change("0");
         pane.Find("#change-review-form").Submit();
 
         RequestApprovalForm sent = Assert.Single(_reviews.Changes);
-        Assert.Equal((TASK, ApprovalRule.All), (sent.TaskId, sent.Rule));
-        Assert.Equal([StubReviewService.OMAR.Id], sent.ReviewerIds);
+        DeliverableForm asked = Assert.Single(sent.Deliverables);
+        Assert.Equal((TASK, DELIVERABLE, ApprovalRule.All), (sent.TaskId, asked.Id, asked.Rule));
+        Assert.Equal([StubReviewService.OMAR.Id], asked.ReviewerIds);
         pane.Find("#cancel-review").Click();
         Assert.Equal([TASK], _reviews.Cancellations);
     }
@@ -285,29 +389,29 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     public void Editing_and_cancelling_are_not_offered_to_a_reader_and_a_removed_reviewers_words_stay()
     {
         UseLanguage("en");
-        Reviewed(Review(ReviewOutcome.Pending) with
+        Reviewed(Deliverable(ReviewOutcome.Pending) with
         {
-            Reviewers = [StubReviewService.OMAR],
+            Reviewers = [new ReviewerView(StubReviewService.OMAR)],
             WaitingOn = [StubReviewService.OMAR],
-            Rounds = [new ReviewRoundView(1, SUBMITTED, [new VerdictView(StubReviewService.SARA, Verdict.Comment, "Looking", SUBMITTED)])],
+            Rounds = [Round(1, new VerdictView(StubReviewService.SARA, Verdict.Comment, "Looking", SUBMITTED))],
         });
 
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Empty(pane.FindAll("#change-review-open, #cancel-review"));
-        Assert.Contains("Looking", pane.Find($"#reviewer-{StubReviewService.SARA.Id}").TextContent);
-        Assert.Empty(pane.FindAll($"#reviewer-{StubReviewService.SARA.Id} .status-badge"));
+        Assert.Contains("Looking", pane.Find($"#reviewer-{DELIVERABLE}-{StubReviewService.SARA.Id}").TextContent);
+        Assert.Empty(pane.FindAll($"#reviewer-{DELIVERABLE}-{StubReviewService.SARA.Id} .status-badge"));
     }
 
     [Fact]
     public void What_the_server_refuses_a_resubmission_for_shows_by_the_review()
     {
         UseLanguage("en");
-        Reviewed(Review(ReviewOutcome.ChangesRequested) with { CanResubmit = true });
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with { CanResubmit = true });
         _reviews.Refusal = Refusal.ReviewStillPending;
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find("#resubmit-review").Click();
+        pane.Find("#resubmit-review-5").Click();
 
         Assert.Equal("The review is still waiting on its reviewers.", pane.Find("#task-review [role=alert]").TextContent);
     }
@@ -316,7 +420,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     public void A_reviewed_tasks_checkbox_offers_only_the_statuses_set_by_hand()
     {
         UseLanguage("en");
-        Reviewed(Review(ReviewOutcome.ChangesRequested));
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested));
         _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { Status = WorkStatus.InProgress };
         IRenderedComponent<TaskPane> pane = Show();
 
@@ -334,10 +438,18 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
 
     private static string HeaderOf(IRenderedComponent<TaskPane> pane) => WhiteSpace().Replace(pane.Find("#task-review-status").TextContent, " ").Trim();
 
-    private static WorkReviewView Review(ReviewOutcome outcome) =>
-        new(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), ApprovalRule.All, 0, 2, outcome, false,
-            [StubReviewService.OMAR, StubReviewService.SARA], [StubReviewService.OMAR, StubReviewService.SARA],
-            [new ReviewRoundView(1, SUBMITTED, [])], false, false);
+    private static ReviewRoundView Round(int number, params VerdictView[] verdicts) =>
+        new(number, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), SUBMITTED, verdicts);
+
+    private static DeliverableView Deliverable(ReviewOutcome outcome) =>
+        new(DELIVERABLE, string.Empty, false, ApprovalRule.All, outcome, false, 0, 2,
+            [new ReviewerView(StubReviewService.OMAR), new ReviewerView(StubReviewService.SARA)], [StubReviewService.OMAR, StubReviewService.SARA], [Round(1)]);
+
+    /// <summary>A review of the deliverables, coming to what the first one comes to.</summary>
+    private static WorkReviewView Review(params DeliverableView[] deliverables) =>
+        new(deliverables[0].Outcome, deliverables[0].IsOver && deliverables[0].Outcome == ReviewOutcome.Pending, deliverables);
+
+    private void Reviewed(params DeliverableView[] deliverables) => Reviewed(Review(deliverables));
 
     private void Reviewed(WorkReviewView review) => _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { Status = WorkStatus.InReview, Review = review };
 

@@ -81,11 +81,12 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     public async Task A_verdict_that_only_comments_reaches_a_member_watching_the_task()
     {
         long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, ReviewerIds = [_omar.Id] }, Ct);
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, Deliverables = [new DeliverableForm { ReviewerIds = [_omar.Id] }] }, Ct);
+        long deliverable = (await _mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables[0].Id;
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, task), signal.SignalAsync);
 
-        await _omar.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, Round = 1, Verdict = Verdict.Comment, Comment = "Looking" }, Ct);
+        await _omar.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = deliverable, Round = 1, Verdict = Verdict.Comment, Comment = "Looking" }, Ct);
 
         await signal.WaitAsync();
     }

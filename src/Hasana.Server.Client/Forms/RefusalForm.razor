@@ -78,8 +78,11 @@
     private void CheckAnswers(object? sender, ValidationRequestedEventArgs args)
     {
         _messages.Clear();
-        foreach (FieldRefusal refusal in RefusalRules.Check(Model))
-            _messages.Add(new FieldIdentifier(Model, refusal.Field), Localizer.Name(refusal.Refusal));
+        foreach (object form in RefusalRules.FormsOf(Model))
+        {
+            foreach (FieldRefusal refusal in RefusalRules.Check(form))
+                _messages.Add(new FieldIdentifier(form, refusal.Field), Localizer.Name(refusal.Refusal));
+        }
 
         _editContext.NotifyValidationStateChanged();
     }
@@ -93,7 +96,7 @@
 
         _messages.Clear(args.FieldIdentifier);
         _messages.Clear(WholeForm);
-        foreach (FieldRefusal refusal in RefusalRules.Check(Model).Where(refusal => refusal.Field == args.FieldIdentifier.FieldName))
+        foreach (FieldRefusal refusal in RefusalRules.Check(args.FieldIdentifier.Model).Where(refusal => refusal.Field == args.FieldIdentifier.FieldName))
             _messages.Add(args.FieldIdentifier, Localizer.Name(refusal.Refusal));
 
         _editContext.NotifyValidationStateChanged();

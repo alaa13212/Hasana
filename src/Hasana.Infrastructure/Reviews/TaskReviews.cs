@@ -13,41 +13,53 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
 {
     public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
         db.WorkReviews
-            .Include(review => review.Reviewers)
-            .Include(review => review.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Verdicts)
+            .Include(review => review.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Reviewers)
+            .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Verdicts)
             .AsSplitQuery()
             .SingleOrDefaultAsync(review => review.TaskId == taskId, cancellationToken);
 
     public async Task<WorkReviewView?> ReadAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
-        WorkReview? review = await db.WorkReviews.AsNoTracking()
-            .Include(item => item.Author)
-            .Include(item => item.Reviewers).ThenInclude(reviewer => reviewer.Person)
-            .Include(item => item.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Verdicts.OrderBy(verdict => verdict.Id)).ThenInclude(verdict => verdict.Reviewer)
+        WorkReview? review = await db.WorkReviews.AsNoTrackingWithIdentityResolution()
+            .Include(item => item.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Reviewers).ThenInclude(reviewer => reviewer.Person)
+            .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Author)
+            .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Verdicts.OrderBy(verdict => verdict.Id)).ThenInclude(verdict => verdict.Reviewer)
             .AsSplitQuery()
             .SingleOrDefaultAsync(item => item.TaskId == task.Id, cancellationToken);
         if (review is null)
             return null;
 
         long personId = session.RequirePersonId();
-        bool isReviewer = review.Reviewers.Any(reviewer => reviewer.PersonId == personId);
-        List<PersonSummary> reviewers = review.Reviewers
-            .Select(reviewer => reviewer.Person)
-            .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(person => person.Id)
-            .Select(PersonSummary.From)
+        bool isReviewer = review.Deliverables.Any(deliverable => IsAsked(deliverable, personId));
+        bool canAmend = canChange && !task.IsClosed;
+        List<DeliverableView> deliverables = review.Deliverables.Select(deliverable => ViewOf(deliverable, new Viewer(personId, canAmend))).ToList();
+        return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, canAmend && !isReviewer, canChange && review.IsPending);
+    }
+
+    private static bool IsAsked(Deliverable deliverable, long personId) => deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId);
+
+    private static DeliverableView ViewOf(Deliverable deliverable, Viewer viewer)
+    {
+        List<ReviewReviewer> reviewers = deliverable.Reviewers
+            .OrderBy(reviewer => reviewer.Person.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(reviewer => reviewer.PersonId)
             .ToList();
-        HashSet<long> waiting = review.WaitingOn.ToHashSet();
-        bool isOver = review.CurrentRound.EndedAt is not null;
-        return new WorkReviewView(PersonSummary.From(review.Author), review.Rule, review.Approvals, review.ApprovalsNeeded, review.Outcome, isOver,
-            reviewers, reviewers.Where(person => waiting.Contains(person.Id)).ToList(), review.Rounds.Select(ViewOf).ToList(),
-            !isOver && waiting.Contains(personId),
-            canChange && !task.IsClosed && !isReviewer && !review.IsPending,
-            canChange && !task.IsClosed && !isReviewer,
-            canChange && review.IsPending);
+        HashSet<long> waiting = deliverable.WaitingOn.ToHashSet();
+        bool isAsked = IsAsked(deliverable, viewer.PersonId);
+        return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
+            deliverable.Approvals, deliverable.ApprovalsNeeded,
+            reviewers.Select(reviewer => new ReviewerView(PersonSummary.From(reviewer.Person), deliverable.StandingOf(reviewer.PersonId),
+                deliverable.IsFromEarlierRound(reviewer.PersonId), reviewer.IsRequired)).ToList(),
+            reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
+            deliverable.Rounds.Select(ViewOf).ToList(),
+            isAsked && !deliverable.IsOver && !deliverable.HasAnswered(viewer.PersonId),
+            viewer.CanAmend && !isAsked && !deliverable.IsPending, deliverable.ApprovalsAsked);
     }
 
     private static ReviewRoundView ViewOf(ReviewRound round) =>
-        new(round.Number, round.SubmittedAt,
+        new(round.Number, PersonSummary.From(round.Author), round.SubmittedAt,
             round.Verdicts.Select(verdict => new VerdictView(PersonSummary.From(verdict.Reviewer), verdict.Kind, verdict.Comment, verdict.At)).ToList());
+
+    /// <summary>The person looking, and whether they may change an open task.</summary>
+    private readonly record struct Viewer(long PersonId, bool CanAmend);
 }

@@ -169,7 +169,7 @@
             }
 
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadAsync"/>
-            <TaskFeed @ref="_feed" TaskId="TaskId"/>
+            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review"/>
         }
     </div>
     @if (_task is not null)

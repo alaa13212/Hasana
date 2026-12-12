@@ -126,12 +126,12 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Declining_a_task_under_review_ends_the_round()
     {
-        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, ReviewerIds = [_omar.Id] }, Ct);
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_omar.Id] }] }, Ct);
 
         await DeclineAsync(_lina, (_task, "Out of scope"));
 
         TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
-        Assert.Equal((WorkStatus.Rejected, true), (detail.Status, detail.Review!.IsOver));
+        Assert.Equal((WorkStatus.Rejected, true), (detail.Status, Assert.Single(detail.Review!.Deliverables).IsOver));
     }
 
     [Fact]

@@ -3,16 +3,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Reviews;
 
-/// <summary>A person named to review, who reads the task for as long as they are.</summary>
-[PrimaryKey(nameof(ReviewId), nameof(PersonId))]
+/// <summary>A person named to review a deliverable, who reads the task for as long as they are.</summary>
+[PrimaryKey(nameof(DeliverableId), nameof(PersonId))]
 [Index(nameof(PersonId))]
 public sealed class ReviewReviewer
 {
-    public long ReviewId { get; set; }
+    public long DeliverableId { get; set; }
 
     public long PersonId { get; set; }
 
-    public WorkReview Review { get; set; } = null!;
+    /// <summary>Whether a rule of the project requires their Approve whatever the approval rule asks.</summary>
+    public bool IsRequired { get; set; }
+
+    public Deliverable Deliverable { get; set; } = null!;
 
     public Person Person { get; set; } = null!;
 }

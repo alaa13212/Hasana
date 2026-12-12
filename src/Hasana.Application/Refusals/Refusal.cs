@@ -351,6 +351,27 @@ public enum Refusal
     /// <summary>In review, Changes requested, Review rejected and Approved come from a task's review, so are not set by hand on a task with one.</summary>
     StatusSetByReview,
 
+    /// <summary>Every deliverable of a review is optional, or it has none.</summary>
+    NoRequiredDeliverable,
+
+    /// <summary>A review with several deliverables names each of them.</summary>
+    MissingDeliverableName,
+
+    /// <summary>Two deliverables of a review have the same name, case ignored.</summary>
+    DuplicateDeliverableName,
+
+    /// <summary>The deliverable's name is longer than the limit.</summary>
+    DeliverableNameTooLong,
+
+    /// <summary>The review has no such deliverable.</summary>
+    UnknownDeliverable,
+
+    /// <summary>A deliverable someone answered stays on the review.</summary>
+    DeliverableHasVerdicts,
+
+    /// <summary>A deliverable its current round sent back does not become optional.</summary>
+    DeliverableSentBack,
+
     /// <summary>The task no longer waits in an Intake.</summary>
     NotInIntake,
 

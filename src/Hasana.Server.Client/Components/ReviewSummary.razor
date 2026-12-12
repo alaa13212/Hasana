@@ -4,37 +4,97 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<p id="task-review-status" class="text-sm font-medium">
-    @if (Review.Outcome == ReviewOutcome.Pending && Review.IsOver)
+<p id="@Id" class="text-sm font-medium">
+    @if (IsWithdrawn)
     {
         @Localizer["ReviewWithdrawn"]
     }
-    else if (Review.Outcome is ReviewOutcome.Pending or ReviewOutcome.Approved)
+    else if (Outcome is ReviewOutcome.Pending or ReviewOutcome.Approved)
     {
-        <span>@Localizer["ApprovedCount".PluralKey(Review.Approvals), Review.Approvals, Review.ApprovalsNeeded]</span>
-        @if (Review.Outcome == ReviewOutcome.Pending)
+        <span>@Localizer["ApprovedCount".PluralKey(Count.Approved), Count.Approved, Count.Needed]</span>
+        @if (Outcome == ReviewOutcome.Pending)
         {
-            <span> · @Localizer["ReviewWaitingOn"] <NameList People="Review.WaitingOn"/></span>
+            <span> · @Localizer["ReviewWaitingOn"] @Names(Waiting)</span>
         }
     }
     else
     {
-        <span>@Localizer[Review.Outcome == ReviewOutcome.Rejected ? "ReviewRejectedBy" : "ReviewChangesRequestedBy"] <NameList People="Objectors"/></span>
+        <span>@Localizer[Outcome == ReviewOutcome.Rejected ? "ReviewRejectedBy" : "ReviewChangesRequestedBy"] @Names(Objectors)</span>
     }
 </p>
 
 @code {
-    /// <summary>The review whose current round the line sums up.</summary>
+    /// <summary>The line's element id.</summary>
+    [Parameter]
+    public string Id { get; set; } = "task-review-status";
+
+    /// <summary>The review the line sums up.</summary>
     [Parameter, EditorRequired]
     public WorkReviewView Review { get; set; } = null!;
 
-    /// <summary>Who gave the verdict that decided the outcome, in the current round.</summary>
-    private IReadOnlyList<PersonSummary> Objectors
+    /// <summary>The one deliverable the line speaks of; null for the review as a whole.</summary>
+    [Parameter]
+    public DeliverableView? Only { get; set; }
+
+    private ReviewOutcome Outcome => Only?.Outcome ?? Review.Outcome;
+
+    private bool IsWithdrawn => Only is { } only ? only.IsOver && only.Outcome == ReviewOutcome.Pending : Review.IsWithdrawn;
+
+    /// <summary>The deliverables whose reviewers the line names.</summary>
+    private IEnumerable<DeliverableView> Spoken => Only is { } only ? [only] : Review.Deliverables.Where(deliverable => !deliverable.IsOptional);
+
+    /// <summary>Approves given of those needed, or, across several deliverables, deliverables approved of those that must be.</summary>
+    private (int Approved, int Needed) Count
     {
         get
         {
-            Verdict deciding = Review.Outcome == ReviewOutcome.Rejected ? Verdict.Reject : Verdict.RequestChanges;
-            return Review.Rounds[^1].Verdicts.Where(verdict => verdict.Verdict == deciding).Select(verdict => verdict.Reviewer).ToList();
+            if (Only is { } only)
+                return (only.Approvals, only.ApprovalsNeeded);
+
+            return Review.Deliverables is [var single]
+                ? (single.Approvals, single.ApprovalsNeeded)
+                : (Spoken.Count(deliverable => deliverable.Outcome == ReviewOutcome.Approved), Spoken.Count());
         }
+    }
+
+    private IEnumerable<(PersonSummary Person, DeliverableView Deliverable)> Waiting =>
+        Spoken.Where(deliverable => deliverable.Outcome == ReviewOutcome.Pending && !deliverable.IsOver)
+            .SelectMany(deliverable => deliverable.WaitingOn.Select(person => (person, deliverable)));
+
+    /// <summary>Who gave the verdict that decided the outcome, in a current round.</summary>
+    private IEnumerable<(PersonSummary Person, DeliverableView Deliverable)> Objectors
+    {
+        get
+        {
+            Verdict deciding = Outcome == ReviewOutcome.Rejected ? Verdict.Reject : Verdict.RequestChanges;
+            return Spoken.SelectMany(deliverable => deliverable.Rounds[^1].Verdicts
+                .Where(verdict => verdict.Verdict == deciding)
+                .Select(verdict => (verdict.Reviewer, deliverable)));
+        }
+    }
+
+    /// <summary>The people, each with the deliverables they answer for in brackets when the line speaks of named ones.</summary>
+    private RenderFragment Names(IEnumerable<(PersonSummary Person, DeliverableView Deliverable)> answering)
+    {
+        List<(PersonSummary Person, string Deliverables)> people = answering
+            .GroupBy(pair => pair.Person, pair => Only is null ? pair.Deliverable.Name : string.Empty)
+            .Select(group => (group.Key, string.Join(Localizer["ListSeparator"], group.Where(name => name.Length > 0).Distinct())))
+            .ToList();
+        if (people.All(person => person.Deliverables.Length == 0))
+        {
+            IReadOnlyList<PersonSummary> named = people.Select(person => person.Person).ToList();
+            return @<NameList People="named"/>;
+        }
+
+        return @<text>
+            @foreach ((int index, (PersonSummary person, string deliverables)) in people.Index())
+            {
+                @if (index > 0)
+                {
+                    @Localizer["ListSeparator"]
+                }
+                <span><UserText Text="@person.Name"/> (<UserText Text="@deliverables"/>)</span>
+            }
+        </text>;
     }
 }

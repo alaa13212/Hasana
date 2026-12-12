@@ -184,7 +184,7 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way until the current round is cancelled or ended by hand, and get no right to change it.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it.
 
 **Section**:
 A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
@@ -227,7 +227,7 @@ Rich text a person writes on a task that anyone who can read the task may add; i
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests and status changes; or only the review's back-and-forth: its rounds, verdicts and changed or cancelled requests. A task under review pins where each Deliverable stands above it. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
@@ -300,29 +300,41 @@ A request for a verdict on a task, answered in numbered rounds; it is either a W
 _Avoid_: Approval, approval subtask (for the Review itself)
 
 **Work review**:
-A Review asking whether the task's output is good to use or merge. A task has at most one, asked for by whoever may change the open task; while it waits the task is In review, and its outcome makes it Approved, Changes requested or Review rejected. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current round, unless the round sent the work back and the task stays open. While the task is open, whoever may change it and does not review it can change the reviewers and the Approval rule, and a pending round can be cancelled, which puts the task back In progress.
+A Review asking whether the task's output is good to use or merge, in one or more Deliverables. A task has at most one, asked for by whoever may change the open task. Its outcome comes from the Deliverables that are not optional: any rejected one makes the task Review rejected, otherwise any sent back makes it Changes requested, it is Approved once all of them are, and until then it is In review. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current rounds, except those of a sent-back review while the task stays open. While the task is open, whoever may change it and does not review it can change the Deliverables, their reviewers and their Approval rules, and pending rounds can be cancelled, which puts the task back In progress. A Deliverable someone has answered stays, and a sent-back one cannot be made optional. The rules of the task's owning project apply.
+
+**Deliverable**:
+One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. It has a name when the review has several. An optional Deliverable is reviewed like any other but neither holds up the review nor sends the task back.
 
 **Reviewer**:
-A person the Author names to give a verdict on a review: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review, until the request is changed. The Approve of a person taken off the review no longer counts; their objection does.
+A person the Author names to give a verdict on a Deliverable: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review, until the request is changed. The Approve of a person taken off no longer counts; their objection does.
+
+**Required reviewer**:
+A person a project requires on every Deliverable that is not optional, whose Approve is needed whatever the Approval rule says. Added when a review is requested or changed and when a Deliverable is submitted again; never to their own submission, nor to a task they may not review.
 
 **Round**:
-One submission of the work within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
+One submission of a Deliverable within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
+
+**Stale approval**:
+An Approve given on a round before the current one, so for work that was submitted again since. A project says whether it still counts; where it does, the reviewer is not asked again and may still answer the new round.
 
 **Verdict**:
-A reviewer's answer on the current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. The task's assignee is told of each one, or the Author while the task has no assignee. Any Reject rejects the work at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
+A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. The task's assignee is told of each one, or the round's Author while the task has no assignee. Any Reject rejects the Deliverable at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
 
 **Approval rule**:
-How many Approves a review needs, chosen per request: all reviewers (the default), any one, or a number of them.
+How many Approves a Deliverable needs, chosen per request: all reviewers (the default), any one, or a number of them.
 
 **Decision request**:
 A Review asking which way to go, optionally with options to choose from.
 _Avoid_: Decision (for the request itself; a decision is its outcome)
 
+**Review rules**:
+What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress), whether Stale approvals count, and its Required reviewers.
+
 **Review type**:
 A team's named preset of a Work review or Decision request, with its own verdict names and defaults, such as "Fixed needs verify"; offered on tasks whose request chain puts that team just before the assignee.
 
 **Author**:
-The person who asks for a Review, usually the task's assignee.
+The person who asks for a Review or submits a round of it, usually the task's assignee.
 _Avoid_: Review requester, submitter
 
 **Review due date**:

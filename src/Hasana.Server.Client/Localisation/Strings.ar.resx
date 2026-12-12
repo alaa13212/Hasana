@@ -1866,4 +1866,85 @@
   <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
     <value>أعد فتح المهمة قبل تسليمها.</value>
   </data>
+  <data name="FeedModeReviews" xml:space="preserve">
+    <value>المراجعات</value>
+  </data>
+  <data name="ReviewSubmitted" xml:space="preserve">
+    <value>طلب المراجعة</value>
+  </data>
+  <data name="NoReviewActivity" xml:space="preserve">
+    <value>لا يوجد نشاط مراجعة بعد.</value>
+  </data>
+  <data name="DeliverableName" xml:space="preserve">
+    <value>اسم المُخرَج</value>
+  </data>
+  <data name="DeliverableNameHint" xml:space="preserve">
+    <value>مطلوب فقط عند وجود أكثر من مُخرَج.</value>
+  </data>
+  <data name="OptionalDeliverable" xml:space="preserve">
+    <value>اختياري</value>
+  </data>
+  <data name="OptionalDeliverableToggle" xml:space="preserve">
+    <value>اختياري: الاعتماد لا ينتظره</value>
+  </data>
+  <data name="AddDeliverable" xml:space="preserve">
+    <value>إضافة مُخرَج</value>
+  </data>
+  <data name="RemoveDeliverable" xml:space="preserve">
+    <value>إزالة المُخرَج</value>
+  </data>
+  <data name="RequiredReviewer" xml:space="preserve">
+    <value>إلزامي</value>
+  </data>
+  <data name="ApprovedEarlier" xml:space="preserve">
+    <value>وافق على جولة سابقة</value>
+  </data>
+  <data name="ReviewRules" xml:space="preserve">
+    <value>قواعد المراجعة</value>
+  </data>
+  <data name="EditReviewRules" xml:space="preserve">
+    <value>تعديل قواعد المراجعة</value>
+  </data>
+  <data name="SaveReviewRules" xml:space="preserve">
+    <value>حفظ القواعد</value>
+  </data>
+  <data name="ApprovalCompletesTask" xml:space="preserve">
+    <value>الموافقة تُكمل المهمة</value>
+  </data>
+  <data name="ApprovalLeavesTaskOpen" xml:space="preserve">
+    <value>تبقى المهمة المعتمدة مفتوحة</value>
+  </data>
+  <data name="StaleApprovalsCount" xml:space="preserve">
+    <value>تبقى الموافقات محسوبة بعد إعادة تقديم العمل</value>
+  </data>
+  <data name="StaleApprovalsDoNotCount" xml:space="preserve">
+    <value>تُطلب الموافقات من جديد بعد إعادة تقديم العمل</value>
+  </data>
+  <data name="RequiredReviewers" xml:space="preserve">
+    <value>المراجعون الإلزاميون</value>
+  </data>
+  <data name="NoRequiredReviewers" xml:space="preserve">
+    <value>لا يوجد مراجعون إلزاميون</value>
+  </data>
+  <data name="RefusalNoRequiredDeliverable" xml:space="preserve">
+    <value>أبقِ مُخرَجًا واحدًا على الأقل غير اختياري.</value>
+  </data>
+  <data name="RefusalMissingDeliverableName" xml:space="preserve">
+    <value>سمِّ كل مُخرَج عند وجود أكثر من واحد.</value>
+  </data>
+  <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
+    <value>يوجد مُخرَجان بالاسم نفسه.</value>
+  </data>
+  <data name="RefusalDeliverableNameTooLong" xml:space="preserve">
+    <value>اسم المُخرَج طويل جدًا.</value>
+  </data>
+  <data name="RefusalUnknownDeliverable" xml:space="preserve">
+    <value>لم يعد هذا المُخرَج ضمن المراجعة.</value>
+  </data>
+  <data name="RefusalDeliverableHasVerdicts" xml:space="preserve">
+    <value>لا يمكن إزالة مُخرَج أجاب عنه أحد.</value>
+  </data>
+  <data name="RefusalDeliverableSentBack" xml:space="preserve">
+    <value>لا يمكن جعل مُخرَج أُعيد للتعديل اختياريًا.</value>
+  </data>
 </root>

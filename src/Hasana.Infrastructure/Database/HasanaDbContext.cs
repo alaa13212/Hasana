@@ -43,6 +43,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
 
+    public DbSet<ProjectRequiredReviewer> ProjectRequiredReviewers => Set<ProjectRequiredReviewer>();
+
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
     public DbSet<Section> Sections => Set<Section>();
@@ -80,6 +82,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
 
     public DbSet<WorkReview> WorkReviews => Set<WorkReview>();
+
+    public DbSet<Deliverable> Deliverables => Set<Deliverable>();
 
     public DbSet<ReviewReviewer> ReviewReviewers => Set<ReviewReviewer>();
 

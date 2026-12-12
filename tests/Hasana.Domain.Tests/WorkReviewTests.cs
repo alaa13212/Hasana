@@ -69,11 +69,12 @@ public sealed class WorkReviewTests
         Answer(review, (SARA, Verdict.RequestChanges));
 
         Assert.False(review.IsPending);
-        review.Submit(NOW);
+        Deliverable deliverable = review.Deliverables[0];
+        review.Submit(deliverable, new RoundStart(STRANGER, NOW, ShouldKeepApprovals: false));
 
-        Assert.Equal((2, ReviewOutcome.Pending, true), (review.CurrentRound.Number, review.Outcome, review.IsPending));
-        Assert.Equal([SARA, OMAR], review.WaitingOn);
-        Assert.Equal([Verdict.RequestChanges], review.Rounds[0].Verdicts.Select(verdict => verdict.Kind));
+        Assert.Equal((2, ReviewOutcome.Pending, true), (deliverable.CurrentRound.Number, review.Outcome, review.IsPending));
+        Assert.Equal([SARA, OMAR], deliverable.WaitingOn);
+        Assert.Equal([Verdict.RequestChanges], deliverable.Rounds[0].Verdicts.Select(verdict => verdict.Kind));
     }
 
     [Theory]
@@ -87,7 +88,7 @@ public sealed class WorkReviewTests
         WorkReview review = Requested(ApprovalRule.All, SARA, OMAR);
         Answer(review, (SARA, Verdict.Approve));
 
-        Assert.Equal(denial, review.Check(new VerdictAttempt(person, verdict, round)));
+        Assert.Equal(denial, review.Deliverables[0].Check(new VerdictAttempt(person, verdict, round)));
     }
 
     [Theory]
@@ -106,8 +107,8 @@ public sealed class WorkReviewTests
 
         review.SetByHand(status, NOW);
 
-        Assert.Equal(isEnded, review.CurrentRound.EndedAt is not null);
-        Assert.Equal(isEnded ? VerdictDenial.RoundOver : null, review.Check(new VerdictAttempt(OMAR, Verdict.Approve, 1)));
+        Assert.Equal(isEnded, review.Deliverables[0].IsOver);
+        Assert.Equal(isEnded ? VerdictDenial.RoundOver : null, review.Deliverables[0].Check(new VerdictAttempt(OMAR, Verdict.Approve, 1)));
     }
 
     [Theory]
@@ -133,11 +134,20 @@ public sealed class WorkReviewTests
 
     private static WorkReview Requested(ApprovalRule rule, params long[] reviewers)
     {
-        WorkReview review = new() { Rule = rule, Reviewers = reviewers.Select(id => new ReviewReviewer { PersonId = id }).ToList() };
-        review.Submit(NOW);
+        WorkReview review = new();
+        review.Add(Asked(rule, reviewers), new RoundStart(STRANGER, NOW, ShouldKeepApprovals: false));
         return review;
     }
 
-    private static WorkStatus? Answer(WorkReview review, (long Person, Verdict Verdict) answer) =>
-        review.Answer(new ReviewVerdict { ReviewerId = answer.Person, Kind = answer.Verdict, At = NOW });
+    private static Deliverable Asked(ApprovalRule rule, params long[] reviewers) =>
+        new() { Rule = rule, Reviewers = reviewers.Select(id => new ReviewReviewer { PersonId = id }).ToList() };
+
+    /// <summary>Gives a verdict on the first deliverable and returns the status the task takes, or null when it keeps its own.</summary>
+    private static WorkStatus? Answer(WorkReview review, (long Person, Verdict Verdict) answer)
+    {
+        WorkStatus before = review.StatusWhen(isCompletedByApproval: true);
+        review.Answer(review.Deliverables[0], new ReviewVerdict { ReviewerId = answer.Person, Kind = answer.Verdict, At = NOW });
+        WorkStatus after = review.StatusWhen(isCompletedByApproval: true);
+        return after == before ? null : after;
+    }
 }
