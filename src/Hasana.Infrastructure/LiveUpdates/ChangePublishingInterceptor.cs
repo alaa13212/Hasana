@@ -61,6 +61,12 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
             case Section section:
                 yield return new LiveItem(LiveItemKind.Project, section.ProjectId);
                 break;
+            case CustomField field:
+                yield return new LiveItem(LiveItemKind.ProjectFields, field.ProjectId);
+                break;
+            case CustomFieldOption { CustomField: { } owner }:
+                yield return new LiveItem(LiveItemKind.ProjectFields, owner.ProjectId);
+                break;
             case TaskHome home:
                 yield return new LiveItem(LiveItemKind.Task, home.TaskId);
                 yield return new LiveItem(LiveItemKind.Project, home.ProjectId);

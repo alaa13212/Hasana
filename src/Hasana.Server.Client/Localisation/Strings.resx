@@ -144,12 +144,6 @@
   <data name="ReasonNumber" xml:space="preserve">
     <value>Reason {0}</value>
   </data>
-  <data name="MoveUp" xml:space="preserve">
-    <value>Move up</value>
-  </data>
-  <data name="MoveDown" xml:space="preserve">
-    <value>Move down</value>
-  </data>
   <data name="Teams" xml:space="preserve">
     <value>Teams</value>
   </data>
@@ -1090,7 +1084,7 @@
     <value>Enter the field's name, up to 200 characters.</value>
   </data>
   <data name="RefusalDuplicateFieldName" xml:space="preserve">
-    <value>Another field already has this name.</value>
+    <value>Another field of this project already has this name.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>Pick Text, Number or Dropdown.</value>
@@ -1643,5 +1637,44 @@
   </data>
   <data name="InboxViewReviewsForMe" xml:space="preserve">
     <value>Reviews for me</value>
+  </data>
+  <data name="RefusalFieldNotOnTask" xml:space="preserve">
+    <value>This task no longer has this field. Reload the page.</value>
+  </data>
+  <data name="RefusalFieldOptionRemoved" xml:space="preserve">
+    <value>Options cannot be removed, and this field's options have changed. Reload the page.</value>
+  </data>
+  <data name="CopyField" xml:space="preserve">
+    <value>Copy a field</value>
+  </data>
+  <data name="FieldToCopy" xml:space="preserve">
+    <value>Field to copy</value>
+  </data>
+  <data name="ChooseField" xml:space="preserve">
+    <value>Choose a field</value>
+  </data>
+  <data name="FieldOfProject" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="EditNamed" xml:space="preserve">
+    <value>Edit {0}</value>
+  </data>
+  <data name="TakeOffList" xml:space="preserve">
+    <value>Take off the list</value>
+  </data>
+  <data name="TakeFieldOffList" xml:space="preserve">
+    <value>Take {0} off the list</value>
+  </data>
+  <data name="FieldsOffList" xml:space="preserve">
+    <value>Off the list</value>
+  </data>
+  <data name="PutBack" xml:space="preserve">
+    <value>Put back</value>
+  </data>
+  <data name="PutFieldBack" xml:space="preserve">
+    <value>Put {0} back</value>
+  </data>
+  <data name="NoProjectFields" xml:space="preserve">
+    <value>This project has no fields.</value>
   </data>
 </root>

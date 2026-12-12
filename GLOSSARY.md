@@ -173,7 +173,7 @@ A project, and optionally a section of it, that a top-level task is listed in; a
 _Avoid_: Multi-homing, location
 
 **Custom field**:
-A workspace-wide named field of kind Text, Number or Dropdown, with its options for a Dropdown, whose value is set per task; whoever works on the projects of a team may create one.
+A named field of kind Text, Number or Dropdown, with its options for a Dropdown, that belongs to one project and whose value is set per task; whoever may change the project creates, clones, reorders and takes fields off its list, and two fields of one project cannot share a name, case ignored. A task shows the listed fields of the Homes its reader may read, a subtask those of its top-level task with its own values, and a value is kept while its field is off the list or its project no longer lists the task.
 _Avoid_: Property, attribute
 
 **Tag**:

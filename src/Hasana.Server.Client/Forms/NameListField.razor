@@ -1,42 +1,53 @@
+@typeparam TItem
+@implements IAsyncDisposable
 @using System.Linq.Expressions
+@using Hasana.Server.Client.Browser
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <fieldset class="fieldset" aria-describedby="@MessageId">
     <legend class="fieldset-legend">@Legend</legend>
-    <ol class="flex flex-col gap-2">
-        @for (int row = 0; row < Value.Count; row++)
-        {
-            int index = row;
-            <li class="flex items-center gap-1">
-                <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" maxlength="@MaxLength" value="@Value[index]"
-                       aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
-                <button id="@($"{RowId(index)}-up")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["MoveUp"]"
-                        disabled="@(index == 0)" @onclick="() => SwapAsync(index - 1)">
-                    <Icon Name="IconName.ChevronUp" Class="size-4"/>
-                </button>
-                <button id="@($"{RowId(index)}-down")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["MoveDown"]"
-                        disabled="@(index == Value.Count - 1)" @onclick="() => SwapAsync(index)">
-                    <Icon Name="IconName.ChevronDown" Class="size-4"/>
-                </button>
-                <button id="@($"{RowId(index)}-remove")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["Remove"]"
-                        @onclick="() => RemoveAsync(index)">
-                    <Icon Name="IconName.Close" Class="size-4"/>
-                </button>
-            </li>
-        }
-        @if (FixedLast is not null)
-        {
+    <div id="@($"{Id}-drag")" @ref="_root" data-drag-by-handle>
+        <ol class="flex flex-col gap-2" data-drop-list>
+            @for (int row = 0; row < Value.Count; row++)
+            {
+                int index = row;
+                <li class="flex items-center gap-1" data-drag-id="@index">
+                    <button id="@HandleId(index)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", RowLabel(index + 1)]" title="@Localizer["DragToMove"]"
+                            @onkeydown="args => NudgeAsync(index, args)">
+                        <Icon Name="IconName.GripVertical" Class="size-4"/>
+                    </button>
+                    <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" maxlength="@MaxLength" value="@NameOf(Value[index])"
+                           aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
+                    @if (CanRemove?.Invoke(Value[index]) != false)
+                    {
+                        <button id="@($"{RowId(index)}-remove")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["Remove"]"
+                                @onclick="() => RemoveAsync(index)">
+                            <Icon Name="IconName.Close" Class="size-4"/>
+                        </button>
+                    }
+                </li>
+            }
+        </ol>
+    </div>
+    @if (FixedLast is not null)
+    {
+        <ol class="flex flex-col gap-2" start="@(Value.Count + 1)">
             <li id="@($"{Id}-fixed")" class="flex items-center gap-2">
                 <span class="input min-w-0 flex-1 opacity-70">@FixedLast</span>
                 <span class="text-sm opacity-70">@Localizer["AlwaysLast"]</span>
             </li>
-        }
-    </ol>
+        </ol>
+    }
     <button id="@($"{Id}-add")" type="button" class="btn btn-sm self-start" @onclick="AddAsync">@AddText</button>
     <FieldMessages Id="@MessageId" Field="Field"/>
 </fieldset>
 
 @code {
+    private ElementReference _root;
+    private IAsyncDisposable? _dragging;
+
     /// <summary>The id the rows, buttons and refusal start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -45,16 +56,32 @@
     [Parameter, EditorRequired]
     public string Legend { get; set; } = string.Empty;
 
-    /// <summary>The names, in order, as the person typed them.</summary>
+    /// <summary>The named items, in order, as the person left them.</summary>
     [Parameter]
-    public IReadOnlyList<string> Value { get; set; } = [];
+    public IReadOnlyList<TItem> Value { get; set; } = [];
 
     [Parameter]
-    public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
+    public EventCallback<IReadOnlyList<TItem>> ValueChanged { get; set; }
 
-    /// <summary>The form property the names go to.</summary>
+    /// <summary>The form property the items go to.</summary>
     [Parameter]
-    public Expression<Func<IReadOnlyList<string>>> ValueExpression { get; set; } = null!;
+    public Expression<Func<IReadOnlyList<TItem>>> ValueExpression { get; set; } = null!;
+
+    /// <summary>The name an item shows.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string> NameOf { get; set; } = null!;
+
+    /// <summary>An item as it is once given another name.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string, TItem> Rename { get; set; } = null!;
+
+    /// <summary>The item a new row starts as.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem> NewItem { get; set; } = null!;
+
+    /// <summary>Whether a row can be taken out; null when every row can.</summary>
+    [Parameter]
+    public Func<TItem, bool>? CanRemove { get; set; }
 
     /// <summary>The words on the button that adds a row.</summary>
     [Parameter, EditorRequired]
@@ -78,31 +105,66 @@
 
     private string MessageId => $"{Id}-refusal";
 
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _dragging = await Dragging.EnableAsync(_root, DropAsync);
+    }
+
     private string RowId(int index) => $"{Id}-{index}";
 
-    /// <summary>Adds an empty row at the end.</summary>
-    private Task AddAsync() => ValueChanged.InvokeAsync([.. Value, string.Empty]);
+    private string HandleId(int index) => $"{RowId(index)}-handle";
+
+    /// <summary>Adds a row at the end.</summary>
+    private Task AddAsync() => ValueChanged.InvokeAsync([.. Value, NewItem()]);
 
     private Task RenameAsync(int index, ChangeEventArgs change)
     {
-        string[] names = Value.ToArray();
-        names[index] = change.Value as string ?? string.Empty;
-        return ChangeAsync(names);
+        TItem[] items = Value.ToArray();
+        items[index] = Rename(items[index], change.Value as string ?? string.Empty);
+        return ChangeAsync(items);
     }
 
-    /// <summary>Swaps the row at <paramref name="index" /> with the row after it.</summary>
-    private Task SwapAsync(int index)
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(async () =>
     {
-        string[] names = Value.ToArray();
-        (names[index], names[index + 1]) = (names[index + 1], names[index]);
-        return ChangeAsync(names);
+        await MoveAsync((int)drop.ItemId, drop.Position - 1);
+        StateHasChanged();
+    });
+
+    /// <summary>Moves a row one place up or down with the arrow keys on its handle and keeps the handle of the moved item focused.</summary>
+    private async Task NudgeAsync(int index, KeyboardEventArgs args)
+    {
+        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+            return;
+
+        int to = args.Key == "ArrowUp" ? index - 1 : index + 1;
+        if (to < 0 || to == Value.Count)
+            return;
+
+        await MoveAsync(index, to);
+        await Elements.FocusAsync(HandleId(to));
+    }
+
+    private Task MoveAsync(int from, int to)
+    {
+        List<TItem> items = Value.ToList();
+        TItem moved = items[from];
+        items.RemoveAt(from);
+        items.Insert(to, moved);
+        return ChangeAsync(items);
     }
 
     private Task RemoveAsync(int index) => ChangeAsync(Value.Where((_, row) => row != index).ToArray());
 
-    private async Task ChangeAsync(IReadOnlyList<string> names)
+    private async Task ChangeAsync(IReadOnlyList<TItem> items)
     {
-        await ValueChanged.InvokeAsync(names);
+        await ValueChanged.InvokeAsync(items);
         EditContext.NotifyFieldChanged(Field);
     }
 }

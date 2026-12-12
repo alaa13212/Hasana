@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Bunit.TestDoubles;
 using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
@@ -11,6 +12,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -31,6 +33,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     public ProjectPageTests()
     {
+        ComponentFactories.AddStub<ProjectFields>();
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
         Services.AddSingleton<ITaskHomeService>(_homes);
@@ -236,6 +239,17 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.True(page.Find("#task-21 .check-circle").HasAttribute("disabled"));
         Assert.Empty(page.FindAll("#status-menu-21"));
+    }
+
+    [Fact]
+    public void The_field_list_is_on_the_page_only_for_whoever_may_change_the_project()
+    {
+        UseLanguage("en");
+
+        Assert.Equal(StubProjectService.LAUNCH, Show().FindComponent<Stub<ProjectFields>>().Instance.Parameters.Get(fields => fields.ProjectId));
+        _projects.Launch = _projects.Launch with { CanEdit = false };
+
+        Assert.Empty(Show().FindComponents<Stub<ProjectFields>>());
     }
 
     [Fact]

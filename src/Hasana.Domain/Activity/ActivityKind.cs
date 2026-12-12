@@ -24,10 +24,10 @@ public enum ActivityKind
     /// <summary>A subtask was moved to another place among its siblings, with the target id and its name as the to value.</summary>
     SubtaskMoved,
 
-    /// <summary>A custom field's value was set, with the field's name as the from value and the value as the to value.</summary>
+    /// <summary>A custom field's value was set, with the field's name as the from value, the value as the to value and the field's id as the target id.</summary>
     FieldSet,
 
-    /// <summary>A custom field's value was cleared, with the field's name as the from value.</summary>
+    /// <summary>A custom field's value was cleared, with the field's name as the from value and the field's id as the target id.</summary>
     FieldCleared,
 
     /// <summary>A tag was added, with its name as the to value.</summary>

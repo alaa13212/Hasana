@@ -9,6 +9,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ public sealed class BoardTests : LocalisedContextBase
 
     public BoardTests()
     {
+        ComponentFactories.AddStub<ProjectFields>();
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
         Services.AddSingleton<ITaskHomeService>(_homes);

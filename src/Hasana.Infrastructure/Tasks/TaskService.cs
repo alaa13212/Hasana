@@ -41,13 +41,13 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
                 subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email), subtask.Review != null))
             .ToListAsync(cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
-        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.ParentId ?? task.Id, cancellationToken);
+        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(await db.ReadTopLevelTaskIdAsync(task, cancellationToken), cancellationToken);
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             canChange, subtasks,
             SummaryOf(task.Assignee), await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken),
-            homes, await facets.ReadFieldsAsync(task.Id, cancellationToken),
+            homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
             await facets.ReadTagsAsync(task.Id, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
             isReadThroughProject && scope.CanWorkOnProjects,
             task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),

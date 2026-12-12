@@ -89,6 +89,20 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
 
+    /// <summary>The id of the task in a project's list that <paramref name="task" /> is, or is a subtask of at any depth.</summary>
+    public async Task<long> ReadTopLevelTaskIdAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        long id = task.Id;
+        long? parentId = task.ParentId;
+        while (parentId is { } parent)
+        {
+            id = parent;
+            parentId = await Tasks.Where(item => item.Id == parent).Select(item => item.ParentId).SingleAsync(cancellationToken);
+        }
+
+        return id;
+    }
+
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public Task<TeamSource> ReadTeamSourceAsync(CancellationToken cancellationToken) =>
         Organisations.Select(organisation => organisation.TeamSource).SingleAsync(cancellationToken);

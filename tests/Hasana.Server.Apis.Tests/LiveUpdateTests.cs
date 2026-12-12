@@ -125,7 +125,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     public async Task A_tag_a_field_value_and_a_follower_reach_a_member_watching_the_task()
     {
         long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes" }, Ct);
+        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Notes" }, Ct);
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, task), signal.SignalAsync);
 
@@ -134,6 +134,21 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = notes, Text = "Mind the hands" }, Ct);
         await signal.WaitAsync();
         await _omar.Followers.FollowTaskAsync(task, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_change_to_a_project_s_field_list_reaches_a_member_watching_its_fields()
+    {
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.ProjectFields, _project), signal.SignalAsync);
+
+        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small"] }, Ct);
+        await signal.WaitAsync();
+        CustomFieldOptionSummary small = (await _mona.Fields.GetProjectFieldsAsync(_project, Ct))[0].Options[0];
+        await _mona.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [new(small.Id, "Tiny")] }, Ct);
+        await signal.WaitAsync();
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = size }, Ct);
         await signal.WaitAsync();
     }
 

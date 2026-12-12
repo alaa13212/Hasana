@@ -144,12 +144,6 @@
   <data name="ReasonNumber" xml:space="preserve">
     <value>السبب {0}</value>
   </data>
-  <data name="MoveUp" xml:space="preserve">
-    <value>نقل للأعلى</value>
-  </data>
-  <data name="MoveDown" xml:space="preserve">
-    <value>نقل للأسفل</value>
-  </data>
   <data name="Teams" xml:space="preserve">
     <value>الفرق</value>
   </data>
@@ -1090,7 +1084,7 @@
     <value>أدخل اسم الحقل في حدود 200 حرف.</value>
   </data>
   <data name="RefusalDuplicateFieldName" xml:space="preserve">
-    <value>يوجد حقل آخر بهذا الاسم.</value>
+    <value>يوجد حقل آخر في هذا المشروع بهذا الاسم.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
@@ -1643,5 +1637,44 @@
   </data>
   <data name="InboxViewReviewsForMe" xml:space="preserve">
     <value>مراجعات بانتظاري</value>
+  </data>
+  <data name="RefusalFieldNotOnTask" xml:space="preserve">
+    <value>لم يعد لهذه المهمة هذا الحقل. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalFieldOptionRemoved" xml:space="preserve">
+    <value>لا يمكن حذف الخيارات، وقد تغيرت خيارات هذا الحقل. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="CopyField" xml:space="preserve">
+    <value>نسخ حقل</value>
+  </data>
+  <data name="FieldToCopy" xml:space="preserve">
+    <value>الحقل المراد نسخه</value>
+  </data>
+  <data name="ChooseField" xml:space="preserve">
+    <value>اختر حقلًا</value>
+  </data>
+  <data name="FieldOfProject" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="EditNamed" xml:space="preserve">
+    <value>تعديل {0}</value>
+  </data>
+  <data name="TakeOffList" xml:space="preserve">
+    <value>إزالة من القائمة</value>
+  </data>
+  <data name="TakeFieldOffList" xml:space="preserve">
+    <value>إزالة {0} من القائمة</value>
+  </data>
+  <data name="FieldsOffList" xml:space="preserve">
+    <value>خارج القائمة</value>
+  </data>
+  <data name="PutBack" xml:space="preserve">
+    <value>إعادة</value>
+  </data>
+  <data name="PutFieldBack" xml:space="preserve">
+    <value>إعادة {0} إلى القائمة</value>
+  </data>
+  <data name="NoProjectFields" xml:space="preserve">
+    <value>لا حقول لهذا المشروع.</value>
   </data>
 </root>

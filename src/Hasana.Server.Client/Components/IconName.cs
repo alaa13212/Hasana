@@ -70,4 +70,6 @@ public enum IconName
     Pin,
 
     Filter,
+
+    Pencil,
 }

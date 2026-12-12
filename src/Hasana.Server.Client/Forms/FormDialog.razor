@@ -3,9 +3,10 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@OpenId" type="button" class="btn @ButtonClass" commandfor="@Id" command="show-modal">
+<button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
+        aria-label="@(IsIconOnly ? Title : null)" title="@(IsIconOnly ? Title : null)">
     <Icon Name="ButtonIcon" Class="size-4"/>
-    @Title
+    <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
 </button>
 <dialog id="@Id" class="modal" aria-labelledby="@TitleId">
     <div class="modal-box dialog-box">
@@ -50,6 +51,10 @@
     /// <summary>The icon on the button that opens the dialog.</summary>
     [Parameter]
     public IconName ButtonIcon { get; set; } = IconName.Plus;
+
+    /// <summary>Whether the button that opens the dialog shows its icon alone, the title naming it for a screen reader and on hover.</summary>
+    [Parameter]
+    public bool IsIconOnly { get; set; }
 
     /// <summary>The classes of the button that opens the dialog, such as <c>btn-primary</c> for what a page is mostly for.</summary>
     [Parameter]

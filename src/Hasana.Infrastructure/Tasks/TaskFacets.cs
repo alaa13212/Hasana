@@ -28,14 +28,18 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         return views;
     }
 
-    public async Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)
     {
+        List<long> projectIds = homes.Select(home => home.ProjectId).ToList();
         List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options.OrderBy(option => option.Position).ThenBy(option => option.Id))
-            .OrderBy(field => field.Id).ToListAsync(cancellationToken);
+            .Where(field => !field.IsOffList && projectIds.Contains(field.ProjectId))
+            .OrderBy(field => field.Position).ThenBy(field => field.Id)
+            .ToListAsync(cancellationToken);
         Dictionary<long, TaskFieldValue> values = await db.TaskFieldValues.AsNoTracking()
             .Where(value => value.TaskId == taskId)
             .ToDictionaryAsync(value => value.CustomFieldId, cancellationToken);
-        return fields.Select(field => ViewOf(field, values.GetValueOrDefault(field.Id))).ToList();
+        return homes.SelectMany(home => fields.Where(field => field.ProjectId == home.ProjectId)
+            .Select(field => ViewOf(field, values.GetValueOrDefault(field.Id)) with { ProjectName = homes.Count > 1 ? home.ProjectName : null })).ToList();
     }
 
     public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, CancellationToken cancellationToken) =>

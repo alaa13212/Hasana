@@ -203,7 +203,7 @@ public enum Refusal
     /// <summary>The custom field name is empty or longer than the limit.</summary>
     MissingFieldName,
 
-    /// <summary>Another custom field already has this name, ignoring case.</summary>
+    /// <summary>Another custom field of the project already has this name, ignoring case.</summary>
     DuplicateFieldName,
 
     /// <summary>The custom field kind is not Text, Number or Dropdown.</summary>
@@ -217,6 +217,12 @@ public enum Refusal
 
     /// <summary>The value does not fit the custom field: text too long, or an option the field does not have.</summary>
     InvalidFieldValue,
+
+    /// <summary>The custom field is off its project's list, or the task no longer lives in that project.</summary>
+    FieldNotOnTask,
+
+    /// <summary>An edit of a Dropdown lacks an option the field has, or names one it does not have.</summary>
+    FieldOptionRemoved,
 
     /// <summary>The tag name is empty or longer than the limit.</summary>
     MissingTagName,

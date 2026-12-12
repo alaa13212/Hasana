@@ -124,9 +124,9 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Setting_and_clearing_a_custom_field_value_records_the_field_and_the_value_and_a_repeat_records_nothing()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes" }, Ct);
-        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", "Large"] }, Ct);
-        long large = (await _mona.Fields.GetCustomFieldsAsync(Ct)).Single(field => field.Id == size).Options.Single(option => option.Name == "Large").Id;
+        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Notes" }, Ct);
+        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", "Large"] }, Ct);
+        long large = (await _mona.Fields.GetProjectFieldsAsync(_project, Ct)).Single(field => field.Id == size).Options.Single(option => option.Name == "Large").Id;
 
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes, Text = "Mind the hands" }, Ct);
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes, Text = "Mind the hands" }, Ct);

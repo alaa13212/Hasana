@@ -14,4 +14,7 @@ public enum LiveItemKind
 
     /// <summary>A team's Intake, whose page lists the tasks waiting in it.</summary>
     Intake,
+
+    /// <summary>The custom fields of a project, named by the project's id.</summary>
+    ProjectFields,
 }

@@ -15,6 +15,6 @@ internal interface ITaskFacets
     /// <summary>The people following the task, ordered by name.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadFollowersAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>Every custom field in the order they were created, with the task's value for each.</summary>
-    Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, CancellationToken cancellationToken);
+    /// <summary>The fields on the lists of <paramref name="homes" />, project by project in list order, with the task's value for each.</summary>
+    Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken);
 }
