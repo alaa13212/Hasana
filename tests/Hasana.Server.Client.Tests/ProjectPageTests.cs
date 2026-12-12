@@ -26,16 +26,18 @@ public sealed class ProjectPageTests : LocalisedContextBase
     private readonly StubBrowserTextArea _textArea = new();
     private readonly StubBrowserElements _elements = new();
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserDragging _dragging = new();
+    private readonly StubTaskHomeService _homes = new();
 
     public ProjectPageTests()
     {
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
+        Services.AddSingleton<ITaskHomeService>(_homes);
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
         Services.AddSingleton<ITagService>(new StubTagService());
         Services.AddSingleton<IFollowerService>(new StubFollowerService());
-        Services.AddSingleton<IBrowserBoard>(new StubBrowserBoard());
+        Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());
@@ -85,7 +87,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.StartsWith(ownedBy, page.Find("#owned-by").TextContent);
-        Assert.Equal([noSection, "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([noSection, "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(addTask, page.Find("label[for=quick-add-none]").TextContent);
         Assert.Equal(addSection, page.Find("#add-section-form button[type=submit]").TextContent);
     }
@@ -127,7 +129,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
         Assert.Empty(page.FindAll("#tasks-none, #quick-add-none"));
     }
 
@@ -139,7 +141,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Empty(page.FindAll("h2"));
+        Assert.Empty(page.FindAll("#task-list h2"));
         Assert.NotNull(page.Find("#quick-add-none"));
     }
 
@@ -262,12 +264,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void The_completion_filter_offers_its_four_modes_and_choosing_one_reads_the_project_again_with_it(string code, string[] words)
     {
         UseLanguage(code);
-        IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal(words, page.FindAll("#task-filter option").Select(option => option.TextContent));
+        IRenderedComponent<ProjectPage> page = OpenFilter(Show());
+        Assert.Equal(words, page.FindAll("#task-filter input").Select(option => option.GetAttribute("aria-label")));
 
-        foreach ((TaskFilter filter, int index) in new[] { (TaskFilter.Incomplete, 0), (TaskFilter.OpenAndRecentlyClosed, 1), (TaskFilter.CompletedOnly, 2), (TaskFilter.All, 3) })
+        foreach (TaskFilter filter in new[] { TaskFilter.Incomplete, TaskFilter.OpenAndRecentlyClosed, TaskFilter.CompletedOnly, TaskFilter.All })
         {
-            page.Find("#task-filter").Change(index.ToString());
+            page.Find($"#task-filter-{filter}").Change("on");
 
             Assert.Equal(filter, _projects.Queries[^1].Filter);
         }
@@ -277,12 +279,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void The_completion_window_is_offered_only_by_the_modes_that_use_it_and_asks_for_its_days_or_date()
     {
         UseLanguage("en");
-        IRenderedComponent<ProjectPage> page = Show();
+        IRenderedComponent<ProjectPage> page = OpenFilter(Show());
         Assert.Empty(page.FindAll("#completion-window-days"));
 
-        page.Find("#task-filter").Change("1");
-        Assert.Equal(["7", "14", "30", "90", "Custom"], page.FindAll("#completion-window-days option").Select(option => option.TextContent));
-        page.Find("#completion-window-days").Change("2");
+        page.Find("#task-filter-OpenAndRecentlyClosed").Change("on");
+        Assert.Equal(["7 days", "14 days", "30 days", "90 days", "Custom"], page.FindAll("#completion-window-days input").Select(option => option.GetAttribute("aria-label")));
+        page.Find("#completion-window-days-30").Change("on");
         Assert.Equal((TaskFilter.OpenAndRecentlyClosed, 30, null), (_projects.Queries[^1].Filter, _projects.Queries[^1].WindowDays, _projects.Queries[^1].Since));
 
         page.Find("#completion-since").Click();
@@ -292,7 +294,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#completion-since-clear").Click();
         Assert.Null(_projects.Queries[^1].Since);
 
-        page.Find("#task-filter").Change("3");
+        page.Find("#task-filter-All").Change("on");
         Assert.Empty(page.FindAll("#completion-window-days"));
         Assert.Empty(page.FindAll("#completion-since"));
     }
@@ -304,20 +306,20 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
-        IRenderedComponent<ProjectPage> page = Show();
+        IRenderedComponent<ProjectPage> page = OpenFilter(Show());
         Assert.Empty(page.FindAll("#completion-window-custom"));
-        Assert.Equal(custom, page.FindAll("#completion-window-days option")[^1].TextContent);
+        Assert.Equal(custom, page.FindAll("#completion-window-days input")[^1].GetAttribute("aria-label"));
         int reads = _projects.Queries.Count;
 
-        page.Find("#completion-window-days").Change("4");
+        page.Find("#completion-window-days-custom").Change("on");
         Assert.Equal(reads, _projects.Queries.Count);
         Assert.Equal(label, page.Find("label[for=completion-window-custom]").TextContent);
         page.Find("#completion-window-custom").Change("45");
         page.Find("#completion-window-form").Submit();
 
         Assert.Equal(45, _projects.Queries[^1].WindowDays);
-        Assert.Equal("4", page.Find("#completion-window-days").GetAttribute("value"));
-        page.Find("#completion-window-days").Change("0");
+        Assert.True(page.Find("#completion-window-days-custom").HasAttribute("checked"));
+        page.Find("#completion-window-days-7").Change("on");
         Assert.Equal(7, _projects.Queries[^1].WindowDays);
         Assert.Empty(page.FindAll("#completion-window-custom"));
     }
@@ -332,8 +334,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
-        IRenderedComponent<ProjectPage> page = Show();
-        page.Find("#completion-window-days").Change("4");
+        IRenderedComponent<ProjectPage> page = OpenFilter(Show());
+        page.Find("#completion-window-days-custom").Change("on");
         int reads = _projects.Queries.Count;
 
         page.Find("#completion-window-custom").Change(typed);
@@ -350,9 +352,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed, WindowDays = 21 };
 
-        IRenderedComponent<ProjectPage> page = Show();
+        IRenderedComponent<ProjectPage> page = OpenFilter(Show());
 
-        Assert.Equal("4", page.Find("#completion-window-days").GetAttribute("value"));
+        Assert.True(page.Find("#completion-window-days-custom").HasAttribute("checked"));
         Assert.Equal("21", page.Find("#completion-window-custom").GetAttribute("value"));
     }
 
@@ -373,11 +375,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         _projects.Launch = _projects.LaunchWithClosedTasks;
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
 
-        page.Find("#group-done").Change(true);
+        OpenFilter(page).Find("#group-done").Change(true);
 
-        Assert.Equal(["No section", "Polish", "Done"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish", "Done"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(["task-23", "task-24"], page.FindAll("#tasks-done li").Select(row => row.Id));
         Assert.Equal(["task-21"], page.FindAll("#tasks-none li").Select(row => row.Id));
         Assert.Equal(["task-22"], page.FindAll($"#tasks-{StubProjectService.SECTION} li").Select(row => row.Id));
@@ -385,7 +387,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#group-done").Change(false);
 
-        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
     }
 
     [Fact]
@@ -394,9 +396,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
-        page.Find("#group-done").Change(true);
+        OpenFilter(page).Find("#group-done").Change(true);
 
-        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
     }
 
     [Fact]
@@ -473,7 +475,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name-21").Click();
 
         Assert.Equal(["comment-form"], page.FindAll("form").Select(form => form.Id));
-        Assert.Empty(page.FindAll("#task-pane input"));
+        Assert.Empty(page.FindAll("#task-pane input:not([type=radio])"));
         Assert.Contains("<strong>hero</strong>", page.Find("#task-pane .task-description").InnerHtml);
         Assert.Equal(["comment-body"], page.FindAll("#task-pane textarea").Select(box => box.Id));
     }
@@ -525,8 +527,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(heading, page.Find("#task-pane h2").TextContent.Trim());
         Assert.Equal(name, page.Find("label[for=task-name]").TextContent);
         Assert.Equal(description, page.Find("#task-description-label").TextContent);
-        Assert.Equal(status, page.Find("#task-pane .select .label").TextContent);
-        Assert.Equal(subtasks, page.Find("#task-pane h3").TextContent.Trim());
+        Assert.Equal(status, page.FindAll("#task-pane h3")[0].TextContent.Trim());
+        Assert.Equal(subtasks, page.Find("#subtasks-section h3").TextContent.Trim());
         Assert.Equal(save, page.Find("#task-form button[type=submit]").TextContent);
     }
 
@@ -537,10 +539,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Open(page, 21);
+        page.Find("#task-status").Click();
 
         Assert.Equal(
             ["To do", "In progress", "In review", "Awaiting decision", "Changes requested", "Review rejected", "Done", "Approved", "Rejected"],
-            page.FindAll("#task-status option").Select(option => option.TextContent));
+            page.FindAll("#picker-status-menu-21 button").Select(option => option.TextContent.Trim()));
     }
 
     [Fact]
@@ -593,7 +596,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Saving_sends_the_name_and_what_was_typed_in_the_text_box()
+    public void Saving_the_name_leaves_the_description_being_typed_and_each_is_sent_by_its_own_form()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -601,10 +604,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#task-name").Change("Rig the hero");
         page.Find("#task-description").Input("New _words_ and <script>x</script>");
+        page.Find("#task-name-form").Submit();
         page.Find("#task-form").Submit();
 
-        TaskEditForm sent = Assert.Single(_tasks.Edits);
-        Assert.Equal((StubProjectService.SETUP_TASK, "Rig the hero", "New _words_ and <script>x</script>"), (sent.TaskId, sent.Name, sent.Description));
+        Assert.Equal(
+            [(StubProjectService.SETUP_TASK, "Rig the hero", "Rig the **hero**"), (StubProjectService.SETUP_TASK, "Set up the rig", "New _words_ and <script>x</script>")],
+            _tasks.Edits.Select(sent => (sent.TaskId, sent.Name, sent.Description)));
     }
 
     [Fact]
@@ -666,7 +671,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         page.Find("#task-name").Change(string.Empty);
-        page.Find("#task-form").Submit();
+        page.Find("#task-name-form").Submit();
 
         Assert.Empty(_tasks.Edits);
         Assert.Equal("Enter the task's name, up to 500 characters.", page.Find("#task-name-refusal").TextContent);
@@ -679,7 +684,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
 
-        page.Find("#task-status").Change("6");
+        page.Find("#task-status").Click();
+        page.Find("#picker-status-21-Done").Click();
 
         TaskStatusForm sent = Assert.Single(_tasks.Statuses);
         Assert.Equal((StubProjectService.SETUP_TASK, WorkStatus.Done), (sent.TaskId, sent.Status));
@@ -693,7 +699,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
         _tasks.Refusal = Refusal.ProjectChangeNotAllowed;
 
-        page.Find("#task-status").Change("6");
+        page.Find("#task-status").Click();
+        page.Find("#picker-status-21-Done").Click();
 
         Assert.Contains("Only the lead", page.Find("#task-pane [role=alert]").TextContent);
     }
@@ -705,8 +712,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
 
-        Assert.Equal(["Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
-        page.Find("#task-assignee").Change("0");
+        Assert.Equal(["Unassigned", "Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
+        page.Find("#task-assignee").Change("1");
 
         AssignTaskForm sent = Assert.Single(_tasks.Assignments);
         Assert.Equal((StubProjectService.SETUP_TASK, 7L), (sent.TaskId, sent.PersonId));
@@ -727,8 +734,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Assignee:", "Unassigned")]
-    [InlineData("ar", "المُسنَد إليه:", "غير مُسنَد")]
+    [InlineData("en", "Assignee", "Unassigned")]
+    [InlineData("ar", "المُسنَد إليه", "غير مُسنَد")]
     public void Someone_who_may_not_assign_sees_the_assignee_without_a_picker(string code, string label, string nobody)
     {
         UseLanguage(code);
@@ -738,7 +745,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         Assert.Empty(page.FindAll("select#task-assignee"));
-        Assert.Equal($"{label} {nobody}", page.Find("p#task-assignee").TextContent.Trim());
+        Assert.Equal((label, nobody), (page.FindAll("#task-pane h3")[1].TextContent.Trim(), page.Find("p#task-assignee").TextContent.Trim()));
     }
 
     [Theory]
@@ -755,18 +762,120 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_pane_lists_subtasks_in_order_and_moving_one_sends_how_far()
+    public async Task The_pane_lists_subtasks_in_order_and_a_drop_or_an_arrow_key_on_a_handle_sends_how_far_one_moved()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
 
         Assert.Equal(["Skeleton", "Skin weights"], page.FindAll("#subtasks li .subtask-name").Select(name => name.TextContent.Trim()));
-        page.Find("#move-down-41").Click();
-        page.Find("#move-up-42").Click();
+        Assert.Equal("Move Skeleton. Drag it, or press the up and down arrow keys.", page.Find("#subtask-handle-41").GetAttribute("aria-label"));
+        await page.InvokeAsync(() => _dragging.DropAsync(new TaskDrop(41, null, 2)));
+        page.Find("#subtask-handle-41").KeyDown(Key.Down);
+        page.Find("#subtask-handle-42").KeyDown(Key.Up);
+        page.Find("#subtask-handle-41").KeyDown(Key.Up);
 
-        Assert.Equal([(41L, 1), (42L, -1)], _tasks.Moves.Select(move => (move.SubtaskId, move.Places)));
-        Assert.Equal("Move Skeleton down", page.Find("#move-down-41").GetAttribute("aria-label"));
+        Assert.Equal([(41L, 1), (41L, 1), (42L, -1)], _tasks.Moves.Select(move => (move.SubtaskId, move.Places)));
+    }
+
+    [Fact]
+    public async Task A_row_of_the_list_is_dragged_by_its_handle_to_a_place_in_any_section()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(["", "31"], page.FindAll("#task-list [data-drop-list]").Select(list => list.GetAttribute("data-section-id") ?? string.Empty));
+        Assert.Equal(2, page.FindAll("#task-list [data-task-id] [data-drag-handle]").Count);
+
+        await page.InvokeAsync(() => _dragging.DropAsync(new TaskDrop(21, StubProjectService.SECTION, 2)));
+
+        MoveTaskForm sent = Assert.Single(_homes.Moves);
+        Assert.Equal((21L, (long?)StubProjectService.SECTION, (long?)22, true), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
+    }
+
+    [Fact]
+    public void Arrow_keys_on_a_handle_move_a_task_into_the_next_section_and_stop_at_the_ends()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#task-handle-21").KeyDown(Key.Up);
+        Assert.Empty(_homes.Moves);
+        page.Find("#task-handle-21").KeyDown(Key.Down);
+
+        MoveTaskForm sent = Assert.Single(_homes.Moves);
+        Assert.Equal((21L, (long?)StubProjectService.SECTION, (long?)22, false), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
+    }
+
+    [Theory]
+    [InlineData("en", "Subtasks of Set up the rig")]
+    [InlineData("ar", "المهام الفرعية لـ Set up the rig")]
+    public void A_task_with_subtasks_unfolds_them_one_level_in_the_list(string code, string name)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Empty(page.FindAll("#task-expand-22"));
+        Assert.Equal((name, "false"), (page.Find("#task-expand-21").GetAttribute("aria-label"), page.Find("#task-expand-21").GetAttribute("aria-expanded")));
+
+        page.Find("#task-expand-21").Click();
+
+        Assert.Equal(["task-41", "task-42"], page.FindAll("#task-21-subtasks > li").Select(row => row.Id));
+        Assert.Empty(page.FindAll("#task-21-subtasks .expand-button, #task-21-subtasks .drag-handle, #task-pane"));
+        page.Find("#task-41").Click();
+        Assert.Equal("Skeleton", page.Find("#task-pane #task-name").GetAttribute("value"));
+        page.Find("#task-expand-21").Click();
+        Assert.Empty(page.FindAll("#task-21-subtasks"));
+    }
+
+    [Fact]
+    public void The_parent_named_in_a_subtasks_pane_opens_the_parent()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+        page.Find("#subtask-open-41").Click();
+
+        page.Find("#subtask-of").Click();
+
+        Assert.Equal("Set up the rig", page.Find("#task-name").GetAttribute("value"));
+        Assert.Empty(page.FindAll("#subtask-of"));
+    }
+
+    [Fact]
+    public void A_subtasks_checkbox_marks_that_subtask_done()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+
+        page.Find("#subtask-check-42").Click();
+
+        TaskStatusForm sent = Assert.Single(_tasks.Statuses);
+        Assert.Equal((42L, WorkStatus.Done), (sent.TaskId, sent.Status));
+    }
+
+    [Fact]
+    public void Clicking_outside_an_open_status_menu_closes_it()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with { Sections = [new ProjectSectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0)])] };
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#task-21 .check-circle").Click();
+
+        page.Find("#task-21 button.fixed").Click();
+
+        Assert.Empty(page.FindAll("#status-menu-21, #task-pane"));
+    }
+
+    [Fact]
+    public void A_pasted_line_break_in_a_task_name_becomes_a_space()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, 21);
+
+        page.Find("#task-name").Change("Set up\nthe rig");
+
+        Assert.Equal("Set up the rig", page.Find("#task-name").GetAttribute("value"));
     }
 
     [Fact]
@@ -793,7 +902,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#subtask-open-41").Click();
 
         Assert.Equal("Skeleton", page.Find("#task-name").GetAttribute("value"));
-        Assert.Equal("Subtask of Set up the rig", page.Find("#subtask-of").TextContent);
+        Assert.Equal("Subtask of Set up the rig", page.Find("#subtask-of").TextContent.Trim());
     }
 
     [Fact]
@@ -808,7 +917,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
-        Assert.Equal("Subtask of Set up the new rig", page.Find("#subtask-of").TextContent);
+        Assert.Equal("Subtask of Set up the new rig", page.Find("#subtask-of").TextContent.Trim());
     }
 
     [Fact]
@@ -994,6 +1103,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
         _projects.Launch = _projects.Launch with { Visibility = ProjectVisibility.Private, CanEdit = canEdit };
 
     private static void Open(IRenderedComponent<ProjectPage> page, long taskId) => page.Find($"#task-{taskId}").Click();
+
+    private static IRenderedComponent<ProjectPage> OpenFilter(IRenderedComponent<ProjectPage> page)
+    {
+        page.Find("#filter-menu").Click();
+        return page;
+    }
 
     private IRenderedComponent<ProjectPage> Show() =>
         Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));

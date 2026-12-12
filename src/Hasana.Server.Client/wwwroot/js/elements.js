@@ -4,3 +4,91 @@ export function selectText(elementId) {
     element.focus();
     element.select();
 }
+
+/** Makes Enter in the text box with this id send its form, with what was typed, instead of starting a new line. */
+export function submitOnEnter(elementId) {
+    const element = document.getElementById(elementId);
+    element?.addEventListener("keydown", event => {
+        if (event.key !== "Enter" || event.isComposing)
+            return;
+
+        event.preventDefault();
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+        element.form.requestSubmit();
+    });
+}
+
+/** Moves focus to the element with this id. */
+export function focus(elementId) {
+    document.getElementById(elementId)?.focus();
+}
+
+/** Closes the dialog with this id. */
+export function closeDialog(elementId) {
+    document.getElementById(elementId)?.close();
+}
+
+const PANE_WIDTH = "--task-pane-width";
+const PANE_WIDTH_KEY = "hasana.task-pane-width";
+const KEY_STEP_PX = 24;
+
+/** Lets the separator with this id resize the pane it sits in, by dragging or with the arrow keys, and keeps the width on this device. A double click puts the first width back. */
+export function enableResizing(separatorId) {
+    const separator = document.getElementById(separatorId);
+    if (!separator)
+        return;
+
+    const pane = separator.parentElement;
+    const root = document.documentElement;
+    const isRightToLeft = getComputedStyle(pane).direction === "rtl";
+    const stored = readWidth();
+    if (stored)
+        root.style.setProperty(PANE_WIDTH, stored);
+
+    function resize(width) {
+        root.style.setProperty(PANE_WIDTH, `${Math.round(width)}px`);
+    }
+
+    separator.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        separator.setPointerCapture(event.pointerId);
+    });
+    separator.addEventListener("pointermove", event => {
+        if (!separator.hasPointerCapture(event.pointerId))
+            return;
+
+        const { left, right } = pane.getBoundingClientRect();
+        resize(isRightToLeft ? event.clientX - left : right - event.clientX);
+    });
+    separator.addEventListener("lostpointercapture", () => storeWidth(root.style.getPropertyValue(PANE_WIDTH)));
+    separator.addEventListener("keydown", event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+            return;
+
+        event.preventDefault();
+        const isWider = (event.key === "ArrowLeft") !== isRightToLeft;
+        resize(pane.getBoundingClientRect().width + (isWider ? KEY_STEP_PX : -KEY_STEP_PX));
+        storeWidth(root.style.getPropertyValue(PANE_WIDTH));
+    });
+    separator.addEventListener("dblclick", () => {
+        root.style.removeProperty(PANE_WIDTH);
+        storeWidth("");
+    });
+}
+
+/** The width kept on this device, or null when there is none or storage is blocked. */
+function readWidth() {
+    try {
+        return localStorage.getItem(PANE_WIDTH_KEY);
+    } catch {
+        return null;
+    }
+}
+
+function storeWidth(width) {
+    try {
+        localStorage.setItem(PANE_WIDTH_KEY, width);
+    } catch {
+        return;
+    }
+}

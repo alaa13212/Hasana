@@ -38,15 +38,15 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Comments", "Activity")]
-    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "التعليقات", "النشاط")]
-    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string comments, string activity)
+    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Subtasks", "Activity")]
+    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المهام الفرعية", "النشاط")]
+    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string subtasks, string activity)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal([projects, fields, tags, followers, comments, activity], pane.FindAll("#task-pane h3").Skip(1).Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([projects, fields, tags, followers, subtasks, activity], pane.FindAll("#task-pane h3").Skip(2).Select(heading => heading.TextContent.Trim()));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
     }
@@ -60,7 +60,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Equal("Launch", pane.Find("#task-homes a").TextContent.Trim());
-        Assert.Equal("/projects/1", pane.Find("#task-homes a").GetAttribute("href"));
+        Assert.Equal("/projects/1?task=21", pane.Find("#task-homes a").GetAttribute("href"));
         Assert.Contains("in Polish", pane.Find("#task-homes").TextContent);
         Assert.Empty(pane.FindAll("#remove-home-1"));
     }
@@ -313,7 +313,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#mention-open").Click();
         pane.Find("#mention-kind").Change("3");
         Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#mention-target option").Select(option => option.TextContent));
-        Assert.DoesNotContain("role=\"alert\"", pane.Find("#comments").InnerHtml);
+        Assert.DoesNotContain("role=\"alert\"", pane.Find(".task-pane-foot").InnerHtml);
     }
 
     [Fact]

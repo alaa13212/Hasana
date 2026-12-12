@@ -1,0 +1,51 @@
+@using Hasana.Application.People
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="people-field">
+    <OptionPicker TValue="long?" @key="Value.Count" Id="@Id" Label="@Label" Items="Candidates" ItemText="PersonText" ValueChanged="AddAsync" Class="w-full"/>
+    @if (Value.Count > 0)
+    {
+        <ul id="@($"{Id}-picked")" class="people-chips">
+            @foreach (PersonSummary person in People.Where(person => Value.Contains(person.Id)))
+            {
+                <li @key="person.Id" class="person-chip">
+                    <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                    <UserText Text="@person.Name"/>
+                    <button id="@($"{Id}-remove-{person.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveMember", person.Name]"
+                            @onclick="() => ValueChanged.InvokeAsync(Value.Where(id => id != person.Id).ToList())">
+                        <Icon Name="IconName.Close" Class="size-3"/>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>The picker's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Everyone who can be picked, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>The ids of the people picked.</summary>
+    [Parameter]
+    public IReadOnlyList<long> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<long>> ValueChanged { get; set; }
+
+    /// <summary>No one, then everyone not picked yet.</summary>
+    private IReadOnlyList<long?> Candidates => [null, .. People.Where(person => !Value.Contains(person.Id)).Select(person => (long?)person.Id)];
+
+    private string PersonText(long? personId) =>
+        People.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["AddPerson"];
+
+    private Task AddAsync(long? personId) => personId is { } id ? ValueChanged.InvokeAsync([.. Value, id]) : Task.CompletedTask;
+}

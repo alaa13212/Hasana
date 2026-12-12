@@ -42,6 +42,10 @@
     [Parameter]
     public bool IsInline { get; set; }
 
+    /// <summary>Classes added to a form that is not inline, such as <c>composer</c>; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
     /// <summary>Runs once the server accepts the answers.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
@@ -50,7 +54,7 @@
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
 
-    private string FormClass => IsInline ? "inline-add" : "flex max-w-xl flex-col gap-2";
+    private string FormClass => IsInline ? "inline-add" : $"flex max-w-xl flex-col gap-2 {Class}".TrimEnd();
 
     private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start";
 
@@ -104,6 +108,7 @@
         Refusal? refusal = await SendAsync();
         if (refusal is null)
         {
+            _editContext.MarkAsUnmodified();
             await OnAccepted.InvokeAsync();
             return;
         }

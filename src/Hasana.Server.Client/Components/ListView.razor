@@ -1,0 +1,145 @@
+@inherits TaskArrangementBase
+@using Hasana.Application.Projects
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+<div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
+    <div class="task-table-head" aria-hidden="true">
+        <span>@Localizer["TaskNameColumn"]</span>
+        <span>@Localizer["Assignee"]</span>
+        <span>@Localizer["Status"]</span>
+    </div>
+
+    @foreach (ProjectSectionView section in ShownSections)
+    {
+        string key = KeyOf(section.Id);
+        @if (section.Id is null && section.Tasks.Count == 0)
+        {
+            <section @key="key" class="task-section flex flex-col">
+                @Body(section)
+            </section>
+        }
+        else
+        {
+            <PageSection @key="key" Heading="@(section.Name ?? Localizer["NoSection"])" Class="task-section">
+                @Body(section)
+            </PageSection>
+        }
+    }
+
+    @if (Shown.Done is { Count: > 0 } done)
+    {
+        <PageSection @key="DONE_KEY" Heading="@Localizer["DoneGroup"]" Class="task-section">
+            <ul id="@($"tasks-{DONE_KEY}")" class="list">
+                @Rows(done, false)
+            </ul>
+        </PageSection>
+    }
+</div>
+@if (Detail.CanEdit)
+{
+    <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
+}
+
+@code {
+    private readonly HashSet<long> _expanded = new();
+
+    private static string HandleId(TaskRow task) => $"task-handle-{task.Id}";
+
+    /// <summary>A section's rows and, for an editor, its add-task row.</summary>
+    private RenderFragment Body(ProjectSectionView section) => __builder =>
+    {
+        <ul id="@($"tasks-{KeyOf(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
+            @Rows(section.Tasks, Detail.CanEdit)
+        </ul>
+        @if (section.Tasks.Count == 0)
+        {
+            <p>@Localizer["NoTasks"]</p>
+        }
+        @if (Detail.CanEdit)
+        {
+            <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" OnAdded="OnChanged"/>
+        }
+    };
+
+    private RenderFragment Rows(IReadOnlyList<TaskRow> tasks, bool canDrag) => __builder =>
+    {
+        @foreach (TaskRow task in tasks)
+        {
+            <li @key="task.Id" id="@($"task-{task.Id}")" class="@RowClass(task)" data-task-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+                <div class="list-row items-center cursor-pointer">
+                    <span class="task-tools" @onclick:stopPropagation>
+                        @if (canDrag)
+                        {
+                            <button id="@HandleId(task)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveTaskHandle", task.Name]" title="@Localizer["DragToMove"]"
+                                    @onkeydown="args => NudgeAsync(task, args)">
+                                <Icon Name="IconName.GripVertical" Class="size-4"/>
+                            </button>
+                        }
+                        @if (task.SubtaskCount > 0)
+                        {
+                            <button id="@($"task-expand-{task.Id}")" type="button" class="expand-button" aria-expanded="@(_expanded.Contains(task.Id) ? "true" : "false")"
+                                    aria-label="@Localizer["SubtasksOf", task.Name]" @onclick="() => Toggle(task)">
+                                <Icon Name="IconName.ChevronRight" Class="size-4"/>
+                            </button>
+                        }
+                    </span>
+                    <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnStatus="status => OnStatus.InvokeAsync((task, status))"/>
+                    <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
+                        <button id="@($"task-name-{task.Id}")" type="button" class="link self-start text-start" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
+                            <UserText Text="@task.Name"/>
+                        </button>
+                        @if (task.SubtaskCount > 0)
+                        {
+                            <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
+                        }
+                    </span>
+                    <TaskRowFacts Task="task"/>
+                </div>
+                @if (_expanded.Contains(task.Id) && task.SubtaskCount > 0)
+                {
+                    <SubtaskRows TaskId="task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus"/>
+                }
+            </li>
+        }
+    };
+
+    private string RowClass(TaskRow task) =>
+        $"task-item {(task.Id == OpenTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
+
+    private void Toggle(TaskRow task)
+    {
+        if (!_expanded.Remove(task.Id))
+            _expanded.Add(task.Id);
+    }
+
+    /// <summary>Moves a task one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
+    private async Task NudgeAsync(TaskRow task, KeyboardEventArgs args)
+    {
+        if (args.Key is not ("ArrowUp" or "ArrowDown") || PlaceBeside(task, args.Key == "ArrowUp") is not { } place)
+            return;
+
+        await MoveAsync(place);
+        await Elements.FocusAsync(HandleId(task));
+    }
+
+    /// <summary>The place one up or down from a task's own; null at either end of the list.</summary>
+    private TaskDrop? PlaceBeside(TaskRow task, bool isUp)
+    {
+        List<ProjectSectionView> sections = ShownSections.ToList();
+        int section = sections.FindIndex(view => view.Tasks.Any(other => other.Id == task.Id));
+        int position = sections[section].Tasks.ToList().FindIndex(other => other.Id == task.Id) + (isUp ? 0 : 2);
+        if (position >= 1 && position <= sections[section].Tasks.Count)
+            return new TaskDrop(task.Id, sections[section].Id, position);
+
+        int next = isUp ? section - 1 : section + 1;
+        if (next < 0 || next == sections.Count)
+            return null;
+
+        return new TaskDrop(task.Id, sections[next].Id, isUp ? sections[next].Tasks.Count + 1 : 1);
+    }
+}

@@ -1,9 +1,13 @@
-<div class="@($"dropdown dropdown-end {(IsOpen ? "dropdown-open" : null)}")">
-    <button id="@ButtonId" type="button" class="btn btn-ghost btn-xs" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel"
-            @onclick="ToggleAsync">@ButtonText</button>
+<div class="@($"dropdown dropdown-end {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync">
+    <button id="@ButtonId" type="button" class="@($"btn btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@(IsTextShown ? null : ButtonText)"
+            @onclick="ToggleAsync">
+        <Icon Name="ButtonIcon" Class="size-4"/>
+        <span class="@(IsTextShown ? null : "sr-only")">@ButtonText</span>
+    </button>
     @if (IsOpen)
     {
-        <div id="@ContentId" class="@($"dropdown-content z-10 flex flex-col rounded-box border border-base-300 bg-base-100 shadow {ContentClass}")">
+        <MenuBackdrop OnClick="ToggleAsync"/>
+        <div id="@ContentId" class="@($"dropdown-content z-20 flex flex-col rounded-box border border-base-300 bg-base-100 shadow {ContentClass}")">
             @ChildContent
         </div>
     }
@@ -26,9 +30,21 @@
     [Parameter]
     public string? ContentId { get; set; }
 
-    /// <summary>The words on the button.</summary>
+    /// <summary>The icon on the button.</summary>
+    [Parameter, EditorRequired]
+    public IconName ButtonIcon { get; set; }
+
+    /// <summary>The words on the button, which name the icon on hover unless <see cref="IsTextShown" />.</summary>
     [Parameter, EditorRequired]
     public string ButtonText { get; set; } = string.Empty;
+
+    /// <summary>Whether the words stand beside the icon instead of naming it on hover.</summary>
+    [Parameter]
+    public bool IsTextShown { get; set; }
+
+    /// <summary>The classes of the button beside its size, such as <c>btn-ghost</c>.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost";
 
     /// <summary>What the button is called for a screen reader.</summary>
     [Parameter, EditorRequired]
@@ -43,4 +59,6 @@
     public RenderFragment? ChildContent { get; set; }
 
     private Task ToggleAsync() => IsOpenChanged.InvokeAsync(!IsOpen);
+
+    private Task CloseOnEscapeAsync(KeyboardEventArgs args) => IsOpen && args.Key == "Escape" ? ToggleAsync() : Task.CompletedTask;
 }

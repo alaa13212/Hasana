@@ -1,0 +1,42 @@
+@using Hasana.Application.Comments
+@using Hasana.Server.Client.Extensions
+@inject ICommentService Comments
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
+    <FormSection>
+        <RichTextField Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
+                       @bind-Value="_form.Body"/>
+        <MentionPicker ProjectId="ProjectId" OnPicked="Mention"/>
+    </FormSection>
+</RefusalForm>
+
+@code {
+    private readonly NewCommentForm _form = new();
+
+    /// <summary>The id of the task the comment is written on.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks can be mentioned: one the person may read and that lists the task.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Runs once a comment was added.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    protected override void OnParametersSet() => _form.TaskId = TaskId;
+
+    private Task AddAsync(NewCommentForm form) => Comments.AddCommentAsync(form, CancellationToken.None);
+
+    private Task<string> PreviewAsync(string markdown) => Comments.PreviewCommentAsync(markdown, CancellationToken.None);
+
+    private Task AddedAsync()
+    {
+        _form.Body = string.Empty;
+        return OnAdded.InvokeAsync();
+    }
+
+    private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);
+}

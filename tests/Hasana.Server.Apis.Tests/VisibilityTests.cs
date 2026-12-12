@@ -58,6 +58,36 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_private_project_can_be_shared_with_people_as_it_is_created_and_an_unknown_person_stops_it()
+    {
+        NewProjectForm form = new() { Name = "Reorganisation", TeamId = _art, Visibility = ProjectVisibility.Private, MemberIds = [_omar.Id, _omar.Id] };
+        long secret = await _mona.Projects.CreateProjectAsync(form, Ct);
+        form.MemberIds = [_omar.Id, _omar.Id + 100];
+
+        Assert.Equal([secret], (await _omar.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
+        Assert.Equal([_omar.Id], (await _mona.Projects.GetMembersAsync(secret, Ct)).Select(member => member.PersonId));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.CreateProjectAsync(form, Ct));
+        Assert.Single(await _mona.Projects.GetProjectsAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_person_pins_only_projects_they_may_read_and_only_for_themselves()
+    {
+        long open = await _mona.CreateProjectAsync("Spring release", _art);
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+
+        await _omar.Projects.PinProjectAsync(open, Ct);
+        await _omar.Projects.PinProjectAsync(open, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.PinProjectAsync(secret, Ct));
+        Assert.True(Assert.Single(await _omar.Projects.GetProjectsAsync(Ct)).IsPinned);
+        Assert.True((await _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = open }, Ct)).IsPinned);
+        Assert.DoesNotContain(await _mona.Projects.GetProjectsAsync(Ct), project => project.IsPinned);
+        await _omar.Projects.UnpinProjectAsync(open, Ct);
+        Assert.False(Assert.Single(await _omar.Projects.GetProjectsAsync(Ct)).IsPinned);
+    }
+
+    [Fact]
     public async Task A_private_project_is_read_by_those_who_work_on_its_team_including_leads_above_but_not_guests()
     {
         TestWorkspace.Member rigger = await _workspace.AddPersonToAsync("Zaid Mansour", (_characters, TeamRole.Member));

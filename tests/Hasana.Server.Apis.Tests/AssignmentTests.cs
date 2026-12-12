@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -34,6 +35,21 @@ public sealed class AssignmentTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(_task, _huda.Id);
 
         Assert.Equal(("Huda Karim", _huda.Id), ((await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Name, (await _huda.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Id));
+    }
+
+    [Fact]
+    public async Task A_projects_rows_and_a_tasks_subtasks_name_who_each_is_assigned_to()
+    {
+        long project = (await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId;
+        await _mona.QuickAddAsync(project, "Ink the hero");
+        long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Pick a pose" }, Ct);
+        await _mona.AssignAsync(_task, _huda.Id);
+        await _mona.AssignAsync(subtask, _mona.Id);
+
+        ProjectDetail detail = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct);
+
+        Assert.Equal(["Huda Karim", null], detail.Sections.SelectMany(section => section.Tasks).Select(task => task.Assignee?.Name));
+        Assert.Equal("Mona Al-Saud", Assert.Single((await _mona.Tasks.GetTaskAsync(_task, Ct)).Subtasks).Assignee?.Name);
     }
 
     [Fact]

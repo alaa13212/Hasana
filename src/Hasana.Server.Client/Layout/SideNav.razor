@@ -22,6 +22,8 @@
             <SideNavLink Href="@TeamsPage.ROUTE.TrimStart('/')" Text="@Localizer["Teams"]" Icon="IconName.Teams"/>
         </ul>
 
+        <PinnedProjectsMenu/>
+
         @if (Person.IsWorkspaceAdmin)
         {
             <ul class="menu app-nav mt-auto">

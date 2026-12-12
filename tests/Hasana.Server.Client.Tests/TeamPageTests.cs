@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
@@ -12,12 +13,16 @@ public sealed class TeamPageTests : LocalisedContextBase
 {
     private readonly StubTeamService _teams = new();
 
-    public TeamPageTests() => Services.AddSingleton<ITeamService>(_teams);
+    public TeamPageTests()
+    {
+        Services.AddSingleton<ITeamService>(_teams);
+        Services.AddSingleton<IProjectService>(new StubProjectService());
+    }
 
     [Theory]
-    [InlineData("en", "Teams", "Members", "Sub-teams", "Lead")]
-    [InlineData("ar", "الفرق", "الأعضاء", "الفرق الفرعية", "قائد")]
-    public void A_team_page_speaks_its_language(string code, string teams, string members, string subTeams, string lead)
+    [InlineData("en", "Teams", "Members", "Sub-teams", "Projects", "Lead")]
+    [InlineData("ar", "الفرق", "الأعضاء", "الفرق الفرعية", "المشاريع", "قائد")]
+    public void A_team_page_speaks_its_language(string code, string teams, string members, string subTeams, string projects, string lead)
     {
         UseLanguage(code);
         _teams.GiveRights(_ => TeamRights.NONE);
@@ -25,7 +30,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(StubTeamService.CHARACTERS);
 
         Assert.Equal(teams, page.Find(".breadcrumbs a").TextContent);
-        Assert.Equal([members, subTeams], page.FindAll("h2").Select(heading => heading.TextContent));
+        Assert.Equal([members, subTeams, projects], page.FindAll("h2").Select(heading => heading.TextContent));
         Assert.Equal(lead, page.Find("#members .badge").TextContent);
     }
 
@@ -149,7 +154,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TeamPage> page = Show(StubTeamService.CHARACTERS);
 
-        Assert.Equal(["Rigging"], page.FindAll("#sub-teams a").Select(link => link.TextContent.Trim()));
+        Assert.Equal(["Rigging"], page.FindAll("#sub-teams a .team-name > bdi").Select(name => name.TextContent));
         page.Find("#sub-team-name").Change("Faces");
         page.Find("#sub-team-name").Closest("form")!.Submit();
 
@@ -170,6 +175,16 @@ public sealed class TeamPageTests : LocalisedContextBase
         parents.Closest("form")!.Submit();
 
         Assert.Equal((StubTeamService.CHARACTERS, (long?)StubTeamService.ENGINEERING), Assert.Single(_teams.Moves));
+    }
+
+    [Fact]
+    public void A_team_page_links_to_the_projects_the_team_owns()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<TeamPage> page = Show(StubTeamService.CHARACTERS);
+
+        Assert.Equal("/projects/1", Assert.Single(page.FindAll("#team-projects a")).GetAttribute("href"));
     }
 
     [Theory]

@@ -11,7 +11,8 @@ public interface IProjectService
 
     /// <summary>
     ///     Creates a project owned by a team and answers its id. Whoever works on the team's projects may; anyone else is
-    ///     refused with <see cref="Refusal.ProjectChangeNotAllowed" />.
+    ///     refused with <see cref="Refusal.ProjectChangeNotAllowed" />, and a person it is shared with who is not active with
+    ///     <see cref="Refusal.UnknownPerson" />.
     /// </summary>
     Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken);
 
@@ -32,4 +33,10 @@ public interface IProjectService
 
     /// <summary>Makes a project public or private, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken);
+
+    /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task PinProjectAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>Takes a project off the caller's side navigation; one that is not pinned changes nothing.</summary>
+    Task UnpinProjectAsync(long projectId, CancellationToken cancellationToken);
 }

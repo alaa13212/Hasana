@@ -1,9 +1,21 @@
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>Focus and selection inside the page.</summary>
+/// <summary>What the browser does to single elements of the page: focus, selection, dialogs and pane widths.</summary>
 public interface IBrowserElements
 {
     /// <summary>Moves focus to the text input with <paramref name="elementId" /> and selects all its text.</summary>
     Task SelectTextAsync(string elementId);
+
+    /// <summary>Makes Enter in the text box with <paramref name="elementId" /> send its form instead of starting a new line.</summary>
+    Task SubmitOnEnterAsync(string elementId);
+
+    /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
+    Task FocusAsync(string elementId);
+
+    /// <summary>Closes the dialog with <paramref name="elementId" />.</summary>
+    Task CloseDialogAsync(string elementId);
+
+    /// <summary>Lets the separator with <paramref name="elementId" /> resize the pane it sits in, keeping the width on this device.</summary>
+    Task EnableResizingAsync(string elementId);
 }

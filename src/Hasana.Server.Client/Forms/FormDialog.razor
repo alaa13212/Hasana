@@ -1,0 +1,75 @@
+@typeparam TModel where TModel : class
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@OpenId" type="button" class="btn @ButtonClass" commandfor="@Id" command="show-modal">
+    <Icon Name="ButtonIcon" Class="size-4"/>
+    @Title
+</button>
+<dialog id="@Id" class="modal" aria-labelledby="@TitleId">
+    <div class="modal-box dialog-box">
+        <div class="dialog-bar">
+            <h2 id="@TitleId" class="dialog-title">@Title</h2>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" commandfor="@Id" command="close" aria-label="@Localizer["Close"]">
+                <Icon Name="IconName.Close" Class="size-4"/>
+            </button>
+        </div>
+        <RefusalForm Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="dialog-form" OnAccepted="AcceptedAsync">
+            <FormSection>
+                @ChildContent
+            </FormSection>
+        </RefusalForm>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1">@Localizer["Close"]</button>
+    </form>
+</dialog>
+
+@code {
+    /// <summary>The dialog's element id, which its button and title ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the dialog makes or changes, which its button, its heading and, unless <see cref="SubmitText" /> is set, its submit button say.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The answers; one model for the dialog's life.</summary>
+    [Parameter, EditorRequired]
+    public TModel Model { get; set; } = null!;
+
+    /// <summary>Sends answers that pass their rules to the server.</summary>
+    [Parameter, EditorRequired]
+    public Func<TModel, Task> Send { get; set; } = null!;
+
+    /// <summary>The words on the submit button; null for the title.</summary>
+    [Parameter]
+    public string? SubmitText { get; set; }
+
+    /// <summary>The icon on the button that opens the dialog.</summary>
+    [Parameter]
+    public IconName ButtonIcon { get; set; } = IconName.Plus;
+
+    /// <summary>The classes of the button that opens the dialog, such as <c>btn-primary</c> for what a page is mostly for.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>Runs once the server accepted the answers and the dialog closed.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    /// <summary>The form's fields.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private string OpenId => $"{Id}-open";
+
+    private string TitleId => $"{Id}-title";
+
+    private async Task AcceptedAsync()
+    {
+        await Elements.CloseDialogAsync(Id);
+        await OnAccepted.InvokeAsync();
+    }
+}

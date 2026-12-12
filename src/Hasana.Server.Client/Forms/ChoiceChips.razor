@@ -1,0 +1,39 @@
+@typeparam TValue
+
+<div id="@Id" class="choice-chips" role="radiogroup" aria-label="@Label">
+    @foreach (TValue item in Items)
+    {
+        <input @key="item" id="@($"{Id}-{ItemKey(item)}")" type="radio" name="@Id" class="btn btn-sm" aria-label="@ItemText(item)"
+               checked="@IsPicked(item)" @onchange="() => ValueChanged.InvokeAsync(item)"/>
+    }
+</div>
+
+@code {
+    /// <summary>The group's element id, which each choice's id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the choice for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The choices, in the order they are shown.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words on a choice.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = null!;
+
+    /// <summary>What a choice's element id ends with.</summary>
+    [Parameter]
+    public Func<TValue, string> ItemKey { get; set; } = item => item?.ToString() ?? string.Empty;
+
+    /// <summary>Whether a choice is the one picked now.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, bool> IsPicked { get; set; } = null!;
+
+    /// <summary>Runs with the choice the person picks.</summary>
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+}

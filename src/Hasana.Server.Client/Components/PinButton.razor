@@ -1,0 +1,23 @@
+@inherits ActingComponentBase
+@using Hasana.Server.Client.Navigation
+@inject IPinnedProjects Pins
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@($"pin-{ProjectId}")" type="button" class="btn btn-ghost btn-sm btn-square pin-button" aria-pressed="@(IsPinned ? "true" : "false")"
+        aria-label="@Localizer["PinProject", Name]" title="@Localizer[IsPinned ? "Unpin" : "Pin"]" @onclick="() => ActAsync(() => Pins.SetAsync(ProjectId, !IsPinned))" @onclick:stopPropagation>
+    <Icon Name="IconName.Pin" Class="size-4"/>
+</button>
+
+@code {
+    /// <summary>The id of the project the button pins to the side navigation.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The project's name, which names the button for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Whether the project is pinned now.</summary>
+    [Parameter]
+    public bool IsPinned { get; set; }
+}

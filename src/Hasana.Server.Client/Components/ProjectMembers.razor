@@ -7,9 +7,20 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="project-members-section" Heading="@Localizer["ProjectMembers"]">
+    <Actions>
+        @if (CanEdit)
+        {
+            <FormDialog Id="add-project-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToProject"]" Model="_form" Send="AddAsync" OnAccepted="LoadAsync">
+                <OptionField TValue="long?" Id="new-project-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
+                             @bind-Value="_form.PersonId"/>
+            </FormDialog>
+        }
+    </Actions>
+    <ChildContent>
     <RefusalAlert Refusal="_refusal"/>
     <ItemList TItem="ProjectMemberSummary" Id="project-members" Items="_members" EmptyText="@Localizer["NoProjectMembers"]">
         <ItemTemplate Context="member">
+            <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
             <span class="list-col-grow"><UserText Text="@member.Name"/></span>
             @if (CanEdit)
             {
@@ -18,16 +29,7 @@
             }
         </ItemTemplate>
     </ItemList>
-
-    @if (CanEdit)
-    {
-        <RefusalForm Id="add-project-member-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddToProject"]" OnAccepted="LoadAsync">
-            <FormSection Legend="@Localizer["AddPerson"]">
-                <OptionField TValue="long?" Id="new-project-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
-                             @bind-Value="_form.PersonId"/>
-            </FormSection>
-        </RefusalForm>
-    }
+    </ChildContent>
 </PageSection>
 
 @code {

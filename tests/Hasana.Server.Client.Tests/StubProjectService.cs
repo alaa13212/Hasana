@@ -63,7 +63,7 @@ internal sealed class StubProjectService : IProjectService
     public Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Created.Add(new NewProjectForm { Name = form.Name, Kind = form.Kind, Visibility = form.Visibility, TeamId = form.TeamId });
+        Created.Add(new NewProjectForm { Name = form.Name, Kind = form.Kind, Visibility = form.Visibility, TeamId = form.TeamId, MemberIds = form.MemberIds });
         return Task.FromResult(100L + Created.Count);
     }
 
@@ -105,6 +105,20 @@ internal sealed class StubProjectService : IProjectService
     {
         RefuseIfSet();
         VisibilityChanges.Add(new ProjectVisibilityForm { ProjectId = form.ProjectId, Visibility = form.Visibility });
+        return Task.CompletedTask;
+    }
+
+    public Task PinProjectAsync(long projectId, CancellationToken cancellationToken) => SetPinnedAsync(projectId, true);
+
+    public Task UnpinProjectAsync(long projectId, CancellationToken cancellationToken) => SetPinnedAsync(projectId, false);
+
+    private Task SetPinnedAsync(long projectId, bool isPinned)
+    {
+        RefuseIfSet();
+        Projects = Projects.Select(project => project.Id == projectId ? project with { IsPinned = isPinned } : project).ToList();
+        if (projectId == LAUNCH)
+            Launch = Launch with { IsPinned = isPinned };
+
         return Task.CompletedTask;
     }
 

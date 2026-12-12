@@ -9,7 +9,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex flex-col gap-2">
-    <ActionButton Id="mention-open" Class="btn-ghost btn-sm self-start" Text="@Localizer["Mention"]" OnClick="ToggleAsync"/>
     <RefusalAlert Refusal="_refusal" IsSmall="true"/>
     @if (_isOpen)
     {
@@ -19,6 +18,7 @@
             <ActionButton Id="mention-insert" Class="btn-sm btn-primary" Text="@Localizer["InsertMention"]" IsDisabled="_target is null" OnClick="InsertAsync"/>
         </div>
     }
+    <ActionButton Id="mention-open" Class="btn-ghost btn-sm self-start" Text="@Localizer["Mention"]" OnClick="ToggleAsync"/>
 </div>
 
 @code {

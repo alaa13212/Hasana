@@ -8,13 +8,27 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string IMPORT = "import";
     private const string MODULE = "./js/elements.js";
     private const string SELECT_TEXT = "selectText";
+    private const string SUBMIT_ON_ENTER = "submitOnEnter";
+    private const string FOCUS = "focus";
+    private const string CLOSE_DIALOG = "closeDialog";
+    private const string ENABLE_RESIZING = "enableResizing";
 
-    public async Task SelectTextAsync(string elementId)
+    public Task SelectTextAsync(string elementId) => CallAsync(SELECT_TEXT, elementId);
+
+    public Task SubmitOnEnterAsync(string elementId) => CallAsync(SUBMIT_ON_ENTER, elementId);
+
+    public Task FocusAsync(string elementId) => CallAsync(FOCUS, elementId);
+
+    public Task CloseDialogAsync(string elementId) => CallAsync(CLOSE_DIALOG, elementId);
+
+    public Task EnableResizingAsync(string elementId) => CallAsync(ENABLE_RESIZING, elementId);
+
+    private async Task CallAsync(string function, string elementId)
     {
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            await module.InvokeVoidAsync(SELECT_TEXT, elementId);
+            await module.InvokeVoidAsync(function, elementId);
         }
         catch (JSException)
         {

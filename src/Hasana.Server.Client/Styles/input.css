@@ -83,6 +83,7 @@
 
 @layer base {
     html {
+        --topbar-size: 3.25rem;
         font-size: 15px;
         -webkit-font-smoothing: antialiased;
     }
@@ -399,10 +400,44 @@
         inline-size: 2rem;
         block-size: 2rem;
         border-radius: 9999px;
-        background: var(--color-secondary);
-        color: var(--color-secondary-content);
+        background: oklch(50% 0.1 var(--avatar-hue, 285));
+        color: white;
         font-size: 0.8125rem;
         font-weight: 600;
+        flex: none;
+    }
+
+    .avatar-initials::before {
+        content: attr(data-initials);
+    }
+
+    .avatar-initials-sm {
+        inline-size: 1.6rem;
+        block-size: 1.6rem;
+        font-size: 0.6875rem;
+    }
+
+    .avatar-initials[data-tone="1"] { --avatar-hue: 172; }
+    .avatar-initials[data-tone="2"] { --avatar-hue: 25; }
+    .avatar-initials[data-tone="3"] { --avatar-hue: 250; }
+    .avatar-initials[data-tone="4"] { --avatar-hue: 340; }
+    .avatar-initials[data-tone="5"] { --avatar-hue: 62; }
+
+    /* Small controls keep readable words. */
+    .btn:is(.btn-xs, .btn-sm),
+    .select-sm,
+    .input-sm,
+    .label {
+        font-size: 0.875rem;
+    }
+
+    .select-sm > select {
+        padding-inline-end: 1.9rem;
+    }
+
+    .list-plain .btn-ghost:not(:hover, :focus-visible),
+    .btn-ghost.btn-square:not(:hover, :focus-visible, [aria-expanded=true]) {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
 
     /* Page furniture */
@@ -423,7 +458,328 @@
         letter-spacing: -0.01em;
     }
 
-    .badge:not(.badge-neutral, .badge-ghost) {
+    /* One line of a page: its tabs at the start, what changes the view at the end. */
+    .view-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .view-bar > :not(.tabs) {
+        margin-block-end: 0.4rem;
+    }
+
+    .view-bar > .btn {
+        margin-inline: -0.75rem;
+    }
+
+    .view-bar .tabs {
+        margin-inline-start: -0.75rem;
+    }
+
+    .view-bar .select,
+    .view-bar .dropdown > .input {
+        block-size: 2rem;
+        inline-size: auto;
+        font-size: 0.875rem;
+    }
+
+    @media (width < 40rem) {
+        #inbox-views .tab {
+            gap: 0.35rem;
+            padding-inline: 0.45rem;
+        }
+
+        .view-bar .tabs {
+            margin-inline-start: -0.45rem;
+        }
+    }
+
+    .tab.tab-active {
+        font-weight: 600;
+    }
+
+    .tab:not(.tab-active) {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
+    /* A page's or section's name at the start, what it creates or changes at the end. */
+    .page-head,
+    .section-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+    }
+
+    main > .page-head {
+        margin-block-end: 1rem;
+    }
+
+    .page-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .section-head {
+        min-block-size: 2rem;
+    }
+
+    /* A form in a dialog: its name and way out in one bar, its answers, then the button that sends it. */
+    .dialog-box {
+        max-inline-size: 30rem;
+        padding: 0;
+        overflow-y: auto;
+        border: 1px solid var(--color-base-300);
+    }
+
+    .dialog-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-block: 0.85rem;
+        padding-inline: 1.25rem 0.75rem;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .dialog-title {
+        font-size: 1.1rem;
+        font-weight: 650;
+        letter-spacing: -0.015em;
+    }
+
+    .dialog-form {
+        max-inline-size: none;
+        padding: 0.75rem 1.25rem 1.25rem;
+    }
+
+    .dialog-form .fieldset {
+        gap: 0.4rem;
+        padding-block-start: 0;
+    }
+
+    .dialog-form .fieldset :is(.select, .input) {
+        inline-size: 100%;
+    }
+
+    .dialog-form .fieldset > .label {
+        margin-block-start: 0.5rem;
+        color: var(--color-base-content);
+        font-weight: 500;
+    }
+
+    .dialog-form > button[type=submit] {
+        align-self: flex-end;
+        margin-block-start: 0.5rem;
+    }
+
+    .field-hint {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .field-hint strong {
+        color: var(--color-base-content);
+        font-weight: 500;
+    }
+
+    .people-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-block-start: 0.5rem;
+    }
+
+    .people-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .person-chip {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.2rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: 9999px;
+        font-size: 0.875rem;
+    }
+
+    /* One answer out of a few, all in sight. */
+    .choice-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .choice-chips .btn {
+        block-size: 1.9rem;
+        border-color: var(--color-base-300);
+        border-radius: 9999px;
+        background: transparent;
+        color: var(--color-base-content);
+        box-shadow: none;
+        font-weight: 500;
+    }
+
+    .choice-chips .btn:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+    }
+
+    .choice-chips .btn:checked {
+        border-color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 13%, var(--color-base-100));
+        font-weight: 600;
+    }
+
+    .filter-panel {
+        gap: 1rem;
+    }
+
+    .filter-panel > section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .filter-panel h3 {
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .filter-panel > section:last-child {
+        padding-block-start: 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    /* A row that leads somewhere is its link from edge to edge; its other controls stay above it. */
+    .row-linked {
+        position: relative;
+        transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .row-linked:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .row-link::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .row-link:focus-visible {
+        outline: none;
+    }
+
+    .row-link:focus-visible::after {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+        border-radius: var(--radius-field);
+    }
+
+    .row-linked :is(.btn, .dropdown) {
+        position: relative;
+        z-index: 1;
+    }
+
+    .row-linked .dropdown.dropdown-open {
+        z-index: 20;
+    }
+
+    .btn.pin-button[aria-pressed=true] {
+        color: var(--color-primary);
+    }
+
+    .pin-button[aria-pressed=true] .icon {
+        fill: currentColor;
+    }
+
+    .app-nav .name-tile-sm {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+        border-radius: 0.3rem;
+        font-size: 0.6875rem;
+    }
+
+    /* Teams: each a full-width row, its sub-teams indented under it. */
+    .team-tree {
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        overflow: hidden;
+    }
+
+    .team-tree li + li,
+    .team-tree li > ul {
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .team-tree ul .team-row {
+        padding-inline-start: calc(0.85rem + var(--team-indent));
+    }
+
+    .team-tree ul { --team-indent: 2rem; }
+    .team-tree ul ul { --team-indent: 4rem; }
+    .team-tree ul ul ul { --team-indent: 6rem; }
+
+    .team-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .team-row:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .team-row:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .team-name {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: flex-start;
+        min-inline-size: 0;
+        font-weight: 500;
+    }
+
+    .team-name .text-muted {
+        font-weight: 400;
+    }
+
+    .row-chevron {
+        flex: none;
+        color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+    }
+
+    [dir=rtl] :is(.row-chevron, .expand-button:not([aria-expanded=true]) .icon, .subtask-of .icon) {
+        transform: scaleX(-1);
+    }
+
+    .team-columns {
+        display: grid;
+        gap: 1.5rem 2rem;
+    }
+
+    @media (width >= 64rem) {
+        .team-columns {
+            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+            align-items: start;
+        }
+    }
+
+    .badge:not(.badge-neutral, .badge-ghost, .badge-primary) {
         border-color: transparent;
         background: var(--color-base-200);
         font-weight: 500;
@@ -444,14 +800,34 @@
         background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
     }
 
+    .list-plain .list-row {
+        padding: 0.4rem 0;
+        column-gap: 0.6rem;
+    }
+
+    .list-plain .list-row::after {
+        display: none;
+    }
+
+    .board-card .link,
     .list-row .link,
     .task-table .link {
         text-decoration: none;
     }
 
+    .board-card .link:hover,
     .list-row .link:hover,
     .task-table .link:hover {
         text-decoration: underline;
+    }
+
+    /* The mark of something new, whose word only screen readers get. */
+    .badge.new-dot {
+        inline-size: 0.55rem;
+        block-size: 0.55rem;
+        padding: 0;
+        margin-inline-end: 0.5rem;
+        border-radius: 9999px;
     }
 
     /* Work status: a coloured dot before the word, so the colour is never the only signal. */
@@ -481,41 +857,70 @@
     .status-badge[data-status=Rejected] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
 
     /* The project's list: one table-like surface of sections and rows. */
-    .project-tile {
+    .name-tile {
         display: grid;
         place-items: center;
         inline-size: 2.25rem;
         block-size: 2.25rem;
         border-radius: 0.5rem;
-        background: var(--color-secondary);
-        color: var(--color-secondary-content);
+        background: oklch(52% 0.11 var(--tile-hue, 285));
+        color: white;
         font-weight: 700;
         font-size: 1.05rem;
         flex: none;
     }
 
-    .project-tile-sm {
+    .name-tile[data-tone="1"] { --tile-hue: 172; }
+    .name-tile[data-tone="2"] { --tile-hue: 25; }
+    .name-tile[data-tone="3"] { --tile-hue: 250; }
+    .name-tile[data-tone="4"] { --tile-hue: 340; }
+    .name-tile[data-tone="5"] { --tile-hue: 62; }
+
+    .name-tile-sm {
         inline-size: 2rem;
         block-size: 2rem;
         font-size: 0.875rem;
     }
 
     .task-table {
-        border-block-start: 1px solid var(--color-base-300);
+        margin-block-start: -1rem;
     }
 
     .task-table-head {
         display: flex;
-        justify-content: space-between;
-        padding: 0.4rem 0.85rem 0.4rem 2.85rem;
+        gap: 0.75rem;
+        padding-block: 0.4rem;
+        padding-inline: 5rem 0.85rem;
         border-block-end: 1px solid var(--color-base-300);
         font-size: 0.8125rem;
         color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
     }
 
+    .task-table-head > span:first-child {
+        flex: 1;
+    }
+
+    .task-table-head > span:nth-child(2) {
+        display: none;
+    }
+
+    .task-assignee {
+        display: grid;
+        inline-size: 1.6rem;
+    }
+
     @media (width >= 40rem) {
         .task-table-head > span:last-child {
-            inline-size: 8.5rem;
+            inline-size: 9.5rem;
+        }
+
+        .task-table-head > span:nth-child(2) {
+            display: block;
+        }
+
+        .task-table-head > span:nth-child(2),
+        .task-assignee {
+            inline-size: 5rem;
         }
     }
 
@@ -538,6 +943,7 @@
         border-block-end: 1px solid var(--color-base-300);
         border-radius: 0;
         padding-block: 0.4rem;
+        padding-inline-start: 0.25rem;
     }
 
     .task-section .list .list-row::after {
@@ -546,19 +952,122 @@
 
     @media (width >= 40rem) {
         .task-section .list .list-row > .badge {
-            inline-size: 8.5rem;
+            inline-size: 9.5rem;
             justify-content: flex-start;
         }
     }
 
     .task-section > p {
-        padding: 0.4rem 0.85rem 0.4rem 2.85rem;
+        padding-block: 0.4rem;
+        padding-inline: 5rem 0.85rem;
         color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
         font-size: 0.875rem;
     }
 
-    .task-row-open {
+    .list-row.task-row-open,
+    .task-row-open > .list-row {
         background: color-mix(in oklab, var(--color-primary) 8%, transparent);
+    }
+
+    /* An empty section still takes a dropped task. */
+    .task-drop-list:empty {
+        min-block-size: 0.5rem;
+    }
+
+    /* The handle and the arrow that shows subtasks, in one narrow lane before the tick. */
+    .task-tools {
+        display: grid;
+        grid-template-columns: 1.5rem 1.5rem;
+        align-items: center;
+        margin-inline-end: -0.35rem;
+    }
+
+    .task-tools .expand-button {
+        grid-column: 2;
+    }
+
+    .drag-handle,
+    .expand-button {
+        display: grid;
+        place-items: center;
+        inline-size: 1.5rem;
+        block-size: 1.75rem;
+        border-radius: var(--radius-field);
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    .drag-handle {
+        cursor: grab;
+        touch-action: none;
+    }
+
+    .expand-button {
+        cursor: pointer;
+    }
+
+    .expand-button:hover {
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+    }
+
+    .expand-button .icon {
+        transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .expand-button[aria-expanded=true] .icon {
+        transform: rotate(90deg);
+    }
+
+    /* With a mouse, a handle waits for its row to be pointed at. */
+    @media (hover: hover) {
+        .drag-handle:not(:focus-visible) {
+            opacity: 0;
+            transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .list-row:hover .drag-handle {
+            opacity: 1;
+        }
+    }
+
+    .subtask-rows .list-row {
+        padding-inline-start: 5rem !important;
+        padding-inline-end: 0.85rem;
+    }
+
+    .subtask-rows > p {
+        padding-block: 0.4rem;
+        padding-inline: 5rem 0.85rem;
+    }
+
+    /* Holds what its cards place out of flow, so nothing off its edge widens the page, and leaves room for their menus. */
+    .board {
+        position: relative;
+        min-block-size: 24rem;
+    }
+
+    .board-column > h2 {
+        padding-inline: 0.5rem;
+    }
+
+    .board-card {
+        cursor: pointer;
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .board-card:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+    }
+
+    .board-card .check-circle {
+        margin-block-start: 0.15rem;
+    }
+
+    .board-add-section {
+        padding-block-start: 0.35rem;
+    }
+
+    .board-add-section .input {
+        background: var(--color-base-200);
     }
 
     /* Leaves horizontal movement on a card to the drag, so a held card is not scrolled along with its row of columns. */
@@ -579,7 +1088,10 @@
         opacity: 0.4;
     }
 
-    .task-done .link {
+    .list-row.task-done .link,
+    .task-done > .list-row .link,
+    .board-card.task-done .link,
+    .task-done .task-title-input:not(:focus) {
         color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
     }
 
@@ -631,14 +1143,19 @@
         opacity: 0.6;
     }
 
-    /* The custom completion window sits in the filter bar as one row. */
-    .completion-window form {
+    /* A status menu's words start on one line, each behind its dot. */
+    .dropdown-content .status-badge {
+        padding-inline: 0;
+    }
+
+    /* The custom completion window is one row: the number of days and its button. */
+    #completion-window form {
         flex-direction: row;
         flex-wrap: wrap;
         align-items: center;
     }
 
-    .completion-window .fieldset {
+    #completion-window .fieldset {
         padding: 0;
         max-inline-size: 14rem;
     }
@@ -662,6 +1179,14 @@
         box-shadow: none;
     }
 
+    .task-pane .inline-add .input {
+        padding-inline-start: 0;
+    }
+
+    .task-pane .inline-add .input:focus {
+        padding-inline-start: 0.75rem;
+    }
+
     .inline-add .input:hover {
         border-color: var(--color-base-300);
     }
@@ -678,7 +1203,7 @@
     }
 
     .task-section .inline-add {
-        padding-inline-start: 2.2rem;
+        padding-inline-start: 4.3rem;
         border-block-end: 1px solid var(--color-base-300);
     }
 
@@ -701,8 +1226,36 @@
         border-inline-start: 1px solid var(--color-base-300);
     }
 
+    @media (width >= 64rem) {
+        .app-topbar {
+            position: sticky;
+            inset-block-start: 0;
+            z-index: 15;
+            block-size: var(--topbar-size);
+        }
+
+        .task-pane {
+            inset-block-start: var(--topbar-size);
+            inline-size: clamp(22rem, var(--task-pane-width, 42%), calc(100vw - 36rem));
+            block-size: calc(100dvh - var(--topbar-size));
+            align-self: flex-start;
+        }
+    }
+
     .task-pane .fieldset {
         padding-block: 0;
+    }
+
+    .task-pane h3 {
+        font-size: 0.9375rem;
+    }
+
+    /* Its name and status stay at the top and the comment box at the bottom, while the rest scrolls between. */
+    .task-pane-head {
+        flex: none;
+        padding-inline: 1.25rem 0.75rem;
+        padding-block: 0.35rem 0.5rem;
+        border-block-end: 1px solid var(--color-base-300);
     }
 
     .task-pane-bar {
@@ -710,18 +1263,444 @@
         align-items: center;
         justify-content: space-between;
         gap: 0.5rem;
-        padding: 0.5rem 1rem;
-        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .subtask-of {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-inline-size: 0;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.875rem;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .subtask-of:hover {
+        color: var(--color-primary);
+        text-decoration: underline;
+    }
+
+    .task-pane-title {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .task-pane-title > .dropdown {
+        margin-block-start: 0.5rem;
+    }
+
+    .task-pane-title .check-circle {
+        inline-size: 1.4rem;
+        block-size: 1.4rem;
+    }
+
+    .task-pane-title .check-circle svg {
+        inline-size: 0.85rem;
+        block-size: 0.85rem;
+    }
+
+    .task-name-form {
+        flex: 1;
+        flex-direction: row;
+        align-items: flex-start;
+        min-inline-size: 0;
+        max-inline-size: none;
+    }
+
+    .task-name-form .fieldset {
+        flex: 1;
+        min-inline-size: 0;
+    }
+
+    .task-name-form > button[type=submit] {
+        block-size: 2rem;
+        margin-block-start: 0.2rem;
+        font-size: 0.875rem;
+    }
+
+    .task-name-form:not(:has(.modified, .invalid)) > button[type=submit] {
+        display: none;
+    }
+
+    .task-pane-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        position: relative;
+        gap: 1.25rem;
+        min-block-size: 0;
+        padding-inline: 1.25rem;
+        padding-block-end: 1.5rem;
+        overflow-y: auto;
+    }
+
+    .task-pane-body > p {
+        padding-block-start: 1rem;
+    }
+
+    .task-pane-foot {
+        flex: none;
+        padding: 0.6rem 1.25rem 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+        background: var(--color-base-200);
+    }
+
+    .task-pane-foot .textarea {
+        background: var(--color-base-100);
+    }
+
+    /* The edge of the pane, dragged to make it wider or narrower. */
+    .pane-resizer {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: -0.3rem;
+        z-index: 26;
+        inline-size: 0.6rem;
+        cursor: col-resize;
+        touch-action: none;
+    }
+
+    .pane-resizer::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0.25rem;
+        inline-size: 2px;
+        background: transparent;
+        transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pane-resizer:is(:hover, :active, :focus-visible)::after {
+        background: var(--color-primary);
+    }
+
+    .pane-resizer:focus-visible {
+        outline: none;
     }
 
     .task-title-input {
         font-size: 1.35rem;
         font-weight: 650;
         letter-spacing: -0.02em;
+        line-height: 1.3;
         block-size: auto;
-        padding-block: 0.25rem;
+        min-block-size: 0;
+        padding: 0.25rem 0.5rem;
         border-color: transparent;
         box-shadow: none;
+    }
+
+    textarea.task-title-input {
+        field-sizing: content;
+        resize: none;
+        margin-inline-start: -0.5rem;
+        inline-size: calc(100% + 0.5rem);
+    }
+
+    .textarea:focus {
+        border-color: var(--color-primary);
+        outline: 1px solid var(--color-primary);
+        outline-offset: 0;
+    }
+
+    .editor-text {
+        field-sizing: content;
+        min-block-size: 5.5rem;
+        max-block-size: 30rem;
+    }
+
+    /* Save keeps its place but shows only once there is something to save. */
+    .task-form > button[type=submit] {
+        align-self: flex-end;
+        block-size: 2rem;
+        margin-block-end: -1rem;
+        font-size: 0.875rem;
+    }
+
+    .task-form:not(:has(.modified, .invalid)) > button[type=submit] {
+        visibility: hidden;
+    }
+
+    /* Writing a comment: one short box that grows its tools once the person starts. */
+    .composer {
+        max-inline-size: none;
+    }
+
+    .composer .fieldset {
+        gap: 0.5rem;
+    }
+
+    .composer #mention-open {
+        margin-inline-start: -0.75rem;
+    }
+
+    .composer .editor-text {
+        min-block-size: 4rem;
+        max-block-size: 12rem;
+    }
+
+    .composer:not(:focus-within):has(textarea:placeholder-shown) .editor-text {
+        min-block-size: 2.4rem;
+    }
+
+    .composer:not(:focus-within):has(textarea:placeholder-shown) .editor-bar,
+    .composer:not(:focus-within):has(textarea:placeholder-shown) > button[type=submit],
+    .composer:not(:focus-within):has(textarea:placeholder-shown) .fieldset > div:has(> #mention-open) {
+        display: none;
+    }
+
+    .composer > button[type=submit] {
+        align-self: flex-end;
+        block-size: 2rem;
+        margin-block-start: -2.25rem;
+        font-size: 0.875rem;
+    }
+
+    /* A task's details: names down one side, answers down the other. */
+    .task-properties {
+        --property-name: 6.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding-block: 1rem;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .task-property {
+        display: grid;
+        grid-template-columns: var(--property-name) minmax(0, 1fr);
+        align-items: start;
+        gap: 0.25rem 0.75rem;
+    }
+
+    .task-property > * {
+        grid-column: 2;
+    }
+
+    .task-property > h3,
+    .task-fields > :is(p, .select, .inline-add) .label {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.875rem;
+        font-weight: 400;
+        letter-spacing: 0;
+        white-space: normal;
+    }
+
+    .task-property > h3 {
+        grid-area: 1 / 1;
+        padding-block: 0.4rem;
+    }
+
+    .task-property > .btn {
+        justify-self: start;
+        margin-inline-start: -0.75rem;
+    }
+
+    .task-property p.text-muted {
+        padding-block: 0.4rem;
+        font-size: 0.875rem;
+    }
+
+    .property-button {
+        margin-inline-start: -0.4rem;
+        padding-inline: 0.4rem;
+    }
+
+    .assignee-property {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-block-size: 2rem;
+    }
+
+    .assignee-property .select {
+        padding-inline-start: 0;
+    }
+
+    .tag-chip {
+        --tag-hue: 172;
+    }
+
+    .badge.tag-chip {
+        background: oklch(94% 0.04 var(--tag-hue));
+        color: oklch(35% 0.08 var(--tag-hue));
+    }
+
+    @media (prefers-color-scheme: dark) {
+        .badge.tag-chip {
+            background: oklch(34% 0.05 var(--tag-hue));
+            color: oklch(92% 0.04 var(--tag-hue));
+        }
+    }
+
+    .tag-chip[data-tone="1"] { --tag-hue: 250; }
+    .tag-chip[data-tone="2"] { --tag-hue: 25; }
+    .tag-chip[data-tone="3"] { --tag-hue: 85; }
+    .tag-chip[data-tone="4"] { --tag-hue: 310; }
+    .tag-chip[data-tone="5"] { --tag-hue: 140; }
+    .tag-chip[data-tone="6"] { --tag-hue: 55; }
+    .tag-chip[data-tone="7"] { --tag-hue: 210; }
+
+    .task-property .badge-lg {
+        block-size: 1.75rem;
+        padding-inline: 0.6rem 0.2rem;
+    }
+
+    .task-property #task-tags {
+        padding-block: 0.15rem;
+    }
+
+    .task-followers .list {
+        flex-direction: row;
+        flex-wrap: wrap;
+        column-gap: 1rem;
+    }
+
+    .task-followers .list-row {
+        column-gap: 0.4rem;
+        padding-block: 0.15rem;
+    }
+
+    .task-fields {
+        position: relative;
+        gap: 0.25rem;
+    }
+
+    .task-fields > h3 {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .task-fields > :is(p, .select, .inline-add) .label,
+    .task-fields > .inline-add .label {
+        inline-size: var(--property-name);
+        flex: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        block-size: auto;
+    }
+
+    .task-fields > p {
+        display: flex;
+        gap: 0.75rem;
+        padding-block: 0.3rem;
+    }
+
+    .task-fields > .select {
+        gap: 0.75rem;
+        padding-inline: 0;
+        border-color: transparent;
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .task-fields > .select > select {
+        margin: 0;
+        padding-inline-start: 0.6rem;
+        inline-size: 100%;
+        background-image: none;
+        border-radius: var(--radius-field);
+    }
+
+    .task-fields > .select > select,
+    .task-fields > .inline-add .input:not(:focus) {
+        background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .task-fields > .inline-add .input {
+        block-size: 1.85rem;
+    }
+
+    /* Save lies over the end of the answer it saves. */
+    .task-fields > .inline-add {
+        position: relative;
+    }
+
+    .task-fields > .inline-add .inline-add-submit {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        block-size: 1.85rem;
+        pointer-events: none;
+    }
+
+    .task-fields > .inline-add:focus-within .inline-add-submit {
+        pointer-events: auto;
+    }
+
+    .task-fields > .inline-add:focus-within .input {
+        padding-inline-end: 4.5rem;
+    }
+
+    .task-fields > .inline-add .fieldset {
+        display: grid;
+        grid-template-columns: var(--property-name) minmax(0, 1fr);
+        align-items: center;
+        gap: 0 0.75rem;
+    }
+
+    .task-fields > .inline-add .input,
+    .task-fields > .inline-add .input:focus {
+        padding-inline-start: 0.6rem;
+    }
+
+    .task-fields > .inline-add .fieldset > :nth-child(n + 3) {
+        grid-column: 2;
+    }
+
+    [dir=rtl] .task-fields input[type=number] {
+        text-align: end;
+    }
+
+    .task-fields > .btn {
+        align-self: flex-start;
+        margin-inline-start: var(--property-name);
+    }
+
+    #subtasks .list-row {
+        column-gap: 0.4rem;
+    }
+
+    .subtask-name {
+        text-align: start;
+    }
+
+    @media (width >= 64rem) {
+        #subtasks .drag-handle {
+            margin-inline-start: -1.1rem;
+            margin-inline-end: -0.35rem;
+        }
+    }
+
+    /* Comments and changes in one line of time: comments stand out, changes stay small between them. */
+    .feed-change {
+        align-items: baseline !important;
+        padding-block: 0.15rem !important;
+        font-size: 0.875rem;
+    }
+
+    .feed-change .activity-text {
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    }
+
+    .feed-mark {
+        justify-self: center;
+        inline-size: 0.4rem;
+        block-size: 0.4rem;
+        margin-inline: 0.8rem;
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+    }
+
+    .feed-comment {
+        align-items: flex-start !important;
+        padding-block: 0.5rem !important;
     }
 
     .task-title-input:hover {
@@ -735,10 +1714,5 @@
 
     .editor-toolbar .btn {
         font-weight: 500;
-    }
-
-    .form-actions {
-        display: flex;
-        justify-content: flex-end;
     }
 }

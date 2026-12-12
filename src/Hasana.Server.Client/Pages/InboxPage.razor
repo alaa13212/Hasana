@@ -1,91 +1,173 @@
 @attribute [Route(InboxPage.ROUTE)]
 @using Hasana.Application.Inbox
-@using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Inbox
 @inject IInboxService Inbox
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["Inbox"]"/>
+<PaneLayout>
+    <ChildContent>
+        <PageHeading Text="@Localizer["Inbox"]"/>
 
-@if (_queues is null || _items is null)
-{
-    <p>@Localizer["Loading"]</p>
-}
-else
-{
-    <div class="flex flex-col gap-4">
-        <InboxTabs Queues="_queues" Selected="_queue" OnSelect="SelectAsync"/>
+        @if (_queues is null || _items is null)
+        {
+            <p>@Localizer["Loading"]</p>
+        }
+        else
+        {
+            <div class="view-bar">
+                <InboxTabs Queues="_queues" Selected="Shown"/>
+                @if (Queue is not null)
+                {
+                    <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync"/>
+                }
+            </div>
 
-        <div class="flex justify-end">
-            <ActionButton Id="mark-seen" Class="btn-sm" Text="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync"/>
-        </div>
+            <RefusalAlert Refusal="_refusal"/>
 
-        <RefusalAlert Refusal="_refusal"/>
-
-        <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@Localizer["NoInboxItems"]" ItemId="ItemElementId">
-            <ItemTemplate Context="item">
-                <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                    @if (item.ProjectId is { } projectId)
-                    {
-                        <a class="@($"link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@ProjectLink.TaskPathOf(projectId, item.TaskId)">@item.Text</a>
-                    }
-                    else
-                    {
-                        <span class="@(item.IsNew ? "font-semibold" : null)" dir="auto">@item.Text</span>
-                    }
-                    <span class="flex flex-wrap items-center gap-2">
-                        @if (item.IsNew)
+            <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
+                <ItemTemplate Context="item">
+                    <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name"/>
+                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                        <a id="@($"inbox-open-{item.Id}")" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@PathOf(Shown, item.Id)"
+                           aria-current="@(item.Id == Item ? "true" : null)">@item.Text</a>
+                        <p class="text-muted text-sm">
+                            <RelativeTime At="item.At"/>
+                            @if (Shown == InboxView.Snoozed && item.SnoozedUntil is { } until)
+                            {
+                                <span aria-hidden="true"> · </span>
+                                <span class="snoozed-until">@Localizer["SnoozedUntil"] <RelativeTime At="until"/></span>
+                            }
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        @if (Queue is not null)
                         {
-                            <span class="badge badge-primary badge-sm">@Localizer["New"]</span>
+                            @if (item.IsNew)
+                            {
+                                <span class="badge badge-primary new-dot" title="@Localizer["New"]"><span class="sr-only">@Localizer["New"]</span></span>
+                            }
+                            <SnoozeMenu ItemId="item.Id" ItemText="@item.Text" OnPick="period => SnoozeAsync(item, period)"/>
                         }
-                        <RelativeTime At="item.At"/>
-                    </span>
-                </div>
-                <div class="flex flex-wrap items-center gap-1">
-                    <SnoozeMenu ItemId="item.Id" ItemText="@item.Text" OnPick="period => SnoozeAsync(item, period)"/>
-                    <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-xs" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text]"
-                                  OnClick="() => ArchiveAsync(item)"/>
-                </div>
-            </ItemTemplate>
-        </ItemList>
-    </div>
-}
+                        else
+                        {
+                            <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text]"
+                                          OnClick="() => ActAsync(() => Inbox.RestoreAsync(item.Id, CancellationToken.None))"/>
+                        }
+                        @if (Shown != InboxView.Archived)
+                        {
+                            <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text]"
+                                          OnClick="() => ActAsync(() => Inbox.ArchiveAsync(item.Id, CancellationToken.None))"/>
+                        }
+                    </div>
+                </ItemTemplate>
+            </ItemList>
+        }
+    </ChildContent>
+    <Pane>
+        @if (_openTaskId is { } taskId)
+        {
+            <TaskPane @key="taskId" TaskId="taskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="LoadAsync"/>
+        }
+    </Pane>
+</PaneLayout>
 
 @code {
     /// <summary>Where the Inbox lives.</summary>
     public const string ROUTE = "/inbox";
 
+    private const string VIEW_QUERY = "view";
+    private const string ITEM_QUERY = "item";
+
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
-    private InboxQueue _queue = InboxQueue.AssignedToMe;
+    private InboxView? _loaded;
     private Refusal? _refusal;
+    private long? _openItemId;
+    private long? _openTaskId;
+    private long? _openProjectId;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    /// <summary>The view the address names; none for the first queue.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = VIEW_QUERY)]
+    public string? View { get; set; }
+
+    /// <summary>The id of the item whose task the address opens beside the list; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ITEM_QUERY)]
+    public long? Item { get; set; }
+
+    private InboxView Shown => Enum.TryParse(View, true, out InboxView view) && Enum.IsDefined(view) ? view : InboxView.AssignedToMe;
+
+    private InboxQueue? Queue => QueueOf(Shown);
+
+    private string EmptyText => Shown switch
+    {
+        InboxView.Snoozed => Localizer["NoSnoozedItems"],
+        InboxView.Archived => Localizer["NoArchivedItems"],
+        _ => Localizer["NoInboxItems"],
+    };
+
+    /// <summary>The address of a view of the Inbox.</summary>
+    public static string PathOf(InboxView view) => $"{ROUTE}?{VIEW_QUERY}={view.ToString().ToLowerInvariant()}";
+
+    /// <summary>The address of a view of the Inbox with the task of the item <paramref name="itemId" /> open beside it.</summary>
+    public static string PathOf(InboxView view, long itemId) => $"{PathOf(view)}&{ITEM_QUERY}={itemId}";
+
+    /// <summary>The queue a view shows; null for a view of items put away.</summary>
+    public static InboxQueue? QueueOf(InboxView view) => view switch
+    {
+        InboxView.AssignedToMe => InboxQueue.AssignedToMe,
+        InboxView.Activity => InboxQueue.Activity,
+        _ => null,
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded != Shown)
+        {
+            _loaded = Shown;
+            _refusal = null;
+            await LoadAsync();
+        }
+
+        if (_openItemId != Item)
+            await OpenAsync();
+    }
 
     private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";
+
+    private string RowClass(InboxItemView item) => item.Id == _openItemId ? "row-linked task-row-open" : "row-linked";
 
     private async Task LoadAsync()
     {
         _queues = await Inbox.GetQueuesAsync(CancellationToken.None);
-        _items = await Inbox.GetItemsAsync(_queue, CancellationToken.None);
+        _items = Shown switch
+        {
+            InboxView.Snoozed => await Inbox.GetSnoozedAsync(CancellationToken.None),
+            InboxView.Archived => await Inbox.GetArchivedAsync(CancellationToken.None),
+            _ => await Inbox.GetItemsAsync(Queue!.Value, CancellationToken.None),
+        };
     }
 
-    private Task SelectAsync(InboxQueue queue)
+    /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
+    private async Task OpenAsync()
     {
-        _queue = queue;
-        _refusal = null;
-        return LoadAsync();
+        _openItemId = Item;
+        InboxItemView? opened = _items!.FirstOrDefault(item => item.Id == Item);
+        _openTaskId = opened?.TaskId;
+        _openProjectId = opened?.ProjectId;
+        if (opened is { IsNew: true } && Queue is not null)
+            await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
     }
 
-    private Task MarkSeenAsync() => ActAsync(() => Inbox.MarkQueueSeenAsync(_queue, CancellationToken.None));
+    private void Close() => Navigation.NavigateTo(PathOf(Shown));
 
-    private Task ArchiveAsync(InboxItemView item) => ActAsync(() => Inbox.ArchiveAsync(item.Id, CancellationToken.None));
+    private Task MarkSeenAsync() => ActAsync(() => Inbox.MarkQueueSeenAsync(Queue!.Value, CancellationToken.None));
 
     private Task SnoozeAsync(InboxItemView item, SnoozePeriod period) =>
         ActAsync(() => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));
 
-    /// <summary>Runs <paramref name="change" />, keeps the reason it is refused for, if any, and reads the queues again.</summary>
+    /// <summary>Runs <paramref name="change" />, keeps the reason it is refused for, if any, and reads the view again.</summary>
     private async Task ActAsync(Func<Task> change)
     {
         _refusal = null;

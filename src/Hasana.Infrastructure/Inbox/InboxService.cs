@@ -26,14 +26,20 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     public async Task<IReadOnlyList<InboxItemView>> GetItemsAsync(InboxQueue queue, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<InboxItem> items = await ListedIn(Own(scope)).Where(item => item.Queue == queue)
-            .Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team)
-            .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
-            .AsNoTracking().ToListAsync(cancellationToken);
-        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, items.Select(item => item.TaskId).Distinct().ToArray(), cancellationToken))
-            .ToDictionary(task => task.Id, task => task.PageProjectId);
-        Language language = await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
-        return items.Select(item => ViewOf(new Placed(item, pages.GetValueOrDefault(item.TaskId)), language)).ToList();
+        return await ReadAsync(scope, ListedIn(Own(scope)).Where(item => item.Queue == queue).OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<InboxItemView>> GetSnoozedAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await ReadAsync(scope, Own(scope).Where(item => item.ArchivedAt == null && item.SnoozedUntil > now).OrderBy(item => item.SnoozedUntil).ThenBy(item => item.Id), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<InboxItemView>> GetArchivedAsync(CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await ReadAsync(scope, Own(scope).Where(item => item.ArchivedAt != null).OrderByDescending(item => item.ArchivedAt).ThenByDescending(item => item.Id), cancellationToken);
     }
 
     public async Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken)
@@ -43,6 +49,13 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         foreach (InboxItem item in unseen)
             item.MarkSeen(now);
 
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task MarkSeenAsync(long itemId, CancellationToken cancellationToken)
+    {
+        InboxItem item = await FindAsync(itemId, cancellationToken);
+        item.MarkSeen(clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -61,11 +74,28 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task RestoreAsync(long itemId, CancellationToken cancellationToken)
+    {
+        InboxItem item = await FindAsync(itemId, cancellationToken);
+        item.Restore();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The items of <paramref name="items" />, in its order, worded for the caller.</summary>
+    private async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
+    {
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).AsNoTracking().ToListAsync(cancellationToken);
+        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).Distinct().ToArray(), cancellationToken))
+            .ToDictionary(task => task.Id, task => task.PageProjectId);
+        Language language = await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
+        return read.Select(item => ViewOf(new Placed(item, pages.GetValueOrDefault(item.TaskId)), language)).ToList();
+    }
+
     private InboxItemView ViewOf(Placed placed, Language language)
     {
         InboxItem item = placed.Item;
         return new InboxItemView(item.Id, item.Kind, PersonSummary.From(item.Actor), item.TaskId, placed.ProjectId,
-            writer.Write(new NoticeWording(item.Kind, item.Actor.Name, item.Task.Name, item.Team?.Name, item.IsInDescription), language), item.CreatedAt, item.IsNew);
+            writer.Write(new NoticeWording(item.Kind, item.Actor.Name, item.Task.Name, item.Team?.Name, item.IsInDescription), language), item.CreatedAt, item.IsNew, item.SnoozedUntil);
     }
 
     /// <summary>The caller's items about tasks they may read and comments that stand, archived and snoozed ones too.</summary>

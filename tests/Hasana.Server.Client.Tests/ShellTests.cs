@@ -3,9 +3,11 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Localisation;
+using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -19,11 +21,13 @@ public sealed class ShellTests : LocalisedContextBase
 
     private readonly StubSignInService _signIn = new();
     private readonly StubPersonLanguageService _personLanguage = new();
+    private readonly StubProjectService _projects = new();
 
     public ShellTests()
     {
         Services.AddSingleton<ISignInService>(_signIn);
         Services.AddSingleton<IPersonLanguageService>(_personLanguage);
+        Services.AddSingleton<IProjectService>(_projects);
     }
 
     [Theory]
@@ -39,6 +43,21 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Equal(home, shell.Find(".drawer-side a[href='']").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
         Assert.Equal(signOut, shell.Find("#sign-out").TextContent);
+    }
+
+    [Fact]
+    public async Task Pinned_projects_are_listed_under_the_work_menu_and_follow_each_pin()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        Assert.Empty(shell.FindAll("#pinned-projects"));
+
+        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(StubProjectService.LAUNCH, true));
+
+        Assert.Equal("Pinned projects", shell.Find("#pinned-projects .menu-title").TextContent);
+        Assert.Equal("projects/1", Assert.Single(shell.FindAll("#pinned-projects a")).GetAttribute("href"));
+        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(StubProjectService.LAUNCH, false));
+        Assert.Empty(shell.FindAll("#pinned-projects"));
     }
 
     [Theory]

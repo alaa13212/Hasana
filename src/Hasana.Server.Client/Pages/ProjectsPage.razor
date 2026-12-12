@@ -1,5 +1,6 @@
 @attribute [Route(ProjectsPage.ROUTE)]
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
@@ -7,41 +8,43 @@
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITeamService TeamService
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <LiveWatch Item="LiveItem.ProjectList" OnChanged="LoadAsync"/>
-<PageHeading Text="@Localizer["Projects"]"/>
+<PageHeading Text="@Localizer["Projects"]">
+    <Actions>
+        <FormDialog Id="create-project" Title="@Localizer["CreateProject"]" Model="_newProject" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
+            <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
+            <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
+                         @bind-Value="_newProject.TeamId"/>
+            <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
+            <EnumField TEnum="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" @bind-Value="_newProject.Visibility"/>
+            @if (_newProject.Visibility == ProjectVisibility.Private)
+            {
+                <PeopleField Id="project-members" Label="@Localizer["SharedWith"]" People="_people" @bind-Value="_newProject.MemberIds"/>
+                <p class="field-hint">@Localizer["SharedWithTeam"]</p>
+            }
+            else
+            {
+                <p id="shared-with-everyone" class="field-hint"><strong>@Localizer["SharedWith"]</strong> @Localizer["SharedWithEveryone"]</p>
+            }
+        </FormDialog>
+    </Actions>
+</PageHeading>
 
-@if (_projects is null || _teams is null)
-{
-    <p>@Localizer["Loading"]</p>
-}
-else
-{
-    <div class="flex flex-col gap-6">
-        <ItemList TItem="ProjectSummary" Id="projects" Items="_projects" EmptyText="@Localizer["NoProjects"]">
-            <ItemTemplate Context="project">
-                <ProjectTile Name="@project.Name" IsSmall="true"/>
-                <div class="list-col-grow flex flex-col">
-                    <a class="link font-medium" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
-                    <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
-                </div>
-                <span class="badge">@Localizer.Name(project.Kind)</span>
-                <VisibilityBadge Visibility="project.Visibility"/>
-            </ItemTemplate>
-        </ItemList>
-
-        <RefusalForm Model="_newProject" Send="CreateAsync" SubmitText="@Localizer["CreateProject"]" OnAccepted="LoadAsync">
-            <FormSection>
-                <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
-                <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
-                <EnumField TEnum="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" @bind-Value="_newProject.Visibility"/>
-                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
-                             @bind-Value="_newProject.TeamId"/>
-            </FormSection>
-        </RefusalForm>
-    </div>
-}
+<ItemList TItem="ProjectSummary" Id="projects" Items="_projects" EmptyText="@Localizer["NoProjects"]" ItemClass="@(_ => "row-linked")">
+    <ItemTemplate Context="project">
+        <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+        <div class="list-col-grow flex min-w-0 flex-col">
+            <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
+            <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
+        </div>
+        <span class="badge hidden sm:inline-flex">@Localizer.Name(project.Kind)</span>
+        <VisibilityBadge Visibility="project.Visibility"/>
+        <PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="LoadAsync"/>
+    </ItemTemplate>
+</ItemList>
 
 @code {
     /// <summary>Where the list of projects lives.</summary>
@@ -49,24 +52,31 @@ else
 
     private readonly NewProjectForm _newProject = new();
     private IReadOnlyList<ProjectSummary>? _projects;
+    private IReadOnlyList<PersonSummary> _people = [];
     private TeamList? _teams;
+    private long _createdId;
 
     /// <summary>No team yet, then every team in the workspace.</summary>
-    private IReadOnlyList<long?> Teams => [null, .. _teams!.Teams.Select(team => (long?)team.Id)];
+    private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];
 
     protected override async Task OnInitializedAsync()
     {
-        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
         await LoadAsync();
+        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
+        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
     }
 
     private async Task LoadAsync() => _projects = await ProjectService.GetProjectsAsync(CancellationToken.None);
 
     private async Task CreateAsync(NewProjectForm form)
     {
-        await ProjectService.CreateProjectAsync(form, CancellationToken.None);
-        form.Name = string.Empty;
+        if (form.Visibility == ProjectVisibility.Public)
+            form.MemberIds = [];
+
+        _createdId = await ProjectService.CreateProjectAsync(form, CancellationToken.None);
     }
 
-    private string TeamText(long? teamId) => _teams!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+    private void OpenCreated() => Navigation.NavigateTo(ProjectPage.RouteOf(_createdId));
+
+    private string TeamText(long? teamId) => _teams?.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
 }

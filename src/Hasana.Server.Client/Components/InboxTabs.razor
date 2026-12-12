@@ -1,34 +1,34 @@
 @using Hasana.Application.Inbox
-@using Hasana.Domain.Inbox
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="inbox-queues" role="tablist" class="tabs tabs-border flex-wrap">
-    @foreach (InboxQueueSummary queue in Queues)
+<div id="inbox-views" role="tablist" class="tabs tabs-border flex-wrap">
+    @foreach (InboxView view in VIEWS)
     {
-        <button id="@($"queue-{queue.Queue}")" type="button" role="tab" class="@TabClass(queue.Queue) gap-2" aria-selected="@(queue.Queue == Selected ? "true" : "false")"
-                @onclick="() => OnSelect.InvokeAsync(queue.Queue)">
-            <span class="tab-name">@Localizer.Name(queue.Queue)</span>
-            @if (queue.NewCount > 0)
+        int newCount = NewIn(view);
+        <a id="@($"inbox-{view}")" role="tab" class="@TabClass(view) gap-2" aria-selected="@(view == Selected ? "true" : "false")" href="@InboxPage.PathOf(view)">
+            <span class="tab-name">@Localizer.Name(view)</span>
+            @if (newCount > 0)
             {
-                <span class="badge badge-primary badge-sm" aria-label="@Localizer["InboxNewCount", queue.NewCount]">@queue.NewCount</span>
+                <span class="badge badge-primary badge-sm" aria-label="@Localizer["InboxNewCount", newCount]">@newCount</span>
             }
-        </button>
+        </a>
     }
 </div>
 
 @code {
-    /// <summary>The queues in the order they are listed, each with how many of its items are new.</summary>
+    private static readonly IReadOnlyList<InboxView> VIEWS = Enum.GetValues<InboxView>();
+
+    /// <summary>The queues, each with how many of its items are new.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<InboxQueueSummary> Queues { get; set; } = [];
 
-    /// <summary>The queue whose items are shown.</summary>
+    /// <summary>The view whose items are shown.</summary>
     [Parameter, EditorRequired]
-    public InboxQueue Selected { get; set; }
+    public InboxView Selected { get; set; }
 
-    /// <summary>Runs with the queue the person picked.</summary>
-    [Parameter]
-    public EventCallback<InboxQueue> OnSelect { get; set; }
+    private string TabClass(InboxView view) => view == Selected ? "tab tab-active" : "tab";
 
-    private string TabClass(InboxQueue queue) => queue == Selected ? "tab tab-active" : "tab";
+    private int NewIn(InboxView view) =>
+        InboxPage.QueueOf(view) is { } queue ? Queues.FirstOrDefault(summary => summary.Queue == queue)?.NewCount ?? 0 : 0;
 }

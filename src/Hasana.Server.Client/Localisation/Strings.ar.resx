@@ -534,9 +534,6 @@
   <data name="YouDispatchAbove" xml:space="preserve">
     <value>أنت موزّع في فريق أعلى من هذا الفريق، لذا تعمل موزّعًا له.</value>
   </data>
-  <data name="PlaceTeam" xml:space="preserve">
-    <value>المكان في الشجرة</value>
-  </data>
   <data name="PlaceUnder" xml:space="preserve">
     <value>ضعه تحت</value>
   </data>
@@ -891,12 +888,6 @@
   <data name="SubtaskNameLabel" xml:space="preserve">
     <value>إضافة مهمة فرعية</value>
   </data>
-  <data name="MoveSubtaskUp" xml:space="preserve">
-    <value>نقل {0} لأعلى</value>
-  </data>
-  <data name="MoveSubtaskDown" xml:space="preserve">
-    <value>نقل {0} لأسفل</value>
-  </data>
   <data name="TaskNotFound" xml:space="preserve">
     <value>هذه المهمة غير موجودة.</value>
   </data>
@@ -1029,20 +1020,8 @@
   <data name="ViewBoard" xml:space="preserve">
     <value>لوحة</value>
   </data>
-  <data name="MoveTo" xml:space="preserve">
-    <value>نقل إلى</value>
-  </data>
-  <data name="MoveTaskTo" xml:space="preserve">
-    <value>نقل {0}</value>
-  </data>
   <data name="MoveSection" xml:space="preserve">
     <value>القسم</value>
-  </data>
-  <data name="MovePosition" xml:space="preserve">
-    <value>الترتيب</value>
-  </data>
-  <data name="MoveTask" xml:space="preserve">
-    <value>نقل</value>
   </data>
   <data name="TaskProjects" xml:space="preserve">
     <value>المشاريع</value>
@@ -1173,9 +1152,6 @@
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
     <value>لا يحذف التعليق أو يستعيده إلا كاتبه.</value>
   </data>
-  <data name="Comments" xml:space="preserve">
-    <value>التعليقات</value>
-  </data>
   <data name="NoComments" xml:space="preserve">
     <value>لا توجد تعليقات بعد.</value>
   </data>
@@ -1226,9 +1202,6 @@
   </data>
   <data name="Activity" xml:space="preserve">
     <value>النشاط</value>
-  </data>
-  <data name="NoActivity" xml:space="preserve">
-    <value>لم يتغير شيء بعد.</value>
   </data>
   <data name="ActivityCreated" xml:space="preserve">
     <value>أنشأ المهمة</value>
@@ -1293,9 +1266,6 @@
   <data name="TaskFilterCompletedOnly" xml:space="preserve">
     <value>المهام المكتملة</value>
   </data>
-  <data name="CompletionWindowDays" xml:space="preserve">
-    <value>المكتملة في آخر (أيام)</value>
-  </data>
   <data name="CompletionWindowCustom" xml:space="preserve">
     <value>مخصص</value>
   </data>
@@ -1322,12 +1292,6 @@
   </data>
   <data name="Inbox" xml:space="preserve">
     <value>الوارد</value>
-  </data>
-  <data name="InboxQueueAssignedToMe" xml:space="preserve">
-    <value>المسندة إليّ</value>
-  </data>
-  <data name="InboxQueueActivity" xml:space="preserve">
-    <value>النشاط</value>
   </data>
   <data name="InboxNewCount" xml:space="preserve">
     <value>{0} جديد</value>
@@ -1367,5 +1331,107 @@
   </data>
   <data name="RefusalUnknownSnoozePeriod" xml:space="preserve">
     <value>اختر مدة التأجيل من القائمة.</value>
+  </data>
+  <data name="PinnedProjects" xml:space="preserve">
+    <value>المشاريع المثبتة</value>
+  </data>
+  <data name="PinProject" xml:space="preserve">
+    <value>تثبيت {0} في القائمة</value>
+  </data>
+  <data name="Pin" xml:space="preserve">
+    <value>تثبيت في القائمة</value>
+  </data>
+  <data name="Unpin" xml:space="preserve">
+    <value>إلغاء التثبيت</value>
+  </data>
+  <data name="SharedWith" xml:space="preserve">
+    <value>المشاركة مع</value>
+  </data>
+  <data name="SharedWithTeam" xml:space="preserve">
+    <value>من يعملون على مشاريع الفريق المالك يمكنهم قراءته بالفعل.</value>
+  </data>
+  <data name="SharedWithEveryone" xml:space="preserve">
+    <value>كل من في مساحة العمل. اجعله خاصًا لتختار الأشخاص.</value>
+  </data>
+  <data name="FilterTasks" xml:space="preserve">
+    <value>تصفية المهام. المعروض: {0}</value>
+  </data>
+  <data name="FilterSummary" xml:space="preserve">
+    <value>{0}، {1}</value>
+  </data>
+  <data name="FilterLastDays" xml:space="preserve">
+    <value>آخر {0} يوم</value>
+  </data>
+  <data name="FilterSince" xml:space="preserve">
+    <value>منذ {0}</value>
+  </data>
+  <data name="CompletedWithin" xml:space="preserve">
+    <value>المكتملة خلال آخر</value>
+  </data>
+  <data name="WindowDays" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="MoveTaskHandle" xml:space="preserve">
+    <value>نقل {0}. اسحبها أو استخدم سهمي الأعلى والأسفل.</value>
+  </data>
+  <data name="DragToMove" xml:space="preserve">
+    <value>اسحب للنقل</value>
+  </data>
+  <data name="SubtasksOf" xml:space="preserve">
+    <value>المهام الفرعية لـ {0}</value>
+  </data>
+  <data name="ChangeStatus" xml:space="preserve">
+    <value>الحالة: {0}. تغييرها</value>
+  </data>
+  <data name="ResizePane" xml:space="preserve">
+    <value>عرض لوحة المهمة</value>
+  </data>
+  <data name="ResizePaneHint" xml:space="preserve">
+    <value>اسحب لتغيير العرض، وانقر مرتين لإعادته</value>
+  </data>
+  <data name="FeedModeComments" xml:space="preserve">
+    <value>التعليقات</value>
+  </data>
+  <data name="FeedModeAll" xml:space="preserve">
+    <value>كل النشاط</value>
+  </data>
+  <data name="InboxViewAssignedToMe" xml:space="preserve">
+    <value>المسندة إليّ</value>
+  </data>
+  <data name="InboxViewActivity" xml:space="preserve">
+    <value>النشاط</value>
+  </data>
+  <data name="InboxViewSnoozed" xml:space="preserve">
+    <value>المؤجلة</value>
+  </data>
+  <data name="InboxViewArchived" xml:space="preserve">
+    <value>الأرشيف</value>
+  </data>
+  <data name="NoSnoozedItems" xml:space="preserve">
+    <value>لا شيء مؤجل.</value>
+  </data>
+  <data name="NoArchivedItems" xml:space="preserve">
+    <value>لا شيء في الأرشيف.</value>
+  </data>
+  <data name="SnoozedUntil" xml:space="preserve">
+    <value>تعود</value>
+  </data>
+  <data name="RestoreToInbox" xml:space="preserve">
+    <value>إعادة إلى الوارد</value>
+  </data>
+  <data name="RestoreItem" xml:space="preserve">
+    <value>إعادة إلى الوارد: {0}</value>
+  </data>
+  <data name="LedBy" xml:space="preserve">
+    <value>يقوده</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>، </value>
+  </data>
+  <data name="MemberCount" xml:space="preserve">
+    <value>الأعضاء: {0}</value>
+  </data>
+  <data name="NoTeamProjects" xml:space="preserve">
+    <value>لا يملك هذا الفريق مشاريع بعد.</value>
   </data>
 </root>

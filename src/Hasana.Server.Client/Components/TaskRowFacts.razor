@@ -1,0 +1,15 @@
+@using Hasana.Application.Tasks
+
+<span class="task-assignee">
+    @if (Task.Assignee is { } assignee)
+    {
+        <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+    }
+</span>
+<StatusBadge Status="Task.Status"/>
+
+@code {
+    /// <summary>The task whose assignee and status end its row.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+}

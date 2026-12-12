@@ -41,16 +41,17 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Comments", "Comment")]
-    [InlineData("ar", "التعليقات", "تعليق")]
-    public void Comments_speak_the_interface_language(string code, string heading, string submit)
+    [InlineData("en", "Activity", "Comments", "All activity", "Comment")]
+    [InlineData("ar", "النشاط", "التعليقات", "كل النشاط", "تعليق")]
+    public void Comments_speak_the_interface_language(string code, string heading, string comments, string all, string submit)
     {
         UseLanguage(code);
 
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<TaskFeed> list = ShowComments();
 
         Assert.Equal(heading, list.Find("h3").TextContent.Trim());
-        Assert.Equal(submit, list.Find("#comment-form button[type=submit]").TextContent);
+        Assert.Equal([comments, all], list.FindAll("#feed-mode input").Select(mode => mode.GetAttribute("aria-label")));
+        Assert.Equal(submit, ShowComposer().Find("#comment-form button[type=submit]").TextContent);
         AssertFitsAPhone(list);
     }
 
@@ -59,9 +60,9 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<TaskFeed> list = ShowComments();
 
-        IElement first = list.FindAll("#comment-list li")[0];
+        IElement first = list.FindAll("#task-feed li.feed-comment")[0];
         Assert.Equal("هدى الحربي", first.QuerySelector("bdi[dir=auto]")!.TextContent);
         Assert.Equal("<p>Looks <strong>good</strong></p>", first.QuerySelector(".rich-text")!.InnerHtml);
         IElement time = first.QuerySelector("time")!;
@@ -76,16 +77,19 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         UseLanguage("en");
         _comments.Comments.Clear();
 
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        _activity.History.Clear();
+        list.Render(parameters => parameters.Add(component => component.TaskId, TASK + 1));
 
         Assert.Equal("No comments yet.", list.Find("p.text-muted").TextContent);
     }
 
     [Fact]
-    public void Writing_a_comment_sends_it_and_clears_the_box_and_shows_the_comments_again()
+    public void Writing_a_comment_sends_it_and_clears_the_box()
     {
         UseLanguage("en");
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<CommentComposer> list = ShowComposer();
 
         list.Find("#comment-body").Input("Great work @team");
         list.Find("#comment-form").Submit();
@@ -98,7 +102,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public void A_blank_comment_is_refused_where_it_was_written_and_not_sent()
     {
         UseLanguage("en");
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<CommentComposer> list = ShowComposer();
 
         list.Find("#comment-form").Submit();
 
@@ -110,7 +114,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public void Only_a_comments_author_is_offered_delete_and_a_deleted_comment_offers_restore()
     {
         UseLanguage("en");
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<TaskFeed> list = ShowComments();
         Assert.Empty(list.FindAll("#delete-comment-1"));
 
         list.Find("#delete-comment-2").Click();
@@ -127,7 +131,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage("en");
         _comments.Refusal = Refusal.CommentChangeNotAllowed;
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<TaskFeed> list = ShowComments();
 
         list.Find("#delete-comment-2").Click();
 
@@ -139,7 +143,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public async Task Another_persons_change_to_the_task_reloads_the_comments()
     {
         UseLanguage("en");
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<TaskFeed> list = ShowComments();
 
         _comments.Comments.Add(_comments.Comments[0] with { Id = 3, BodyHtml = "<p>Added elsewhere</p>" });
         await list.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
@@ -151,7 +155,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public void A_mention_is_picked_from_people_teams_projects_and_the_projects_tasks_and_added_to_the_comment_as_a_Hasana_link()
     {
         UseLanguage("en");
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<CommentComposer> list = ShowComposer();
 
         list.Find("#mention-open").Click();
         Assert.Equal(["Person", "Team", "Project", "Task"], list.FindAll("#mention-kind option").Select(option => option.TextContent));
@@ -169,7 +173,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public void A_mention_picker_whose_project_is_refused_shows_the_refusal_and_still_offers_people_teams_and_projects_but_no_tasks()
     {
         UseLanguage("en");
-        IRenderedComponent<CommentList> list = Render<CommentList>(parameters => parameters
+        IRenderedComponent<CommentComposer> list = Render<CommentComposer>(parameters => parameters
             .Add(component => component.TaskId, TASK)
             .Add(component => component.ProjectId, StubProjectService.LAUNCH + 1));
 
@@ -199,9 +203,9 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         UseLanguage(code);
         _comments.Comments.Add(_comments.Comments[0] with { Id = 3, BodyHtml = $"<p>See <span class=\"mention mention-private\" data-kind=\"{kind}\"></span></p>" });
 
-        IRenderedComponent<CommentList> list = ShowComments();
+        IRenderedComponent<TaskFeed> list = ShowComments();
 
-        Assert.Equal($"<p>See <span class=\"mention mention-private\">{expected}</span></p>", list.FindAll("#comment-list li")[2].QuerySelector(".rich-text")!.InnerHtml);
+        Assert.Equal($"<p>See <span class=\"mention mention-private\">{expected}</span></p>", list.FindAll("#task-feed li.feed-comment")[1].QuerySelector(".rich-text")!.InnerHtml);
     }
 
     [Theory]
@@ -211,11 +215,11 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<ActivityList> list = ShowActivity();
+        IRenderedComponent<TaskFeed> list = ShowActivity();
 
-        string[] sentences = list.FindAll("#activity-list li .activity-text").Select(text => text.TextContent.Trim()).ToArray();
+        string[] sentences = list.FindAll("#task-feed li.feed-change .activity-text").Select(text => text.TextContent.Trim()).ToArray();
         Assert.Equal(7, sentences.Length);
-        Assert.Equal(expectedEnds, new[] { sentences[^1], sentences[^2] });
+        Assert.Equal(expectedEnds, sentences[..2]);
         AssertFitsAPhone(list);
     }
 
@@ -224,19 +228,19 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<ActivityList> list = ShowActivity();
+        IRenderedComponent<TaskFeed> list = ShowActivity();
 
         Assert.Equal(
             [
-                "Mona Al-Saud reordered the subtask “Outline”",
-                "هدى الحربي assigned the task to Mona Al-Saud",
-                "هدى الحربي added the subtask “Outline”",
-                "Mona Al-Saud changed the status from To do to In progress",
-                "Mona Al-Saud changed the description",
-                "Mona Al-Saud renamed the task from “Sketch” to “Sketch the hero”",
                 "Mona Al-Saud created the task",
+                "Mona Al-Saud renamed the task from “Sketch” to “Sketch the hero”",
+                "Mona Al-Saud changed the description",
+                "Mona Al-Saud changed the status from To do to In progress",
+                "هدى الحربي added the subtask “Outline”",
+                "هدى الحربي assigned the task to Mona Al-Saud",
+                "Mona Al-Saud reordered the subtask “Outline”",
             ],
-            list.FindAll("#activity-list li .activity-text").Select(text => text.TextContent.Trim()));
+            list.FindAll("#task-feed li.feed-change .activity-text").Select(text => text.TextContent.Trim()));
     }
 
     [Theory]
@@ -279,10 +283,12 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
             new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
         ]);
 
-        IRenderedComponent<ActivityList> list = ShowActivity();
+        _activity.History.Reverse();
 
-        Assert.Equal(expected, list.FindAll("#activity-list li .activity-text").Select(text => text.TextContent.Trim()));
-        Assert.Equal(["Mona Al-Saud", "Size", "Large"], list.FindAll("#activity-list li .activity-text")[0].QuerySelectorAll("bdi").Select(name => name.TextContent));
+        IRenderedComponent<TaskFeed> list = ShowActivity();
+
+        Assert.Equal(expected, list.FindAll("#task-feed li.feed-change .activity-text").Select(text => text.TextContent.Trim()));
+        Assert.Equal(["Mona Al-Saud", "Size", "Large"], list.FindAll("#task-feed li.feed-change .activity-text")[0].QuerySelectorAll("bdi").Select(name => name.TextContent));
     }
 
     [Fact]
@@ -290,18 +296,18 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<ActivityList> list = ShowActivity();
+        IRenderedComponent<TaskFeed> list = ShowActivity();
 
-        string[][] typed = list.FindAll("#activity-list li .activity-text").Select(text => text.QuerySelectorAll("bdi").Select(name => name.TextContent).ToArray()).ToArray();
+        string[][] typed = list.FindAll("#task-feed li.feed-change .activity-text").Select(text => text.QuerySelectorAll("bdi").Select(name => name.TextContent).ToArray()).ToArray();
         Assert.Equal(
             [
-                ["Mona Al-Saud", "Outline"],
-                ["هدى الحربي", "Mona Al-Saud"],
-                ["هدى الحربي", "Outline"],
-                ["Mona Al-Saud"],
                 ["Mona Al-Saud"],
                 ["Mona Al-Saud", "Sketch", "Sketch the hero"],
                 ["Mona Al-Saud"],
+                ["Mona Al-Saud"],
+                ["هدى الحربي", "Outline"],
+                ["هدى الحربي", "Mona Al-Saud"],
+                ["Mona Al-Saud", "Outline"],
             ],
             typed);
     }
@@ -311,16 +317,40 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<ActivityList> list = ShowActivity();
+        IRenderedComponent<TaskFeed> list = ShowActivity();
 
-        IElement oldest = list.FindAll("#activity-list li time")[^1];
+        IElement oldest = list.FindAll("#task-feed li.feed-change time")[0];
         Assert.Equal("3 hours ago", oldest.TextContent);
         Assert.Equal("8 Dec 2026 12:00 PM", PlainSpaces(oldest.GetAttribute("title")));
     }
 
-    private IRenderedComponent<CommentList> ShowComments() => Render<CommentList>(parameters => parameters
+    [Fact]
+    public void Comments_mode_keeps_the_changes_that_matter_most_between_the_comments_in_order_of_time()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        Assert.Equal(["feed-change", "feed-comment", "feed-comment", "feed-change", "feed-change"], KindsOf(list));
+        Assert.Equal(3, list.FindAll(".activity-text").Count);
+        list.Find("#feed-mode-All").Change("on");
+        Assert.Equal(9, KindsOf(list).Count);
+    }
+
+    private static List<string> KindsOf(IRenderedComponent<TaskFeed> list) =>
+        list.FindAll("#task-feed > li").Select(row => row.ClassList.Single(name => name.StartsWith("feed-", StringComparison.Ordinal))).ToList();
+
+    private IRenderedComponent<TaskFeed> ShowComments() => Render<TaskFeed>(parameters => parameters.Add(component => component.TaskId, TASK));
+
+    private IRenderedComponent<CommentComposer> ShowComposer() => Render<CommentComposer>(parameters => parameters
         .Add(component => component.TaskId, TASK)
         .Add(component => component.ProjectId, StubProjectService.LAUNCH));
 
-    private IRenderedComponent<ActivityList> ShowActivity() => Render<ActivityList>(parameters => parameters.Add(component => component.TaskId, TASK));
+    /// <summary>The feed of a task with every change in it.</summary>
+    private IRenderedComponent<TaskFeed> ShowActivity()
+    {
+        IRenderedComponent<TaskFeed> feed = ShowComments();
+        feed.Find("#feed-mode-All").Change("on");
+        return feed;
+    }
 }

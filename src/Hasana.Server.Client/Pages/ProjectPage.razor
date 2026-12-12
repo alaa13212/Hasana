@@ -3,8 +3,6 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Extensions
-@using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -25,16 +23,19 @@ else if (_detail is not { } detail)
 }
 else
 {
-    <div class="-mx-4 -my-5 flex min-h-full flex-col lg:-mx-8 lg:flex-row">
-        <div @key="ProjectId" class="flex min-w-0 flex-1 flex-col gap-4 px-4 py-5 lg:px-8">
+    <PaneLayout @key="ProjectId">
+        <ChildContent>
             <div class="flex flex-wrap items-center gap-3">
-                <ProjectTile Name="@detail.Name"/>
-                <div class="flex min-w-0 flex-1 flex-col">
-                    <PageHeading Text="@detail.Name" IsTyped="true"/>
+                <NameTile ItemId="detail.Id" Name="@detail.Name"/>
+                <div class="flex min-w-60 flex-1 flex-col">
+                    <div class="flex items-center gap-1">
+                        <PageHeading Text="@detail.Name" IsTyped="true"/>
+                        <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
+                    </div>
                     <div class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
                         <p id="owned-by" dir="auto">@Localizer["OwnedBy", detail.TeamName]</p>
                         <span aria-hidden="true">·</span>
-                        <span class="badge badge-sm">@Localizer.Name(detail.Kind)</span>
+                        <span>@Localizer.Name(detail.Kind)</span>
                         <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
                     </div>
                 </div>
@@ -43,80 +44,43 @@ else
                     <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
                                   Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
                 }
-                <CompletionFilterBar Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                     OnGroupDone="GroupDone"/>
             </div>
 
             <RefusalAlert Refusal="_refusal"/>
 
-            <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId)">@Localizer["ViewList"]</a>
-                <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId)">@Localizer["ViewBoard"]</a>
+            <div class="view-bar">
+                <div id="view-tabs" role="tablist" class="tabs tabs-border">
+                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId)">@Localizer["ViewList"]</a>
+                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId)">@Localizer["ViewBoard"]</a>
+                </div>
+                <FilterMenu Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                            OnGroupDone="GroupDone"/>
             </div>
 
             @if (IsBoard)
             {
                 <Board Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                       OnChanged="ReloadAsync"/>
+                       OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
             else
             {
-            <div class="task-table">
-                <div class="task-table-head" aria-hidden="true">
-                    <span>@Localizer["TaskNameColumn"]</span>
-                    <span>@Localizer["Status"]</span>
-                </div>
-
-                @{
-                    DoneSplit split = DoneSplit.Of(detail.Sections, _isDoneGrouped);
-                }
-                @foreach (ProjectSectionView section in split.Sections.Where(section => !IsHidden(section, detail)))
-                {
-                    @if (IsUnnamedAndEmpty(section))
-                    {
-                        <section class="task-section flex flex-col">
-                            @SectionBody((section, detail))
-                        </section>
-                    }
-                    else
-                    {
-                        <PageSection Heading="@(section.Name ?? Localizer["NoSection"])" Class="task-section">
-                            @SectionBody((section, detail))
-                        </PageSection>
-                    }
-                }
-
-                @if (split.Done.Count > 0)
-                {
-                    <PageSection Heading="@Localizer["DoneGroup"]" Class="task-section">
-                        @TaskList(new TaskGroup("done", split.Done, detail.CanEdit))
-                    </PageSection>
-                }
-            </div>
-            }
-
-            @if (detail.CanEdit)
-            {
-                <RefusalForm Id="add-section-form" Model="_section" Send="AddSectionAsync" SubmitText="@Localizer["AddSection"]" OnAccepted="ReloadAsync" IsInline="true">
-                    <FormSection>
-                        <TextField Id="section-name" Label="@Localizer["SectionName"]" IsLabelHidden="true" Placeholder="@Localizer["AddSectionPlaceholder"]"
-                                   InputClass="font-semibold" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_section.Name"/>
-                    </FormSection>
-                </RefusalForm>
+                <ListView Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                          OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 
             @if (detail.Visibility == ProjectVisibility.Private)
             {
-                <ProjectMembers @key="ProjectId" ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
+                <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
             }
-        </div>
-
-        @if (_openTaskId is { } taskId)
-        {
-            <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => OpenAsync(id, false)"
-                      OnChanged="ReloadAsync"/>
-        }
-    </div>
+        </ChildContent>
+        <Pane>
+            @if (_openTaskId is { } taskId)
+            {
+                <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => OpenAsync(id, false)"
+                          OnChanged="ReloadAsync"/>
+            }
+        </Pane>
+    </PaneLayout>
 }
 
 @code {
@@ -125,7 +89,6 @@ else
 
     private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
 
-    private readonly NewSectionForm _section = new();
     private ProjectDetail? _detail;
     private TaskFilter? _filter;
     private int? _windowDays;
@@ -137,6 +100,7 @@ else
     private long? _namedTaskId;
     private bool _isNameSelected;
     private int _paneKey;
+    private long _shownProjectId;
 
     /// <summary>The id of the project the page shows.</summary>
     [Parameter]
@@ -155,6 +119,9 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (_shownProjectId != ProjectId)
+            ShowAfresh();
+
         if (OpenTask != _namedTaskId && OpenTask is { } taskId)
             await OpenAsync(taskId, false);
 
@@ -162,55 +129,24 @@ else
         await ReloadAsync();
     }
 
+    /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
+    private void ShowAfresh()
+    {
+        _shownProjectId = ProjectId;
+        _detail = null;
+        _isMissing = false;
+        _refusal = null;
+        _openTaskId = null;
+        _namedTaskId = null;
+        _filter = null;
+        _windowDays = null;
+        _since = null;
+        _isDoneGrouped = false;
+    }
+
     private bool IsBoard => View == ProjectLink.BOARD_VIEW;
 
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
-
-    private static string TaskElementId(TaskRow task) => $"task-{task.Id}";
-
-    /// <summary>A group's rows and, for an editor, its add-task row.</summary>
-    private RenderFragment SectionBody((ProjectSectionView Section, ProjectDetail Detail) group) => __builder =>
-    {
-        ProjectSectionView section = group.Section;
-        ProjectDetail detail = group.Detail;
-        @TaskList(new TaskGroup(KeyOf(section.Id), section.Tasks, detail.CanEdit))
-
-        @if (detail.CanEdit)
-        {
-            <QuickAdd ProjectId="ProjectId" SectionId="section.Id" OnAdded="ReloadAsync"/>
-        }
-    };
-
-    /// <summary>The rows of one group of tasks, whose list is named after <c>Group.Key</c>.</summary>
-    private RenderFragment TaskList(TaskGroup group) => __builder =>
-    {
-        <ItemList TItem="TaskRow" Id="@($"tasks-{group.Key}")" Items="group.Tasks" EmptyText="@Localizer["NoTasks"]"
-                  ItemId="TaskElementId" ItemClass="RowClass" OnItemClick="task => OpenAsync(task.Id, false)">
-            <ItemTemplate Context="task">
-                <CompletionCheck @key="task.Id" Task="task" CanEdit="group.CanEdit" OnStatus="status => SetStatusAsync(task, status)"/>
-                <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
-                    <button id="@($"task-name-{task.Id}")" type="button" class="link self-start text-start" @onclick="() => OpenAsync(task.Id, true)" @onclick:stopPropagation>
-                        <UserText Text="@task.Name"/>
-                    </button>
-                    @if (task.SubtaskCount > 0)
-                    {
-                        <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
-                    }
-                </span>
-                <StatusBadge Status="task.Status"/>
-            </ItemTemplate>
-        </ItemList>
-    };
-
-    /// <summary>Whether the group of tasks in no section is empty while named sections exist, so it is left out.</summary>
-    private static bool IsHidden(ProjectSectionView section, ProjectDetail detail) =>
-        IsUnnamedAndEmpty(section) && detail.Sections.Count > 1;
-
-    /// <summary>Whether the group is the one for tasks in no section and holds none.</summary>
-    private static bool IsUnnamedAndEmpty(ProjectSectionView section) => section.Id is null && section.Tasks.Count == 0;
-
-    private string RowClass(TaskRow task) =>
-        (task.Id == _openTaskId ? "task-row-open " : null) + (task.Status.IsClosed() ? "task-done" : null);
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private async Task SetStatusAsync(TaskRow task, WorkStatus status)
@@ -228,8 +164,6 @@ else
         await ReloadAsync();
     }
 
-    private static string KeyOf(long? sectionId) => sectionId?.ToString() ?? "none";
-
     private async Task ReloadAsync()
     {
         try
@@ -239,11 +173,7 @@ else
         catch (RefusedException)
         {
             _isMissing = true;
-            return;
         }
-
-        _section.ProjectId = ProjectId;
-        _section.Name = string.Empty;
     }
 
     private Task FilterAsync(TaskFilter filter)
@@ -282,8 +212,6 @@ else
         await ReloadAsync();
     }
 
-    private Task AddSectionAsync(NewSectionForm form) => ProjectService.AddSectionAsync(form, CancellationToken.None);
-
     private Task OpenAsync(long taskId, bool isNameSelected)
     {
         _openTaskId = taskId;
@@ -300,7 +228,4 @@ else
 
         return Task.CompletedTask;
     }
-
-    /// <summary>A group of tasks listed together: the key its list is named after, its rows, and whether the caller may change them.</summary>
-    private sealed record TaskGroup(string Key, IReadOnlyList<TaskRow> Tasks, bool CanEdit);
 }

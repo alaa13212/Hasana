@@ -4,13 +4,25 @@
 
 @foreach (TeamSummary team in Teams.Where(team => team.ParentId == ParentId))
 {
-    <li>
-        <a href="@TeamPage.RouteOf(team.Id)">
-            <UserText Text="@team.Name"/>
+    <li @key="team.Id">
+        <a class="team-row" href="@TeamPage.RouteOf(team.Id)">
+            <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
+            <span class="team-name">
+                <UserText Text="@team.Name"/>
+                <span class="text-muted text-sm">
+                    @if (team.Leads is { Count: > 0 } leads)
+                    {
+                        <span>@Localizer["LedBy"] <UserText Text="@string.Join(Localizer["ListSeparator"], leads.Select(lead => lead.Name))"/></span>
+                        <span aria-hidden="true"> · </span>
+                    }
+                    <span>@Localizer["MemberCount", team.MemberCount]</span>
+                </span>
+            </span>
             @if (team.Rights.Role is { } role)
             {
-                <span class="badge badge-sm">@Localizer.Name(role)</span>
+                <span class="badge">@Localizer.Name(role)</span>
             }
+            <Icon Name="IconName.ChevronRight" Class="row-chevron size-4"/>
         </a>
         @if (Teams.Any(child => child.ParentId == team.Id))
         {

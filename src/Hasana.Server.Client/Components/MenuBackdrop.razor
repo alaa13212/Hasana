@@ -1,0 +1,7 @@
+<button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="-1" aria-hidden="true" @onclick="OnClick" @onclick:stopPropagation></button>
+
+@code {
+    /// <summary>Runs when the person clicks anywhere outside the open menu.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+}

@@ -138,7 +138,7 @@ _Avoid_: Resolved task
 The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
 
 **Completion checkbox**:
-The round control on a task's row that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing.
+The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing.
 
 **Done group**:
 The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
@@ -152,8 +152,12 @@ A project only workspace admins, the people who work on its owning team's projec
 _Avoid_: Hidden project, restricted project
 
 **Project member**:
-A person added to a Private project by someone who works on its owning team's projects, so that people outside that team may read the project and its tasks; a project member may read but not change it.
+A person added to a Private project, as it is created or later, by someone who works on its owning team's projects, so that people outside that team may read the project and its tasks; a project member may read but not change it.
 _Avoid_: Collaborator, guest (a guest is a team role)
+
+**Pinned project**:
+A project a person keeps in their own menu, under Work; a pin is theirs alone and gives no rights.
+_Avoid_: Favourite, starred project
 
 **Visibility**:
 The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.
@@ -174,7 +178,7 @@ A workspace-wide label, matched by name without regard to case, that people put 
 _Avoid_: Label, Mention
 
 **Board**:
-A project's other view beside the List, with each section a column of task cards; a card moves to another section or position by dragging or by its Move to menu, both through the same call.
+A project's other view beside the List, with each section a column of task cards; a card moves to another section or position by dragging; the List moves the same tasks by their handles, by dragging or with the arrow keys.
 _Avoid_: Kanban
 
 **Subtask**:
@@ -184,7 +188,7 @@ A task under another task, in the project of its parent, kept in an order its ed
 Capturing a To do task in a project's List view by typing its name alone and submitting.
 
 **Task pane**:
-The panel beside the List or Board view that shows one task's name, Rich text description, status, subtasks, Homes, Custom fields, Tags, Followers, Comments and Activity history and where they are changed; opened by clicking the task's row or card, with the name selected when the click lands on the name.
+The panel beside the List, the Board or the Inbox that shows one task's name, status, Homes, Custom fields, Tags, Followers, Rich text description, subtasks, Comments and Activity history and where they are changed; its name stays at the top and its comment box at the bottom, and each person sets its width; opened by clicking the task's row, card or Inbox item, with the name selected when the click lands on the name.
 
 **Rich text**:
 Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).
@@ -199,7 +203,7 @@ Rich text a person writes on a task that anyone who can read the task may add; i
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes, newest first: who created, renamed, described, moved to a status, assigned or added a subtask, and when; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned or added a subtask, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
@@ -255,14 +259,14 @@ A member's own list of notices, split into queues, each with a badge counting on
 One part of the Inbox: Assigned to me for tasks assigned to the member, and Activity for mentions of them or of a team they lead or dispatch.
 
 **New**:
-An Inbox item its recipient has not yet seen; marking a queue seen, or an item coming back from its snooze, changes it.
+An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
 _Avoid_: Unread
 
 **Snooze**:
-Putting an Inbox item away for a chosen time (3 hours, 1 day or 1 week), after which it returns to its queue as new.
+Putting an Inbox item away for a chosen time (3 hours, 1 day or 1 week), after which it returns to its queue as new; until then it is listed under Snoozed, from where it can be moved back at once.
 
 **Archive**:
-Taking an Inbox item out of its queue for good; it is not a deleted item and does not affect the task.
+Taking an Inbox item out of its queue until its recipient moves it back from the Inbox's Archive; it is not a deleted item and does not affect the task.
 _Avoid_: Delete (an archived Inbox item is not Deleted)
 
 ## Reviews

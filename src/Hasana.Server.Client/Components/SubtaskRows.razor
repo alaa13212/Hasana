@@ -1,0 +1,71 @@
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@inject ITaskService TaskService
+@inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
+<div class="subtask-rows" @onclick:stopPropagation>
+    <ItemList TItem="TaskRow" Id="@($"task-{TaskId}-subtasks")" Items="_subtasks" EmptyText="@Localizer["NoSubtasks"]" IsPlain="true"
+              ItemId="@(subtask => $"task-{subtask.Id}")" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
+        <ItemTemplate Context="subtask">
+            <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnStatus="status => OnStatus.InvokeAsync((subtask, status))"/>
+            <button type="button" class="list-col-grow link text-start" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
+                <UserText Text="@subtask.Name"/>
+            </button>
+            <TaskRowFacts Task="subtask"/>
+        </ItemTemplate>
+    </ItemList>
+</div>
+
+@code {
+    private IReadOnlyList<TaskRow>? _subtasks;
+    private ProjectDetail? _shownWith;
+
+    /// <summary>The id of the task whose subtasks are listed, without any of their own.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The project view the rows sit in, with which they are read again.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Project { get; set; } = null!;
+
+    /// <summary>The id of the task open beside the list; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with a subtask's id when the person opens it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs with a subtask and the status the person moves it to.</summary>
+    [Parameter]
+    public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_shownWith, Project))
+            return;
+
+        _shownWith = Project;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _subtasks = (await TaskService.GetTaskAsync(TaskId, CancellationToken.None)).Subtasks;
+        }
+        catch (RefusedException)
+        {
+            _subtasks = [];
+        }
+    }
+
+    private string RowClass(TaskRow subtask) =>
+        $"{(subtask.Id == OpenTaskId ? "task-row-open" : null)} {(subtask.Status.IsClosed() ? "task-done" : null)}";
+}

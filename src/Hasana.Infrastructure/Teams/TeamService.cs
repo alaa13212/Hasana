@@ -20,10 +20,12 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
     {
         WorkspaceStanding standing = await db.ReadStandingAsync(CallerId, cancellationToken);
         List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+        ILookup<long, TeamMembership> memberships = (await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person).ToListAsync(cancellationToken))
+            .ToLookup(membership => membership.TeamId);
         TeamTree tree = new(teams.Select(team => team.ToNode()));
         return new TeamList(
             standing.IsWorkspaceAdmin,
-            teams.Select(team => new TeamSummary(team.Id, team.Name, team.ParentId, tree.RightsIn(team.Id, standing))).ToList(),
+            teams.Select(team => new TeamSummary(team.Id, team.Name, team.ParentId, tree.RightsIn(team.Id, standing), memberships[team.Id].Count(), LeadsAmong(memberships[team.Id]))).ToList(),
             await db.ReadTeamSourceAsync(cancellationToken));
     }
 
@@ -112,6 +114,10 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
             .Where(membership => membership.TeamId == teamId && membership.PersonId == personId)
             .ExecuteDeleteAsync(cancellationToken);
     }
+
+    private static IReadOnlyList<PersonSummary> LeadsAmong(IEnumerable<TeamMembership> memberships) =>
+        memberships.Where(membership => membership.Role == TeamRole.Lead).Select(membership => PersonSummary.From(membership.Person))
+            .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>Refuses with <see cref="Refusal.MembershipsFollowProvider" /> while the Team source is the provider's groups.</summary>
     private async Task RefuseWhileProviderManagesAsync(CancellationToken cancellationToken)

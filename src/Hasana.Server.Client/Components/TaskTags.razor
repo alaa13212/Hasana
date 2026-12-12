@@ -4,12 +4,12 @@
 @inject ITagService TagService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3">
+<PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3" Class="task-property">
     <RefusalAlert Refusal="Refusal"/>
     <div id="task-tags" class="flex flex-wrap gap-2">
         @foreach (TagSummary tag in Detail.Tags)
         {
-            <span @key="tag.Id" class="badge badge-lg gap-1">
+            <span @key="tag.Id" class="badge badge-lg tag-chip gap-1" data-tone="@(tag.Id % TONES)">
                 <UserText Text="@tag.Name"/>
                 @if (Detail.CanEdit)
                 {
@@ -37,6 +37,9 @@
 </PageSection>
 
 @code {
+    /// <summary>How many tag colours the stylesheet has.</summary>
+    private const int TONES = 8;
+
     private readonly AddTagForm _form = new();
     private IReadOnlyCollection<string> _suggestions = [];
 

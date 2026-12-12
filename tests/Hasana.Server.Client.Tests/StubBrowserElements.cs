@@ -7,9 +7,24 @@ internal sealed class StubBrowserElements : IBrowserElements
 {
     public int Selections { get; private set; }
 
+    /// <summary>The ids of the dialogs the page closed.</summary>
+    public List<string> ClosedDialogs { get; } = new();
+
     public Task SelectTextAsync(string elementId)
     {
         Selections++;
         return Task.CompletedTask;
     }
+
+    public Task SubmitOnEnterAsync(string elementId) => Task.CompletedTask;
+
+    public Task FocusAsync(string elementId) => Task.CompletedTask;
+
+    public Task CloseDialogAsync(string elementId)
+    {
+        ClosedDialogs.Add(elementId);
+        return Task.CompletedTask;
+    }
+
+    public Task EnableResizingAsync(string elementId) => Task.CompletedTask;
 }

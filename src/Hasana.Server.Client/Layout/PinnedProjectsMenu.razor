@@ -1,0 +1,35 @@
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.Navigation
+@implements IDisposable
+@inject IPinnedProjects Pins
+@inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="LiveItem.ProjectList" OnChanged="Pins.LoadAsync"/>
+@if (Pins.Items.Count > 0)
+{
+    <ul id="pinned-projects" class="menu app-nav">
+        <li class="menu-title">@Localizer["PinnedProjects"]</li>
+        @foreach (ProjectSummary project in Pins.Items)
+        {
+            <li @key="project.Id">
+                <NavLink href="@ProjectPage.RouteOf(project.Id).TrimStart('/')" ActiveClass="menu-active">
+                    <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                    <span class="truncate"><UserText Text="@project.Name"/></span>
+                </NavLink>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Pins.Changed += Refresh;
+        await Pins.LoadAsync();
+    }
+
+    public void Dispose() => Pins.Changed -= Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

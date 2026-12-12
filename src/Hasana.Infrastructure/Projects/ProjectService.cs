@@ -1,5 +1,7 @@
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
@@ -14,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, IVisibility visibility, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, IVisibility visibility, ICurrentSession session, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -23,7 +25,8 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             .Where(scope.Projects)
             .OrderBy(project => project.Name)
             .ThenBy(project => project.Id)
-            .Select(project => new ProjectSummary(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name))
+            .Select(project => new ProjectSummary(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
+                db.ProjectPins.Any(pin => pin.PersonId == scope.PersonId && pin.ProjectId == project.Id)))
             .ToListAsync(cancellationToken);
     }
 
@@ -35,8 +38,13 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             throw new RefusedException(Refusal.UnknownTeam);
 
         await access.RequireWorkAsync(teamId, cancellationToken);
+        List<long> memberIds = form.MemberIds.Distinct().ToList();
+        if (await db.People.CountAsync(person => memberIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != memberIds.Count)
+            throw new RefusedException(Refusal.UnknownPerson);
+
         Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, Visibility = form.Visibility, TeamId = teamId, CreatedAt = clock.GetUtcNow() };
         db.Projects.Add(project);
+        db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
         await db.SaveChangesAsync(cancellationToken);
         return project.Id;
     }
@@ -61,7 +69,8 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
         List<TaskRowEntry> rows = await homes
             .OrderBy(home => home.Position)
             .ThenBy(home => home.TaskId)
-            .Select(home => new TaskRowEntry(home.SectionId, new TaskRow(home.TaskId, home.Task.Name, home.Task.Status, db.Tasks.Count(subtask => subtask.ParentId == home.TaskId))))
+            .Select(home => new TaskRowEntry(home.SectionId, new TaskRow(home.TaskId, home.Task.Name, home.Task.Status, db.Tasks.Count(subtask => subtask.ParentId == home.TaskId),
+                home.Task.Assignee == null ? null : new PersonSummary(home.Task.Assignee.Id, home.Task.Assignee.Name, home.Task.Assignee.Email))))
             .ToListAsync(cancellationToken);
         List<Section> sections = await db.Sections.AsNoTracking()
             .Where(section => section.ProjectId == project.Id)
@@ -74,7 +83,8 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             .. sections.Select(section => new ProjectSectionView(section.Id, section.Name, TasksIn(rows, section.Id))),
         ];
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
-            await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views);
+            await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views,
+            await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken));
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
@@ -128,6 +138,18 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         await db.Projects.Where(project => project.Id == form.ProjectId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(project => project.Visibility, form.Visibility), cancellationToken);
+    }
+
+    public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)
+    {
+        await access.RequireReadAsync(projectId, cancellationToken);
+        await db.Database.ExecuteSqlAsync($"INSERT INTO project_pins (person_id, project_id) VALUES ({session.RequirePersonId()}, {projectId}) ON CONFLICT DO NOTHING", cancellationToken);
+    }
+
+    public async Task UnpinProjectAsync(long projectId, CancellationToken cancellationToken)
+    {
+        long callerId = session.RequirePersonId();
+        await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
     }
 
     private static List<TaskRow> TasksIn(List<TaskRowEntry> rows, long? sectionId) =>

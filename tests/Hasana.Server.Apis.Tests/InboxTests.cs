@@ -207,6 +207,57 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Snoozed_and_archived_items_are_listed_apart_and_restoring_one_puts_it_back_in_its_queue()
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        await CommentAsync($"[@x](hasana:person/{_huda.Id})");
+        long assigned = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
+        long mentioned = (await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct)).Single().Id;
+
+        await _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = assigned, Period = SnoozePeriod.OneDay }, Ct);
+        await _hudaInbox.ArchiveAsync(mentioned, Ct);
+
+        InboxItemView away = Assert.Single(await _hudaInbox.GetSnoozedAsync(Ct));
+        Assert.Equal((assigned, _workspace.Server.Clock.GetUtcNow().AddDays(1)), (away.Id, away.SnoozedUntil));
+        Assert.Equal([mentioned], (await _hudaInbox.GetArchivedAsync(Ct)).Select(item => item.Id));
+        Assert.Empty(await InboxOf(_mona).GetSnoozedAsync(Ct));
+        Assert.Empty(await InboxOf(_mona).GetArchivedAsync(Ct));
+        await _hudaInbox.RestoreAsync(assigned, Ct);
+        await _hudaInbox.RestoreAsync(mentioned, Ct);
+        Assert.Equal([assigned], (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Select(item => item.Id));
+        Assert.Equal([mentioned], (await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct)).Select(item => item.Id));
+        Assert.Empty(await _hudaInbox.GetSnoozedAsync(Ct));
+        Assert.Empty(await _hudaInbox.GetArchivedAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_snooze_that_ended_leaves_the_snoozed_list()
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        long item = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
+        await _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item, Period = SnoozePeriod.ThreeHours }, Ct);
+
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(3));
+
+        Assert.Empty(await _hudaInbox.GetSnoozedAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Marking_one_item_seen_leaves_the_others_new_and_nobody_marks_or_restores_another_persons_item()
+    {
+        long second = await _mona.QuickAddAsync((await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId, "Ink the hero");
+        await _mona.AssignAsync(_task, _huda.Id);
+        await _mona.AssignAsync(second, _huda.Id);
+        long seen = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single(item => item.TaskId == _task).Id;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).MarkSeenAsync(seen, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).RestoreAsync(seen, Ct));
+        await _hudaInbox.MarkSeenAsync(seen, Ct);
+
+        Assert.Equal([(second, true), (_task, false)], (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).OrderByDescending(item => item.IsNew).Select(item => (item.TaskId, item.IsNew)));
+    }
+
+    [Fact]
     public async Task Nobody_snoozes_or_archives_another_persons_item_or_one_that_does_not_exist()
     {
         await _mona.AssignAsync(_task, _huda.Id);

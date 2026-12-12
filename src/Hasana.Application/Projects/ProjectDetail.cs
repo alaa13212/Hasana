@@ -2,7 +2,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>A project's List or Board view: the tasks its completion filter shows, no-section group first, and the window it used.</summary>
+/// <summary>A project's List or Board view: the tasks its completion filter shows, no-section group first, the window it used, and whether the caller pinned it.</summary>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects.</param>
 /// <param name="Since">The date completed work counted from; null when <paramref name="WindowDays" /> back from now was used.</param>
 public sealed record ProjectDetail(
@@ -16,4 +16,5 @@ public sealed record ProjectDetail(
     TaskFilter Filter,
     int WindowDays,
     DateOnly? Since,
-    IReadOnlyList<ProjectSectionView> Sections);
+    IReadOnlyList<ProjectSectionView> Sections,
+    bool IsPinned = false);

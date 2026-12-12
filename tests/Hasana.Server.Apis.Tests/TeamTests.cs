@@ -49,6 +49,23 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_team_lists_who_leads_it_and_how_many_belong_to_it()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        Caller saad = await AddPersonAsync("Saad Al-Qahtani");
+        Caller mona = await AddPersonAsync("Mona Al-Saud");
+        await _admin.Teams.SetMemberAsync(saad.AsMemberOf(art, TeamRole.Lead), Ct);
+        await _admin.Teams.SetMemberAsync(mona.AsMemberOf(art, TeamRole.Member), Ct);
+
+        TeamList list = await mona.Teams.GetTeamsAsync(Ct);
+
+        Assert.Equal((2, "Saad Al-Qahtani"), (Find(list, art).MemberCount, Assert.Single(Find(list, art).Leads!).Name));
+        Assert.Equal(0, Find(list, characters).MemberCount);
+        Assert.Empty(Find(list, characters).Leads!);
+    }
+
+    [Fact]
     public async Task Only_a_workspace_admin_creates_a_team_at_the_top_of_the_tree()
     {
         long art = await _admin.CreateTeamAsync("Art");
