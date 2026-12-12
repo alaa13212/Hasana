@@ -34,10 +34,10 @@ public sealed class Deliverable
     public ReviewRound CurrentRound => Rounds.MaxBy(round => round.Number) ?? throw new InvalidOperationException("A deliverable has a round once submitted.");
 
     /// <summary>
-    ///     How many Approves it takes: what the approval rule asks of the reviewers, and no fewer than those given together with those of
-    ///     required reviewers still missing.
+    ///     How many Approves it takes: what the approval rule asks of the reviewers, and no fewer than those given together with those still
+    ///     missing of required reviewers and of reviewers whose objection to an earlier round stands.
     /// </summary>
-    public int ApprovalsNeeded => Math.Max(RuleNeeds, Approvals + Reviewers.Count(reviewer => reviewer.IsRequired && !HasApproved(reviewer.PersonId)));
+    public int ApprovalsNeeded => Math.Max(RuleNeeds, Approvals + Reviewers.Count(reviewer => IsNeeded(reviewer) && !HasApproved(reviewer.PersonId)));
 
     /// <summary>How many of the reviewers' Approves count.</summary>
     public int Approvals => Reviewers.Count(reviewer => HasApproved(reviewer.PersonId));
@@ -54,7 +54,7 @@ public sealed class Deliverable
         get
         {
             bool isRuleMet = Approvals >= RuleNeeds;
-            return Reviewers.Where(reviewer => StandingOf(reviewer.PersonId) is null && (reviewer.IsRequired || !isRuleMet)).Select(reviewer => reviewer.PersonId);
+            return Reviewers.Where(reviewer => StandingOf(reviewer.PersonId) is null && (IsNeeded(reviewer) || !isRuleMet)).Select(reviewer => reviewer.PersonId);
         }
     }
 
@@ -66,6 +66,9 @@ public sealed class Deliverable
 
     /// <summary>Whether the current round asks for changes or rejects.</summary>
     public bool IsSentBack => Outcome is ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected;
+
+    /// <summary>Whether someone objected, on this round or an earlier one, and the deliverable was not approved since.</summary>
+    public bool HasOpenObjection => Outcome != ReviewOutcome.Approved && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind is Verdict.RequestChanges or Verdict.Reject));
 
     /// <summary>Whether anyone gave a verdict or a comment on any round.</summary>
     public bool HasVerdicts => Rounds.Any(round => round.Verdicts.Count > 0);
@@ -79,15 +82,7 @@ public sealed class Deliverable
     public Verdict? StandingOf(long personId) => AnswerIn(CurrentRound, personId) ?? (IsFromEarlierRound(personId) ? Verdict.Approve : null);
 
     /// <summary>Whether the person counts as approving by an Approve given before the current round.</summary>
-    public bool IsFromEarlierRound(long personId)
-    {
-        ReviewRound current = CurrentRound;
-        if (!current.ShouldKeepApprovals || AnswerIn(current, personId) is not null)
-            return false;
-
-        return Rounds.Where(round => round.Number < current.Number).OrderByDescending(round => round.Number)
-            .Select(round => AnswerIn(round, personId)).FirstOrDefault(answer => answer is not null) == Verdict.Approve;
-    }
+    public bool IsFromEarlierRound(long personId) => EarlierAnswerOf(personId) == Verdict.Approve;
 
     /// <summary>Whether the person approved, requested changes or rejected in the current round.</summary>
     public bool HasAnswered(long personId) => AnswerIn(CurrentRound, personId) is not null;
@@ -104,7 +99,7 @@ public sealed class Deliverable
         return attempt.Verdict != Verdict.Comment && HasAnswered(attempt.ReviewerId) ? VerdictDenial.AlreadyAnswered : null;
     }
 
-    /// <summary>Takes the name, weight, reviewers and approval rule of <paramref name="terms" />.</summary>
+    /// <summary>Takes the name, whether it is optional, the reviewers and approval rule of <paramref name="terms" />.</summary>
     public void Apply(DeliverableTerms terms)
     {
         Name = terms.Name;
@@ -119,6 +114,20 @@ public sealed class Deliverable
 
     private static Verdict? AnswerIn(ReviewRound round, long personId) =>
         round.Verdicts.FirstOrDefault(verdict => verdict.ReviewerId == personId && verdict.Kind != Verdict.Comment)?.Kind;
+
+    /// <summary>Whether the deliverable is not approved without the reviewer: a project rule requires them, or their objection to an earlier round stands.</summary>
+    private bool IsNeeded(ReviewReviewer reviewer) => reviewer.IsRequired || EarlierAnswerOf(reviewer.PersonId) is Verdict.RequestChanges or Verdict.Reject;
+
+    /// <summary>The Approve or objection the person last gave on an earlier round; null once they answered the current round or while it keeps no Approves.</summary>
+    private Verdict? EarlierAnswerOf(long personId)
+    {
+        ReviewRound current = CurrentRound;
+        if (!current.ShouldKeepApprovals || AnswerIn(current, personId) is not null)
+            return null;
+
+        return Rounds.Where(round => round.Number < current.Number).OrderByDescending(round => round.Number)
+            .Select(round => AnswerIn(round, personId)).FirstOrDefault(answer => answer is not null);
+    }
 
     private bool HasApproved(long personId) => StandingOf(personId) == Verdict.Approve;
 }

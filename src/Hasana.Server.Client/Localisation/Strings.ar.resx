@@ -1527,9 +1527,6 @@
   <data name="ReviewRound" xml:space="preserve">
     <value>الجولة {0}</value>
   </data>
-  <data name="ReviewNoVerdicts" xml:space="preserve">
-    <value>لا قرارات.</value>
-  </data>
   <data name="ReviewWithdrawn" xml:space="preserve">
     <value>سُحبت المراجعة</value>
   </data>

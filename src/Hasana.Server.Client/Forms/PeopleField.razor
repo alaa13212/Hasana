@@ -13,7 +13,7 @@
                     <UserText Text="@person.Name"/>
                     @if (Locked.Contains(person.Id))
                     {
-                        <span class="badge badge-ghost badge-sm">@Localizer["RequiredReviewer"]</span>
+                        <span class="badge badge-ghost badge-sm">@LockedText</span>
                     }
                     else
                     {
@@ -51,6 +51,10 @@
     /// <summary>The ids of the picked people who cannot be taken off.</summary>
     [Parameter]
     public IReadOnlyList<long> Locked { get; set; } = [];
+
+    /// <summary>The words beside a picked person who cannot be taken off.</summary>
+    [Parameter]
+    public string LockedText { get; set; } = string.Empty;
 
     /// <summary>No one, then everyone not picked yet.</summary>
     private IReadOnlyList<long?> Candidates => [null, .. People.Where(person => !Value.Contains(person.Id)).Select(person => (long?)person.Id)];

@@ -12,14 +12,14 @@
     else if (Outcome is ReviewOutcome.Pending or ReviewOutcome.Approved)
     {
         <span>@Localizer["ApprovedCount".PluralKey(Count.Approved), Count.Approved, Count.Needed]</span>
-        @if (Outcome == ReviewOutcome.Pending)
-        {
-            <span> · @Localizer["ReviewWaitingOn"] @Names(Waiting)</span>
-        }
     }
     else
     {
         <span>@Localizer[Outcome == ReviewOutcome.Rejected ? "ReviewRejectedBy" : "ReviewChangesRequestedBy"] @Names(Objectors)</span>
+    }
+    @if (Outcome != ReviewOutcome.Approved && Waiting.Any())
+    {
+        <span> · @Localizer["ReviewWaitingOn"] @Names(Waiting)</span>
     }
 </p>
 

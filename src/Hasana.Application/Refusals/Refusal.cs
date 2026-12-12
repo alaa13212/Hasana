@@ -369,7 +369,7 @@ public enum Refusal
     /// <summary>A deliverable someone answered stays on the review.</summary>
     DeliverableHasVerdicts,
 
-    /// <summary>A deliverable its current round sent back does not become optional.</summary>
+    /// <summary>A deliverable sent back and not approved since does not become optional.</summary>
     DeliverableSentBack,
 
     /// <summary>The task no longer waits in an Intake.</summary>

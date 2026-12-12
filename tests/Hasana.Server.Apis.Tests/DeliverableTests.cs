@@ -166,9 +166,22 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
 
         Assert.Equal(WorkStatus.ChangesRequested, (await DetailAsync()).Status);
         await ResubmitAsync(VIDEO);
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableSentBack, () => ChangeAsync(Asked(CODE, _sara), Optional(VIDEO, _omar)));
+        await VerdictAsync(_omar, (VIDEO, Verdict.Approve));
         await ChangeAsync(Asked(CODE, _sara), Optional(VIDEO, _omar));
         await VerdictAsync(_sara, (CODE, Verdict.Approve));
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_request_leaves_the_task_sent_back_while_an_objection_stands()
+    {
+        await RequestAsync(Asked(CODE, _sara), Asked(VIDEO, _omar));
+        await VerdictAsync(_sara, (CODE, Verdict.Reject));
+
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+
+        Assert.Equal(WorkStatus.ReviewRejected, (await DetailAsync()).Status);
     }
 
     [Fact]
@@ -318,6 +331,28 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(isCounted ? 1 : 2, (await Inbox(_sara).GetItemsAsync(InboxQueue.ReviewsForMe, Ct)).Count);
         await VerdictAsync(_omar, (CODE, Verdict.Approve));
         Assert.Equal((outcome, status), (Named(await DetailAsync(), CODE).Outcome, (await DetailAsync()).Status));
+    }
+
+    [Theory]
+    [InlineData(ApprovalRule.AnyOne)]
+    [InlineData(ApprovalRule.AtLeast)]
+    public async Task Counted_Approves_do_not_approve_over_the_objection_of_someone_asked_again(ApprovalRule rule)
+    {
+        await SetRulesAsync(_mona, new ReviewRulesForm { ShouldCountStaleApprovals = true });
+        DeliverableForm code = Asked(CODE, _sara, _omar);
+        (code.Rule, code.ApprovalsAsked) = (rule, 1);
+        await RequestAsync(code);
+        await VerdictAsync(_omar, (CODE, Verdict.RequestChanges));
+        await VerdictAsync(_sara, (CODE, Verdict.Approve));
+
+        await ResubmitAsync(CODE);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal(WorkStatus.InReview, detail.Status);
+        Assert.Equal(["Omar Salem"], Named(detail, CODE).WaitingOn.Select(person => person.Name));
+        Assert.Equal(2, (await Inbox(_omar).GetItemsAsync(InboxQueue.ReviewsForMe, Ct)).Count);
+        await VerdictAsync(_omar, (CODE, Verdict.Approve));
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
     }
 
     [Fact]

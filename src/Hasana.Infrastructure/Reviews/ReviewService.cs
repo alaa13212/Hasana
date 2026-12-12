@@ -83,7 +83,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             if (removed.Any(deliverable => deliverable.HasVerdicts))
                 throw new RefusedException(Refusal.DeliverableHasVerdicts);
 
-            if (asked.Any(pair => pair.Terms.IsOptional && pair.Existing is { IsOptional: false, IsSentBack: true }))
+            if (asked.Any(pair => pair.Terms.IsOptional && pair.Existing is { IsOptional: false, HasOpenObjection: true }))
                 throw new RefusedException(Refusal.DeliverableSentBack);
 
             await RequireReviewersAsync(task, NamedIn(form), cancellationToken);
@@ -132,7 +132,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         bool didWait = review.IsWaiting;
         review.Cancel(now);
         activity.Record(task, new ActivityChange(ActivityKind.ReviewCancelled));
-        if (didWait)
+        if (didWait && review.IsWithdrawn)
             activity.MoveStatus(task, new StatusMove(WorkStatus.InProgress, now));
 
         await db.SaveChangesAsync(cancellationToken);

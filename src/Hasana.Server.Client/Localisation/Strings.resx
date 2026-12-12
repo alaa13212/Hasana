@@ -1527,9 +1527,6 @@
   <data name="ReviewRound" xml:space="preserve">
     <value>Round {0}</value>
   </data>
-  <data name="ReviewNoVerdicts" xml:space="preserve">
-    <value>No verdicts.</value>
-  </data>
   <data name="ReviewWithdrawn" xml:space="preserve">
     <value>Review withdrawn</value>
   </data>

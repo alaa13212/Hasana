@@ -110,7 +110,7 @@ public sealed class WorkReview : ITaskScoped
     public void SetByHand(WorkStatus status, DateTimeOffset now)
     {
         bool isOpen = !status.IsClosed();
-        bool isSentBack = Outcome is ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected;
+        bool isSentBack = Required.Any(deliverable => deliverable.IsSentBack);
         End(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
     }
 

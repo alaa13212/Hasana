@@ -197,6 +197,18 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_header_still_names_who_is_waited_on_once_another_deliverable_is_sent_back()
+    {
+        UseLanguage("en");
+        Reviewed(Review(
+            Deliverable(ReviewOutcome.ChangesRequested) with { Name = "video", Rounds = [Round(1, new VerdictView(StubReviewService.SARA, Verdict.RequestChanges, "Darker", SUBMITTED))] },
+            Deliverable(ReviewOutcome.Pending) with { Id = 6, Name = "code", WaitingOn = [StubReviewService.OMAR] }) with
+        { Outcome = ReviewOutcome.ChangesRequested });
+
+        Assert.Equal("Changes requested by Sara Nasser (video) · waiting on Omar Salem (code)", HeaderOf(Show()));
+    }
+
+    [Fact]
     public void Each_deliverable_is_answered_and_submitted_again_on_its_own()
     {
         UseLanguage("en");

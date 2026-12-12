@@ -13,7 +13,7 @@
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
         }
         <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="Options.Candidates" Value="part.ReviewerIds"
-                     ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)"/>
+                     ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
         <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
         <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
         @if (part.IsCounted)
