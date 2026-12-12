@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212134740_AddWorkReviews";
+    public override string LastMigrationId => "20261212151445_MoveCustomFieldsToProjects";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -925,6 +925,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<bool>("IsOffList")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_off_list");
+
                 b.Property<int>("Kind")
                     .HasColumnType("integer")
                     .HasColumnName("kind");
@@ -935,12 +939,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
                 b.HasKey("Id")
                     .HasName("pk_custom_fields");
 
-                b.HasIndex("Name")
-                    .IsUnique()
-                    .HasDatabaseName("ix_custom_fields_name");
+                b.HasIndex("ProjectId", "Position")
+                    .HasDatabaseName("ix_custom_fields_project_id_position");
 
                 b.ToTable("custom_fields");
             });
@@ -1636,6 +1647,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_admin_sign_in_links_people_person_id");
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.CustomField", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_custom_fields_projects_project_id");
+
+                b.Navigation("Project");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.CustomFieldOption", b =>
