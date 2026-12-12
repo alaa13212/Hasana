@@ -48,8 +48,8 @@ public interface IProjectService
     Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Replaces the project's review rules, under the same rule as <see cref="CreateProjectAsync" />; a required reviewer who is not
-    ///     active is refused with <see cref="Refusal.UnknownPerson" />.
+    ///     Replaces the project's review rules; refuses with <see cref="Refusal.ReviewRulesNotAllowed" /> unless the caller leads the owning
+    ///     team or one above it, and with <see cref="Refusal.UnknownPerson" /> for a required reviewer who is not active.
     /// </summary>
     Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken);
 

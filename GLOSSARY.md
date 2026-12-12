@@ -124,7 +124,7 @@ An assignee passing their open task to another team, which adds them to the task
 _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that keeps the team)
 
 **Triage**:
-What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward.
+What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
 
 **Ask requester**:
 Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake.
@@ -251,7 +251,7 @@ The first Due date the team committed to, kept when the Due date is pushed by ha
 The people a task has passed through by hand-off, from its Requester to its assignee, each hand-off adding the one who made it, also when it goes back to a team already there; Forwards, returns, Claims and assignments inside a team or by someone else than the assignee add nobody. The person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
 
 **Follower**:
-A person who receives a task's updates without being its assignee; anyone who may read a task can follow it, and only for themselves.
+A person who receives a task's updates and reads it whatever its projects' visibility. Anyone who may read a task can follow it or stop, only for themselves; its Requester, whoever is assigned it and whoever hands it off start following it then.
 _Avoid_: Collaborator
 
 **Live-update watch**:
@@ -334,7 +334,7 @@ The decider's answer to a Decision request: an option picked, an answer written,
 A Decision request the task cannot be completed past: while it is open, waiting or sent back for revision, nobody marks the task Done or Approved, and an approving Work review does not complete it until the request is decided or withdrawn. A request that is not Required holds nothing up, and is withdrawn when the task completes.
 
 **Review rules**:
-What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress), whether Stale approvals count, and its Required reviewers.
+What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress), whether Stale approvals count, and its Required reviewers. The owning team's lead, or the lead of a team above it, sets them; whoever reads the project reads them.
 
 **Review type**:
 A team's named preset of a Work review or Decision request, with its own verdict names and defaults, such as "Fixed needs verify"; offered on tasks whose request chain puts that team just before the assignee.

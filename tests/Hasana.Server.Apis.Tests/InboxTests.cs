@@ -277,6 +277,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(secretTask, _huda.Id);
         long itemId = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
         await _mona.AssignAsync(secretTask, _mona.Id);
+        await _huda.Followers.UnfollowTaskAsync(secretTask, Ct);
         await _workspace.Admin.Teams.RemoveMemberAsync(_art, _huda.Id, Ct);
 
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));

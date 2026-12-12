@@ -42,7 +42,7 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
     public void The_rules_are_edited_from_how_they_stand()
     {
         UseLanguage("en");
-        _projects.Rules = new ProjectReviewRules(true, true, [SARA]);
+        _projects.Rules = new ProjectReviewRules(true, true, [SARA], true);
         IRenderedComponent<ReviewRulesSection> section = Show();
 
         Assert.Contains(SARA.Name, section.Find("#review-rules").TextContent);
@@ -56,11 +56,23 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Someone_who_may_not_change_the_rules_only_reads_them()
+    {
+        UseLanguage("en");
+        _projects.Rules = _projects.Rules with { CanEdit = false };
+
+        IRenderedComponent<ReviewRulesSection> section = Show();
+
+        Assert.NotEmpty(section.FindAll("#review-rules li"));
+        Assert.Empty(section.FindAll("#edit-review-rules-open"));
+    }
+
+    [Fact]
     public void What_the_server_refuses_the_rules_for_shows_in_the_dialog()
     {
         UseLanguage("en");
         IRenderedComponent<ReviewRulesSection> section = Show();
-        _projects.Refusal = Refusal.ProjectChangeNotAllowed;
+        _projects.Refusal = Refusal.ReviewRulesNotAllowed;
 
         section.Find("#edit-review-rules-form").Submit();
 

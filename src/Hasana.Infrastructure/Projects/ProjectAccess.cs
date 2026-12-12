@@ -18,6 +18,9 @@ internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVis
         return (await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(TeamRight.WorkOnProjects);
     }
 
+    public async Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken) =>
+        (await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(TeamRight.Lead);
+
     public async Task RequireWorkAsync(long teamId, CancellationToken cancellationToken)
     {
         if (!await CanWorkAsync(teamId, cancellationToken))

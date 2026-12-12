@@ -467,4 +467,7 @@ public enum Refusal
 
     /// <summary>An open required Decision request keeps the task from being completed.</summary>
     RequiredDecisionOpen,
+
+    /// <summary>Only the owning team's lead, or the lead of a team above it, changes a project's review rules.</summary>
+    ReviewRulesNotAllowed,
 }

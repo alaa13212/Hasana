@@ -648,6 +648,9 @@
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>اختر إحدى حالات المهمة.</value>
   </data>
+  <data name="RefusalReviewRulesNotAllowed" xml:space="preserve">
+    <value>لا يغيّر قواعد المراجعة إلا قائد الفريق المالك أو قائد فريق أعلى منه.</value>
+  </data>
   <data name="RefusalProjectChangeNotAllowed" xml:space="preserve">
     <value>لا ينشئ مشاريع الفريق المالك ولا يغيّرها إلا قائده وموزّعوه وأعضاؤه، أو قائد فريق أعلى منه أو موزّعوه.</value>
   </data>

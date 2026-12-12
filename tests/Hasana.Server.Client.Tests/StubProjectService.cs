@@ -65,7 +65,7 @@ internal sealed class StubProjectService : IProjectService
 
     public List<ProjectVisibilityForm> VisibilityChanges { get; } = new();
 
-    public ProjectReviewRules Rules { get; set; } = new(true, false, []);
+    public ProjectReviewRules Rules { get; set; } = new(true, false, [], true);
 
     public List<ReviewRulesForm> RuleChanges { get; } = new();
 

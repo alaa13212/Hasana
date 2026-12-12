@@ -23,7 +23,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Intake;
 
-internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, ITaskAccess tasks, ITriageGate triage, IIntakeArrivals arrivals, ITaskReviews reviews, ICommentService comments, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IIntakeService
+internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, ITaskAccess tasks, ITriageGate triage, IIntakeArrivals arrivals, IAutomaticFollowing following, ITaskReviews reviews, ICommentService comments, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IIntakeService
 {
     public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(long teamId, CancellationToken cancellationToken)
     {
@@ -139,6 +139,7 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
 
             long claimerId = session.RequirePersonId();
             activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: claimerId));
+            await following.FollowAsync(task, claimerId, cancellationToken);
             task.Place(new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId));
             await db.SaveChangesAsync(cancellationToken);
         });
