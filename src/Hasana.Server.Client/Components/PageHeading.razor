@@ -1,14 +1,17 @@
 <PageTitle>@Text</PageTitle>
-<h1 class="page-title">
-    @if (IsTyped)
-    {
-        <UserText Text="@Text"/>
-    }
-    else
-    {
-        @Text
-    }
-</h1>
+@if (Actions is null)
+{
+    @Heading
+}
+else
+{
+    <div class="page-head">
+        @Heading
+        <div class="page-actions">
+            @Actions
+        </div>
+    </div>
+}
 
 @code {
     /// <summary>The page's name, shown as its heading and its browser tab title.</summary>
@@ -18,4 +21,19 @@
     /// <summary>Whether the name is one a person typed, such as a team's name, rather than one of Hasana's words.</summary>
     [Parameter]
     public bool IsTyped { get; set; }
+
+    /// <summary>What can be made or done on the page, at the end of the heading's line; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    private RenderFragment Heading => @<h1 class="page-title">
+        @if (IsTyped)
+        {
+            <UserText Text="@Text"/>
+        }
+        else
+        {
+            @Text
+        }
+    </h1>;
 }

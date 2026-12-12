@@ -1,0 +1,36 @@
+@using Hasana.Application.Activity
+@using Hasana.Domain.Activity
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<UserText Text="@Entry.Actor.Name"/> @Change
+
+@code {
+    /// <summary>The change the sentence tells, with who made it.</summary>
+    [Parameter, EditorRequired]
+    public ActivityView Entry { get; set; } = null!;
+
+    /// <summary>What the change was, without the person who made it.</summary>
+    private RenderFragment Change => Entry.Kind switch
+    {
+        ActivityKind.Created => Words(Localizer["ActivityCreated"]),
+        ActivityKind.Renamed => Localizer.WithUserText("ActivityRenamed", Entry.From!, Entry.To!),
+        ActivityKind.DescriptionChanged => Words(Localizer["ActivityDescriptionChanged"]),
+        ActivityKind.StatusChanged => Words(Localizer["ActivityStatusChanged", Localizer.Name(Enum.Parse<WorkStatus>(Entry.From!)), Localizer.Name(Enum.Parse<WorkStatus>(Entry.To!))]),
+        ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", Entry.Target!.Name),
+        ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", Entry.To!),
+        ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", Entry.To!),
+        ActivityKind.FieldSet => Localizer.WithUserText("ActivityFieldSet", Entry.From!, Entry.To!),
+        ActivityKind.FieldCleared => Localizer.WithUserText("ActivityFieldCleared", Entry.From!),
+        ActivityKind.TagAdded => Localizer.WithUserText("ActivityTagAdded", Entry.To!),
+        ActivityKind.TagRemoved => Localizer.WithUserText("ActivityTagRemoved", Entry.From!),
+        ActivityKind.HomeAdded => Localizer.WithUserText("ActivityHomeAdded", Entry.To!),
+        ActivityKind.HomeRemoved => Localizer.WithUserText("ActivityHomeRemoved", Entry.From!),
+        ActivityKind.HomeMoved when Entry.To is null => Localizer.WithUserText("ActivityHomeMovedOut", Entry.From!),
+        ActivityKind.HomeMoved => Localizer.WithUserText("ActivityHomeMoved", Entry.From!, Entry.To),
+        _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
+    };
+
+    private static RenderFragment Words(string words) => builder => builder.AddContent(0, words);
+}

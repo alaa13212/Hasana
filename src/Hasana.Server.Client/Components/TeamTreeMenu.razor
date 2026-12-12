@@ -2,13 +2,13 @@
 
 @if (Teams.Any(team => team.ParentId == ParentId))
 {
-    <ul id="@Id" class="menu w-full rounded-box bg-base-200">
+    <ul id="@Id" class="team-tree">
         <TeamBranch Teams="Teams" ParentId="ParentId"/>
     </ul>
 }
 else
 {
-    <p>@EmptyText</p>
+    <p class="text-muted">@EmptyText</p>
 }
 
 @code {

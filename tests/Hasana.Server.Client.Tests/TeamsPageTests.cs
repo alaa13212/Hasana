@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,8 +11,13 @@ namespace Hasana.Server.Client.Tests;
 public sealed class TeamsPageTests : LocalisedContextBase
 {
     private readonly StubTeamService _teams = new();
+    private readonly StubBrowserElements _elements = new();
 
-    public TeamsPageTests() => Services.AddSingleton<ITeamService>(_teams);
+    public TeamsPageTests()
+    {
+        Services.AddSingleton<ITeamService>(_teams);
+        Services.AddSingleton<IBrowserElements>(_elements);
+    }
 
     [Theory]
     [InlineData("en", "Teams", "Team name", "Create team")]
@@ -34,10 +40,23 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Equal(["Art", "Engineering"], page.FindAll("ul.menu > li > a").Select(link => link.TextContent.Trim()));
-        Assert.Equal("الشخصيات", page.Find("ul.menu > li > ul > li > a bdi[dir=auto]").TextContent);
-        Assert.Equal("Rigging", page.Find("ul.menu > li > ul > li > ul > li > a").TextContent.Trim());
-        Assert.Equal("/teams/3", page.Find("ul.menu > li > ul > li > ul > li > a").GetAttribute("href"));
+        Assert.Equal(["Art", "Engineering"], page.FindAll("ul.team-tree > li > a .team-name > bdi").Select(name => name.TextContent));
+        Assert.Equal("الشخصيات", page.Find("ul.team-tree > li > ul > li > a .team-name > bdi[dir=auto]").TextContent);
+        Assert.Equal("Rigging", page.Find("ul.team-tree > li > ul > li > ul > li > a .team-name > bdi").TextContent);
+        Assert.Equal("/teams/3", page.Find("ul.team-tree > li > ul > li > ul > li > a").GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("en", "Led by هدى الحربي", "Members: 4")]
+    [InlineData("ar", "يقوده هدى الحربي", "الأعضاء: 4")]
+    public void Each_team_says_who_leads_it_and_how_many_belong_to_it(string code, string leads, string members)
+    {
+        UseLanguage(code);
+        _teams.List = _teams.List with { Teams = [_teams.List.Teams[0] with { MemberCount = 4, Leads = [StubTeamService.HUDA] }] };
+
+        IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
+
+        Assert.Equal([leads, members], page.FindAll(".team-name .text-muted > span:not([aria-hidden])").Select(text => text.TextContent.Trim()));
     }
 
     [Theory]
@@ -61,20 +80,21 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Empty(page.FindAll("form"));
+        Assert.Empty(page.FindAll("#create-team, #create-team-open"));
     }
 
     [Fact]
-    public void Creating_a_team_sends_it_to_the_top_and_clears_the_name()
+    public void Creating_a_team_sends_it_to_the_top_closes_the_dialog_and_clears_the_name()
     {
         UseLanguage("en");
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
         page.Find("#team-name").Change("Animation");
-        page.Find("form").Submit();
+        page.Find("#create-team-form").Submit();
 
         NewTeamForm sent = Assert.Single(_teams.Created);
         Assert.Equal(("Animation", (long?)null), (sent.Name, sent.ParentId));
+        Assert.Equal(["create-team"], _elements.ClosedDialogs);
         Assert.Equal(string.Empty, page.Find("#team-name").GetAttribute("value"));
     }
 
@@ -86,7 +106,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        page.Find("form").Submit();
+        page.Find("#create-team-form").Submit();
 
         Assert.Empty(_teams.Created);
         Assert.Equal(refusal, page.Find("#team-name-refusal").TextContent);
@@ -100,9 +120,10 @@ public sealed class TeamsPageTests : LocalisedContextBase
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
         page.Find("#team-name").Change("Animation");
-        page.Find("form").Submit();
+        page.Find("#create-team-form").Submit();
 
         Assert.Contains("Only a workspace admin", page.Find("form [role=alert]").TextContent);
+        Assert.Empty(_elements.ClosedDialogs);
     }
 
     [Theory]

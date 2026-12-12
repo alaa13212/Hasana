@@ -6,6 +6,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -91,7 +92,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
-        Assert.Equal(message, page.Find("p").TextContent);
+        Assert.Equal(message, page.Find("p.text-muted").TextContent);
     }
 
     [Fact]
@@ -103,10 +104,51 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         page.Find("#project-name").Change("Release 2");
         page.Find("#project-kind").Change("1");
         page.Find("#project-team").Change("1");
-        page.Find("form").Submit();
+        page.Find("#create-project-form").Submit();
 
         NewProjectForm sent = Assert.Single(_projects.Created);
         Assert.Equal(("Release 2", ProjectKind.Backlog, (long?)StubTeamService.ART), (sent.Name, sent.Kind, sent.TeamId));
+        Assert.Empty(sent.MemberIds);
+        Assert.EndsWith("/projects/101", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "Shared with")]
+    [InlineData("ar", "المشاركة مع")]
+    public void A_private_project_is_created_with_the_people_it_is_shared_with_and_a_public_one_says_everyone_reads_it(string code, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        Assert.StartsWith(label, page.Find("#shared-with-everyone").TextContent);
+        Assert.Empty(page.FindAll("#project-members"));
+
+        page.Find("#project-visibility").Change("1");
+        Assert.Equal(label, page.Find("label:has(#project-members) .label").TextContent);
+        page.Find("#project-members").Change("1");
+        page.Find("#project-members").Change("1");
+        page.FindAll("#project-members-picked button")[0].Click();
+        page.Find("#project-name").Change("Reorganisation");
+        page.Find("#project-team").Change("1");
+        page.Find("#create-project-form").Submit();
+
+        Assert.Single(Assert.Single(_projects.Created).MemberIds);
+    }
+
+    [Theory]
+    [InlineData("en", "Pin أفكار to the menu", "Pin to the menu", "Unpin from the menu")]
+    [InlineData("ar", "تثبيت أفكار في القائمة", "تثبيت في القائمة", "إلغاء التثبيت")]
+    public void A_project_is_pinned_and_unpinned_from_its_row(string code, string name, string pin, string unpin)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        Assert.Equal((name, pin, "false"), (page.Find("#pin-2").GetAttribute("aria-label"), page.Find("#pin-2").GetAttribute("title"), page.Find("#pin-2").GetAttribute("aria-pressed")));
+
+        page.Find("#pin-2").Click();
+
+        Assert.Equal((unpin, "true"), (page.Find("#pin-2").GetAttribute("title"), page.Find("#pin-2").GetAttribute("aria-pressed")));
+        Assert.True(_projects.Projects[0].IsPinned);
+        page.Find("#pin-2").Click();
+        Assert.False(_projects.Projects[0].IsPinned);
     }
 
     [Theory]
@@ -117,7 +159,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
-        page.Find("form").Submit();
+        page.Find("#create-project-form").Submit();
 
         Assert.Empty(_projects.Created);
         Assert.Equal(refusal, page.Find("#project-name-refusal").TextContent);
@@ -132,7 +174,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         page.Find("#project-name").Change("Release 2");
         page.Find("#project-team").Change("1");
-        page.Find("form").Submit();
+        page.Find("#create-project-form").Submit();
 
         Assert.Contains("Only the lead", page.Find("form [role=alert]").TextContent);
     }

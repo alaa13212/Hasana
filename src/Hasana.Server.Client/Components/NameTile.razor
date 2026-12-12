@@ -1,0 +1,21 @@
+@using System.Globalization
+
+<span class="@(IsSmall ? "name-tile name-tile-sm" : "name-tile")" data-tone="@(ItemId % TONES)" aria-hidden="true">@Initial</span>
+
+@code {
+    private const int TONES = 6;
+
+    /// <summary>The id of the project or team, which picks the tile's colour.</summary>
+    [Parameter, EditorRequired]
+    public long ItemId { get; set; }
+
+    /// <summary>The project's or team's name, whose first letter the tile shows.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Whether the tile sits in a list row rather than beside a page heading.</summary>
+    [Parameter]
+    public bool IsSmall { get; set; }
+
+    private string Initial => Name.Length == 0 ? string.Empty : new StringInfo(Name).SubstringByTextElements(0, 1).ToUpperInvariant();
+}

@@ -11,7 +11,7 @@ else if (Items.Count == 0)
 }
 else
 {
-    <ul id="@Id" class="list rounded-box border border-base-300 bg-base-100">
+    <ul id="@Id" class="@(IsPlain ? "list list-plain" : "list rounded-box border border-base-300 bg-base-100")">
         @foreach (TItem item in Items)
         {
             <li id="@ItemId?.Invoke(item)" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
@@ -35,6 +35,10 @@ else
     /// <summary>The words shown when there are no items.</summary>
     [Parameter, EditorRequired]
     public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>Whether the rows stand on the page without a frame or lines between them.</summary>
+    [Parameter]
+    public bool IsPlain { get; set; }
 
     /// <summary>Runs when a row is clicked, outside any control in it that handles the click itself.</summary>
     [Parameter]

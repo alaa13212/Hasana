@@ -1,0 +1,16 @@
+<div class="-mx-4 -my-5 flex min-h-full flex-col lg:-mx-8 lg:flex-row">
+    <div class="flex min-w-0 flex-1 flex-col gap-4 px-4 py-5 lg:px-8">
+        @ChildContent
+    </div>
+    @Pane
+</div>
+
+@code {
+    /// <summary>The page's own content, which stays in view while the pane is open.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>The pane beside the content, covering it on a phone; nothing while it is shut.</summary>
+    [Parameter]
+    public RenderFragment? Pane { get; set; }
+}

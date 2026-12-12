@@ -1,0 +1,39 @@
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"dropdown {(_isOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscape">
+    <button id="task-status" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="true" aria-expanded="@(_isOpen ? "true" : "false")"
+            aria-label="@Localizer["ChangeStatus", Localizer.Name(Status)]" @onclick="() => _isOpen = !_isOpen">
+        <StatusBadge Status="Status"/>
+        <Icon Name="IconName.ChevronDown" Class="size-3.5"/>
+    </button>
+    @if (_isOpen)
+    {
+        <StatusMenu IdPrefix="picker-" TaskId="TaskId" Status="Status" OnPick="OnStatus" OnClose="Close"/>
+    }
+</div>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>The id of the task whose status the picker changes.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The status the task has now.</summary>
+    [Parameter, EditorRequired]
+    public WorkStatus Status { get; set; }
+
+    /// <summary>Runs with the status the person moves the task to.</summary>
+    [Parameter]
+    public EventCallback<WorkStatus> OnStatus { get; set; }
+
+    private void Close() => _isOpen = false;
+
+    private void CloseOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            Close();
+    }
+}

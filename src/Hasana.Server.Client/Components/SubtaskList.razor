@@ -1,0 +1,110 @@
+@inherits ActingComponentBase
+@implements IAsyncDisposable
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@inject ITaskService TaskService
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="subtasks-section" Heading="@Localizer["Subtasks"]" HeadingLevel="3">
+    <RefusalAlert Refusal="Refusal"/>
+    <div id="subtask-drag" @ref="_root" data-drag-by-handle>
+        <ul id="subtasks" class="list list-plain" data-drop-list>
+            @foreach (TaskRow subtask in Detail.Subtasks)
+            {
+                <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-task-id="@subtask.Id">
+                    @if (Detail.CanEdit)
+                    {
+                        <button id="@HandleId(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveTaskHandle", subtask.Name]" title="@Localizer["DragToMove"]"
+                                @onkeydown="args => NudgeAsync(subtask, args)">
+                            <Icon Name="IconName.GripVertical" Class="size-4"/>
+                        </button>
+                    }
+                    <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnStatus="status => SetStatusAsync(subtask, status)"/>
+                    <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
+                    @if (subtask.Assignee is { } assignee)
+                    {
+                        <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+                    }
+                    <StatusBadge Status="subtask.Status"/>
+                </li>
+            }
+        </ul>
+    </div>
+    @if (Detail.CanEdit)
+    {
+        <RefusalForm Id="subtask-form" Model="_added" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnChanged" IsInline="true">
+            <FormSection>
+                <TextField Id="subtask-name" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
+                           MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_added.Name"/>
+            </FormSection>
+        </RefusalForm>
+    }
+    else if (Detail.Subtasks.Count == 0)
+    {
+        <p class="text-muted">@Localizer["NoSubtasks"]</p>
+    }
+</PageSection>
+
+@code {
+    private readonly NewSubtaskForm _added = new();
+    private ElementReference _root;
+    private IAsyncDisposable? _dragging;
+
+    /// <summary>The task whose subtasks are listed.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs with a subtask's id when the person opens it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Detail.CanEdit)
+            _dragging = await Dragging.EnableAsync(_root, DropAsync);
+    }
+
+    private static string HandleId(TaskRow subtask) => $"subtask-handle-{subtask.Id}";
+
+    private int IndexOf(long subtaskId) => Detail.Subtasks.ToList().FindIndex(subtask => subtask.Id == subtaskId);
+
+    private Task DropAsync(TaskDrop drop) => InvokeAsync(() => MoveAsync(drop.TaskId, drop.Position - 1 - IndexOf(drop.TaskId)));
+
+    /// <summary>Moves a subtask one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
+    private async Task NudgeAsync(TaskRow subtask, KeyboardEventArgs args)
+    {
+        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+            return;
+
+        int places = args.Key == "ArrowUp" ? -1 : 1;
+        int place = IndexOf(subtask.Id) + places;
+        if (place < 0 || place == Detail.Subtasks.Count)
+            return;
+
+        await MoveAsync(subtask.Id, places);
+        await Elements.FocusAsync(HandleId(subtask));
+    }
+
+    private Task MoveAsync(long subtaskId, int places) =>
+        ActAsync(() => TaskService.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtaskId, Places = places }, CancellationToken.None));
+
+    private Task SetStatusAsync(TaskRow subtask, WorkStatus status) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = subtask.Id, Status = status }, CancellationToken.None));
+
+    private async Task AddAsync(NewSubtaskForm form)
+    {
+        form.ParentId = Detail.Id;
+        await TaskService.AddSubtaskAsync(form, CancellationToken.None);
+        form.Name = string.Empty;
+    }
+}

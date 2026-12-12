@@ -1,9 +1,17 @@
 @using System.Linq.Expressions
 
 <label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
-<InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="@($"input w-full {InputClass}")" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
-           autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy"
-           Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+@if (IsWrapping)
+{
+    <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="1" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
+                   maxlength="@MaxLength" aria-describedby="@DescribedBy" Value="@Value" ValueChanged="ChangeLineAsync" ValueExpression="ValueExpression"/>
+}
+else
+{
+    <InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="@($"input w-full {InputClass}")" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
+               autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy"
+               Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+}
 @if (Suggestions is not null)
 {
     <datalist id="@SuggestionsId">
@@ -60,6 +68,10 @@
     [Parameter]
     public bool IsLabelHidden { get; set; }
 
+    /// <summary>Whether a long answer wraps onto more lines instead of running out of the box; it stays one line of text.</summary>
+    [Parameter]
+    public bool IsWrapping { get; set; }
+
     /// <summary>Classes added to the input, such as <c>task-title-input</c>.</summary>
     [Parameter]
     public string? InputClass { get; set; }
@@ -79,4 +91,6 @@
     private string? SuggestionsId => Suggestions is null ? null : $"{Id}-suggestions";
 
     private string DescribedBy => Hint is null ? MessageId : $"{HintId} {MessageId}";
+
+    private Task ChangeLineAsync(string? text) => ValueChanged.InvokeAsync(text?.ReplaceLineEndings(" "));
 }

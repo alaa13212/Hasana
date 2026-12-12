@@ -30,6 +30,16 @@ internal sealed class StubInboxService : IInboxService
 
     public List<InboxQueue> Read { get; } = new();
 
+    /// <summary>The items snoozed before the test started, each with when it returns.</summary>
+    public List<InboxItemView> Away { get; } = new();
+
+    /// <summary>The items archived before the test started.</summary>
+    public List<InboxItemView> PutAway { get; } = new();
+
+    public List<long> SeenItems { get; } = new();
+
+    public List<long> Restored { get; } = new();
+
     public Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<InboxQueueSummary>>(Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, Items.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToList());
 
@@ -62,6 +72,28 @@ internal sealed class StubInboxService : IInboxService
         RefuseIfSet();
         Archived.Add(itemId);
         Items.RemoveAll(item => item.Id == itemId);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<InboxItemView>> GetSnoozedAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<InboxItemView>>(Away.ToList());
+
+    public Task<IReadOnlyList<InboxItemView>> GetArchivedAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<InboxItemView>>(PutAway.ToList());
+
+    public Task MarkSeenAsync(long itemId, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        SeenItems.Add(itemId);
+        int index = Items.FindIndex(item => item.Id == itemId);
+        Items[index] = Items[index] with { IsNew = false };
+        return Task.CompletedTask;
+    }
+
+    public Task RestoreAsync(long itemId, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Restored.Add(itemId);
+        Away.RemoveAll(item => item.Id == itemId);
+        PutAway.RemoveAll(item => item.Id == itemId);
         return Task.CompletedTask;
     }
 

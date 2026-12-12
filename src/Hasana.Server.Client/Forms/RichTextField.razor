@@ -5,9 +5,9 @@
 @inject IBrowserTextArea TextArea
 @inject IStringLocalizer<Strings> Localizer
 
-<span id="@LabelId" class="label">@Label</span>
+<span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@Label</span>
 <div id="@FieldId" class="flex flex-col gap-2">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="editor-bar flex flex-wrap items-center justify-between gap-2">
         <div id="@ToolbarId" class="editor-toolbar flex flex-wrap gap-0.5" role="toolbar" aria-labelledby="@LabelId">
             @foreach (EditorFormat format in FORMATS)
             {
@@ -41,7 +41,7 @@
     }
     else
     {
-        <textarea id="@Id" @ref="_textArea" rows="8" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
+        <textarea id="@Id" @ref="_textArea" rows="3" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
                   value="@Value" @oninput="InputAsync"></textarea>
     }
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
@@ -78,6 +78,10 @@
     [Parameter, EditorRequired]
     public Func<string, Task<string>> Preview { get; set; } = null!;
 
+    /// <summary>Whether the label is read by screen readers only, where the placeholder and place make the answer plain.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
+
     /// <summary>The words that show in an empty text box.</summary>
     [Parameter]
     public string? Placeholder { get; set; }
@@ -99,7 +103,7 @@
 
     private string MessageId => $"{Id}-refusal";
 
-    private string TextAreaClass => $"textarea min-h-40 w-full leading-relaxed {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
+    private string TextAreaClass => $"textarea editor-text w-full leading-relaxed {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
 
     private static string ModeClass(bool isActive) => isActive ? "btn btn-xs btn-active join-item" : "btn btn-xs btn-ghost join-item";
 

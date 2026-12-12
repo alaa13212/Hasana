@@ -60,4 +60,14 @@ public enum IconName
     ArrowBackUp,
 
     ExclamationMark,
+
+    Plus,
+
+    Archive,
+
+    GripVertical,
+
+    Pin,
+
+    Filter,
 }

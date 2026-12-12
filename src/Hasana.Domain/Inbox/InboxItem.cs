@@ -77,6 +77,13 @@ public sealed class InboxItem
     /// <summary>Archives the item at <paramref name="now" />.</summary>
     public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
 
+    /// <summary>Puts a snoozed or archived item back in its queue.</summary>
+    public void Restore()
+    {
+        SnoozedUntil = null;
+        ArchivedAt = null;
+    }
+
     private static TimeSpan DurationOf(SnoozePeriod period) => period switch
     {
         SnoozePeriod.ThreeHours => THREE_HOURS,

@@ -8,7 +8,7 @@
 
 @if (Detail.Fields.Count > 0 || Detail.CanAddToProject)
 {
-    <PageSection Id="task-fields" Heading="@Localizer["CustomFields"]" HeadingLevel="3">
+    <PageSection Id="task-fields" Heading="@Localizer["CustomFields"]" HeadingLevel="3" Class="task-fields">
         <RefusalAlert Refusal="Refusal"/>
         @foreach (TaskFieldView field in Detail.Fields)
         {
@@ -43,17 +43,15 @@
         }
         @if (Detail.CanAddToProject)
         {
-            <RefusalForm Id="new-field-form" Model="_newField" Send="CreateAsync" SubmitText="@Localizer["CreateField"]" OnAccepted="CreatedAsync">
-                <FormSection Legend="@Localizer["NewCustomField"]">
-                    <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.Name"/>
-                    <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_newField.Kind"/>
-                    @if (_newField.Kind == CustomFieldKind.Dropdown)
-                    {
-                        <NameListField Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]"
-                                       RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.OptionNames"/>
-                    }
-                </FormSection>
-            </RefusalForm>
+            <FormDialog Id="new-field" Title="@Localizer["NewCustomField"]" SubmitText="@Localizer["CreateField"]" Model="_newField" Send="CreateAsync" OnAccepted="CreatedAsync">
+                <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.Name"/>
+                <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_newField.Kind"/>
+                @if (_newField.Kind == CustomFieldKind.Dropdown)
+                {
+                    <NameListField Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]"
+                                   RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.OptionNames"/>
+                }
+            </FormDialog>
         }
     </PageSection>
 }

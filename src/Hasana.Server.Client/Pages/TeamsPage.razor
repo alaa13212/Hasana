@@ -4,7 +4,16 @@
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["Teams"]"/>
+<PageHeading Text="@Localizer["Teams"]">
+    <Actions>
+        @if (_list is { CanCreateTopTeam: true })
+        {
+            <FormDialog Id="create-team" Title="@Localizer["CreateTeam"]" Model="_newTeam" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="LoadAsync">
+                <TextField Id="team-name" Label="@Localizer["TeamName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTeam.Name"/>
+            </FormDialog>
+        }
+    </Actions>
+</PageHeading>
 
 @if (_list is null)
 {
@@ -12,18 +21,7 @@
 }
 else
 {
-    <div class="flex flex-col gap-4">
-        <TeamTreeMenu Teams="_list.Teams" EmptyText="@Localizer["NoTeams"]"/>
-
-        @if (_list.CanCreateTopTeam)
-        {
-            <RefusalForm Model="_newTeam" Send="CreateAsync" SubmitText="@Localizer["CreateTeam"]" OnAccepted="LoadAsync">
-                <FormSection>
-                    <TextField Id="team-name" Label="@Localizer["TeamName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTeam.Name"/>
-                </FormSection>
-            </RefusalForm>
-        }
-    </div>
+    <TeamTreeMenu Teams="_list.Teams" EmptyText="@Localizer["NoTeams"]"/>
 }
 
 @code {

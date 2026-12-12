@@ -1,11 +1,14 @@
 <section id="@Id" class="@($"flex flex-col gap-2 {Class}")">
-    @if (HeadingLevel == 3)
+    @if (Actions is null)
     {
-        <h3 class="section-title">@Heading</h3>
+        @HeadingView
     }
     else
     {
-        <h2 class="section-title">@Heading</h2>
+        <div class="section-head">
+            @HeadingView
+            @Actions
+        </div>
     }
     @ChildContent
 </section>
@@ -27,7 +30,13 @@
     [Parameter]
     public string? Class { get; set; }
 
+    /// <summary>What can be added to or changed about the section, at the end of the heading's line; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
     /// <summary>What the section holds.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
+
+    private RenderFragment HeadingView => HeadingLevel == 3 ? @<h3 class="section-title">@Heading</h3> : @<h2 class="section-title">@Heading</h2>;
 }

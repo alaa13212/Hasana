@@ -1,9 +1,16 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -17,23 +24,35 @@ public sealed class InboxPageTests : LocalisedContextBase
     public InboxPageTests()
     {
         Services.AddSingleton<IInboxService>(_inbox);
+        Services.AddSingleton<IProjectService>(new StubProjectService());
+        Services.AddSingleton<ITaskService>(new StubTaskService());
+        Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
+        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
+        Services.AddSingleton<ITagService>(new StubTagService());
+        Services.AddSingleton<IFollowerService>(new StubFollowerService());
+        Services.AddSingleton<ICommentService>(new StubCommentService());
+        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
+        Services.AddSingleton<ITeamService>(new StubTeamService());
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<TimeProvider>(_clock);
     }
 
     [Theory]
-    [InlineData("en", "Inbox", "Assigned to me", "Activity", "Mark all as seen", "Archive", "Snooze")]
-    [InlineData("ar", "الوارد", "المسندة إليّ", "النشاط", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
-    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string activity, string markSeen, string archive, string snooze)
+    [InlineData("en", "Inbox", "Assigned to me", "Activity", "Snoozed", "Archive", "Mark all as seen", "Archive", "Snooze")]
+    [InlineData("ar", "الوارد", "المسندة إليّ", "النشاط", "المؤجلة", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
+    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string activity, string snoozed, string archived, string markSeen, string archive, string snooze)
     {
         UseLanguage(code);
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
-        Assert.Equal([assigned, activity], page.FindAll("#inbox-queues [role=tab]").Select(tab => TabName(tab)));
+        Assert.Equal([assigned, activity, snoozed, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
         Assert.Equal(markSeen, page.Find("#mark-seen").TextContent);
-        Assert.Equal(archive, page.Find("#archive-1").TextContent);
-        Assert.Equal(snooze, page.Find("#snooze-1").TextContent);
+        Assert.Equal(archive, page.Find("#archive-1").TextContent.Trim());
+        Assert.Equal(snooze, page.Find("#snooze-1").TextContent.Trim());
     }
 
     [Fact]
@@ -43,28 +62,87 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
-        Assert.Equal(["1", "1"], page.FindAll("#inbox-queues [role=tab] .badge").Select(badge => badge.TextContent));
-        Assert.Equal("true", page.Find("#queue-AssignedToMe").GetAttribute("aria-selected"));
+        Assert.Equal(["1", "1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
+        Assert.Equal("true", page.Find("#inbox-AssignedToMe").GetAttribute("aria-selected"));
         Assert.Equal(["inbox-item-1", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
         Assert.Single(page.FindAll("#inbox-item-1 .badge-primary"));
         Assert.Empty(page.FindAll("#inbox-item-2 .badge-primary"));
     }
 
     [Fact]
-    public void An_item_no_project_page_shows_is_listed_as_words_without_a_link()
+    public void Opening_an_item_shows_its_task_beside_the_list_marks_the_item_seen_and_closing_keeps_the_queue()
     {
         UseLanguage("en");
-        _inbox.Items[0] = _inbox.Items[0] with { ProjectId = null };
 
-        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.Activity, 3));
 
-        Assert.Empty(page.FindAll("#inbox-item-1 a"));
-        Assert.Contains("assigned you", page.Find("#inbox-item-1").TextContent);
-        Assert.Single(page.FindAll("#inbox-item-2 a"));
+        Assert.Equal("Set up the rig", page.Find("#task-pane #task-name").GetAttribute("value"));
+        Assert.Equal([3L], _inbox.SeenItems);
+        Assert.Contains("task-row-open", page.Find("#inbox-item-3").ClassList);
+        Assert.Equal(["1"], page.FindAll("#inbox-views .badge").Select(badge => badge.TextContent));
+        page.Find("#close-task").Click();
+        Assert.Empty(page.FindAll("#task-pane"));
+        Assert.EndsWith("/inbox?view=activity", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Equal("true", page.Find("#inbox-Activity").GetAttribute("aria-selected"));
     }
 
     [Fact]
-    public void An_item_shows_its_words_its_time_and_links_to_its_task_in_its_project()
+    public void Opening_an_item_already_seen_marks_nothing()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.AssignedToMe, 2));
+
+        Assert.Equal("Review shots", page.Find("#task-pane #task-name").GetAttribute("value"));
+        Assert.Empty(_inbox.SeenItems);
+    }
+
+    [Theory]
+    [InlineData("en", "snoozed", "Nothing is snoozed.")]
+    [InlineData("ar", "snoozed", "لا شيء مؤجل.")]
+    [InlineData("en", "archived", "Nothing is archived.")]
+    [InlineData("ar", "archived", "لا شيء في الأرشيف.")]
+    public void The_snoozed_and_archive_views_say_when_they_are_empty_and_offer_no_mark_as_seen(string code, string view, string message)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<InboxPage> page = Show($"/inbox?view={view}");
+
+        Assert.Equal(message, page.Find("p.text-muted").TextContent);
+        Assert.Empty(page.FindAll("#mark-seen"));
+    }
+
+    [Fact]
+    public void A_snoozed_item_says_when_it_returns_and_can_come_back_now()
+    {
+        UseLanguage("en");
+        _inbox.Away.Add(_inbox.Items[0] with { Id = 9, SnoozedUntil = StubInboxService.POSTED.AddHours(6) });
+
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.Snoozed));
+
+        Assert.Contains("Returns 3 hours from now", page.Find("#inbox-item-9 .snoozed-until").TextContent);
+        Assert.Empty(page.FindAll("#snooze-9"));
+        Assert.Single(page.FindAll("#archive-9"));
+        page.Find("#restore-9").Click();
+        Assert.Equal([9L], _inbox.Restored);
+        Assert.Empty(page.FindAll("#inbox-items"));
+    }
+
+    [Fact]
+    public void An_archived_item_is_only_offered_its_way_back()
+    {
+        UseLanguage("en");
+        _inbox.PutAway.Add(_inbox.Items[0] with { Id = 9 });
+
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.Archived));
+
+        Assert.Empty(page.FindAll("#snooze-9, #archive-9"));
+        page.Find("#restore-9").Click();
+        Assert.Equal([9L], _inbox.Restored);
+    }
+
+    [Fact]
+    public void An_item_shows_its_words_its_time_and_opens_its_task_at_the_Inboxs_own_address()
     {
         UseLanguage("en");
 
@@ -72,7 +150,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         IElement link = page.Find("#inbox-item-1 a");
         Assert.Equal("\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", link.TextContent);
-        Assert.Equal("/projects/1?task=21", link.GetAttribute("href"));
+        Assert.Equal("/inbox?view=assignedtome&item=1", link.GetAttribute("href"));
         Assert.Equal("auto", link.GetAttribute("dir"));
         Assert.Equal("an hour ago", page.Find("#inbox-item-1 time").TextContent);
     }
@@ -83,10 +161,10 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
-        page.Find("#queue-Activity").Click();
+        Services.GetRequiredService<NavigationManager>().NavigateTo(page.Find("#inbox-Activity").GetAttribute("href")!);
 
-        Assert.Equal("true", page.Find("#queue-Activity").GetAttribute("aria-selected"));
-        Assert.Equal("false", page.Find("#queue-AssignedToMe").GetAttribute("aria-selected"));
+        Assert.Equal("true", page.Find("#inbox-Activity").GetAttribute("aria-selected"));
+        Assert.Equal("false", page.Find("#inbox-AssignedToMe").GetAttribute("aria-selected"));
         Assert.Equal(["inbox-item-3"], page.FindAll("#inbox-items > li").Select(item => item.Id));
         Assert.Equal([InboxQueue.AssignedToMe, InboxQueue.Activity], _inbox.Read);
     }
@@ -100,7 +178,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         page.Find("#mark-seen").Click();
 
         Assert.Equal([InboxQueue.AssignedToMe], _inbox.Seen);
-        Assert.Equal(["1"], page.FindAll("#inbox-queues [role=tab] .badge").Select(badge => badge.TextContent));
+        Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
         Assert.Empty(page.FindAll("#inbox-items .badge-primary"));
         Assert.Equal(2, page.FindAll("#inbox-items > li").Count);
     }
@@ -115,7 +193,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Equal([1L], _inbox.Archived);
         Assert.Equal(["inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
-        Assert.Equal(["1"], page.FindAll("#inbox-queues [role=tab] .badge").Select(badge => badge.TextContent));
+        Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
     }
 
     [Theory]
@@ -149,7 +227,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Equal(message, page.Find("p.text-muted").TextContent);
-        Assert.Empty(page.FindAll("#inbox-queues .badge"));
+        Assert.Empty(page.FindAll("#inbox-views .badge"));
     }
 
     [Fact]
@@ -174,6 +252,12 @@ public sealed class InboxPageTests : LocalisedContextBase
         page.Find("#snooze-1").Click();
 
         AssertFitsAPhone(page);
+    }
+
+    private IRenderedComponent<InboxPage> Show(string path)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+        return Render<InboxPage>();
     }
 
     private static string TabName(IElement tab) => tab.QuerySelector("span.tab-name")!.TextContent;

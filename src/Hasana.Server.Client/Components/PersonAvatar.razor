@@ -1,0 +1,25 @@
+@using Hasana.Server.Client.Extensions
+
+<span class="@(IsSmall ? "avatar-initials avatar-initials-sm" : "avatar-initials")" data-tone="@(PersonId % TONES)" data-initials="@Name.Initials()"
+      title="@(IsNamed ? Name : null)" role="@(IsNamed ? "img" : null)" aria-label="@(IsNamed ? Name : null)" aria-hidden="@(IsNamed ? null : "true")"></span>
+
+@code {
+    /// <summary>How many avatar colours the stylesheet has.</summary>
+    private const int TONES = 6;
+
+    /// <summary>The id of the person, which picks the colour.</summary>
+    [Parameter, EditorRequired]
+    public long PersonId { get; set; }
+
+    /// <summary>The person's name, whose first letters the avatar shows.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Whether the avatar sits in a row or on a card.</summary>
+    [Parameter]
+    public bool IsSmall { get; set; }
+
+    /// <summary>Whether the avatar says the person's name itself, where no name stands beside it.</summary>
+    [Parameter]
+    public bool IsNamed { get; set; }
+}

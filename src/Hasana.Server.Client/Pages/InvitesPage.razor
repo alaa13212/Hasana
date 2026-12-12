@@ -7,7 +7,18 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["InvitePeople"]"/>
+<PageHeading Text="@Localizer["InvitePeople"]">
+    <Actions>
+        @if (_refusal != Refusal.NotWorkspaceAdmin)
+        {
+            <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
+                <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
+                           @bind-Value="_form.Name"/>
+                <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
+            </FormDialog>
+        }
+    </Actions>
+</PageHeading>
 
 <div class="flex max-w-xl flex-col gap-6">
     <RefusalAlert Refusal="_refusal"/>
@@ -15,14 +26,6 @@
     @if (_refusal != Refusal.NotWorkspaceAdmin)
     {
         <p>@Localizer["InviteIntro", InviteLink.LIFETIME.Days]</p>
-
-        <RefusalForm Model="_form" Send="InviteAsync" SubmitText="@Localizer["SendInvite"]" OnAccepted="ShowSentAsync">
-            <FormSection>
-                <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
-                           @bind-Value="_form.Name"/>
-                <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
-            </FormSection>
-        </RefusalForm>
 
         @if (_sent is not null)
         {

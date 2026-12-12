@@ -1,0 +1,44 @@
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<MenuBackdrop OnClick="OnClose"/>
+<div id="@($"{IdPrefix}status-menu-{TaskId}")" class="dropdown-content z-20 flex w-56 flex-col rounded-box border border-base-300 bg-base-100 p-1 shadow">
+    @foreach (WorkStatus status in STATUSES)
+    {
+        <button id="@($"{IdPrefix}status-{TaskId}-{status}")" type="button" class="@($"btn btn-ghost btn-sm justify-start {(status == Status ? "btn-active" : null)}")"
+                aria-current="@(status == Status ? "true" : null)" @onclick="() => PickAsync(status)">
+            <StatusBadge Status="status"/>
+        </button>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<WorkStatus> STATUSES = Enum.GetValues<WorkStatus>();
+
+    /// <summary>What the element ids start with; empty for nothing.</summary>
+    [Parameter]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>The id of the task whose status the menu changes.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The status the task has now.</summary>
+    [Parameter, EditorRequired]
+    public WorkStatus Status { get; set; }
+
+    /// <summary>Runs with the status picked, unless it is the one the task has.</summary>
+    [Parameter]
+    public EventCallback<WorkStatus> OnPick { get; set; }
+
+    /// <summary>Runs when the menu should close.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    private async Task PickAsync(WorkStatus status)
+    {
+        await OnClose.InvokeAsync();
+        if (status != Status)
+            await OnPick.InvokeAsync(status);
+    }
+}

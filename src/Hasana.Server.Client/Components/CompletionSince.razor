@@ -6,7 +6,9 @@
 
 @if (_calendar is { } calendar)
 {
-    <DatePicker Id="completion-since" Label="@Localizer["CompletionSince"]" Calendar="calendar" Value="Value" ValueChanged="ValueChanged"/>
+    <div class="flex items-center gap-2">
+        <DatePicker Id="completion-since" Label="@Localizer["CompletionSince"]" Calendar="calendar" Value="Value" ValueChanged="ValueChanged"/>
+    </div>
     @if (Value is not null)
     {
         <ActionButton Id="completion-since-clear" Class="btn-ghost btn-sm" Text="@Localizer["CompletionSinceClear"]" OnClick="ClearAsync"/>

@@ -25,7 +25,8 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             .Where(subtask => subtask.ParentId == taskId)
             .OrderBy(subtask => subtask.Position)
             .ThenBy(subtask => subtask.Id)
-            .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id)))
+            .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id),
+                subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email)))
             .ToListAsync(cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.ParentId ?? task.Id, cancellationToken);

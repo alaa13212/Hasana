@@ -1,0 +1,106 @@
+@using System.Globalization
+@using Hasana.Application.Projects
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<DropdownMenu ButtonId="filter-menu" ContentId="filter-panel" ButtonIcon="IconName.Filter" ButtonText="@Summary" IsTextShown="true" AriaLabel="@Localizer["FilterTasks", Summary]"
+              ContentClass="filter-panel w-80 p-4" @bind-IsOpen="_isOpen">
+    <section>
+        <h3>@Localizer["ShowTasks"]</h3>
+        <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name" IsPicked="filter => filter == Detail.Filter"
+                     ValueChanged="OnFilter"/>
+    </section>
+    @if (IsWindowed)
+    {
+        <section id="completion-window">
+            <h3>@Localizer["CompletedWithin"]</h3>
+            <ChoiceChips TValue="int?" Id="completion-window-days" Label="@Localizer["CompletedWithin"]" Items="WINDOWS" ItemText="WindowText" ItemKey="WindowKey"
+                         IsPicked="IsPickedWindow" ValueChanged="PickWindowAsync"/>
+            @if (IsCustom)
+            {
+                <CompletionWindowField Days="Detail.WindowDays" OnDays="OnWindowDays"/>
+            }
+            <CompletionSince Value="Detail.Since" ValueChanged="SinceAsync"/>
+        </section>
+    }
+    <section>
+        <ToggleField Id="group-done" Class="toggle-sm" Label="@Localizer["GroupDone"]" Value="IsDoneGrouped" ValueChanged="OnGroupDone" ValueExpression="() => IsDoneGrouped"/>
+    </section>
+</DropdownMenu>
+
+@code {
+    private const string CUSTOM_KEY = "custom";
+
+    private static readonly IReadOnlyList<TaskFilter> FILTERS = Enum.GetValues<TaskFilter>();
+    private static readonly IReadOnlyList<int?> WINDOWS = [7, 14, 30, 90, null];
+
+    private bool _isOpen;
+    private bool _isCustomPicked;
+
+    /// <summary>The project view whose completion filter and window the menu shows.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>Whether closed tasks are grouped under Done.</summary>
+    [Parameter]
+    public bool IsDoneGrouped { get; set; }
+
+    /// <summary>Runs with the mode the person picks.</summary>
+    [Parameter]
+    public EventCallback<TaskFilter> OnFilter { get; set; }
+
+    /// <summary>Runs with the days back the person picks.</summary>
+    [Parameter]
+    public EventCallback<int> OnWindowDays { get; set; }
+
+    /// <summary>Runs with the date the person picks, or null when they go back to days.</summary>
+    [Parameter]
+    public EventCallback<DateOnly?> OnSince { get; set; }
+
+    /// <summary>Runs with whether closed tasks are now grouped under Done.</summary>
+    [Parameter]
+    public EventCallback<bool> OnGroupDone { get; set; }
+
+    private bool IsWindowed => Detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
+
+    /// <summary>Whether the window is a number of days that is not one of the presets.</summary>
+    private bool IsCustom => Detail.Since is null && (_isCustomPicked || !WINDOWS.Contains(Detail.WindowDays));
+
+    /// <summary>What the view shows now, in the words on the button.</summary>
+    private string Summary
+    {
+        get
+        {
+            string filter = Localizer.Name(Detail.Filter);
+            if (!IsWindowed)
+                return filter;
+
+            string window = Detail.Since is { } since
+                ? Localizer["FilterSince", since.ToString("d MMM yyyy", CultureInfo.CurrentCulture)]
+                : Localizer["FilterLastDays", Detail.WindowDays];
+            return Localizer["FilterSummary", filter, window];
+        }
+    }
+
+    private static string WindowKey(int? days) => days?.ToString(CultureInfo.InvariantCulture) ?? CUSTOM_KEY;
+
+    private bool IsPickedWindow(int? days) => Detail.Since is null && (days is null ? IsCustom : !IsCustom && days == Detail.WindowDays);
+
+    private string WindowText(int? days) => days is { } count ? Localizer["WindowDays", count] : Localizer["CompletionWindowCustom"];
+
+    private async Task PickWindowAsync(int? days)
+    {
+        _isCustomPicked = days is null;
+        if (days is { } preset)
+            await OnWindowDays.InvokeAsync(preset);
+        else if (Detail.Since is not null)
+            await OnSince.InvokeAsync(null);
+    }
+
+    private Task SinceAsync(DateOnly? since)
+    {
+        _isCustomPicked = false;
+        return OnSince.InvokeAsync(since);
+    }
+}

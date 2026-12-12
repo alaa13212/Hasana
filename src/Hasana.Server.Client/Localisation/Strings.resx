@@ -534,9 +534,6 @@
   <data name="YouDispatchAbove" xml:space="preserve">
     <value>You are a Dispatcher of a team above this one, so you act as its Dispatcher.</value>
   </data>
-  <data name="PlaceTeam" xml:space="preserve">
-    <value>Place in the tree</value>
-  </data>
   <data name="PlaceUnder" xml:space="preserve">
     <value>Place under</value>
   </data>
@@ -891,12 +888,6 @@
   <data name="SubtaskNameLabel" xml:space="preserve">
     <value>Add a subtask</value>
   </data>
-  <data name="MoveSubtaskUp" xml:space="preserve">
-    <value>Move {0} up</value>
-  </data>
-  <data name="MoveSubtaskDown" xml:space="preserve">
-    <value>Move {0} down</value>
-  </data>
   <data name="TaskNotFound" xml:space="preserve">
     <value>This task does not exist.</value>
   </data>
@@ -1029,20 +1020,8 @@
   <data name="ViewBoard" xml:space="preserve">
     <value>Board</value>
   </data>
-  <data name="MoveTo" xml:space="preserve">
-    <value>Move to</value>
-  </data>
-  <data name="MoveTaskTo" xml:space="preserve">
-    <value>Move {0}</value>
-  </data>
   <data name="MoveSection" xml:space="preserve">
     <value>Section</value>
-  </data>
-  <data name="MovePosition" xml:space="preserve">
-    <value>Position</value>
-  </data>
-  <data name="MoveTask" xml:space="preserve">
-    <value>Move</value>
   </data>
   <data name="TaskProjects" xml:space="preserve">
     <value>Projects</value>
@@ -1173,9 +1152,6 @@
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
     <value>Only a comment's author can delete or restore it.</value>
   </data>
-  <data name="Comments" xml:space="preserve">
-    <value>Comments</value>
-  </data>
   <data name="NoComments" xml:space="preserve">
     <value>No comments yet.</value>
   </data>
@@ -1226,9 +1202,6 @@
   </data>
   <data name="Activity" xml:space="preserve">
     <value>Activity</value>
-  </data>
-  <data name="NoActivity" xml:space="preserve">
-    <value>Nothing has changed yet.</value>
   </data>
   <data name="ActivityCreated" xml:space="preserve">
     <value>created the task</value>
@@ -1293,9 +1266,6 @@
   <data name="TaskFilterCompletedOnly" xml:space="preserve">
     <value>Completed tasks</value>
   </data>
-  <data name="CompletionWindowDays" xml:space="preserve">
-    <value>Completed in the last (days)</value>
-  </data>
   <data name="CompletionWindowCustom" xml:space="preserve">
     <value>Custom</value>
   </data>
@@ -1322,12 +1292,6 @@
   </data>
   <data name="Inbox" xml:space="preserve">
     <value>Inbox</value>
-  </data>
-  <data name="InboxQueueAssignedToMe" xml:space="preserve">
-    <value>Assigned to me</value>
-  </data>
-  <data name="InboxQueueActivity" xml:space="preserve">
-    <value>Activity</value>
   </data>
   <data name="InboxNewCount" xml:space="preserve">
     <value>{0} new</value>
@@ -1367,5 +1331,107 @@
   </data>
   <data name="RefusalUnknownSnoozePeriod" xml:space="preserve">
     <value>Pick how long to snooze the item from the list.</value>
+  </data>
+  <data name="PinnedProjects" xml:space="preserve">
+    <value>Pinned projects</value>
+  </data>
+  <data name="PinProject" xml:space="preserve">
+    <value>Pin {0} to the menu</value>
+  </data>
+  <data name="Pin" xml:space="preserve">
+    <value>Pin to the menu</value>
+  </data>
+  <data name="Unpin" xml:space="preserve">
+    <value>Unpin from the menu</value>
+  </data>
+  <data name="SharedWith" xml:space="preserve">
+    <value>Shared with</value>
+  </data>
+  <data name="SharedWithTeam" xml:space="preserve">
+    <value>People who work on the owning team's projects can already read it.</value>
+  </data>
+  <data name="SharedWithEveryone" xml:space="preserve">
+    <value>everyone in the workspace. Make it private to choose people.</value>
+  </data>
+  <data name="FilterTasks" xml:space="preserve">
+    <value>Filter tasks. Showing: {0}</value>
+  </data>
+  <data name="FilterSummary" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="FilterLastDays" xml:space="preserve">
+    <value>last {0} days</value>
+  </data>
+  <data name="FilterSince" xml:space="preserve">
+    <value>since {0}</value>
+  </data>
+  <data name="CompletedWithin" xml:space="preserve">
+    <value>Completed in the last</value>
+  </data>
+  <data name="WindowDays" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="MoveTaskHandle" xml:space="preserve">
+    <value>Move {0}. Drag it, or press the up and down arrow keys.</value>
+  </data>
+  <data name="DragToMove" xml:space="preserve">
+    <value>Drag to move</value>
+  </data>
+  <data name="SubtasksOf" xml:space="preserve">
+    <value>Subtasks of {0}</value>
+  </data>
+  <data name="ChangeStatus" xml:space="preserve">
+    <value>Status: {0}. Change it</value>
+  </data>
+  <data name="ResizePane" xml:space="preserve">
+    <value>Task pane width</value>
+  </data>
+  <data name="ResizePaneHint" xml:space="preserve">
+    <value>Drag to resize, double-click to reset</value>
+  </data>
+  <data name="FeedModeComments" xml:space="preserve">
+    <value>Comments</value>
+  </data>
+  <data name="FeedModeAll" xml:space="preserve">
+    <value>All activity</value>
+  </data>
+  <data name="InboxViewAssignedToMe" xml:space="preserve">
+    <value>Assigned to me</value>
+  </data>
+  <data name="InboxViewActivity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="InboxViewSnoozed" xml:space="preserve">
+    <value>Snoozed</value>
+  </data>
+  <data name="InboxViewArchived" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="NoSnoozedItems" xml:space="preserve">
+    <value>Nothing is snoozed.</value>
+  </data>
+  <data name="NoArchivedItems" xml:space="preserve">
+    <value>Nothing is archived.</value>
+  </data>
+  <data name="SnoozedUntil" xml:space="preserve">
+    <value>Returns</value>
+  </data>
+  <data name="RestoreToInbox" xml:space="preserve">
+    <value>Move back to the Inbox</value>
+  </data>
+  <data name="RestoreItem" xml:space="preserve">
+    <value>Move back to the Inbox: {0}</value>
+  </data>
+  <data name="LedBy" xml:space="preserve">
+    <value>Led by</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="MemberCount" xml:space="preserve">
+    <value>Members: {0}</value>
+  </data>
+  <data name="NoTeamProjects" xml:space="preserve">
+    <value>This team owns no projects yet.</value>
   </data>
 </root>

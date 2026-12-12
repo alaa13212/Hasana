@@ -1,0 +1,30 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Names
+@inject IProjectService ProjectService
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalForm Id="add-section-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddSection"]" OnAccepted="OnAdded" IsInline="true">
+    <FormSection>
+        <TextField Id="section-name" Label="@Localizer["SectionName"]" IsLabelHidden="true" Placeholder="@Localizer["AddSectionPlaceholder"]"
+                   InputClass="font-semibold" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
+    </FormSection>
+</RefusalForm>
+
+@code {
+    private readonly NewSectionForm _form = new();
+
+    /// <summary>The id of the project the section goes in, after its last one.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Runs once a section was added.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    private async Task AddAsync(NewSectionForm form)
+    {
+        form.ProjectId = ProjectId;
+        await ProjectService.AddSectionAsync(form, CancellationToken.None);
+        form.Name = string.Empty;
+    }
+}

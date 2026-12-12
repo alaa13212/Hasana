@@ -2,6 +2,7 @@
     @if (Icon is { } icon)
     {
         <Icon Name="icon" Class="size-4"/>
+        <span class="sr-only">@Text</span>
     }
     else
     {
@@ -24,7 +25,7 @@
     [Parameter]
     public string Class { get; set; } = string.Empty;
 
-    /// <summary>An icon shown in place of <see cref="Text" />, which <see cref="AriaLabel" /> must then name; null to show the text.</summary>
+    /// <summary>An icon shown in place of <see cref="Text" />, which only screen readers then get; null to show the text.</summary>
     [Parameter]
     public IconName? Icon { get; set; }
 

@@ -15,7 +15,7 @@
     </span>
     <details @key="_menuKey" class="dropdown dropdown-end flex-none">
         <summary class="btn btn-circle btn-ghost" aria-label="@Localizer["Settings"]">
-            <span class="avatar-initials" aria-hidden="true">@Initials</span>
+            <PersonAvatar PersonId="Person.Id" Name="@Person.Name"/>
         </summary>
         <ul class="menu dropdown-content z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
             <li class="menu-title">
@@ -51,10 +51,6 @@
         _menuKey++;
         StateHasChanged();
     }
-
-    /// <summary>Up to two letters from the person's name, for the menu button.</summary>
-    private string Initials =>
-        string.Concat(Person.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
 
     private async Task SignOutAsync()
     {

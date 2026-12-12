@@ -1,11 +1,13 @@
 @attribute [Route(TeamPage.ROUTE)]
 @using Hasana.Application.People
+@using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
 @inject ITeamService TeamService
+@inject IProjectService ProjectService
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_list is null)
@@ -19,72 +21,92 @@ else if (Team is not { } team)
 else
 {
     <div @key="TeamId" class="flex flex-col gap-6">
-        <div class="flex flex-col gap-1">
+        <div class="flex flex-col gap-2">
             <Breadcrumbs Items="Crumbs"/>
-            <PageHeading Text="@team.Name" IsTyped="true"/>
-            <p id="your-standing">@Standing(team.Rights)</p>
+            <div class="flex items-center gap-3">
+                <NameTile ItemId="team.Id" Name="@team.Name"/>
+                <div class="min-w-0 flex-1">
+                    <PageHeading Text="@team.Name" IsTyped="true">
+                        <Actions>
+                            @if (team.Rights.Has(TeamRight.Move))
+                            {
+                                <FormDialog Id="move-team" Title="@Localizer["MoveTeam"]" ButtonIcon="IconName.Exchange" Model="_move" Send="MoveAsync" OnAccepted="LoadAsync">
+                                    <OptionField TValue="long?" Id="place-under" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
+                                                 @bind-Value="_move.ParentId"/>
+                                </FormDialog>
+                            }
+                        </Actions>
+                    </PageHeading>
+                    <p id="your-standing" class="text-muted text-sm">@Standing(team.Rights)</p>
+                </div>
+            </div>
         </div>
 
-        <PageSection Heading="@Localizer["Members"]">
-            <RefusalAlert Refusal="_refusal"/>
-            <ItemList TItem="TeamMember" Id="members" Items="_members" EmptyText="@Localizer["NoMembers"]">
-                <ItemTemplate Context="member">
-                    <span class="list-col-grow"><UserText Text="@member.Name"/></span>
+        <div class="team-columns">
+            <PageSection Heading="@Localizer["Members"]">
+                <Actions>
                     @if (CanManage)
                     {
-                        <OptionPicker TValue="TeamRole" Id="@($"role-{member.PersonId}")" Label="@Localizer["Role"]" Items="ROLES"
-                                      ItemText="Localizer.Name" Value="member.Role" ValueChanged="role => SetRoleAsync(member, role)"/>
-                        <ActionButton Id="@($"remove-{member.PersonId}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                      AriaLabel="@Localizer["RemoveMember", member.Name]" OnClick="() => RemoveAsync(member)"/>
+                        <FormDialog Id="add-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToTeam"]" Model="_membership" Send="SetMemberAsync" OnAccepted="LoadAsync">
+                            <OptionField TValue="long?" Id="new-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
+                                         @bind-Value="_membership.PersonId"/>
+                            <EnumField TEnum="TeamRole" Id="new-member-role" Label="@Localizer["Role"]" @bind-Value="_membership.Role"/>
+                        </FormDialog>
                     }
-                    else
+                </Actions>
+                <ChildContent>
+                    <RefusalAlert Refusal="_refusal"/>
+                    <ItemList TItem="TeamMember" Id="members" Items="_members" EmptyText="@Localizer["NoMembers"]">
+                        <ItemTemplate Context="member">
+                            <PersonAvatar PersonId="member.PersonId" Name="@member.Name"/>
+                            <span class="list-col-grow font-medium"><UserText Text="@member.Name"/></span>
+                            @if (CanManage)
+                            {
+                                <OptionPicker TValue="TeamRole" Id="@($"role-{member.PersonId}")" Label="@Localizer["Role"]" IsLabelHidden="true" Items="ROLES"
+                                              ItemText="Localizer.Name" Value="member.Role" ValueChanged="role => SetRoleAsync(member, role)" Class="select-sm w-auto"/>
+                                <ActionButton Id="@($"remove-{member.PersonId}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                                              AriaLabel="@Localizer["RemoveMember", member.Name]" OnClick="() => RemoveAsync(member)"/>
+                            }
+                            else
+                            {
+                                <span class="badge">@Localizer.Name(member.Role)</span>
+                            }
+                        </ItemTemplate>
+                    </ItemList>
+                    @if (IsProviderSource)
                     {
-                        <span class="badge">@Localizer.Name(member.Role)</span>
+                        <p id="memberships-follow-provider" class="label whitespace-normal">@Localizer["MembershipsFollowProvider"]</p>
                     }
-                </ItemTemplate>
-            </ItemList>
-
-            @if (IsProviderSource)
-            {
-                <p id="memberships-follow-provider" class="label whitespace-normal">@Localizer["MembershipsFollowProvider"]</p>
-            }
-            else if (CanManage)
-            {
-                <RefusalForm Model="_membership" Send="SetMemberAsync" SubmitText="@Localizer["AddToTeam"]" OnAccepted="LoadAsync">
-                    <FormSection Legend="@Localizer["AddPerson"]">
-                        <OptionField TValue="long?" Id="new-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
-                                     @bind-Value="_membership.PersonId"/>
-                        <EnumField TEnum="TeamRole" Id="new-member-role" Label="@Localizer["Role"]" @bind-Value="_membership.Role"/>
-                    </FormSection>
-                </RefusalForm>
-            }
-        </PageSection>
-
-        <PageSection Heading="@Localizer["SubTeams"]">
-            <TeamTreeMenu Id="sub-teams" Teams="_list.Teams" ParentId="TeamId" EmptyText="@Localizer["NoSubTeams"]"/>
-
-            @if (team.Rights.Has(TeamRight.CreateSubTeam))
-            {
-                <RefusalForm Model="_subTeam" Send="CreateSubTeamAsync" SubmitText="@Localizer["CreateSubTeam"]" OnAccepted="LoadAsync">
-                    <FormSection>
-                        <TextField Id="sub-team-name" Label="@Localizer["SubTeamName"]" MaxLength="DisplayName.MAX_LENGTH"
-                                   @bind-Value="_subTeam.Name"/>
-                    </FormSection>
-                </RefusalForm>
-            }
-        </PageSection>
-
-        @if (team.Rights.Has(TeamRight.Move))
-        {
-            <PageSection Heading="@Localizer["PlaceTeam"]">
-                <RefusalForm Model="_move" Send="MoveAsync" SubmitText="@Localizer["MoveTeam"]" OnAccepted="LoadAsync">
-                    <FormSection>
-                        <OptionField TValue="long?" Id="place-under" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
-                                     @bind-Value="_move.ParentId"/>
-                    </FormSection>
-                </RefusalForm>
+                </ChildContent>
             </PageSection>
-        }
+
+            <div class="flex min-w-0 flex-col gap-6">
+                <PageSection Heading="@Localizer["SubTeams"]">
+                    <Actions>
+                        @if (team.Rights.Has(TeamRight.CreateSubTeam))
+                        {
+                            <FormDialog Id="create-sub-team" Title="@Localizer["CreateSubTeam"]" Model="_subTeam" Send="CreateSubTeamAsync" OnAccepted="LoadAsync">
+                                <TextField Id="sub-team-name" Label="@Localizer["SubTeamName"]" MaxLength="DisplayName.MAX_LENGTH"
+                                           @bind-Value="_subTeam.Name"/>
+                            </FormDialog>
+                        }
+                    </Actions>
+                    <ChildContent>
+                        <TeamTreeMenu Id="sub-teams" Teams="_list.Teams" ParentId="TeamId" EmptyText="@Localizer["NoSubTeams"]"/>
+                    </ChildContent>
+                </PageSection>
+
+                <PageSection Heading="@Localizer["Projects"]">
+                    <ItemList TItem="ProjectSummary" Id="team-projects" Items="_projects" EmptyText="@Localizer["NoTeamProjects"]" ItemClass="@(_ => "row-linked")">
+                        <ItemTemplate Context="project">
+                            <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                            <a class="list-col-grow row-link font-medium" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
+                            <VisibilityBadge Visibility="project.Visibility"/>
+                        </ItemTemplate>
+                    </ItemList>
+                </PageSection>
+            </div>
+        </div>
     </div>
 }
 
@@ -100,6 +122,7 @@ else
     private TeamList? _list;
     private IReadOnlyList<TeamMember> _members = [];
     private IReadOnlyList<PersonSummary> _people = [];
+    private IReadOnlyList<ProjectSummary> _projects = [];
     private Refusal? _refusal;
 
     /// <summary>The id of the team the page shows.</summary>
@@ -149,6 +172,7 @@ else
             return;
 
         _members = await TeamService.GetMembersAsync(TeamId, CancellationToken.None);
+        _projects = (await ProjectService.GetProjectsAsync(CancellationToken.None)).Where(project => project.TeamId == TeamId).ToList();
         _people = CanManage ? await TeamService.GetPeopleAsync(CancellationToken.None) : [];
         _subTeam.Name = string.Empty;
         _subTeam.ParentId = TeamId;

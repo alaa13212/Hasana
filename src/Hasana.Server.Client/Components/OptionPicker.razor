@@ -1,7 +1,7 @@
 @typeparam TValue
 
 <label class="@($"select {Class}")">
-    <span class="label">@Label</span>
+    <span class="@(IsLabelHidden ? "label sr-only" : "label")">@Label</span>
     <select id="@Id" value="@SelectedIndex" @onchange="ChangeAsync">
         @for (int index = 0; index < Items.Count; index++)
         {
@@ -33,6 +33,10 @@
     /// <summary>The words shown beside the options.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>Whether the label is read by screen readers only, where a heading beside the picker names it.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
 
     /// <summary>The words shown for an option.</summary>
     [Parameter, EditorRequired]

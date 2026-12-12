@@ -3,20 +3,20 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary><see cref="IBrowserBoard" /> over SortableJS, through <c>js/board.js</c>.</summary>
-internal sealed class BrowserBoard(IJSRuntime js) : IBrowserBoard
+/// <summary><see cref="IBrowserDragging" /> over SortableJS, through <c>js/dragging.js</c>.</summary>
+internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 {
     private const string IMPORT = "import";
-    private const string MODULE = "./js/board.js";
+    private const string MODULE = "./js/dragging.js";
     private const string ENABLE_DRAGGING = "enableDragging";
 
-    public async Task<IAsyncDisposable> EnableDraggingAsync(ElementReference board, Func<BoardDrop, Task> onDropped)
+    public async Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<TaskDrop, Task> onDropped)
     {
         DotNetObjectReference<DropReceiver> receiver = DotNetObjectReference.Create(new DropReceiver(onDropped));
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            return new Dragging(await module.InvokeAsync<IJSObjectReference>(ENABLE_DRAGGING, board, receiver), receiver);
+            return new Dragging(await module.InvokeAsync<IJSObjectReference>(ENABLE_DRAGGING, root, receiver), receiver);
         }
         catch (JSException)
         {
@@ -53,9 +53,9 @@ internal sealed class BrowserBoard(IJSRuntime js) : IBrowserBoard
     }
 
     /// <summary>Takes the drops the script reports.</summary>
-    private sealed class DropReceiver(Func<BoardDrop, Task> onDropped)
+    private sealed class DropReceiver(Func<TaskDrop, Task> onDropped)
     {
         [JSInvokable]
-        public Task OnDropped(BoardDrop drop) => onDropped(drop);
+        public Task OnDropped(TaskDrop drop) => onDropped(drop);
     }
 }
