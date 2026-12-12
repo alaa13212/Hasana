@@ -1,0 +1,35 @@
+@using Hasana.Domain.Inbox
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<DropdownMenu ButtonId="@($"snooze-{ItemId}")" ContentId="@($"snooze-menu-{ItemId}")" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText]"
+              ContentClass="w-48 p-2" @bind-IsOpen="_isOpen">
+    @foreach (SnoozePeriod period in PERIODS)
+    {
+        <ActionButton Id="@($"snooze-{ItemId}-{period}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(period)" OnClick="() => PickAsync(period)"/>
+    }
+</DropdownMenu>
+
+@code {
+    private static readonly IReadOnlyList<SnoozePeriod> PERIODS = Enum.GetValues<SnoozePeriod>();
+
+    private bool _isOpen;
+
+    /// <summary>The id of the Inbox item the menu snoozes.</summary>
+    [Parameter, EditorRequired]
+    public long ItemId { get; set; }
+
+    /// <summary>The words of the item, which name it for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string ItemText { get; set; } = string.Empty;
+
+    /// <summary>Runs with the period the person picked.</summary>
+    [Parameter]
+    public EventCallback<SnoozePeriod> OnPick { get; set; }
+
+    private async Task PickAsync(SnoozePeriod period)
+    {
+        _isOpen = false;
+        await OnPick.InvokeAsync(period);
+    }
+}

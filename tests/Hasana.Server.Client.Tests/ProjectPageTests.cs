@@ -13,6 +13,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -43,6 +44,35 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void An_address_naming_a_task_opens_its_pane_beside_the_list()
+    {
+        UseLanguage("en");
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+
+        Assert.Contains("task-row-open", page.Find($"#task-{StubProjectService.REVIEW_TASK}").ClassName);
+        Assert.Single(page.FindAll("#task-pane"));
+    }
+
+    [Fact]
+    public void Closing_a_pane_the_address_opened_drops_the_task_from_the_address_so_the_pane_stays_shut_until_it_is_named_again()
+    {
+        UseLanguage("en");
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+
+        page.Find("#close-task").Click();
+
+        Assert.Empty(page.FindAll("#task-pane"));
+        Assert.DoesNotContain($"{ProjectLink.TASK_QUERY}=", navigation.Uri);
+        navigation.NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+        Assert.Single(page.FindAll("#task-pane"));
     }
 
     [Theory]

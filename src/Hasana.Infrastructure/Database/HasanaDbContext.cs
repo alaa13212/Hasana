@@ -1,5 +1,6 @@
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Jobs;
 using Hasana.Domain.Localisation;
@@ -64,6 +65,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Mention> Mentions => Set<Mention>();
 
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
+
+    public DbSet<InboxItem> InboxItems => Set<InboxItem>();
 
     public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
 

@@ -1,0 +1,14 @@
+namespace Hasana.Domain.Inbox;
+
+/// <summary>What a notice tells its recipient.</summary>
+public enum NoticeKind
+{
+    /// <summary>The task was assigned to the recipient.</summary>
+    Assigned,
+
+    /// <summary>A comment on the task, or its description, mentions the recipient.</summary>
+    MentionedYou,
+
+    /// <summary>A comment on the task, or its description, mentions a team the recipient leads or dispatches.</summary>
+    MentionedYourTeam,
+}

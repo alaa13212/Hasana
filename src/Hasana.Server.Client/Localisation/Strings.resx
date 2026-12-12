@@ -1320,4 +1320,52 @@
   <data name="RefusalInvalidCompletionWindow" xml:space="preserve">
     <value>Use a whole number of days, at least 1.</value>
   </data>
+  <data name="Inbox" xml:space="preserve">
+    <value>Inbox</value>
+  </data>
+  <data name="InboxQueueAssignedToMe" xml:space="preserve">
+    <value>Assigned to me</value>
+  </data>
+  <data name="InboxQueueActivity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="InboxNewCount" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="NoInboxItems" xml:space="preserve">
+    <value>Nothing in this queue.</value>
+  </data>
+  <data name="MarkQueueSeen" xml:space="preserve">
+    <value>Mark all as seen</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="ArchiveItem" xml:space="preserve">
+    <value>Archive: {0}</value>
+  </data>
+  <data name="Snooze" xml:space="preserve">
+    <value>Snooze</value>
+  </data>
+  <data name="SnoozeItem" xml:space="preserve">
+    <value>Snooze: {0}</value>
+  </data>
+  <data name="SnoozePeriodThreeHours" xml:space="preserve">
+    <value>3 hours</value>
+  </data>
+  <data name="SnoozePeriodOneDay" xml:space="preserve">
+    <value>1 day</value>
+  </data>
+  <data name="SnoozePeriodOneWeek" xml:space="preserve">
+    <value>1 week</value>
+  </data>
+  <data name="RefusalUnknownInboxItem" xml:space="preserve">
+    <value>That item is no longer in your Inbox. Reload the page.</value>
+  </data>
+  <data name="RefusalUnknownSnoozePeriod" xml:space="preserve">
+    <value>Pick how long to snooze the item from the list.</value>
+  </data>
 </root>

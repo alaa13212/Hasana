@@ -1320,4 +1320,52 @@
   <data name="RefusalInvalidCompletionWindow" xml:space="preserve">
     <value>استخدم عددًا صحيحًا من الأيام، 1 على الأقل.</value>
   </data>
+  <data name="Inbox" xml:space="preserve">
+    <value>الوارد</value>
+  </data>
+  <data name="InboxQueueAssignedToMe" xml:space="preserve">
+    <value>المسندة إليّ</value>
+  </data>
+  <data name="InboxQueueActivity" xml:space="preserve">
+    <value>النشاط</value>
+  </data>
+  <data name="InboxNewCount" xml:space="preserve">
+    <value>{0} جديد</value>
+  </data>
+  <data name="NoInboxItems" xml:space="preserve">
+    <value>لا شيء في هذه القائمة.</value>
+  </data>
+  <data name="MarkQueueSeen" xml:space="preserve">
+    <value>تحديد الكل كمقروء</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>جديد</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>أرشفة</value>
+  </data>
+  <data name="ArchiveItem" xml:space="preserve">
+    <value>أرشفة: {0}</value>
+  </data>
+  <data name="Snooze" xml:space="preserve">
+    <value>تأجيل</value>
+  </data>
+  <data name="SnoozeItem" xml:space="preserve">
+    <value>تأجيل: {0}</value>
+  </data>
+  <data name="SnoozePeriodThreeHours" xml:space="preserve">
+    <value>3 ساعات</value>
+  </data>
+  <data name="SnoozePeriodOneDay" xml:space="preserve">
+    <value>يوم واحد</value>
+  </data>
+  <data name="SnoozePeriodOneWeek" xml:space="preserve">
+    <value>أسبوع واحد</value>
+  </data>
+  <data name="RefusalUnknownInboxItem" xml:space="preserve">
+    <value>لم يعد هذا العنصر في الوارد. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalUnknownSnoozePeriod" xml:space="preserve">
+    <value>اختر مدة التأجيل من القائمة.</value>
+  </data>
 </root>
