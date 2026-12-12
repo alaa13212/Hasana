@@ -1134,6 +1134,9 @@
   <data name="RefusalTaskNeedsAHome" xml:space="preserve">
     <value>A task always stays in at least one project.</value>
   </data>
+  <data name="RefusalNeighbourNotInSection" xml:space="preserve">
+    <value>The tasks here have changed. Reload the page.</value>
+  </data>
   <data name="RefusalTaskNotInProject" xml:space="preserve">
     <value>This task is not in that project any more. Reload the page.</value>
   </data>

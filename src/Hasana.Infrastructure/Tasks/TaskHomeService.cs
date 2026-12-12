@@ -57,7 +57,8 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
         long? from = home.SectionId;
         int fromPosition = home.Position;
         List<TaskHome> target = await SectionHomesAsync(new SectionKey(form.ProjectId, form.SectionId), home, cancellationToken);
-        target.Insert(Math.Clamp(form.Position - 1, 0, target.Count), home);
+        int unnamedPlace = from == form.SectionId ? target.Count(other => other.Position < fromPosition) : target.Count;
+        target.Insert(form.NeighbourId is null ? unnamedPlace : PlaceBeside(form, target), home);
         home.SectionId = form.SectionId;
         TaskHome.Number(target);
         if (from != form.SectionId)
@@ -67,6 +68,16 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
             await RecordMoveAsync(task, home, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The index beside the neighbour <paramref name="form" /> names among <paramref name="others" />, every other task of the target section in order.</summary>
+    private static int PlaceBeside(MoveTaskForm form, List<TaskHome> others)
+    {
+        int neighbour = others.FindIndex(other => other.TaskId == form.NeighbourId);
+        if (neighbour < 0)
+            throw new RefusedException(Refusal.NeighbourNotInSection);
+
+        return form.IsAfterNeighbour ? neighbour + 1 : neighbour;
     }
 
     private async Task RecordMoveAsync(TaskItem task, TaskHome home, CancellationToken cancellationToken)

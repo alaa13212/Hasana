@@ -1134,6 +1134,9 @@
   <data name="RefusalTaskNeedsAHome" xml:space="preserve">
     <value>تبقى المهمة دائمًا في مشروع واحد على الأقل.</value>
   </data>
+  <data name="RefusalNeighbourNotInSection" xml:space="preserve">
+    <value>تغيّرت المهام هنا. أعد تحميل الصفحة.</value>
+  </data>
   <data name="RefusalTaskNotInProject" xml:space="preserve">
     <value>لم تعد هذه المهمة في ذلك المشروع. أعد تحميل الصفحة.</value>
   </data>

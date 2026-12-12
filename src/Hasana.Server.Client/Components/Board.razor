@@ -74,12 +74,15 @@
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
+    /// <summary>The sections with the tasks their columns show, and the Done column's.</summary>
+    private DoneSplit Shown => DoneSplit.Of(Detail.Sections, IsDoneGrouped);
+
     /// <summary>The columns in order: the sections, leaving out the tasks-in-no-section one when it is empty beside named ones, then Done when it holds tasks.</summary>
     private IEnumerable<BoardColumn> Columns
     {
         get
         {
-            DoneSplit split = DoneSplit.Of(Detail.Sections, IsDoneGrouped);
+            DoneSplit split = Shown;
             IEnumerable<BoardColumn> sections = split.Sections
                 .Where(section => section.Id is not null || section.Tasks.Count > 0 || Detail.Sections.Count == 1)
                 .Select(section => new BoardColumn(KeyOf(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true));
@@ -103,7 +106,7 @@
                     @if (Detail.CanEdit)
                     {
                         <span class="ms-auto" @onclick:stopPropagation>
-                            <MoveToMenu Task="task" Sections="Detail.Sections" OnMove="MoveAsync"/>
+                            <MoveToMenu Task="task" SectionId="SectionIdOf(task)" Sections="Shown.Sections" OnMove="MoveAsync"/>
                         </span>
                     }
                 </div>
@@ -129,29 +132,32 @@
         _dragging = columns.Length == 0 ? null : await Browser.EnableDraggingAsync(_board, DropAsync);
     }
 
+    private long? SectionIdOf(TaskRow task) => Detail.Sections.Single(section => section.Tasks.Any(other => other.Id == task.Id)).Id;
+
     private static string KeyOf(long? sectionId) => sectionId?.ToString() ?? "none";
 
     private string CardClass(TaskRow task) =>
         $"board-card flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
 
-    private Task DropAsync(BoardDrop drop) => InvokeAsync(() => MoveAsync(drop with { Position = PlaceAmongAll(drop) }));
+    private Task DropAsync(BoardDrop drop) => InvokeAsync(() => MoveAsync(drop));
 
-    /// <summary>The place a drop among the visible cards means among all the section's tasks, counting the closed ones the Done group hides.</summary>
-    private int PlaceAmongAll(BoardDrop drop)
+    private Task MoveAsync(BoardDrop drop) => ActAsync(() => HomeService.MoveTaskAsync(FormFor(drop), CancellationToken.None));
+
+    /// <summary>The move a drop asks, naming the card shown that the task lands before, or else the one it lands after.</summary>
+    private MoveTaskForm FormFor(BoardDrop drop)
     {
-        if (!IsDoneGrouped)
-            return drop.Position;
-
-        List<TaskRow> others = Detail.Sections.Single(section => section.Id == drop.SectionId).Tasks.Where(task => task.Id != drop.TaskId).ToList();
-        List<TaskRow> visible = others.Where(task => !task.Status.IsClosed()).ToList();
-        if (visible.Count == 0)
-            return 1;
-
-        return drop.Position <= visible.Count ? others.IndexOf(visible[drop.Position - 1]) + 1 : others.IndexOf(visible[^1]) + 2;
+        List<TaskRow> others = Shown.Sections.Single(section => section.Id == drop.SectionId).Tasks.Where(task => task.Id != drop.TaskId).ToList();
+        bool isPastLast = drop.Position > others.Count;
+        TaskRow? neighbour = isPastLast ? others.LastOrDefault() : others[drop.Position - 1];
+        return new MoveTaskForm
+        {
+            TaskId = drop.TaskId,
+            ProjectId = Detail.Id,
+            SectionId = drop.SectionId,
+            NeighbourId = neighbour?.Id,
+            IsAfterNeighbour = isPastLast && neighbour is not null,
+        };
     }
-
-    private Task MoveAsync(BoardDrop drop) =>
-        ActAsync(() => HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = drop.TaskId, ProjectId = Detail.Id, SectionId = drop.SectionId, Position = drop.Position }, CancellationToken.None));
 
     /// <summary>One column of the board: its heading (the section's name, or <c>Fallback</c> when it has none), its tasks, and the section a drop into it goes to when it takes drops.</summary>
     private sealed record BoardColumn(string Key, string? Name, string Fallback, IReadOnlyList<TaskRow> Tasks, long? SectionId, bool CanDrop);

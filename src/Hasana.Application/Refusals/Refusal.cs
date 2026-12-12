@@ -161,6 +161,9 @@ public enum Refusal
     /// <summary>No section of the project has this id.</summary>
     UnknownSection,
 
+    /// <summary>The task a move names as its neighbour is not another task of the section it moves to.</summary>
+    NeighbourNotInSection,
+
     /// <summary>No task has this id.</summary>
     UnknownTask,
 

@@ -6,7 +6,6 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
-using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -130,33 +129,65 @@ public sealed class BoardTests : LocalisedContextBase
         await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(21, StubProjectService.SECTION, 1)));
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
-        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION, 1), (sent.TaskId, sent.ProjectId, sent.SectionId, sent.Position));
+        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
+        Assert.Equal(((long?)22, false), (sent.NeighbourId, sent.IsAfterNeighbour));
         Assert.Equal(2, _projects.Queries.Count);
     }
 
     [Fact]
-    public async Task A_drop_among_the_visible_cards_of_a_grouped_board_lands_at_the_place_the_server_counts_with_the_hidden_closed_tasks()
+    public async Task A_drop_names_the_card_it_lands_before_or_else_the_one_it_lands_after_or_none_in_an_empty_column()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with
-        {
-            Sections =
-            [
-                new ProjectSectionView(null, null,
-                [
-                    new TaskRow(StubProjectService.SHIPPED_TASK, "Ship the rig", WorkStatus.Done, 0),
-                    new TaskRow(StubProjectService.SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2),
-                ]),
-                new ProjectSectionView(StubProjectService.SECTION, "Polish", [new TaskRow(StubProjectService.REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
-            ],
-        };
+        IRenderedComponent<ProjectPage> page = Show();
+
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(21, null, 1)));
+
+        Assert.Equal([((long?)22, true), (null, false)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
+    }
+
+    [Fact]
+    public async Task A_drop_on_a_grouped_board_names_a_neighbour_among_the_open_cards_it_shows()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#group-done").Change(true);
 
         await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(StubProjectService.REVIEW_TASK, null, 1)));
         await page.InvokeAsync(() => _board.DropAsync(new BoardDrop(StubProjectService.REVIEW_TASK, null, 2)));
 
-        Assert.Equal([2, 3], _homes.Moves.Select(move => move.Position));
+        Assert.Equal([((long?)StubProjectService.SETUP_TASK, false), (StubProjectService.SETUP_TASK, true)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
+    }
+
+    [Fact]
+    public void The_move_to_menu_of_a_grouped_board_counts_and_names_only_the_open_cards_of_a_section()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#group-done").Change(true);
+
+        page.Find($"#move-task-{StubProjectService.SHIPPED_TASK}").Click();
+        Assert.Equal(["1", "2"], page.FindAll($"#move-position-{StubProjectService.SHIPPED_TASK} option").Select(option => option.TextContent));
+        page.Find($"#move-position-{StubProjectService.SHIPPED_TASK}").Change("0");
+        page.Find($"#move-go-{StubProjectService.SHIPPED_TASK}").Click();
+
+        MoveTaskForm sent = Assert.Single(_homes.Moves);
+        Assert.Equal((StubProjectService.SHIPPED_TASK, (long?)null, (long?)StubProjectService.SETUP_TASK, false), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
+    }
+
+    [Fact]
+    public void The_move_to_menu_sends_nothing_when_the_place_is_left_as_it_is()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#move-task-21").Click();
+
+        page.Find("#move-go-21").Click();
+
+        Assert.Empty(_homes.Moves);
+        Assert.Empty(page.FindAll("#move-section-21"));
     }
 
     [Fact]
@@ -209,7 +240,8 @@ public sealed class BoardTests : LocalisedContextBase
         page.Find("#move-go-21").Click();
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
-        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION, 1), (sent.TaskId, sent.ProjectId, sent.SectionId, sent.Position));
+        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
+        Assert.Equal(((long?)22, false), (sent.NeighbourId, sent.IsAfterNeighbour));
         Assert.Empty(page.FindAll("#move-section-21"));
     }
 

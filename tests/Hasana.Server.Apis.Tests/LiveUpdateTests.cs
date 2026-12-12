@@ -100,8 +100,9 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = other }, Ct);
 
         await onOther.WaitAsync();
+        long last = await _mona.QuickAddAsync(_project, "Outline");
         await using IAsyncDisposable firstWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onFirst.SignalAsync);
-        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = task, ProjectId = _project, Position = 2 }, Ct);
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = task, ProjectId = _project, NeighbourId = last, IsAfterNeighbour = true }, Ct);
         await onFirst.WaitAsync();
     }
 
