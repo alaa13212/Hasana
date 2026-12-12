@@ -1,4 +1,5 @@
 using Hasana.Domain.Comments;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 
@@ -30,4 +31,10 @@ internal interface INoticeProducer
     ///     <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller, who wrote it.
     /// </summary>
     Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
+    Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller, that <paramref name="question" /> asks them something.</summary>
+    Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 }

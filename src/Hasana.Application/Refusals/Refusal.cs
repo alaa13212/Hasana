@@ -350,4 +350,34 @@ public enum Refusal
 
     /// <summary>In review, Changes requested, Review rejected and Approved come from a task's review, so are not set by hand on a task with one.</summary>
     StatusSetByReview,
+
+    /// <summary>The task no longer waits in an Intake.</summary>
+    NotInIntake,
+
+    /// <summary>Only the lead and Dispatchers of an Intake's team, or of a team above it, triage it.</summary>
+    TriageNotAllowed,
+
+    /// <summary>Only a member of an Intake's team claims from it, and only while the team allows claiming.</summary>
+    ClaimNotAllowed,
+
+    /// <summary>Nobody asked for the task, so there is no Requester to ask.</summary>
+    NoRequester,
+
+    /// <summary>The question for the Requester is empty.</summary>
+    MissingQuestion,
+
+    /// <summary>Declining a task says why.</summary>
+    MissingDeclineReason,
+
+    /// <summary>The reason for declining is longer than the limit.</summary>
+    DeclineReasonTooLong,
+
+    /// <summary>A task is not a duplicate of itself.</summary>
+    MergeIntoItself,
+
+    /// <summary>A Rejected task is not the one to keep of two duplicates.</summary>
+    MergeIntoRejected,
+
+    /// <summary>The task already waits in that team's Intake.</summary>
+    AlreadyInThatIntake,
 }

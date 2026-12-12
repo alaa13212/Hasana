@@ -74,6 +74,8 @@
         {
             <RefusalAlert Refusal="Refusal"/>
 
+            <TaskTriage Detail="task" Teams="_destinations" OnChanged="ReloadAsync"/>
+
             <div class="task-properties">
                 <PageSection Heading="@Localizer["Status"]" HeadingLevel="3" Class="task-property">
                     @if (task.CanEdit)
@@ -280,10 +282,17 @@
             ResetDescription();
     }
 
-    /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page.</summary>
+    /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page; closes the pane when the change took the task out of the person's sight.</summary>
     private async Task ReloadAsync()
     {
         await RefreshAsync();
+        if (_isMissing)
+        {
+            await OnChanged.InvokeAsync();
+            await OnClose.InvokeAsync();
+            return;
+        }
+
         await ReloadFeedAsync();
         await OnChanged.InvokeAsync();
     }

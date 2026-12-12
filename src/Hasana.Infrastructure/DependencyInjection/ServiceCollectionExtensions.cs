@@ -112,6 +112,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IAssignmentGate, AssignmentGate>();
+        services.AddScoped<IIntakeArrivals, IntakeArrivals>();
+        services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();

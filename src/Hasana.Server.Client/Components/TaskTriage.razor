@@ -1,0 +1,97 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Intake
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Comments
+@inject IIntakeService Intake
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (Detail.Triage.CanTriage || Detail.Triage.CanClaim)
+{
+    <PageSection Heading="@Localizer["Triage"]" HeadingLevel="3" Id="task-triage">
+        <div class="flex flex-wrap gap-2">
+            @if (Detail.Triage.CanClaim)
+            {
+                <ActionButton Id="claim-task" Class="btn-primary" Text="@Localizer["Claim"]" OnClick="ClaimAsync"/>
+            }
+            @if (Detail.Triage.CanTriage)
+            {
+                @if (Detail.Requester is not null)
+                {
+                    <FormDialog Id="ask-requester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft" Model="_question"
+                                Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
+                        <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
+                    </FormDialog>
+                }
+                <FormDialog Id="forward-task" Title="@Localizer["Forward"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-soft" Model="_forward"
+                            Send="form => Intake.ForwardAsync(form, CancellationToken.None)" OnAccepted="ForwardedAsync">
+                    <OptionField TValue="long?" Id="forward-team" Label="@Localizer["ForwardTo"]" Items="OtherTeams" ItemText="TeamText" @bind-Value="_forward.TeamId"/>
+                </FormDialog>
+                <FormDialog Id="merge-task" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-soft" Model="_merge"
+                            Send="form => Intake.MergeAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                    <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
+                </FormDialog>
+                <FormDialog Id="decline-task" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-soft btn-error" Model="_decline"
+                            Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="DeclinedAsync">
+                    <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
+                </FormDialog>
+            }
+        </div>
+    </PageSection>
+}
+
+@code {
+    private readonly AskRequesterForm _question = new();
+    private readonly ForwardForm _forward = new();
+    private readonly MergeDuplicateForm _merge = new();
+    private readonly DeclineForm _decline = new();
+    private IReadOnlyList<OriginalChoice> _originals = [];
+    private TaskDetail? _shown;
+
+    /// <summary>The task as the pane shows it.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Every team of the workspace, to forward to.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamChoice> Teams { get; set; } = [];
+
+    /// <summary>No team yet, then every team but the one whose Intake the task waits in.</summary>
+    private IReadOnlyList<long?> OtherTeams => [null, .. Teams.Where(team => team.Id != Detail.AssigneeTeam?.Id).Select(team => (long?)team.Id)];
+
+    private IReadOnlyList<long?> OriginalIds => [null, .. _originals.Select(original => (long?)original.Id)];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_shown, Detail))
+            return;
+
+        _shown = Detail;
+        _question.TaskId = _forward.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
+        _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
+    }
+
+    private string TeamText(long? teamId) => Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["PickTeam"];
+
+    private string OriginalText(long? taskId) => _originals.FirstOrDefault(original => original.Id == taskId)?.Name ?? Localizer["PickTask"];
+
+    private Task ClaimAsync() => ActAsync(() => Intake.ClaimAsync(Detail.Id, CancellationToken.None));
+
+    private Task AskedAsync()
+    {
+        _question.Question = string.Empty;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task ForwardedAsync()
+    {
+        _forward.TeamId = null;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task DeclinedAsync()
+    {
+        _decline.Reason = string.Empty;
+        return OnChanged.InvokeAsync();
+    }
+}

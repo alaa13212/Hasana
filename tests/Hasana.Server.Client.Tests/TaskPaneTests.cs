@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Intake;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -32,6 +33,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Services.AddSingleton<ICustomFieldService>(_fields);
         Services.AddSingleton<ITagService>(_tags);
         Services.AddSingleton<IFollowerService>(_followers);
+        Services.AddSingleton<IIntakeService>(new StubIntakeService());
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());

@@ -1767,4 +1767,85 @@
   <data name="FromParentTask" xml:space="preserve">
     <value>from the parent task</value>
   </data>
+  <data name="Triage" xml:space="preserve">
+    <value>Triage</value>
+  </data>
+  <data name="Claim" xml:space="preserve">
+    <value>Claim</value>
+  </data>
+  <data name="AskRequester" xml:space="preserve">
+    <value>Ask requester</value>
+  </data>
+  <data name="Question" xml:space="preserve">
+    <value>Your question</value>
+  </data>
+  <data name="Decline" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="DeclineReason" xml:space="preserve">
+    <value>Why are you declining it?</value>
+  </data>
+  <data name="MergeDuplicate" xml:space="preserve">
+    <value>Merge as duplicate</value>
+  </data>
+  <data name="DuplicateOf" xml:space="preserve">
+    <value>Duplicate of</value>
+  </data>
+  <data name="PickTask" xml:space="preserve">
+    <value>Pick a task</value>
+  </data>
+  <data name="Forward" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="ForwardTo" xml:space="preserve">
+    <value>Forward to</value>
+  </data>
+  <data name="PickTeam" xml:space="preserve">
+    <value>Pick a team</value>
+  </data>
+  <data name="ActivityForwarded" xml:space="preserve">
+    <value>forwarded the task from {0} to {1}’s Intake</value>
+  </data>
+  <data name="ActivityAskedRequester" xml:space="preserve">
+    <value>asked the Requester a question</value>
+  </data>
+  <data name="ActivityDeclined" xml:space="preserve">
+    <value>declined the task: {0}</value>
+  </data>
+  <data name="ActivityMergedInto" xml:space="preserve">
+    <value>merged this task as a duplicate into “{0}”</value>
+  </data>
+  <data name="ActivityMergedFrom" xml:space="preserve">
+    <value>merged the duplicate “{0}” into this task</value>
+  </data>
+  <data name="RefusalNotInIntake" xml:space="preserve">
+    <value>The task no longer waits in an Intake.</value>
+  </data>
+  <data name="RefusalTriageNotAllowed" xml:space="preserve">
+    <value>Only the team’s lead and Dispatchers triage its Intake.</value>
+  </data>
+  <data name="RefusalClaimNotAllowed" xml:space="preserve">
+    <value>This team does not let you claim from its Intake.</value>
+  </data>
+  <data name="RefusalNoRequester" xml:space="preserve">
+    <value>Nobody asked for this task.</value>
+  </data>
+  <data name="RefusalMissingQuestion" xml:space="preserve">
+    <value>Write your question.</value>
+  </data>
+  <data name="RefusalMissingDeclineReason" xml:space="preserve">
+    <value>Say why you are declining it.</value>
+  </data>
+  <data name="RefusalDeclineReasonTooLong" xml:space="preserve">
+    <value>The reason is too long.</value>
+  </data>
+  <data name="RefusalMergeIntoItself" xml:space="preserve">
+    <value>A task is not a duplicate of itself.</value>
+  </data>
+  <data name="RefusalMergeIntoRejected" xml:space="preserve">
+    <value>That task is Rejected. Pick the one that stays.</value>
+  </data>
+  <data name="RefusalAlreadyInThatIntake" xml:space="preserve">
+    <value>The task already waits in that team’s Intake.</value>
+  </data>
 </root>

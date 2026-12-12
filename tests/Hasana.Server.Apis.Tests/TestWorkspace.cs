@@ -78,6 +78,13 @@ internal sealed class TestWorkspace : IAsyncDisposable
         await db.Teams.Where(team => team.Id == teamId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.IsLeadOnly, true), Ct);
     }
 
+    /// <summary>Lets a team's members claim from its Intake.</summary>
+    public async Task AllowClaimingAsync(long teamId)
+    {
+        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await db.Teams.Where(team => team.Id == teamId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.IsClaimingAllowed, true), Ct);
+    }
+
     /// <summary>A person with a password account, added straight to the database, signed in in a browser of their own.</summary>
     public async Task<Member> AddPersonAsync(string name)
     {

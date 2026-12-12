@@ -36,6 +36,21 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, leaders)], cancellationToken);
     }
 
+    public async Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken)
+    {
+        if (task.RequesterId is not { } requesterId)
+            return;
+
+        Notice notice = new() { Kind = kind, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, [requesterId])], cancellationToken);
+    }
+
+    public async Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.QuestionAsked, ActorId = question.AuthorId, TaskId = task.Id, At = question.CreatedAt, Comment = question };
+        await DeliverAsync([new Delivery(notice, [task.RequesterId!.Value])], cancellationToken);
+    }
+
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };

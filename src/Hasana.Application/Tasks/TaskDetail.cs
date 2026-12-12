@@ -32,7 +32,8 @@ public sealed record TaskDetail(
     PersonSummary? Requester = null,
     PersonSummary? SuggestedAssignee = null,
     bool CanReturn = false,
-    WorkReviewView? Review = null)
+    WorkReviewView? Review = null,
+    TriageRights Triage = default)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

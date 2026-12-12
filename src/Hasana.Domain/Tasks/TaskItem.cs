@@ -87,6 +87,9 @@ public sealed class TaskItem : ISectioned
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();
 
+    /// <summary>Whether the task waits in a team's Intake: open, with a team and no person.</summary>
+    public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed;
+
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
 
