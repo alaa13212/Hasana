@@ -34,6 +34,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public ProjectPageTests()
     {
         ComponentFactories.AddStub<ProjectFields>();
+        ComponentFactories.AddStub<ProjectTags>();
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
         Services.AddSingleton<ITaskHomeService>(_homes);
@@ -250,6 +251,17 @@ public sealed class ProjectPageTests : LocalisedContextBase
         _projects.Launch = _projects.Launch with { CanEdit = false };
 
         Assert.Empty(Show().FindComponents<Stub<ProjectFields>>());
+    }
+
+    [Fact]
+    public void The_tag_list_is_on_the_page_only_for_whoever_may_change_the_project()
+    {
+        UseLanguage("en");
+
+        Assert.Equal(StubProjectService.LAUNCH, Show().FindComponent<Stub<ProjectTags>>().Instance.Parameters.Get(tags => tags.ProjectId));
+        _projects.Launch = _projects.Launch with { CanEdit = false };
+
+        Assert.Empty(Show().FindComponents<Stub<ProjectTags>>());
     }
 
     [Fact]

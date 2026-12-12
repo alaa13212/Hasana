@@ -71,6 +71,7 @@ else
             @if (detail.CanEdit)
             {
                 <ProjectFields @key="ProjectId" ProjectId="ProjectId"/>
+                <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId"/>
             }
 
             @if (detail.Visibility == ProjectVisibility.Private)
