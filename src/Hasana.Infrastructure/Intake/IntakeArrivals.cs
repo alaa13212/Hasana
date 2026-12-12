@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Intake;
 
-internal sealed class IntakeArrivals(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IHandOffs handOffs) : IIntakeArrivals
+internal sealed class IntakeArrivals(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IHandOffs handOffs, IAutomaticFollowing following) : IIntakeArrivals
 {
     public async Task SendAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
     {
@@ -22,7 +22,12 @@ internal sealed class IntakeArrivals(HasanaDbContext db, IActivityLog activity, 
         if (!isLanding && task.SuggestedAssigneeId == placement.SuggestedAssigneeId)
             return;
 
-        task.RequesterId ??= session.RequirePersonId();
+        if (task.RequesterId is null)
+        {
+            task.RequesterId = session.RequirePersonId();
+            await following.FollowAsync(task, task.RequesterId.Value, cancellationToken);
+        }
+
         if (!await handOffs.RecordAsync(task, placement, cancellationToken))
         {
             string? from = isForward ? await NameOfAsync(task.AssigneeTeamId!.Value, cancellationToken) : null;

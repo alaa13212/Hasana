@@ -90,6 +90,21 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_Requester_and_everyone_assigned_claiming_or_handing_off_follow_the_task()
+    {
+        await _workspace.AllowClaimingAsync(_design);
+        await _omar.Followers.UnfollowTaskAsync(_task, Ct);
+
+        await _omar.HandOffAsync(_task, _design);
+        await Intake(_sara).ClaimAsync(_task, Ct);
+
+        Assert.Equal(["Mona Al-Saud", "Omar Salem", "Sara Nasser"], (await _mona.Tasks.GetTaskAsync(_task, Ct)).Followers.Select(person => person.Name));
+        await _dana.AssignAsync(_task, _dana.Id);
+        await _dana.AssignAsync(_task, _sara.Id);
+        Assert.Equal(["Dana Omar", "Mona Al-Saud", "Omar Salem", "Sara Nasser"], (await _mona.Tasks.GetTaskAsync(_task, Ct)).Followers.Select(person => person.Name));
+    }
+
+    [Fact]
     public async Task A_Forward_keeps_the_chain()
     {
         long sound = await _workspace.CreateTeamAsync("Sound");
@@ -235,7 +250,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Handing_off_the_task_of_a_Private_project_ends_the_reading_that_came_from_being_assigned()
+    public async Task Whoever_handed_off_the_task_of_a_Private_project_follows_and_reads_it_until_they_stop()
     {
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long task = await _mona.QuickAddAsync(secret, "Ink the hero");
@@ -244,8 +259,11 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _omar.HandOffAsync(task, _design);
 
+        TaskDetail detail = await _omar.Tasks.GetTaskAsync(task, Ct);
+        Assert.True(detail.IsFollowing);
+        Assert.Equal(["Mona Al-Saud", "Omar Salem"], Chain(detail));
+        await _omar.Followers.UnfollowTaskAsync(task, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(task, Ct));
-        Assert.Equal(["Mona Al-Saud", "Omar Salem"], Chain(await _dana.Tasks.GetTaskAsync(task, Ct)));
     }
 
     [Fact]
