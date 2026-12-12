@@ -177,7 +177,7 @@ A named field of kind Text, Number or Dropdown, with its options for a Dropdown,
 _Avoid_: Property, attribute
 
 **Tag**:
-A workspace-wide label, matched by name without regard to case, that people put on tasks.
+A label with one of a fixed set of colours that people put on tasks: one for the whole workspace, matched by name without regard to case, and offered by the projects that list it. Adding a name lists the Tag that already has it, else makes one in the colour that project's Tags use least. Whoever may change a project adds Tags to its list and takes them off, and whoever may change any project listing a Tag renames and recolours it everywhere. A task picks from the lists of the Homes its reader may read, a subtask from those of its top-level task, and shows a Tag only while one of them lists it; the task keeps a hidden Tag, which returns with the listing or the Home.
 _Avoid_: Label, Mention
 
 **Board**:
