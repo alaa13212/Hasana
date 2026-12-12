@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212170311_AddSubtaskSections";
+    public override string LastMigrationId => "20261212175705_AddTaskAncestors";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1064,6 +1064,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("tags");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskAncestor", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("AncestorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("ancestor_id");
+
+                b.HasKey("TaskId", "AncestorId")
+                    .HasName("pk_task_ancestors");
+
+                b.HasIndex("AncestorId")
+                    .HasDatabaseName("ix_task_ancestors_ancestor_id");
+
+                b.ToTable("task_ancestors");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskFieldValue", b =>
             {
                 b.Property<long>("TaskId")
@@ -1764,6 +1783,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskAncestor", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Ancestor")
+                    .WithMany()
+                    .HasForeignKey("AncestorId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_task_ancestors_tasks_ancestor_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany("Ancestors")
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_task_ancestors_tasks_task_id");
+
+                b.Navigation("Ancestor");
+
+                b.Navigation("Task");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskFieldValue", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.CustomField", "CustomField")
@@ -1992,6 +2032,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskItem", b =>
             {
+                b.Navigation("Ancestors");
+
                 b.Navigation("Followers");
 
                 b.Navigation("Homes");
