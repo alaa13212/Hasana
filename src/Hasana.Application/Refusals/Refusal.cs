@@ -380,4 +380,10 @@ public enum Refusal
 
     /// <summary>The task already waits in that team's Intake.</summary>
     AlreadyInThatIntake,
+
+    /// <summary>A task is handed off to another team than the one it is assigned to.</summary>
+    AlreadyInThatTeam,
+
+    /// <summary>A closed task is not handed off.</summary>
+    ClosedTaskNotHandedOff,
 }

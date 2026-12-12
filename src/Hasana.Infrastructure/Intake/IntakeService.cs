@@ -3,6 +3,7 @@ using Hasana.Application.Intake;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
@@ -110,7 +111,7 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
         });
     }
 
-    public async Task ForwardAsync(ForwardForm form, CancellationToken cancellationToken)
+    public async Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;

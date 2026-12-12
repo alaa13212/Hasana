@@ -120,6 +120,15 @@
                     {
                         <p id="task-requester" class="text-muted text-sm">@Localizer.WithUserText("RequestedBy", requester.Name)</p>
                     }
+                    @if (task.RequestChain is { } chain)
+                    {
+                        <RequestChainLine People="chain"/>
+                    }
+                    @if (task.CanReturn && _destinations.Any(team => team.Id != task.AssigneeTeam?.Id))
+                    {
+                        <SendToTeamDialog Id="hand-off-task" TeamFieldId="hand-off-team" Title="@Localizer["HandOff"]" TeamLabel="@Localizer["HandOffTo"]" ButtonClass="btn-ghost btn-sm self-start"
+                                          Detail="task" Teams="_destinations" Send="HandOffAsync" OnSent="ReloadAsync"/>
+                    }
                     @if (task.CanReturn)
                     {
                         <FormDialog Id="return-task" Title="@Localizer["ReturnToIntake"]" ButtonIcon="IconName.ArrowBackUp" ButtonClass="btn-ghost btn-sm self-start" Model="_return"
@@ -314,7 +323,7 @@
 
         _parent = await FetchParentAsync();
         _people = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
-        _destinations = _task.CanAssign ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
+        _destinations = _task.CanAssign || _task.CanReturn ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
         _return.TaskId = TaskId;
         return true;
     }
@@ -406,6 +415,8 @@
         await ActAsync(() => TaskService.AssignTaskAsync(form, CancellationToken.None));
         await ReloadAsync();
     }
+
+    private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
 
     private Task ReturnAsync(ReturnTaskForm form) => TaskService.ReturnTaskAsync(form, CancellationToken.None);
 

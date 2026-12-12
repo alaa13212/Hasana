@@ -1848,4 +1848,22 @@
   <data name="RefusalAlreadyInThatIntake" xml:space="preserve">
     <value>The task already waits in that team’s Intake.</value>
   </data>
+  <data name="HandOff" xml:space="preserve">
+    <value>Hand off</value>
+  </data>
+  <data name="HandOffTo" xml:space="preserve">
+    <value>Hand off to</value>
+  </data>
+  <data name="RequestChain" xml:space="preserve">
+    <value>Request chain</value>
+  </data>
+  <data name="ActivityHandedOff" xml:space="preserve">
+    <value>handed the task off from {0} to {1}</value>
+  </data>
+  <data name="RefusalAlreadyInThatTeam" xml:space="preserve">
+    <value>The task is already with that team.</value>
+  </data>
+  <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
+    <value>Reopen the task before handing it off.</value>
+  </data>
 </root>

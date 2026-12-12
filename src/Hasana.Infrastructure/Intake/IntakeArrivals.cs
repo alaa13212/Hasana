@@ -5,11 +5,12 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Intake;
 
-internal sealed class IntakeArrivals(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, ICurrentSession session) : IIntakeArrivals
+internal sealed class IntakeArrivals(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IHandOffs handOffs) : IIntakeArrivals
 {
     public async Task SendAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
     {
@@ -22,9 +23,13 @@ internal sealed class IntakeArrivals(HasanaDbContext db, IActivityLog activity, 
             return;
 
         task.RequesterId ??= session.RequirePersonId();
-        string? from = isForward ? await NameOfAsync(task.AssigneeTeamId!.Value, cancellationToken) : null;
-        ActivityKind kind = isForward ? ActivityKind.Forwarded : ActivityKind.AssignedToTeam;
-        activity.Record(task, new ActivityChange(kind, from, await NameOfAsync(placement.TeamId, cancellationToken), placement.TeamId));
+        if (!await handOffs.RecordAsync(task, placement, cancellationToken))
+        {
+            string? from = isForward ? await NameOfAsync(task.AssigneeTeamId!.Value, cancellationToken) : null;
+            ActivityKind kind = isForward ? ActivityKind.Forwarded : ActivityKind.AssignedToTeam;
+            activity.Record(task, new ActivityChange(kind, from, await NameOfAsync(placement.TeamId, cancellationToken), placement.TeamId));
+        }
+
         if (isLanding)
             await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
 

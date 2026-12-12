@@ -22,6 +22,7 @@
         ActivityKind.AssignedToTeam => Localizer.WithUserText("ActivityAssignedToTeam", Entry.To!),
         ActivityKind.ReturnedToIntake => Localizer.WithUserText("ActivityReturnedToIntake", Entry.To!),
         ActivityKind.Forwarded => Localizer.WithUserText("ActivityForwarded", Entry.From!, Entry.To!),
+        ActivityKind.HandedOff => Localizer.WithUserText("ActivityHandedOff", Entry.From!, Entry.To!),
         ActivityKind.AskedRequester => Words(Localizer["ActivityAskedRequester"]),
         ActivityKind.Declined => Localizer.WithUserText("ActivityDeclined", Entry.To!),
         ActivityKind.MergedInto when Entry.To is null => Words(Localizer["ActivityMergedInto", Localizer["PrivateTask"]]),
