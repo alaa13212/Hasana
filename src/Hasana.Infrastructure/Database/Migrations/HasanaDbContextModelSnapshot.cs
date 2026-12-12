@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212113443_AddProjectPins";
+    public override string LastMigrationId => "20261212131426_AddIntake";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -955,6 +955,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("assignee_id");
 
+                b.Property<long?>("AssigneeTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_team_id");
+
                 b.Property<DateTimeOffset?>("ClosedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("closed_at");
@@ -987,11 +991,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
+                b.Property<long?>("RequesterId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("requester_id");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("status");
+
+                b.Property<long?>("SuggestedAssigneeId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("suggested_assignee_id");
 
                 b.HasKey("Id")
                     .HasName("pk_tasks");
@@ -1001,6 +1013,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_tasks_project_id");
+
+                b.HasIndex("RequesterId")
+                    .HasDatabaseName("ix_tasks_requester_id");
+
+                b.HasIndex("SuggestedAssigneeId")
+                    .HasDatabaseName("ix_tasks_suggested_assignee_id");
+
+                b.HasIndex("AssigneeTeamId", "AssigneeId")
+                    .HasDatabaseName("ix_tasks_assignee_team_id_assignee_id");
 
                 b.HasIndex("ParentId", "Position")
                     .HasDatabaseName("ix_tasks_parent_id_position");
@@ -1448,7 +1469,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_task_followers_people_person_id");
 
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
-                    .WithMany()
+                    .WithMany("Followers")
                     .HasForeignKey("TaskId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
@@ -1494,6 +1515,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("AssigneeId")
                     .HasConstraintName("fk_tasks_people_assignee_id");
 
+                b.HasOne("Hasana.Domain.Teams.Team", "AssigneeTeam")
+                    .WithMany()
+                    .HasForeignKey("AssigneeTeamId")
+                    .HasConstraintName("fk_tasks_teams_assignee_team_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Parent")
                     .WithMany()
                     .HasForeignKey("ParentId")
@@ -1506,11 +1532,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_tasks_projects_project_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "Requester")
+                    .WithMany()
+                    .HasForeignKey("RequesterId")
+                    .HasConstraintName("fk_tasks_people_requester_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "SuggestedAssignee")
+                    .WithMany()
+                    .HasForeignKey("SuggestedAssigneeId")
+                    .HasConstraintName("fk_tasks_people_suggested_assignee_id");
+
                 b.Navigation("Assignee");
+
+                b.Navigation("AssigneeTeam");
 
                 b.Navigation("Parent");
 
                 b.Navigation("Project");
+
+                b.Navigation("Requester");
+
+                b.Navigation("SuggestedAssignee");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskTag", b =>
@@ -1593,6 +1635,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskItem", b =>
             {
+                b.Navigation("Followers");
+
                 b.Navigation("Homes");
             });
 #pragma warning restore 612, 618
