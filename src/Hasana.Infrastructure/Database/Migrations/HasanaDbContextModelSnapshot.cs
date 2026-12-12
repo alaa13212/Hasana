@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212131426_AddIntake";
+    public override string LastMigrationId => "20261212134740_AddWorkReviews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -684,6 +684,150 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_sections_project_id_position");
 
                 b.ToTable("sections");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.ReviewReviewer", b =>
+            {
+                b.Property<long>("ReviewId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("review_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("ReviewId", "PersonId")
+                    .HasName("pk_review_reviewers");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_review_reviewers_person_id");
+
+                b.ToTable("review_reviewers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.ReviewRound", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<long>("ReviewId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("review_id");
+
+                b.Property<DateTimeOffset>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("submitted_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_review_rounds");
+
+                b.HasIndex("ReviewId", "Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_review_rounds_review_id_number");
+
+                b.ToTable("review_rounds");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.ReviewVerdict", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<string>("Comment")
+                    .IsRequired()
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)")
+                    .HasColumnName("comment");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("kind");
+
+                b.Property<long>("ReviewerId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("reviewer_id");
+
+                b.Property<long>("RoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("round_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_review_verdicts");
+
+                b.HasIndex("ReviewerId")
+                    .HasDatabaseName("ix_review_verdicts_reviewer_id");
+
+                b.HasIndex("RoundId")
+                    .HasDatabaseName("ix_review_verdicts_round_id");
+
+                b.ToTable("review_verdicts");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.WorkReview", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int?>("ApprovalsAsked")
+                    .HasColumnType("integer")
+                    .HasColumnName("approvals_asked");
+
+                b.Property<long>("AuthorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("author_id");
+
+                b.Property<string>("Rule")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("rule");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_work_reviews");
+
+                b.HasIndex("AuthorId")
+                    .HasDatabaseName("ix_work_reviews_author_id");
+
+                b.HasIndex("TaskId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_work_reviews_task_id");
+
+                b.ToTable("work_reviews");
             });
 
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
@@ -1407,6 +1551,81 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Project");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Reviews.ReviewReviewer", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_review_reviewers_people_person_id");
+
+                b.HasOne("Hasana.Domain.Reviews.WorkReview", "Review")
+                    .WithMany("Reviewers")
+                    .HasForeignKey("ReviewId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_review_reviewers_work_reviews_review_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Review");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.ReviewRound", b =>
+            {
+                b.HasOne("Hasana.Domain.Reviews.WorkReview", "Review")
+                    .WithMany("Rounds")
+                    .HasForeignKey("ReviewId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_review_rounds_work_reviews_review_id");
+
+                b.Navigation("Review");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.ReviewVerdict", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Reviewer")
+                    .WithMany()
+                    .HasForeignKey("ReviewerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_review_verdicts_people_reviewer_id");
+
+                b.HasOne("Hasana.Domain.Reviews.ReviewRound", "Round")
+                    .WithMany("Verdicts")
+                    .HasForeignKey("RoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_review_verdicts_review_rounds_round_id");
+
+                b.Navigation("Reviewer");
+
+                b.Navigation("Round");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.WorkReview", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Author")
+                    .WithMany()
+                    .HasForeignKey("AuthorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_work_reviews_people_author_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithOne("Review")
+                    .HasForeignKey("Hasana.Domain.Reviews.WorkReview", "TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_work_reviews_tasks_task_id");
+
+                b.Navigation("Author");
+
+                b.Navigation("Task");
+            });
+
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -1628,6 +1847,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Members");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Reviews.ReviewRound", b =>
+            {
+                b.Navigation("Verdicts");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.WorkReview", b =>
+            {
+                b.Navigation("Reviewers");
+
+                b.Navigation("Rounds");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.CustomField", b =>
             {
                 b.Navigation("Options");
@@ -1638,6 +1869,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Followers");
 
                 b.Navigation("Homes");
+
+                b.Navigation("Review");
             });
 #pragma warning restore 612, 618
     }
