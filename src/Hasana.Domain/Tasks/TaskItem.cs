@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -68,6 +69,9 @@ public sealed class TaskItem
     public List<TaskHome> Homes { get; set; } = new();
 
     public TaskItem? Parent { get; set; }
+
+    /// <summary>The task's Work review; null while nobody asked for one.</summary>
+    public WorkReview? Review { get; set; }
 
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();

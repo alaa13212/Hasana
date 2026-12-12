@@ -1,0 +1,24 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.Reviews;
+
+namespace Hasana.Application.Reviews;
+
+/// <summary>What answering a review asks: the task, the round answered, the verdict and a comment.</summary>
+public sealed class VerdictForm
+{
+    public long TaskId { get; set; }
+
+    /// <summary>The number of the round on the reviewer's screen, so that a verdict never lands on a later one.</summary>
+    public int Round { get; set; }
+
+    [DefinedValue(Refusal.UnknownVerdict)]
+    public Verdict Verdict { get; set; }
+
+    [NotBlank(Refusal.MissingVerdictComment, Unless = nameof(IsApproval))]
+    [MaxTextLength(Refusal.VerdictCommentTooLong, ReviewVerdict.MAX_COMMENT_LENGTH)]
+    public string Comment { get; set; } = string.Empty;
+
+    /// <summary>Whether the verdict is Approve, the one that needs no comment.</summary>
+    public bool IsApproval => Verdict == Verdict.Approve;
+}

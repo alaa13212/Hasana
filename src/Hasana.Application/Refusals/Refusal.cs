@@ -287,4 +287,55 @@ public enum Refusal
 
     /// <summary>The note is longer than the limit.</summary>
     NoteTooLong,
+
+    /// <summary>A review names no reviewer, or none of its reviewers may review any more.</summary>
+    MissingReviewer,
+
+    /// <summary>A review names the same person twice.</summary>
+    DuplicateReviewer,
+
+    /// <summary>The person asking for a review is one of its reviewers.</summary>
+    AuthorCannotReview,
+
+    /// <summary>The person named is a Guest of the task's team, and Guests never review.</summary>
+    GuestCannotReview,
+
+    /// <summary>The approval rule is not all, any one or a number of the reviewers.</summary>
+    UnknownApprovalRule,
+
+    /// <summary>The number of Approves needed is missing, under 1 or over the number of reviewers.</summary>
+    InvalidApprovalCount,
+
+    /// <summary>The task already has a review; its next round asks the same reviewers.</summary>
+    ReviewAlreadyRequested,
+
+    /// <summary>The task has no review.</summary>
+    NoReview,
+
+    /// <summary>The current round is still waiting on its reviewers.</summary>
+    ReviewStillPending,
+
+    /// <summary>A closed task is reopened before a review of it is asked for.</summary>
+    ClosedTaskNotReviewed,
+
+    /// <summary>Only a review's reviewers give verdicts on it.</summary>
+    NotAReviewer,
+
+    /// <summary>The round answered was followed by another, or ended by a status set by hand.</summary>
+    ReviewRoundOver,
+
+    /// <summary>The reviewer already approved, requested changes or rejected in this round.</summary>
+    VerdictAlreadyGiven,
+
+    /// <summary>The verdict is not Approve, Request changes, Reject or Comment.</summary>
+    UnknownVerdict,
+
+    /// <summary>Every verdict but Approve comes with a comment.</summary>
+    MissingVerdictComment,
+
+    /// <summary>The verdict's comment is longer than the limit.</summary>
+    VerdictCommentTooLong,
+
+    /// <summary>In review, Changes requested, Review rejected and Approved come from a task's review, so are not set by hand on a task with one.</summary>
+    StatusSetByReview,
 }

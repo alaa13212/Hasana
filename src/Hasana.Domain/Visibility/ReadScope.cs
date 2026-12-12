@@ -40,7 +40,9 @@ public sealed class ReadScope
         IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;
         HeldTasks = WithSubtasks(task => task.AssigneeId == personId
                                          || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value)));
-        Expression<Func<TaskItem, bool>> awaited = WithSubtasks(task => task.RequesterId == personId || task.Followers.Any(follower => follower.PersonId == personId));
+        Expression<Func<TaskItem, bool>> awaited = WithSubtasks(task => task.RequesterId == personId
+                                                                        || task.Followers.Any(follower => follower.PersonId == personId)
+                                                                        || (task.Review != null && task.Review.Reviewers.Any(reviewer => reviewer.PersonId == personId)));
         Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
     }
 

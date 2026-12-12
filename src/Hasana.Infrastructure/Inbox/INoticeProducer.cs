@@ -12,6 +12,9 @@ internal interface INoticeProducer
     /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
+    /// <summary>Tells the people with <paramref name="reviewerIds" />, apart from the caller, that they are asked to review <paramref name="task" />.</summary>
+    Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author
     ///     and anyone deactivated; each is told once, a person named by the comment before a team's lead or Dispatcher.

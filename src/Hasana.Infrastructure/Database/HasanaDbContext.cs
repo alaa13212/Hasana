@@ -8,6 +8,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -69,6 +70,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
+
+    public DbSet<WorkReview> WorkReviews => Set<WorkReview>();
+
+    public DbSet<ReviewReviewer> ReviewReviewers => Set<ReviewReviewer>();
+
+    public DbSet<ReviewRound> ReviewRounds => Set<ReviewRound>();
+
+    public DbSet<ReviewVerdict> ReviewVerdicts => Set<ReviewVerdict>();
 
     public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
 

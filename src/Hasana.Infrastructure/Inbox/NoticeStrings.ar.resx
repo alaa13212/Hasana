@@ -30,4 +30,7 @@
   <data name="LandedInIntake" xml:space="preserve">
     <value>وصلت المهمة {1} إلى طلبات فريق {2} من {0}</value>
   </data>
+  <data name="ReviewRequested" xml:space="preserve">
+    <value>طُلبت منك مراجعة المهمة {1} بواسطة {0}</value>
+  </data>
 </root>

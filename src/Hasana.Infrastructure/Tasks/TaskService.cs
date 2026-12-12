@@ -5,7 +5,9 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
@@ -13,12 +15,13 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IProjectAccess access, IVisibility visibility, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IProjectAccess access, IVisibility visibility, IAssignmentGate assignments, ITaskReviews reviews, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -35,19 +38,21 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             .OrderBy(subtask => subtask.Position)
             .ThenBy(subtask => subtask.Id)
             .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, readable.Count(child => child.ParentId == subtask.Id),
-                subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email)))
+                subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email), subtask.Review != null))
             .ToListAsync(cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.ParentId ?? task.Id, cancellationToken);
+        bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
-            await tasks.CanChangeAsync(task, cancellationToken), subtasks,
+            canChange, subtasks,
             SummaryOf(task.Assignee), await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             homes, await facets.ReadFieldsAsync(task.Id, cancellationToken),
             await facets.ReadTagsAsync(task.Id, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
             isReadThroughProject && scope.CanWorkOnProjects,
             task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
-            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()) && !task.IsClosed);
+            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()) && !task.IsClosed,
+            await reviews.ReadAsync(task, canChange, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -110,12 +115,26 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
     public async Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-        if (form.Status != task.Status)
-            activity.Record(task, new ActivityChange(ActivityKind.StatusChanged, task.Status.ToString(), form.Status.ToString()));
+        await db.ChangeResolvingConflictsAsync(async () =>
+        {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+            WorkReview? review = await reviews.FindAsync(task.Id, cancellationToken);
+            await db.Entry(task).ReloadAsync(cancellationToken);
+            if (form.Status == task.Status)
+                return;
 
-        task.SetStatus(form.Status, clock.GetUtcNow());
-        await db.SaveChangesAsync(cancellationToken);
+            DateTimeOffset now = clock.GetUtcNow();
+            if (review is not null)
+            {
+                if (form.Status.IsSetByReview())
+                    throw new RefusedException(Refusal.StatusSetByReview);
+
+                review.SetByHand(form.Status, now);
+            }
+
+            activity.MoveStatus(task, new StatusMove(form.Status, now));
+            await db.SaveChangesAsync(cancellationToken);
+        });
     }
 
     public async Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)

@@ -9,6 +9,9 @@ public enum InboxQueue
     /// <summary>Tasks that landed in the Intake of a team the person leads or dispatches.</summary>
     TeamIntake,
 
+    /// <summary>Reviews waiting on the person.</summary>
+    ReviewsForMe,
+
     /// <summary>Everything else that happened around the person, such as mentions.</summary>
     Activity,
 }

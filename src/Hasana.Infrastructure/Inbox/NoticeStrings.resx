@@ -30,4 +30,7 @@
   <data name="LandedInIntake" xml:space="preserve">
     <value>{0} sent {1} to {2}'s Intake</value>
   </data>
+  <data name="ReviewRequested" xml:space="preserve">
+    <value>{0} asked you to review {1}</value>
+  </data>
 </root>

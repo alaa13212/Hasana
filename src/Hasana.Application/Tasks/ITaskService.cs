@@ -28,7 +28,10 @@ public interface ITaskService
     /// </summary>
     Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
-    /// <summary>Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />.</summary>
+    /// <summary>
+    ///     Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />. On a task with a review it ends the current round,
+    ///     unless that sent the work back and the status is open, and refuses with <see cref="Refusal.StatusSetByReview" /> for the statuses a review gives.
+    /// </summary>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>

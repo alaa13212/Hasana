@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Reviews;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
@@ -28,4 +29,5 @@ public sealed record TaskDetail(
     AssigneeTeam? AssigneeTeam = null,
     PersonSummary? Requester = null,
     PersonSummary? SuggestedAssignee = null,
-    bool CanReturn = false);
+    bool CanReturn = false,
+    WorkReviewView? Review = null);

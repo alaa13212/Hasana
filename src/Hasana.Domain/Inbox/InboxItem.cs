@@ -66,6 +66,7 @@ public sealed class InboxItem
     {
         NoticeKind.Assigned => InboxQueue.AssignedToMe,
         NoticeKind.LandedInIntake => InboxQueue.TeamIntake,
+        NoticeKind.ReviewRequested => InboxQueue.ReviewsForMe,
         _ => InboxQueue.Activity,
     };
 

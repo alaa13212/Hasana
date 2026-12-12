@@ -132,10 +132,10 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(second, _huda.Id);
         await CommentAsync($"[@x](hasana:person/{_huda.Id})");
 
-        Assert.Equal([(InboxQueue.AssignedToMe, 2), (InboxQueue.TeamIntake, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 2), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
         await _hudaInbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
 
-        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
         IReadOnlyList<InboxItemView> kept = await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct);
         Assert.Equal([false, false], kept.Select(item => item.IsNew));
         Assert.Equal([second, _task], kept.Select(item => item.TaskId));
@@ -144,7 +144,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         long third = await _mona.QuickAddAsync((await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId, "Ink the hero");
         await _mona.AssignAsync(third, _huda.Id);
 
-        Assert.Equal([(InboxQueue.AssignedToMe, 1), (InboxQueue.TeamIntake, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 1), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(30));
 
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
-        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.Activity, 0)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 0)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
     }
 
     [Fact]

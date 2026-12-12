@@ -14,4 +14,7 @@ public enum NoticeKind
 
     /// <summary>A task landed in the Intake of a team the recipient leads or dispatches.</summary>
     LandedInIntake,
+
+    /// <summary>The recipient is asked to review the task, for a first round or a later one.</summary>
+    ReviewRequested,
 }

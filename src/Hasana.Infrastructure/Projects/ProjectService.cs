@@ -70,7 +70,7 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             .OrderBy(home => home.Position)
             .ThenBy(home => home.TaskId)
             .Select(home => new TaskRowEntry(home.SectionId, new TaskRow(home.TaskId, home.Task.Name, home.Task.Status, db.Tasks.Count(subtask => subtask.ParentId == home.TaskId),
-                home.Task.Assignee == null ? null : new PersonSummary(home.Task.Assignee.Id, home.Task.Assignee.Name, home.Task.Assignee.Email))))
+                home.Task.Assignee == null ? null : new PersonSummary(home.Task.Assignee.Id, home.Task.Assignee.Name, home.Task.Assignee.Email), home.Task.Review != null)))
             .ToListAsync(cancellationToken);
         List<Section> sections = await db.Sections.AsNoTracking()
             .Where(section => section.ProjectId == project.Id)
