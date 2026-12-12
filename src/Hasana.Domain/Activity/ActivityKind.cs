@@ -44,4 +44,10 @@ public enum ActivityKind
 
     /// <summary>The task moved to another section or place in a project, with the project's name as the from value, the section's name as the to value (none for no section) and the project's id as the target id.</summary>
     HomeMoved,
+
+    /// <summary>The task was sent to a team's Intake, with the team's name as the to value and its id as the target id.</summary>
+    AssignedToTeam,
+
+    /// <summary>The assignee returned the task to their team's Intake, with their note as the to value and the team's id as the target id.</summary>
+    ReturnedToIntake,
 }

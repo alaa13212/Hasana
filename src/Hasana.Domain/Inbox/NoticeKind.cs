@@ -11,4 +11,7 @@ public enum NoticeKind
 
     /// <summary>A comment on the task, or its description, mentions a team the recipient leads or dispatches.</summary>
     MentionedYourTeam,
+
+    /// <summary>A task landed in the Intake of a team the recipient leads or dispatches.</summary>
+    LandedInIntake,
 }

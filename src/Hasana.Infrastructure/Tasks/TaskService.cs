@@ -3,8 +3,11 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -15,17 +18,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IProjectAccess access, IVisibility visibility, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         await db.Entry(task).Reference(item => item.Assignee).LoadAsync(cancellationToken);
-        List<TaskRow> subtasks = await db.Tasks.AsNoTracking()
+        await db.Entry(task).Reference(item => item.AssigneeTeam).LoadAsync(cancellationToken);
+        await db.Entry(task).Reference(item => item.Requester).LoadAsync(cancellationToken);
+        await db.Entry(task).Reference(item => item.SuggestedAssignee).LoadAsync(cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<TaskItem> readable = db.Tasks.AsNoTracking().Where(scope.Tasks);
+        bool isReadThroughProject = await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == taskId, cancellationToken);
+        List<TaskRow> subtasks = await readable
             .Where(subtask => subtask.ParentId == taskId)
             .OrderBy(subtask => subtask.Position)
             .ThenBy(subtask => subtask.Id)
-            .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id),
+            .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, readable.Count(child => child.ParentId == subtask.Id),
                 subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email)))
             .ToListAsync(cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
@@ -33,10 +42,12 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks,
-            task.Assignee is null ? null : PersonSummary.From(task.Assignee), await assignments.MayAssignAsync(task.Project.TeamId, cancellationToken),
+            SummaryOf(task.Assignee), await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             homes, await facets.ReadFieldsAsync(task.Id, cancellationToken),
             await facets.ReadTagsAsync(task.Id, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
-            await access.CanWorkOnAnyAsync(cancellationToken));
+            isReadThroughProject && scope.CanWorkOnProjects,
+            task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
+            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -111,20 +122,51 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
     {
         RefusalRules.Enforce(form);
         TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        long assigneeId = form.PersonId!.Value;
-        await assignments.RequireAsync(task.Project.TeamId, assigneeId, cancellationToken);
-        if (assigneeId != task.AssigneeId)
+        AssignmentPlacement placement = await assignments.PlaceAsync(task.AssigningTeamId, form, cancellationToken);
+        if (placement.AssigneeId is { } assigneeId)
         {
-            activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
-            await notices.ProduceAssignedAsync(task, assigneeId, cancellationToken);
+            if (assigneeId != task.AssigneeId)
+            {
+                activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
+                await notices.ProduceAssignedAsync(task, assigneeId, cancellationToken);
+            }
+        }
+        else
+        {
+            bool isLanding = task.AssigneeTeamId != placement.TeamId || task.AssigneeId is not null;
+            if (!isLanding && task.SuggestedAssigneeId == placement.SuggestedAssigneeId)
+                return;
+
+            task.RequesterId ??= session.RequirePersonId();
+            string teamName = await db.Teams.Where(team => team.Id == placement.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
+            activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, To: teamName, TargetId: placement.TeamId));
+            if (isLanding)
+                await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
         }
 
-        task.AssigneeId = assigneeId;
+        task.Place(placement);
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
-        await assignments.ListAssignableAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).Project.TeamId, cancellationToken);
+        await assignments.ListAssignableAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
+
+    public async Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken) =>
+        await assignments.ListDestinationsAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
+
+    public async Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        if (!AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()))
+            throw new RefusedException(Refusal.NotTheAssignee);
+
+        long teamId = task.AssigningTeamId;
+        activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
+        await notices.ProduceLandedAsync(task, teamId, cancellationToken);
+        task.Place(new AssignmentPlacement(teamId));
+        await db.SaveChangesAsync(cancellationToken);
+    }
 
     public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
     {
@@ -145,4 +187,6 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
 }

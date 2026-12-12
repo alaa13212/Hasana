@@ -10,8 +10,8 @@ public sealed class ReadScopeTests
     private const long ART = 1;
     private const long ENGINEERING = 2;
 
-    private static readonly ReadScope ART_WORKER = new(PERSON, new ReadReach(false, [ART]));
-    private static readonly ReadScope ADMIN = new(PERSON, new ReadReach(true, []));
+    private static readonly ReadScope ART_WORKER = new(PERSON, new ReadReach(false, [ART], []));
+    private static readonly ReadScope ADMIN = new(PERSON, new ReadReach(true, [], []));
 
     [Fact]
     public void A_scope_carries_the_id_of_its_person() => Assert.Equal(PERSON, ART_WORKER.PersonId);

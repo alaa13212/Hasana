@@ -1,8 +1,10 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
@@ -10,12 +12,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access, IActivityLog activity) : ITaskHomeService
+internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access, IActivityLog activity, IVisibility visibility) : ITaskHomeService
 {
     public async Task AddHomeAsync(AddHomeForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         TaskItem task = await tasks.FindInProjectsAsync(form.TaskId, cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if (!await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == task.Id, cancellationToken))
+            throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+
         long projectId = form.ProjectId!.Value;
         await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
         await RequireSectionAsync(projectId, form.SectionId, cancellationToken);

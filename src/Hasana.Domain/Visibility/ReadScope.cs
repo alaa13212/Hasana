@@ -19,6 +19,9 @@ public sealed class ReadScope
     /// <summary>The tasks the person may read.</summary>
     public Expression<Func<TaskItem, bool>> Tasks { get; }
 
+    /// <summary>The tasks the person may read because they may read a project that lists them.</summary>
+    public Expression<Func<TaskItem, bool>> TasksThroughProjects { get; }
+
     /// <summary>Creates the scope of <paramref name="personId" /> with <paramref name="reach" />.</summary>
     public ReadScope(long personId, ReadReach reach)
     {
@@ -30,7 +33,30 @@ public sealed class ReadScope
                               || project.Visibility == ProjectVisibility.Public
                               || workedTeamIds.Contains(project.TeamId)
                               || project.Members.Any(member => member.PersonId == personId);
-        Tasks = ThroughProjects(Projects);
+        TasksThroughProjects = ThroughProjects(Projects);
+        Tasks = EitherOf(TasksThroughProjects, ThroughPeople(personId, reach.DispatchedTeamIds));
+    }
+
+    /// <summary>
+    ///     The tasks the person asked for, is assigned, follows, or whose assignee team they lead or dispatch, and the
+    ///     subtasks of those tasks.
+    /// </summary>
+    private static Expression<Func<TaskItem, bool>> ThroughPeople(long personId, IReadOnlyCollection<long> dispatchedTeamIds)
+    {
+        Expression<Func<TaskItem, bool>> own = task => task.RequesterId == personId
+                                                       || task.AssigneeId == personId
+                                                       || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value))
+                                                       || task.Followers.Any(follower => follower.PersonId == personId);
+        ParameterExpression subtask = Expression.Parameter(typeof(TaskItem), "subtask");
+        Expression parent = Expression.Property(subtask, nameof(TaskItem.Parent));
+        Expression throughParent = Expression.AndAlso(Expression.NotEqual(parent, Expression.Constant(null, typeof(TaskItem))), Expression.Invoke(own, parent));
+        return EitherOf(own, Expression.Lambda<Func<TaskItem, bool>>(throughParent, subtask));
+    }
+
+    private static Expression<Func<TaskItem, bool>> EitherOf(Expression<Func<TaskItem, bool>> first, Expression<Func<TaskItem, bool>> second)
+    {
+        ParameterExpression task = Expression.Parameter(typeof(TaskItem), "task");
+        return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(Expression.Invoke(first, task), Expression.Invoke(second, task)), task);
     }
 
     /// <summary>The tasks that live in a project satisfying <paramref name="projects" /> or are listed in one, and the subtasks of those tasks.</summary>

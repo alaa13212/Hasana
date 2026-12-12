@@ -5,7 +5,7 @@ namespace Hasana.Application.Tasks;
 
 /// <summary>A task as its pane shows it; <c>ProjectName</c> is null when the caller may not read the owning project.</summary>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects.</param>
-/// <param name="CanAddToProject">Whether the caller works on the projects of at least one team, so may add the task to one of them.</param>
+/// <param name="CanReturn">Whether the caller is the assignee.</param>
 public sealed record TaskDetail(
     long Id,
     long ProjectId,
@@ -24,4 +24,8 @@ public sealed record TaskDetail(
     IReadOnlyList<TagSummary> Tags,
     IReadOnlyList<PersonSummary> Followers,
     bool IsFollowing,
-    bool CanAddToProject);
+    bool CanAddToProject,
+    AssigneeTeam? AssigneeTeam = null,
+    PersonSummary? Requester = null,
+    PersonSummary? SuggestedAssignee = null,
+    bool CanReturn = false);

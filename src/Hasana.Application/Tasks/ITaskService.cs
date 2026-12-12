@@ -32,14 +32,23 @@ public interface ITaskService
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Assigns a task to a person of its owning team, who is never a Guest. A lead or Dispatcher of the team or a team
-    ///     above may, and a member too unless the team is lead-only; refuses with <see cref="Refusal.AssignmentNotAllowed" />,
-    ///     <see cref="Refusal.GuestCannotBeAssigned" /> or <see cref="Refusal.AssigneeNotInTeam" />.
+    ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team.
+    ///     A person the caller cannot assign directly gets their team's Intake the task, as its Suggested assignee.
+    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />.
     /// </summary>
     Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>The people <see cref="AssignTaskAsync" /> accepts for a task, by name; none when the caller may not assign it.</summary>
+    /// <summary>The people of the task's team that <see cref="AssignTaskAsync" /> assigns, by name; none when the caller may not assign it.</summary>
     Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people; none when the caller may not assign it.</summary>
+    Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Returns the caller's own task to its team's Intake with a note; refuses with <see cref="Refusal.NotTheAssignee" />,
+    ///     <see cref="Refusal.MissingNote" /> or <see cref="Refusal.NoteTooLong" />.
+    /// </summary>
+    Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>Moves a subtask among its siblings, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken);

@@ -2,12 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
 /// <summary>A task in a project, or a subtask of another task.</summary>
 [Index(nameof(ProjectId))]
+[Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
 public sealed class TaskItem
 {
@@ -41,9 +43,26 @@ public sealed class TaskItem
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
 
+    /// <summary>The id of the team the task is assigned to; null while nobody assigned it to a team or a person.</summary>
+    public long? AssigneeTeamId { get; set; }
+
+    /// <summary>The id of the person who asked a team for the task's work; null while nobody did.</summary>
+    public long? RequesterId { get; set; }
+
+    /// <summary>The id of the person named when the task was sent to their team, for its lead or Dispatchers to decide on.</summary>
+    public long? SuggestedAssigneeId { get; set; }
+
     public Project Project { get; set; } = null!;
 
     public Person? Assignee { get; set; }
+
+    public Team? AssigneeTeam { get; set; }
+
+    public Person? Requester { get; set; }
+
+    public Person? SuggestedAssignee { get; set; }
+
+    public List<TaskFollower> Followers { get; set; } = new();
 
     /// <summary>The projects the task lives in, the one that owns it among them; empty for a subtask.</summary>
     public List<TaskHome> Homes { get; set; } = new();
@@ -52,6 +71,9 @@ public sealed class TaskItem
 
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();
+
+    /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
+    public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
 
     /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and clearing it when it reopens.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)
@@ -62,5 +84,13 @@ public sealed class TaskItem
             ClosedAt = null;
         else if (!isAlreadyClosed)
             ClosedAt = now;
+    }
+
+    /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
+    public void Place(AssignmentPlacement placement)
+    {
+        AssigneeTeamId = placement.TeamId;
+        AssigneeId = placement.AssigneeId;
+        SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 }

@@ -1,3 +1,4 @@
+using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace Hasana.Server.Apis.LiveUpdates;
 
 /// <summary>The hub a signed-in browser joins to hear that items it shows changed; it names the item and nothing more.</summary>
-internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks) : Hub
+internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks, IIntakeService intake) : Hub
 {
     private const string WATCH_REFUSED = "This item cannot be watched.";
 
@@ -45,6 +46,7 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
         LiveItemKind.ProjectList => projects.GetProjectsAsync(Context.ConnectionAborted),
         LiveItemKind.Project => projects.GetProjectAsync(new ProjectQuery { ProjectId = item.Id }, Context.ConnectionAborted),
         LiveItemKind.Task => tasks.GetTaskAsync(item.Id, Context.ConnectionAborted),
+        LiveItemKind.Intake => intake.GetIntakeAsync(item.Id, Context.ConnectionAborted),
         _ => throw new HubException(WATCH_REFUSED),
     };
 }

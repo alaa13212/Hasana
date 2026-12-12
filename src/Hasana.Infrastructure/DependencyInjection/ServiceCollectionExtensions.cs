@@ -28,7 +28,9 @@ using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Email;
+using Hasana.Application.Intake;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Invites;
 using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.LiveUpdates;
@@ -108,6 +110,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IAssignmentGate, AssignmentGate>();
+        services.AddScoped<IIntakeService, IntakeService>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskAccess, TaskAccess>();

@@ -42,6 +42,11 @@ internal sealed class StubTaskService : ITaskService
 
     public List<AssignTaskForm> Assignments { get; } = new();
 
+    public List<ReturnTaskForm> Returns { get; } = new();
+
+    /// <summary>The teams the pane offers for any task; none until a test adds some.</summary>
+    public List<TeamChoice> Destinations { get; } = new();
+
     /// <summary>The people the pane offers for any task.</summary>
     public List<PersonSummary> Assignable { get; } = new() { new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") };
 
@@ -61,8 +66,20 @@ internal sealed class StubTaskService : ITaskService
     public Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Assignments.Add(new AssignTaskForm { TaskId = form.TaskId, PersonId = form.PersonId });
-        Tasks[form.TaskId] = Tasks[form.TaskId] with { Assignee = Assignable.Single(person => person.Id == form.PersonId) };
+        Assignments.Add(new AssignTaskForm { TaskId = form.TaskId, PersonId = form.PersonId, TeamId = form.TeamId });
+        if (form.TeamId is null)
+            Tasks[form.TaskId] = Tasks[form.TaskId] with { Assignee = Assignable.Single(person => person.Id == form.PersonId) };
+
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TeamChoice>>(Destinations);
+
+    public Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        Returns.Add(new ReturnTaskForm { TaskId = form.TaskId, Note = form.Note });
         return Task.CompletedTask;
     }
 

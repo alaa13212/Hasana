@@ -27,4 +27,7 @@
   <data name="MentionedYourTeamInDescription" xml:space="preserve">
     <value>تمت الإشارة إلى فريقك {2} في وصف المهمة {1} بواسطة {0}</value>
   </data>
+  <data name="LandedInIntake" xml:space="preserve">
+    <value>وصلت المهمة {1} إلى طلبات فريق {2} من {0}</value>
+  </data>
 </root>

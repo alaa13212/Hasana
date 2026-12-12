@@ -1,14 +1,13 @@
-using Hasana.Application.Refusals;
-using Hasana.Application.Validation;
-
 namespace Hasana.Application.Tasks;
 
-/// <summary>What assigning a task asks: the task and the person to assign.</summary>
+/// <summary>What assigning a task asks: the task, and the person to assign, the team to assign, or both to name a person of one of their teams.</summary>
 public sealed class AssignTaskForm
 {
     public long TaskId { get; set; }
 
-    /// <summary>The id of the person; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownPerson)]
+    /// <summary>The id of the person; null to assign a team alone.</summary>
     public long? PersonId { get; set; }
+
+    /// <summary>The id of the team; null to leave it to the person's memberships.</summary>
+    public long? TeamId { get; set; }
 }

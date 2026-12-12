@@ -6,6 +6,9 @@ public enum InboxQueue
     /// <summary>Tasks assigned to the person.</summary>
     AssignedToMe,
 
+    /// <summary>Tasks that landed in the Intake of a team the person leads or dispatches.</summary>
+    TeamIntake,
+
     /// <summary>Everything else that happened around the person, such as mentions.</summary>
     Activity,
 }

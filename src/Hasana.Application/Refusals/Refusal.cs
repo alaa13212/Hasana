@@ -194,7 +194,7 @@ public enum Refusal
     /// <summary>The person to assign is a Guest of the team, and Guests are never assigned.</summary>
     GuestCannotBeAssigned,
 
-    /// <summary>The person to assign does not belong to the team that owns the task.</summary>
+    /// <summary>The person to assign belongs to no team that the task can go to.</summary>
     AssigneeNotInTeam,
 
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
@@ -275,4 +275,13 @@ public enum Refusal
     UnknownInboxItem,
     /// <summary>The snooze period is not one of the named periods.</summary>
     UnknownSnoozePeriod,
+
+    /// <summary>Only a task's assignee returns it to the team's Intake.</summary>
+    NotTheAssignee,
+
+    /// <summary>A task is returned to the Intake with a note.</summary>
+    MissingNote,
+
+    /// <summary>The note is longer than the limit.</summary>
+    NoteTooLong,
 }

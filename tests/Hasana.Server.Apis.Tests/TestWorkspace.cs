@@ -123,5 +123,11 @@ internal sealed class TestWorkspace : IAsyncDisposable
             Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId }, Ct);
 
         public Task<long> QuickAddAsync(QuickAddForm form) => Tasks.QuickAddAsync(form, Ct);
+
+        public Task AssignTeamAsync(long taskId, long teamId) =>
+            Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, TeamId = teamId }, Ct);
+
+        public Task ReturnAsync(long taskId, string note) =>
+            Tasks.ReturnTaskAsync(new ReturnTaskForm { TaskId = taskId, Note = note }, Ct);
     }
 }

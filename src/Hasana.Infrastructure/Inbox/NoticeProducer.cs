@@ -25,6 +25,16 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, [assigneeId])], cancellationToken);
     }
 
+    public async Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
+    {
+        long[] leaders = await db.TeamMemberships
+            .Where(membership => membership.TeamId == teamId && ADDRESSED_ROLES.Contains(membership.Role))
+            .Select(membership => membership.PersonId)
+            .ToArrayAsync(cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.LandedInIntake, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
+        await DeliverAsync([new Delivery(notice, leaders)], cancellationToken);
+    }
+
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = comment.AuthorId, TaskId = comment.TaskId, At = comment.CreatedAt, Comment = comment };

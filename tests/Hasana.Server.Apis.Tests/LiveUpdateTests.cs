@@ -134,6 +134,23 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     }
 
     [Fact]
+    public async Task A_task_landing_in_an_Intake_and_leaving_it_reaches_a_member_watching_that_Intake()
+    {
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        long design = await _workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Intake, engineering), signal.SignalAsync);
+
+        await _mona.AssignTeamAsync(task, engineering);
+        await signal.WaitAsync();
+        await lina.AssignTeamAsync(task, design);
+
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task A_member_who_stopped_watching_hears_nothing_more()
     {
         long sketch = await _mona.QuickAddAsync(_project, "Sketch the hero");

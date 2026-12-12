@@ -27,4 +27,7 @@
   <data name="MentionedYourTeamInDescription" xml:space="preserve">
     <value>{0} mentioned your team {2} in the description of {1}</value>
   </data>
+  <data name="LandedInIntake" xml:space="preserve">
+    <value>{0} sent {1} to {2}'s Intake</value>
+  </data>
 </root>
