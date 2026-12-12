@@ -1,11 +1,14 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.People;
+using Hasana.Application.Reviews;
+using Hasana.Application.Sections;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>A task as its pane shows it; <c>ProjectName</c> is null when the caller may not read the owning project.</summary>
-/// <param name="CanEdit">Whether the caller works on the owning team's projects.</param>
-/// <param name="CanAddToProject">Whether the caller works on the projects of at least one team, so may add the task to one of them.</param>
+/// <summary>A task as its pane shows it, its subtasks by section with those in no section first; <c>ProjectName</c> is null when the caller may not read the owning project.</summary>
+/// <param name="CanEdit">Whether the caller works on the owning team's projects, is the assignee, or leads or dispatches the assignee team.</param>
+/// <param name="CanReturn">Whether the caller is the assignee and the task is open.</param>
 public sealed record TaskDetail(
     long Id,
     long ProjectId,
@@ -16,7 +19,7 @@ public sealed record TaskDetail(
     string DescriptionHtml,
     WorkStatus Status,
     bool CanEdit,
-    IReadOnlyList<TaskRow> Subtasks,
+    IReadOnlyList<SectionView> SubtaskSections,
     PersonSummary? Assignee,
     bool CanAssign,
     IReadOnlyList<TaskHomeView> Homes,
@@ -24,4 +27,14 @@ public sealed record TaskDetail(
     IReadOnlyList<TagSummary> Tags,
     IReadOnlyList<PersonSummary> Followers,
     bool IsFollowing,
-    bool CanAddToProject);
+    bool CanAddToProject,
+    AssigneeTeam? AssigneeTeam = null,
+    PersonSummary? Requester = null,
+    PersonSummary? SuggestedAssignee = null,
+    bool CanReturn = false,
+    WorkReviewView? Review = null)
+{
+    /// <summary>Every subtask, in the order the sections list them.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
+}

@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -9,6 +10,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -105,6 +107,21 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal((21L, 1L), (sent.TaskId, sent.ProjectId));
     }
 
+    [Theory]
+    [InlineData("en", "from the parent task")]
+    [InlineData("ar", "من المهمة الأم")]
+    public void A_subtask_leaves_only_the_projects_it_was_added_to_itself(string code, string inherited)
+    {
+        UseLanguage(code);
+        _tasks.Tasks[41] = _tasks.Tasks[41] with { Homes = [new TaskHomeView(1, "Launch", null, null, true, true), new TaskHomeView(2, "Ideas", null, null, true)] };
+
+        IRenderedComponent<TaskPane> pane = Show(41);
+
+        Assert.Equal([true, false], pane.FindAll("#task-homes li").Select(home => home.TextContent.Contains(inherited, StringComparison.Ordinal)));
+        Assert.Empty(pane.FindAll("#remove-home-1"));
+        Assert.Single(pane.FindAll("#remove-home-2"));
+    }
+
     [Fact]
     public void Adding_the_task_to_a_project_offers_the_other_projects_and_their_sections()
     {
@@ -154,7 +171,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal("number", pane.Find("#field-2").GetAttribute("type"));
         Assert.Equal("3.5", pane.Find("#field-2").GetAttribute("value"));
         Assert.Equal(["None", "Small", "Large"], pane.FindAll("#field-3 option").Select(option => option.TextContent));
-        Assert.Equal(["Notes", "Story points", "Size"], pane.FindAll("#task-fields .label").Where(label => label.Closest("#new-field-form") is null).Select(label => label.TextContent.Trim()));
+        Assert.Equal(["Notes", "Story points", "Size"], pane.FindAll("#task-fields .label").Select(label => label.TextContent.Trim()));
     }
 
     [Fact]
@@ -178,43 +195,37 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_field_is_created_with_a_name_a_kind_and_for_a_dropdown_its_options()
+    public void Each_field_of_a_task_in_several_projects_says_which_project_it_is_from()
     {
         UseLanguage("en");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with
+        {
+            Fields = [new TaskFieldView(1, "Size", CustomFieldKind.Text, [], null, null, null, "Ideas"), new TaskFieldView(2, "Size", CustomFieldKind.Text, [], null, null, null, "Launch")],
+        };
+
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        pane.Find("#new-field-name").Change("Risk");
-        pane.Find("#new-field-kind").Change(((int)CustomFieldKind.Dropdown).ToString());
-        pane.Find("#new-field-options-add").Click();
-        pane.Find("#new-field-options-0").Change("High");
-        pane.Find("#new-field-form").Submit();
-
-        NewCustomFieldForm sent = Assert.Single(_fields.Created);
-        Assert.Equal(("Risk", CustomFieldKind.Dropdown), (sent.Name, sent.Kind));
-        Assert.Equal(["High"], sent.OptionNames);
+        Assert.Equal(["Size · Ideas", "Size · Launch"], pane.FindAll("#task-fields .label").Select(label => label.TextContent.Trim()));
     }
 
     [Fact]
-    public void Only_a_dropdown_asks_for_options_and_a_field_without_a_name_is_not_sent()
+    public void The_pane_neither_creates_fields_nor_shows_a_field_section_for_a_task_without_any()
     {
         UseLanguage("en");
-        IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Empty(pane.FindAll("#new-field-options-add"));
-        pane.Find("#new-field-form").Submit();
-
-        Assert.Empty(_fields.Created);
+        Assert.Empty(Show(21).FindAll("#task-fields dialog, #new-field-form"));
+        Assert.Empty(Show(22).FindAll("#task-fields"));
     }
 
     [Fact]
-    public void Someone_who_works_on_no_team_s_projects_cannot_create_a_field()
+    public void The_pane_watches_the_field_lists_of_the_task_s_projects()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanAddToProject = false };
+        StubChangeFeed changes = (StubChangeFeed)Services.GetRequiredService<IChangeFeed>();
 
-        IRenderedComponent<TaskPane> pane = Show(21);
+        Show(21);
 
-        Assert.Empty(pane.FindAll("#new-field-form"));
+        Assert.Contains(new LiveItem(LiveItemKind.ProjectFields, StubProjectService.IDEAS), changes.Watching);
     }
 
     [Fact]
@@ -231,32 +242,91 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Tags_show_as_chips_that_come_off_and_a_tag_is_added_by_name_with_the_workspace_tags_as_suggestions()
+    public void Tags_show_as_chips_in_their_colour_that_come_off()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal(["Urgent"], pane.FindAll("#task-tags .badge").Select(chip => chip.TextContent.Trim()));
-        Assert.Equal(["Urgent", "Hero art"], pane.FindAll("#new-tag-suggestions option").Select(option => option.GetAttribute("value")));
+        Assert.Equal(["Urgent"], pane.FindAll("#task-tags .tag-chip").Select(chip => chip.TextContent.Trim()));
+        Assert.Equal(((int)TagColour.Blue).ToString(), pane.Find("#task-tags .tag-chip").GetAttribute("data-tone"));
         pane.Find("#remove-tag-1").Click();
-        pane.Find("#new-tag").Change("Hero art");
-        pane.Find("#add-tag-form").Submit();
 
         Assert.Equal(1, Assert.Single(_tags.Removed).TagId);
-        AddTagForm added = Assert.Single(_tags.Added);
-        Assert.Equal((21L, "Hero art"), (added.TaskId, added.Name));
+    }
+
+    [Theory]
+    [InlineData("en", "Add tag", "Add new tag to Ideas")]
+    [InlineData("ar", "إضافة وسم", "إضافة وسم جديد إلى Ideas")]
+    public void The_tags_not_on_the_task_are_offered_with_add_new_naming_the_project_at_the_end(string code, string add, string addNew)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show(21, StubProjectService.LAUNCH);
+
+        Assert.Equal(add, pane.Find("#add-tag-button").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#tag-choices"));
+        pane.Find("#add-tag-button").Click();
+
+        Assert.Equal(["Hero art"], pane.FindAll("#tag-choices > button[id^=add-tag-] .tag-chip").Select(chip => chip.TextContent.Trim()));
+        IElement last = pane.FindAll("#tag-choices > button").Last();
+        Assert.Equal(("new-tag-open", addNew), (last.Id, last.TextContent.Trim()));
+        Assert.Equal((21L, (long?)StubProjectService.LAUNCH), (_tags.Queries[^1].TaskId, _tags.Queries[^1].OpenedFromProjectId));
+        AssertFitsAPhone(pane);
     }
 
     [Fact]
-    public void A_tag_name_left_blank_is_refused_before_anything_is_sent()
+    public void An_offered_tag_is_picked_and_a_new_one_is_added_by_name()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = Show(21, StubProjectService.LAUNCH);
+
+        pane.Find("#add-tag-button").Click();
+        pane.Find("#add-tag-2").Click();
+        pane.Find("#add-tag-button").Click();
+        pane.Find("#new-tag-name").Change("Villain");
+        pane.Find("#new-tag-form").Submit();
+
+        AddTagForm picked = Assert.Single(_tags.Added);
+        Assert.Equal((21L, 2L), (picked.TaskId, picked.TagId));
+        NewTaskTagForm added = Assert.Single(_tags.AddedNew);
+        Assert.Equal((21L, (long?)StubProjectService.LAUNCH, "Villain"), (added.TaskId, added.OpenedFromProjectId, added.Name));
+    }
+
+    [Fact]
+    public void Add_new_is_left_out_without_a_project_to_add_to_and_the_picker_without_anything_to_offer()
+    {
+        UseLanguage("en");
+        _tags.Choices = _tags.Choices with { NewTagProject = null };
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        pane.Find("#add-tag-button").Click();
+
+        Assert.Empty(pane.FindAll("#new-tag-open"));
+        _tags.Choices = new TaskTagChoices([], null);
+        Assert.Empty(Show(21).FindAll("#add-tag-button"));
+    }
+
+    [Fact]
+    public void A_person_who_cannot_change_the_task_is_offered_no_tags()
+    {
+        UseLanguage("en");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanEdit = false, CanAddToProject = false };
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Empty(pane.FindAll("#add-tag-button, #remove-tag-1"));
+        Assert.Empty(_tags.Queries);
+    }
+
+    [Fact]
+    public async Task A_change_to_the_tags_of_a_project_of_the_task_reloads_the_pane()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Tags = [new TagSummary(1, "Now", TagColour.Red)] };
 
-        pane.Find("#add-tag-form").Submit();
+        await pane.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.ProjectTags, StubProjectService.IDEAS)));
 
-        Assert.Empty(_tags.Added);
-        Assert.Equal("Enter the tag's name, up to 200 characters.", pane.Find("#new-tag-refusal").TextContent);
+        Assert.Equal("Now", pane.Find("#task-tags .tag-chip").TextContent.Trim());
     }
 
     [Fact]
@@ -294,12 +364,12 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
-        _tags.Refusal = Refusal.MissingTagName;
+        _tags.Refusal = Refusal.UnknownTag;
 
-        pane.Find("#new-tag").Change("x");
-        pane.Find("#add-tag-form").Submit();
+        pane.Find("#add-tag-button").Click();
+        pane.Find("#add-tag-2").Click();
 
-        Assert.Equal("Enter the tag's name, up to 200 characters.", pane.Find("#task-tags-section [role=alert]").TextContent.Trim());
+        Assert.Equal("This tag is no longer offered. Reload the page.", pane.Find("#task-tags-section [role=alert]").TextContent.Trim());
     }
 
     [Fact]

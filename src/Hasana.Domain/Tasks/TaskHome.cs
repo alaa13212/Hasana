@@ -1,3 +1,4 @@
+using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +7,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>Where a task lives in one project: the section it sits in and its place among that section's tasks.</summary>
 [PrimaryKey(nameof(TaskId), nameof(ProjectId))]
 [Index(nameof(ProjectId), nameof(SectionId), nameof(Position))]
-public sealed class TaskHome : ITaskScoped
+public sealed class TaskHome : ITaskScoped, ISectioned
 {
     public long TaskId { get; set; }
 
@@ -23,12 +24,4 @@ public sealed class TaskHome : ITaskScoped
     public Project Project { get; set; } = null!;
 
     public Section? Section { get; set; }
-
-    /// <summary>Gives <paramref name="homes" /> the places 1, 2, 3 and on, in the order given.</summary>
-    public static void Number(IEnumerable<TaskHome> homes)
-    {
-        int position = 0;
-        foreach (TaskHome home in homes)
-            home.Position = ++position;
-    }
 }

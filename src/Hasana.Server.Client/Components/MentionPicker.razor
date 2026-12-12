@@ -30,9 +30,9 @@
     private bool _isOpen;
     private Refusal? _refusal;
 
-    /// <summary>The id of the project whose tasks can be mentioned: one the person may read.</summary>
+    /// <summary>The id of the project whose tasks can be mentioned: one the person may read; null to offer no tasks.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public long? ProjectId { get; set; }
 
     /// <summary>Runs with the Markdown link of the mention the person picked.</summary>
     [Parameter, EditorRequired]
@@ -60,7 +60,10 @@
 
     private async Task<IEnumerable<MentionTarget>> ReadTasksAsync()
     {
-        ProjectDetail detail = await Projects.GetProjectAsync(new ProjectQuery { ProjectId = ProjectId, Filter = TaskFilter.All }, CancellationToken.None);
+        if (ProjectId is not { } projectId)
+            return [];
+
+        ProjectDetail detail = await Projects.GetProjectAsync(new ProjectQuery { ProjectId = projectId, Filter = TaskFilter.All }, CancellationToken.None);
         return detail.Sections.SelectMany(section => section.Tasks).Select(task => new MentionTarget(MentionKind.Task, task.Id, task.Name));
     }
 

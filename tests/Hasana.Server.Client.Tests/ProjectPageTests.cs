@@ -1,5 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.Sections;
 using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
@@ -11,6 +13,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -31,6 +34,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     public ProjectPageTests()
     {
+        ComponentFactories.AddStub<ProjectFields>();
+        ComponentFactories.AddStub<ProjectTags>();
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
         Services.AddSingleton<ITaskHomeService>(_homes);
@@ -87,7 +92,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.StartsWith(ownedBy, page.Find("#owned-by").TextContent);
-        Assert.Equal([noSection, "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([noSection, "Polish"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(addTask, page.Find("label[for=quick-add-none]").TextContent);
         Assert.Equal(addSection, page.Find("#add-section-form button[type=submit]").TextContent);
     }
@@ -111,7 +116,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void An_empty_group_says_it_has_no_tasks()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Sections = [new ProjectSectionView(null, null, [])] };
+        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [])] };
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -124,12 +129,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         _projects.Launch = _projects.Launch with
         {
-            Sections = [new ProjectSectionView(null, null, []), _projects.Launch.Sections[1]],
+            Sections = [new SectionView(null, null, []), _projects.Launch.Sections[1]],
         };
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["Polish"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Empty(page.FindAll("#tasks-none, #quick-add-none"));
     }
 
@@ -137,11 +142,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void A_new_project_with_no_sections_offers_its_add_task_row_without_a_section_heading()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Sections = [new ProjectSectionView(null, null, [])] };
+        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [])] };
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Empty(page.FindAll("#task-list h2"));
+        Assert.Empty(page.FindAll("#task-list h2.section-title"));
         Assert.NotNull(page.Find("#quick-add-none"));
     }
 
@@ -236,6 +241,28 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.True(page.Find("#task-21 .check-circle").HasAttribute("disabled"));
         Assert.Empty(page.FindAll("#status-menu-21"));
+    }
+
+    [Fact]
+    public void The_field_list_is_on_the_page_only_for_whoever_may_change_the_project()
+    {
+        UseLanguage("en");
+
+        Assert.Equal(StubProjectService.LAUNCH, Show().FindComponent<Stub<ProjectFields>>().Instance.Parameters.Get(fields => fields.ProjectId));
+        _projects.Launch = _projects.Launch with { CanEdit = false };
+
+        Assert.Empty(Show().FindComponents<Stub<ProjectFields>>());
+    }
+
+    [Fact]
+    public void The_tag_list_is_on_the_page_only_for_whoever_may_change_the_project()
+    {
+        UseLanguage("en");
+
+        Assert.Equal(StubProjectService.LAUNCH, Show().FindComponent<Stub<ProjectTags>>().Instance.Parameters.Get(tags => tags.ProjectId));
+        _projects.Launch = _projects.Launch with { CanEdit = false };
+
+        Assert.Empty(Show().FindComponents<Stub<ProjectTags>>());
     }
 
     [Fact]
@@ -375,11 +402,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         _projects.Launch = _projects.LaunchWithClosedTasks;
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
 
         OpenFilter(page).Find("#group-done").Change(true);
 
-        Assert.Equal(["No section", "Polish", "Done"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish", "Done"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(["task-23", "task-24"], page.FindAll("#tasks-done li").Select(row => row.Id));
         Assert.Equal(["task-21"], page.FindAll("#tasks-none li").Select(row => row.Id));
         Assert.Equal(["task-22"], page.FindAll($"#tasks-{StubProjectService.SECTION} li").Select(row => row.Id));
@@ -387,7 +414,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#group-done").Change(false);
 
-        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
     }
 
     [Fact]
@@ -398,7 +425,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         OpenFilter(page).Find("#group-done").Change(true);
 
-        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
     }
 
     [Fact]
@@ -762,7 +789,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task The_pane_lists_subtasks_in_order_and_a_drop_or_an_arrow_key_on_a_handle_sends_how_far_one_moved()
+    public async Task The_pane_lists_subtasks_in_order_and_a_drop_or_an_arrow_key_on_a_handle_sends_where_one_moved()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -770,12 +797,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Equal(["Skeleton", "Skin weights"], page.FindAll("#subtasks li .subtask-name").Select(name => name.TextContent.Trim()));
         Assert.Equal("Move Skeleton. Drag it, or press the up and down arrow keys.", page.Find("#subtask-handle-41").GetAttribute("aria-label"));
-        await page.InvokeAsync(() => _dragging.DropAsync(new TaskDrop(41, null, 2)));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(41, null, 2)));
         page.Find("#subtask-handle-41").KeyDown(Key.Down);
         page.Find("#subtask-handle-42").KeyDown(Key.Up);
         page.Find("#subtask-handle-41").KeyDown(Key.Up);
 
-        Assert.Equal([(41L, 1), (41L, 1), (42L, -1)], _tasks.Moves.Select(move => (move.SubtaskId, move.Places)));
+        Assert.Equal([(41L, (long?)42L, true), (41L, 42L, true), (42L, 41L, false)], _tasks.Moves.Select(move => (move.SubtaskId, move.NeighbourId, move.IsAfterNeighbour)));
     }
 
     [Fact]
@@ -784,9 +811,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Assert.Equal(["", "31"], page.FindAll("#task-list [data-drop-list]").Select(list => list.GetAttribute("data-section-id") ?? string.Empty));
-        Assert.Equal(2, page.FindAll("#task-list [data-task-id] [data-drag-handle]").Count);
+        Assert.Equal(2, page.FindAll("#task-list .task-item [data-drag-handle]").Count);
 
-        await page.InvokeAsync(() => _dragging.DropAsync(new TaskDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 2)));
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
         Assert.Equal((21L, (long?)StubProjectService.SECTION, (long?)22, true), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
@@ -857,7 +884,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Clicking_outside_an_open_status_menu_closes_it()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Sections = [new ProjectSectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0)])] };
+        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0)])] };
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#task-21 .check-circle").Click();
 
@@ -1039,7 +1066,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal([new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)], _feed.Watching);
         _projects.Launch = _projects.Launch with
         {
-            Sections = [new ProjectSectionView(null, null, [.. _projects.Launch.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), _projects.Launch.Sections[1]],
+            Sections = [new SectionView(null, null, [.. _projects.Launch.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), _projects.Launch.Sections[1]],
         };
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)));
@@ -1054,7 +1081,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
         Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Subtasks = [.. _tasks.Tasks[21].Subtasks, new TaskRow(43, "Weight the paint", WorkStatus.ToDo, 0)] };
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { SubtaskSections = [new SectionView(null, null, [.. _tasks.Tasks[21].Subtasks, new TaskRow(43, "Weight the paint", WorkStatus.ToDo, 0)])] };
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
@@ -1096,7 +1123,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     private void ShowSetupAs(WorkStatus status) =>
         _projects.Launch = _projects.Launch with
         {
-            Sections = [new ProjectSectionView(null, null, [new TaskRow(StubProjectService.SETUP_TASK, "Set up the rig", status, 0)])],
+            Sections = [new SectionView(null, null, [new TaskRow(StubProjectService.SETUP_TASK, "Set up the rig", status, 0)])],
         };
 
     private void MakeLaunchPrivate(bool canEdit = true) =>

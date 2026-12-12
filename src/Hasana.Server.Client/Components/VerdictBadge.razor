@@ -1,0 +1,21 @@
+@using Hasana.Domain.Reviews
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="badge status-badge" data-status="@ColourOf(Verdict)">@(Verdict is { } given ? Localizer.Name(given) : Localizer["ReviewerWaiting"])</span>
+
+@code {
+    /// <summary>The verdict shown with the colour of the status it gives; null for a reviewer still waited on.</summary>
+    [Parameter]
+    public Verdict? Verdict { get; set; }
+
+    private static WorkStatus? ColourOf(Verdict? verdict) => verdict switch
+    {
+        Domain.Reviews.Verdict.Approve => WorkStatus.Approved,
+        Domain.Reviews.Verdict.RequestChanges => WorkStatus.ChangesRequested,
+        Domain.Reviews.Verdict.Reject => WorkStatus.ReviewRejected,
+        Domain.Reviews.Verdict.Comment => null,
+        _ => WorkStatus.InReview,
+    };
+}

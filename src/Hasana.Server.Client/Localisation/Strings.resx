@@ -144,12 +144,6 @@
   <data name="ReasonNumber" xml:space="preserve">
     <value>Reason {0}</value>
   </data>
-  <data name="MoveUp" xml:space="preserve">
-    <value>Move up</value>
-  </data>
-  <data name="MoveDown" xml:space="preserve">
-    <value>Move down</value>
-  </data>
   <data name="Teams" xml:space="preserve">
     <value>Teams</value>
   </data>
@@ -664,7 +658,7 @@
     <value>Guests are never assigned. Choose a lead, Dispatcher or member of the team.</value>
   </data>
   <data name="RefusalAssigneeNotInTeam" xml:space="preserve">
-    <value>Only people in the team that owns the task can be assigned to it.</value>
+    <value>That person is in no team the task can go to.</value>
   </data>
   <data name="Projects" xml:space="preserve">
     <value>Projects</value>
@@ -1059,9 +1053,6 @@
   <data name="TagNameLabel" xml:space="preserve">
     <value>Tag name</value>
   </data>
-  <data name="AddTagPlaceholder" xml:space="preserve">
-    <value>Add a tag</value>
-  </data>
   <data name="RemoveTag" xml:space="preserve">
     <value>Remove tag {0}</value>
   </data>
@@ -1090,7 +1081,7 @@
     <value>Enter the field's name, up to 200 characters.</value>
   </data>
   <data name="RefusalDuplicateFieldName" xml:space="preserve">
-    <value>Another field already has this name.</value>
+    <value>Another field of this project already has this name.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>Pick Text, Number or Dropdown.</value>
@@ -1108,7 +1099,7 @@
     <value>Enter the tag's name, up to 200 characters.</value>
   </data>
   <data name="RefusalUnknownTag" xml:space="preserve">
-    <value>This tag no longer exists. Reload the page.</value>
+    <value>This tag is no longer offered. Reload the page.</value>
   </data>
   <data name="RefusalTaskNeedsAHome" xml:space="preserve">
     <value>A task always stays in at least one project.</value>
@@ -1371,7 +1362,7 @@
   <data name="WindowDays" xml:space="preserve">
     <value>{0} days</value>
   </data>
-  <data name="MoveTaskHandle" xml:space="preserve">
+  <data name="MoveByHandle" xml:space="preserve">
     <value>Move {0}. Drag it, or press the up and down arrow keys.</value>
   </data>
   <data name="DragToMove" xml:space="preserve">
@@ -1433,5 +1424,347 @@
   </data>
   <data name="NoTeamProjects" xml:space="preserve">
     <value>This team owns no projects yet.</value>
+  </data>
+  <data name="AssigneeTeam" xml:space="preserve">
+    <value>Assignee team</value>
+  </data>
+  <data name="NoTeam" xml:space="preserve">
+    <value>No team</value>
+  </data>
+  <data name="PersonOfTeam" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="RequestedBy" xml:space="preserve">
+    <value>Requested by {0}</value>
+  </data>
+  <data name="SuggestedAssigneeIs" xml:space="preserve">
+    <value>Suggested assignee: {0}</value>
+  </data>
+  <data name="ReturnToIntake" xml:space="preserve">
+    <value>Return to Intake</value>
+  </data>
+  <data name="ReturnNote" xml:space="preserve">
+    <value>Why are you returning it?</value>
+  </data>
+  <data name="Intake" xml:space="preserve">
+    <value>Intake</value>
+  </data>
+  <data name="NoIntakeTasks" xml:space="preserve">
+    <value>Nothing is waiting here.</value>
+  </data>
+  <data name="InboxViewTeamIntake" xml:space="preserve">
+    <value>Team intake</value>
+  </data>
+  <data name="ActivityAssignedToTeam" xml:space="preserve">
+    <value>sent the task to {0}'s Intake</value>
+  </data>
+  <data name="ActivityReturnedToIntake" xml:space="preserve">
+    <value>returned the task to the Intake: {0}</value>
+  </data>
+  <data name="RefusalNotTheAssignee" xml:space="preserve">
+    <value>Only the task's assignee can return it to the Intake.</value>
+  </data>
+  <data name="RefusalClosedTaskNotReturned" xml:space="preserve">
+    <value>Reopen the task before returning it to the Intake.</value>
+  </data>
+  <data name="RefusalMissingNote" xml:space="preserve">
+    <value>Write a note saying why.</value>
+  </data>
+  <data name="RefusalNoteTooLong" xml:space="preserve">
+    <value>The note is too long.</value>
+  </data>
+  <data name="Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="RequestApproval" xml:space="preserve">
+    <value>Request approval</value>
+  </data>
+  <data name="ResubmitReview" xml:space="preserve">
+    <value>Request approval again</value>
+  </data>
+  <data name="Reviewers" xml:space="preserve">
+    <value>Reviewers</value>
+  </data>
+  <data name="ApprovalRuleLabel" xml:space="preserve">
+    <value>Approval rule</value>
+  </data>
+  <data name="ApprovalRuleAll" xml:space="preserve">
+    <value>All reviewers</value>
+  </data>
+  <data name="ApprovalRuleAnyOne" xml:space="preserve">
+    <value>Any one reviewer</value>
+  </data>
+  <data name="ApprovalRuleAtLeast" xml:space="preserve">
+    <value>A number of reviewers</value>
+  </data>
+  <data name="ApprovalsAsked" xml:space="preserve">
+    <value>Approvals needed</value>
+  </data>
+  <data name="VerdictChoice" xml:space="preserve">
+    <value>Your verdict</value>
+  </data>
+  <data name="VerdictApprove" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="VerdictRequestChanges" xml:space="preserve">
+    <value>Request changes</value>
+  </data>
+  <data name="VerdictReject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="VerdictComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="VerdictCommentLabel" xml:space="preserve">
+    <value>Comment on your verdict</value>
+  </data>
+  <data name="SendVerdict" xml:space="preserve">
+    <value>Send verdict</value>
+  </data>
+  <data name="ReviewerWaiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="ReviewRound" xml:space="preserve">
+    <value>Round {0}</value>
+  </data>
+  <data name="ReviewNoVerdicts" xml:space="preserve">
+    <value>No verdicts.</value>
+  </data>
+  <data name="ReviewWithdrawn" xml:space="preserve">
+    <value>Review withdrawn</value>
+  </data>
+  <data name="ReviewWaitingOn" xml:space="preserve">
+    <value>waiting on</value>
+  </data>
+  <data name="ReviewChangesRequestedBy" xml:space="preserve">
+    <value>Changes requested by</value>
+  </data>
+  <data name="ReviewRejectedBy" xml:space="preserve">
+    <value>Rejected by</value>
+  </data>
+  <data name="NamesTwo" xml:space="preserve">
+    <value>{0} and {1}</value>
+  </data>
+  <data name="ApprovedCountZero" xml:space="preserve">
+    <value>{0} of {1} approved</value>
+  </data>
+  <data name="ApprovedCountOne" xml:space="preserve">
+    <value>{0} of {1} approved</value>
+  </data>
+  <data name="ApprovedCountTwo" xml:space="preserve">
+    <value>{0} of {1} approved</value>
+  </data>
+  <data name="ApprovedCountFew" xml:space="preserve">
+    <value>{0} of {1} approved</value>
+  </data>
+  <data name="ApprovedCountMany" xml:space="preserve">
+    <value>{0} of {1} approved</value>
+  </data>
+  <data name="ApprovedCountOther" xml:space="preserve">
+    <value>{0} of {1} approved</value>
+  </data>
+  <data name="NamesAndOthersZero" xml:space="preserve">
+    <value>{0}, {1} and {2} others</value>
+  </data>
+  <data name="NamesAndOthersOne" xml:space="preserve">
+    <value>{0}, {1} and {2} other</value>
+  </data>
+  <data name="NamesAndOthersTwo" xml:space="preserve">
+    <value>{0}, {1} and {2} others</value>
+  </data>
+  <data name="NamesAndOthersFew" xml:space="preserve">
+    <value>{0}, {1} and {2} others</value>
+  </data>
+  <data name="NamesAndOthersMany" xml:space="preserve">
+    <value>{0}, {1} and {2} others</value>
+  </data>
+  <data name="NamesAndOthersOther" xml:space="preserve">
+    <value>{0}, {1} and {2} others</value>
+  </data>
+  <data name="RefusalMissingReviewer" xml:space="preserve">
+    <value>Pick at least one reviewer.</value>
+  </data>
+  <data name="RefusalDuplicateReviewer" xml:space="preserve">
+    <value>Name each reviewer once.</value>
+  </data>
+  <data name="RefusalAuthorCannotReview" xml:space="preserve">
+    <value>You can't review your own request.</value>
+  </data>
+  <data name="RefusalGuestCannotReview" xml:space="preserve">
+    <value>Guests of the task's team don't review its work.</value>
+  </data>
+  <data name="RefusalUnknownApprovalRule" xml:space="preserve">
+    <value>Pick an approval rule.</value>
+  </data>
+  <data name="RefusalInvalidApprovalCount" xml:space="preserve">
+    <value>Enter a number from 1 to the number of reviewers.</value>
+  </data>
+  <data name="RefusalReviewAlreadyRequested" xml:space="preserve">
+    <value>This task already has a review.</value>
+  </data>
+  <data name="RefusalNoReview" xml:space="preserve">
+    <value>This task has no review.</value>
+  </data>
+  <data name="RefusalReviewStillPending" xml:space="preserve">
+    <value>The review is still waiting on its reviewers.</value>
+  </data>
+  <data name="RefusalClosedTaskNotReviewed" xml:space="preserve">
+    <value>Reopen the task before requesting approval.</value>
+  </data>
+  <data name="RefusalNotAReviewer" xml:space="preserve">
+    <value>Only the task's reviewers give verdicts.</value>
+  </data>
+  <data name="RefusalReviewRoundOver" xml:space="preserve">
+    <value>This round is over.</value>
+  </data>
+  <data name="RefusalVerdictAlreadyGiven" xml:space="preserve">
+    <value>You already gave your verdict on this round.</value>
+  </data>
+  <data name="RefusalUnknownVerdict" xml:space="preserve">
+    <value>Pick a verdict.</value>
+  </data>
+  <data name="RefusalMissingVerdictComment" xml:space="preserve">
+    <value>A comment says why.</value>
+  </data>
+  <data name="RefusalVerdictCommentTooLong" xml:space="preserve">
+    <value>The comment is too long.</value>
+  </data>
+  <data name="RefusalStatusSetByReview" xml:space="preserve">
+    <value>The task's review sets this status.</value>
+  </data>
+  <data name="InboxViewReviewsForMe" xml:space="preserve">
+    <value>Reviews for me</value>
+  </data>
+  <data name="RefusalFieldNotOnTask" xml:space="preserve">
+    <value>This task no longer has this field. Reload the page.</value>
+  </data>
+  <data name="RefusalFieldOptionRemoved" xml:space="preserve">
+    <value>Options cannot be removed, and this field's options have changed. Reload the page.</value>
+  </data>
+  <data name="CopyField" xml:space="preserve">
+    <value>Copy a field</value>
+  </data>
+  <data name="FieldToCopy" xml:space="preserve">
+    <value>Field to copy</value>
+  </data>
+  <data name="ChooseField" xml:space="preserve">
+    <value>Choose a field</value>
+  </data>
+  <data name="FieldOfProject" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="EditNamed" xml:space="preserve">
+    <value>Edit {0}</value>
+  </data>
+  <data name="TakeOffList" xml:space="preserve">
+    <value>Take off the list</value>
+  </data>
+  <data name="TakeFieldOffList" xml:space="preserve">
+    <value>Take {0} off the list</value>
+  </data>
+  <data name="FieldsOffList" xml:space="preserve">
+    <value>Off the list</value>
+  </data>
+  <data name="PutBack" xml:space="preserve">
+    <value>Put back</value>
+  </data>
+  <data name="PutFieldBack" xml:space="preserve">
+    <value>Put {0} back</value>
+  </data>
+  <data name="NoProjectFields" xml:space="preserve">
+    <value>This project has no fields.</value>
+  </data>
+  <data name="ChangeReview" xml:space="preserve">
+    <value>Edit request</value>
+  </data>
+  <data name="SaveReview" xml:space="preserve">
+    <value>Save request</value>
+  </data>
+  <data name="CancelReview" xml:space="preserve">
+    <value>Cancel request</value>
+  </data>
+  <data name="ActivityReviewChanged" xml:space="preserve">
+    <value>changed the approval request</value>
+  </data>
+  <data name="ActivityReviewCancelled" xml:space="preserve">
+    <value>cancelled the approval request</value>
+  </data>
+  <data name="NewTag" xml:space="preserve">
+    <value>New tag</value>
+  </data>
+  <data name="NoProjectTags" xml:space="preserve">
+    <value>No tags in this project yet.</value>
+  </data>
+  <data name="AddNewTagTo" xml:space="preserve">
+    <value>Add new tag to {0}</value>
+  </data>
+  <data name="TagColourLabel" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="TagColourTeal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="TagColourBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="TagColourRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="TagColourYellow" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="TagColourPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="TagColourGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="TagColourOrange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="TagColourCyan" xml:space="preserve">
+    <value>Cyan</value>
+  </data>
+  <data name="TakeTagOffList" xml:space="preserve">
+    <value>Take {0} off the list</value>
+  </data>
+  <data name="TagSharedWith" xml:space="preserve">
+    <value>Also used by {0}. Changes show there too.</value>
+  </data>
+  <data name="TagSharedWithAndOthers" xml:space="preserve">
+    <value>Also used by {0} and other projects. Changes show there too.</value>
+  </data>
+  <data name="TagSharedWithOthers" xml:space="preserve">
+    <value>Also used by other projects. Changes show there too.</value>
+  </data>
+  <data name="RefusalDuplicateTagName" xml:space="preserve">
+    <value>Another tag already has this name.</value>
+  </data>
+  <data name="RefusalUnknownTagColour" xml:space="preserve">
+    <value>Pick one of the colours offered.</value>
+  </data>
+  <data name="RemoveSection" xml:space="preserve">
+    <value>Remove the section {0}</value>
+  </data>
+  <data name="ActivitySubtaskSectionAdded" xml:space="preserve">
+    <value>added the subtask section “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskSectionRenamed" xml:space="preserve">
+    <value>renamed the subtask section “{0}” to “{1}”</value>
+  </data>
+  <data name="ActivitySubtaskSectionMoved" xml:space="preserve">
+    <value>moved the subtask section “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskSectionRemoved" xml:space="preserve">
+    <value>removed the subtask section “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskSectioned" xml:space="preserve">
+    <value>moved the subtask “{0}” to the section “{1}”</value>
+  </data>
+  <data name="ActivitySubtaskUnsectioned" xml:space="preserve">
+    <value>moved the subtask “{0}” out of any section</value>
+  </data>
+  <data name="FromParentTask" xml:space="preserve">
+    <value>from the parent task</value>
   </data>
 </root>

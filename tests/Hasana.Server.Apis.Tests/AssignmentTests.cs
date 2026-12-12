@@ -96,15 +96,18 @@ public sealed class AssignmentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_parent_lead_is_not_assigned_in_a_team_below_without_a_membership_there()
+    public async Task A_parent_lead_is_not_assigned_in_a_team_below_without_a_membership_there_but_suggested_to_their_own_team()
     {
         long characters = await _workspace.CreateTeamAsync("Characters", _art);
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
         TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (characters, TeamRole.Member));
         long task = await sara.QuickAddAsync(await sara.CreateProjectAsync("Heroes", characters), "Sculpt");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotInTeam, () => sara.AssignAsync(task, lina.Id));
         Assert.DoesNotContain(lina.Id, (await sara.Tasks.GetAssignableAsync(task, Ct)).Select(person => person.Id));
+        await sara.AssignAsync(task, lina.Id);
+
+        TaskDetail detail = await sara.Tasks.GetTaskAsync(task, Ct);
+        Assert.Equal((null, "Art", lina.Id), (detail.Assignee?.Id, detail.AssigneeTeam!.Name, detail.SuggestedAssignee!.Id));
     }
 
     [Fact]
@@ -129,12 +132,11 @@ public sealed class AssignmentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Only_people_of_the_owning_team_are_assigned()
+    public async Task Outsiders_do_not_assign_and_unknown_people_and_tasks_are_refused()
     {
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotInTeam, () => _mona.AssignAsync(_task, outsider.Id));
         await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => outsider.AssignAsync(_task, _huda.Id));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.AssignAsync(_task, _huda.Id + 1000));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.AssignAsync(_task + 1000, _huda.Id));

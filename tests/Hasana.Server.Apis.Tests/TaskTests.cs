@@ -151,12 +151,12 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         long third = await AddSubtaskAsync(id, "Colour");
 
         Assert.Equal(["Outline", "Ink", "Colour"], await SubtaskNamesAsync(id));
-        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = third, Places = -2 }, Ct);
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = third, NeighbourId = first }, Ct);
         Assert.Equal(["Colour", "Outline", "Ink"], await SubtaskNamesAsync(id));
-        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = third, Places = 1 }, Ct);
-        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = first, Places = 5 }, Ct);
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = third, NeighbourId = first, IsAfterNeighbour = true }, Ct);
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = first, NeighbourId = second, IsAfterNeighbour = true }, Ct);
         Assert.Equal(["Colour", "Ink", "Outline"], await SubtaskNamesAsync(id));
-        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = second, Places = -9 }, Ct);
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = second, NeighbourId = third }, Ct);
         Assert.Equal(["Ink", "Colour", "Outline"], await SubtaskNamesAsync(id));
     }
 
@@ -181,7 +181,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => AddSubtaskAsync(id, " "));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => AddSubtaskAsync(id + 100, "Outline"));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = id, Places = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = id }, Ct));
     }
 
     [Theory]
@@ -204,7 +204,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
             () => person.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = WorkStatus.Done }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
-            () => person.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask, Places = 1 }, Ct));
+            () => person.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtask }, Ct));
     }
 
     private Task<long> AddSubtaskAsync(long parentId, string name) =>

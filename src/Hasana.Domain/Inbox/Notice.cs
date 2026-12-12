@@ -17,6 +17,6 @@ public sealed record Notice
     /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for an assignment or a mention in the task's description.</summary>
     public Comment? Comment { get; init; }
 
-    /// <summary>The id of the team mentioned; null unless the kind is <see cref="NoticeKind.MentionedYourTeam" />.</summary>
+    /// <summary>The id of the team mentioned, or whose Intake the task landed in; null for any other kind.</summary>
     public long? TeamId { get; init; }
 }

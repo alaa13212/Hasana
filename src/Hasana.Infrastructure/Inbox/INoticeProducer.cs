@@ -1,4 +1,5 @@
 using Hasana.Domain.Comments;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -8,6 +9,15 @@ internal interface INoticeProducer
 {
     /// <summary>Tells the person with <paramref name="assigneeId" /> that the caller assigned them <paramref name="task" />; nobody is told of assigning themselves.</summary>
     Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
+    Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people with <paramref name="reviewerIds" />, apart from the caller, that they are asked to review <paramref name="task" />.</summary>
+    Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken);
+
+    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which <paramref name="verdict" /> a reviewer gave; nobody is told of their own.</summary>
+    Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author

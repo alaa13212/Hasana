@@ -1,0 +1,110 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Names
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject ITagService TagService
+@inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="@(new LiveItem(LiveItemKind.ProjectTags, ProjectId))" OnChanged="LoadAsync"/>
+
+<PageSection Id="project-tags-section" Heading="@Localizer["Tags"]">
+    <Actions>
+        <FormDialog Id="new-project-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
+            <TextField Id="new-project-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
+        </FormDialog>
+    </Actions>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        <ItemList TItem="ProjectTagView" Id="project-tags" Items="_tags" IsPlain="true" EmptyText="@Localizer["NoProjectTags"]">
+            <ItemTemplate Context="tag">
+                @{ EditTagForm edit = EditOf(tag.Id); }
+                <span class="list-col-grow min-w-0"><TagChip Name="@tag.Name" Colour="tag.Colour"/></span>
+                <FormDialog @key="tag.Id" Id="@($"edit-tag-{tag.Id}")" Title="@Localizer["EditNamed", tag.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
+                            IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="LoadAsync">
+                    <TextField Id="@($"edit-tag-{tag.Id}-name")" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
+                    <EnumField TEnum="TagColour" Id="@($"edit-tag-{tag.Id}-colour")" Label="@Localizer["TagColourLabel"]" @bind-Value="edit.Colour"/>
+                    <div><TagChip Name="@edit.Name" Colour="edit.Colour"/></div>
+                    @if (tag.OtherProjectNames.Count > 0 || tag.IsInUnreadableProjects)
+                    {
+                        <p id="@($"edit-tag-{tag.Id}-shared")" class="text-muted text-sm">@SharedNote(tag)</p>
+                    }
+                </FormDialog>
+                <ActionButton Id="@($"unlist-tag-{tag.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
+                              AriaLabel="@Localizer["TakeTagOffList", tag.Name]" OnClick="() => TakeOffAsync(tag.Id)"/>
+            </ItemTemplate>
+        </ItemList>
+    </ChildContent>
+</PageSection>
+
+@code {
+    private readonly NewProjectTagForm _new = new();
+    private readonly Dictionary<long, EditTagForm> _edits = new();
+    private readonly Dictionary<long, (string Name, TagColour Colour)> _shown = new();
+    private IReadOnlyList<ProjectTagView>? _tags;
+
+    /// <summary>The id of the project whose tags are managed.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _tags = await TagService.GetProjectTagsAsync(ProjectId, CancellationToken.None);
+        foreach (ProjectTagView tag in _tags)
+            ResetIfChanged(tag);
+    }
+
+    /// <summary>Shows a tag's edit dialog as the tag now is, unless it is as it was, leaving what is being typed.</summary>
+    private void ResetIfChanged(ProjectTagView tag)
+    {
+        if (_shown.TryGetValue(tag.Id, out (string Name, TagColour Colour) shown) && shown == (tag.Name, tag.Colour))
+            return;
+
+        _shown[tag.Id] = (tag.Name, tag.Colour);
+        EditTagForm form = EditOf(tag.Id);
+        form.Name = tag.Name;
+        form.Colour = tag.Colour;
+    }
+
+    /// <summary>The answers of the dialog that edits the tag with <paramref name="tagId" />.</summary>
+    private EditTagForm EditOf(long tagId)
+    {
+        if (!_edits.TryGetValue(tagId, out EditTagForm? form))
+            _edits[tagId] = form = new EditTagForm { TagId = tagId };
+
+        return form;
+    }
+
+    /// <summary>The words that say which other projects a change of <paramref name="tag" /> shows in.</summary>
+    private RenderFragment SharedNote(ProjectTagView tag)
+    {
+        if (tag.OtherProjectNames.Count == 0)
+            return builder => builder.AddContent(0, Localizer["TagSharedWithOthers"]);
+
+        string names = string.Join(Localizer["ListSeparator"], tag.OtherProjectNames);
+        return Localizer.WithUserText(tag.IsInUnreadableProjects ? "TagSharedWithAndOthers" : "TagSharedWith", names);
+    }
+
+    private async Task CreateAsync(NewProjectTagForm form)
+    {
+        form.ProjectId = ProjectId;
+        await TagService.CreateTagAsync(form, CancellationToken.None);
+    }
+
+    private Task CreatedAsync()
+    {
+        _new.Name = string.Empty;
+        return LoadAsync();
+    }
+
+    private Task EditAsync(EditTagForm form) => TagService.EditTagAsync(form, CancellationToken.None);
+
+    private async Task TakeOffAsync(long tagId)
+    {
+        await ActAsync(() => TagService.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = ProjectId, TagId = tagId }, CancellationToken.None));
+        await LoadAsync();
+    }
+}

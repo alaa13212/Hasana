@@ -10,7 +10,7 @@
     </button>
     @if (_isOpen)
     {
-        <StatusMenu IdPrefix="picker-" TaskId="TaskId" Status="Status" OnPick="OnStatus" OnClose="Close"/>
+        <StatusMenu IdPrefix="picker-" TaskId="TaskId" Status="Status" IsReviewed="IsReviewed" OnPick="OnStatus" OnClose="Close"/>
     }
 </div>
 
@@ -24,6 +24,10 @@
     /// <summary>The status the task has now.</summary>
     [Parameter, EditorRequired]
     public WorkStatus Status { get; set; }
+
+    /// <summary>Whether the task has a review.</summary>
+    [Parameter]
+    public bool IsReviewed { get; set; }
 
     /// <summary>Runs with the status the person moves the task to.</summary>
     [Parameter]

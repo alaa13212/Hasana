@@ -25,7 +25,7 @@
                          @bind-Value="_form.MemberCapacity"/>
             <NumberField Id="backlog-completion-window" Label="@Localizer.Name(OrganisationSetting.BacklogCompletionWindow)"
                          Hint="@Localizer["BacklogCompletionWindowHint"]" @bind-Value="_form.BacklogCompletionWindowDays"/>
-            <NameListField Id="due-date-reasons" Legend="@Localizer.Name(OrganisationSetting.DueDateReasonPresets)" AddText="@Localizer["AddReason"]"
+            <NameListField TItem="string" Id="due-date-reasons" NameOf="name => name" Rename="(_, name) => name" NewItem="() => string.Empty" Legend="@Localizer.Name(OrganisationSetting.DueDateReasonPresets)" AddText="@Localizer["AddReason"]"
                            RowLabel="ReasonLabel" FixedLast="@Localizer["OtherReason"]" MaxLength="OrganisationSettings.MAX_DUE_DATE_REASON_PRESET_LENGTH"
                            @bind-Value="_form.DueDateReasonPresets"/>
             <NumberField Id="attachment-size-limit" Label="@Localizer["AttachmentSizeLimitMegabytes"]"

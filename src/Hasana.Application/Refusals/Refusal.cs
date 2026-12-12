@@ -194,7 +194,7 @@ public enum Refusal
     /// <summary>The person to assign is a Guest of the team, and Guests are never assigned.</summary>
     GuestCannotBeAssigned,
 
-    /// <summary>The person to assign does not belong to the team that owns the task.</summary>
+    /// <summary>The person to assign belongs to no team that the task can go to.</summary>
     AssigneeNotInTeam,
 
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
@@ -203,7 +203,7 @@ public enum Refusal
     /// <summary>The custom field name is empty or longer than the limit.</summary>
     MissingFieldName,
 
-    /// <summary>Another custom field already has this name, ignoring case.</summary>
+    /// <summary>Another custom field of the project already has this name, ignoring case.</summary>
     DuplicateFieldName,
 
     /// <summary>The custom field kind is not Text, Number or Dropdown.</summary>
@@ -218,11 +218,23 @@ public enum Refusal
     /// <summary>The value does not fit the custom field: text too long, or an option the field does not have.</summary>
     InvalidFieldValue,
 
+    /// <summary>The custom field is off its project's list, or the task no longer lives in that project.</summary>
+    FieldNotOnTask,
+
+    /// <summary>An edit of a Dropdown lacks an option the field has, or names one it does not have.</summary>
+    FieldOptionRemoved,
+
     /// <summary>The tag name is empty or longer than the limit.</summary>
     MissingTagName,
 
-    /// <summary>No tag has this id.</summary>
+    /// <summary>No tag the caller may use has this id.</summary>
     UnknownTag,
+
+    /// <summary>Another tag already has this name, ignoring case.</summary>
+    DuplicateTagName,
+
+    /// <summary>The colour is not one a tag can have.</summary>
+    UnknownTagColour,
 
     /// <summary>The task lives in no other project, and a task always keeps one.</summary>
     TaskNeedsAHome,
@@ -275,4 +287,67 @@ public enum Refusal
     UnknownInboxItem,
     /// <summary>The snooze period is not one of the named periods.</summary>
     UnknownSnoozePeriod,
+
+    /// <summary>Only a task's assignee returns it to the team's Intake.</summary>
+    NotTheAssignee,
+
+    /// <summary>A closed task does not go back to the Intake, which lists open tasks only.</summary>
+    ClosedTaskNotReturned,
+
+    /// <summary>A task is returned to the Intake with a note.</summary>
+    MissingNote,
+
+    /// <summary>The note is longer than the limit.</summary>
+    NoteTooLong,
+
+    /// <summary>A review names no reviewer, or none of its reviewers may review any more.</summary>
+    MissingReviewer,
+
+    /// <summary>A review names the same person twice.</summary>
+    DuplicateReviewer,
+
+    /// <summary>The person asking for a review is one of its reviewers.</summary>
+    AuthorCannotReview,
+
+    /// <summary>The person named is a Guest of the task's team, and Guests never review.</summary>
+    GuestCannotReview,
+
+    /// <summary>The approval rule is not all, any one or a number of the reviewers.</summary>
+    UnknownApprovalRule,
+
+    /// <summary>The number of Approves needed is missing, under 1 or over the number of reviewers.</summary>
+    InvalidApprovalCount,
+
+    /// <summary>The task already has a review; its next round asks the same reviewers.</summary>
+    ReviewAlreadyRequested,
+
+    /// <summary>The task has no review.</summary>
+    NoReview,
+
+    /// <summary>The current round is still waiting on its reviewers.</summary>
+    ReviewStillPending,
+
+    /// <summary>A closed task is reopened before a review of it is asked for.</summary>
+    ClosedTaskNotReviewed,
+
+    /// <summary>Only a review's reviewers give verdicts on it.</summary>
+    NotAReviewer,
+
+    /// <summary>The round answered was followed by another, or ended by a status set by hand.</summary>
+    ReviewRoundOver,
+
+    /// <summary>The reviewer already approved, requested changes or rejected in this round.</summary>
+    VerdictAlreadyGiven,
+
+    /// <summary>The verdict is not Approve, Request changes, Reject or Comment.</summary>
+    UnknownVerdict,
+
+    /// <summary>Every verdict but Approve comes with a comment.</summary>
+    MissingVerdictComment,
+
+    /// <summary>The verdict's comment is longer than the limit.</summary>
+    VerdictCommentTooLong,
+
+    /// <summary>In review, Changes requested, Review rejected and Approved come from a task's review, so are not set by hand on a task with one.</summary>
+    StatusSetByReview,
 }

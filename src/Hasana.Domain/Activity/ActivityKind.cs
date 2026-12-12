@@ -24,16 +24,31 @@ public enum ActivityKind
     /// <summary>A subtask was moved to another place among its siblings, with the target id and its name as the to value.</summary>
     SubtaskMoved,
 
-    /// <summary>A custom field's value was set, with the field's name as the from value and the value as the to value.</summary>
+    /// <summary>A section was added among the subtasks, with its name as the to value.</summary>
+    SubtaskSectionAdded,
+
+    /// <summary>A section of the subtasks was renamed, from and to.</summary>
+    SubtaskSectionRenamed,
+
+    /// <summary>A section of the subtasks was moved to another place, with its name as the to value.</summary>
+    SubtaskSectionMoved,
+
+    /// <summary>A section of the subtasks was removed, with its name as the from value.</summary>
+    SubtaskSectionRemoved,
+
+    /// <summary>A subtask moved to another section, with its name as the from value, the section's name as the to value (none for no section) and the subtask's id as the target id.</summary>
+    SubtaskSectioned,
+
+    /// <summary>A custom field's value was set, with the field's name as the from value, the value as the to value and the field's id as the target id.</summary>
     FieldSet,
 
-    /// <summary>A custom field's value was cleared, with the field's name as the from value.</summary>
+    /// <summary>A custom field's value was cleared, with the field's name as the from value and the field's id as the target id.</summary>
     FieldCleared,
 
-    /// <summary>A tag was added, with its name as the to value.</summary>
+    /// <summary>A tag was added, with its name as the to value and its id as the target id.</summary>
     TagAdded,
 
-    /// <summary>A tag was removed, with its name as the from value.</summary>
+    /// <summary>A tag was removed, with its name as the from value and its id as the target id.</summary>
     TagRemoved,
 
     /// <summary>The task was added to a project, with the project's name as the to value and its id as the target id.</summary>
@@ -44,4 +59,16 @@ public enum ActivityKind
 
     /// <summary>The task moved to another section or place in a project, with the project's name as the from value, the section's name as the to value (none for no section) and the project's id as the target id.</summary>
     HomeMoved,
+
+    /// <summary>The task was sent to a team's Intake, with the team's name as the to value and its id as the target id.</summary>
+    AssignedToTeam,
+
+    /// <summary>The assignee returned the task to their team's Intake, with their note as the to value and the team's id as the target id.</summary>
+    ReturnedToIntake,
+
+    /// <summary>The reviewers or the approval rule of the task's review changed.</summary>
+    ReviewChanged,
+
+    /// <summary>The pending round of the task's review was cancelled.</summary>
+    ReviewCancelled,
 }

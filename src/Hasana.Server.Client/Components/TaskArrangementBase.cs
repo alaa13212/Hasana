@@ -1,7 +1,9 @@
 using Hasana.Application.Projects;
+using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
@@ -11,8 +13,10 @@ public abstract class TaskArrangementBase : ActingComponentBase, IAsyncDisposabl
 {
     protected const string DONE_KEY = "done";
 
-    private IAsyncDisposable? _dragging;
-    private string _dropLists = string.Empty;
+    /// <summary>What the element ids of a project's sections start with.</summary>
+    protected const string SECTION_PREFIX = "section-";
+
+    private ListDragging? _dragging;
 
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
@@ -45,11 +49,17 @@ public abstract class TaskArrangementBase : ActingComponentBase, IAsyncDisposabl
     protected DoneSplit Shown => DoneSplit.Of(Detail.Sections, IsDoneGrouped);
 
     /// <summary>The sections shown: all of them but the one for tasks in no section when it is empty beside named ones.</summary>
-    protected IEnumerable<ProjectSectionView> ShownSections =>
+    protected IEnumerable<SectionView> ShownSections =>
         Shown.Sections.Where(section => section.Id is not null || section.Tasks.Count > 0 || Detail.Sections.Count == 1);
 
     [Inject]
+    protected IBrowserElements Elements { get; set; } = null!;
+
+    [Inject]
     private ITaskHomeService HomeService { get; set; } = null!;
+
+    [Inject]
+    private IProjectService ProjectService { get; set; } = null!;
 
     [Inject]
     private IBrowserDragging Dragging { get; set; } = null!;
@@ -67,35 +77,46 @@ public abstract class TaskArrangementBase : ActingComponentBase, IAsyncDisposabl
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        string dropLists = Detail.CanEdit ? string.Join(',', ShownSections.Select(section => KeyOf(section.Id))) : string.Empty;
-        if (dropLists == _dropLists)
-            return;
-
-        _dropLists = dropLists;
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-
-        _dragging = dropLists.Length == 0 ? null : await Dragging.EnableAsync(Root, DropAsync);
+        _dragging ??= new ListDragging(Dragging, DropAsync);
+        await _dragging.FollowAsync(Root, Detail.CanEdit ? string.Join(',', ShownSections.Select(ListNameOf)) : string.Empty);
     }
 
     /// <summary>Moves a task to the place it was dropped in.</summary>
-    protected Task MoveAsync(TaskDrop drop) => ActAsync(() => HomeService.MoveTaskAsync(FormFor(drop), CancellationToken.None));
+    protected Task MoveAsync(ItemDrop drop) => ActAsync(() => HomeService.MoveTaskAsync(FormFor(drop), CancellationToken.None));
 
-    private Task DropAsync(TaskDrop drop) => InvokeAsync(() => MoveAsync(drop));
+    protected Task RenameSectionAsync(RenameSectionForm form) => ProjectService.RenameSectionAsync(form, CancellationToken.None);
 
-    /// <summary>The move a drop asks, naming the task shown that it lands before, or else the one it lands after.</summary>
-    private MoveTaskForm FormFor(TaskDrop drop)
+    protected Task RemoveSectionAsync(long sectionId) =>
+        ActAsync(() => ProjectService.RemoveSectionAsync(new RemoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId }, CancellationToken.None));
+
+    /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>
+    protected async Task NudgeSectionAsync(long sectionId, int places)
     {
-        List<TaskRow> others = Shown.Sections.Single(section => section.Id == drop.SectionId).Tasks.Where(task => task.Id != drop.TaskId).ToList();
-        bool isPastLast = drop.Position > others.Count;
-        TaskRow? neighbour = isPastLast ? others.LastOrDefault() : others[drop.Position - 1];
+        if (!Detail.Sections.CanMove(sectionId, places))
+            return;
+
+        await MoveSectionAsync(sectionId, places);
+        await Elements.FocusAsync(SectionHeading.HandleIdOf(SECTION_PREFIX, sectionId));
+    }
+
+    /// <summary>What names a section's drop list, which is drawn anew as the tasks in no section come and go.</summary>
+    private static string ListNameOf(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : KeyOf(section.Id);
+
+    private Task MoveSectionAsync(long sectionId, int places) =>
+        ActAsync(() => ProjectService.MoveSectionAsync(new MoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId, Places = places }, CancellationToken.None));
+
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Detail.Sections.PlacesMoved(drop)) : MoveAsync(drop));
+
+    private MoveTaskForm FormFor(ItemDrop drop)
+    {
+        Neighbour neighbour = Shown.Sections.NeighbourOf(drop);
         return new MoveTaskForm
         {
-            TaskId = drop.TaskId,
+            TaskId = drop.ItemId,
             ProjectId = Detail.Id,
             SectionId = drop.SectionId,
-            NeighbourId = neighbour?.Id,
-            IsAfterNeighbour = isPastLast && neighbour is not null,
+            NeighbourId = neighbour.TaskId,
+            IsAfterNeighbour = neighbour.IsAfter,
         };
     }
 }

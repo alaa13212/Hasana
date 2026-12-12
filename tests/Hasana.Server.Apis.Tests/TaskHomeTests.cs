@@ -89,12 +89,79 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_subtask_cannot_be_added_to_a_project_of_its_own()
+    public async Task A_subtask_at_any_depth_inherits_its_parents_projects_and_can_be_added_to_others_and_taken_out_again()
     {
-        long task = await _mona.QuickAddAsync(_backlog, "Sketch the hero");
-        long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Thumbnails" }, Ct);
+        (_, long child, long grandchild) = await AddFamilyAsync();
+        Assert.Equal([(_backlog, true)], await HomesOf(_mona, grandchild));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = subtask, ProjectId = _delivery }, Ct));
+        await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = child, ProjectId = _delivery }, Ct);
+
+        Assert.Equal([(_backlog, true), (_delivery, false)], await HomesOf(_mona, child));
+        Assert.Equal([(_backlog, true), (_delivery, true)], await HomesOf(_mona, grandchild));
+        Assert.Equal(["Thumbnails"], await RowsOf(_delivery));
+        Assert.Equal(["Sketch the hero"], await RowsOf(_backlog));
+        await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = grandchild, ProjectId = _delivery }, Ct);
+        Assert.Equal(["Thumbnails"], await RowsOf(_delivery));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TaskNotInProject, () => RemoveAsync(_huda, (grandchild, _delivery)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TaskNotInProject, () => RemoveAsync(_mona, (child, _backlog)));
+
+        await RemoveAsync(_huda, (child, _delivery));
+
+        Assert.Equal([(_backlog, true)], await HomesOf(_mona, child));
+        Assert.Empty(await RowsOf(_delivery));
+    }
+
+    [Fact]
+    public async Task A_subtask_added_to_a_project_moves_among_its_sections()
+    {
+        (_, long child, _) = await AddFamilyAsync();
+        long review = await _huda.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _delivery, Name = "Review" }, Ct);
+        await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = child, ProjectId = _delivery }, Ct);
+
+        await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = child, ProjectId = _delivery, SectionId = review }, Ct);
+
+        TaskHomeView home = (await _huda.Tasks.GetTaskAsync(child, Ct)).Homes.Single(item => item.ProjectId == _delivery);
+        Assert.Equal(("Review", false), (home.SectionName, home.IsInherited));
+    }
+
+    [Fact]
+    public async Task Handing_a_task_over_hands_over_its_subtasks_at_any_depth_but_not_by_taking_a_subtask_out()
+    {
+        (long task, long child, long grandchild) = await AddFamilyAsync();
+        await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = child, ProjectId = _delivery }, Ct);
+        await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _delivery }, Ct);
+
+        await RemoveAsync(_mona, (task, _backlog));
+
+        foreach (long id in new[] { task, child, grandchild })
+        {
+            TaskDetail detail = await _huda.Tasks.GetTaskAsync(id, Ct);
+            Assert.Equal((_delivery, true), (detail.ProjectId, detail.CanEdit));
+            Assert.False((await _mona.Tasks.GetTaskAsync(id, Ct)).CanEdit);
+        }
+
+        await RemoveAsync(_huda, (child, _delivery));
+
+        Assert.Equal(_delivery, (await _huda.Tasks.GetTaskAsync(child, Ct)).ProjectId);
+        Assert.Equal([(_delivery, true)], await HomesOf(_huda, child));
+    }
+
+    [Fact]
+    public async Task Adding_a_private_subtask_to_a_public_project_opens_it_and_what_is_under_it_but_not_what_is_above()
+    {
+        long engineering = (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _delivery }, Ct)).TeamId;
+        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        long task = await _huda.QuickAddAsync(secret, "Plan the reorg");
+        long child = await _huda.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "List the teams" }, Ct);
+        long grandchild = await _huda.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Ask the leads" }, Ct);
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => omar.Tasks.GetTaskAsync(grandchild, Ct));
+
+        await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = child, ProjectId = _delivery }, Ct);
+
+        Assert.Equal([(_delivery, false)], await HomesOf(omar, child));
+        Assert.Equal([(_delivery, true)], await HomesOf(omar, grandchild));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => omar.Tasks.GetTaskAsync(task, Ct));
     }
 
     [Fact]
@@ -303,5 +370,23 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
         ProjectDetail view = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _backlog }, Ct);
         Assert.Equal(expected.NoSection, view.Sections.Single(item => item.Id is null).Tasks.Select(row => row.Name));
         Assert.Equal(expected.Doing, view.Sections.Single(item => item.Id == section).Tasks.Select(row => row.Name));
+    }
+
+    private static async Task<IEnumerable<(long, bool)>> HomesOf(TestWorkspace.Member reader, long task) =>
+        (await reader.Tasks.GetTaskAsync(task, Ct)).Homes.Select(home => (home.ProjectId, home.IsInherited));
+
+    private static Task RemoveAsync(TestWorkspace.Member member, (long TaskId, long ProjectId) home) =>
+        member.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = home.TaskId, ProjectId = home.ProjectId }, Ct);
+
+    private async Task<IEnumerable<string>> RowsOf(long project) =>
+        (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct)).Sections.SelectMany(section => section.Tasks).Select(row => row.Name);
+
+    /// <summary>A task in the Backlog with a subtask that has one of its own.</summary>
+    private async Task<(long Task, long Child, long Grandchild)> AddFamilyAsync()
+    {
+        long task = await _mona.QuickAddAsync(_backlog, "Sketch the hero");
+        long child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Thumbnails" }, Ct);
+        long grandchild = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Pick a pose" }, Ct);
+        return (task, child, grandchild);
     }
 }

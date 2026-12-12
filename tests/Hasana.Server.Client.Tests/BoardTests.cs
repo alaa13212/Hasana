@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Sections;
 using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
@@ -9,6 +10,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,7 @@ public sealed class BoardTests : LocalisedContextBase
 
     public BoardTests()
     {
+        ComponentFactories.AddStub<ProjectFields>();
         Services.AddSingleton<IProjectService>(_projects);
         Services.AddSingleton<ITaskService>(_tasks);
         Services.AddSingleton<ITaskHomeService>(_homes);
@@ -50,7 +53,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal([noSection + "1", "Polish1"], page.FindAll("#board h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([noSection + "1", "Polish1"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal("Set up the rig", page.Find("#board-column-none #board-task-name-21").TextContent.Trim());
         Assert.Equal("Review shots", page.Find("#board-column-31 #board-task-name-22").TextContent.Trim());
         Assert.Equal(addSection, page.Find("#board > :last-child #add-section-form button").TextContent);
@@ -66,7 +69,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         Assert.Equal("In progress", page.Find("#board-task-21 .badge").TextContent);
         Assert.Equal("2 subtasks", page.Find("#board-task-21 .text-sm").TextContent);
-        Assert.Equal(["21", "22"], page.FindAll("#board [data-task-id]").Select(card => card.GetAttribute("data-task-id")));
+        Assert.Equal(["21", "22"], page.FindAll("#board .board-card").Select(card => card.GetAttribute("data-drag-id")));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
     }
 
@@ -88,7 +91,7 @@ public sealed class BoardTests : LocalisedContextBase
     {
         UseLanguage("en");
         TaskRow task = new(21, "Set up the rig", WorkStatus.ToDo, 0, new PersonSummary(4, "Huda Karim", "huda@example.com"));
-        _projects.Launch = _projects.Launch with { Sections = [new ProjectSectionView(null, null, [task])] };
+        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [task])] };
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -115,7 +118,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         OpenFilter(page).Find("#group-done").Change(true);
 
-        Assert.Equal(["No section1", "Polish1", "Done2"], page.FindAll("#board h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section1", "Polish1", "Done2"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(["board-task-23", "board-task-24"], page.FindAll("#board-column-done article").Select(card => card.Id));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
         Assert.Empty(page.FindAll("#quick-add-done"));
@@ -152,7 +155,7 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Assert.True(_board.IsDragging);
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, StubProjectService.SECTION, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 1)));
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
         Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
@@ -166,8 +169,8 @@ public sealed class BoardTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, StubProjectService.SECTION, 2)));
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, null, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, null, 1)));
 
         Assert.Equal([((long?)22, true), (null, false)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
     }
@@ -180,8 +183,8 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         OpenFilter(page).Find("#group-done").Change(true);
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(StubProjectService.REVIEW_TASK, null, 1)));
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(StubProjectService.REVIEW_TASK, null, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(StubProjectService.REVIEW_TASK, null, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(StubProjectService.REVIEW_TASK, null, 2)));
 
         Assert.Equal([((long?)StubProjectService.SETUP_TASK, false), (StubProjectService.SETUP_TASK, true)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
     }
@@ -193,7 +196,7 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         _homes.Refusal = Refusal.ProjectChangeNotAllowed;
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, null, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, null, 2)));
 
         Assert.Contains("can create and change its projects", page.Find("#board-refusal, [role=alert]").TextContent);
     }

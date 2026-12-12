@@ -5,6 +5,10 @@ public enum InboxView
 {
     AssignedToMe,
 
+    TeamIntake,
+
+    ReviewsForMe,
+
     Activity,
 
     Snoozed,

@@ -13,6 +13,8 @@ namespace Hasana.Infrastructure.Activity;
 internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility) : ITaskActivityService
 {
     private static readonly ActivityKind[] PROJECT_KINDS = [ActivityKind.HomeAdded, ActivityKind.HomeRemoved, ActivityKind.HomeMoved];
+    private static readonly ActivityKind[] FIELD_KINDS = [ActivityKind.FieldSet, ActivityKind.FieldCleared];
+    private static readonly ActivityKind[] TAG_KINDS = [ActivityKind.TagAdded, ActivityKind.TagRemoved];
 
     public async Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -22,10 +24,40 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             .OrderByDescending(activity => activity.At).ThenByDescending(activity => activity.Id)
             .ToListAsync(cancellationToken);
         entries = await WithoutUnreadableProjectsAsync(entries, cancellationToken);
+        entries = await WithoutUnreadableFieldsAsync(entries, cancellationToken);
+        entries = await WithoutHiddenTagsAsync(taskId, entries, cancellationToken);
         long[] targetIds = entries.Where(entry => entry.Kind == ActivityKind.Assigned).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
         Dictionary<long, Person> targets = await db.People.AsNoTracking().Where(person => targetIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
         return entries.Select(entry => new ActivityView(PersonSummary.From(entry.Actor), entry.At, entry.Kind, entry.From, entry.To,
             entry.Kind == ActivityKind.Assigned ? PersonSummary.From(targets[entry.TargetId!.Value]) : null)).ToList();
+    }
+
+    /// <summary>Leaves out the changes of fields whose project the caller may not read.</summary>
+    private async Task<List<TaskActivity>> WithoutUnreadableFieldsAsync(List<TaskActivity> entries, CancellationToken cancellationToken)
+    {
+        long[] fieldIds = entries.Where(entry => FIELD_KINDS.Contains(entry.Kind)).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+        if (fieldIds.Length == 0)
+            return entries;
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        HashSet<long> readableFields = (await db.CustomFields.Where(field => fieldIds.Contains(field.Id) && readableProjects.Contains(field.ProjectId))
+            .Select(field => field.Id).ToListAsync(cancellationToken)).ToHashSet();
+        return entries.Where(entry => !FIELD_KINDS.Contains(entry.Kind) || readableFields.Contains(entry.TargetId!.Value)).ToList();
+    }
+
+    /// <summary>Leaves out the changes of tags that no home of the task the caller may read lists.</summary>
+    private async Task<List<TaskActivity>> WithoutHiddenTagsAsync(long taskId, List<TaskActivity> entries, CancellationToken cancellationToken)
+    {
+        if (!entries.Any(entry => TAG_KINDS.Contains(entry.Kind)))
+            return entries;
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        List<long> homes = await db.HomesOf(taskId).Where(home => readableProjects.Contains(home.ProjectId))
+            .Select(home => home.ProjectId).ToListAsync(cancellationToken);
+        HashSet<long> shown = (await db.TagsListedBy(homes).Select(tag => tag.Id).ToListAsync(cancellationToken)).ToHashSet();
+        return entries.Where(entry => !TAG_KINDS.Contains(entry.Kind) || shown.Contains(entry.TargetId!.Value)).ToList();
     }
 
     private async Task<List<TaskActivity>> WithoutUnreadableProjectsAsync(List<TaskActivity> entries, CancellationToken cancellationToken)

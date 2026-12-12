@@ -18,9 +18,9 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
-    /// <summary>The id of the project whose tasks can be mentioned: one the person may read and that lists the task.</summary>
+    /// <summary>The id of the project whose tasks can be mentioned: one the person may read and that lists the task; null when they may read none.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public long? ProjectId { get; set; }
 
     /// <summary>Runs once a comment was added.</summary>
     [Parameter]

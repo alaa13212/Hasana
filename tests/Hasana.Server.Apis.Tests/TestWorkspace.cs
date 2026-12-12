@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
@@ -103,10 +104,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     private Member SignedIn(CookieContainer browser, long id) =>
-        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser));
+        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser));
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
-    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers)
+    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections)
     {
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
 
@@ -123,5 +124,11 @@ internal sealed class TestWorkspace : IAsyncDisposable
             Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId }, Ct);
 
         public Task<long> QuickAddAsync(QuickAddForm form) => Tasks.QuickAddAsync(form, Ct);
+
+        public Task AssignTeamAsync(long taskId, long teamId) =>
+            Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, TeamId = teamId }, Ct);
+
+        public Task ReturnAsync(long taskId, string note) =>
+            Tasks.ReturnTaskAsync(new ReturnTaskForm { TaskId = taskId, Note = note }, Ct);
     }
 }

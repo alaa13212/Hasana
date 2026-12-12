@@ -1,0 +1,183 @@
+using Bunit;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class ProjectFieldsTests : LocalisedContextBase
+{
+    private readonly StubCustomFieldService _fields = new();
+    private readonly StubBrowserDragging _dragging = new();
+    private readonly StubChangeFeed _changes = new();
+
+    public ProjectFieldsTests()
+    {
+        Services.AddSingleton<ICustomFieldService>(_fields);
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IChangeFeed>(_changes);
+        _fields.Fields.AddRange(
+        [
+            new CustomFieldSummary(1, "Notes", CustomFieldKind.Text, []),
+            new CustomFieldSummary(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")]),
+            new CustomFieldSummary(4, "Retired", CustomFieldKind.Number, [], false),
+        ]);
+    }
+
+    [Theory]
+    [InlineData("en", "Fields", "New custom field", "Copy a field", "Off the list", "Put back", "Text")]
+    [InlineData("ar", "الحقول", "حقل مخصص جديد", "نسخ حقل", "خارج القائمة", "إعادة", "نص")]
+    public void The_list_speaks_its_language_and_fits_a_phone(string code, string heading, string create, string copy, string offList, string putBack, string kind)
+    {
+        UseLanguage(code);
+        _fields.Cloneable.Add(new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas"));
+
+        IRenderedComponent<ProjectFields> list = Show();
+
+        Assert.Equal(heading, list.Find("#project-fields-section h2").TextContent);
+        Assert.Equal(create, list.Find("#new-field-open").TextContent.Trim());
+        Assert.Equal(copy, list.Find("#copy-field-open").TextContent.Trim());
+        Assert.Equal(offList, list.Find("#fields-off-list h3").TextContent);
+        Assert.Equal(putBack, list.Find("#relist-field-4").TextContent.Trim());
+        Assert.Contains(kind, list.Find("#project-fields li").TextContent);
+        Assert.Empty(list.FindAll("#move-up, [id$=-up], [id$=-down]"));
+        AssertFitsAPhone(list);
+    }
+
+    [Fact]
+    public async Task Listed_fields_are_moved_by_the_arrow_keys_on_their_handles_and_by_dragging()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+
+        Assert.Equal(["1", "3"], list.FindAll("#project-fields > li").Select(row => row.GetAttribute("data-drag-id")));
+        list.Find("#field-handle-1").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
+        list.Find("#field-handle-1").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        await list.InvokeAsync(() => _dragging.DropOnFirstAsync(new ItemDrop(3, null, 1)));
+
+        Assert.Equal([(1L, 1), (3L, -1)], _fields.Moves.Select(move => (move.FieldId, move.Places)));
+    }
+
+    [Fact]
+    public void A_field_is_taken_off_the_list_and_one_off_it_is_put_back()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+
+        Assert.Equal("Take Notes off the list", list.Find("#unlist-field-1").GetAttribute("aria-label"));
+        list.Find("#unlist-field-1").Click();
+        list.Find("#relist-field-4").Click();
+
+        Assert.Equal([(1L, false), (4L, true)], _fields.Listings.Select(listing => (listing.FieldId, listing.IsListed)));
+    }
+
+    [Fact]
+    public void A_field_is_created_in_the_project_with_a_name_a_kind_and_for_a_dropdown_its_options_in_the_order_given()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+
+        Assert.Empty(list.FindAll("#new-field-options-add"));
+        list.Find("#new-field-name").Change("Risk");
+        list.Find("#new-field-kind").Change(((int)CustomFieldKind.Dropdown).ToString());
+        list.Find("#new-field-options-add").Click();
+        list.Find("#new-field-options-add").Click();
+        list.Find("#new-field-options-0").Change("High");
+        list.Find("#new-field-options-1").Change("Low");
+        list.Find("#new-field-options-1-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
+        list.Find("#new-field-form").Submit();
+
+        NewCustomFieldForm sent = Assert.Single(_fields.Created);
+        Assert.Equal((5L, "Risk", CustomFieldKind.Dropdown), (sent.ProjectId, sent.Name, sent.Kind));
+        Assert.Equal(["Low", "High"], sent.OptionNames);
+    }
+
+    [Fact]
+    public void A_field_without_a_name_is_not_sent()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+
+        list.Find("#new-field-form").Submit();
+
+        Assert.Empty(_fields.Created);
+    }
+
+    [Fact]
+    public void A_field_and_its_options_are_renamed_added_to_and_reordered_without_a_way_to_remove_what_it_has()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+
+        Assert.Equal("Edit Size", list.Find("#edit-field-3-open").GetAttribute("aria-label"));
+        list.Find("#edit-field-3-name").Change("T-shirt size");
+        list.Find("#edit-field-3-options-add").Click();
+        list.Find("#edit-field-3-options-2").Change("Huge");
+        list.Find("#edit-field-3-options-1").Change("Big");
+        list.Find("#edit-field-3-options-1-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
+
+        Assert.Empty(list.FindAll("#edit-field-3-options-0-remove, #edit-field-3-options-1-remove"));
+        Assert.NotEmpty(list.FindAll("#edit-field-3-options-2-remove"));
+        list.Find("#edit-field-3-form").Submit();
+
+        EditCustomFieldForm sent = Assert.Single(_fields.Edits);
+        Assert.Equal((3L, "T-shirt size"), (sent.FieldId, sent.Name));
+        Assert.Equal([new FieldOptionAnswer(11, "Big"), new FieldOptionAnswer(10, "Small"), new FieldOptionAnswer(null, "Huge")], sent.Options);
+        Assert.Empty(list.FindAll("#edit-field-1-options-add"));
+    }
+
+    [Fact]
+    public void A_field_of_another_project_is_copied_into_this_one_and_nothing_is_offered_when_there_is_none()
+    {
+        UseLanguage("en");
+
+        Assert.Empty(Show().FindAll("#copy-field-open"));
+        _fields.Cloneable.Add(new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas"));
+        IRenderedComponent<ProjectFields> list = Show();
+
+        Assert.Contains("Risk · Ideas", list.Find("#copy-field-source").TextContent);
+        list.Find("#copy-field-source").Change("1");
+        list.Find("#copy-field-form").Submit();
+
+        CloneFieldForm sent = Assert.Single(_fields.Cloned);
+        Assert.Equal((5L, (long?)9L), (sent.ProjectId, sent.FieldId));
+    }
+
+    [Fact]
+    public void What_the_server_refuses_is_shown()
+    {
+        UseLanguage("en");
+        _fields.Refusal = Refusal.DuplicateFieldName;
+        IRenderedComponent<ProjectFields> list = Show();
+
+        list.Find("#new-field-name").Change("Notes");
+        list.Find("#new-field-form").Submit();
+
+        Assert.Equal("Another field of this project already has this name.", list.Find("#new-field-form [role=alert]").TextContent.Trim());
+
+        list.Find("#unlist-field-1").Click();
+
+        Assert.Contains("Another field of this project already has this name.", list.Find("#project-fields-section").TextContent);
+    }
+
+    [Fact]
+    public async Task A_change_by_someone_else_reloads_the_list()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+        _fields.Fields.Add(new CustomFieldSummary(8, "Theme", CustomFieldKind.Text, []));
+
+        await list.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.ProjectFields, 5)));
+
+        Assert.Contains("Theme", list.Find("#project-fields").TextContent);
+    }
+
+    private IRenderedComponent<ProjectFields> Show() => Render<ProjectFields>(parameters => parameters.Add(fields => fields.ProjectId, 5));
+}

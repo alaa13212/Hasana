@@ -8,6 +8,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -48,7 +49,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
+    public DbSet<SubtaskSection> SubtaskSections => Set<SubtaskSection>();
+
     public DbSet<TaskHome> TaskHomes => Set<TaskHome>();
+
+    public DbSet<TaskAncestor> TaskAncestors => Set<TaskAncestor>();
 
     public DbSet<CustomField> CustomFields => Set<CustomField>();
 
@@ -60,6 +65,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskTag> TaskTags => Set<TaskTag>();
 
+    public DbSet<ProjectTag> ProjectTags => Set<ProjectTag>();
+
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
     public DbSet<Comment> Comments => Set<Comment>();
@@ -70,6 +77,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
 
+    public DbSet<WorkReview> WorkReviews => Set<WorkReview>();
+
+    public DbSet<ReviewReviewer> ReviewReviewers => Set<ReviewReviewer>();
+
+    public DbSet<ReviewRound> ReviewRounds => Set<ReviewRound>();
+
+    public DbSet<ReviewVerdict> ReviewVerdicts => Set<ReviewVerdict>();
+
     public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
 
     public DbSet<SeenGroup> SeenGroups => Set<SeenGroup>();
@@ -79,6 +94,18 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
+
+    /// <summary>The homes of a task and of every task above it, which together are the projects it lives in.</summary>
+    public IQueryable<TaskHome> HomesOf(long taskId)
+    {
+        IQueryable<long> lineage = TaskAncestors.Where(above => above.TaskId == taskId).Select(above => above.AncestorId)
+            .Concat(Tasks.Where(task => task.Id == taskId).Select(task => task.Id));
+        return TaskHomes.Where(home => lineage.Contains(home.TaskId));
+    }
+
+    /// <summary>The tags that any of <paramref name="projectIds" /> lists.</summary>
+    public IQueryable<Tag> TagsListedBy(IReadOnlyCollection<long> projectIds) =>
+        Tags.Where(tag => tag.Listings.Any(listing => projectIds.Contains(listing.ProjectId)));
 
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public Task<TeamSource> ReadTeamSourceAsync(CancellationToken cancellationToken) =>

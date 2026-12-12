@@ -1,71 +1,105 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.People;
+using Hasana.Domain.Positions;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IProjectAccess access, IAssignmentGate assignments, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IProjectAccess access, IVisibility visibility, IAssignmentGate assignments, ITaskReviews reviews, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         await db.Entry(task).Reference(item => item.Assignee).LoadAsync(cancellationToken);
-        List<TaskRow> subtasks = await db.Tasks.AsNoTracking()
-            .Where(subtask => subtask.ParentId == taskId)
-            .OrderBy(subtask => subtask.Position)
-            .ThenBy(subtask => subtask.Id)
-            .Select(subtask => new TaskRow(subtask.Id, subtask.Name, subtask.Status, db.Tasks.Count(child => child.ParentId == subtask.Id),
-                subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email)))
-            .ToListAsync(cancellationToken);
+        await db.Entry(task).Reference(item => item.AssigneeTeam).LoadAsync(cancellationToken);
+        await db.Entry(task).Reference(item => item.Requester).LoadAsync(cancellationToken);
+        await db.Entry(task).Reference(item => item.SuggestedAssignee).LoadAsync(cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<TaskItem> readable = db.Tasks.AsNoTracking().Where(scope.Tasks);
+        bool isReadThroughProject = await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == taskId, cancellationToken);
+        List<SectionView> subtasks = await ReadSubtasksAsync(taskId, readable, cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
-        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.ParentId ?? task.Id, cancellationToken);
+        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
+        bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
-            await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks,
-            task.Assignee is null ? null : PersonSummary.From(task.Assignee), await assignments.MayAssignAsync(task.Project.TeamId, cancellationToken),
-            homes, await facets.ReadFieldsAsync(task.Id, cancellationToken),
-            await facets.ReadTagsAsync(task.Id, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
-            await access.CanWorkOnAnyAsync(cancellationToken));
+            canChange, subtasks,
+            SummaryOf(task.Assignee), await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken),
+            homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
+            await facets.ReadTagsAsync(task.Id, homes, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
+            isReadThroughProject && scope.CanWorkOnProjects,
+            task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
+            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()) && !task.IsClosed,
+            await reviews.ReadAsync(task, canChange, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        if (form.SectionId is { } sectionId && !await db.Sections.AnyAsync(section => section.Id == sectionId && section.ProjectId == form.ProjectId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownSection);
+        long addedId = 0;
+        await db.ChangeResolvingConflictsAsync(async () =>
+        {
+            if (form.SectionId is { } sectionId && !await db.Sections.AnyAsync(section => section.Id == sectionId && section.ProjectId == form.ProjectId, cancellationToken))
+                throw new RefusedException(Refusal.UnknownSection);
 
-        int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(form.ProjectId, form.SectionId), cancellationToken);
-        TaskItem added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
-        added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = position });
-        db.Tasks.Add(added);
-        activity.Record(added, new ActivityChange(ActivityKind.Created));
-        await db.SaveChangesAsync(cancellationToken);
-        return added.Id;
+            int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(form.ProjectId, form.SectionId), cancellationToken);
+            TaskItem added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
+            added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = position });
+            db.Tasks.Add(added);
+            activity.Record(added, new ActivityChange(ActivityKind.Created));
+            await db.SaveChangesAsync(cancellationToken);
+            addedId = added.Id;
+        });
+        return addedId;
     }
 
     public async Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem parent = await tasks.FindForChangeAsync(form.ParentId, cancellationToken);
-        int position = await TaskPositions.NextSubtaskAsync(db.Tasks, parent.Id, cancellationToken);
-        TaskItem added = new() { ProjectId = parent.ProjectId, ParentId = parent.Id, Name = form.Name.Trim(), Position = position, CreatedAt = clock.GetUtcNow() };
-        db.Tasks.Add(added);
-        activity.Record(added, new ActivityChange(ActivityKind.Created));
-        activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
-        await db.SaveChangesAsync(cancellationToken);
-        return added.Id;
+        long addedId = 0;
+        await db.ChangeResolvingConflictsAsync(async () =>
+        {
+            TaskItem parent = await tasks.FindForChangeAsync(form.ParentId, cancellationToken);
+            SubtaskSectionKey section = new(parent.Id, form.SectionId);
+            await RequireSubtaskSectionAsync(section, cancellationToken);
+            int position = await TaskPositions.NextSubtaskAsync(db.Tasks, section, cancellationToken);
+            List<long> above = await db.TaskAncestors.Where(item => item.TaskId == parent.Id).Select(item => item.AncestorId).ToListAsync(cancellationToken);
+            TaskItem added = new()
+            {
+                ProjectId = parent.ProjectId,
+                ParentId = parent.Id,
+                SectionId = form.SectionId,
+                Name = form.Name.Trim(),
+                Position = position,
+                CreatedAt = clock.GetUtcNow(),
+                Ancestors = above.Append(parent.Id).Select(id => new TaskAncestor { AncestorId = id }).ToList(),
+            };
+            db.Tasks.Add(added);
+            activity.Record(added, new ActivityChange(ActivityKind.Created));
+            activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
+            await db.SaveChangesAsync(cancellationToken);
+            addedId = added.Id;
+        });
+        return addedId;
     }
 
     public async Task EditTaskAsync(TaskEditForm form, CancellationToken cancellationToken)
@@ -99,50 +133,158 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
     public async Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-        if (form.Status != task.Status)
-            activity.Record(task, new ActivityChange(ActivityKind.StatusChanged, task.Status.ToString(), form.Status.ToString()));
+        await db.ChangeResolvingConflictsAsync(async () =>
+        {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+            WorkReview? review = await reviews.FindAsync(task.Id, cancellationToken);
+            await db.Entry(task).ReloadAsync(cancellationToken);
+            if (form.Status == task.Status)
+                return;
 
-        task.SetStatus(form.Status, clock.GetUtcNow());
-        await db.SaveChangesAsync(cancellationToken);
+            DateTimeOffset now = clock.GetUtcNow();
+            if (review is not null)
+            {
+                if (form.Status.IsSetByReview())
+                    throw new RefusedException(Refusal.StatusSetByReview);
+
+                review.SetByHand(form.Status, now);
+            }
+
+            activity.MoveStatus(task, new StatusMove(form.Status, now));
+            await db.SaveChangesAsync(cancellationToken);
+        });
     }
 
     public async Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        long assigneeId = form.PersonId!.Value;
-        await assignments.RequireAsync(task.Project.TeamId, assigneeId, cancellationToken);
-        if (assigneeId != task.AssigneeId)
+        AssignmentPlacement placement = await assignments.PlaceAsync(task.AssigningTeamId, form, cancellationToken);
+        if (placement.AssigneeId is { } assigneeId)
         {
-            activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
-            await notices.ProduceAssignedAsync(task, assigneeId, cancellationToken);
+            if (assigneeId != task.AssigneeId)
+            {
+                activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
+                await notices.ProduceAssignedAsync(task, assigneeId, cancellationToken);
+            }
+        }
+        else
+        {
+            bool isLanding = task.AssigneeTeamId != placement.TeamId || task.AssigneeId is not null;
+            if (!isLanding && task.SuggestedAssigneeId == placement.SuggestedAssigneeId)
+                return;
+
+            task.RequesterId ??= session.RequirePersonId();
+            string teamName = await db.Teams.Where(team => team.Id == placement.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
+            activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, To: teamName, TargetId: placement.TeamId));
+            if (isLanding)
+                await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
         }
 
-        task.AssigneeId = assigneeId;
+        task.Place(placement);
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
-        await assignments.ListAssignableAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).Project.TeamId, cancellationToken);
+        await assignments.ListAssignableAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
 
-    public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken) =>
+        await assignments.ListDestinationsAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
+
+    public async Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken)
     {
-        TaskItem subtask = await tasks.FindForChangeAsync(form.SubtaskId, cancellationToken);
-        if (subtask.ParentId is not { } parentId)
-            throw new RefusedException(Refusal.UnknownTask);
+        RefusalRules.Enforce(form);
+        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        if (!AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()))
+            throw new RefusedException(Refusal.NotTheAssignee);
 
-        List<TaskItem> siblings = await db.Tasks.Where(task => task.ParentId == parentId).OrderBy(task => task.Position).ThenBy(task => task.Id).ToListAsync(cancellationToken);
-        int from = siblings.IndexOf(subtask);
-        int to = Math.Clamp(from + form.Places, 0, siblings.Count - 1);
-        if (to != from)
-            activity.Record(await tasks.RequireReadAsync(parentId, cancellationToken), new ActivityChange(ActivityKind.SubtaskMoved, To: subtask.Name, TargetId: subtask.Id));
+        if (task.IsClosed)
+            throw new RefusedException(Refusal.ClosedTaskNotReturned);
 
-        siblings.Remove(subtask);
-        siblings.Insert(to, subtask);
-        for (int index = 0; index < siblings.Count; index++)
-            siblings[index].Position = index + 1;
-
+        long teamId = task.AssigningTeamId;
+        activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
+        await notices.ProduceLandedAsync(task, teamId, cancellationToken);
+        task.Place(new AssignmentPlacement(teamId));
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken) =>
+        await db.ChangeResolvingConflictsAsync(async () =>
+        {
+            TaskItem subtask = await tasks.FindForChangeAsync(form.SubtaskId, cancellationToken);
+            if (subtask.ParentId is not { } parentId)
+                throw new RefusedException(Refusal.UnknownTask);
+
+            await RequireSubtaskSectionAsync(new SubtaskSectionKey(parentId, form.SectionId), cancellationToken);
+            long? from = subtask.SectionId;
+            int fromPosition = subtask.Position;
+            List<TaskItem> target = await SubtasksOfAsync(new SubtaskSectionKey(parentId, form.SectionId), subtask, cancellationToken);
+            int unnamedPlace = from == form.SectionId ? target.Count(other => other.Position < fromPosition) : target.Count;
+            target.Insert(target.PlaceFor(form, new NeighbourLookup<TaskItem>(other => other.Id, unnamedPlace)), subtask);
+            subtask.SectionId = form.SectionId;
+            PositionedList.Number(target);
+            if (from != form.SectionId)
+                PositionedList.Number(await SubtasksOfAsync(new SubtaskSectionKey(parentId, from), subtask, cancellationToken));
+
+            if (from != form.SectionId || fromPosition != subtask.Position)
+                await RecordMoveAsync(subtask, from, cancellationToken);
+
+            await db.SaveChangesAsync(cancellationToken);
+        });
+
+    private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
+
+    /// <summary>The <paramref name="readable" /> subtasks of a task by its sections, those in no section first.</summary>
+    private async Task<List<SectionView>> ReadSubtasksAsync(long taskId, IQueryable<TaskItem> readable, CancellationToken cancellationToken)
+    {
+        List<SubtaskEntry> rows = await readable
+            .Where(subtask => subtask.ParentId == taskId)
+            .OrderBy(subtask => subtask.Position)
+            .ThenBy(subtask => subtask.Id)
+            .Select(subtask => new SubtaskEntry(subtask.SectionId, new TaskRow(subtask.Id, subtask.Name, subtask.Status, readable.Count(child => child.ParentId == subtask.Id),
+                subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email), subtask.Review != null)))
+            .ToListAsync(cancellationToken);
+        List<SubtaskSection> sections = await db.SubtaskSections.AsNoTracking()
+            .Where(section => section.TaskId == taskId)
+            .OrderBy(section => section.Position)
+            .ThenBy(section => section.Id)
+            .ToListAsync(cancellationToken);
+        ILookup<long?, TaskRow> bySection = rows.ToLookup(row => row.SectionId, row => row.Row);
+        return
+        [
+            new SectionView(null, null, bySection[null].ToList()),
+            .. sections.Select(section => new SectionView(section.Id, section.Name, bySection[section.Id].ToList())),
+        ];
+    }
+
+    /// <summary>Records on the parent a subtask's move from the section <paramref name="from" />, or within it.</summary>
+    private async Task RecordMoveAsync(TaskItem subtask, long? from, CancellationToken cancellationToken)
+    {
+        TaskItem parent = await tasks.RequireReadAsync(subtask.ParentId!.Value, cancellationToken);
+        if (from == subtask.SectionId)
+        {
+            activity.Record(parent, new ActivityChange(ActivityKind.SubtaskMoved, To: subtask.Name, TargetId: subtask.Id));
+            return;
+        }
+
+        string? section = subtask.SectionId is { } sectionId
+            ? await db.SubtaskSections.Where(item => item.Id == sectionId).Select(item => item.Name).SingleOrDefaultAsync(cancellationToken)
+              ?? throw new RefusedException(Refusal.UnknownSection)
+            : null;
+        activity.Record(parent, new ActivityChange(ActivityKind.SubtaskSectioned, From: subtask.Name, To: section, TargetId: subtask.Id));
+    }
+
+    private async Task RequireSubtaskSectionAsync(SubtaskSectionKey key, CancellationToken cancellationToken)
+    {
+        if (key.SectionId is { } id && !await db.SubtaskSections.AnyAsync(section => section.Id == id && section.TaskId == key.ParentId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownSection);
+    }
+
+    /// <summary>The subtasks of a section other than <paramref name="except" />, in order.</summary>
+    private async Task<List<TaskItem>> SubtasksOfAsync(SubtaskSectionKey key, TaskItem except, CancellationToken cancellationToken) =>
+        await db.Tasks.Where(task => task.ParentId == key.ParentId && task.SectionId == key.SectionId && task.Id != except.Id)
+            .OrderBy(task => task.Position).ThenBy(task => task.Id).ToListAsync(cancellationToken);
+
+    /// <summary>A subtask row and the id of the section it sits in.</summary>
+    private sealed record SubtaskEntry(long? SectionId, TaskRow Row);
 }

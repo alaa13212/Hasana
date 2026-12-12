@@ -6,7 +6,7 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Direct access to a test database, beside the server.</summary>
 internal static class TestDatabase
 {
-    public const string LATEST_SCHEMA = "20261212113443_AddProjectPins";
+    public const string LATEST_SCHEMA = "20261212175705_AddTaskAncestors";
 
     public static HasanaDbContext Open(string database)
     {

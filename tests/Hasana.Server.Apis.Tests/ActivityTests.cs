@@ -111,8 +111,8 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         long draft = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = id, Name = "Draft" }, Ct);
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(5));
 
-        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, Places = -1 }, Ct);
-        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, Places = -1 }, Ct);
+        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, NeighbourId = outline }, Ct);
+        await _huda.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = draft, NeighbourId = outline }, Ct);
 
         ActivityView moved = (await _activity.GetActivityAsync(id, Ct))[0];
         Assert.Equal((ActivityKind.SubtaskMoved, "Draft", _huda.Id, HasanaServer.START.AddMinutes(5)), (moved.Kind, moved.To, moved.Actor.Id, moved.At));
@@ -124,9 +124,9 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Setting_and_clearing_a_custom_field_value_records_the_field_and_the_value_and_a_repeat_records_nothing()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes" }, Ct);
-        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", "Large"] }, Ct);
-        long large = (await _mona.Fields.GetCustomFieldsAsync(Ct)).Single(field => field.Id == size).Options.Single(option => option.Name == "Large").Id;
+        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Notes" }, Ct);
+        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", "Large"] }, Ct);
+        long large = (await _mona.Fields.GetProjectFieldsAsync(_project, Ct)).Single(field => field.Id == size).Options.Single(option => option.Name == "Large").Id;
 
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes, Text = "Mind the hands" }, Ct);
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = id, FieldId = notes, Text = "Mind the hands" }, Ct);
@@ -146,10 +146,10 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Adding_and_removing_a_tag_is_recorded_and_tagging_twice_or_removing_a_tag_that_is_not_on_the_task_records_nothing()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        AddTagForm urgent = new() { TaskId = id, Name = "Urgent" };
-        await _mona.Tags.AddTagAsync(urgent, Ct);
-        await _mona.Tags.AddTagAsync(urgent, Ct);
-        long tag = (await _mona.Tags.GetTagsAsync(Ct)).Single().Id;
+        NewTaskTagForm urgent = new() { TaskId = id, Name = "Urgent" };
+        await _mona.Tags.AddNewTagAsync(urgent, Ct);
+        await _mona.Tags.AddNewTagAsync(urgent, Ct);
+        long tag = (await _mona.Tags.GetProjectTagsAsync(_project, Ct)).Single().Id;
 
         await _huda.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = id, TagId = tag }, Ct);
         await _huda.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = id, TagId = tag }, Ct);
@@ -214,7 +214,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = _project }, Ct);
-        await _mona.Tags.AddTagAsync(new AddTagForm { TaskId = secretTask, Name = "Urgent" }, Ct);
+        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = secretTask, OpenedFromProjectId = _project, Name = "Urgent" }, Ct);
 
         IReadOnlyList<ActivityView> history = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(secretTask, Ct);
 

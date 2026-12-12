@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using Hasana.Application.Comments;
+using Hasana.Application.Reviews;
+using Hasana.Application.Sections;
+using Hasana.Domain.Reviews;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
@@ -75,6 +78,19 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     }
 
     [Fact]
+    public async Task A_verdict_that_only_comments_reaches_a_member_watching_the_task()
+    {
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, ReviewerIds = [_omar.Id] }, Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, task), signal.SignalAsync);
+
+        await _omar.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, Round = 1, Verdict = Verdict.Comment, Comment = "Looking" }, Ct);
+
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task A_subtask_added_to_a_task_reaches_a_member_watching_the_task()
     {
         long parent = await _mona.QuickAddAsync(_project, "Sketch the hero");
@@ -84,6 +100,24 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Pose" }, Ct);
 
         await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_change_to_sections_reaches_a_member_watching_the_task_or_the_project()
+    {
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        long projectSection = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Ink" }, Ct);
+        ChangeSignal onTask = new();
+        ChangeSignal onProject = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
+        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, task), onTask.SignalAsync);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
+
+        await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = task, Name = "Thumbnails" }, Ct);
+        await onTask.WaitAsync();
+
+        await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = projectSection, Name = "Inking" }, Ct);
+        await onProject.WaitAsync();
     }
 
     [Fact]
@@ -110,15 +144,50 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     public async Task A_tag_a_field_value_and_a_follower_reach_a_member_watching_the_task()
     {
         long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes" }, Ct);
+        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Notes" }, Ct);
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, task), signal.SignalAsync);
 
-        await _mona.Tags.AddTagAsync(new AddTagForm { TaskId = task, Name = "Urgent" }, Ct);
+        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = task, Name = "Urgent" }, Ct);
         await signal.WaitAsync();
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = notes, Text = "Mind the hands" }, Ct);
         await signal.WaitAsync();
         await _omar.Followers.FollowTaskAsync(task, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_change_to_a_project_s_field_list_reaches_a_member_watching_its_fields()
+    {
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.ProjectFields, _project), signal.SignalAsync);
+
+        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small"] }, Ct);
+        await signal.WaitAsync();
+        CustomFieldOptionSummary small = (await _mona.Fields.GetProjectFieldsAsync(_project, Ct))[0].Options[0];
+        await _mona.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [new(small.Id, "Tiny")] }, Ct);
+        await signal.WaitAsync();
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = size }, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_change_to_a_project_s_tags_reaches_a_member_watching_them_and_the_other_projects_of_a_tag()
+    {
+        long other = await _mona.CreateProjectAsync("Autumn release", (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).TeamId);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.ProjectTags, _project), signal.SignalAsync);
+
+        await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = _project, Name = "Urgent" }, Ct);
+        await signal.WaitAsync();
+        long tag = (await _mona.Tags.GetProjectTagsAsync(_project, Ct))[0].Id;
+        await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = other, Name = "Urgent" }, Ct);
+        await signal.WaitAsync();
+        await _mona.Tags.EditTagAsync(new EditTagForm { TagId = tag, Name = "Now", Colour = TagColour.Red }, Ct);
+        await signal.WaitAsync();
+        await _mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = other, TagId = tag }, Ct);
+        await signal.WaitAsync();
+        await _mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = _project, TagId = tag }, Ct);
         await signal.WaitAsync();
     }
 
@@ -129,6 +198,23 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
 
         await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Design" }, Ct);
+
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_task_landing_in_an_Intake_and_leaving_it_reaches_a_member_watching_that_Intake()
+    {
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        long design = await _workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Intake, engineering), signal.SignalAsync);
+
+        await _mona.AssignTeamAsync(task, engineering);
+        await signal.WaitAsync();
+        await lina.AssignTeamAsync(task, design);
 
         await signal.WaitAsync();
     }
@@ -167,6 +253,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
 
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Project, _project + 1000), Ct));
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Task, 1000), Ct));
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.ProjectTags, _project + 1000), Ct));
     }
 
     [Fact]

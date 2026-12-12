@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Names
 @inject ITagService TagService
@@ -6,11 +7,10 @@
 
 <PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3" Class="task-property">
     <RefusalAlert Refusal="Refusal"/>
-    <div id="task-tags" class="flex flex-wrap gap-2">
+    <div id="task-tags" class="flex flex-wrap items-center gap-2">
         @foreach (TagSummary tag in Detail.Tags)
         {
-            <span @key="tag.Id" class="badge badge-lg tag-chip gap-1" data-tone="@(tag.Id % TONES)">
-                <UserText Text="@tag.Name"/>
+            <TagChip @key="tag.Id" Name="@tag.Name" Colour="tag.Colour">
                 @if (Detail.CanEdit)
                 {
                     <button id="@($"remove-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveTag", tag.Name]"
@@ -18,50 +18,86 @@
                         <Icon Name="IconName.Close" Class="size-3"/>
                     </button>
                 }
-            </span>
+            </TagChip>
         }
-        @if (Detail.Tags.Count == 0)
+        @if (CanPick)
+        {
+            <DropdownMenu @bind-IsOpen="_isPicking" ButtonId="add-tag-button" ContentId="tag-choices" ButtonIcon="IconName.Plus" ButtonText="@Localizer["AddTag"]"
+                          IsTextShown="true" IsStartAligned="true" AriaLabel="@Localizer["AddTag"]" ContentClass="w-64 max-w-full max-h-80 overflow-y-auto p-1">
+                @foreach (TagSummary tag in Unpicked)
+                {
+                    <button @key="tag.Id" id="@($"add-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-sm justify-start" @onclick="() => PickAsync(tag.Id)">
+                        <TagChip Name="@tag.Name" Colour="tag.Colour"/>
+                    </button>
+                }
+                @if (_choices!.NewTagProject is { } project)
+                {
+                    <FormDialog Id="new-tag" Title="@Localizer["AddNewTagTo", project.Name]" SubmitText="@Localizer["AddTag"]" ButtonClass="btn-ghost btn-sm h-auto justify-start text-start"
+                                Model="_new" Send="AddNewAsync" OnAccepted="AddedAsync">
+                        <TextField Id="new-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
+                    </FormDialog>
+                }
+            </DropdownMenu>
+        }
+        else if (Detail.Tags.Count == 0)
         {
             <p class="text-muted">@Localizer["NoTags"]</p>
         }
     </div>
-    @if (Detail.CanEdit)
-    {
-        <RefusalForm Id="add-tag-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTag"]" OnAccepted="NotifyAsync" IsInline="true">
-            <FormSection>
-                <TextField Id="new-tag" Label="@Localizer["TagNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddTagPlaceholder"]"
-                           MaxLength="DisplayName.MAX_LENGTH" Suggestions="_suggestions" @bind-Value="_form.Name"/>
-            </FormSection>
-        </RefusalForm>
-    }
 </PageSection>
 
 @code {
-    /// <summary>How many tag colours the stylesheet has.</summary>
-    private const int TONES = 8;
-
-    private readonly AddTagForm _form = new();
-    private IReadOnlyCollection<string> _suggestions = [];
+    private readonly NewTaskTagForm _new = new();
+    private TaskTagChoices? _choices;
+    private bool _isPicking;
 
     /// <summary>The task whose tags are shown.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
+    /// <summary>The id of the project the task was opened from; null when it was not opened from a project.</summary>
+    [Parameter]
+    public long? OpenedFromProjectId { get; set; }
+
+    private IEnumerable<TagSummary> Unpicked => _choices!.Offered.Where(offered => Detail.Tags.All(tag => tag.Id != offered.Id));
+
+    private bool CanPick => Detail.CanEdit && _choices is not null && (_choices.NewTagProject is not null || Unpicked.Any());
+
     protected override async Task OnParametersSetAsync()
     {
-        _form.TaskId = Detail.Id;
-        if (Detail.CanEdit)
-            _suggestions = (await TagService.GetTagsAsync(CancellationToken.None)).Select(tag => tag.Name).ToList();
+        _new.TaskId = Detail.Id;
+        _new.OpenedFromProjectId = OpenedFromProjectId;
+        _choices = Detail.CanEdit ? await FetchChoicesAsync() : null;
+    }
+
+    /// <summary>The tags to pick from; null when the person may no longer change the task.</summary>
+    private async Task<TaskTagChoices?> FetchChoicesAsync()
+    {
+        try
+        {
+            return await TagService.GetTaskTagChoicesAsync(new TaskTagQuery { TaskId = Detail.Id, OpenedFromProjectId = OpenedFromProjectId }, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            return null;
+        }
+    }
+
+    private Task PickAsync(long tagId)
+    {
+        _isPicking = false;
+        return ActAsync(() => TagService.AddTagAsync(new AddTagForm { TaskId = Detail.Id, TagId = tagId }, CancellationToken.None));
     }
 
     private Task RemoveAsync(TagSummary tag) =>
         ActAsync(() => TagService.RemoveTagAsync(new RemoveTagForm { TaskId = Detail.Id, TagId = tag.Id }, CancellationToken.None));
 
-    private Task AddAsync(AddTagForm form) => TagService.AddTagAsync(form, CancellationToken.None);
+    private Task AddNewAsync(NewTaskTagForm form) => TagService.AddNewTagAsync(form, CancellationToken.None);
 
-    private Task NotifyAsync()
+    private Task AddedAsync()
     {
-        _form.Name = string.Empty;
+        _new.Name = string.Empty;
+        _isPicking = false;
         return OnChanged.InvokeAsync();
     }
 }

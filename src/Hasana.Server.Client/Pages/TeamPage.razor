@@ -28,6 +28,10 @@ else
                 <div class="min-w-0 flex-1">
                     <PageHeading Text="@team.Name" IsTyped="true">
                         <Actions>
+                            <a id="team-intake" class="btn btn-ghost btn-sm" href="@IntakePage.PathOf(team.Id)">
+                                <Icon Name="IconName.Inbox" Class="size-4"/>
+                                @Localizer["Intake"]
+                            </a>
                             @if (team.Rights.Has(TeamRight.Move))
                             {
                                 <FormDialog Id="move-team" Title="@Localizer["MoveTeam"]" ButtonIcon="IconName.Exchange" Model="_move" Send="MoveAsync" OnAccepted="LoadAsync">

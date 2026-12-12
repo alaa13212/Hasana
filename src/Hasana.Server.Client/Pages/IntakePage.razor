@@ -1,0 +1,118 @@
+@attribute [Route(IntakePage.ROUTE)]
+@using Hasana.Application.Intake
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Extensions
+@inject IIntakeService Intake
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PaneLayout>
+    <ChildContent>
+        @if (_isMissing)
+        {
+            <PageHeading Text="@Localizer["TeamNotFound"]"/>
+        }
+        else if (_groups is null)
+        {
+            <p>@Localizer["Loading"]</p>
+        }
+        else
+        {
+            <Breadcrumbs Items="Crumbs"/>
+            <PageHeading Text="@Localizer["Intake"]"/>
+
+            @foreach (IntakeGroup group in _groups)
+            {
+                <LiveWatch @key="@($"watch-{group.TeamId}")" Item="@(new LiveItem(LiveItemKind.Intake, group.TeamId))" OnChanged="LoadAsync"/>
+                <PageSection @key="group.TeamId" Id="@($"intake-team-{group.TeamId}")" Heading="@group.TeamName">
+                    <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer["NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
+                              ItemClass="RowClass">
+                        <ItemTemplate Context="row">
+                            <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                                <a class="row-link font-medium" href="@PathOf(TeamId, row.Id)" aria-current="@(row.Id == TaskId ? "true" : null)"><UserText Text="@row.Name"/></a>
+                                <p class="text-muted text-sm flex flex-wrap gap-x-3">
+                                    @if (row.Requester is { } requester)
+                                    {
+                                        <span class="intake-requester">@Localizer.WithUserText("RequestedBy", requester.Name)</span>
+                                    }
+                                    @if (row.SuggestedAssignee is { } suggested)
+                                    {
+                                        <span class="intake-suggested">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>
+                                    }
+                                </p>
+                            </div>
+                            <StatusBadge Status="row.Status"/>
+                        </ItemTemplate>
+                    </ItemList>
+                </PageSection>
+            }
+        }
+    </ChildContent>
+    <Pane>
+        @if (TaskId is { } taskId)
+        {
+            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="LoadAsync"/>
+        }
+    </Pane>
+</PaneLayout>
+
+@code {
+    /// <summary>Where a team's Intake lives.</summary>
+    public const string ROUTE = "/teams/{TeamId:long}/intake";
+
+    private const string TASK_QUERY = "task";
+
+    private IReadOnlyList<IntakeGroup>? _groups;
+    private long _loaded;
+    private bool _isMissing;
+
+    /// <summary>The id of the team the page shows.</summary>
+    [Parameter]
+    public long TeamId { get; set; }
+
+    /// <summary>The id of the task the address opens beside the list; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
+    public long? TaskId { get; set; }
+
+    private IReadOnlyList<Crumb> Crumbs =>
+    [
+        new(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false),
+        new(TeamPage.RouteOf(TeamId), _groups![0].TeamName, IsTyped: true),
+    ];
+
+    /// <summary>The address of a team's Intake.</summary>
+    public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/intake";
+
+    /// <summary>The address of a team's Intake with a task open beside it.</summary>
+    public static string PathOf(long teamId, long taskId) => $"{PathOf(teamId)}?{TASK_QUERY}={taskId}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == TeamId)
+            return;
+
+        _loaded = TeamId;
+        _groups = null;
+        await LoadAsync();
+    }
+
+    private string RowClass(IntakeRow row) => row.Id == TaskId ? "row-linked task-row-open" : "row-linked";
+
+    private async Task LoadAsync()
+    {
+        _isMissing = false;
+        try
+        {
+            _groups = await Intake.GetIntakeAsync(TeamId, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            _isMissing = true;
+        }
+    }
+
+    private void Open(long taskId) => Navigation.NavigateTo(PathOf(TeamId, taskId));
+
+    private void Close() => Navigation.NavigateTo(PathOf(TeamId));
+}

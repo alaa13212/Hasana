@@ -27,4 +27,22 @@
   <data name="MentionedYourTeamInDescription" xml:space="preserve">
     <value>تمت الإشارة إلى فريقك {2} في وصف المهمة {1} بواسطة {0}</value>
   </data>
+  <data name="LandedInIntake" xml:space="preserve">
+    <value>وصلت المهمة {1} إلى طلبات فريق {2} من {0}</value>
+  </data>
+  <data name="ReviewRequested" xml:space="preserve">
+    <value>طُلبت منك مراجعة المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="ReviewApproved" xml:space="preserve">
+    <value>تمت الموافقة على المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="ReviewChangesRequested" xml:space="preserve">
+    <value>طُلبت تعديلات على المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="ReviewRejected" xml:space="preserve">
+    <value>رُفضت المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="ReviewCommented" xml:space="preserve">
+    <value>أُضيف تعليق على مراجعة المهمة {1} بواسطة {0}</value>
+  </data>
 </root>

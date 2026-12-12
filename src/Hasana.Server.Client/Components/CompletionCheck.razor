@@ -12,7 +12,7 @@
     </button>
     @if (_isOpen && CanEdit)
     {
-        <StatusMenu IdPrefix="@IdPrefix" TaskId="Task.Id" Status="Task.Status" OnPick="OnStatus" OnClose="Close"/>
+        <StatusMenu IdPrefix="@IdPrefix" TaskId="Task.Id" Status="Task.Status" IsReviewed="Task.IsReviewed" OnPick="OnStatus" OnClose="Close"/>
     }
 </div>
 
@@ -36,7 +36,7 @@
     public EventCallback<WorkStatus> OnStatus { get; set; }
 
     /// <summary>Whether a click offers every status instead of opening or closing the task.</summary>
-    private bool IsMenu => Task.Status.IsOnReviewPath();
+    private bool IsMenu => Task.IsReviewed || Task.Status.IsOnReviewPath();
 
     private string NameKey => IsMenu ? "CheckChangeStatus" : Task.Status.IsClosed() ? "CheckReopen" : "CheckMarkDone";
 

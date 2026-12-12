@@ -31,7 +31,7 @@ public sealed class InboxItem
     /// <summary>The id of the comment that mentions the recipient or their team; null for an assignment or a mention in the task's description.</summary>
     public long? CommentId { get; set; }
 
-    /// <summary>The id of the team mentioned; null unless the kind is <see cref="NoticeKind.MentionedYourTeam" />.</summary>
+    /// <summary>The id of the team mentioned, or whose Intake the task landed in; null for any other kind.</summary>
     public long? TeamId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -59,10 +59,16 @@ public sealed class InboxItem
     public bool IsNew => SeenAt is null;
 
     /// <summary>Whether the item is about a mention in the task's description.</summary>
-    public bool IsInDescription => Kind != NoticeKind.Assigned && CommentId is null;
+    public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
 
     /// <summary>The queue a notice of <paramref name="kind" /> lands in.</summary>
-    public static InboxQueue QueueOf(NoticeKind kind) => kind == NoticeKind.Assigned ? InboxQueue.AssignedToMe : InboxQueue.Activity;
+    public static InboxQueue QueueOf(NoticeKind kind) => kind switch
+    {
+        NoticeKind.Assigned => InboxQueue.AssignedToMe,
+        NoticeKind.LandedInIntake => InboxQueue.TeamIntake,
+        NoticeKind.ReviewRequested => InboxQueue.ReviewsForMe,
+        _ => InboxQueue.Activity,
+    };
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
     public void MarkSeen(DateTimeOffset now) => SeenAt ??= now;

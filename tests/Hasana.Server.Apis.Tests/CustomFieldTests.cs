@@ -1,5 +1,8 @@
+using Hasana.Application.Activity;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 
@@ -11,105 +14,400 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
 
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
+    private long _art;
+    private long _spring;
     private long _task;
 
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAsync(postgres);
-        long art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        long project = await _mona.CreateProjectAsync("Spring release", art);
-        _task = await _mona.QuickAddAsync(project, "Sketch the hero");
+        _art = await _workspace.CreateTeamAsync("Art");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _spring = await _mona.CreateProjectAsync("Spring release", _art);
+        _task = await _mona.QuickAddAsync(_spring, "Sketch the hero");
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
-    public async Task A_member_creates_Text_Number_and_Dropdown_fields_and_every_task_offers_them_unset()
+    public async Task A_field_belongs_to_the_project_it_was_created_in_and_only_that_project_s_tasks_offer_it()
     {
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = " Notes ", Kind = CustomFieldKind.Text }, Ct);
-        long points = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Story points", Kind = CustomFieldKind.Number }, Ct);
-        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", " Large "] }, Ct);
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        long elsewhere = await _mona.QuickAddAsync(ideas, "Name the villain");
+        long notes = await CreateAsync((_spring, " Notes "), CustomFieldKind.Text);
+        long points = await CreateAsync((_spring, "Story points"), CustomFieldKind.Number);
+        long size = await CreateDropdownAsync((_spring, "Size"), "Small", " Large ");
 
-        IReadOnlyList<CustomFieldSummary> fields = await _mona.Fields.GetCustomFieldsAsync(Ct);
+        IReadOnlyList<CustomFieldSummary> fields = await FieldsOf(_spring);
 
         Assert.Equal([(notes, "Notes", CustomFieldKind.Text), (points, "Story points", CustomFieldKind.Number), (size, "Size", CustomFieldKind.Dropdown)],
             fields.Select(field => (field.Id, field.Name, field.Kind)));
         Assert.Equal(["Small", "Large"], fields.Single(field => field.Id == size).Options.Select(option => option.Name));
-        TaskDetail task = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Empty(await FieldsOf(ideas));
+        TaskDetail task = await ReadAsync(_task);
         Assert.Equal([notes, points, size], task.Fields.Select(field => field.FieldId));
-        Assert.All(task.Fields, field => Assert.Equal((null, null, null), (field.Text, field.Number, field.OptionId)));
+        Assert.All(task.Fields, field => Assert.Equal((null, null, null, null), (field.Text, field.Number, field.OptionId, field.ProjectName)));
+        Assert.Empty((await ReadAsync(elsewhere)).Fields);
     }
 
     [Fact]
     public async Task A_task_takes_a_value_for_each_kind_of_field_and_clears_it_with_an_empty_one()
     {
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes", Kind = CustomFieldKind.Text }, Ct);
-        long points = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Story points", Kind = CustomFieldKind.Number }, Ct);
-        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", "Large"] }, Ct);
-        long large = (await _mona.Fields.GetCustomFieldsAsync(Ct)).Single(field => field.Id == size).Options[1].Id;
+        long notes = await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
+        long points = await CreateAsync((_spring, "Story points"), CustomFieldKind.Number);
+        long size = await CreateDropdownAsync((_spring, "Size"), "Small", "Large");
+        long large = (await FieldsOf(_spring)).Single(field => field.Id == size).Options[1].Id;
 
-        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "Needs a villain too" }, Ct);
-        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = points, Number = 3.5m }, Ct);
-        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = size, OptionId = large }, Ct);
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "Needs a villain too" });
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = points, Number = 3.5m });
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = size, OptionId = large });
 
-        TaskFieldView[] set = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Fields.ToArray();
+        TaskFieldView[] set = (await ReadAsync(_task)).Fields.ToArray();
         Assert.Equal(("Needs a villain too", 3.5m, large), (set[0].Text, set[1].Number, set[2].OptionId));
 
-        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "  " }, Ct);
-        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = points }, Ct);
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "  " });
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = points });
 
-        TaskFieldView[] cleared = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Fields.ToArray();
+        TaskFieldView[] cleared = (await ReadAsync(_task)).Fields.ToArray();
         Assert.Equal((null, null, large), (cleared[0].Text, cleared[1].Number, cleared[2].OptionId));
     }
 
     [Fact]
     public async Task Creating_a_field_is_refused_for_a_blank_or_taken_name_and_for_options_that_do_not_fit_the_kind()
     {
-        await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Text }, Ct);
+        await CreateAsync((_spring, "Size"), CustomFieldKind.Text);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingFieldName, () => CreateAsync(new NewCustomFieldForm { Name = " " }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateFieldName, () => CreateAsync(new NewCustomFieldForm { Name = " size " }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldOptions, () => CreateAsync(new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldOptions, () => CreateAsync(new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = ["Low", "low"] }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldOptions, () => CreateAsync(new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = [""] }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldOptions, () => CreateAsync(new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Number, OptionNames = ["Low"] }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownFieldKind, () => CreateAsync(new NewCustomFieldForm { Name = "Level", Kind = (CustomFieldKind)99 }));
+        await AssertRefusedAsync(Refusal.MissingFieldName, new NewCustomFieldForm { Name = " " });
+        await AssertRefusedAsync(Refusal.DuplicateFieldName, new NewCustomFieldForm { Name = " size " });
+        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown });
+        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = ["Low", "low"] });
+        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = [""] });
+        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Number, OptionNames = ["Low"] });
+        await AssertRefusedAsync(Refusal.UnknownFieldKind, new NewCustomFieldForm { Name = "Level", Kind = (CustomFieldKind)99 });
+    }
+
+    [Fact]
+    public async Task Two_projects_may_each_have_a_field_of_the_same_name()
+    {
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+
+        long first = await CreateAsync((_spring, "Size"), CustomFieldKind.Text);
+        long second = await CreateAsync((ideas, "size"), CustomFieldKind.Number);
+
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public async Task Two_requests_at_once_for_one_name_make_one_field_and_refuse_the_other()
+    {
+        for (int round = 0; round < 10; round++)
+        {
+            string name = $"Size {round}";
+            Task<long>[] requests = [CreateAsync((_spring, name), CustomFieldKind.Text), CreateAsync((_spring, name.ToUpperInvariant()), CustomFieldKind.Text)];
+
+            await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateFieldName, () => Task.WhenAll(requests));
+
+            Assert.Equal(1, requests.Count(request => request.IsCompletedSuccessfully));
+        }
+
+        Assert.Equal(10, (await FieldsOf(_spring)).Count);
+    }
+
+    [Fact]
+    public async Task Only_whoever_may_change_the_project_manages_its_fields()
+    {
+        long notes = await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _spring, Name = "Mine" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = notes, Name = "Mine" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Fields.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = notes, Places = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Fields.GetCloneableFieldsAsync(_spring, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => omar.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = _spring, FieldId = notes }, Ct));
+    }
+
+    [Fact]
+    public async Task A_field_of_a_project_the_caller_cannot_read_is_answered_as_unknown()
+    {
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long budget = await CreateAsync((secret, "Budget"), CustomFieldKind.Number);
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => omar.Fields.GetProjectFieldsAsync(secret, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => omar.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = secret, Name = "Budget" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => omar.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = budget, Name = "Mine" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => omar.Fields.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = budget, Places = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => omar.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = budget }, Ct));
+    }
+
+    [Fact]
+    public async Task Fields_are_reordered_taken_off_the_list_and_put_back_at_its_end()
+    {
+        long notes = await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
+        long points = await CreateAsync((_spring, "Story points"), CustomFieldKind.Number);
+        long size = await CreateAsync((_spring, "Size"), CustomFieldKind.Text);
+
+        await _mona.Fields.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = size, Places = -2 }, Ct);
+
+        Assert.Equal([size, notes, points], (await ReadAsync(_task)).Fields.Select(field => field.FieldId));
+
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes }, Ct);
+
+        Assert.Equal([(size, true), (points, true), (notes, false)], (await FieldsOf(_spring)).Select(field => (field.Id, field.IsListed)));
+        Assert.Equal([size, points], (await ReadAsync(_task)).Fields.Select(field => field.FieldId));
+
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes, IsListed = true }, Ct);
+
+        Assert.Equal([size, points, notes], (await ReadAsync(_task)).Fields.Select(field => field.FieldId));
+    }
+
+    [Fact]
+    public async Task A_field_and_its_options_are_renamed_added_to_and_reordered_while_tasks_keep_their_option()
+    {
+        long size = await CreateDropdownAsync((_spring, "Size"), "Small", "Large");
+        CustomFieldOptionSummary[] before = (await FieldsOf(_spring))[0].Options.ToArray();
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = size, OptionId = before[1].Id });
+
+        await _mona.Fields.EditCustomFieldAsync(new EditCustomFieldForm
+        {
+            FieldId = size,
+            Name = " T-shirt size ",
+            Options = [new(before[1].Id, "Big"), new(null, "Huge"), new(before[0].Id, "Small")],
+        }, Ct);
+
+        TaskFieldView field = Assert.Single((await ReadAsync(_task)).Fields);
+        Assert.Equal(("T-shirt size", CustomFieldKind.Dropdown), (field.Name, field.Kind));
+        Assert.Equal(["Big", "Huge", "Small"], field.Options.Select(option => option.Name));
+        Assert.Equal(before[1].Id, field.OptionId);
+    }
+
+    [Fact]
+    public async Task Editing_a_field_is_refused_for_a_taken_name_removed_or_foreign_options_and_options_that_do_not_fit()
+    {
+        await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
+        long size = await CreateDropdownAsync((_spring, "Size"), "Small", "Large");
+        long other = await CreateDropdownAsync((_spring, "Level"), "Low");
+        CustomFieldOptionSummary[] own = (await FieldsOf(_spring)).Single(field => field.Id == size).Options.ToArray();
+        long foreign = (await FieldsOf(_spring)).Single(field => field.Id == other).Options[0].Id;
+        FieldOptionAnswer small = new(own[0].Id, "Small");
+        FieldOptionAnswer large = new(own[1].Id, "Large");
+
+        await RefusedEditAsync(Refusal.MissingFieldName, new EditCustomFieldForm { FieldId = size, Name = " ", Options = [small, large] });
+        await RefusedEditAsync(Refusal.DuplicateFieldName, new EditCustomFieldForm { FieldId = size, Name = "notes", Options = [small, large] });
+        await RefusedEditAsync(Refusal.FieldOptionRemoved, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small] });
+        await RefusedEditAsync(Refusal.FieldOptionRemoved, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(foreign, "Low")] });
+        await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, "small")] });
+        await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, " ")] });
+        await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, small] });
+        await RefusedEditAsync(Refusal.UnknownField, new EditCustomFieldForm { FieldId = size + 1000, Name = "Size" });
+    }
+
+    [Fact]
+    public async Task A_field_is_cloned_from_another_readable_project_with_its_options_and_no_values()
+    {
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        long size = await CreateDropdownAsync((_spring, "Size"), "Small", "Large");
+        long large = (await FieldsOf(_spring))[0].Options[1].Id;
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = size, OptionId = large });
+        long hidden = await CreateAsync((_spring, "Retired"), CustomFieldKind.Text);
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = hidden }, Ct);
+
+        CloneableField offered = Assert.Single(await _mona.Fields.GetCloneableFieldsAsync(ideas, Ct));
+        long clone = await _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = ideas, FieldId = offered.Id }, Ct);
+
+        Assert.Equal((size, "Size", CustomFieldKind.Dropdown, "Spring release"), (offered.Id, offered.Name, offered.Kind, offered.ProjectName));
+        CustomFieldSummary copied = Assert.Single(await FieldsOf(ideas));
+        Assert.Equal((clone, "Size", CustomFieldKind.Dropdown), (copied.Id, copied.Name, copied.Kind));
+        Assert.Equal(["Small", "Large"], copied.Options.Select(option => option.Name));
+        Assert.DoesNotContain(large, copied.Options.Select(option => option.Id));
+
+        await _mona.Fields.EditCustomFieldAsync(new EditCustomFieldForm
+        {
+            FieldId = clone,
+            Name = "Effort",
+            Options = copied.Options.Select(option => new FieldOptionAnswer(option.Id, option.Name)).ToList(),
+        }, Ct);
+
+        Assert.Equal("Size", (await FieldsOf(_spring))[0].Name);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField,
+            () => _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = ideas, FieldId = hidden }, Ct));
+    }
+
+    [Fact]
+    public async Task Fields_of_projects_the_caller_cannot_read_are_neither_offered_nor_cloned()
+    {
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Member));
+        long tools = await lina.CreateProjectAsync("Tools", engineering);
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long budget = await CreateAsync((secret, "Budget"), CustomFieldKind.Number);
+
+        Assert.Empty(await lina.Fields.GetCloneableFieldsAsync(tools, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField,
+            () => lina.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = tools, FieldId = budget }, Ct));
+    }
+
+    [Fact]
+    public async Task Cloning_a_field_whose_name_the_project_already_has_is_refused()
+    {
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        long size = await CreateAsync((_spring, "Size"), CustomFieldKind.Text);
+        await CreateAsync((ideas, "SIZE"), CustomFieldKind.Text);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateFieldName,
+            () => _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = ideas, FieldId = size }, Ct));
+    }
+
+    [Fact]
+    public async Task A_task_in_several_projects_offers_the_fields_of_each_it_can_be_read_through_and_names_them()
+    {
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long size = await CreateAsync((_spring, "Size"), CustomFieldKind.Text);
+        long theme = await CreateAsync((ideas, "Theme"), CustomFieldKind.Text);
+        long budget = await CreateAsync((secret, "Budget"), CustomFieldKind.Text);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = secret }, Ct);
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+
+        Assert.Equal([(theme, "Ideas"), (budget, "Secret sequel"), (size, "Spring release")],
+            (await ReadAsync(_task)).Fields.Select(field => (field.FieldId, field.ProjectName!)));
+        Assert.Equal([(theme, "Ideas"), (size, "Spring release")],
+            (await omar.Tasks.GetTaskAsync(_task, Ct)).Fields.Select(field => (field.FieldId, field.ProjectName!)));
+    }
+
+    [Fact]
+    public async Task A_subtask_at_any_depth_offers_its_top_level_task_s_fields_with_values_of_its_own()
+    {
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
+        long theme = await CreateAsync((ideas, "Theme"), CustomFieldKind.Text);
+        long size = await CreateAsync((_spring, "Size"), CustomFieldKind.Text);
+        long child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Head" }, Ct);
+        long grandchild = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Eyes" }, Ct);
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = theme, Text = "Top" });
+
+        await SetAsync(new SetFieldValueForm { TaskId = grandchild, FieldId = theme, Text = "Deep" });
+
+        Assert.Equal([(theme, "Deep"), (size, null)], (await ReadAsync(grandchild)).Fields.Select(field => (field.FieldId, field.Text)));
+        Assert.Equal([theme, size], (await ReadAsync(child)).Fields.Select(field => field.FieldId));
+        Assert.Equal("Top", (await ReadAsync(_task)).Fields[0].Text);
+    }
+
+    [Fact]
+    public async Task A_value_is_kept_while_its_field_is_off_the_list_and_cannot_be_changed_then()
+    {
+        long notes = await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "Keep me" });
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes }, Ct);
+
+        await RefusedValueAsync(Refusal.FieldNotOnTask, new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "Overwritten" });
+        await RefusedValueAsync(Refusal.FieldNotOnTask, new SetFieldValueForm { TaskId = _task, FieldId = notes });
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes, IsListed = true }, Ct);
+
+        Assert.Equal("Keep me", Assert.Single((await ReadAsync(_task)).Fields).Text);
+    }
+
+    [Fact]
+    public async Task A_value_is_kept_while_the_task_is_out_of_the_field_s_project_and_cannot_be_changed_then()
+    {
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        long theme = await CreateAsync((ideas, "Theme"), CustomFieldKind.Text);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
+        await SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = theme, Text = "Keep me" });
+        await _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
+
+        Assert.Empty((await ReadAsync(_task)).Fields);
+        await RefusedValueAsync(Refusal.FieldNotOnTask, new SetFieldValueForm { TaskId = _task, FieldId = theme, Text = "Overwritten" });
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
+
+        Assert.Equal("Keep me", Assert.Single((await ReadAsync(_task)).Fields).Text);
     }
 
     [Fact]
     public async Task Setting_a_value_is_refused_for_an_unknown_field_a_value_of_the_wrong_kind_and_someone_who_cannot_change_the_task()
     {
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes", Kind = CustomFieldKind.Text }, Ct);
-        long points = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Story points", Kind = CustomFieldKind.Number }, Ct);
-        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small"] }, Ct);
-        long other = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Other size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Huge"] }, Ct);
-        long huge = (await _mona.Fields.GetCustomFieldsAsync(Ct)).Single(field => field.Id == other).Options[0].Id;
+        long notes = await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
+        long points = await CreateAsync((_spring, "Story points"), CustomFieldKind.Number);
+        long size = await CreateDropdownAsync((_spring, "Size"), "Small");
+        long other = await CreateDropdownAsync((_spring, "Other size"), "Huge");
+        long huge = (await FieldsOf(_spring)).Single(field => field.Id == other).Options[0].Id;
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = size + 100, Text = "x" }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldValue, () => SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = points, Text = "three" }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldValue, () => SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Number = 3 }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldValue, () => SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = size, OptionId = huge }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldValue, () => SetAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = new string('x', CustomField.MAX_TEXT_LENGTH + 1) }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => SetAsync(new SetFieldValueForm { TaskId = _task + 100, FieldId = notes, Text = "x" }));
+        await RefusedValueAsync(Refusal.UnknownField, new SetFieldValueForm { TaskId = _task, FieldId = other + 100, Text = "x" });
+        await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = points, Text = "three" });
+        await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = notes, Number = 3 });
+        await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = size, OptionId = huge });
+        await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = new string('x', CustomField.MAX_TEXT_LENGTH + 1) });
+        await RefusedValueAsync(Refusal.UnknownTask, new SetFieldValueForm { TaskId = _task + 100, FieldId = notes, Text = "x" });
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "x" }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Mine" }, Ct));
     }
 
     [Fact]
-    public async Task Everyone_who_reads_a_task_sees_its_field_values()
+    public async Task An_assignee_who_cannot_change_the_project_sets_values()
     {
-        long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { Name = "Notes", Kind = CustomFieldKind.Text }, Ct);
-        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "Needs a villain too" }, Ct);
-        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+        long notes = await CreateAsync((_spring, "Notes"), CustomFieldKind.Text);
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
+        await _mona.AssignTeamAsync(_task, engineering);
+        await omar.AssignAsync(_task, omar.Id);
 
-        TaskFieldView seen = Assert.Single((await omar.Tasks.GetTaskAsync(_task, Ct)).Fields);
+        await omar.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "Mine" }, Ct);
 
-        Assert.Equal(("Notes", "Needs a villain too"), (seen.Name, seen.Text));
+        Assert.Equal("Mine", Assert.Single((await ReadAsync(_task)).Fields).Text);
     }
 
-    private Task<long> CreateAsync(NewCustomFieldForm form) => _mona.Fields.CreateCustomFieldAsync(form, Ct);
+    [Fact]
+    public async Task An_assignee_who_reads_none_of_the_task_s_projects_learns_nothing_of_its_fields()
+    {
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long hidden = await _mona.QuickAddAsync(secret, "Storyboard");
+        long size = await CreateDropdownAsync((secret, "Codename"), "Falcon");
+        long falcon = (await FieldsOf(secret))[0].Options[0].Id;
+        await SetAsync(new SetFieldValueForm { TaskId = hidden, FieldId = size, OptionId = falcon });
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
+        await _mona.AssignTeamAsync(hidden, engineering);
+        await omar.AssignAsync(hidden, omar.Id);
+
+        TaskDetail seen = await omar.Tasks.GetTaskAsync(hidden, Ct);
+
+        Assert.Empty(seen.Fields);
+        Assert.DoesNotContain(await ActivityOf(omar).GetActivityAsync(hidden, Ct), entry => entry.Kind is ActivityKind.FieldSet or ActivityKind.FieldCleared);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField,
+            () => omar.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = hidden, FieldId = size, OptionId = falcon }, Ct));
+        Assert.Contains(await ActivityOf(_mona).GetActivityAsync(hidden, Ct), entry => entry is { Kind: ActivityKind.FieldSet, From: "Codename", To: "Falcon" });
+    }
+
+    private ITaskActivityService ActivityOf(TestWorkspace.Member member) => _workspace.Server.Api<ITaskActivityService>(member.Browser);
+
+    private Task<long> CreateAsync((long ProjectId, string Name) field, CustomFieldKind kind) =>
+        _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = field.ProjectId, Name = field.Name, Kind = kind }, Ct);
+
+    private Task<long> CreateDropdownAsync((long ProjectId, string Name) field, params string[] options) =>
+        _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = field.ProjectId, Name = field.Name, Kind = CustomFieldKind.Dropdown, OptionNames = options }, Ct);
+
+    private Task<IReadOnlyList<CustomFieldSummary>> FieldsOf(long projectId) => _mona.Fields.GetProjectFieldsAsync(projectId, Ct);
+
+    private Task<TaskDetail> ReadAsync(long taskId) => _mona.Tasks.GetTaskAsync(taskId, Ct);
 
     private Task SetAsync(SetFieldValueForm form) => _mona.Fields.SetFieldValueAsync(form, Ct);
+
+    private Task AssertRefusedAsync(Refusal refusal, NewCustomFieldForm form)
+    {
+        form.ProjectId = _spring;
+        return TestWorkspace.AssertRefusedAsync(refusal, () => _mona.Fields.CreateCustomFieldAsync(form, Ct));
+    }
+
+    private Task RefusedEditAsync(Refusal refusal, EditCustomFieldForm form) =>
+        TestWorkspace.AssertRefusedAsync(refusal, () => _mona.Fields.EditCustomFieldAsync(form, Ct));
+
+    private Task RefusedValueAsync(Refusal refusal, SetFieldValueForm form) =>
+        TestWorkspace.AssertRefusedAsync(refusal, () => SetAsync(form));
 }

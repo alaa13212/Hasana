@@ -6,14 +6,19 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="RefreshAsync"/>
-@if (_task?.ParentId is { } watchedParentId)
+@if (_parent is { Id: var watchedParentId })
 {
     <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, watchedParentId))" OnChanged="RefreshAsync"/>
+}
+@foreach (LiveItem item in HomeItems)
+{
+    <LiveWatch @key="item" Item="item" OnChanged="RefreshAsync"/>
 }
 <aside id="task-pane" class="task-pane fixed inset-0 z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0" aria-label="@Localizer["TaskPane"]">
     <div id="@RESIZER_ID" class="pane-resizer hidden lg:block" role="separator" aria-orientation="vertical" tabindex="0" aria-label="@Localizer["ResizePane"]" title="@Localizer["ResizePaneHint"]"></div>
@@ -50,6 +55,10 @@
                     <p class="task-title-input"><UserText Text="@titled.Name"/></p>
                 }
             </div>
+            @if (titled.Review is { } reviewed)
+            {
+                <ReviewSummary Review="reviewed"/>
+            }
         }
     </header>
     <div class="task-pane-body">
@@ -69,7 +78,7 @@
                 <PageSection Heading="@Localizer["Status"]" HeadingLevel="3" Class="task-property">
                     @if (task.CanEdit)
                     {
-                        <StatusPicker TaskId="TaskId" Status="task.Status" OnStatus="SetStatusAsync"/>
+                        <StatusPicker TaskId="TaskId" Status="task.Status" IsReviewed="task.Review is not null" OnStatus="SetStatusAsync"/>
                     }
                     else
                     {
@@ -84,20 +93,46 @@
                         }
                         @if (task.CanAssign)
                         {
-                            <OptionPicker TValue="long?" Id="task-assignee" Label="@Localizer["Assignee"]" IsLabelHidden="true" Items="AssigneeIds" ItemText="AssigneeText"
-                                          Value="task.Assignee?.Id" ValueChanged="AssignAsync" Class="select-ghost select-sm w-auto"/>
+                            <OptionPicker TValue="AssigneeChoice?" Id="task-assignee" Label="@Localizer["Assignee"]" IsLabelHidden="true" Items="AssigneeChoices" ItemText="AssigneeText"
+                                          Value="CurrentChoice" ValueChanged="AssignAsync" Class="select-ghost select-sm w-auto"/>
                         }
                         else
                         {
                             <p id="task-assignee" class="text-sm">@if (task.Assignee is { } named) { <UserText Text="@named.Name"/> } else { @Localizer["Unassigned"] }</p>
                         }
+                        @if (task.CanAssign && _destinations.Count > 0)
+                        {
+                            <OptionPicker TValue="long?" Id="task-team" Label="@Localizer["AssigneeTeam"]" IsLabelHidden="true" Items="TeamIds" ItemText="TeamText"
+                                          Value="task.AssigneeTeam?.Id" ValueChanged="AssignTeamAsync" Class="select-ghost select-sm w-auto"/>
+                        }
+                        else if (task.AssigneeTeam is { } team)
+                        {
+                            <span id="task-team" class="badge badge-ghost"><UserText Text="@team.Name"/></span>
+                        }
                     </div>
+                    @if (task.SuggestedAssignee is { } suggested)
+                    {
+                        <p id="task-suggested" class="text-muted text-sm">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</p>
+                    }
+                    @if (task.Requester is { } requester)
+                    {
+                        <p id="task-requester" class="text-muted text-sm">@Localizer.WithUserText("RequestedBy", requester.Name)</p>
+                    }
+                    @if (task.CanReturn)
+                    {
+                        <FormDialog Id="return-task" Title="@Localizer["ReturnToIntake"]" ButtonIcon="IconName.ArrowBackUp" ButtonClass="btn-ghost btn-sm self-start" Model="_return"
+                                    Send="ReturnAsync" OnAccepted="ReturnedAsync">
+                            <TextField Id="return-note" Label="@Localizer["ReturnNote"]" MaxLength="ReturnTaskForm.MAX_NOTE_LENGTH" IsWrapping="true" @bind-Value="_return.Note"/>
+                        </FormDialog>
+                    }
                 </PageSection>
                 <TaskProjects Detail="task" OnChanged="ReloadAsync"/>
                 <TaskFields Detail="task" OnChanged="ReloadAsync"/>
-                <TaskTags Detail="task" OnChanged="ReloadAsync"/>
+                <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadAsync"/>
                 <TaskFollowers Detail="task" OnChanged="ReloadAsync"/>
             </div>
+
+            <TaskReview Detail="task" OnChanged="ReloadAsync"/>
 
             @if (task.CanEdit)
             {
@@ -138,12 +173,17 @@
     private const string NAME_ID = "task-name";
     private const string RESIZER_ID = "task-pane-resizer";
 
+    /// <summary>What of each project of the task changes what the pane shows: its sections, custom fields and tags.</summary>
+    private static readonly LiveItemKind[] HOME_KINDS = [LiveItemKind.Project, LiveItemKind.ProjectFields, LiveItemKind.ProjectTags];
+
     private readonly TaskEditForm _name = new();
     private readonly TaskEditForm _description = new();
+    private readonly ReturnTaskForm _return = new();
     private TaskFeed? _feed;
     private TaskDetail? _task;
     private TaskDetail? _parent;
     private IReadOnlyList<PersonSummary> _people = [];
+    private IReadOnlyList<TeamChoice> _destinations = [];
     private bool _isMissing;
     private bool _isNamePending;
     private bool _isEnterSubmitting;
@@ -168,11 +208,26 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
-    /// <summary>The project whose tasks a mention can name: the one the pane was opened from, else the owning project when the person may read it, else the first project they may read that lists the task.</summary>
-    private long MentionProjectId => ProjectId ?? (_task!.ProjectName is null ? _task.Homes.FirstOrDefault()?.ProjectId : null) ?? _task.ProjectId;
+    /// <summary>What to watch of the projects the task lives in.</summary>
+    private IEnumerable<LiveItem> HomeItems => (_task?.Homes ?? []).SelectMany(home => HOME_KINDS.Select(kind => new LiveItem(kind, home.ProjectId)));
 
-    /// <summary>Unassigned when no one has the task, then the people to offer.</summary>
-    private IReadOnlyList<long?> AssigneeIds => [.. _task!.Assignee is null ? new long?[] { null } : [], .. _people.Select(person => (long?)person.Id)];
+    /// <summary>The project whose tasks a mention can name: the one the pane was opened from, else the owning project when the person may read it, else the first project they may read that lists the task; null when they may read none.</summary>
+    private long? MentionProjectId => ProjectId ?? (_task!.ProjectName is null ? _task.Homes.FirstOrDefault()?.ProjectId : _task.ProjectId);
+
+    /// <summary>Nobody when no one has the task, then the people of its team, then those of other teams.</summary>
+    private IReadOnlyList<AssigneeChoice?> AssigneeChoices =>
+    [
+        .. _task!.Assignee is null ? new AssigneeChoice?[] { null } : [],
+        .. _people.Select(person => new AssigneeChoice(person.Id)),
+        .. _destinations.SelectMany(team => team.People
+            .Where(person => _people.All(own => own.Id != person.Id) && person.Id != _task.Assignee?.Id)
+            .Select(person => new AssigneeChoice(person.Id, team.Id))),
+    ];
+
+    private AssigneeChoice? CurrentChoice => _task!.Assignee is { } assignee ? new AssigneeChoice(assignee.Id) : null;
+
+    /// <summary>No team while the task has none, then every team.</summary>
+    private IReadOnlyList<long?> TeamIds => [.. _task!.AssigneeTeam is null ? new long?[] { null } : [], .. _destinations.Select(team => (long?)team.Id)];
 
     protected override async Task OnInitializedAsync()
     {
@@ -205,7 +260,7 @@
         await Elements.SelectTextAsync(NAME_ID);
     }
 
-    private static TaskRow RowOf(TaskDetail task) => new(task.Id, task.Name, task.Status, task.Subtasks.Count, task.Assignee);
+    private static TaskRow RowOf(TaskDetail task) => new(task.Id, task.Name, task.Status, task.Subtasks.Count, task.Assignee, task.Review is not null);
 
     /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
     private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>
@@ -241,7 +296,6 @@
         try
         {
             _task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
-            _parent = _task.ParentId is { } parentId ? await TaskService.GetTaskAsync(parentId, CancellationToken.None) : null;
         }
         catch (RefusedException)
         {
@@ -249,8 +303,27 @@
             return false;
         }
 
+        _parent = await FetchParentAsync();
         _people = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
+        _destinations = _task.CanAssign ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
+        _return.TaskId = TaskId;
         return true;
+    }
+
+    /// <summary>The task's parent; null when it has none or the person may not read it.</summary>
+    private async Task<TaskDetail?> FetchParentAsync()
+    {
+        if (_task!.ParentId is not { } parentId)
+            return null;
+
+        try
+        {
+            return await TaskService.GetTaskAsync(parentId, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            return null;
+        }
     }
 
     private void ResetName()
@@ -299,10 +372,39 @@
     private Task SetStatusAsync(WorkStatus status) =>
         ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));
 
-    private string AssigneeText(long? personId) => _people.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["Unassigned"];
+    private string AssigneeText(AssigneeChoice? choice)
+    {
+        if (choice is not { } picked)
+            return Localizer["Unassigned"];
+        if (picked.TeamId is not { } teamId)
+            return _people.FirstOrDefault(person => person.Id == picked.PersonId)?.Name ?? Localizer["Unassigned"];
 
-    private Task AssignAsync(long? personId) =>
-        personId is not { } assigneeId ? Task.CompletedTask : ChangeAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, PersonId = assigneeId }, CancellationToken.None));
+        TeamChoice team = _destinations.Single(destination => destination.Id == teamId);
+        return Localizer["PersonOfTeam", team.People.Single(person => person.Id == picked.PersonId).Name, team.Name];
+    }
+
+    private string TeamText(long? teamId) => _destinations.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["NoTeam"];
+
+    private Task AssignAsync(AssigneeChoice? choice) =>
+        choice is not { } picked ? Task.CompletedTask : SendAssignmentAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId });
+
+    private Task AssignTeamAsync(long? teamId) =>
+        teamId is not { } destination ? Task.CompletedTask : SendAssignmentAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination });
+
+    /// <summary>Sends an assignment, reads the task again and tells the page.</summary>
+    private async Task SendAssignmentAsync(AssignTaskForm form)
+    {
+        await ActAsync(() => TaskService.AssignTaskAsync(form, CancellationToken.None));
+        await ReloadAsync();
+    }
+
+    private Task ReturnAsync(ReturnTaskForm form) => TaskService.ReturnTaskAsync(form, CancellationToken.None);
+
+    private async Task ReturnedAsync()
+    {
+        _return.Note = string.Empty;
+        await ReloadAsync();
+    }
 
     /// <summary>Runs a change made outside a form and reads the task and its feed again.</summary>
     private async Task ChangeAsync(Func<Task> change)
@@ -311,4 +413,7 @@
         await RefreshAsync();
         await ReloadFeedAsync();
     }
+
+    /// <summary>A person to assign, with the team they are named in when it is not the task's.</summary>
+    private readonly record struct AssigneeChoice(long PersonId, long? TeamId = null);
 }

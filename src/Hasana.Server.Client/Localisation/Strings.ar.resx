@@ -144,12 +144,6 @@
   <data name="ReasonNumber" xml:space="preserve">
     <value>السبب {0}</value>
   </data>
-  <data name="MoveUp" xml:space="preserve">
-    <value>نقل للأعلى</value>
-  </data>
-  <data name="MoveDown" xml:space="preserve">
-    <value>نقل للأسفل</value>
-  </data>
   <data name="Teams" xml:space="preserve">
     <value>الفرق</value>
   </data>
@@ -664,7 +658,7 @@
     <value>لا تُسنَد المهام إلى الضيوف. اختر قائد الفريق أو موزّعًا أو عضوًا فيه.</value>
   </data>
   <data name="RefusalAssigneeNotInTeam" xml:space="preserve">
-    <value>لا تُسنَد المهمة إلا إلى أشخاص من الفريق المالك لها.</value>
+    <value>هذا الشخص ليس في فريق يمكن أن تذهب إليه المهمة.</value>
   </data>
   <data name="Projects" xml:space="preserve">
     <value>المشاريع</value>
@@ -1059,9 +1053,6 @@
   <data name="TagNameLabel" xml:space="preserve">
     <value>اسم الوسم</value>
   </data>
-  <data name="AddTagPlaceholder" xml:space="preserve">
-    <value>أضف وسمًا</value>
-  </data>
   <data name="RemoveTag" xml:space="preserve">
     <value>إزالة الوسم {0}</value>
   </data>
@@ -1090,7 +1081,7 @@
     <value>أدخل اسم الحقل في حدود 200 حرف.</value>
   </data>
   <data name="RefusalDuplicateFieldName" xml:space="preserve">
-    <value>يوجد حقل آخر بهذا الاسم.</value>
+    <value>يوجد حقل آخر في هذا المشروع بهذا الاسم.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
@@ -1108,7 +1099,7 @@
     <value>أدخل اسم الوسم في حدود 200 حرف.</value>
   </data>
   <data name="RefusalUnknownTag" xml:space="preserve">
-    <value>هذا الوسم لم يعد موجودًا. أعد تحميل الصفحة.</value>
+    <value>هذا الوسم لم يعد متاحًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalTaskNeedsAHome" xml:space="preserve">
     <value>تبقى المهمة دائمًا في مشروع واحد على الأقل.</value>
@@ -1371,7 +1362,7 @@
   <data name="WindowDays" xml:space="preserve">
     <value>{0} يوم</value>
   </data>
-  <data name="MoveTaskHandle" xml:space="preserve">
+  <data name="MoveByHandle" xml:space="preserve">
     <value>نقل {0}. اسحبها أو استخدم سهمي الأعلى والأسفل.</value>
   </data>
   <data name="DragToMove" xml:space="preserve">
@@ -1433,5 +1424,347 @@
   </data>
   <data name="NoTeamProjects" xml:space="preserve">
     <value>لا يملك هذا الفريق مشاريع بعد.</value>
+  </data>
+  <data name="AssigneeTeam" xml:space="preserve">
+    <value>الفريق المُسنَد إليه</value>
+  </data>
+  <data name="NoTeam" xml:space="preserve">
+    <value>دون فريق</value>
+  </data>
+  <data name="PersonOfTeam" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="RequestedBy" xml:space="preserve">
+    <value>طالب المهمة: {0}</value>
+  </data>
+  <data name="SuggestedAssigneeIs" xml:space="preserve">
+    <value>المُسنَد إليه المقترح: {0}</value>
+  </data>
+  <data name="ReturnToIntake" xml:space="preserve">
+    <value>إعادة إلى طلبات الفريق</value>
+  </data>
+  <data name="ReturnNote" xml:space="preserve">
+    <value>لماذا تعيدها؟</value>
+  </data>
+  <data name="Intake" xml:space="preserve">
+    <value>طلبات الفريق</value>
+  </data>
+  <data name="NoIntakeTasks" xml:space="preserve">
+    <value>لا شيء ينتظر هنا.</value>
+  </data>
+  <data name="InboxViewTeamIntake" xml:space="preserve">
+    <value>طلبات الفريق</value>
+  </data>
+  <data name="ActivityAssignedToTeam" xml:space="preserve">
+    <value>أرسل المهمة إلى طلبات فريق {0}</value>
+  </data>
+  <data name="ActivityReturnedToIntake" xml:space="preserve">
+    <value>أعاد المهمة إلى طلبات الفريق: {0}</value>
+  </data>
+  <data name="RefusalNotTheAssignee" xml:space="preserve">
+    <value>لا يعيد المهمة إلى طلبات الفريق إلا من أُسندت إليه.</value>
+  </data>
+  <data name="RefusalClosedTaskNotReturned" xml:space="preserve">
+    <value>أعد فتح المهمة قبل إعادتها إلى طلبات الفريق.</value>
+  </data>
+  <data name="RefusalMissingNote" xml:space="preserve">
+    <value>اكتب ملاحظة توضّح السبب.</value>
+  </data>
+  <data name="RefusalNoteTooLong" xml:space="preserve">
+    <value>الملاحظة أطول من اللازم.</value>
+  </data>
+  <data name="Review" xml:space="preserve">
+    <value>المراجعة</value>
+  </data>
+  <data name="RequestApproval" xml:space="preserve">
+    <value>طلب الموافقة</value>
+  </data>
+  <data name="ResubmitReview" xml:space="preserve">
+    <value>طلب الموافقة من جديد</value>
+  </data>
+  <data name="Reviewers" xml:space="preserve">
+    <value>المراجعون</value>
+  </data>
+  <data name="ApprovalRuleLabel" xml:space="preserve">
+    <value>قاعدة الموافقة</value>
+  </data>
+  <data name="ApprovalRuleAll" xml:space="preserve">
+    <value>جميع المراجعين</value>
+  </data>
+  <data name="ApprovalRuleAnyOne" xml:space="preserve">
+    <value>أي مراجع واحد</value>
+  </data>
+  <data name="ApprovalRuleAtLeast" xml:space="preserve">
+    <value>عدد من المراجعين</value>
+  </data>
+  <data name="ApprovalsAsked" xml:space="preserve">
+    <value>عدد الموافقات المطلوبة</value>
+  </data>
+  <data name="VerdictChoice" xml:space="preserve">
+    <value>قرارك</value>
+  </data>
+  <data name="VerdictApprove" xml:space="preserve">
+    <value>موافقة</value>
+  </data>
+  <data name="VerdictRequestChanges" xml:space="preserve">
+    <value>طلب تعديلات</value>
+  </data>
+  <data name="VerdictReject" xml:space="preserve">
+    <value>رفض</value>
+  </data>
+  <data name="VerdictComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="VerdictCommentLabel" xml:space="preserve">
+    <value>تعليق على قرارك</value>
+  </data>
+  <data name="SendVerdict" xml:space="preserve">
+    <value>إرسال القرار</value>
+  </data>
+  <data name="ReviewerWaiting" xml:space="preserve">
+    <value>بالانتظار</value>
+  </data>
+  <data name="ReviewRound" xml:space="preserve">
+    <value>الجولة {0}</value>
+  </data>
+  <data name="ReviewNoVerdicts" xml:space="preserve">
+    <value>لا قرارات.</value>
+  </data>
+  <data name="ReviewWithdrawn" xml:space="preserve">
+    <value>سُحبت المراجعة</value>
+  </data>
+  <data name="ReviewWaitingOn" xml:space="preserve">
+    <value>بانتظار</value>
+  </data>
+  <data name="ReviewChangesRequestedBy" xml:space="preserve">
+    <value>طُلبت تعديلات من</value>
+  </data>
+  <data name="ReviewRejectedBy" xml:space="preserve">
+    <value>رُفض العمل من</value>
+  </data>
+  <data name="NamesTwo" xml:space="preserve">
+    <value>{0} و{1}</value>
+  </data>
+  <data name="ApprovedCountZero" xml:space="preserve">
+    <value>لا موافقات بعد من أصل {1}</value>
+  </data>
+  <data name="ApprovedCountOne" xml:space="preserve">
+    <value>موافقة واحدة من {1}</value>
+  </data>
+  <data name="ApprovedCountTwo" xml:space="preserve">
+    <value>موافقتان من {1}</value>
+  </data>
+  <data name="ApprovedCountFew" xml:space="preserve">
+    <value>{0} موافقات من {1}</value>
+  </data>
+  <data name="ApprovedCountMany" xml:space="preserve">
+    <value>{0} موافقةً من {1}</value>
+  </data>
+  <data name="ApprovedCountOther" xml:space="preserve">
+    <value>{0} موافقة من {1}</value>
+  </data>
+  <data name="NamesAndOthersZero" xml:space="preserve">
+    <value>{0} و{1}</value>
+  </data>
+  <data name="NamesAndOthersOne" xml:space="preserve">
+    <value>{0} و{1} وشخص آخر</value>
+  </data>
+  <data name="NamesAndOthersTwo" xml:space="preserve">
+    <value>{0} و{1} وشخصين آخرين</value>
+  </data>
+  <data name="NamesAndOthersFew" xml:space="preserve">
+    <value>{0} و{1} و{2} أشخاص آخرين</value>
+  </data>
+  <data name="NamesAndOthersMany" xml:space="preserve">
+    <value>{0} و{1} و{2} شخصًا آخر</value>
+  </data>
+  <data name="NamesAndOthersOther" xml:space="preserve">
+    <value>{0} و{1} و{2} شخص آخر</value>
+  </data>
+  <data name="RefusalMissingReviewer" xml:space="preserve">
+    <value>اختر مراجعًا واحدًا على الأقل.</value>
+  </data>
+  <data name="RefusalDuplicateReviewer" xml:space="preserve">
+    <value>اذكر كل مراجع مرة واحدة.</value>
+  </data>
+  <data name="RefusalAuthorCannotReview" xml:space="preserve">
+    <value>لا يمكنك مراجعة طلبك بنفسك.</value>
+  </data>
+  <data name="RefusalGuestCannotReview" xml:space="preserve">
+    <value>ضيوف فريق المهمة لا يراجعون أعماله.</value>
+  </data>
+  <data name="RefusalUnknownApprovalRule" xml:space="preserve">
+    <value>اختر قاعدة موافقة.</value>
+  </data>
+  <data name="RefusalInvalidApprovalCount" xml:space="preserve">
+    <value>أدخل عددًا من 1 إلى عدد المراجعين.</value>
+  </data>
+  <data name="RefusalReviewAlreadyRequested" xml:space="preserve">
+    <value>لهذه المهمة مراجعة بالفعل.</value>
+  </data>
+  <data name="RefusalNoReview" xml:space="preserve">
+    <value>لا مراجعة لهذه المهمة.</value>
+  </data>
+  <data name="RefusalReviewStillPending" xml:space="preserve">
+    <value>المراجعة ما زالت بانتظار مراجعيها.</value>
+  </data>
+  <data name="RefusalClosedTaskNotReviewed" xml:space="preserve">
+    <value>أعد فتح المهمة قبل طلب الموافقة.</value>
+  </data>
+  <data name="RefusalNotAReviewer" xml:space="preserve">
+    <value>مراجعو المهمة وحدهم يقدّمون القرارات.</value>
+  </data>
+  <data name="RefusalReviewRoundOver" xml:space="preserve">
+    <value>انتهت هذه الجولة.</value>
+  </data>
+  <data name="RefusalVerdictAlreadyGiven" xml:space="preserve">
+    <value>قدّمت قرارك في هذه الجولة من قبل.</value>
+  </data>
+  <data name="RefusalUnknownVerdict" xml:space="preserve">
+    <value>اختر قرارًا.</value>
+  </data>
+  <data name="RefusalMissingVerdictComment" xml:space="preserve">
+    <value>اكتب تعليقًا يوضّح السبب.</value>
+  </data>
+  <data name="RefusalVerdictCommentTooLong" xml:space="preserve">
+    <value>التعليق طويل جدًا.</value>
+  </data>
+  <data name="RefusalStatusSetByReview" xml:space="preserve">
+    <value>مراجعة المهمة هي التي تحدد هذه الحالة.</value>
+  </data>
+  <data name="InboxViewReviewsForMe" xml:space="preserve">
+    <value>مراجعات بانتظاري</value>
+  </data>
+  <data name="RefusalFieldNotOnTask" xml:space="preserve">
+    <value>لم يعد لهذه المهمة هذا الحقل. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalFieldOptionRemoved" xml:space="preserve">
+    <value>لا يمكن حذف الخيارات، وقد تغيرت خيارات هذا الحقل. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="CopyField" xml:space="preserve">
+    <value>نسخ حقل</value>
+  </data>
+  <data name="FieldToCopy" xml:space="preserve">
+    <value>الحقل المراد نسخه</value>
+  </data>
+  <data name="ChooseField" xml:space="preserve">
+    <value>اختر حقلًا</value>
+  </data>
+  <data name="FieldOfProject" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="EditNamed" xml:space="preserve">
+    <value>تعديل {0}</value>
+  </data>
+  <data name="TakeOffList" xml:space="preserve">
+    <value>إزالة من القائمة</value>
+  </data>
+  <data name="TakeFieldOffList" xml:space="preserve">
+    <value>إزالة {0} من القائمة</value>
+  </data>
+  <data name="FieldsOffList" xml:space="preserve">
+    <value>خارج القائمة</value>
+  </data>
+  <data name="PutBack" xml:space="preserve">
+    <value>إعادة</value>
+  </data>
+  <data name="PutFieldBack" xml:space="preserve">
+    <value>إعادة {0} إلى القائمة</value>
+  </data>
+  <data name="NoProjectFields" xml:space="preserve">
+    <value>لا حقول لهذا المشروع.</value>
+  </data>
+  <data name="ChangeReview" xml:space="preserve">
+    <value>تعديل الطلب</value>
+  </data>
+  <data name="SaveReview" xml:space="preserve">
+    <value>حفظ الطلب</value>
+  </data>
+  <data name="CancelReview" xml:space="preserve">
+    <value>إلغاء الطلب</value>
+  </data>
+  <data name="ActivityReviewChanged" xml:space="preserve">
+    <value>عدّل طلب الموافقة</value>
+  </data>
+  <data name="ActivityReviewCancelled" xml:space="preserve">
+    <value>ألغى طلب الموافقة</value>
+  </data>
+  <data name="NewTag" xml:space="preserve">
+    <value>وسم جديد</value>
+  </data>
+  <data name="NoProjectTags" xml:space="preserve">
+    <value>لا وسوم في هذا المشروع بعد.</value>
+  </data>
+  <data name="AddNewTagTo" xml:space="preserve">
+    <value>إضافة وسم جديد إلى {0}</value>
+  </data>
+  <data name="TagColourLabel" xml:space="preserve">
+    <value>اللون</value>
+  </data>
+  <data name="TagColourTeal" xml:space="preserve">
+    <value>فيروزي</value>
+  </data>
+  <data name="TagColourBlue" xml:space="preserve">
+    <value>أزرق</value>
+  </data>
+  <data name="TagColourRed" xml:space="preserve">
+    <value>أحمر</value>
+  </data>
+  <data name="TagColourYellow" xml:space="preserve">
+    <value>أصفر</value>
+  </data>
+  <data name="TagColourPurple" xml:space="preserve">
+    <value>بنفسجي</value>
+  </data>
+  <data name="TagColourGreen" xml:space="preserve">
+    <value>أخضر</value>
+  </data>
+  <data name="TagColourOrange" xml:space="preserve">
+    <value>برتقالي</value>
+  </data>
+  <data name="TagColourCyan" xml:space="preserve">
+    <value>سماوي</value>
+  </data>
+  <data name="TakeTagOffList" xml:space="preserve">
+    <value>إزالة {0} من القائمة</value>
+  </data>
+  <data name="TagSharedWith" xml:space="preserve">
+    <value>يُستخدم أيضًا في {0}. تظهر التغييرات هناك كذلك.</value>
+  </data>
+  <data name="TagSharedWithAndOthers" xml:space="preserve">
+    <value>يُستخدم أيضًا في {0} وفي مشاريع أخرى. تظهر التغييرات هناك كذلك.</value>
+  </data>
+  <data name="TagSharedWithOthers" xml:space="preserve">
+    <value>يُستخدم أيضًا في مشاريع أخرى. تظهر التغييرات هناك كذلك.</value>
+  </data>
+  <data name="RefusalDuplicateTagName" xml:space="preserve">
+    <value>يوجد وسم آخر بهذا الاسم.</value>
+  </data>
+  <data name="RefusalUnknownTagColour" xml:space="preserve">
+    <value>اختر لونًا من الألوان المعروضة.</value>
+  </data>
+  <data name="RemoveSection" xml:space="preserve">
+    <value>إزالة القسم {0}</value>
+  </data>
+  <data name="ActivitySubtaskSectionAdded" xml:space="preserve">
+    <value>أضاف قسم المهام الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskSectionRenamed" xml:space="preserve">
+    <value>غيّر اسم قسم المهام الفرعية من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="ActivitySubtaskSectionMoved" xml:space="preserve">
+    <value>نقل قسم المهام الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskSectionRemoved" xml:space="preserve">
+    <value>أزال قسم المهام الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskSectioned" xml:space="preserve">
+    <value>نقل المهمة الفرعية «{0}» إلى القسم «{1}»</value>
+  </data>
+  <data name="ActivitySubtaskUnsectioned" xml:space="preserve">
+    <value>نقل المهمة الفرعية «{0}» إلى خارج الأقسام</value>
+  </data>
+  <data name="FromParentTask" xml:space="preserve">
+    <value>من المهمة الأم</value>
   </data>
 </root>

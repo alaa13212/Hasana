@@ -3,6 +3,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -23,6 +24,36 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
         Notice notice = new() { Kind = NoticeKind.Assigned, ActorId = actorId, TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, [assigneeId])], cancellationToken);
+    }
+
+    public async Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
+    {
+        long[] leaders = await db.TeamMemberships
+            .Where(membership => membership.TeamId == teamId && ADDRESSED_ROLES.Contains(membership.Role))
+            .Select(membership => membership.PersonId)
+            .ToArrayAsync(cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.LandedInIntake, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
+        await DeliverAsync([new Delivery(notice, leaders)], cancellationToken);
+    }
+
+    public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, reviewerIds.ToArray())], cancellationToken);
+    }
+
+    public async Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken)
+    {
+        NoticeKind kind = verdict.Kind switch
+        {
+            Verdict.Approve => NoticeKind.ReviewApproved,
+            Verdict.RequestChanges => NoticeKind.ReviewChangesRequested,
+            Verdict.Reject => NoticeKind.ReviewRejected,
+            Verdict.Comment => NoticeKind.ReviewCommented,
+            _ => throw new ArgumentOutOfRangeException(nameof(verdict)),
+        };
+        Notice notice = new() { Kind = kind, ActorId = verdict.ReviewerId, TaskId = task.Id, At = verdict.At };
+        await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? task.Review!.AuthorId])], cancellationToken);
     }
 
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)

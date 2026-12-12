@@ -1,3 +1,4 @@
+using Hasana.Application.Sections;
 using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
@@ -16,5 +17,5 @@ public sealed record ProjectDetail(
     TaskFilter Filter,
     int WindowDays,
     DateOnly? Since,
-    IReadOnlyList<ProjectSectionView> Sections,
+    IReadOnlyList<SectionView> Sections,
     bool IsPinned = false);

@@ -1,4 +1,4 @@
-<div class="@($"dropdown dropdown-end {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync">
+<div class="@($"dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync">
     <button id="@ButtonId" type="button" class="@($"btn btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@(IsTextShown ? null : ButtonText)"
             @onclick="ToggleAsync">
         <Icon Name="ButtonIcon" Class="size-4"/>
@@ -21,6 +21,10 @@
     /// <summary>Runs with the new state when the person opens or closes the menu.</summary>
     [Parameter]
     public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>Whether the content lines up with the button's start instead of its end.</summary>
+    [Parameter]
+    public bool IsStartAligned { get; set; }
 
     /// <summary>The id of the button that opens the menu.</summary>
     [Parameter, EditorRequired]

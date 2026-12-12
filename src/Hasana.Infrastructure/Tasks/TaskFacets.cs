@@ -17,33 +17,43 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<HomeEntry> homes = await (
                 from project in db.Projects.AsNoTracking().Where(scope.Projects)
-                join home in db.TaskHomes.Where(item => item.TaskId == taskId) on project.Id equals home.ProjectId
+                join home in db.HomesOf(taskId) on project.Id equals home.ProjectId
                 orderby project.Name, project.Id
-                select new HomeEntry(project.Id, project.Name, project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name))
+                select new HomeEntry(project.Id, project.Name, project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name, home.TaskId != taskId))
             .ToListAsync(cancellationToken);
         List<TaskHomeView> views = new();
-        foreach (HomeEntry home in homes)
-            views.Add(new TaskHomeView(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName, await access.CanWorkAsync(home.TeamId, cancellationToken)));
+        foreach (IGrouping<long, HomeEntry> project in homes.GroupBy(home => home.ProjectId))
+        {
+            HomeEntry home = project.FirstOrDefault(entry => !entry.IsInherited) ?? project.First() with { SectionId = null, SectionName = null };
+            views.Add(new TaskHomeView(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName, await access.CanWorkAsync(home.TeamId, cancellationToken), home.IsInherited));
+        }
 
         return views;
     }
 
-    public async Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)
     {
+        List<long> projectIds = homes.Select(home => home.ProjectId).ToList();
         List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options.OrderBy(option => option.Position).ThenBy(option => option.Id))
-            .OrderBy(field => field.Id).ToListAsync(cancellationToken);
+            .Where(field => !field.IsOffList && projectIds.Contains(field.ProjectId))
+            .OrderBy(field => field.Position).ThenBy(field => field.Id)
+            .ToListAsync(cancellationToken);
         Dictionary<long, TaskFieldValue> values = await db.TaskFieldValues.AsNoTracking()
             .Where(value => value.TaskId == taskId)
             .ToDictionaryAsync(value => value.CustomFieldId, cancellationToken);
-        return fields.Select(field => ViewOf(field, values.GetValueOrDefault(field.Id))).ToList();
+        return homes.SelectMany(home => fields.Where(field => field.ProjectId == home.ProjectId)
+            .Select(field => ViewOf(field, values.GetValueOrDefault(field.Id)) with { ProjectName = homes.Count > 1 ? home.ProjectName : null })).ToList();
     }
 
-    public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, CancellationToken cancellationToken) =>
-        await db.TaskTags.AsNoTracking()
-            .Where(taskTag => taskTag.TaskId == taskId)
+    public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)
+    {
+        IQueryable<long> listed = db.TagsListedBy(homes.Select(home => home.ProjectId).ToList()).Select(tag => tag.Id);
+        return await db.TaskTags.AsNoTracking()
+            .Where(taskTag => taskTag.TaskId == taskId && listed.Contains(taskTag.TagId))
             .OrderBy(taskTag => taskTag.Tag.Name.ToLower()).ThenBy(taskTag => taskTag.TagId)
-            .Select(taskTag => new TagSummary(taskTag.TagId, taskTag.Tag.Name))
+            .Select(taskTag => new TagSummary(taskTag.TagId, taskTag.Tag.Name, taskTag.Tag.Colour))
             .ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<PersonSummary>> ReadFollowersAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -59,6 +69,6 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
             value?.Text, value?.Number, value?.OptionId);
 
-    /// <summary>A home with the project's name and team and the section's name.</summary>
-    private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName);
+    /// <summary>A home with the project's name and team and the section's name, and whether it is that of a task above.</summary>
+    private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName, bool IsInherited);
 }

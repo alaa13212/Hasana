@@ -15,6 +15,8 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
 
     private readonly List<object> _changed = new();
 
+    private readonly List<LiveItem> _left = new();
+
     public static ChangePublishingInterceptor Create(IServiceProvider provider) =>
         new(provider.GetRequiredService<IChangePublisher>(), provider.GetRequiredService<ILogger<ChangePublishingInterceptor>>());
 
@@ -25,12 +27,18 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(entry => entry.Entity)
             .Where(entity => ItemsOf(entity).Any()));
+        _left.Clear();
+        _left.AddRange(eventData.Context.ChangeTracker.Entries<TaskItem>()
+            .Where(entry => entry.State == EntityState.Modified)
+            .Select(entry => entry.Property(task => task.AssigneeTeamId).OriginalValue)
+            .OfType<long>()
+            .Select(teamId => new LiveItem(LiveItemKind.Intake, teamId)));
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
     public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
     {
-        List<LiveItem> items = _changed.SelectMany(ItemsOf).Distinct().ToList();
+        List<LiveItem> items = _changed.SelectMany(ItemsOf).Concat(_left).Distinct().ToList();
         _changed.Clear();
         _ = Task.Run(() => PublishAsync(items), CancellationToken.None);
         return ValueTask.FromResult(result);
@@ -53,6 +61,23 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
             case Section section:
                 yield return new LiveItem(LiveItemKind.Project, section.ProjectId);
                 break;
+            case CustomField field:
+                yield return new LiveItem(LiveItemKind.ProjectFields, field.ProjectId);
+                break;
+            case CustomFieldOption { CustomField: { } owner }:
+                yield return new LiveItem(LiveItemKind.ProjectFields, owner.ProjectId);
+                break;
+            case Tag tag:
+                foreach (ProjectTag listing in tag.Listings)
+                    yield return new LiveItem(LiveItemKind.ProjectTags, listing.ProjectId);
+
+                break;
+            case ProjectTag listing:
+                yield return new LiveItem(LiveItemKind.ProjectTags, listing.ProjectId);
+                foreach (ProjectTag other in listing.Tag.Listings)
+                    yield return new LiveItem(LiveItemKind.ProjectTags, other.ProjectId);
+
+                break;
             case TaskHome home:
                 yield return new LiveItem(LiveItemKind.Task, home.TaskId);
                 yield return new LiveItem(LiveItemKind.Project, home.ProjectId);
@@ -63,6 +88,9 @@ internal sealed class ChangePublishingInterceptor(IChangePublisher publisher, IL
             case TaskItem task:
                 yield return new LiveItem(LiveItemKind.Task, task.Id);
                 yield return new LiveItem(LiveItemKind.Project, task.ProjectId);
+                if (task.AssigneeTeamId is { } teamId)
+                    yield return new LiveItem(LiveItemKind.Intake, teamId);
+
                 if (task.ParentId is { } parentId)
                     yield return new LiveItem(LiveItemKind.Task, parentId);
 

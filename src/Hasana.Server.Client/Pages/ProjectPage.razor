@@ -68,6 +68,12 @@ else
                           OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 
+            @if (detail.CanEdit)
+            {
+                <ProjectFields @key="ProjectId" ProjectId="ProjectId"/>
+                <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId"/>
+            }
+
             @if (detail.Visibility == ProjectVisibility.Private)
             {
                 <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>

@@ -10,7 +10,7 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     private const string MODULE = "./js/dragging.js";
     private const string ENABLE_DRAGGING = "enableDragging";
 
-    public async Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<TaskDrop, Task> onDropped)
+    public async Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped)
     {
         DotNetObjectReference<DropReceiver> receiver = DotNetObjectReference.Create(new DropReceiver(onDropped));
         try
@@ -53,9 +53,9 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     }
 
     /// <summary>Takes the drops the script reports.</summary>
-    private sealed class DropReceiver(Func<TaskDrop, Task> onDropped)
+    private sealed class DropReceiver(Func<ItemDrop, Task> onDropped)
     {
         [JSInvokable]
-        public Task OnDropped(TaskDrop drop) => onDropped(drop);
+        public Task OnDropped(ItemDrop drop) => onDropped(drop);
     }
 }

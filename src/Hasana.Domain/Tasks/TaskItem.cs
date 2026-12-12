@@ -1,15 +1,20 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
 /// <summary>A task in a project, or a subtask of another task.</summary>
 [Index(nameof(ProjectId))]
+[Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
-public sealed class TaskItem
+public sealed class TaskItem : ISectioned
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -30,7 +35,10 @@ public sealed class TaskItem
 
     public WorkStatus Status { get; set; }
 
-    /// <summary>Where a subtask stands among its parent's subtasks, counting from 1; 0 for a task in a project's list.</summary>
+    /// <summary>The id of its parent's section a subtask sits in; null for no section, and for a task in a project's list.</summary>
+    public long? SectionId { get; set; }
+
+    /// <summary>Where a subtask stands among its parent's subtasks of the same section, counting from 1; 0 for a task in a project's list.</summary>
     public int Position { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -41,17 +49,46 @@ public sealed class TaskItem
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
 
+    /// <summary>The id of the team the task is assigned to; null while nobody assigned it to a team or a person.</summary>
+    public long? AssigneeTeamId { get; set; }
+
+    /// <summary>The id of the person who asked a team for the task's work; null while nobody did.</summary>
+    public long? RequesterId { get; set; }
+
+    /// <summary>The id of the person named when the task was sent to their team, for its lead or Dispatchers to decide on.</summary>
+    public long? SuggestedAssigneeId { get; set; }
+
     public Project Project { get; set; } = null!;
 
     public Person? Assignee { get; set; }
 
-    /// <summary>The projects the task lives in, the one that owns it among them; empty for a subtask.</summary>
+    public Team? AssigneeTeam { get; set; }
+
+    public Person? Requester { get; set; }
+
+    public Person? SuggestedAssignee { get; set; }
+
+    public List<TaskFollower> Followers { get; set; } = new();
+
+    /// <summary>The projects that list the task, the one that owns it among them; for a subtask, only those it was added to itself, beside the ones its ancestors live in.</summary>
     public List<TaskHome> Homes { get; set; } = new();
+
+    /// <summary>Every task above a subtask; empty for a task in a project's list.</summary>
+    [InverseProperty(nameof(TaskAncestor.Task))]
+    public List<TaskAncestor> Ancestors { get; set; } = new();
 
     public TaskItem? Parent { get; set; }
 
+    public SubtaskSection? Section { get; set; }
+
+    /// <summary>The task's Work review; null while nobody asked for one.</summary>
+    public WorkReview? Review { get; set; }
+
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();
+
+    /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
+    public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
 
     /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and clearing it when it reopens.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)
@@ -62,5 +99,13 @@ public sealed class TaskItem
             ClosedAt = null;
         else if (!isAlreadyClosed)
             ClosedAt = now;
+    }
+
+    /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
+    public void Place(AssignmentPlacement placement)
+    {
+        AssigneeTeamId = placement.TeamId;
+        AssigneeId = placement.AssigneeId;
+        SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 }

@@ -109,15 +109,18 @@ A role in a team whose holder sees and comments on that team's tasks shared with
 **Lead-only team**:
 A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.
 
+**Assignee team**:
+The team a task is assigned to; its rules say who assigns the task, and until a task has one the owning project's team's rules do. Its lead and Dispatchers, and the assignee, may change the task and its subtasks, beside those who work on the owning team's projects, but not the projects it lives in.
+
 **Intake**:
-A team's queue of tasks assigned to the team with no person yet; anyone can read it, and its lead and dispatchers act on it.
+A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note.
 
 **Forward**:
 Moving an intake item to another team's intake, keeping its requester.
 _Avoid_: Hand-off (that is an assignee passing their task to another team)
 
 **Suggested assignee**:
-A person in another team named when assigning that team; the team's lead or dispatcher decides whether to assign them.
+A person in another team named when assigning that team, or asked for by someone who may not assign them directly; the team's lead or dispatcher decides whether to assign them.
 
 ## Tasks
 
@@ -138,7 +141,7 @@ _Avoid_: Resolved task
 The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
 
 **Completion checkbox**:
-The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing.
+The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing. A task with a review is always treated so, and offers no status only a review gives.
 
 **Done group**:
 The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
@@ -160,21 +163,21 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way until the current round is cancelled or ended by hand, and get no right to change it.
 
 **Section**:
-A named group of a project's tasks, kept in the order it was added; tasks in no section are listed first. A task's section is part of its Home.
+A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
 
 **Home**:
-A project, and optionally a section of it, that a top-level task is listed in; a task has one or more Homes, so a Backlog task can also join a Delivery project, and its owning project's team keeps the rights over it while every Home's project lists it.
+A project, and optionally a section of it, that a task is listed in; a task has one or more Homes, so a Backlog task can also join a Delivery project, and its owning project's team keeps the rights over it while every Home's project lists it. A subtask, at any depth, inherits the Homes of its parent without being listed there itself, and can be added to other projects, which then list it.
 _Avoid_: Multi-homing, location
 
 **Custom field**:
-A workspace-wide named field of kind Text, Number or Dropdown, with its options for a Dropdown, whose value is set per task; whoever works on the projects of a team may create one.
+A named field of kind Text, Number or Dropdown, with its options for a Dropdown, that belongs to one project and whose value is set per task; whoever may change the project creates, clones, renames, reorders and takes fields off its list, and two fields of one project cannot share a name, case ignored. A task shows the listed fields of the Homes its reader may read, a subtask, whose Homes include its parent's, with its own values, and a value is kept while its field is off the list or its project no longer lists the task.
 _Avoid_: Property, attribute
 
 **Tag**:
-A workspace-wide label, matched by name without regard to case, that people put on tasks.
+A label with one of a fixed set of colours that people put on tasks: one for the whole workspace, matched by name without regard to case, and offered by the projects that list it. Adding a name lists the Tag that already has it, else makes one in the colour that project's Tags use least. Whoever may change a project adds Tags to its list and takes them off, and whoever may change any project listing a Tag renames and recolours it everywhere. A task picks from the lists of the Homes its reader may read and shows a Tag only while one of them lists it; the task keeps a hidden Tag, which returns with the listing or the Home.
 _Avoid_: Label, Mention
 
 **Board**:
@@ -182,7 +185,7 @@ A project's other view beside the List, with each section a column of task cards
 _Avoid_: Kanban
 
 **Subtask**:
-A task under another task, in the project of its parent, kept in an order its editors change.
+A task under another task, owned by the project that owns its parent and following it when that changes, in one of its parent's sections or in none, and kept there in an order its editors change. A task's row unfolded in the List follows that order without the section names.
 
 **Quick add**:
 Capturing a To do task in a project's List view by typing its name alone and submitting.
@@ -203,11 +206,11 @@ Rich text a person writes on a task that anyone who can read the task may add; i
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned or added a subtask, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
-The person who asked for a task's work; follows it and is told when it closes.
+The person who asked for a task's work, set when they assign a team; reads the task whatever its projects' visibility, follows it and is told when it closes.
 _Avoid_: Review requester (that is the review's Author)
 
 **Requested date**:
@@ -256,7 +259,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, and Activity for mentions of them or of a team they lead or dispatch.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch and for verdicts on a task assigned to them.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
@@ -276,7 +279,19 @@ A request for a verdict on a task, answered in numbered rounds; it is either a W
 _Avoid_: Approval, approval subtask (for the Review itself)
 
 **Work review**:
-A Review asking whether the task's output is good to use or merge.
+A Review asking whether the task's output is good to use or merge. A task has at most one, asked for by whoever may change the open task; while it waits the task is In review, and its outcome makes it Approved, Changes requested or Review rejected. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current round, unless the round sent the work back and the task stays open. While the task is open, whoever may change it and does not review it can change the reviewers and the Approval rule, and a pending round can be cancelled, which puts the task back In progress.
+
+**Reviewer**:
+A person the Author names to give a verdict on a review: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review, until the request is changed. The Approve of a person taken off the review no longer counts; their objection does.
+
+**Round**:
+One submission of the work within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
+
+**Verdict**:
+A reviewer's answer on the current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. The task's assignee is told of each one, or the Author while the task has no assignee. Any Reject rejects the work at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
+
+**Approval rule**:
+How many Approves a review needs, chosen per request: all reviewers (the default), any one, or a number of them.
 
 **Decision request**:
 A Review asking which way to go, optionally with options to choose from.

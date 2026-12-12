@@ -1,24 +1,101 @@
 @inherits ActingComponentBase
 @implements IAsyncDisposable
+@using Hasana.Application.Sections
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
+@inject ISubtaskSectionService SectionService
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="subtasks-section" Heading="@Localizer["Subtasks"]" HeadingLevel="3">
+<PageSection Id="subtasks-section" Heading="@Localizer["Subtasks"]" HeadingLevel="3" Actions="Detail.CanEdit ? AddSection : null">
     <RefusalAlert Refusal="Refusal"/>
     <div id="subtask-drag" @ref="_root" data-drag-by-handle>
-        <ul id="subtasks" class="list list-plain" data-drop-list>
-            @foreach (TaskRow subtask in Detail.Subtasks)
+        @Subtasks("subtasks", Loose)
+        @if (Detail.CanEdit && (Loose.Tasks.Count > 0 || Detail.SubtaskSections.Count == 1))
+        {
+            <AddSubtask TaskId="Detail.Id" OnAdded="OnChanged"/>
+        }
+        @if (Detail.SubtaskSections.Count > 1)
+        {
+            <div data-section-list>
+                @foreach (SectionView section in Detail.SubtaskSections.Where(view => view.Id is not null))
+                {
+                    long sectionId = section.Id!.Value;
+                    <section @key="sectionId" class="subtask-section" data-drag-id="@sectionId">
+                        <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit" Level="4"
+                                        Rename="RenameSectionAsync" OnRenamed="OnChanged" OnRemove="() => RemoveSectionAsync(sectionId)"
+                                        OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
+                        @Subtasks($"subtasks-{sectionId}", section)
+                        @if (Detail.CanEdit)
+                        {
+                            <AddSubtask TaskId="Detail.Id" SectionId="sectionId" OnAdded="OnChanged"/>
+                        }
+                    </section>
+                }
+            </div>
+        }
+    </div>
+    @if (!Detail.CanEdit && Detail.SubtaskSections.Count == 1 && Loose.Tasks.Count == 0)
+    {
+        <p class="text-muted">@Localizer["NoSubtasks"]</p>
+    }
+</PageSection>
+
+@code {
+    private const string SECTION_PREFIX = "subtask-section-";
+
+    private readonly NewSubtaskSectionForm _section = new();
+    private ElementReference _root;
+    private ListDragging? _dragging;
+
+    /// <summary>The task whose subtasks are listed.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs with a subtask's id when the person opens it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>The subtasks in no section.</summary>
+    private SectionView Loose => Detail.SubtaskSections[0];
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _dragging ??= new ListDragging(Dragging, DropAsync);
+        await _dragging.FollowAsync(_root, Detail.CanEdit ? string.Join(',', Detail.SubtaskSections.Select(section => section.Id ?? 0)) : string.Empty);
+    }
+
+    private static string HandleId(TaskRow subtask) => $"subtask-handle-{subtask.Id}";
+
+    private RenderFragment AddSection => __builder =>
+    {
+        <FormDialog Id="new-subtask-section" Title="@Localizer["AddSection"]" Model="_section" Send="AddSectionAsync" OnAccepted="SectionAddedAsync">
+            <TextField Id="new-subtask-section-name" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_section.Name"/>
+        </FormDialog>
+    };
+
+    /// <summary>The rows of one section, which takes a dropped subtask even while empty.</summary>
+    private RenderFragment Subtasks(string listId, SectionView section) => __builder =>
+    {
+        <ul id="@listId" class="list list-plain task-drop-list" data-drop-list data-section-id="@section.Id">
+            @foreach (TaskRow subtask in section.Tasks)
             {
-                <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-task-id="@subtask.Id">
+                <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-drag-id="@subtask.Id">
                     @if (Detail.CanEdit)
                     {
-                        <button id="@HandleId(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveTaskHandle", subtask.Name]" title="@Localizer["DragToMove"]"
+                        <button id="@HandleId(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", subtask.Name]" title="@Localizer["DragToMove"]"
                                 @onkeydown="args => NudgeAsync(subtask, args)">
                             <Icon Name="IconName.GripVertical" Class="size-4"/>
                         </button>
@@ -33,78 +110,58 @@
                 </li>
             }
         </ul>
-    </div>
-    @if (Detail.CanEdit)
-    {
-        <RefusalForm Id="subtask-form" Model="_added" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnChanged" IsInline="true">
-            <FormSection>
-                <TextField Id="subtask-name" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
-                           MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_added.Name"/>
-            </FormSection>
-        </RefusalForm>
-    }
-    else if (Detail.Subtasks.Count == 0)
-    {
-        <p class="text-muted">@Localizer["NoSubtasks"]</p>
-    }
-</PageSection>
+    };
 
-@code {
-    private readonly NewSubtaskForm _added = new();
-    private ElementReference _root;
-    private IAsyncDisposable? _dragging;
+    private Task DropAsync(ItemDrop drop) =>
+        InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Detail.SubtaskSections.PlacesMoved(drop)) : MoveAsync(drop));
 
-    /// <summary>The task whose subtasks are listed.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
-
-    /// <summary>Runs with a subtask's id when the person opens it.</summary>
-    [Parameter]
-    public EventCallback<long> OnOpen { get; set; }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender && Detail.CanEdit)
-            _dragging = await Dragging.EnableAsync(_root, DropAsync);
-    }
-
-    private static string HandleId(TaskRow subtask) => $"subtask-handle-{subtask.Id}";
-
-    private int IndexOf(long subtaskId) => Detail.Subtasks.ToList().FindIndex(subtask => subtask.Id == subtaskId);
-
-    private Task DropAsync(TaskDrop drop) => InvokeAsync(() => MoveAsync(drop.TaskId, drop.Position - 1 - IndexOf(drop.TaskId)));
-
-    /// <summary>Moves a subtask one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
+    /// <summary>Moves a subtask one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
     private async Task NudgeAsync(TaskRow subtask, KeyboardEventArgs args)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+        if (args.Key is not ("ArrowUp" or "ArrowDown") || Detail.SubtaskSections.PlaceBeside(subtask.Id, args.Key == "ArrowUp") is not { } place)
             return;
 
-        int places = args.Key == "ArrowUp" ? -1 : 1;
-        int place = IndexOf(subtask.Id) + places;
-        if (place < 0 || place == Detail.Subtasks.Count)
-            return;
-
-        await MoveAsync(subtask.Id, places);
+        await MoveAsync(place);
         await Elements.FocusAsync(HandleId(subtask));
     }
 
-    private Task MoveAsync(long subtaskId, int places) =>
-        ActAsync(() => TaskService.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtaskId, Places = places }, CancellationToken.None));
+    private Task MoveAsync(ItemDrop drop)
+    {
+        Neighbour neighbour = Detail.SubtaskSections.NeighbourOf(drop);
+        MoveSubtaskForm form = new() { SubtaskId = drop.ItemId, SectionId = drop.SectionId, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
+        return ActAsync(() => TaskService.MoveSubtaskAsync(form, CancellationToken.None));
+    }
+
+    /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>
+    private async Task NudgeSectionAsync(long sectionId, int places)
+    {
+        if (!Detail.SubtaskSections.CanMove(sectionId, places))
+            return;
+
+        await MoveSectionAsync(sectionId, places);
+        await Elements.FocusAsync(SectionHeading.HandleIdOf(SECTION_PREFIX, sectionId));
+    }
+
+    private Task MoveSectionAsync(long sectionId, int places) =>
+        ActAsync(() => SectionService.MoveSectionAsync(new MoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId, Places = places }, CancellationToken.None));
+
+    private Task RenameSectionAsync(RenameSectionForm form) => SectionService.RenameSectionAsync(form, CancellationToken.None);
+
+    private Task RemoveSectionAsync(long sectionId) =>
+        ActAsync(() => SectionService.RemoveSectionAsync(new RemoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId }, CancellationToken.None));
+
+    private async Task AddSectionAsync(NewSubtaskSectionForm form)
+    {
+        form.TaskId = Detail.Id;
+        await SectionService.AddSectionAsync(form, CancellationToken.None);
+    }
+
+    private Task SectionAddedAsync()
+    {
+        _section.Name = string.Empty;
+        return OnChanged.InvokeAsync();
+    }
 
     private Task SetStatusAsync(TaskRow subtask, WorkStatus status) =>
         ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = subtask.Id, Status = status }, CancellationToken.None));
-
-    private async Task AddAsync(NewSubtaskForm form)
-    {
-        form.ParentId = Detail.Id;
-        await TaskService.AddSubtaskAsync(form, CancellationToken.None);
-        form.Name = string.Empty;
-    }
 }

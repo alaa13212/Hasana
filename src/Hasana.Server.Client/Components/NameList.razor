@@ -1,0 +1,26 @@
+@using Hasana.Application.People
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (People.Count == 1)
+{
+    <UserText Text="@People[0].Name"/>
+}
+else if (People.Count == 2)
+{
+    @Localizer.WithUserText("NamesTwo", People[0].Name, People[1].Name)
+}
+else if (People.Count > 2)
+{
+    int others = People.Count - NAMED;
+    @Localizer.WithUserText("NamesAndOthers".PluralKey(others), People[0].Name, People[1].Name, others.ToString())
+}
+
+@code {
+    /// <summary>How many of more than two people are named before the rest are counted.</summary>
+    private const int NAMED = 2;
+
+    /// <summary>The people named, in one line of words.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+}

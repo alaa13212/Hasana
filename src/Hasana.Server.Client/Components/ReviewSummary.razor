@@ -1,0 +1,40 @@
+@using Hasana.Application.People
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="task-review-status" class="text-sm font-medium">
+    @if (Review.Outcome == ReviewOutcome.Pending && Review.IsOver)
+    {
+        @Localizer["ReviewWithdrawn"]
+    }
+    else if (Review.Outcome is ReviewOutcome.Pending or ReviewOutcome.Approved)
+    {
+        <span>@Localizer["ApprovedCount".PluralKey(Review.Approvals), Review.Approvals, Review.ApprovalsNeeded]</span>
+        @if (Review.Outcome == ReviewOutcome.Pending)
+        {
+            <span> · @Localizer["ReviewWaitingOn"] <NameList People="Review.WaitingOn"/></span>
+        }
+    }
+    else
+    {
+        <span>@Localizer[Review.Outcome == ReviewOutcome.Rejected ? "ReviewRejectedBy" : "ReviewChangesRequestedBy"] <NameList People="Objectors"/></span>
+    }
+</p>
+
+@code {
+    /// <summary>The review whose current round the line sums up.</summary>
+    [Parameter, EditorRequired]
+    public WorkReviewView Review { get; set; } = null!;
+
+    /// <summary>Who gave the verdict that decided the outcome, in the current round.</summary>
+    private IReadOnlyList<PersonSummary> Objectors
+    {
+        get
+        {
+            Verdict deciding = Review.Outcome == ReviewOutcome.Rejected ? Verdict.Reject : Verdict.RequestChanges;
+            return Review.Rounds[^1].Verdicts.Where(verdict => verdict.Verdict == deciding).Select(verdict => verdict.Reviewer).ToList();
+        }
+    }
+}

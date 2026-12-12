@@ -1,0 +1,58 @@
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Domain.Reviews;
+
+/// <summary>The rules of a review: who is asked, how many Approves are needed, and what the verdicts of a round decide.</summary>
+public static class VerdictRule
+{
+    /// <summary>How many Approves <paramref name="terms" /> need, never more than there are reviewers.</summary>
+    public static int ApprovalsNeeded(ApprovalTerms terms) => terms.Rule switch
+    {
+        ApprovalRule.All => terms.ReviewerCount,
+        ApprovalRule.AnyOne => 1,
+        ApprovalRule.AtLeast => Math.Min(terms.ApprovalsAsked ?? terms.ReviewerCount, terms.ReviewerCount),
+        _ => throw new ArgumentOutOfRangeException(nameof(terms)),
+    };
+
+    /// <summary>The outcome of a round's verdicts, in whatever order they came: a Reject outranks Request changes, which outranks the Approves.</summary>
+    public static ReviewOutcome Decide(IReadOnlyCollection<Verdict> verdicts, int approvalsNeeded)
+    {
+        if (verdicts.Contains(Verdict.Reject))
+            return ReviewOutcome.Rejected;
+
+        if (verdicts.Contains(Verdict.RequestChanges))
+            return ReviewOutcome.ChangesRequested;
+
+        return verdicts.Count(verdict => verdict == Verdict.Approve) >= approvalsNeeded ? ReviewOutcome.Approved : ReviewOutcome.Pending;
+    }
+
+    /// <summary>The status a task takes when its review comes to <paramref name="outcome" />.</summary>
+    public static WorkStatus StatusOf(ReviewOutcome outcome) => outcome switch
+    {
+        ReviewOutcome.Pending => WorkStatus.InReview,
+        ReviewOutcome.Approved => WorkStatus.Approved,
+        ReviewOutcome.ChangesRequested => WorkStatus.ChangesRequested,
+        ReviewOutcome.Rejected => WorkStatus.ReviewRejected,
+        _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
+    };
+
+    /// <summary>Why the request cannot be made, or null when it can.</summary>
+    public static ReviewRequestDenial? Check(ReviewRequest request)
+    {
+        if (request.ReviewerIds.Count == 0)
+            return ReviewRequestDenial.NoReviewers;
+
+        if (request.ReviewerIds.Distinct().Count() != request.ReviewerIds.Count)
+            return ReviewRequestDenial.ReviewerTwice;
+
+        if (request.ReviewerIds.Contains(request.AuthorId))
+            return ReviewRequestDenial.AuthorReviews;
+
+        bool isCountWrong = request.Rule == ApprovalRule.AtLeast && !(request.ApprovalsAsked >= 1 && request.ApprovalsAsked <= request.ReviewerIds.Count);
+        return isCountWrong ? ReviewRequestDenial.ApprovalCount : null;
+    }
+
+    /// <summary>Whether someone with <paramref name="reviewer" /> rights in a team reviews its work: anyone but its Guests, save those who lead or dispatch it from above.</summary>
+    public static bool MayReview(TeamRights reviewer) => reviewer.Role != TeamRole.Guest || reviewer.Has(TeamRight.Dispatch);
+}

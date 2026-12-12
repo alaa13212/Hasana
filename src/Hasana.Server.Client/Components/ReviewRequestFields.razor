@@ -1,0 +1,22 @@
+@using Hasana.Application.People
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+<PeopleField Id="review-reviewers" Label="@Localizer["Reviewers"]" People="Candidates" Value="Request.ReviewerIds" ValueChanged="ids => Request.ReviewerIds = ids"/>
+<FieldMessages Id="review-reviewers-refusal" Field="FieldIdentifier.Create(() => Request.ReviewerIds)"/>
+<EnumField TEnum="ApprovalRule" Id="review-rule" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="Request.Rule"/>
+@if (Request.IsCounted)
+{
+    <NumberField TValue="int?" Id="review-approvals" Label="@Localizer["ApprovalsAsked"]" @bind-Value="Request.ApprovalsAsked"/>
+}
+
+@code {
+    /// <summary>The answers the fields fill in.</summary>
+    [Parameter, EditorRequired]
+    public RequestApprovalForm Request { get; set; } = null!;
+
+    /// <summary>The people who can be named, by name.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> Candidates { get; set; } = [];
+}

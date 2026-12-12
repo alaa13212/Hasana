@@ -4,7 +4,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Organisations;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -128,9 +130,9 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
         page.Find("#due-date-reasons-add").Click();
         page.Find("#due-date-reasons-2").Change("Priorities changed");
         page.Find("#due-date-reasons-0").Change("Scope grew");
-        page.Find("#due-date-reasons-2-up").Click();
+        page.Find("#due-date-reasons-2-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
         page.Find("#due-date-reasons-1-remove").Click();
-        page.Find("#due-date-reasons-0-down").Click();
+        page.Find("#due-date-reasons-0-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
 
         Assert.Equal(["Waiting on another team", "Scope grew"], Presets(page));
         IElement last = page.FindAll("fieldset ol > li").Last();
@@ -141,14 +143,31 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_first_preset_cannot_move_up_and_the_last_cannot_move_down()
+    public async Task A_preset_is_dragged_to_another_place()
     {
         UseLanguage("en");
-
+        StubBrowserDragging dragging = new();
+        Services.AddSingleton<IBrowserDragging>(dragging);
         IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        string?[] before = Presets(page).ToArray();
 
-        Assert.True(page.Find("#due-date-reasons-0-up").HasAttribute("disabled"));
-        Assert.True(page.Find("#due-date-reasons-1-down").HasAttribute("disabled"));
+        await page.InvokeAsync(() => dragging.DropAsync(new ItemDrop(1, null, 1)));
+
+        Assert.Equal([before[1], before[0]], Presets(page));
+    }
+
+    [Fact]
+    public void Presets_move_by_their_handles_and_no_further_than_the_ends_of_the_list()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        string?[] before = Presets(page).ToArray();
+
+        page.Find("#due-date-reasons-0-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
+        page.Find("#due-date-reasons-1-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        Assert.Equal(before, Presets(page));
+        Assert.Empty(page.FindAll("#due-date-reasons-0-up, #due-date-reasons-0-down"));
     }
 
     [Theory]

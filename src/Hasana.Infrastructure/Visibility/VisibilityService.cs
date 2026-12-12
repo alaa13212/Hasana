@@ -16,6 +16,7 @@ internal sealed class VisibilityService(HasanaDbContext db, ICurrentSession sess
         WorkspaceStanding standing = await db.ReadStandingAsync(personId, cancellationToken);
         List<long> teamIds = await db.Teams.Select(team => team.Id).ToListAsync(cancellationToken);
         List<long> workedTeamIds = teamIds.Where(teamId => tree.RightsIn(teamId, standing).Has(TeamRight.WorkOnProjects)).ToList();
-        return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, workedTeamIds));
+        List<long> dispatchedTeamIds = teamIds.Where(teamId => tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch)).ToList();
+        return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, workedTeamIds, dispatchedTeamIds));
     }
 }

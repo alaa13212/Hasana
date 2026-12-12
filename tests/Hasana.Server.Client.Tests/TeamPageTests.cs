@@ -34,6 +34,19 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.Equal(lead, page.Find("#members .badge").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "Intake")]
+    [InlineData("ar", "طلبات الفريق")]
+    public void A_team_page_leads_to_the_teams_Intake(string code, string intake)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TeamPage> page = Show(StubTeamService.CHARACTERS);
+
+        Assert.Equal(intake, page.Find("#team-intake").TextContent.Trim());
+        Assert.Equal($"/teams/{StubTeamService.CHARACTERS}/intake", page.Find("#team-intake").GetAttribute("href"));
+    }
+
     [Fact]
     public void A_team_page_shows_the_teams_above_it_and_its_name_as_typed()
     {

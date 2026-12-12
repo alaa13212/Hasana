@@ -2,11 +2,10 @@
 @using System.Globalization
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
-@using Hasana.Domain.Names
 @inject ICustomFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Detail.Fields.Count > 0 || Detail.CanAddToProject)
+@if (Detail.Fields.Count > 0 || Refusal is not null)
 {
     <PageSection Id="task-fields" Heading="@Localizer["CustomFields"]" HeadingLevel="3" Class="task-fields">
         <RefusalAlert Refusal="Refusal"/>
@@ -14,11 +13,11 @@
         {
             @if (!Detail.CanEdit)
             {
-                <p @key="field.FieldId" class="text-sm"><span class="label">@field.Name</span> <UserText Text="@ValueText(field)"/></p>
+                <p @key="field.FieldId" class="text-sm"><span class="label">@LabelOf(field)</span> <UserText Text="@ValueText(field)"/></p>
             }
             else if (field.Kind == CustomFieldKind.Dropdown)
             {
-                <OptionPicker TValue="long?" @key="field.FieldId" Id="@($"field-{field.FieldId}")" Label="@field.Name" Items="OptionIds(field)"
+                <OptionPicker TValue="long?" @key="field.FieldId" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" Items="OptionIds(field)"
                               ItemText="@(optionId => OptionText(field, optionId))" Value="field.OptionId"
                               ValueChanged="@(optionId => SetAsync(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"
                               Class="select-sm w-full"/>
@@ -31,33 +30,20 @@
                     <FormSection>
                         @if (field.Kind == CustomFieldKind.Number)
                         {
-                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@field.Name" IsWhole="false" InputClass="input-sm" @bind-Value="answer.Number"/>
+                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" IsWhole="false" InputClass="input-sm" @bind-Value="answer.Number"/>
                         }
                         else
                         {
-                            <TextField Id="@($"field-{field.FieldId}")" Label="@field.Name" InputClass="input-sm" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
+                            <TextField Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" InputClass="input-sm" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
                         }
                     </FormSection>
                 </RefusalForm>
             }
         }
-        @if (Detail.CanAddToProject)
-        {
-            <FormDialog Id="new-field" Title="@Localizer["NewCustomField"]" SubmitText="@Localizer["CreateField"]" Model="_newField" Send="CreateAsync" OnAccepted="CreatedAsync">
-                <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.Name"/>
-                <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_newField.Kind"/>
-                @if (_newField.Kind == CustomFieldKind.Dropdown)
-                {
-                    <NameListField Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]"
-                                   RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newField.OptionNames"/>
-                }
-            </FormDialog>
-        }
     </PageSection>
 }
 
 @code {
-    private readonly NewCustomFieldForm _newField = new();
     private readonly Dictionary<long, SetFieldValueForm> _values = new();
     private readonly Dictionary<long, (string? Text, decimal? Number)> _shown = new();
 
@@ -91,6 +77,9 @@
         return form;
     }
 
+    /// <summary>The field's name, with its project's when the task's fields come from several.</summary>
+    private string LabelOf(TaskFieldView field) => field.ProjectName is { } project ? Localizer["FieldOfProject", field.Name, project] : field.Name;
+
     private string OptionText(TaskFieldView field, long? optionId) =>
         field.Options.FirstOrDefault(option => option.Id == optionId)?.Name ?? Localizer["FieldNone"];
 
@@ -100,18 +89,6 @@
         CustomFieldKind.Number => field.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
         _ => field.Text ?? string.Empty,
     };
-
-    private string OptionLabel(int number) => Localizer["FieldOptionNumber", number];
-
-    private async Task CreateAsync(NewCustomFieldForm form) => await FieldService.CreateCustomFieldAsync(form, CancellationToken.None);
-
-    private Task CreatedAsync()
-    {
-        _newField.Name = string.Empty;
-        _newField.Kind = CustomFieldKind.Text;
-        _newField.OptionNames = [];
-        return OnChanged.InvokeAsync();
-    }
 
     private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
 

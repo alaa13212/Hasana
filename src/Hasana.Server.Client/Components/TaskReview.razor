@@ -1,0 +1,156 @@
+@inherits ActingComponentBase
+@using Hasana.Application.People
+@using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
+@inject IReviewService Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Detail.Review is { } review)
+{
+    <PageSection Id="task-review" Heading="@Localizer["Review"]" HeadingLevel="3">
+        <ul class="flex flex-col gap-3">
+            @foreach (PersonSummary reviewer in ListedIn(review))
+            {
+                IReadOnlyList<VerdictView> given = review.Rounds[^1].Verdicts.Where(verdict => verdict.Reviewer.Id == reviewer.Id).ToList();
+                Verdict? decided = given.FirstOrDefault(verdict => verdict.Verdict != Verdict.Comment)?.Verdict;
+
+                <li @key="reviewer.Id" id="reviewer-@reviewer.Id" class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <PersonAvatar PersonId="reviewer.Id" Name="@reviewer.Name" IsSmall="true"/>
+                        <UserText Text="@reviewer.Name"/>
+                        @if (decided is not null || (review.Reviewers.Contains(reviewer) && !review.IsOver))
+                        {
+                            <VerdictBadge Verdict="decided"/>
+                        }
+                    </div>
+                    @foreach (VerdictView verdict in given)
+                    {
+                        <div class="ms-8 flex flex-col">
+                            <RelativeTime At="verdict.At"/>
+                            @if (verdict.Comment.Length > 0)
+                            {
+                                <UserText Text="@verdict.Comment" IsBlock="true"/>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+
+        @if (review.CanAnswer)
+        {
+            <GiveVerdict TaskId="Detail.Id" Round="review.Rounds[^1].Number" OnAccepted="OnChanged"/>
+        }
+
+        <RefusalAlert Refusal="Refusal"/>
+        <div class="flex flex-wrap items-center gap-2">
+            @if (review.CanResubmit)
+            {
+                <ActionButton Id="resubmit-review" Class="btn-primary btn-sm" Text="@Localizer["ResubmitReview"]" OnClick="ResubmitAsync"/>
+            }
+            @if (review.CanChange)
+            {
+                <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" Model="_request"
+                            Send="ChangeAsync" OnAccepted="OnChanged">
+                    <ReviewRequestFields Request="_request" Candidates="_candidates"/>
+                </FormDialog>
+            }
+            @if (review.CanCancel)
+            {
+                <ActionButton Id="cancel-review" Class="btn-ghost btn-sm" Text="@Localizer["CancelReview"]" OnClick="CancelAsync"/>
+            }
+        </div>
+
+        @foreach (ReviewRoundView round in review.Rounds.SkipLast(1).Reverse())
+        {
+            <div @key="round.Number" id="review-round-@round.Number" class="flex flex-col gap-1 border-t border-base-300 pt-2">
+                <div class="flex flex-wrap items-baseline gap-2">
+                    <h4 class="text-sm font-medium">@Localizer["ReviewRound", round.Number]</h4>
+                    <RelativeTime At="round.SubmittedAt"/>
+                </div>
+                @if (round.Verdicts.Count == 0)
+                {
+                    <p class="text-muted text-sm">@Localizer["ReviewNoVerdicts"]</p>
+                }
+                @foreach (VerdictView verdict in round.Verdicts)
+                {
+                    <div class="flex flex-col">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <UserText Text="@verdict.Reviewer.Name"/>
+                            <VerdictBadge Verdict="verdict.Verdict"/>
+                            <RelativeTime At="verdict.At"/>
+                        </div>
+                        @if (verdict.Comment.Length > 0)
+                        {
+                            <UserText Text="@verdict.Comment" IsBlock="true"/>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </PageSection>
+}
+else if (IsOffered)
+{
+    <FormDialog Id="request-approval" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm self-start"
+                Model="_request" Send="RequestAsync" OnAccepted="OnChanged">
+        <ReviewRequestFields Request="_request" Candidates="_candidates"/>
+    </FormDialog>
+}
+
+@code {
+    private readonly RequestApprovalForm _request = new();
+    private IReadOnlyList<PersonSummary> _candidates = [];
+    private string? _filledWith;
+
+    /// <summary>The task whose review is shown or asked for.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    private bool IsOffered => Detail.Review is null && Detail.CanEdit && !Detail.Status.IsClosed();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsOffered && Detail.Review is not { CanChange: true })
+            return;
+
+        _candidates = await Reviews.GetCandidatesAsync(Detail.Id, CancellationToken.None);
+        if (Detail.Review is { } review)
+            Fill(review);
+    }
+
+    /// <summary>The reviewers, then those taken off the review who answered its current round.</summary>
+    private static IEnumerable<PersonSummary> ListedIn(WorkReviewView review) =>
+        review.Reviewers.Concat(review.Rounds[^1].Verdicts.Select(verdict => verdict.Reviewer)).DistinctBy(person => person.Id);
+
+    /// <summary>Puts the request as it stands in the form, unless it stands as it did when the form was last filled.</summary>
+    private void Fill(WorkReviewView review)
+    {
+        string standing = $"{string.Join(',', review.Reviewers.Select(reviewer => reviewer.Id))}/{review.Rule}/{review.ApprovalsNeeded}";
+        if (standing == _filledWith)
+            return;
+
+        _filledWith = standing;
+        _request.ReviewerIds = review.Reviewers.Select(reviewer => reviewer.Id).Where(id => _candidates.Any(person => person.Id == id)).ToList();
+        _request.Rule = review.Rule;
+        _request.ApprovalsAsked = _request.IsCounted ? review.ApprovalsNeeded : null;
+    }
+
+    private Task RequestAsync(RequestApprovalForm request)
+    {
+        request.TaskId = Detail.Id;
+        return Reviews.RequestApprovalAsync(request, CancellationToken.None);
+    }
+
+    private Task ChangeAsync(RequestApprovalForm request)
+    {
+        request.TaskId = Detail.Id;
+        return Reviews.ChangeRequestAsync(request, CancellationToken.None);
+    }
+
+    private Task CancelAsync() => ActAsync(() => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
+
+    private Task ResubmitAsync() => ActAsync(() => Reviews.ResubmitAsync(Detail.Id, CancellationToken.None));
+}

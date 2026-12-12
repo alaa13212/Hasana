@@ -11,4 +11,13 @@ public enum LiveItemKind
 
     /// <summary>A task, whose pane shows its name, description, status and subtasks.</summary>
     Task,
+
+    /// <summary>A team's Intake, whose page lists the tasks waiting in it.</summary>
+    Intake,
+
+    /// <summary>The custom fields of a project, named by the project's id.</summary>
+    ProjectFields,
+
+    /// <summary>The tags of a project, named by the project's id.</summary>
+    ProjectTags,
 }
