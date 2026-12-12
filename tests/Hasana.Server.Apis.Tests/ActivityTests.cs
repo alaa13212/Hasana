@@ -179,10 +179,10 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         long review = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Review" }, Ct);
         long first = await _mona.QuickAddAsync(_project, "Sketch");
         long second = await _mona.QuickAddAsync(_project, "Outline");
-        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, Position = 1 }, Ct);
-        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = second, ProjectId = _project, Position = 2 }, Ct);
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, NeighbourId = second }, Ct);
+        await _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = second, ProjectId = _project }, Ct);
 
-        await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, Position = 2 }, Ct);
+        await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, NeighbourId = second, IsAfterNeighbour = true }, Ct);
         await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project, SectionId = review }, Ct);
         await _huda.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = first, ProjectId = _project }, Ct);
 

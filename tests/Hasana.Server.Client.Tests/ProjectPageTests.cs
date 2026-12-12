@@ -1,5 +1,7 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -12,6 +14,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -38,6 +41,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
     }
 
     [Theory]
@@ -108,28 +113,260 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.NotNull(page.Find("#quick-add-none"));
     }
 
-    [Fact]
-    public void Ticking_a_task_closes_it_and_ticking_a_done_one_reopens_it()
+    [Theory]
+    [InlineData("en", WorkStatus.ToDo, WorkStatus.Done, "Set up the rig: To do. Mark done")]
+    [InlineData("en", WorkStatus.InProgress, WorkStatus.Done, "Set up the rig: In progress. Mark done")]
+    [InlineData("en", WorkStatus.Done, WorkStatus.ToDo, "Set up the rig: Done. Mark as to do")]
+    [InlineData("ar", WorkStatus.ToDo, WorkStatus.Done, "Set up the rig: للتنفيذ. تعليمها كمنجزة")]
+    [InlineData("ar", WorkStatus.Done, WorkStatus.ToDo, "Set up the rig: تم. إعادتها إلى التنفيذ")]
+    public void The_checkbox_of_a_simple_task_names_its_status_and_one_click_opens_or_closes_it(string code, WorkStatus status, WorkStatus next, string name)
     {
-        UseLanguage("en");
+        UseLanguage(code);
+        ShowSetupAs(status);
         IRenderedComponent<ProjectPage> page = Show();
+        IElement check = page.Find("#task-21 .check-circle");
+        Assert.Equal(name, check.GetAttribute("aria-label"));
+        Assert.Null(check.GetAttribute("aria-haspopup"));
 
+        check.Click();
+
+        Assert.Equal((StubProjectService.SETUP_TASK, next), (Assert.Single(_tasks.Statuses).TaskId, _tasks.Statuses[0].Status));
+        Assert.Empty(page.FindAll("#status-menu-21, #task-pane"));
+    }
+
+    [Theory]
+    [InlineData("en", WorkStatus.InReview, "Set up the rig: In review. Change status")]
+    [InlineData("en", WorkStatus.AwaitingDecision, "Set up the rig: Awaiting decision. Change status")]
+    [InlineData("en", WorkStatus.ChangesRequested, "Set up the rig: Changes requested. Change status")]
+    [InlineData("en", WorkStatus.ReviewRejected, "Set up the rig: Review rejected. Change status")]
+    [InlineData("en", WorkStatus.Approved, "Set up the rig: Approved. Change status")]
+    [InlineData("en", WorkStatus.Rejected, "Set up the rig: Rejected. Change status")]
+    [InlineData("ar", WorkStatus.Approved, "Set up the rig: معتمدة. تغيير الحالة")]
+    public void The_checkbox_of_a_task_on_the_review_path_offers_every_status_and_changes_nothing_by_itself(string code, WorkStatus status, string name)
+    {
+        UseLanguage(code);
+        ShowSetupAs(status);
+        IRenderedComponent<ProjectPage> page = Show();
+        IElement check = page.Find("#task-21 .check-circle");
+        Assert.Equal((name, "true", "false"), (check.GetAttribute("aria-label"), check.GetAttribute("aria-haspopup"), check.GetAttribute("aria-expanded")));
+
+        check.Click();
+
+        Assert.Equal("true", page.Find("#task-21 .check-circle").GetAttribute("aria-expanded"));
+        Assert.Equal(Enum.GetValues<WorkStatus>().Length, page.FindAll("#status-menu-21 button").Count);
+        Assert.Equal($"status-21-{status}", Assert.Single(page.FindAll("#status-menu-21 [aria-current=true]")).Id);
+        Assert.Empty(_tasks.Statuses);
+        Assert.Empty(page.FindAll("#task-pane"));
+    }
+
+    [Theory]
+    [InlineData("en", "To do")]
+    [InlineData("ar", null)]
+    public void Choosing_a_status_from_the_checkbox_menu_sets_it_and_closes_the_menu(string code, string? toDo)
+    {
+        UseLanguage(code);
+        ShowSetupAs(WorkStatus.InReview);
+        IRenderedComponent<ProjectPage> page = Show();
         page.Find("#task-21 .check-circle").Click();
+        if (toDo is not null)
+            Assert.Equal(toDo, page.Find("#status-21-ToDo").TextContent.Trim());
 
-        Assert.Equal(WorkStatus.Done, Assert.Single(_tasks.Statuses).Status);
-        Assert.Null(page.FindAll("#task-pane").FirstOrDefault());
+        page.Find("#status-21-Approved").Click();
+
+        Assert.Equal((StubProjectService.SETUP_TASK, WorkStatus.Approved), (Assert.Single(_tasks.Statuses).TaskId, _tasks.Statuses[0].Status));
+        Assert.Empty(page.FindAll("#status-menu-21, #task-pane"));
     }
 
     [Fact]
-    public void Choosing_a_filter_reads_the_project_again_with_it()
+    public void Escape_closes_the_checkbox_menu_without_changing_the_status()
+    {
+        UseLanguage("en");
+        ShowSetupAs(WorkStatus.InReview);
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#task-21 .check-circle").Click();
+
+        page.Find("#status-menu-21").KeyDown(Key.Escape);
+
+        Assert.Empty(page.FindAll("#status-menu-21"));
+        Assert.Empty(_tasks.Statuses);
+    }
+
+    [Theory]
+    [InlineData(WorkStatus.ToDo)]
+    [InlineData(WorkStatus.InReview)]
+    public void Someone_who_may_not_change_the_project_gets_a_disabled_checkbox_that_opens_nothing(WorkStatus status)
+    {
+        UseLanguage("en");
+        ShowSetupAs(status);
+        _projects.Launch = _projects.Launch with { CanEdit = false };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.True(page.Find("#task-21 .check-circle").HasAttribute("disabled"));
+        Assert.Empty(page.FindAll("#status-menu-21"));
+    }
+
+    [Fact]
+    public void Each_group_of_statuses_draws_its_own_checkbox_icon()
+    {
+        UseLanguage("en");
+        WorkStatus[][] groups =
+        [
+            [WorkStatus.ToDo, WorkStatus.InProgress], [WorkStatus.InReview, WorkStatus.AwaitingDecision], [WorkStatus.ChangesRequested],
+            [WorkStatus.ReviewRejected], [WorkStatus.Approved], [WorkStatus.Rejected],
+        ];
+
+        List<string[]> drawn = groups.Select(group => group.Select(status =>
+        {
+            ShowSetupAs(status);
+            return Show().Find("#task-21 .check-circle svg").InnerHtml;
+        }).Distinct().ToArray()).ToList();
+
+        Assert.All(drawn, icons => Assert.Single(icons));
+        Assert.Equal(groups.Length, drawn.Select(icons => icons[0]).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData("en", new[] { "Incomplete tasks", "Incomplete and recently completed", "Completed tasks", "All tasks" })]
+    [InlineData("ar", new[] { "المهام غير المكتملة", "غير المكتملة والمكتملة حديثًا", "المهام المكتملة", "كل المهام" })]
+    public void The_completion_filter_offers_its_four_modes_and_choosing_one_reads_the_project_again_with_it(string code, string[] words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(words, page.FindAll("#task-filter option").Select(option => option.TextContent));
+
+        foreach ((TaskFilter filter, int index) in new[] { (TaskFilter.Incomplete, 0), (TaskFilter.OpenAndRecentlyClosed, 1), (TaskFilter.CompletedOnly, 2), (TaskFilter.All, 3) })
+        {
+            page.Find("#task-filter").Change(index.ToString());
+
+            Assert.Equal(filter, _projects.Queries[^1].Filter);
+        }
+    }
+
+    [Fact]
+    public void The_completion_window_is_offered_only_by_the_modes_that_use_it_and_asks_for_its_days_or_date()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal(["All tasks", "Open and recently closed"], page.FindAll("#task-filter option").Select(option => option.TextContent));
+        Assert.Empty(page.FindAll("#completion-window-days"));
 
         page.Find("#task-filter").Change("1");
+        Assert.Equal(["7", "14", "30", "90", "Custom"], page.FindAll("#completion-window-days option").Select(option => option.TextContent));
+        page.Find("#completion-window-days").Change("2");
+        Assert.Equal((TaskFilter.OpenAndRecentlyClosed, 30, null), (_projects.Queries[^1].Filter, _projects.Queries[^1].WindowDays, _projects.Queries[^1].Since));
 
-        Assert.Equal(TaskFilter.OpenAndRecentlyClosed, _projects.Queries[^1].Filter);
+        page.Find("#completion-since").Click();
+        page.Find("[data-date='2026-12-02']").Click();
+        Assert.Equal(new DateOnly(2026, 12, 2), _projects.Queries[^1].Since);
+
+        page.Find("#completion-since-clear").Click();
+        Assert.Null(_projects.Queries[^1].Since);
+
+        page.Find("#task-filter").Change("3");
+        Assert.Empty(page.FindAll("#completion-window-days"));
+        Assert.Empty(page.FindAll("#completion-since"));
+    }
+
+    [Theory]
+    [InlineData("en", "Custom", "Number of days")]
+    [InlineData("ar", "مخصص", "عدد الأيام")]
+    public void A_custom_window_asks_for_its_days_and_reads_the_project_again_with_them(string code, string custom, string label)
+    {
+        UseLanguage(code);
+        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Empty(page.FindAll("#completion-window-custom"));
+        Assert.Equal(custom, page.FindAll("#completion-window-days option")[^1].TextContent);
+        int reads = _projects.Queries.Count;
+
+        page.Find("#completion-window-days").Change("4");
+        Assert.Equal(reads, _projects.Queries.Count);
+        Assert.Equal(label, page.Find("label[for=completion-window-custom]").TextContent);
+        page.Find("#completion-window-custom").Change("45");
+        page.Find("#completion-window-form").Submit();
+
+        Assert.Equal(45, _projects.Queries[^1].WindowDays);
+        Assert.Equal("4", page.Find("#completion-window-days").GetAttribute("value"));
+        page.Find("#completion-window-days").Change("0");
+        Assert.Equal(7, _projects.Queries[^1].WindowDays);
+        Assert.Empty(page.FindAll("#completion-window-custom"));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    [InlineData("")]
+    [InlineData("2.5")]
+    [InlineData("99999999999")]
+    public void A_custom_window_that_is_not_a_whole_number_of_days_is_refused_and_leaves_the_page_as_it_was(string typed)
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#completion-window-days").Change("4");
+        int reads = _projects.Queries.Count;
+
+        page.Find("#completion-window-custom").Change(typed);
+        page.Find("#completion-window-form").Submit();
+
+        Assert.Contains("Use a whole number of days, at least 1.", page.Find("#completion-window-form").TextContent);
+        Assert.Equal(reads, _projects.Queries.Count);
+        Assert.Equal("Set up the rig", page.Find("#task-name-21").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_window_that_is_not_a_preset_shows_as_a_custom_one_with_its_days()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed, WindowDays = 21 };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal("4", page.Find("#completion-window-days").GetAttribute("value"));
+        Assert.Equal("21", page.Find("#completion-window-custom").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Closed_tasks_are_dimmed_in_the_list()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["task-23", "task-24"], page.FindAll(".task-done").Select(row => row.Id));
+    }
+
+    [Fact]
+    public void Grouping_under_Done_moves_the_closed_tasks_of_every_section_into_one_Done_group()
+    {
+        UseLanguage("en");
+        _projects.Launch = _projects.LaunchWithClosedTasks;
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+
+        page.Find("#group-done").Change(true);
+
+        Assert.Equal(["No section", "Polish", "Done"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["task-23", "task-24"], page.FindAll("#tasks-done li").Select(row => row.Id));
+        Assert.Equal(["task-21"], page.FindAll("#tasks-none li").Select(row => row.Id));
+        Assert.Equal(["task-22"], page.FindAll($"#tasks-{StubProjectService.SECTION} li").Select(row => row.Id));
+        Assert.Empty(page.FindAll("#quick-add-done"));
+
+        page.Find("#group-done").Change(false);
+
+        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Grouping_under_Done_adds_no_group_when_nothing_is_closed()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#group-done").Change(true);
+
+        Assert.Equal(["No section", "Polish"], page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
     }
 
     [Fact]
@@ -272,7 +509,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         Assert.Equal(
-            ["To do", "In progress", "In review", "Awaiting decision", "Changes requested", "Review rejected", "Done", "Rejected"],
+            ["To do", "In progress", "In review", "Awaiting decision", "Changes requested", "Review rejected", "Done", "Approved", "Rejected"],
             page.FindAll("#task-status option").Select(option => option.TextContent));
     }
 
@@ -716,6 +953,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Empty(_feed.Watching);
     }
+
+    private void ShowSetupAs(WorkStatus status) =>
+        _projects.Launch = _projects.Launch with
+        {
+            Sections = [new ProjectSectionView(null, null, [new TaskRow(StubProjectService.SETUP_TASK, "Set up the rig", status, 0)])],
+        };
 
     private void MakeLaunchPrivate(bool canEdit = true) =>
         _projects.Launch = _projects.Launch with { Visibility = ProjectVisibility.Private, CanEdit = canEdit };

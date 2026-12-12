@@ -30,6 +30,14 @@ public sealed class WorkingCalendarTests
     }
 
     [Fact]
+    public void A_day_starts_at_midnight_in_the_organisation_time_zone()
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 8, 21, 0, 0, TimeSpan.Zero), calendar.StartOf(WEDNESDAY));
+    }
+
+    [Fact]
     public void Today_turns_over_at_midnight_in_the_organisation_time_zone()
     {
         WorkingCalendar calendar = Riyadh();

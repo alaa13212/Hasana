@@ -16,6 +16,9 @@ public interface ITaskHomeService
     /// <summary>Takes a task out of a project, under the same rule as <see cref="AddHomeAsync" />; its last project is refused with <see cref="Refusal.TaskNeedsAHome" />.</summary>
     Task RemoveHomeAsync(RemoveHomeForm form, CancellationToken cancellationToken);
 
-    /// <summary>Moves a task to a place in a section of a project it lives in, under the same rule as <see cref="AddHomeAsync" /> and <see cref="Refusal.TaskNotInProject" />.</summary>
+    /// <summary>
+    ///     Moves a task to a place in a section of a project it lives in, under the same rule as <see cref="AddHomeAsync" />; refuses
+    ///     with <see cref="Refusal.TaskNotInProject" /> or <see cref="Refusal.NeighbourNotInSection" />.
+    /// </summary>
     Task MoveTaskAsync(MoveTaskForm form, CancellationToken cancellationToken);
 }

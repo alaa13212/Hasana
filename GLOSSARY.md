@@ -127,6 +127,22 @@ A project, owned by one team, whose List view shows every task by default; the k
 **Backlog**:
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
 
+**Completion filter**:
+The one choice on a project's List and Board views of which tasks show by whether they are completed: Incomplete; Incomplete plus completed within a window; Completed only within a window; All. The window is the last N days or since a date.
+
+**Completed task**:
+A task whose status is Done, Approved or Rejected. Every other status leaves it open, Changes requested and Review rejected among them: the review is over for the reviewer, but the assignee still has to rework or reject the task.
+_Avoid_: Resolved task
+
+**Review path**:
+The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
+
+**Completion checkbox**:
+The round control on a task's row that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing.
+
+**Done group**:
+The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
+
 **Public project**:
 A project every person in the workspace may read, with its tasks; the default.
 _Avoid_: Open project

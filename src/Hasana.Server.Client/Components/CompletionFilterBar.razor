@@ -1,0 +1,63 @@
+@using System.Globalization
+@using Hasana.Server.Client.Extensions
+@using Hasana.Application.Projects
+@using Hasana.Domain.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-wrap items-center gap-2">
+    <OptionPicker TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name"
+                  Value="Detail.Filter" ValueChanged="OnFilter" Class="select-sm w-auto"/>
+    @if (Detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
+    {
+        <OptionPicker TValue="int?" Id="completion-window-days" Label="@Localizer["CompletionWindowDays"]" Items="WINDOWS" ItemText="WindowText"
+                      Value="PickedWindow" ValueChanged="PickWindowAsync" Class="select-sm w-auto"/>
+        @if (PickedWindow is null)
+        {
+            <CompletionWindowField Days="Detail.WindowDays" OnDays="OnWindowDays"/>
+        }
+        <CompletionSince Value="Detail.Since" ValueChanged="OnSince"/>
+    }
+    <ToggleField Id="group-done" Class="toggle-sm" Label="@Localizer["GroupDone"]" Value="IsDoneGrouped" ValueChanged="OnGroupDone" ValueExpression="() => IsDoneGrouped"/>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<TaskFilter> FILTERS = Enum.GetValues<TaskFilter>();
+    private static readonly IReadOnlyList<int?> WINDOWS = [7, 14, 30, 90, null];
+
+    private bool _isCustom;
+
+    /// <summary>The project view whose completion filter and window the bar shows.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>Whether closed tasks are grouped under Done.</summary>
+    [Parameter]
+    public bool IsDoneGrouped { get; set; }
+
+    /// <summary>Runs with the mode the person picks.</summary>
+    [Parameter]
+    public EventCallback<TaskFilter> OnFilter { get; set; }
+
+    /// <summary>Runs with the days back the person picks.</summary>
+    [Parameter]
+    public EventCallback<int> OnWindowDays { get; set; }
+
+    /// <summary>Runs with the date the person picks, or null when they go back to days.</summary>
+    [Parameter]
+    public EventCallback<DateOnly?> OnSince { get; set; }
+
+    /// <summary>Runs with whether closed tasks are now grouped under Done.</summary>
+    [Parameter]
+    public EventCallback<bool> OnGroupDone { get; set; }
+
+    /// <summary>The preset the window is; null for a custom one.</summary>
+    private int? PickedWindow => !_isCustom && WINDOWS.Contains(Detail.WindowDays) ? Detail.WindowDays : null;
+
+    private string WindowText(int? days) => days?.ToString(CultureInfo.CurrentCulture) ?? Localizer["CompletionWindowCustom"];
+
+    private Task PickWindowAsync(int? days)
+    {
+        _isCustom = days is null;
+        return days is { } preset ? OnWindowDays.InvokeAsync(preset) : Task.CompletedTask;
+    }
+}

@@ -3,11 +3,13 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
@@ -42,13 +44,19 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
     public async Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
+        RefusalRules.Enforce(query);
         TaskFilter filter = query.Filter ?? project.DefaultFilter;
+        bool isWindowed = filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
+        int windowDays = query.WindowDays ?? (isWindowed ? await ReadBacklogWindowDaysAsync(cancellationToken) : Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS);
+        DateTimeOffset since = query.Since is { } day ? await StartOfDayAsync(day, cancellationToken) : clock.GetUtcNow().DaysBefore(windowDays);
         IQueryable<TaskHome> homes = db.TaskHomes.AsNoTracking().Where(home => home.ProjectId == project.Id);
-        if (filter == TaskFilter.OpenAndRecentlyClosed)
+        homes = filter switch
         {
-            DateTimeOffset since = clock.GetUtcNow().AddDays(-await ReadBacklogWindowDaysAsync(cancellationToken));
-            homes = homes.Where(home => home.Task.ClosedAt == null || home.Task.ClosedAt >= since);
-        }
+            TaskFilter.Incomplete => homes.Where(home => home.Task.ClosedAt == null),
+            TaskFilter.OpenAndRecentlyClosed => homes.Where(home => home.Task.ClosedAt == null || home.Task.ClosedAt >= since),
+            TaskFilter.CompletedOnly => homes.Where(home => home.Task.ClosedAt != null && home.Task.ClosedAt >= since),
+            _ => homes,
+        };
 
         List<TaskRowEntry> rows = await homes
             .OrderBy(home => home.Position)
@@ -66,7 +74,7 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             .. sections.Select(section => new ProjectSectionView(section.Id, section.Name, TasksIn(rows, section.Id))),
         ];
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
-            await access.CanWorkAsync(project.TeamId, cancellationToken), filter, views);
+            await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views);
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
@@ -124,6 +132,14 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
 
     private static List<TaskRow> TasksIn(List<TaskRowEntry> rows, long? sectionId) =>
         rows.Where(row => row.SectionId == sectionId).Select(row => row.Row).ToList();
+
+    private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        CalendarSettings settings = await db.Organisations.AsNoTracking()
+            .Select(organisation => new CalendarSettings(organisation.WorkWeek, organisation.TimeZone))
+            .SingleAsync(cancellationToken);
+        return new WorkingCalendar(settings, clock).StartOf(day);
+    }
 
     private async Task<int> ReadBacklogWindowDaysAsync(CancellationToken cancellationToken) =>
         await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)

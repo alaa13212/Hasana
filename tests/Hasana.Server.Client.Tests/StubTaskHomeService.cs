@@ -32,7 +32,7 @@ internal sealed class StubTaskHomeService : ITaskHomeService
     public Task MoveTaskAsync(MoveTaskForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Moves.Add(new MoveTaskForm { TaskId = form.TaskId, ProjectId = form.ProjectId, SectionId = form.SectionId, Position = form.Position });
+        Moves.Add(new MoveTaskForm { TaskId = form.TaskId, ProjectId = form.ProjectId, SectionId = form.SectionId, NeighbourId = form.NeighbourId, IsAfterNeighbour = form.IsAfterNeighbour });
         return Task.CompletedTask;
     }
 
