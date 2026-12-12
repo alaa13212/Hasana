@@ -221,7 +221,7 @@
     [
         .. _task!.Assignee is null ? new AssigneeChoice?[] { null } : [],
         .. _people.Select(person => new AssigneeChoice(person.Id)),
-        .. _destinations.SelectMany(team => team.People
+        .. _destinations.Where(team => team.Id != _task.AssigneeTeam?.Id).SelectMany(team => team.People
             .Where(person => _people.All(own => own.Id != person.Id) && person.Id != _task.Assignee?.Id)
             .Select(person => new AssigneeChoice(person.Id, team.Id))),
     ];

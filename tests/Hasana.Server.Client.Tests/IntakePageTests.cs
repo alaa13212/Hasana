@@ -93,19 +93,19 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda Karim", "Omar Salem · Engineering", "Engineering", "Requested by Mona Al-Saud", "Suggested assignee: Omar Salem")]
-    [InlineData("ar", "Huda Karim", "Omar Salem · Engineering", "Engineering", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Omar Salem")]
+    [InlineData("en", "Huda Karim", "Omar Salem · Design", "Design", "Requested by Mona Al-Saud", "Suggested assignee: Omar Salem")]
+    [InlineData("ar", "Huda Karim", "Omar Salem · Design", "Design", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Omar Salem")]
     public void The_pane_offers_other_teams_and_their_people_and_names_who_asked(string code, string own, string elsewhere, string team, string requester, string suggested)
     {
         UseLanguage(code);
         PersonSummary omar = new(9, "Omar Salem", "omar@alnoor.example");
-        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", [omar]));
+        _tasks.Destinations.AddRange([new TeamChoice(5, "Engineering", [new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), new PersonSummary(7, "Huda Karim", "huda@alnoor.example")]), new TeamChoice(6, "Design", [omar])]);
         _tasks.Tasks[21] = _tasks.Tasks[21] with { AssigneeTeam = new AssigneeTeam(5, "Engineering"), Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), SuggestedAssignee = omar };
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
         Assert.Equal([own, "Mona Al-Saud", elsewhere], pane.FindAll("#task-assignee option").Skip(1).Select(option => option.TextContent));
-        Assert.Equal([team], pane.FindAll("#task-team option").Select(option => option.TextContent));
+        Assert.Equal(["Engineering", team], pane.FindAll("#task-team option").Select(option => option.TextContent));
         Assert.Equal(requester, pane.Find("#task-requester").TextContent.Trim());
         Assert.Equal(suggested, pane.Find("#task-suggested").TextContent.Trim());
         AssertFitsAPhone(pane);

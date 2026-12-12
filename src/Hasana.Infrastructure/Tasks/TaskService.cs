@@ -163,7 +163,7 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            AssignmentPlacement placement = await assignments.PlaceAsync(task.AssigningTeamId, form, cancellationToken);
+            AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await assignments.PlaceAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
             if (placement.AssigneeId is { } assigneeId)
             {
                 if (assigneeId != task.AssigneeId)
@@ -181,8 +181,14 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         });
     }
 
-    public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
-        await assignments.ListAssignableAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
+    public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        if (task.IsInIntake && !await triage.MayTriageAsync(task, cancellationToken))
+            return [];
+
+        return await assignments.ListAssignableAsync(task.AssigningTeamId, cancellationToken);
+    }
 
     public async Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken) =>
         await assignments.ListDestinationsAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
@@ -230,6 +236,21 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
 
             await db.SaveChangesAsync(cancellationToken);
         });
+
+    /// <summary>
+    ///     The placement as it stands, save for an Intake item moved by someone who does not triage it: a person of another team is only
+    ///     suggested to that team, and one of its own team is refused.
+    /// </summary>
+    private async Task<AssignmentPlacement> KeepWaitingUnlessTriagedAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
+    {
+        if (placement.AssigneeId is null || !task.IsInIntake || await triage.MayTriageAsync(task, cancellationToken))
+            return placement;
+
+        if (placement.TeamId == task.AssigneeTeamId)
+            throw new RefusedException(Refusal.TriageNotAllowed);
+
+        return new AssignmentPlacement(placement.TeamId, SuggestedAssigneeId: placement.AssigneeId);
+    }
 
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
 

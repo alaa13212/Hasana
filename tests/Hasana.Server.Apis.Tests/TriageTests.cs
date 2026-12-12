@@ -5,6 +5,7 @@ using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
@@ -241,7 +242,6 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     {
         Assert.False((await _omar.Tasks.GetTaskAsync(_task, Ct)).Triage.CanClaim);
         await TestWorkspace.AssertRefusedAsync(Refusal.ClaimNotAllowed, () => Intake(_omar).ClaimAsync(_task, Ct));
-        await _workspace.MakeLeadOnlyAsync(_engineering);
         await _workspace.AllowClaimingAsync(_engineering);
         Assert.True((await _omar.Tasks.GetTaskAsync(_task, Ct)).Triage.CanClaim);
 
@@ -252,6 +252,21 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         ActivityView entry = (await ActivityAsync(_mona, _task))[0];
         Assert.Equal((ActivityKind.Assigned, "Omar Salem", "Omar Salem"), (entry.Kind, entry.Actor.Name, entry.Target!.Name));
         Assert.Empty(await Inbox(_omar).GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+    }
+
+    [Fact]
+    public async Task A_member_gives_an_Intake_item_to_nobody_but_may_send_it_to_another_team()
+    {
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _omar.Id, Role = TeamRole.Member }, Ct);
+        TestWorkspace.Member dana = await _workspace.AddPersonToAsync("Dana Omar", (_design, TeamRole.Member));
+
+        Assert.Empty(await _omar.Tasks.GetAssignableAsync(_task, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => _omar.AssignAsync(_task, _omar.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => _omar.AssignAsync(_task, _lina.Id));
+        await _omar.AssignAsync(_task, dana.Id);
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal(("Design", null, "Dana Omar"), (detail.AssigneeTeam!.Name, detail.Assignee?.Name, detail.SuggestedAssignee!.Name));
     }
 
     [Fact]
