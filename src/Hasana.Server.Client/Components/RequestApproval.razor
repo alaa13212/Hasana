@@ -4,7 +4,7 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
-@inject IDecisionService DecisionService
+@inject IDecisionRequestService DecisionRequestService
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsOffered)
@@ -35,7 +35,7 @@
     private static readonly IReadOnlyList<ReviewKind> KINDS = Enum.GetValues<ReviewKind>();
 
     private readonly RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
-    private DecisionForm _decision = new();
+    private DecisionRequestForm _decision = new();
     private ReviewRequestOptions _options = new([], []);
     private ReviewKind _kind;
 
@@ -60,10 +60,10 @@
 
     private Task SendAsync(object request)
     {
-        if (request is DecisionForm decision)
+        if (request is DecisionRequestForm decision)
         {
             decision.TaskId = Detail.Id;
-            return DecisionService.AskAsync(decision, CancellationToken.None);
+            return DecisionRequestService.AskAsync(decision, CancellationToken.None);
         }
 
         RequestApprovalForm review = (RequestApprovalForm)request;
@@ -73,7 +73,7 @@
 
     private async Task AcceptedAsync()
     {
-        _decision = new DecisionForm();
+        _decision = new DecisionRequestForm();
         await OnChanged.InvokeAsync();
     }
 }

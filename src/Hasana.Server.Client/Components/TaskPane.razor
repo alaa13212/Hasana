@@ -142,7 +142,7 @@
                 {
                     <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
                         <div id="task-decision" class="flex flex-col gap-1">
-                            @foreach (DecisionView decision in decided)
+                            @foreach (DecisionRequestView decision in decided)
                             {
                                 <div @key="decision.Id" id="decision-field-@decision.Id" title="@decision.Rounds[^1].Question">
                                     <DecisionAnswer Round="decision.Rounds[^1]"/>
@@ -185,7 +185,7 @@
             }
 
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadAsync"/>
-            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" Decisions="task.Decisions ?? []"/>
+            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []"/>
         }
     </div>
     @if (_task is not null)
@@ -236,7 +236,7 @@
     public EventCallback<long> OnOpen { get; set; }
 
     /// <summary>The Decision requests with a recorded decision.</summary>
-    private IReadOnlyList<DecisionView> Decided => (_task?.Decisions ?? []).Where(decision => decision.IsDecided).ToList();
+    private IReadOnlyList<DecisionRequestView> Decided => (_task?.DecisionRequests ?? []).Where(decision => decision.IsDecided).ToList();
 
     /// <summary>What to watch of the projects the task lives in.</summary>
     private IEnumerable<LiveItem> HomeItems => (_task?.Homes ?? []).SelectMany(home => HOME_KINDS.Select(kind => new LiveItem(kind, home.ProjectId)));

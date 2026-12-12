@@ -32,7 +32,7 @@
                 }
             </div>
         }
-        @foreach (DecisionView decision in Decisions.Where(decision => decision.IsDecided))
+        @foreach (DecisionRequestView decision in DecisionRequests.Where(decision => decision.IsDecided))
         {
             DecisionRoundView decided = decision.Rounds[^1];
 
@@ -97,6 +97,10 @@
                         {
                             <DecisionAnswer Round="asked.Round" IsExplained="true"/>
                         }
+                        else
+                        {
+                            <DecisionDetails Round="asked.Round"/>
+                        }
                     </div>
                 }
                 else if (entry.Comment is { } comment)
@@ -148,11 +152,11 @@
 
     /// <summary>The task's Decision requests, whose rounds the feed shows and whose decisions it pins.</summary>
     [Parameter]
-    public IReadOnlyList<DecisionView> Decisions { get; set; } = [];
+    public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
 
     private IReadOnlyList<FeedEntry>? Shown => _entries?
         .Concat(Review is null ? [] : FeedEntry.Of(Review))
-        .Concat(FeedEntry.Of(Decisions))
+        .Concat(FeedEntry.Of(DecisionRequests))
         .Where(entry => _mode switch
         {
             FeedMode.All => true,

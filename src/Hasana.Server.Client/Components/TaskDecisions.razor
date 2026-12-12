@@ -7,7 +7,7 @@
 @if (Open is [_, ..] open)
 {
     <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3">
-        @foreach (DecisionView decision in open)
+        @foreach (DecisionRequestView decision in open)
         {
             <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Deciders="_options.Candidates" OnChanged="OnChanged"/>
         }
@@ -25,7 +25,7 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private IReadOnlyList<DecisionView> Open => (Detail.Decisions ?? []).Where(decision => decision.IsOpen).ToList();
+    private IReadOnlyList<DecisionRequestView> Open => (Detail.DecisionRequests ?? []).Where(decision => decision.IsOpen).ToList();
 
     protected override async Task OnParametersSetAsync()
     {

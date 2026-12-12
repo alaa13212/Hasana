@@ -1933,7 +1933,7 @@ partial class AddDecisionRequests
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionRequest", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
-                    .WithMany("Decisions")
+                    .WithMany("DecisionRequests")
                     .HasForeignKey("TaskId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
@@ -2426,7 +2426,7 @@ partial class AddDecisionRequests
             {
                 b.Navigation("Ancestors");
 
-                b.Navigation("Decisions");
+                b.Navigation("DecisionRequests");
 
                 b.Navigation("Followers");
 

@@ -22,7 +22,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddServerClient();
         Services.AddSingleton<IChangeFeed, StubChangeFeed>();
         Services.AddSingleton<Application.Reviews.IReviewService, StubReviewService>();
-        Services.AddSingleton<Application.Decisions.IDecisionService, StubDecisionService>();
+        Services.AddSingleton<Application.Decisions.IDecisionRequestService, StubDecisionRequestService>();
         Services.AddSingleton<Application.Calendar.IWorkingCalendarService, StubWorkingCalendarService>();
         Services.AddSingleton<Application.Tasks.ISubtaskSectionService, StubSubtaskSectionService>();
         JSInterop.Mode = JSRuntimeMode.Loose;

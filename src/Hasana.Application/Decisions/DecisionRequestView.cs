@@ -1,7 +1,7 @@
 namespace Hasana.Application.Decisions;
 
 /// <summary>A task's Decision request as its pane shows it: where it stands, every round, and what the caller may do.</summary>
-public sealed record DecisionView(
+public sealed record DecisionRequestView(
     long Id,
     int Version,
     bool IsRequired,

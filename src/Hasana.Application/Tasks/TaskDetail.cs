@@ -37,7 +37,7 @@ public sealed record TaskDetail(
     TriageRights Triage = default,
     IReadOnlyList<PersonSummary>? RequestChain = null,
     PersonSummary? BeforeAssignee = null,
-    IReadOnlyList<DecisionView>? Decisions = null)
+    IReadOnlyList<DecisionRequestView>? DecisionRequests = null)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

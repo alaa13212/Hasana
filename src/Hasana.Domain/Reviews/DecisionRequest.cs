@@ -15,7 +15,7 @@ public sealed class DecisionRequest : ITaskScoped
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
     public bool IsRequired { get; set; }
 
-    /// <summary>Counts the changes to the request, so that two made at once never overwrite each other.</summary>
+    /// <summary>Counts the changes to the request; of two made at once, one is refused.</summary>
     [ConcurrencyCheck]
     public int Version { get; set; }
 
@@ -68,7 +68,7 @@ public sealed class DecisionRequest : ITaskScoped
     }
 
     /// <summary>Takes whether the request holds the task's completion.</summary>
-    public void Require(bool isRequired)
+    public void SetRequired(bool isRequired)
     {
         if (IsRequired == isRequired)
             return;

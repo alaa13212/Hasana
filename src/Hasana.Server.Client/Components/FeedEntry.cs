@@ -27,7 +27,7 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
             .Prepend(new FeedEntry(round.SubmittedAt, null, null, new ReviewStep(deliverable.Name, round)))));
 
     /// <summary>Every round asked and every answer given on the Decision requests.</summary>
-    public static IEnumerable<FeedEntry> Of(IEnumerable<DecisionView> decisions) =>
+    public static IEnumerable<FeedEntry> Of(IEnumerable<DecisionRequestView> decisions) =>
         decisions.SelectMany(decision => decision.Rounds).SelectMany(round =>
         {
             FeedEntry asked = new(round.AskedAt, null, null, null, new DecisionStep(round));

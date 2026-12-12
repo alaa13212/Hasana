@@ -1,7 +1,7 @@
 @using Hasana.Application.Decisions
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
-@inject IDecisionService Decisions
+@inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm Id="@($"decide-form-{Decision.Id}")" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" OnAccepted="OnAccepted">
@@ -25,7 +25,7 @@
 
     /// <summary>The request the person decides.</summary>
     [Parameter, EditorRequired]
-    public DecisionView Decision { get; set; } = null!;
+    public DecisionRequestView Decision { get; set; } = null!;
 
     /// <summary>Runs once the server took the decision.</summary>
     [Parameter]
@@ -48,8 +48,8 @@
     private Task SendAsync(DecideForm answer)
     {
         answer.TaskId = TaskId;
-        answer.DecisionId = Decision.Id;
+        answer.DecisionRequestId = Decision.Id;
         answer.Version = Decision.Version;
-        return Decisions.DecideAsync(answer, CancellationToken.None);
+        return DecisionRequests.DecideAsync(answer, CancellationToken.None);
     }
 }

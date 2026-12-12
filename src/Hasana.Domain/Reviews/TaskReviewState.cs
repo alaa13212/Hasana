@@ -3,13 +3,13 @@ using Hasana.Domain.Tasks;
 namespace Hasana.Domain.Reviews;
 
 /// <summary>A task's reviews, the Work review and the Decision requests, with whether approval completes the task, and what they come to together.</summary>
-public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionRequest> Decisions, bool IsCompletedByApproval)
+public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionRequest> DecisionRequests, bool IsCompletedByApproval)
 {
     /// <summary>Whether a decider's answer is waited for.</summary>
-    public bool IsWaitingForDecision => Decisions.Any(decision => decision.IsWaiting);
+    public bool IsWaitingForDecision => DecisionRequests.Any(decision => decision.IsWaiting);
 
     /// <summary>Whether an open required Decision request keeps the task from being completed.</summary>
-    public bool IsHeldByDecision => Decisions.Any(decision => decision.IsRequired && decision.IsOpen);
+    public bool IsHeldByDecision => DecisionRequests.Any(decision => decision.IsRequired && decision.IsOpen);
 
     /// <summary>
     ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves and

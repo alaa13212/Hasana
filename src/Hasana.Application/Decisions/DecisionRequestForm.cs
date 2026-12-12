@@ -6,12 +6,12 @@ using Hasana.Domain.Reviews;
 namespace Hasana.Application.Decisions;
 
 /// <summary>What asking a Decision request asks, and changing it or asking again later.</summary>
-public sealed class DecisionForm : ICompositeForm
+public sealed class DecisionRequestForm : ICompositeForm
 {
     public long TaskId { get; set; }
 
     /// <summary>The id of the request changed or asked again; null for a new one.</summary>
-    public long? DecisionId { get; set; }
+    public long? DecisionRequestId { get; set; }
 
     [NotBlank(Refusal.MissingQuestion)]
     [MaxTextLength(Refusal.QuestionTooLong, DecisionRound.MAX_QUESTION_LENGTH)]
@@ -26,7 +26,7 @@ public sealed class DecisionForm : ICompositeForm
     [Chosen(Refusal.MissingDecider)]
     public long? DeciderId { get; set; }
 
-    /// <summary>The date a decision is wanted by; null for two working days from today.</summary>
+    /// <summary>The date a decision is wanted by; null for two working days from today, or for the date a changed request has.</summary>
     public DateOnly? AnswerBy { get; set; }
 
     /// <summary>Whether the task cannot be completed while the request is open.</summary>

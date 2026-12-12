@@ -3,7 +3,7 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
 @using Hasana.Server.Client.Extensions
-@inject IDecisionService Decisions
+@inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="decision-@Decision.Id" class="deliverable">
@@ -17,25 +17,7 @@
         <span>@Localizer.WithUserText("DeciderIs", Round.Decider.Name)</span>
         <span>@Localizer["AnswerByDate", Round.AnswerBy.ToString("d", CultureInfo.CurrentCulture)]</span>
     </p>
-    @if (Round.Context.Length > 0)
-    {
-        <UserText Text="@Round.Context" IsBlock="true"/>
-    }
-    @if (Round.Options.Count > 0)
-    {
-        <ul class="flex flex-col gap-1">
-            @foreach (DecisionOptionView option in Round.Options)
-            {
-                <li @key="option.Id" id="option-@option.Id" class="flex flex-col">
-                    <span class="font-medium"><UserText Text="@option.Name"/></span>
-                    @if (option.TradeOff.Length > 0)
-                    {
-                        <span class="text-muted text-sm"><UserText Text="@option.TradeOff"/></span>
-                    }
-                </li>
-            }
-        </ul>
-    }
+    <DecisionDetails Round="Round"/>
     @if (!Decision.IsWaiting)
     {
         <DecisionAnswer Round="Round" IsExplained="true"/>
@@ -72,7 +54,7 @@
 </div>
 
 @code {
-    private DecisionForm _form = new();
+    private DecisionRequestForm _form = new();
     private (int Version, bool IsDeciderOffered)? _filled;
 
     /// <summary>The id of the task asked about.</summary>
@@ -81,7 +63,7 @@
 
     /// <summary>The open request shown.</summary>
     [Parameter, EditorRequired]
-    public DecisionView Decision { get; set; } = null!;
+    public DecisionRequestView Decision { get; set; } = null!;
 
     /// <summary>The people who can be asked to decide.</summary>
     [Parameter, EditorRequired]
@@ -97,23 +79,23 @@
             return;
 
         _filled = (Decision.Version, isDeciderOffered);
-        _form = new DecisionForm
+        _form = new DecisionRequestForm
         {
             TaskId = TaskId,
-            DecisionId = Decision.Id,
+            DecisionRequestId = Decision.Id,
             Question = Round.Question,
             Context = Round.Context,
             Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
             DeciderId = isDeciderOffered ? Round.Decider.Id : null,
-            AnswerBy = Round.AnswerBy,
+            AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
             IsRequired = Decision.IsRequired,
         };
     }
 
-    private Task ChangeAsync(DecisionForm form) => Decisions.ChangeAsync(form, CancellationToken.None);
+    private Task ChangeAsync(DecisionRequestForm form) => DecisionRequests.ChangeAsync(form, CancellationToken.None);
 
-    private Task AskAgainAsync(DecisionForm form) => Decisions.AskAsync(form, CancellationToken.None);
+    private Task AskAgainAsync(DecisionRequestForm form) => DecisionRequests.AskAsync(form, CancellationToken.None);
 
     private Task WithdrawAsync() =>
-        ActAsync(() => Decisions.WithdrawAsync(new WithdrawDecisionForm { TaskId = TaskId, DecisionId = Decision.Id }, CancellationToken.None));
+        ActAsync(() => DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = TaskId, DecisionRequestId = Decision.Id }, CancellationToken.None));
 }

@@ -26,14 +26,14 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
     private readonly StubTaskService _tasks = new();
     private readonly StubReviewService _reviews = new();
-    private readonly StubDecisionService _decisions = new();
+    private readonly StubDecisionRequestService _decisions = new();
     private readonly StubTaskActivityService _history = new();
 
     public TaskDecisionTests()
     {
         Services.AddSingleton<ITaskService>(_tasks);
         Services.AddSingleton<IReviewService>(_reviews);
-        Services.AddSingleton<IDecisionService>(_decisions);
+        Services.AddSingleton<IDecisionRequestService>(_decisions);
         Services.AddSingleton<IProjectService>(new StubProjectService());
         Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
@@ -84,7 +84,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find("#decision-decider").Change("1");
         pane.Find("#request-approval-form").Submit();
 
-        DecisionForm sent = Assert.Single(_decisions.Asked);
+        DecisionRequestForm sent = Assert.Single(_decisions.Asked);
         Assert.Equal((TASK, QUESTION, "Two quotes came in.", StubReviewService.OMAR.Id), (sent.TaskId, sent.Question, sent.Context, sent.DeciderId));
         DecisionOptionForm option = Assert.Single(sent.Options);
         Assert.Equal(("Vendor A", "Cheaper, slower."), (option.Name, option.TradeOff));
@@ -152,7 +152,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find($"#decide-form-{DECISION}").Submit();
 
         DecideForm sent = Assert.Single(_decisions.Decisions);
-        Assert.Equal((TASK, DECISION, 3, DecisionOutcome.OptionPicked, (long?)32), (sent.TaskId, sent.DecisionId, sent.Version, sent.Outcome, sent.OptionId));
+        Assert.Equal((TASK, DECISION, 3, DecisionOutcome.OptionPicked, (long?)32), (sent.TaskId, sent.DecisionRequestId, sent.Version, sent.Outcome, sent.OptionId));
     }
 
     [Fact]
@@ -180,8 +180,24 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Equal(QUESTION, pane.Find($"#again-{DECISION}-question").GetAttribute("value"));
         pane.Find($"#ask-again-{DECISION}-form").Submit();
 
-        DecisionForm sent = Assert.Single(_decisions.Asked);
-        Assert.Equal((TASK, DECISION, StubReviewService.SARA.Id), (sent.TaskId, sent.DecisionId, sent.DeciderId));
+        DecisionRequestForm sent = Assert.Single(_decisions.Asked);
+        Assert.Equal((TASK, DECISION, StubReviewService.SARA.Id), (sent.TaskId, sent.DecisionRequestId, sent.DeciderId));
+        Assert.NotEqual(new DateOnly(2026, 12, 3), sent.AnswerBy);
+    }
+
+    [Fact]
+    public void Editing_the_question_keeps_the_rest_of_what_was_asked()
+    {
+        UseLanguage("en");
+        Asked(Open() with { CanAnswer = false, CanChange = true });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find($"#change-{DECISION}-question").Change("Which vendor, and when?");
+        pane.Find($"#change-decision-{DECISION}-form").Submit();
+
+        DecisionRequestForm sent = Assert.Single(_decisions.Changes);
+        Assert.Equal((DECISION, "Which vendor, and when?", new DateOnly(2026, 12, 3)), (sent.DecisionRequestId, sent.Question, sent.AnswerBy));
+        Assert.Equal(["Vendor A", "Vendor B"], sent.Options.Select(option => option.Name));
     }
 
     [Fact]
@@ -193,8 +209,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
         pane.Find($"#withdraw-decision-{DECISION}").Click();
 
-        WithdrawDecisionForm sent = Assert.Single(_decisions.Withdrawals);
-        Assert.Equal((TASK, DECISION), (sent.TaskId, sent.DecisionId));
+        WithdrawDecisionRequestForm sent = Assert.Single(_decisions.Withdrawals);
+        Assert.Equal((TASK, DECISION), (sent.TaskId, sent.DecisionRequestId));
     }
 
     [Theory]
@@ -214,6 +230,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Contains("Vendor B", pinned, StringComparison.Ordinal);
         Assert.Contains(asked, pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
         Assert.Contains(answered, pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Two quotes came in.", pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Cheaper, slower.", pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
         Assert.Empty(pane.FindAll("#task-decisions"));
         AssertFitsAPhone(pane);
     }
@@ -257,12 +275,12 @@ public sealed class TaskDecisionTests : LocalisedContextBase
             [new(31, "Vendor A", "Cheaper, slower."), new(32, "Vendor B", string.Empty, outcome == DecisionOutcome.OptionPicked)],
             ASKED, outcome, answer, outcome is null ? null : ASKED.AddDays(1));
 
-    private static DecisionView Open() => new(DECISION, 3, true, true, true, false, [Round(null, string.Empty)], true);
+    private static DecisionRequestView Open() => new(DECISION, 3, true, true, true, false, [Round(null, string.Empty)], true);
 
-    private static DecisionView Answered(DecisionOutcome outcome, string answer) =>
+    private static DecisionRequestView Answered(DecisionOutcome outcome, string answer) =>
         new(DECISION, 4, true, false, false, true, [Round(outcome, answer)]);
 
-    private void Asked(DecisionView decision) => _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { Decisions = [decision] };
+    private void Asked(DecisionRequestView decision) => _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { DecisionRequests = [decision] };
 
     private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
 }

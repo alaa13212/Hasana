@@ -16,9 +16,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IWorkingCalendarService calendars, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionService
+internal sealed class DecisionRequestService(HasanaDbContext db, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IWorkingCalendarService calendars, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
 {
-    public async Task AskAsync(DecisionForm form, CancellationToken cancellationToken)
+    public async Task AskAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
@@ -28,7 +28,7 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
                 throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-            DecisionRequest? sentBack = form.DecisionId is { } id ? Require(state, id) : null;
+            DecisionRequest? sentBack = form.DecisionRequestId is { } id ? Require(state, id) : null;
             if (sentBack is { IsSentBack: false })
                 throw new RefusedException(Refusal.DecisionNotSentBack);
 
@@ -36,15 +36,12 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
             DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(cancellationToken)), form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
             if (sentBack is null)
-            {
-                db.DecisionRequests.Add(request);
-                state = state with { Decisions = [.. state.Decisions, request] };
-            }
+                task.DecisionRequests.Add(request);
 
             DateTimeOffset now = clock.GetUtcNow();
-            request.Require(form.IsRequired);
+            request.SetRequired(form.IsRequired);
             request.Ask(terms, new DecisionStart(authorId, now));
-            if (state.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected))
+            if (task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected))
                 activity.MoveStatus(task, new StatusMove(WorkStatus.AwaitingDecision, now));
 
             await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
@@ -52,14 +49,14 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
         });
     }
 
-    public async Task ChangeAsync(DecisionForm form, CancellationToken cancellationToken)
+    public async Task ChangeAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-            DecisionRequest request = Require(state, form.DecisionId ?? 0);
+            DecisionRequest request = Require(state, form.DecisionRequestId ?? 0);
             if (!request.IsWaiting)
                 throw new RefusedException(Refusal.DecisionNotWaiting);
 
@@ -71,7 +68,7 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
 
             DecisionTerms terms = await TermsOfAsync(new Asking(task, round.AuthorId, round.AnswerBy), form, cancellationToken);
             StatusMove before = new(state.Status, clock.GetUtcNow());
-            request.Require(form.IsRequired);
+            request.SetRequired(form.IsRequired);
             request.Change(terms);
             activity.Record(task, new ActivityChange(ActivityKind.DecisionChanged, To: terms.Question));
             activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
@@ -89,7 +86,7 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-            DecisionRequest request = Require(state, form.DecisionId);
+            DecisionRequest request = Require(state, form.DecisionRequestId);
             DecisionAttempt attempt = new(session.RequirePersonId(), form.Outcome, form.OptionId, form.Version, form.Answer.Trim());
             if (request.Check(attempt) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
@@ -102,11 +99,11 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
         });
     }
 
-    public Task WithdrawAsync(WithdrawDecisionForm form, CancellationToken cancellationToken) => db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+    public Task WithdrawAsync(WithdrawDecisionRequestForm form, CancellationToken cancellationToken) => db.ChangeHoldingTasksAsync([form.TaskId], async () =>
     {
         TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-        DecisionRequest request = Require(state, form.DecisionId);
+        DecisionRequest request = Require(state, form.DecisionRequestId);
         if (!request.IsOpen)
             throw new RefusedException(Refusal.DecisionNotOpen);
 
@@ -117,7 +114,7 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
     });
 
     private static DecisionRequest Require(TaskReviewState state, long decisionId) =>
-        state.Decisions.SingleOrDefault(decision => decision.Id == decisionId) ?? throw new RefusedException(Refusal.UnknownDecision);
+        state.DecisionRequests.SingleOrDefault(decision => decision.Id == decisionId) ?? throw new RefusedException(Refusal.UnknownDecision);
 
     private static Refusal RefusalOf(DecisionDenial denial) => denial switch
     {
@@ -135,7 +132,7 @@ internal sealed class DecisionService(HasanaDbContext db, ITaskAccess tasks, ITa
     }
 
     /// <summary>What the form asks, refused unless the decider may decide on the task and no two options share a name.</summary>
-    private async Task<DecisionTerms> TermsOfAsync(Asking asking, DecisionForm form, CancellationToken cancellationToken)
+    private async Task<DecisionTerms> TermsOfAsync(Asking asking, DecisionRequestForm form, CancellationToken cancellationToken)
     {
         long deciderId = form.DeciderId!.Value;
         if (deciderId == asking.AuthorId)

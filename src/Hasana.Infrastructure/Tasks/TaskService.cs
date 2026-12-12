@@ -145,17 +145,13 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             if (form.Status == task.Status)
                 return;
 
-            DateTimeOffset now = clock.GetUtcNow();
             if (state.Work is not null && form.Status.IsSetByReview())
                 throw new RefusedException(Refusal.StatusSetByReview);
 
             if (form.Status is WorkStatus.Done or WorkStatus.Approved && state.IsHeldByDecision)
                 throw new RefusedException(Refusal.RequiredDecisionOpen);
 
-            state.Work?.SetByHand(form.Status, now);
-            bool isNoLongerAwaited = task.Status == WorkStatus.AwaitingDecision;
-            activity.Withdraw(task, new Withdrawal(state.Decisions.Where(decision => form.Status.IsClosed() ? decision.IsOpen : isNoLongerAwaited && decision.IsWaiting), now));
-            activity.MoveStatus(task, new StatusMove(form.Status, now));
+            activity.MoveByHand(new ReviewedTask(task, state), new StatusMove(form.Status, clock.GetUtcNow()));
             await db.SaveChangesAsync(cancellationToken);
         });
     }

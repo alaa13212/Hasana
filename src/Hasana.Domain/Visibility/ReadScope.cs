@@ -46,7 +46,7 @@ public sealed class ReadScope
                                                                             && task.Review.Deliverables.Any(deliverable =>
                                                                                 deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId)
                                                                                 && !deliverable.Rounds.Any(round => round.EndedAt != null && round.Number == deliverable.Rounds.Count)))
-                                                                        || task.Decisions.Any(decision => decision.Rounds.Any(round =>
+                                                                        || task.DecisionRequests.Any(decision => decision.Rounds.Any(round =>
                                                                             round.DeciderId == personId && round.EndedAt == null && round.Number == decision.Rounds.Count)));
         Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
     }

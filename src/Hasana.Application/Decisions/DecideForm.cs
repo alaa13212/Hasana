@@ -9,9 +9,9 @@ public sealed class DecideForm
 {
     public long TaskId { get; set; }
 
-    public long DecisionId { get; set; }
+    public long DecisionRequestId { get; set; }
 
-    /// <summary>The version of the request on the decider's screen, so that an answer never lands on a changed question.</summary>
+    /// <summary>The version of the request on the decider's screen; an answer to another version is refused.</summary>
     public int Version { get; set; }
 
     [DefinedValue(Refusal.UnknownDecisionOutcome)]

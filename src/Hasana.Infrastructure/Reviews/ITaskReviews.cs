@@ -15,7 +15,7 @@ internal interface ITaskReviews
     Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken);
 
     /// <summary>The Decision requests of <paramref name="task" /> as its pane shows them to the caller, the first asked first.</summary>
-    Task<IReadOnlyList<DecisionView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken);
+    Task<IReadOnlyList<DecisionRequestView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken);
 
     /// <summary>The review of <paramref name="task" /> as its pane shows it to the caller, who may change the task when <paramref name="canChange" />; null when it has none.</summary>
     Task<WorkReviewView?> ReadAsync(TaskItem task, bool canChange, CancellationToken cancellationToken);

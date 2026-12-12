@@ -31,7 +31,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         return new TaskReviewState(review, decisions, task.Project.ShouldCompleteOnApproval);
     }
 
-    public async Task<IReadOnlyList<DecisionView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DecisionRequestView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
         List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTrackingWithIdentityResolution()
             .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Author)
@@ -63,10 +63,10 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, canAmend && !isReviewer, canChange && review.IsPending);
     }
 
-    private static DecisionView ViewOf(DecisionRequest decision, Viewer viewer)
+    private static DecisionRequestView ViewOf(DecisionRequest decision, Viewer viewer)
     {
         bool isDecider = decision.CurrentRound.DeciderId == viewer.PersonId;
-        return new DecisionView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
+        return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
             decision.Rounds.Select(ViewOf).ToList(),
             decision.IsWaiting && isDecider,
             viewer.CanAmend && decision.IsWaiting && !isDecider,

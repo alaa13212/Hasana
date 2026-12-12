@@ -161,11 +161,8 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
     /// <summary>Makes the task Rejected, ending the round of a review of it and withdrawing its open Decision requests.</summary>
     private async Task RejectAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        DateTimeOffset now = clock.GetUtcNow();
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-        state.Work?.SetByHand(WorkStatus.Rejected, now);
-        activity.Withdraw(task, new Withdrawal(state.Decisions.Where(decision => decision.IsOpen), now));
-        activity.MoveStatus(task, new StatusMove(WorkStatus.Rejected, now));
+        activity.MoveByHand(new ReviewedTask(task, state), new StatusMove(WorkStatus.Rejected, clock.GetUtcNow()));
     }
 
     private static IEnumerable<Team> InTreeOrder(List<Team> teams, Team top) =>

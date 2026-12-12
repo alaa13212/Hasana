@@ -4,18 +4,18 @@ using Hasana.RemoteService;
 namespace Hasana.Application.Decisions;
 
 [RemoteService]
-public interface IDecisionService
+public interface IDecisionRequestService
 {
     /// <summary>
     ///     Asks a new Decision request of an open task, or the next round of one sent back, for whoever may change the task, who becomes
     ///     the round's Author; the decider is told.
     /// </summary>
     /// <exception cref="RefusedException">The task, the request, the answers or the decider do not allow it.</exception>
-    Task AskAsync(DecisionForm form, CancellationToken cancellationToken);
+    Task AskAsync(DecisionRequestForm form, CancellationToken cancellationToken);
 
     /// <summary>Changes a request that waits for its decider, for whoever may change the task and is not its decider; a new decider is told.</summary>
     /// <exception cref="RefusedException">The task, the request, the caller, the answers or the decider do not allow the change.</exception>
-    Task ChangeAsync(DecisionForm form, CancellationToken cancellationToken);
+    Task ChangeAsync(DecisionRequestForm form, CancellationToken cancellationToken);
 
     /// <summary>Records the caller's decision on a waiting request, telling the round's Author and the assignee.</summary>
     /// <exception cref="RefusedException">The caller is not the decider, the request no longer waits or has changed, or the words or the option are missing.</exception>
@@ -23,5 +23,5 @@ public interface IDecisionService
 
     /// <summary>Withdraws an open request, for whoever may change the task; its rounds are kept.</summary>
     /// <exception cref="RefusedException">The task has no such request, or it is decided or withdrawn already.</exception>
-    Task WithdrawAsync(WithdrawDecisionForm form, CancellationToken cancellationToken);
+    Task WithdrawAsync(WithdrawDecisionRequestForm form, CancellationToken cancellationToken);
 }
