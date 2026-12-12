@@ -124,7 +124,7 @@ An assignee passing their open task to another team, which adds them to the task
 _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that keeps the team)
 
 **Triage**:
-What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward.
+What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
 
 **Ask requester**:
 Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake.
@@ -251,7 +251,7 @@ The first Due date the team committed to, kept when the Due date is pushed by ha
 The people a task has passed through by hand-off, from its Requester to its assignee, each hand-off adding the one who made it, also when it goes back to a team already there; Forwards, returns, Claims and assignments inside a team or by someone else than the assignee add nobody. The person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
 
 **Follower**:
-A person who receives a task's updates without being its assignee; anyone who may read a task can follow it, and only for themselves.
+A person who receives a task's updates and reads it whatever its projects' visibility. Anyone who may read a task can follow it or stop, only for themselves; its Requester, whoever is assigned it and whoever hands it off start following it then.
 _Avoid_: Collaborator
 
 **Live-update watch**:
@@ -280,7 +280,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch for verdicts on a task assigned to them, and for questions, Declines and merges of a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, and for questions, Declines and merges of a task they requested.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
