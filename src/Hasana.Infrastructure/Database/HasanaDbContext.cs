@@ -42,6 +42,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
 
+    public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+
     public DbSet<Section> Sections => Set<Section>();
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();

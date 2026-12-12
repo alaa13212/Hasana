@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212100445_AddInbox";
+    public override string LastMigrationId => "20261212113443_AddProjectPins";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -633,6 +633,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_project_members_person_id");
 
                 b.ToTable("project_members");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectPin", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.HasKey("PersonId", "ProjectId")
+                    .HasName("pk_project_pins");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_project_pins_project_id");
+
+                b.ToTable("project_pins");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
@@ -1328,6 +1347,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_project_members_projects_project_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectPin", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_pins_people_person_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_pins_projects_project_id");
 
                 b.Navigation("Person");
 
