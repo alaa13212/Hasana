@@ -1,0 +1,79 @@
+@using Hasana.Application.Decisions
+@using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IReviewService Reviews
+@inject IDecisionService DecisionService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsOffered)
+{
+    <FormDialog TModel="object" Id="request-approval" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm self-start"
+                Model="IsDecision ? _decision : _review" Send="SendAsync" OnAccepted="AcceptedAsync">
+        <Header>
+            @if (Detail.Review is null)
+            {
+                <ChoiceChips TValue="ReviewKind" Id="review-kind" Label="@Localizer["ReviewKindLabel"]" Items="KINDS" ItemText="Localizer.Name"
+                             IsPicked="kind => kind == _kind" ValueChanged="kind => _kind = kind"/>
+            }
+        </Header>
+        <ChildContent>
+            @if (IsDecision)
+            {
+                <DecisionFields Form="_decision" Deciders="_options.Candidates"/>
+            }
+            else
+            {
+                <ReviewRequestFields Request="_review" Options="_options"/>
+            }
+        </ChildContent>
+    </FormDialog>
+}
+
+@code {
+    private static readonly IReadOnlyList<ReviewKind> KINDS = Enum.GetValues<ReviewKind>();
+
+    private readonly RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
+    private DecisionForm _decision = new();
+    private ReviewRequestOptions _options = new([], []);
+    private ReviewKind _kind;
+
+    /// <summary>The task asked about.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs once a review is asked for.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private bool IsOffered => Detail.CanEdit && !Detail.Status.IsClosed();
+
+    /// <summary>Whether the dialog asks a Decision request, the only kind left once the task has a Work review.</summary>
+    private bool IsDecision => _kind == ReviewKind.DecisionRequest || Detail.Review is not null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOffered)
+            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
+    }
+
+    private Task SendAsync(object request)
+    {
+        if (request is DecisionForm decision)
+        {
+            decision.TaskId = Detail.Id;
+            return DecisionService.AskAsync(decision, CancellationToken.None);
+        }
+
+        RequestApprovalForm review = (RequestApprovalForm)request;
+        review.TaskId = Detail.Id;
+        return Reviews.RequestApprovalAsync(review, CancellationToken.None);
+    }
+
+    private async Task AcceptedAsync()
+    {
+        _decision = new DecisionForm();
+        await OnChanged.InvokeAsync();
+    }
+}

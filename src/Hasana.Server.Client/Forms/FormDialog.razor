@@ -16,7 +16,8 @@
                 <Icon Name="IconName.Close" Class="size-4"/>
             </button>
         </div>
-        <RefusalForm Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="dialog-form" OnAccepted="AcceptedAsync">
+        @Header
+        <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="dialog-form" OnAccepted="AcceptedAsync">
             <FormSection>
                 @ChildContent
             </FormSection>
@@ -36,7 +37,7 @@
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
 
-    /// <summary>The answers; one model for the dialog's life.</summary>
+    /// <summary>The answers; another model starts the form again.</summary>
     [Parameter, EditorRequired]
     public TModel Model { get; set; } = null!;
 
@@ -63,6 +64,10 @@
     /// <summary>Runs once the server accepted the answers and the dialog closed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    /// <summary>What stands between the heading and the form, such as a choice of which form it is; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
 
     /// <summary>The form's fields.</summary>
     [Parameter, EditorRequired]

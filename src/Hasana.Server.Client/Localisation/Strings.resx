@@ -1944,4 +1944,178 @@
   <data name="RefusalDeliverableSentBack" xml:space="preserve">
     <value>A deliverable that was sent back cannot be made optional.</value>
   </data>
+  <data name="Decision" xml:space="preserve">
+    <value>Decision</value>
+  </data>
+  <data name="DecisionRequests" xml:space="preserve">
+    <value>Decision requests</value>
+  </data>
+  <data name="ReviewKindLabel" xml:space="preserve">
+    <value>Kind of review</value>
+  </data>
+  <data name="ReviewKindWorkReview" xml:space="preserve">
+    <value>Work review</value>
+  </data>
+  <data name="ReviewKindDecisionRequest" xml:space="preserve">
+    <value>Decision request</value>
+  </data>
+  <data name="DecisionQuestion" xml:space="preserve">
+    <value>Question</value>
+  </data>
+  <data name="DecisionContext" xml:space="preserve">
+    <value>Context</value>
+  </data>
+  <data name="OptionName" xml:space="preserve">
+    <value>Option {0}</value>
+  </data>
+  <data name="OptionTradeOff" xml:space="preserve">
+    <value>Trade-offs</value>
+  </data>
+  <data name="AddOption" xml:space="preserve">
+    <value>Add option</value>
+  </data>
+  <data name="RemoveOption" xml:space="preserve">
+    <value>Remove option</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="Decider" xml:space="preserve">
+    <value>Decider</value>
+  </data>
+  <data name="PickDecider" xml:space="preserve">
+    <value>Pick who decides</value>
+  </data>
+  <data name="AnswerBy" xml:space="preserve">
+    <value>Answer by</value>
+  </data>
+  <data name="DecisionRequiredToggle" xml:space="preserve">
+    <value>Required: the task cannot be completed while this is open</value>
+  </data>
+  <data name="DecisionRequired" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>Asked by {0}</value>
+  </data>
+  <data name="DeciderIs" xml:space="preserve">
+    <value>Decider: {0}</value>
+  </data>
+  <data name="AnswerByDate" xml:space="preserve">
+    <value>Answer by {0}</value>
+  </data>
+  <data name="WaitingForDecisionOf" xml:space="preserve">
+    <value>Waiting for {0} to decide.</value>
+  </data>
+  <data name="DecisionOutcomeLabel" xml:space="preserve">
+    <value>Your decision</value>
+  </data>
+  <data name="DecisionOutcomeOptionPicked" xml:space="preserve">
+    <value>Pick an option</value>
+  </data>
+  <data name="DecisionOutcomeAnswered" xml:space="preserve">
+    <value>Write an answer</value>
+  </data>
+  <data name="DecisionOutcomeRevisionAsked" xml:space="preserve">
+    <value>None of these, revise</value>
+  </data>
+  <data name="DecisionOutcomeDeclined" xml:space="preserve">
+    <value>Decline the proposal</value>
+  </data>
+  <data name="DecisionAnswerLabel" xml:space="preserve">
+    <value>Your answer</value>
+  </data>
+  <data name="RecordDecision" xml:space="preserve">
+    <value>Record decision</value>
+  </data>
+  <data name="RevisionAsked" xml:space="preserve">
+    <value>Revision asked</value>
+  </data>
+  <data name="ProposalDeclined" xml:space="preserve">
+    <value>Proposal declined</value>
+  </data>
+  <data name="DecisionAsked" xml:space="preserve">
+    <value>asked for a decision</value>
+  </data>
+  <data name="DecisionAnswered" xml:space="preserve">
+    <value>answered the decision request</value>
+  </data>
+  <data name="ChangeDecision" xml:space="preserve">
+    <value>Edit question</value>
+  </data>
+  <data name="SaveDecision" xml:space="preserve">
+    <value>Save question</value>
+  </data>
+  <data name="AskAgain" xml:space="preserve">
+    <value>Ask again</value>
+  </data>
+  <data name="WithdrawDecision" xml:space="preserve">
+    <value>Withdraw question</value>
+  </data>
+  <data name="ActivityDecisionChanged" xml:space="preserve">
+    <value>changed the decision request “{0}”</value>
+  </data>
+  <data name="ActivityDecisionWithdrawn" xml:space="preserve">
+    <value>withdrew the decision request “{0}”</value>
+  </data>
+  <data name="RefusalQuestionTooLong" xml:space="preserve">
+    <value>That question is too long.</value>
+  </data>
+  <data name="RefusalDecisionContextTooLong" xml:space="preserve">
+    <value>That context is too long.</value>
+  </data>
+  <data name="RefusalMissingOptionName" xml:space="preserve">
+    <value>Name every option.</value>
+  </data>
+  <data name="RefusalOptionNameTooLong" xml:space="preserve">
+    <value>That option name is too long.</value>
+  </data>
+  <data name="RefusalTradeOffTooLong" xml:space="preserve">
+    <value>That trade-off is too long.</value>
+  </data>
+  <data name="RefusalDuplicateOption" xml:space="preserve">
+    <value>Two options have the same name.</value>
+  </data>
+  <data name="RefusalMissingDecider" xml:space="preserve">
+    <value>Pick who decides.</value>
+  </data>
+  <data name="RefusalAuthorCannotDecide" xml:space="preserve">
+    <value>The person asking cannot be the decider.</value>
+  </data>
+  <data name="RefusalGuestCannotDecide" xml:space="preserve">
+    <value>A Guest cannot be asked to decide.</value>
+  </data>
+  <data name="RefusalUnknownDecision" xml:space="preserve">
+    <value>That decision request is not on this task.</value>
+  </data>
+  <data name="RefusalNotTheDecider" xml:space="preserve">
+    <value>Only the decider can answer this.</value>
+  </data>
+  <data name="RefusalDecisionNotWaiting" xml:space="preserve">
+    <value>This request no longer waits for a decision.</value>
+  </data>
+  <data name="RefusalDecisionChanged" xml:space="preserve">
+    <value>The request changed while you were reading it. Read it again, then answer.</value>
+  </data>
+  <data name="RefusalDecisionNotSentBack" xml:space="preserve">
+    <value>Only a request sent back for revision can be asked again.</value>
+  </data>
+  <data name="RefusalDecisionNotOpen" xml:space="preserve">
+    <value>This request is already decided or withdrawn.</value>
+  </data>
+  <data name="RefusalUnknownOption" xml:space="preserve">
+    <value>Pick one of the options.</value>
+  </data>
+  <data name="RefusalUnknownDecisionOutcome" xml:space="preserve">
+    <value>Pick one of the answers offered.</value>
+  </data>
+  <data name="RefusalMissingDecisionComment" xml:space="preserve">
+    <value>Write your answer or comment.</value>
+  </data>
+  <data name="RefusalDecisionCommentTooLong" xml:space="preserve">
+    <value>That answer is too long.</value>
+  </data>
+  <data name="RefusalRequiredDecisionOpen" xml:space="preserve">
+    <value>A required decision request is still open on this task.</value>
+  </data>
 </root>

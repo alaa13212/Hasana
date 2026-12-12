@@ -31,6 +31,8 @@
         ActivityKind.MergedFrom => Localizer.WithUserText("ActivityMergedFrom", Entry.To),
         ActivityKind.ReviewChanged => Words(Localizer["ActivityReviewChanged"]),
         ActivityKind.ReviewCancelled => Words(Localizer["ActivityReviewCancelled"]),
+        ActivityKind.DecisionChanged => Localizer.WithUserText("ActivityDecisionChanged", Entry.To!),
+        ActivityKind.DecisionWithdrawn => Localizer.WithUserText("ActivityDecisionWithdrawn", Entry.To!),
         ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", Entry.To!),
         ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", Entry.To!),
         ActivityKind.SubtaskSectionAdded => Localizer.WithUserText("ActivitySubtaskSectionAdded", Entry.To!),

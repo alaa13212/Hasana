@@ -1,5 +1,6 @@
 @using Hasana.Application.Activity
 @using Hasana.Application.Comments
+@using Hasana.Application.Decisions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
@@ -29,6 +30,17 @@
                         <ReviewSummary Id="@($"review-pinned-{deliverable.Id}")" Review="review" Only="deliverable"/>
                     </div>
                 }
+            </div>
+        }
+        @foreach (DecisionView decision in Decisions.Where(decision => decision.IsDecided))
+        {
+            DecisionRoundView decided = decision.Rounds[^1];
+
+            <div @key="decision.Id" id="decision-pinned-@decision.Id" class="review-pinned">
+                <p class="text-muted text-xs font-semibold">@Localizer["Decision"]</p>
+                <p class="font-semibold"><UserText Text="@decided.Question"/></p>
+                <DecisionAnswer Round="decided" IsExplained="true"/>
+                <p class="text-muted flex flex-wrap gap-x-2 text-sm"><UserText Text="@decided.Decider.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></p>
             </div>
         }
         <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
@@ -65,6 +77,25 @@
                         @if (step.Verdict is { Comment.Length: > 0 } said)
                         {
                             <UserText Text="@said.Comment" IsBlock="true"/>
+                        }
+                    </div>
+                }
+                else if (entry.Decision is { } asked)
+                {
+                    PersonSummary person = asked.IsAnswer ? asked.Round.Decider : asked.Round.Author;
+
+                    <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                        <p class="flex flex-wrap items-center gap-2 text-sm">
+                            <span class="font-medium"><UserText Text="@person.Name"/></span>
+                            <span>@Localizer[asked.IsAnswer ? "DecisionAnswered" : "DecisionAsked"]</span>
+                            <span class="text-muted">@Localizer["ReviewRound", asked.Round.Number]</span>
+                            <RelativeTime At="entry.At"/>
+                        </p>
+                        <UserText Text="@asked.Round.Question" IsBlock="true"/>
+                        @if (asked.IsAnswer)
+                        {
+                            <DecisionAnswer Round="asked.Round" IsExplained="true"/>
                         }
                     </div>
                 }
@@ -115,8 +146,13 @@
     [Parameter]
     public WorkReviewView? Review { get; set; }
 
+    /// <summary>The task's Decision requests, whose rounds the feed shows and whose decisions it pins.</summary>
+    [Parameter]
+    public IReadOnlyList<DecisionView> Decisions { get; set; } = [];
+
     private IReadOnlyList<FeedEntry>? Shown => _entries?
         .Concat(Review is null ? [] : FeedEntry.Of(Review))
+        .Concat(FeedEntry.Of(Decisions))
         .Where(entry => _mode switch
         {
             FeedMode.All => true,

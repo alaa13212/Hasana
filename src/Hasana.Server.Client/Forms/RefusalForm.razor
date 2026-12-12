@@ -116,7 +116,7 @@
             return;
         }
 
-        string? field = RefusalRules.FieldOf(typeof(TModel), refusal.Value);
+        string? field = RefusalRules.FieldOf(Model.GetType(), refusal.Value);
         _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refusal.Value));
         _editContext.NotifyValidationStateChanged();
         await OnRefused.InvokeAsync(refusal.Value);

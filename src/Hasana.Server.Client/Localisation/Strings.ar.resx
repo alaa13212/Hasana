@@ -1944,4 +1944,178 @@
   <data name="RefusalDeliverableSentBack" xml:space="preserve">
     <value>لا يمكن جعل مُخرَج أُعيد للتعديل اختياريًا.</value>
   </data>
+  <data name="Decision" xml:space="preserve">
+    <value>القرار</value>
+  </data>
+  <data name="DecisionRequests" xml:space="preserve">
+    <value>طلبات القرار</value>
+  </data>
+  <data name="ReviewKindLabel" xml:space="preserve">
+    <value>نوع المراجعة</value>
+  </data>
+  <data name="ReviewKindWorkReview" xml:space="preserve">
+    <value>مراجعة العمل</value>
+  </data>
+  <data name="ReviewKindDecisionRequest" xml:space="preserve">
+    <value>طلب قرار</value>
+  </data>
+  <data name="DecisionQuestion" xml:space="preserve">
+    <value>السؤال</value>
+  </data>
+  <data name="DecisionContext" xml:space="preserve">
+    <value>السياق</value>
+  </data>
+  <data name="OptionName" xml:space="preserve">
+    <value>الخيار {0}</value>
+  </data>
+  <data name="OptionTradeOff" xml:space="preserve">
+    <value>المفاضلات</value>
+  </data>
+  <data name="AddOption" xml:space="preserve">
+    <value>إضافة خيار</value>
+  </data>
+  <data name="RemoveOption" xml:space="preserve">
+    <value>إزالة الخيار</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>الخيارات</value>
+  </data>
+  <data name="Decider" xml:space="preserve">
+    <value>صاحب القرار</value>
+  </data>
+  <data name="PickDecider" xml:space="preserve">
+    <value>اختر صاحب القرار</value>
+  </data>
+  <data name="AnswerBy" xml:space="preserve">
+    <value>الرد بحلول</value>
+  </data>
+  <data name="DecisionRequiredToggle" xml:space="preserve">
+    <value>مطلوب: لا يمكن إكمال المهمة ما دام هذا الطلب مفتوحًا</value>
+  </data>
+  <data name="DecisionRequired" xml:space="preserve">
+    <value>مطلوب</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>السائل: {0}</value>
+  </data>
+  <data name="DeciderIs" xml:space="preserve">
+    <value>صاحب القرار: {0}</value>
+  </data>
+  <data name="AnswerByDate" xml:space="preserve">
+    <value>الرد بحلول {0}</value>
+  </data>
+  <data name="WaitingForDecisionOf" xml:space="preserve">
+    <value>بانتظار قرار {0}.</value>
+  </data>
+  <data name="DecisionOutcomeLabel" xml:space="preserve">
+    <value>قرارك</value>
+  </data>
+  <data name="DecisionOutcomeOptionPicked" xml:space="preserve">
+    <value>اختيار أحد الخيارات</value>
+  </data>
+  <data name="DecisionOutcomeAnswered" xml:space="preserve">
+    <value>كتابة إجابة</value>
+  </data>
+  <data name="DecisionOutcomeRevisionAsked" xml:space="preserve">
+    <value>لا شيء مما سبق، راجِع</value>
+  </data>
+  <data name="DecisionOutcomeDeclined" xml:space="preserve">
+    <value>رفض المقترح</value>
+  </data>
+  <data name="DecisionAnswerLabel" xml:space="preserve">
+    <value>إجابتك</value>
+  </data>
+  <data name="RecordDecision" xml:space="preserve">
+    <value>تسجيل القرار</value>
+  </data>
+  <data name="RevisionAsked" xml:space="preserve">
+    <value>طُلبت المراجعة</value>
+  </data>
+  <data name="ProposalDeclined" xml:space="preserve">
+    <value>رُفض المقترح</value>
+  </data>
+  <data name="DecisionAsked" xml:space="preserve">
+    <value>طلب قرارًا</value>
+  </data>
+  <data name="DecisionAnswered" xml:space="preserve">
+    <value>ردّ على طلب القرار</value>
+  </data>
+  <data name="ChangeDecision" xml:space="preserve">
+    <value>تعديل السؤال</value>
+  </data>
+  <data name="SaveDecision" xml:space="preserve">
+    <value>حفظ السؤال</value>
+  </data>
+  <data name="AskAgain" xml:space="preserve">
+    <value>السؤال من جديد</value>
+  </data>
+  <data name="WithdrawDecision" xml:space="preserve">
+    <value>سحب السؤال</value>
+  </data>
+  <data name="ActivityDecisionChanged" xml:space="preserve">
+    <value>غيّر طلب القرار «{0}»</value>
+  </data>
+  <data name="ActivityDecisionWithdrawn" xml:space="preserve">
+    <value>سحب طلب القرار «{0}»</value>
+  </data>
+  <data name="RefusalQuestionTooLong" xml:space="preserve">
+    <value>السؤال طويل جدًا.</value>
+  </data>
+  <data name="RefusalDecisionContextTooLong" xml:space="preserve">
+    <value>السياق طويل جدًا.</value>
+  </data>
+  <data name="RefusalMissingOptionName" xml:space="preserve">
+    <value>سمِّ كل خيار.</value>
+  </data>
+  <data name="RefusalOptionNameTooLong" xml:space="preserve">
+    <value>اسم الخيار طويل جدًا.</value>
+  </data>
+  <data name="RefusalTradeOffTooLong" xml:space="preserve">
+    <value>نص المفاضلة طويل جدًا.</value>
+  </data>
+  <data name="RefusalDuplicateOption" xml:space="preserve">
+    <value>خياران يحملان الاسم نفسه.</value>
+  </data>
+  <data name="RefusalMissingDecider" xml:space="preserve">
+    <value>اختر صاحب القرار.</value>
+  </data>
+  <data name="RefusalAuthorCannotDecide" xml:space="preserve">
+    <value>لا يمكن لصاحب السؤال أن يكون صاحب القرار.</value>
+  </data>
+  <data name="RefusalGuestCannotDecide" xml:space="preserve">
+    <value>لا يمكن طلب القرار من ضيف.</value>
+  </data>
+  <data name="RefusalUnknownDecision" xml:space="preserve">
+    <value>طلب القرار هذا ليس على هذه المهمة.</value>
+  </data>
+  <data name="RefusalNotTheDecider" xml:space="preserve">
+    <value>صاحب القرار وحده يستطيع الرد.</value>
+  </data>
+  <data name="RefusalDecisionNotWaiting" xml:space="preserve">
+    <value>لم يعد هذا الطلب ينتظر قرارًا.</value>
+  </data>
+  <data name="RefusalDecisionChanged" xml:space="preserve">
+    <value>تغيّر الطلب أثناء قراءتك له. اقرأه من جديد ثم أجب.</value>
+  </data>
+  <data name="RefusalDecisionNotSentBack" xml:space="preserve">
+    <value>لا يُعاد السؤال إلا في طلب أُعيد للمراجعة.</value>
+  </data>
+  <data name="RefusalDecisionNotOpen" xml:space="preserve">
+    <value>هذا الطلب حُسم أو سُحب من قبل.</value>
+  </data>
+  <data name="RefusalUnknownOption" xml:space="preserve">
+    <value>اختر أحد الخيارات.</value>
+  </data>
+  <data name="RefusalUnknownDecisionOutcome" xml:space="preserve">
+    <value>اختر إحدى الإجابات المعروضة.</value>
+  </data>
+  <data name="RefusalMissingDecisionComment" xml:space="preserve">
+    <value>اكتب إجابتك أو تعليقك.</value>
+  </data>
+  <data name="RefusalDecisionCommentTooLong" xml:space="preserve">
+    <value>الإجابة طويلة جدًا.</value>
+  </data>
+  <data name="RefusalRequiredDecisionOpen" xml:space="preserve">
+    <value>ما زال على هذه المهمة طلب قرار مطلوب لم يُحسم.</value>
+  </data>
 </root>

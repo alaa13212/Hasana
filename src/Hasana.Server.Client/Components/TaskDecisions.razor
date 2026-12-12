@@ -1,0 +1,35 @@
+@using Hasana.Application.Decisions
+@using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
+@inject IReviewService Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Open is [_, ..] open)
+{
+    <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3">
+        @foreach (DecisionView decision in open)
+        {
+            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Deciders="_options.Candidates" OnChanged="OnChanged"/>
+        }
+    </PageSection>
+}
+
+@code {
+    private ReviewRequestOptions _options = new([], []);
+
+    /// <summary>The task whose open Decision requests show.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs after a request was answered, changed or withdrawn.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private IReadOnlyList<DecisionView> Open => (Detail.Decisions ?? []).Where(decision => decision.IsOpen).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open.Any(decision => decision.CanChange || decision.CanAskAgain))
+            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
+    }
+}

@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.People
+@using Hasana.Application.Decisions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
@@ -137,6 +138,19 @@
                         </FormDialog>
                     }
                 </PageSection>
+                @if (Decided is [_, ..] decided)
+                {
+                    <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
+                        <div id="task-decision" class="flex flex-col gap-1">
+                            @foreach (DecisionView decision in decided)
+                            {
+                                <div @key="decision.Id" id="decision-field-@decision.Id" title="@decision.Rounds[^1].Question">
+                                    <DecisionAnswer Round="decision.Rounds[^1]"/>
+                                </div>
+                            }
+                        </div>
+                    </PageSection>
+                }
                 <TaskProjects Detail="task" OnChanged="ReloadAsync"/>
                 <TaskFields Detail="task" OnChanged="ReloadAsync"/>
                 <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadAsync"/>
@@ -144,6 +158,8 @@
             </div>
 
             <TaskReview Detail="task" OnChanged="ReloadAsync"/>
+            <TaskDecisions Detail="task" OnChanged="ReloadAsync"/>
+            <RequestApproval Detail="task" OnChanged="ReloadAsync"/>
 
             @if (task.CanEdit)
             {
@@ -169,7 +185,7 @@
             }
 
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadAsync"/>
-            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review"/>
+            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" Decisions="task.Decisions ?? []"/>
         }
     </div>
     @if (_task is not null)
@@ -218,6 +234,9 @@
     /// <summary>Runs with the id of a subtask or of the parent when the person opens it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>The Decision requests with a recorded decision.</summary>
+    private IReadOnlyList<DecisionView> Decided => (_task?.Decisions ?? []).Where(decision => decision.IsDecided).ToList();
 
     /// <summary>What to watch of the projects the task lives in.</summary>
     private IEnumerable<LiveItem> HomeItems => (_task?.Homes ?? []).SelectMany(home => HOME_KINDS.Select(kind => new LiveItem(kind, home.ProjectId)));
