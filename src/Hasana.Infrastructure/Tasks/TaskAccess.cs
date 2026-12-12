@@ -20,8 +20,16 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
     public async Task<TaskItem> FindForChangeAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await RequireReadAsync(taskId, cancellationToken);
-        await projects.RequireWorkAsync(task.Project.TeamId, cancellationToken);
-        return task;
+        return await CanChangeAsync(task, cancellationToken) ? task : throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+    }
+
+    public async Task<bool> CanChangeAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        if (await projects.CanWorkAsync(task.Project.TeamId, cancellationToken))
+            return true;
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await db.Tasks.Where(scope.HeldTasks).AnyAsync(held => held.Id == task.Id, cancellationToken);
     }
 
     public async Task<TaskItem> FindInProjectsAsync(long taskId, CancellationToken cancellationToken)

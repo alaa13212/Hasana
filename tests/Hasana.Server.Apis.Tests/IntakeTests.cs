@@ -188,18 +188,47 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignTeamAsync(task, _engineering);
 
         TaskDetail opened = await _lina.Tasks.GetTaskAsync(task, Ct);
-        Assert.Equal(("Merge teams", null, false, false, true), (opened.Name, opened.ProjectName, opened.CanEdit, opened.CanAddToProject, opened.CanAssign));
+        Assert.Equal(("Merge teams", null, true, false, true), (opened.Name, opened.ProjectName, opened.CanEdit, opened.CanAddToProject, opened.CanAssign));
         Assert.Empty(opened.Homes);
         Assert.DoesNotContain(await _lina.Projects.GetProjectsAsync(Ct), project => project.Id == secret);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _lina.Tasks.GetTaskAsync(other, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
             () => _lina.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _project }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
-            () => _lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct));
 
         await _lina.AssignAsync(task, _omar.Id);
 
         Assert.Equal("Omar Salem", (await _omar.Tasks.GetTaskAsync(task, Ct)).Assignee!.Name);
+    }
+
+    [Fact]
+    public async Task The_assignee_and_their_teams_lead_change_the_task_and_its_subtasks_but_not_its_projects()
+    {
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (_engineering, TeamRole.Member));
+        long sibling = await _mona.QuickAddAsync(_project, "Ink the hero");
+        await _mona.AssignTeamAsync(_task, _engineering);
+        await _lina.AssignAsync(_task, _omar.Id);
+
+        long subtask = await _omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Pick colours" }, Ct);
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = subtask, Status = WorkStatus.Done }, Ct);
+        await _lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.InProgress }, Ct);
+
+        TaskDetail detail = await _omar.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((true, WorkStatus.InProgress, WorkStatus.Done), (detail.CanEdit, detail.Status, Assert.Single(detail.Subtasks).Status));
+        Assert.False(Assert.Single(detail.Homes).CanEdit);
+        Assert.False((await sara.Tasks.GetTaskAsync(_task, Ct)).CanEdit);
+        foreach ((TestWorkspace.Member member, long task) in new[] { (sara, _task), (_omar, sibling) })
+            await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+                () => member.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct));
+    }
+
+    [Fact]
+    public async Task A_closed_task_is_not_returned()
+    {
+        await _mona.AssignAsync(_task, _mona.Id);
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+
+        Assert.False((await _mona.Tasks.GetTaskAsync(_task, Ct)).CanReturn);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReturned, () => _mona.ReturnAsync(_task, "Too late"));
     }
 
     [Fact]

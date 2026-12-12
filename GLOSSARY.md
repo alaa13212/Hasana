@@ -110,7 +110,7 @@ A role in a team whose holder sees and comments on that team's tasks shared with
 A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.
 
 **Assignee team**:
-The team a task is assigned to; its rules say who assigns the task, and until a task has one the owning project's team's rules do.
+The team a task is assigned to; its rules say who assigns the task, and until a task has one the owning project's team's rules do. Its lead and Dispatchers, and the assignee, may change the task and its subtasks, beside those who work on the owning team's projects, but not the projects it lives in.
 
 **Intake**:
 A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note.

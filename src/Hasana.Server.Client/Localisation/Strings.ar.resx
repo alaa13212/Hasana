@@ -1473,6 +1473,9 @@
   <data name="RefusalNotTheAssignee" xml:space="preserve">
     <value>لا يعيد المهمة إلى طلبات الفريق إلا من أُسندت إليه.</value>
   </data>
+  <data name="RefusalClosedTaskNotReturned" xml:space="preserve">
+    <value>أعد فتح المهمة قبل إعادتها إلى طلبات الفريق.</value>
+  </data>
   <data name="RefusalMissingNote" xml:space="preserve">
     <value>اكتب ملاحظة توضّح السبب.</value>
   </data>

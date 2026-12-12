@@ -22,6 +22,9 @@ public sealed class ReadScope
     /// <summary>The tasks the person may read because they may read a project that lists them.</summary>
     public Expression<Func<TaskItem, bool>> TasksThroughProjects { get; }
 
+    /// <summary>The tasks in the person's hands: assigned to them or to a team they lead or dispatch, and the subtasks of those tasks.</summary>
+    public Expression<Func<TaskItem, bool>> HeldTasks { get; }
+
     /// <summary>Creates the scope of <paramref name="personId" /> with <paramref name="reach" />.</summary>
     public ReadScope(long personId, ReadReach reach)
     {
@@ -34,23 +37,20 @@ public sealed class ReadScope
                               || workedTeamIds.Contains(project.TeamId)
                               || project.Members.Any(member => member.PersonId == personId);
         TasksThroughProjects = ThroughProjects(Projects);
-        Tasks = EitherOf(TasksThroughProjects, ThroughPeople(personId, reach.DispatchedTeamIds));
+        IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;
+        HeldTasks = WithSubtasks(task => task.AssigneeId == personId
+                                         || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value)));
+        Expression<Func<TaskItem, bool>> awaited = WithSubtasks(task => task.RequesterId == personId || task.Followers.Any(follower => follower.PersonId == personId));
+        Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
     }
 
-    /// <summary>
-    ///     The tasks the person asked for, is assigned, follows, or whose assignee team they lead or dispatch, and the
-    ///     subtasks of those tasks.
-    /// </summary>
-    private static Expression<Func<TaskItem, bool>> ThroughPeople(long personId, IReadOnlyCollection<long> dispatchedTeamIds)
+    /// <summary>The tasks satisfying <paramref name="tasks" /> and the subtasks of those tasks.</summary>
+    private static Expression<Func<TaskItem, bool>> WithSubtasks(Expression<Func<TaskItem, bool>> tasks)
     {
-        Expression<Func<TaskItem, bool>> own = task => task.RequesterId == personId
-                                                       || task.AssigneeId == personId
-                                                       || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value))
-                                                       || task.Followers.Any(follower => follower.PersonId == personId);
         ParameterExpression subtask = Expression.Parameter(typeof(TaskItem), "subtask");
         Expression parent = Expression.Property(subtask, nameof(TaskItem.Parent));
-        Expression throughParent = Expression.AndAlso(Expression.NotEqual(parent, Expression.Constant(null, typeof(TaskItem))), Expression.Invoke(own, parent));
-        return EitherOf(own, Expression.Lambda<Func<TaskItem, bool>>(throughParent, subtask));
+        Expression throughParent = Expression.AndAlso(Expression.NotEqual(parent, Expression.Constant(null, typeof(TaskItem))), Expression.Invoke(tasks, parent));
+        return EitherOf(tasks, Expression.Lambda<Func<TaskItem, bool>>(throughParent, subtask));
     }
 
     private static Expression<Func<TaskItem, bool>> EitherOf(Expression<Func<TaskItem, bool>> first, Expression<Func<TaskItem, bool>> second)

@@ -279,6 +279,9 @@ public enum Refusal
     /// <summary>Only a task's assignee returns it to the team's Intake.</summary>
     NotTheAssignee,
 
+    /// <summary>A closed task does not go back to the Intake, which lists open tasks only.</summary>
+    ClosedTaskNotReturned,
+
     /// <summary>A task is returned to the Intake with a note.</summary>
     MissingNote,
 

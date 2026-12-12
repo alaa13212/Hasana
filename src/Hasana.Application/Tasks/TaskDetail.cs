@@ -4,8 +4,8 @@ using Hasana.Domain.Tasks;
 namespace Hasana.Application.Tasks;
 
 /// <summary>A task as its pane shows it; <c>ProjectName</c> is null when the caller may not read the owning project.</summary>
-/// <param name="CanEdit">Whether the caller works on the owning team's projects.</param>
-/// <param name="CanReturn">Whether the caller is the assignee.</param>
+/// <param name="CanEdit">Whether the caller works on the owning team's projects, is the assignee, or leads or dispatches the assignee team.</param>
+/// <param name="CanReturn">Whether the caller is the assignee and the task is open.</param>
 public sealed record TaskDetail(
     long Id,
     long ProjectId,

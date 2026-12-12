@@ -16,10 +16,10 @@ public interface ITaskService
     /// </summary>
     Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken);
 
-    /// <summary>Adds a subtask after the task's last one and answers its id, under the same rule as <see cref="QuickAddAsync" />.</summary>
+    /// <summary>Adds a subtask after the task's last one and answers its id, for whoever may change the task: those <see cref="QuickAddAsync" /> accepts, its assignee, and its assignee team's lead and Dispatchers.</summary>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a task and sets its description as Markdown, kept as written, under the same rule as <see cref="QuickAddAsync" />; those the description newly mentions are told.</summary>
+    /// <summary>Renames a task and sets its description as Markdown, kept as written, under the same rule as <see cref="AddSubtaskAsync" />; those the description newly mentions are told.</summary>
     Task EditTaskAsync(TaskEditForm form, CancellationToken cancellationToken);
 
     /// <summary>
@@ -28,7 +28,7 @@ public interface ITaskService
     /// </summary>
     Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
-    /// <summary>Sets a task's status, under the same rule as <see cref="QuickAddAsync" />.</summary>
+    /// <summary>Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />.</summary>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>
@@ -45,11 +45,11 @@ public interface ITaskService
     Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Returns the caller's own task to its team's Intake with a note; refuses with <see cref="Refusal.NotTheAssignee" />,
+    ///     Returns the caller's own task to its team's Intake with a note; refuses with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotReturned" />,
     ///     <see cref="Refusal.MissingNote" /> or <see cref="Refusal.NoteTooLong" />.
     /// </summary>
     Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Moves a subtask among its siblings, under the same rule as <see cref="QuickAddAsync" />.</summary>
+    /// <summary>Moves a subtask among its siblings, under the same rule as <see cref="AddSubtaskAsync" />.</summary>
     Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken);
 }

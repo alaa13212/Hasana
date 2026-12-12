@@ -41,13 +41,13 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.ParentId ?? task.Id, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
-            await access.CanWorkAsync(task.Project.TeamId, cancellationToken), subtasks,
+            await tasks.CanChangeAsync(task, cancellationToken), subtasks,
             SummaryOf(task.Assignee), await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             homes, await facets.ReadFieldsAsync(task.Id, cancellationToken),
             await facets.ReadTagsAsync(task.Id, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
             isReadThroughProject && scope.CanWorkOnProjects,
             task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
-            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()));
+            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()) && !task.IsClosed);
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -160,6 +160,9 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
         if (!AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()))
             throw new RefusedException(Refusal.NotTheAssignee);
+
+        if (task.IsClosed)
+            throw new RefusedException(Refusal.ClosedTaskNotReturned);
 
         long teamId = task.AssigningTeamId;
         activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
