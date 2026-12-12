@@ -20,10 +20,11 @@ internal sealed class TagService(HasanaDbContext db, ITaskAccess tasks, IProject
         await access.RequireReadAsync(projectId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Tag> tags = await InNameOrder(db.TagsListedBy([projectId]).AsNoTracking().Include(tag => tag.Listings)).ToListAsync(cancellationToken);
-        var readable = await db.Projects.Where(scope.Projects)
-            .Where(project => project.Id != projectId)
+        List<long> otherIds = tags.SelectMany(tag => tag.Listings).Select(listing => listing.ProjectId).Where(id => id != projectId).Distinct().ToList();
+        List<TagProject> readable = await db.Projects.Where(scope.Projects)
+            .Where(project => otherIds.Contains(project.Id))
             .OrderBy(project => project.Name).ThenBy(project => project.Id)
-            .Select(project => new { project.Id, project.Name })
+            .Select(project => new TagProject(project.Id, project.Name))
             .ToListAsync(cancellationToken);
         return tags.Select(tag =>
         {
