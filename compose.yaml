@@ -9,6 +9,8 @@ services:
     environment:
       ConnectionStrings__Hasana: "Host=db;Database=hasana;Username=hasana;Password=${POSTGRES_PASSWORD:-hasana}"
       Hasana__SecretKey: "${HASANA_SECRET_KEY:-}"
+    volumes:
+      - attachments:/var/lib/hasana/attachments
     depends_on:
       db:
         condition: service_healthy
@@ -29,3 +31,4 @@ services:
 
 volumes:
   db:
+  attachments:
