@@ -66,7 +66,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         Assert.Equal("In progress", page.Find("#board-task-21 .badge").TextContent);
         Assert.Equal("2 subtasks", page.Find("#board-task-21 .text-sm").TextContent);
-        Assert.Equal(["21", "22"], page.FindAll("#board [data-task-id]").Select(card => card.GetAttribute("data-task-id")));
+        Assert.Equal(["21", "22"], page.FindAll("#board [data-drag-id]").Select(card => card.GetAttribute("data-drag-id")));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
     }
 
@@ -152,7 +152,7 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Assert.True(_board.IsDragging);
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, StubProjectService.SECTION, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 1)));
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
         Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
@@ -166,8 +166,8 @@ public sealed class BoardTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, StubProjectService.SECTION, 2)));
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, null, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, null, 1)));
 
         Assert.Equal([((long?)22, true), (null, false)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
     }
@@ -180,8 +180,8 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         OpenFilter(page).Find("#group-done").Change(true);
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(StubProjectService.REVIEW_TASK, null, 1)));
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(StubProjectService.REVIEW_TASK, null, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(StubProjectService.REVIEW_TASK, null, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(StubProjectService.REVIEW_TASK, null, 2)));
 
         Assert.Equal([((long?)StubProjectService.SETUP_TASK, false), (StubProjectService.SETUP_TASK, true)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
     }
@@ -193,7 +193,7 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         _homes.Refusal = Refusal.ProjectChangeNotAllowed;
 
-        await page.InvokeAsync(() => _board.DropAsync(new TaskDrop(21, null, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, null, 2)));
 
         Assert.Contains("can create and change its projects", page.Find("#board-refusal, [role=alert]").TextContent);
     }

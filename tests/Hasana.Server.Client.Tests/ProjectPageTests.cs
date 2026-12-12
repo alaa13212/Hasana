@@ -770,7 +770,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Equal(["Skeleton", "Skin weights"], page.FindAll("#subtasks li .subtask-name").Select(name => name.TextContent.Trim()));
         Assert.Equal("Move Skeleton. Drag it, or press the up and down arrow keys.", page.Find("#subtask-handle-41").GetAttribute("aria-label"));
-        await page.InvokeAsync(() => _dragging.DropAsync(new TaskDrop(41, null, 2)));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(41, null, 2)));
         page.Find("#subtask-handle-41").KeyDown(Key.Down);
         page.Find("#subtask-handle-42").KeyDown(Key.Up);
         page.Find("#subtask-handle-41").KeyDown(Key.Up);
@@ -784,9 +784,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Assert.Equal(["", "31"], page.FindAll("#task-list [data-drop-list]").Select(list => list.GetAttribute("data-section-id") ?? string.Empty));
-        Assert.Equal(2, page.FindAll("#task-list [data-task-id] [data-drag-handle]").Count);
+        Assert.Equal(2, page.FindAll("#task-list [data-drag-id] [data-drag-handle]").Count);
 
-        await page.InvokeAsync(() => _dragging.DropAsync(new TaskDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 2)));
 
         MoveTaskForm sent = Assert.Single(_homes.Moves);
         Assert.Equal((21L, (long?)StubProjectService.SECTION, (long?)22, true), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));

@@ -70,12 +70,12 @@
     {
         @foreach (TaskRow task in tasks)
         {
-            <li @key="task.Id" id="@($"task-{task.Id}")" class="@RowClass(task)" data-task-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+            <li @key="task.Id" id="@($"task-{task.Id}")" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
                 <div class="list-row items-center cursor-pointer">
                     <span class="task-tools" @onclick:stopPropagation>
                         @if (canDrag)
                         {
-                            <button id="@HandleId(task)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveTaskHandle", task.Name]" title="@Localizer["DragToMove"]"
+                            <button id="@HandleId(task)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", task.Name]" title="@Localizer["DragToMove"]"
                                     @onkeydown="args => NudgeAsync(task, args)">
                                 <Icon Name="IconName.GripVertical" Class="size-4"/>
                             </button>
@@ -128,18 +128,18 @@
     }
 
     /// <summary>The place one up or down from a task's own; null at either end of the list.</summary>
-    private TaskDrop? PlaceBeside(TaskRow task, bool isUp)
+    private ItemDrop? PlaceBeside(TaskRow task, bool isUp)
     {
         List<ProjectSectionView> sections = ShownSections.ToList();
         int section = sections.FindIndex(view => view.Tasks.Any(other => other.Id == task.Id));
         int position = sections[section].Tasks.ToList().FindIndex(other => other.Id == task.Id) + (isUp ? 0 : 2);
         if (position >= 1 && position <= sections[section].Tasks.Count)
-            return new TaskDrop(task.Id, sections[section].Id, position);
+            return new ItemDrop(task.Id, sections[section].Id, position);
 
         int next = isUp ? section - 1 : section + 1;
         if (next < 0 || next == sections.Count)
             return null;
 
-        return new TaskDrop(task.Id, sections[next].Id, isUp ? sections[next].Tasks.Count + 1 : 1);
+        return new ItemDrop(task.Id, sections[next].Id, isUp ? sections[next].Tasks.Count + 1 : 1);
     }
 }

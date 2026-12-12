@@ -58,7 +58,7 @@
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task) => __builder =>
     {
-            <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-task-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+            <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
                 <div class="flex items-start gap-2">
                     <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnStatus="status => OnStatus.InvokeAsync((task, status))"/>
                     <button id="@($"board-task-name-{task.Id}")" type="button" class="link min-w-0 flex-1 text-start" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>

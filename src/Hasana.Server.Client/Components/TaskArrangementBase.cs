@@ -79,19 +79,19 @@ public abstract class TaskArrangementBase : ActingComponentBase, IAsyncDisposabl
     }
 
     /// <summary>Moves a task to the place it was dropped in.</summary>
-    protected Task MoveAsync(TaskDrop drop) => ActAsync(() => HomeService.MoveTaskAsync(FormFor(drop), CancellationToken.None));
+    protected Task MoveAsync(ItemDrop drop) => ActAsync(() => HomeService.MoveTaskAsync(FormFor(drop), CancellationToken.None));
 
-    private Task DropAsync(TaskDrop drop) => InvokeAsync(() => MoveAsync(drop));
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop));
 
     /// <summary>The move a drop asks, naming the task shown that it lands before, or else the one it lands after.</summary>
-    private MoveTaskForm FormFor(TaskDrop drop)
+    private MoveTaskForm FormFor(ItemDrop drop)
     {
-        List<TaskRow> others = Shown.Sections.Single(section => section.Id == drop.SectionId).Tasks.Where(task => task.Id != drop.TaskId).ToList();
+        List<TaskRow> others = Shown.Sections.Single(section => section.Id == drop.SectionId).Tasks.Where(task => task.Id != drop.ItemId).ToList();
         bool isPastLast = drop.Position > others.Count;
         TaskRow? neighbour = isPastLast ? others.LastOrDefault() : others[drop.Position - 1];
         return new MoveTaskForm
         {
-            TaskId = drop.TaskId,
+            TaskId = drop.ItemId,
             ProjectId = Detail.Id,
             SectionId = drop.SectionId,
             NeighbourId = neighbour?.Id,

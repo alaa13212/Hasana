@@ -15,10 +15,10 @@
         <ul id="subtasks" class="list list-plain" data-drop-list>
             @foreach (TaskRow subtask in Detail.Subtasks)
             {
-                <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-task-id="@subtask.Id">
+                <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-drag-id="@subtask.Id">
                     @if (Detail.CanEdit)
                     {
-                        <button id="@HandleId(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveTaskHandle", subtask.Name]" title="@Localizer["DragToMove"]"
+                        <button id="@HandleId(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", subtask.Name]" title="@Localizer["DragToMove"]"
                                 @onkeydown="args => NudgeAsync(subtask, args)">
                             <Icon Name="IconName.GripVertical" Class="size-4"/>
                         </button>
@@ -78,7 +78,7 @@
 
     private int IndexOf(long subtaskId) => Detail.Subtasks.ToList().FindIndex(subtask => subtask.Id == subtaskId);
 
-    private Task DropAsync(TaskDrop drop) => InvokeAsync(() => MoveAsync(drop.TaskId, drop.Position - 1 - IndexOf(drop.TaskId)));
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a subtask one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
     private async Task NudgeAsync(TaskRow subtask, KeyboardEventArgs args)

@@ -6,7 +6,8 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>An <see cref="IBrowserDragging" /> that records when dragging is switched on and off and lets the test drop a card where dragging was last switched on.</summary>
 internal sealed class StubBrowserDragging : IBrowserDragging
 {
-    private Func<TaskDrop, Task>? _onDropped;
+    private Func<ItemDrop, Task>? _onDropped;
+    private Func<ItemDrop, Task>? _onFirstDropped;
 
     /// <summary>How many times dragging was switched on.</summary>
     public int Enabled { get; private set; }
@@ -14,15 +15,19 @@ internal sealed class StubBrowserDragging : IBrowserDragging
     /// <summary>Whether dragging is on now.</summary>
     public bool IsDragging => _onDropped is not null;
 
-    public Task<IAsyncDisposable> EnableAsync(ElementReference board, Func<TaskDrop, Task> onDropped)
+    public Task<IAsyncDisposable> EnableAsync(ElementReference board, Func<ItemDrop, Task> onDropped)
     {
         Enabled++;
         _onDropped = onDropped;
+        _onFirstDropped ??= onDropped;
         return Task.FromResult<IAsyncDisposable>(new Stop(() => _onDropped = _onDropped == onDropped ? null : _onDropped));
     }
 
     /// <summary>Drops a card as the browser would.</summary>
-    public Task DropAsync(TaskDrop drop) => _onDropped!(drop);
+    public Task DropAsync(ItemDrop drop) => _onDropped!(drop);
+
+    /// <summary>Drops a row in the list dragging was first switched on for.</summary>
+    public Task DropOnFirstAsync(ItemDrop drop) => _onFirstDropped!(drop);
 
     private sealed class Stop(Action stop) : IAsyncDisposable
     {

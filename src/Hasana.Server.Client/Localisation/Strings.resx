@@ -1371,7 +1371,7 @@
   <data name="WindowDays" xml:space="preserve">
     <value>{0} days</value>
   </data>
-  <data name="MoveTaskHandle" xml:space="preserve">
+  <data name="MoveByHandle" xml:space="preserve">
     <value>Move {0}. Drag it, or press the up and down arrow keys.</value>
   </data>
   <data name="DragToMove" xml:space="preserve">
