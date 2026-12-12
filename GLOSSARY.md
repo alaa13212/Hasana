@@ -120,7 +120,7 @@ Moving an intake item to another team's intake, keeping its requester.
 _Avoid_: Hand-off (that is an assignee passing their task to another team)
 
 **Hand-off**:
-An assignee passing their open task to another team, by handing it off or by assigning that team or one of its people, who joins the task's Request chain; the task waits in that team's Intake, unless the assignee may assign that person directly.
+An assignee passing their open task to another team, which adds them to the task's Request chain; the task waits in that team's Intake. Any assignee may, in a Lead-only team too. An assignee who assigns another team or one of its people hands off as well, and there a person they may assign directly gets the task at once.
 _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that keeps the team)
 
 **Triage**:

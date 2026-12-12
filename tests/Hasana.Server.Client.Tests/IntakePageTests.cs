@@ -157,29 +157,27 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#hand-off-team").Change("1");
         pane.Find("#hand-off-task-form").Submit();
 
-        HandOffForm sent = Assert.Single(_tasks.HandOffs);
+        SendToTeamForm sent = Assert.Single(_tasks.HandOffs);
         Assert.Equal((21L, 5L), (sent.TaskId, sent.TeamId));
     }
 
-    [Fact]
-    public void Someone_who_may_not_hand_the_task_off_is_not_offered_it()
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Only_the_assignee_is_offered_a_hand_off(bool canReturn, bool canAssign)
     {
         UseLanguage("en");
         _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
-        TaskDetail task = _tasks.Tasks[21];
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanReturn = canReturn, CanAssign = canAssign };
 
-        foreach (TaskDetail shown in new[] { task, task with { CanReturn = true, CanAssign = false } })
-        {
-            _tasks.Tasks[21] = shown;
-            IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(open => open.TaskId, 21));
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(open => open.TaskId, 21));
 
-            Assert.Empty(pane.FindAll("#hand-off-task-open"));
-        }
+        Assert.Equal(canReturn, pane.FindAll("#hand-off-task-open").Count == 1);
     }
 
     [Theory]
-    [InlineData("en", "Request chain:", "handed the task off from Art to Engineering’s Intake")]
-    [InlineData("ar", "سلسلة الطلب:", "سلّم المهمة من فريق Art إلى طلبات فريق Engineering")]
+    [InlineData("en", "Request chain:", "handed the task off from Art to Engineering")]
+    [InlineData("ar", "سلسلة الطلب:", "سلّم المهمة من فريق Art إلى فريق Engineering")]
     public void A_handed_off_task_shows_its_Request_chain_and_history(string code, string heading, string history)
     {
         UseLanguage(code);
@@ -268,7 +266,7 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         Assert.Equal(21, Assert.Single(_intake.Claims));
         AskRequesterForm question = Assert.Single(_intake.Questions);
-        ForwardForm forwarded = Assert.Single(_intake.Forwards);
+        SendToTeamForm forwarded = Assert.Single(_intake.Forwards);
         MergeDuplicateForm merged = Assert.Single(_intake.Merges);
         DeclineForm declined = Assert.Single(_intake.Declines);
         Assert.Equal((21L, "Which hero?"), (question.TaskId, question.Question));

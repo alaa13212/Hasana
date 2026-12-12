@@ -136,7 +136,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
             Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, TeamId = teamId }, Ct);
 
         public Task HandOffAsync(long taskId, long teamId) =>
-            Tasks.HandOffAsync(new HandOffForm { TaskId = taskId, TeamId = teamId }, Ct);
+            Tasks.HandOffAsync(new SendToTeamForm { TaskId = taskId, TeamId = teamId }, Ct);
 
         public Task ReturnAsync(long taskId, string note) =>
             Tasks.ReturnTaskAsync(new ReturnTaskForm { TaskId = taskId, Note = note }, Ct);

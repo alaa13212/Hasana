@@ -384,6 +384,6 @@ public enum Refusal
     /// <summary>A task is handed off to another team than the one it is assigned to.</summary>
     AlreadyInThatTeam,
 
-    /// <summary>A closed task is not handed off, as an Intake lists open tasks only.</summary>
+    /// <summary>A closed task is not handed off.</summary>
     ClosedTaskNotHandedOff,
 }

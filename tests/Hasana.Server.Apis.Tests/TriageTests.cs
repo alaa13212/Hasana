@@ -233,7 +233,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await TestWorkspace.AssertRefusedAsync(Refusal.AlreadyInThatIntake, () => ForwardAsync(_lina, (_task, _engineering)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => ForwardAsync(_lina, (_task, _design + 1000)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Intake(_lina).ForwardAsync(new ForwardForm { TaskId = _task }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Intake(_lina).ForwardAsync(new SendToTeamForm { TaskId = _task }, Ct));
     }
 
     [Fact]
@@ -355,5 +355,5 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         Intake(member).MergeAsync(new MergeDuplicateForm { TaskId = merge.TaskId, OriginalId = merge.OriginalId }, Ct);
 
     private Task ForwardAsync(TestWorkspace.Member member, (long TaskId, long TeamId) forward) =>
-        Intake(member).ForwardAsync(new ForwardForm { TaskId = forward.TaskId, TeamId = forward.TeamId }, Ct);
+        Intake(member).ForwardAsync(new SendToTeamForm { TaskId = forward.TaskId, TeamId = forward.TeamId }, Ct);
 }

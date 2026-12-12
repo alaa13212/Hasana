@@ -14,8 +14,8 @@ public static class AssignmentRule
         return !isLeadOnly && assigner.Role == TeamRole.Member;
     }
 
-    /// <summary>Whether the person with <paramref name="personId" /> may return a task assigned to <paramref name="assigneeId" /> to its team's Intake: only the assignee does.</summary>
-    public static bool MayReturn(long? assigneeId, long personId) => assigneeId == personId;
+    /// <summary>Whether the person with <paramref name="personId" /> may return a task assigned to <paramref name="assigneeId" /> to its team's Intake or hand it off to another team: only the assignee does.</summary>
+    public static bool MayPassOn(long? assigneeId, long personId) => assigneeId == personId;
 
     /// <summary>Why the assigner may not assign the person, or null when they may.</summary>
     public static AssignmentDenial? Check(AssignmentAttempt attempt)

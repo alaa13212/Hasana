@@ -49,7 +49,7 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             await facets.ReadTagsAsync(task.Id, homes, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
             isReadThroughProject && scope.CanWorkOnProjects,
             task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
-            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()) && !task.IsClosed,
+            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()) && !task.IsClosed,
             await reviews.ReadAsync(task, canChange, cancellationToken),
             new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
             task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()));
@@ -184,14 +184,14 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         });
     }
 
-    public async Task HandOffAsync(HandOffForm form, CancellationToken cancellationToken)
+    public async Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;
         await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            if (task.AssigneeId != session.RequirePersonId())
+            if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()))
                 throw new RefusedException(Refusal.NotTheAssignee);
 
             if (task.IsClosed)
@@ -200,8 +200,10 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             if (teamId == task.AssigneeTeamId)
                 throw new RefusedException(Refusal.AlreadyInThatTeam);
 
-            AssignmentPlacement placement = await assignments.PlaceAsync(task.AssigningTeamId, new AssignTaskForm { TaskId = task.Id, TeamId = teamId }, cancellationToken);
-            await arrivals.SendAsync(task, placement, cancellationToken);
+            if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
+                throw new RefusedException(Refusal.UnknownTeam);
+
+            await arrivals.SendAsync(task, new AssignmentPlacement(teamId), cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
     }
@@ -209,8 +211,14 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
     public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
         await assignments.ListAssignableAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
 
-    public async Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken) =>
-        await assignments.ListDestinationsAsync((await tasks.RequireReadAsync(taskId, cancellationToken)).AssigningTeamId, cancellationToken);
+    public async Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()) && !await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken))
+            return [];
+
+        return await assignments.ListDestinationsAsync(cancellationToken);
+    }
 
     public async Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken)
     {
@@ -218,7 +226,7 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            if (!AssignmentRule.MayReturn(task.AssigneeId, session.RequirePersonId()))
+            if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()))
                 throw new RefusedException(Refusal.NotTheAssignee);
 
             if (task.IsClosed)

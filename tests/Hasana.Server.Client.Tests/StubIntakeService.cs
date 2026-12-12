@@ -1,6 +1,7 @@
 using Hasana.Application.Intake;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Server.Client.Tests;
@@ -26,7 +27,7 @@ internal sealed class StubIntakeService : IIntakeService
 
     public List<MergeDuplicateForm> Merges { get; } = new();
 
-    public List<ForwardForm> Forwards { get; } = new();
+    public List<SendToTeamForm> Forwards { get; } = new();
 
     public List<long> Claims { get; } = new();
 
@@ -45,7 +46,7 @@ internal sealed class StubIntakeService : IIntakeService
 
     public Task MergeAsync(MergeDuplicateForm form, CancellationToken cancellationToken) => Keep(Merges, form);
 
-    public Task ForwardAsync(ForwardForm form, CancellationToken cancellationToken) => Keep(Forwards, new ForwardForm { TaskId = form.TaskId, TeamId = form.TeamId });
+    public Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken) => Keep(Forwards, new SendToTeamForm { TaskId = form.TaskId, TeamId = form.TeamId });
 
     public Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
         ClaimRefusal is { } refusal ? throw new RefusedException(refusal) : Keep(Claims, taskId);

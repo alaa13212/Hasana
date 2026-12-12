@@ -14,8 +14,8 @@ internal interface IAssignmentGate
     /// <summary>The active people the caller may assign to the tasks of <paramref name="teamId" />, ordered by name; none when the caller may not assign.</summary>
     Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken);
 
-    /// <summary>Every team with its active people who are not Guests, by name, for someone who may assign the tasks of <paramref name="teamId" />; none otherwise.</summary>
-    Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(long teamId, CancellationToken cancellationToken);
+    /// <summary>Every team with its active people who are not Guests, by name.</summary>
+    Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
 
     /// <summary>
     ///     Where <paramref name="form" /> leaves a task of <paramref name="teamId" />: a named person is assigned when the caller may, else their team's Intake gets it.

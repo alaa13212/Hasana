@@ -2,7 +2,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Tasks;
 
-/// <summary>Where every task its assignee passes to another team joins its Request chain.</summary>
+/// <summary>Where an assignee who passes their task to another team joins its Request chain.</summary>
 internal interface IHandOffs
 {
     /// <summary>

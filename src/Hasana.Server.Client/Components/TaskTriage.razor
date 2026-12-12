@@ -23,10 +23,8 @@
                         <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
                     </FormDialog>
                 }
-                <FormDialog Id="forward-task" Title="@Localizer["Forward"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-soft" Model="_forward"
-                            Send="form => Intake.ForwardAsync(form, CancellationToken.None)" OnAccepted="ForwardedAsync">
-                    <OptionField TValue="long?" Id="forward-team" Label="@Localizer["ForwardTo"]" Items="OtherTeams" ItemText="TeamText" @bind-Value="_forward.TeamId"/>
-                </FormDialog>
+                <SendToTeamDialog Id="forward-task" TeamFieldId="forward-team" Title="@Localizer["Forward"]" TeamLabel="@Localizer["ForwardTo"]" ButtonClass="btn-soft"
+                                  Detail="Detail" Teams="Teams" Send="form => Intake.ForwardAsync(form, CancellationToken.None)" OnSent="OnChanged"/>
                 <FormDialog Id="merge-task" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-soft" Model="_merge"
                             Send="form => Intake.MergeAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
                     <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
@@ -42,7 +40,6 @@
 
 @code {
     private readonly AskRequesterForm _question = new();
-    private readonly ForwardForm _forward = new();
     private readonly MergeDuplicateForm _merge = new();
     private readonly DeclineForm _decline = new();
     private IReadOnlyList<OriginalChoice> _originals = [];
@@ -56,9 +53,6 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<TeamChoice> Teams { get; set; } = [];
 
-    /// <summary>No team yet, then every team but the one whose Intake the task waits in.</summary>
-    private IReadOnlyList<long?> OtherTeams => [null, .. Teams.Where(team => team.Id != Detail.AssigneeTeam?.Id).Select(team => (long?)team.Id)];
-
     private IReadOnlyList<long?> OriginalIds => [null, .. _originals.Select(original => (long?)original.Id)];
 
     protected override async Task OnParametersSetAsync()
@@ -67,11 +61,9 @@
             return;
 
         _shown = Detail;
-        _question.TaskId = _forward.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
+        _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
         _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
     }
-
-    private string TeamText(long? teamId) => Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["PickTeam"];
 
     private string OriginalText(long? taskId) => _originals.FirstOrDefault(original => original.Id == taskId)?.Name ?? Localizer["PickTask"];
 
@@ -80,12 +72,6 @@
     private Task AskedAsync()
     {
         _question.Question = string.Empty;
-        return OnChanged.InvokeAsync();
-    }
-
-    private Task ForwardedAsync()
-    {
-        _forward.TeamId = null;
         return OnChanged.InvokeAsync();
     }
 

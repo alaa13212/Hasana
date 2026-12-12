@@ -1858,7 +1858,7 @@
     <value>Request chain</value>
   </data>
   <data name="ActivityHandedOff" xml:space="preserve">
-    <value>handed the task off from {0} to {1}’s Intake</value>
+    <value>handed the task off from {0} to {1}</value>
   </data>
   <data name="RefusalAlreadyInThatTeam" xml:space="preserve">
     <value>The task is already with that team.</value>

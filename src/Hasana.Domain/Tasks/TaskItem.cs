@@ -107,8 +107,9 @@ public sealed class TaskItem : ISectioned
             ClosedAt = now;
     }
 
-    /// <summary>Whether the person with <paramref name="personId" /> moving the task to <paramref name="placement" /> hands it off: it is open, theirs and leaves their team.</summary>
-    public bool IsHandOff(long personId, AssignmentPlacement placement) => !IsClosed && AssigneeId == personId && AssigneeTeamId != placement.TeamId;
+    /// <summary>Whether the person with <paramref name="personId" /> moving the task to <paramref name="placement" /> hands it off: it is open, theirs and leaves them for another team.</summary>
+    public bool IsHandOff(long personId, AssignmentPlacement placement) =>
+        !IsClosed && AssigneeId == personId && placement.AssigneeId != personId && AssigneeTeamId != placement.TeamId;
 
     /// <summary>
     ///     The people the task passed through: its Requester, whoever handed it off, then its assignee, nobody twice in a row. Needs

@@ -1858,7 +1858,7 @@
     <value>سلسلة الطلب</value>
   </data>
   <data name="ActivityHandedOff" xml:space="preserve">
-    <value>سلّم المهمة من فريق {0} إلى طلبات فريق {1}</value>
+    <value>سلّم المهمة من فريق {0} إلى فريق {1}</value>
   </data>
   <data name="RefusalAlreadyInThatTeam" xml:space="preserve">
     <value>المهمة لدى ذلك الفريق بالفعل.</value>

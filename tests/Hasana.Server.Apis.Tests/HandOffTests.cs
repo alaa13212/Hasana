@@ -6,6 +6,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 
@@ -95,7 +96,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (sound, TeamRole.Lead));
         await _omar.HandOffAsync(_task, _design);
 
-        await Intake(_dana).ForwardAsync(new ForwardForm { TaskId = _task, TeamId = sound }, Ct);
+        await Intake(_dana).ForwardAsync(new SendToTeamForm { TaskId = _task, TeamId = sound }, Ct);
         await huda.AssignAsync(_task, huda.Id);
 
         TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
@@ -151,11 +152,11 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
         await _omar.AssignTeamAsync(_task, _design);
         await _omar.AssignAsync(other, _sara.Id);
 
-        foreach ((long task, ActivityKind kind) in new[] { (_task, ActivityKind.HandedOff), (other, ActivityKind.HandedOff) })
+        foreach (long task in new[] { _task, other })
         {
             TaskDetail detail = await _mona.Tasks.GetTaskAsync(task, Ct);
             Assert.Contains("Omar Salem", Chain(detail));
-            Assert.Equal(kind, (await ActivityAsync(task))[0].Kind);
+            Assert.Equal(ActivityKind.HandedOff, (await ActivityAsync(task))[0].Kind);
         }
 
         Assert.Equal("Sara Nasser", (await _mona.Tasks.GetTaskAsync(other, Ct)).SuggestedAssignee!.Name);
@@ -197,7 +198,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AlreadyInThatTeam, () => _omar.HandOffAsync(_task, _engineering));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.HandOffAsync(_task, _design + 1000));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.Tasks.HandOffAsync(new HandOffForm { TaskId = _task }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.Tasks.HandOffAsync(new SendToTeamForm { TaskId = _task }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.HandOffAsync(_task + 1000, _design));
 
         await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
@@ -208,15 +209,43 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task In_a_lead_only_team_only_an_assignee_who_may_assign_hands_off()
+    public async Task Any_assignee_in_a_lead_only_team_hands_off_but_assigns_nobody()
     {
         await _workspace.MakeLeadOnlyAsync(_engineering);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => _omar.HandOffAsync(_task, _design));
-        await _lina.AssignAsync(_task, _lina.Id);
-        await _lina.HandOffAsync(_task, _design);
+        Assert.Contains(await _omar.Tasks.GetDestinationsAsync(_task, Ct), team => team.Id == _design);
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => _omar.AssignTeamAsync(_task, _design));
+        await _omar.HandOffAsync(_task, _design);
 
-        Assert.Equal("Design", (await _mona.Tasks.GetTaskAsync(_task, Ct)).AssigneeTeam!.Name);
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal("Design", detail.AssigneeTeam!.Name);
+        Assert.Equal(["Mona Al-Saud", "Omar Salem"], Chain(detail));
+    }
+
+    [Fact]
+    public async Task Moving_their_own_task_to_another_team_of_theirs_is_no_hand_off()
+    {
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _omar.Id, Role = TeamRole.Member }, Ct);
+
+        await _omar.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, TeamId = _design }, Ct);
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal(("Design", "Omar Salem"), (detail.AssigneeTeam!.Name, detail.Assignee!.Name));
+        Assert.Null(detail.RequestChain);
+    }
+
+    [Fact]
+    public async Task Handing_off_the_task_of_a_Private_project_ends_the_reading_that_came_from_being_assigned()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long task = await _mona.QuickAddAsync(secret, "Ink the hero");
+        await _mona.AssignTeamAsync(task, _engineering);
+        await _lina.AssignAsync(task, _omar.Id);
+
+        await _omar.HandOffAsync(task, _design);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(task, Ct));
+        Assert.Equal(["Mona Al-Saud", "Omar Salem"], Chain(await _dana.Tasks.GetTaskAsync(task, Ct)));
     }
 
     [Fact]
