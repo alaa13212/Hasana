@@ -19,6 +19,8 @@
         ActivityKind.DescriptionChanged => Words(Localizer["ActivityDescriptionChanged"]),
         ActivityKind.StatusChanged => Words(Localizer["ActivityStatusChanged", Localizer.Name(Enum.Parse<WorkStatus>(Entry.From!)), Localizer.Name(Enum.Parse<WorkStatus>(Entry.To!))]),
         ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", Entry.Target!.Name),
+        ActivityKind.AssignedToTeam => Localizer.WithUserText("ActivityAssignedToTeam", Entry.To!),
+        ActivityKind.ReturnedToIntake => Localizer.WithUserText("ActivityReturnedToIntake", Entry.To!),
         ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", Entry.To!),
         ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", Entry.To!),
         ActivityKind.FieldSet => Localizer.WithUserText("ActivityFieldSet", Entry.From!, Entry.To!),

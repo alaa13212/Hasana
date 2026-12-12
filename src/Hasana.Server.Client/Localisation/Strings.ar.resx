@@ -664,7 +664,7 @@
     <value>لا تُسنَد المهام إلى الضيوف. اختر قائد الفريق أو موزّعًا أو عضوًا فيه.</value>
   </data>
   <data name="RefusalAssigneeNotInTeam" xml:space="preserve">
-    <value>لا تُسنَد المهمة إلا إلى أشخاص من الفريق المالك لها.</value>
+    <value>هذا الشخص ليس في فريق يمكن أن تذهب إليه المهمة.</value>
   </data>
   <data name="Projects" xml:space="preserve">
     <value>المشاريع</value>
@@ -1433,5 +1433,50 @@
   </data>
   <data name="NoTeamProjects" xml:space="preserve">
     <value>لا يملك هذا الفريق مشاريع بعد.</value>
+  </data>
+  <data name="AssigneeTeam" xml:space="preserve">
+    <value>الفريق المُسنَد إليه</value>
+  </data>
+  <data name="NoTeam" xml:space="preserve">
+    <value>دون فريق</value>
+  </data>
+  <data name="PersonOfTeam" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="RequestedBy" xml:space="preserve">
+    <value>طالب المهمة: {0}</value>
+  </data>
+  <data name="SuggestedAssigneeIs" xml:space="preserve">
+    <value>المُسنَد إليه المقترح: {0}</value>
+  </data>
+  <data name="ReturnToIntake" xml:space="preserve">
+    <value>إعادة إلى طلبات الفريق</value>
+  </data>
+  <data name="ReturnNote" xml:space="preserve">
+    <value>لماذا تعيدها؟</value>
+  </data>
+  <data name="Intake" xml:space="preserve">
+    <value>طلبات الفريق</value>
+  </data>
+  <data name="NoIntakeTasks" xml:space="preserve">
+    <value>لا شيء ينتظر هنا.</value>
+  </data>
+  <data name="InboxViewTeamIntake" xml:space="preserve">
+    <value>طلبات الفريق</value>
+  </data>
+  <data name="ActivityAssignedToTeam" xml:space="preserve">
+    <value>أرسل المهمة إلى طلبات فريق {0}</value>
+  </data>
+  <data name="ActivityReturnedToIntake" xml:space="preserve">
+    <value>أعاد المهمة إلى طلبات الفريق: {0}</value>
+  </data>
+  <data name="RefusalNotTheAssignee" xml:space="preserve">
+    <value>لا يعيد المهمة إلى طلبات الفريق إلا من أُسندت إليه.</value>
+  </data>
+  <data name="RefusalMissingNote" xml:space="preserve">
+    <value>اكتب ملاحظة توضّح السبب.</value>
+  </data>
+  <data name="RefusalNoteTooLong" xml:space="preserve">
+    <value>الملاحظة أطول من اللازم.</value>
   </data>
 </root>

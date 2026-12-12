@@ -664,7 +664,7 @@
     <value>Guests are never assigned. Choose a lead, Dispatcher or member of the team.</value>
   </data>
   <data name="RefusalAssigneeNotInTeam" xml:space="preserve">
-    <value>Only people in the team that owns the task can be assigned to it.</value>
+    <value>That person is in no team the task can go to.</value>
   </data>
   <data name="Projects" xml:space="preserve">
     <value>Projects</value>
@@ -1433,5 +1433,50 @@
   </data>
   <data name="NoTeamProjects" xml:space="preserve">
     <value>This team owns no projects yet.</value>
+  </data>
+  <data name="AssigneeTeam" xml:space="preserve">
+    <value>Assignee team</value>
+  </data>
+  <data name="NoTeam" xml:space="preserve">
+    <value>No team</value>
+  </data>
+  <data name="PersonOfTeam" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="RequestedBy" xml:space="preserve">
+    <value>Requested by {0}</value>
+  </data>
+  <data name="SuggestedAssigneeIs" xml:space="preserve">
+    <value>Suggested assignee: {0}</value>
+  </data>
+  <data name="ReturnToIntake" xml:space="preserve">
+    <value>Return to Intake</value>
+  </data>
+  <data name="ReturnNote" xml:space="preserve">
+    <value>Why are you returning it?</value>
+  </data>
+  <data name="Intake" xml:space="preserve">
+    <value>Intake</value>
+  </data>
+  <data name="NoIntakeTasks" xml:space="preserve">
+    <value>Nothing is waiting here.</value>
+  </data>
+  <data name="InboxViewTeamIntake" xml:space="preserve">
+    <value>Team intake</value>
+  </data>
+  <data name="ActivityAssignedToTeam" xml:space="preserve">
+    <value>sent the task to {0}'s Intake</value>
+  </data>
+  <data name="ActivityReturnedToIntake" xml:space="preserve">
+    <value>returned the task to the Intake: {0}</value>
+  </data>
+  <data name="RefusalNotTheAssignee" xml:space="preserve">
+    <value>Only the task's assignee can return it to the Intake.</value>
+  </data>
+  <data name="RefusalMissingNote" xml:space="preserve">
+    <value>Write a note saying why.</value>
+  </data>
+  <data name="RefusalNoteTooLong" xml:space="preserve">
+    <value>The note is too long.</value>
   </data>
 </root>

@@ -40,16 +40,16 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Inbox", "Assigned to me", "Activity", "Snoozed", "Archive", "Mark all as seen", "Archive", "Snooze")]
-    [InlineData("ar", "الوارد", "المسندة إليّ", "النشاط", "المؤجلة", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
-    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string activity, string snoozed, string archived, string markSeen, string archive, string snooze)
+    [InlineData("en", "Inbox", "Assigned to me", "Team intake", "Activity", "Snoozed", "Archive", "Mark all as seen", "Archive", "Snooze")]
+    [InlineData("ar", "الوارد", "المسندة إليّ", "طلبات الفريق", "النشاط", "المؤجلة", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
+    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string teamIntake, string activity, string snoozed, string archived, string markSeen, string archive, string snooze)
     {
         UseLanguage(code);
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
-        Assert.Equal([assigned, activity, snoozed, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
+        Assert.Equal([assigned, teamIntake, activity, snoozed, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
         Assert.Equal(markSeen, page.Find("#mark-seen").TextContent);
         Assert.Equal(archive, page.Find("#archive-1").TextContent.Trim());
         Assert.Equal(snooze, page.Find("#snooze-1").TextContent.Trim());
