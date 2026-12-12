@@ -407,4 +407,7 @@ public enum Refusal
 
     /// <summary>A closed task is not handed off.</summary>
     ClosedTaskNotHandedOff,
+
+    /// <summary>Only the owning team's lead, or the lead of a team above it, changes a project's review rules.</summary>
+    ReviewRulesNotAllowed,
 }

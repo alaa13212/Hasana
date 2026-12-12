@@ -497,6 +497,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Someone_who_may_not_change_the_project_sees_tasks_and_only_a_comment_form()
     {
         UseLanguage("en");
+        _projects.Rules = _projects.Rules with { CanEdit = false };
         _projects.Launch = _projects.Launch with { CanEdit = false };
         _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanEdit = false, CanAddToProject = false };
         IRenderedComponent<ProjectPage> page = Show();

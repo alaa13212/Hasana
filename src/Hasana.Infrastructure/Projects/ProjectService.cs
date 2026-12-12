@@ -187,13 +187,17 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             .OrderBy(rule => rule.Person.Name).ThenBy(rule => rule.PersonId)
             .Select(rule => rule.Person)
             .ToListAsync(cancellationToken);
-        return new ProjectReviewRules(project.ShouldCompleteOnApproval, project.ShouldCountStaleApprovals, required.Select(PersonSummary.From).ToList());
+        return new ProjectReviewRules(project.ShouldCompleteOnApproval, project.ShouldCountStaleApprovals, required.Select(PersonSummary.From).ToList(),
+            await access.CanLeadAsync(project.TeamId, cancellationToken));
     }
 
     public async Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
+        Project owned = await access.RequireReadAsync(form.ProjectId, cancellationToken);
+        if (!await access.CanLeadAsync(owned.TeamId, cancellationToken))
+            throw new RefusedException(Refusal.ReviewRulesNotAllowed);
+
         List<long> wanted = form.RequiredReviewerIds.Distinct().ToList();
         await db.ChangeHoldingProjectAsync(form.ProjectId, async () =>
         {

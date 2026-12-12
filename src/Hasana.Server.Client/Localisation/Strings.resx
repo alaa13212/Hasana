@@ -648,6 +648,9 @@
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>Choose one of the task statuses.</value>
   </data>
+  <data name="RefusalReviewRulesNotAllowed" xml:space="preserve">
+    <value>Only the owning team’s lead, or the lead of a team above it, can change the review rules.</value>
+  </data>
   <data name="RefusalProjectChangeNotAllowed" xml:space="preserve">
     <value>Only the lead, Dispatchers and members of the owning team, or the lead or Dispatchers of a team above it, can create and change its projects.</value>
   </data>

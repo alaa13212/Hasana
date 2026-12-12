@@ -20,6 +20,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
 
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _lina = null!;
     private TestWorkspace.Member _sara = null!;
     private TestWorkspace.Member _omar = null!;
     private TestWorkspace.Member _huda = null!;
@@ -33,6 +34,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         _art = await _workspace.CreateTeamAsync("Art");
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
         _huda = await _workspace.AddPersonAsync("Huda Karim");
@@ -233,17 +235,20 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task Whoever_works_on_the_owning_projects_sets_its_review_rules_and_its_readers_see_them()
+    public async Task Only_the_owning_teams_leads_set_a_projects_review_rules_and_its_readers_see_them()
     {
         ProjectReviewRules rules = await _mona.Projects.GetReviewRulesAsync(_project, Ct);
         Assert.Equal((true, false, 0), (rules.ShouldCompleteOnApproval, rules.ShouldCountStaleApprovals, rules.RequiredReviewers.Count));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.GetReviewRulesAsync(_project, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => SetRulesAsync(_omar, new ReviewRulesForm()));
         await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = _omar.Id }, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => SetRulesAsync(_omar, new ReviewRulesForm()));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => SetRulesAsync(_mona, new ReviewRulesForm { RequiredReviewerIds = [_huda.Id + 1000] }));
+        foreach (TestWorkspace.Member member in new[] { _omar, _mona, _workspace.Admin })
+            await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRulesNotAllowed, () => SetRulesAsync(member, new ReviewRulesForm()));
 
-        await SetRulesAsync(_mona, new ReviewRulesForm { ShouldCompleteOnApproval = false, ShouldCountStaleApprovals = true, RequiredReviewerIds = [_sara.Id, _huda.Id, _sara.Id] });
+        Assert.Equal((false, true), (rules.CanEdit, (await _lina.Projects.GetReviewRulesAsync(_project, Ct)).CanEdit));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => SetRulesAsync(_lina, new ReviewRulesForm { RequiredReviewerIds = [_huda.Id + 1000] }));
+
+        await SetRulesAsync(_lina, new ReviewRulesForm { ShouldCompleteOnApproval = false, ShouldCountStaleApprovals = true, RequiredReviewerIds = [_sara.Id, _huda.Id, _sara.Id] });
 
         rules = await _omar.Projects.GetReviewRulesAsync(_project, Ct);
         Assert.Equal((false, true), (rules.ShouldCompleteOnApproval, rules.ShouldCountStaleApprovals));
@@ -255,9 +260,9 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     {
         for (int attempt = 0; attempt < 4; attempt++)
         {
-            await SetRulesAsync(_mona, new ReviewRulesForm());
+            await SetRulesAsync(_lina, new ReviewRulesForm());
 
-            await Task.WhenAll(new[] { _sara.Id, _omar.Id, _huda.Id }.Select(id => SetRulesAsync(_mona, new ReviewRulesForm { RequiredReviewerIds = [id] })));
+            await Task.WhenAll(new[] { _sara.Id, _omar.Id, _huda.Id }.Select(id => SetRulesAsync(_lina, new ReviewRulesForm { RequiredReviewerIds = [id] })));
 
             Assert.Single((await _mona.Projects.GetReviewRulesAsync(_project, Ct)).RequiredReviewers);
         }
@@ -266,7 +271,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_required_reviewer_is_asked_on_every_deliverable_that_is_not_optional_and_cannot_be_skipped()
     {
-        await SetRulesAsync(_mona, new ReviewRulesForm { RequiredReviewerIds = [_huda.Id] });
+        await SetRulesAsync(_lina, new ReviewRulesForm { RequiredReviewerIds = [_huda.Id] });
         ReviewRequestOptions options = await _mona.Reviews.GetRequestOptionsAsync(_task, Ct);
         Assert.Equal(["Huda Karim"], options.Required.Select(person => person.Name));
         DeliverableForm code = Asked(CODE, _sara);
@@ -293,7 +298,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     {
         await RequestAsync(Asked(string.Empty, _sara));
         await VerdictAsync(_sara, (string.Empty, Verdict.RequestChanges));
-        await SetRulesAsync(_mona, new ReviewRulesForm { RequiredReviewerIds = [_huda.Id, _mona.Id] });
+        await SetRulesAsync(_lina, new ReviewRulesForm { RequiredReviewerIds = [_huda.Id, _mona.Id] });
 
         await ResubmitAsync(string.Empty);
 
@@ -304,7 +309,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_required_reviewer_who_may_not_review_the_task_is_not_asked()
     {
         TestWorkspace.Member guest = await _workspace.AddPersonToAsync("Gus Farouk", (_art, TeamRole.Guest));
-        await SetRulesAsync(_mona, new ReviewRulesForm { RequiredReviewerIds = [guest.Id] });
+        await SetRulesAsync(_lina, new ReviewRulesForm { RequiredReviewerIds = [guest.Id] });
 
         await RequestAsync(Asked(CODE, _sara));
 
@@ -316,7 +321,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [InlineData(true, ReviewOutcome.Approved, WorkStatus.Approved)]
     public async Task An_Approve_counts_on_the_next_round_only_where_the_project_counts_stale_approvals(bool isCounted, ReviewOutcome outcome, WorkStatus status)
     {
-        await SetRulesAsync(_mona, new ReviewRulesForm { ShouldCountStaleApprovals = isCounted });
+        await SetRulesAsync(_lina, new ReviewRulesForm { ShouldCountStaleApprovals = isCounted });
         await RequestAsync(Asked(CODE, _sara, _omar));
         await VerdictAsync(_sara, (CODE, Verdict.Approve));
         await _mona.Reviews.CancelRequestAsync(_task, Ct);
@@ -338,7 +343,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [InlineData(ApprovalRule.AtLeast)]
     public async Task Counted_Approves_do_not_approve_over_the_objection_of_someone_asked_again(ApprovalRule rule)
     {
-        await SetRulesAsync(_mona, new ReviewRulesForm { ShouldCountStaleApprovals = true });
+        await SetRulesAsync(_lina, new ReviewRulesForm { ShouldCountStaleApprovals = true });
         DeliverableForm code = Asked(CODE, _sara, _omar);
         (code.Rule, code.ApprovalsAsked) = (rule, 1);
         await RequestAsync(code);
@@ -358,7 +363,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_counted_Approve_gives_way_to_a_verdict_on_the_new_round()
     {
-        await SetRulesAsync(_mona, new ReviewRulesForm { ShouldCountStaleApprovals = true });
+        await SetRulesAsync(_lina, new ReviewRulesForm { ShouldCountStaleApprovals = true });
         await RequestAsync(Asked(CODE, _sara, _omar));
         await VerdictAsync(_sara, (CODE, Verdict.Approve));
         await VerdictAsync(_omar, (CODE, Verdict.RequestChanges));
@@ -374,7 +379,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Where_approval_does_not_complete_the_task_an_approved_task_goes_back_to_In_progress()
     {
-        await SetRulesAsync(_mona, new ReviewRulesForm { ShouldCompleteOnApproval = false });
+        await SetRulesAsync(_lina, new ReviewRulesForm { ShouldCompleteOnApproval = false });
         DeliverableForm code = Asked(CODE, _sara, _omar);
         code.Rule = ApprovalRule.AnyOne;
         await RequestAsync(code);
@@ -395,7 +400,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task The_rules_of_the_owning_project_hold_for_a_task_listed_in_another()
     {
         long other = await _mona.CreateProjectAsync("Launch", (_art, ProjectVisibility.Public));
-        await _mona.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = other, ShouldCompleteOnApproval = false, RequiredReviewerIds = [_huda.Id] }, Ct);
+        await _lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = other, ShouldCompleteOnApproval = false, RequiredReviewerIds = [_huda.Id] }, Ct);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = other }, Ct);
 
         await RequestAsync(Asked(CODE, _sara));

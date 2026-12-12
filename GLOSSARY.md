@@ -328,7 +328,7 @@ A Review asking which way to go, optionally with options to choose from.
 _Avoid_: Decision (for the request itself; a decision is its outcome)
 
 **Review rules**:
-What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress), whether Stale approvals count, and its Required reviewers.
+What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress), whether Stale approvals count, and its Required reviewers. The owning team's lead, or the lead of a team above it, sets them; whoever reads the project reads them.
 
 **Review type**:
 A team's named preset of a Work review or Decision request, with its own verdict names and defaults, such as "Fixed needs verify"; offered on tasks whose request chain puts that team just before the assignee.
