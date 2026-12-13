@@ -358,6 +358,9 @@
         try
         {
             _task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
+            _parent = await FetchParentAsync();
+            _people = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
+            _destinations = _task.CanAssign || _task.CanReturn ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
         }
         catch (RefusedException)
         {
@@ -374,9 +377,6 @@
             return false;
         }
 
-        _parent = await FetchParentAsync();
-        _people = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
-        _destinations = _task.CanAssign || _task.CanReturn ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
         _return.TaskId = TaskId;
         return true;
     }

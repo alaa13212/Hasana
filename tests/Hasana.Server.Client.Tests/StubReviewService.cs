@@ -13,6 +13,9 @@ internal sealed class StubReviewService : IReviewService
     /// <summary>What every change refuses with, or null to accept it.</summary>
     public Refusal? Refusal { get; set; }
 
+    /// <summary>What <see cref="GetRequestOptionsAsync" /> refuses with, or null to return options.</summary>
+    public Refusal? OptionsRefusal { get; set; }
+
     public List<RequestApprovalForm> Requests { get; } = new();
 
     public List<RequestApprovalForm> Changes { get; } = new();
@@ -62,7 +65,7 @@ internal sealed class StubReviewService : IReviewService
     }
 
     public Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken) =>
-        Task.FromResult(new ReviewRequestOptions([OMAR, SARA], Required));
+        OptionsRefusal is { } refusal ? throw new RefusedException(refusal) : Task.FromResult(new ReviewRequestOptions([OMAR, SARA], Required));
 
     private static RequestApprovalForm CopyOf(RequestApprovalForm form) => new()
     {

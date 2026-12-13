@@ -29,6 +29,12 @@ internal sealed class StubTaskService : ITaskService
     /// <summary>What every change refuses with, or null to accept it.</summary>
     public Refusal? Refusal { get; set; }
 
+    /// <summary>What <see cref="GetAssignableAsync" /> refuses with, or null to return assignable people.</summary>
+    public Refusal? AssignableRefusal { get; set; }
+
+    /// <summary>What <see cref="GetDestinationsAsync" /> refuses with, or null to return destination teams.</summary>
+    public Refusal? DestinationsRefusal { get; set; }
+
     public List<QuickAddForm> QuickAdds { get; } = new();
 
     public List<NewSubtaskForm> Subtasks { get; } = new();
@@ -66,7 +72,7 @@ internal sealed class StubTaskService : ITaskService
     }
 
     public Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<PersonSummary>>(Assignable);
+        AssignableRefusal is { } refusal ? throw new RefusedException(refusal) : Task.FromResult<IReadOnlyList<PersonSummary>>(Assignable);
 
     public Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
@@ -79,7 +85,7 @@ internal sealed class StubTaskService : ITaskService
     }
 
     public Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<TeamChoice>>(Destinations);
+        DestinationsRefusal is { } refusal ? throw new RefusedException(refusal) : Task.FromResult<IReadOnlyList<TeamChoice>>(Destinations);
 
     public Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken)
     {

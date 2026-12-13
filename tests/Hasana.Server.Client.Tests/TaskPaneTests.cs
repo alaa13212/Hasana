@@ -3,12 +3,15 @@ using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Intake;
 using Hasana.Application.Comments;
+using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -25,6 +28,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     private readonly StubCustomFieldService _fields = new();
     private readonly StubTagService _tags = new();
     private readonly StubFollowerService _followers = new();
+    private readonly StubReviewService _reviews = new();
     private readonly StubChangeFeed _changes = new();
 
     public TaskPaneTests()
@@ -35,6 +39,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Services.AddSingleton<ICustomFieldService>(_fields);
         Services.AddSingleton<ITagService>(_tags);
         Services.AddSingleton<IFollowerService>(_followers);
+        Services.AddSingleton<IReviewService>(_reviews);
         Services.AddSingleton<IIntakeService>(new StubIntakeService());
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
@@ -523,6 +528,61 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
         Assert.DoesNotContain("Unsaved title", pane.Markup);
         Assert.DoesNotContain("Unsaved description", pane.Markup);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData(true, "en", "This task does not exist.")]
+    [InlineData(false, "en", "This task does not exist.")]
+    [InlineData(true, "ar", "هذه المهمة غير موجودة.")]
+    [InlineData(false, "ar", "هذه المهمة غير موجودة.")]
+    public async Task Losing_sight_mid_fetch_when_assignable_or_destinations_refuse_shows_not_found_and_clears_state(bool shouldRefuseAssignable, string code, string notFound)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show(21);
+        pane.Find("#task-name").Change("Unsaved title");
+        pane.Find("#task-description").Input("Unsaved description");
+        if (shouldRefuseAssignable)
+            _tasks.AssignableRefusal = Refusal.UnknownTask;
+        else
+            _tasks.DestinationsRefusal = Refusal.UnknownTask;
+
+        await ChangeElsewhereAsync(pane, 21);
+
+        Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
+        Assert.DoesNotContain("Unsaved title", pane.Markup);
+        Assert.DoesNotContain("Unsaved description", pane.Markup);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "This task does not exist.")]
+    [InlineData("ar", "هذه المهمة غير موجودة.")]
+    public async Task Losing_sight_when_review_options_refuse_does_not_throw_and_shows_not_found_once_task_is_gone(string code, string notFound)
+    {
+        UseLanguage(code);
+        DateTimeOffset asked = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        PersonSummary sara = StubReviewService.SARA;
+        ReviewRoundView reviewRound = new(1, sara, asked, [], [], 1);
+        DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [], [sara], [reviewRound]);
+        DecisionRoundView decisionRound = new(1, sara, sara, "Ship?", string.Empty, new DateOnly(2026, 12, 3), [], asked, null, string.Empty);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with
+        {
+            Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable], CanChange: true),
+            DecisionRequests = [new DecisionRequestView(7, 1, false, true, false, false, [decisionRound], true)],
+        };
+        _reviews.OptionsRefusal = Refusal.UnknownTask;
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.NotEmpty(pane.FindAll("#task-review, #task-decisions, #request-approval-open"));
+
+        _tasks.Tasks.Remove(21);
+        await ChangeElsewhereAsync(pane, 21);
+
+        Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
         AssertFitsAPhone(pane);
     }
 
