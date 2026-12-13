@@ -1,0 +1,49 @@
+@using Hasana.Application.Agents
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ItemList TItem="AgentConnectionView" Id="agent-connections" Items="Connections" EmptyText="@Localizer["NoConnectedAgents"]"
+          ItemId="@(connection => $"agent-connection-{connection.Id}")">
+    <ItemTemplate Context="connection">
+        <div class="list-col-grow flex min-w-0 flex-col gap-1">
+            <p class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold"><UserText Text="@connection.ClientName"/></span>
+                <span class="badge badge-ghost badge-sm">@Localizer.Name(connection.Access)</span>
+            </p>
+            @if (ShouldShowPerson)
+            {
+                <p class="text-sm"><UserText Text="@connection.Person.Name"/></p>
+            }
+            <p class="text-muted text-sm break-all" dir="ltr">@connection.ReturnAddress</p>
+            <p class="text-muted text-sm">
+                @Localizer["AgentConnected"] <RelativeTime At="connection.ConnectedAt"/>
+                <span aria-hidden="true"> · </span>
+                @Localizer["AgentLastUsed"] <RelativeTime At="connection.LastUsedAt"/>
+            </p>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2">
+            <a class="btn btn-ghost btn-sm" href="@ActivityOf(connection)">@Localizer["AgentActivity"]</a>
+            @Actions?.Invoke(connection)
+            <ActionButton Id="@($"revoke-{connection.Id}")" Class="btn-outline btn-error btn-sm" Text="@Localizer["Revoke"]" OnClick="() => OnRevoke.InvokeAsync(connection)"/>
+        </div>
+    </ItemTemplate>
+</ItemList>
+
+@code {
+    /// <summary>The connections listed; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AgentConnectionView>? Connections { get; set; }
+
+    /// <summary>Whether each row names whose agent it is, as it does for an admin.</summary>
+    [Parameter]
+    public bool ShouldShowPerson { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<AgentConnectionView> OnRevoke { get; set; }
+
+    /// <summary>More that can be done with a connection; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<AgentConnectionView>? Actions { get; set; }
+
+    private static string ActivityOf(AgentConnectionView connection) => AgentActivityPage.PathOf(connection.Person.Id, connection.ConnectedAt);
+}

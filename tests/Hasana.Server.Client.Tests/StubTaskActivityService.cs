@@ -21,6 +21,16 @@ internal sealed class StubTaskActivityService : ITaskActivityService
         new ActivityView(MONA, StubCommentService.POSTED, ActivityKind.Created, null, null, null),
     ];
 
+    public List<AgentActionView> ByAgents { get; } = new();
+
+    public List<AgentActivityQuery> AgentQueries { get; } = new();
+
     public Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ActivityView>>(History.ToList());
+
+    public Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken)
+    {
+        AgentQueries.Add(query);
+        return Task.FromResult<IReadOnlyList<AgentActionView>>(ByAgents.ToList());
+    }
 }

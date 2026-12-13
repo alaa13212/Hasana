@@ -8,4 +8,10 @@ public interface ITaskActivityService
 {
     /// <summary>A task's activity history, newest first; refuses with <see cref="Refusal.UnknownTask" /> unless the caller may read the task.</summary>
     Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The latest changes and comments a person's agents made to tasks the caller may read, newest first. Only workspace
+    ///     admins ask for another person's (<see cref="Refusal.NotWorkspaceAdmin" />).
+    /// </summary>
+    Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken);
 }

@@ -1,3 +1,4 @@
+using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
@@ -26,7 +27,14 @@ public sealed class InboxItem
     /// <summary>The id of the person whose change produced the notice.</summary>
     public long ActorId { get; set; }
 
-    public long TaskId { get; set; }
+    /// <summary>Whether the actor's agent made the change for them.</summary>
+    public bool IsByAgent { get; set; }
+
+    /// <summary>The task the notice is about; null for a notice about a new connection.</summary>
+    public long? TaskId { get; set; }
+
+    /// <summary>The id of the new connection the notice is about; null for any other kind.</summary>
+    public long? AgentConnectionId { get; set; }
 
     /// <summary>The id of the comment that mentions the recipient or their team, or asks the recipient a question; null when no comment does.</summary>
     public long? CommentId { get; set; }
@@ -49,7 +57,9 @@ public sealed class InboxItem
 
     public Person Actor { get; set; } = null!;
 
-    public TaskItem Task { get; set; } = null!;
+    public TaskItem? Task { get; set; }
+
+    public AgentConnection? AgentConnection { get; set; }
 
     public Comment? Comment { get; set; }
 

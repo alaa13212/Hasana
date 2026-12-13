@@ -1,0 +1,163 @@
+@attribute [Route(ConsentPage.ROUTE)]
+@layout EntryLayout
+@using Hasana.Application.Agents
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Agents
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@inject IAgentConsentService Consent
+@inject ISignInService SignInService
+@inject IPendingAgentRequest Pending
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["ConnectAgent"]"/>
+
+<RefusalAlert Refusal="_refusal"/>
+
+@if (_view is null)
+{
+    if (_refusal is null)
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+    else
+    {
+        <a class="btn" href="@Home.ROUTE">@Localizer["Home"]</a>
+    }
+}
+else if (_view.FaultyRequestAddress is { } faulty)
+{
+    <p id="consent-faulty">@Localizer["AgentFaultyRequest"]</p>
+    <p class="break-all" dir="ltr">@_view.ReturnAddress</p>
+    <a id="consent-tell-client" class="btn" href="@faulty">@Localizer["AgentTellClient"]</a>
+}
+else
+{
+    <p id="consent-request" class="text-lg">@Localizer.WithUserText("AgentRequestFrom", _view.ClientName, _view.OrganisationName)</p>
+    <p class="text-muted text-sm">@Localizer["AgentNameUnchecked"]</p>
+
+    <dl class="flex flex-col gap-2 rounded-box bg-base-200 p-4 text-sm">
+        @if (_view.ClientHost is { } host)
+        {
+            <div>
+                <dt class="font-semibold">@Localizer["AgentDescribedBy"]</dt>
+                <dd id="consent-client-host" class="break-all" dir="ltr">@host</dd>
+            </div>
+        }
+        <div>
+            <dt class="font-semibold">@Localizer["AgentReturnsTo"]</dt>
+            <dd id="consent-return-address" class="break-all" dir="ltr">@_view.ReturnAddress</dd>
+        </div>
+    </dl>
+
+    @if (_view.IsReturnToThisComputer)
+    {
+        <p id="consent-local" class="alert alert-warning">@Localizer["AgentReturnsHere"]</p>
+    }
+
+    <fieldset class="flex flex-col gap-1">
+        <legend class="font-semibold">@Localizer["AgentChooseAccess"]</legend>
+        @foreach (AgentAccess access in Enum.GetValues<AgentAccess>())
+        {
+            <label class="flex cursor-pointer items-start gap-3 rounded-box border border-base-300 p-3">
+                <input id="@($"access-{access}")" type="radio" name="access" class="radio mt-0.5" checked="@(access == _access)" @onchange="() => _access = access"/>
+                <span class="flex flex-col">
+                    <span class="font-medium">@Localizer.Name(access)</span>
+                    <span class="text-muted text-sm">@Localizer[$"{EnumStringExtensions.KeyOf(access)}Rights"]</span>
+                </span>
+            </label>
+        }
+    </fieldset>
+
+    <p class="text-sm">@Localizer.WithUserText("AgentActsAs", _view.PersonName)</p>
+
+    <div class="flex justify-end gap-2">
+        <ActionButton Id="consent-cancel" Text="@Localizer["Cancel"]" OnClick="() => AnswerAsync(() => Consent.DenyAsync(_query, CancellationToken.None))"/>
+        <ActionButton Id="consent-allow" Class="btn-primary" Text="@Localizer["Allow"]" OnClick="AllowAsync"/>
+    </div>
+}
+
+@code {
+    /// <summary>Where a client sends the person to allow or refuse it.</summary>
+    public const string ROUTE = AgentAddresses.AUTHORIZE_PATH;
+
+    private readonly AuthorizationQuery _query = new();
+    private ConsentView? _view;
+    private Refusal? _refusal;
+    private AgentAccess _access = AgentAccess.ReadOnly;
+
+    [SupplyParameterFromQuery(Name = "client_id")]
+    public string? ClientId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "redirect_uri")]
+    public string? RedirectUri { get; set; }
+
+    [SupplyParameterFromQuery(Name = "response_type")]
+    public string? ResponseType { get; set; }
+
+    [SupplyParameterFromQuery(Name = "code_challenge")]
+    public string? CodeChallenge { get; set; }
+
+    [SupplyParameterFromQuery(Name = "code_challenge_method")]
+    public string? CodeChallengeMethod { get; set; }
+
+    [SupplyParameterFromQuery(Name = "state")]
+    public string? State { get; set; }
+
+    [SupplyParameterFromQuery(Name = "resource")]
+    public string? Resource { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _query.ClientId = ClientId;
+        _query.RedirectUri = RedirectUri;
+        _query.ResponseType = ResponseType;
+        _query.CodeChallenge = CodeChallenge;
+        _query.CodeChallengeMethod = CodeChallengeMethod;
+        _query.State = State;
+        _query.Resource = Resource;
+
+        SignInState state = await SignInService.GetStateAsync(CancellationToken.None);
+        if (!state.IsSetUp)
+        {
+            Navigation.NavigateTo(SetupPage.ROUTE);
+            return;
+        }
+
+        if (state.Person is null || state.ShouldAddAuthenticatorCode)
+        {
+            await Pending.KeepAsync(new Uri(Navigation.Uri).Query);
+            Navigation.NavigateTo(state.Person is null ? SignInPage.ROUTE : AuthenticatorCodePage.ROUTE);
+            return;
+        }
+
+        await Pending.TakeAsync();
+        try
+        {
+            _view = await Consent.DescribeAsync(_query, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private Task AllowAsync() => AnswerAsync(() => Consent.ApproveAsync(
+        new ApproveAgentForm { Request = _query, Access = _access, HasanaAddress = Navigation.BaseUri }, CancellationToken.None));
+
+    /// <summary>Sends the browser where <paramref name="answer" /> says, or shows why it is refused.</summary>
+    private async Task AnswerAsync(Func<Task<string>> answer)
+    {
+        _refusal = null;
+        try
+        {
+            Navigation.NavigateTo(await answer(), forceLoad: true);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+}

@@ -26,6 +26,9 @@ internal sealed class StubSignInService : ISignInService
 
     public List<ProviderSignInFinish> ProviderFinishes { get; } = new();
 
+    /// <summary>Where a finished provider sign-in sends an agent's client back to; null for a sign-in that approved none.</summary>
+    public string? AgentReturnAddress { get; set; }
+
     public List<OpenedAdminSignInLink> OpenedAdminSignInLinks { get; } = new();
 
     public int SignOutCount { get; private set; }
@@ -50,10 +53,10 @@ internal sealed class StubSignInService : ISignInService
         return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.FromResult(ProviderAddress);
     }
 
-    public Task FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken)
+    public Task<FinishedProviderSignIn> FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken)
     {
         ProviderFinishes.Add(finish);
-        return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.CompletedTask;
+        return Refusal is { } refusal ? throw new RefusedException(refusal) : Task.FromResult(new FinishedProviderSignIn(AgentReturnAddress));
     }
 
     public Task SignInWithAdminSignInLinkAsync(OpenedAdminSignInLink link, CancellationToken cancellationToken)

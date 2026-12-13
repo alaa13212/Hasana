@@ -1,0 +1,47 @@
+@attribute [Route(ConnectedAgentsPage.ROUTE)]
+@using Hasana.Application.Agents
+@using Hasana.Application.Refusals
+@inject IAgentConnectionService Connections
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex max-w-2xl flex-col gap-6">
+    <PageHeading Text="@Localizer["ConnectedAgents"]"/>
+    <RefusalAlert Refusal="_refusal"/>
+
+    @if (_agents is { } agents)
+    {
+        <div class="flex flex-col gap-1">
+            <p>@Localizer["AgentAddressIntro"]</p>
+            <CopyLink Id="mcp-address" Label="@Localizer["McpAddress"]" Link="@agents.McpAddress"/>
+        </div>
+    }
+
+    <AgentConnectionList Connections="_agents?.Connections" OnRevoke="RevokeAsync"/>
+</div>
+
+@code {
+    /// <summary>Where a person sees and revokes their agents.</summary>
+    public const string ROUTE = "/connected-agents";
+
+    private OwnAgentConnections? _agents;
+    private Refusal? _refusal;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task RevokeAsync(AgentConnectionView connection)
+    {
+        _refusal = null;
+        try
+        {
+            await Connections.RevokeAsync(connection.Id, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _agents = await Connections.GetOwnAsync(CancellationToken.None);
+}

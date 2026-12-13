@@ -30,9 +30,14 @@ Install configuration is set in the environment:
 | `Hasana__Email__SmtpUsername`, `Hasana__Email__SmtpPassword` | none | The SMTP sign-in, when the server needs one. |
 | `Hasana__Email__From` | none | The address emails come from; needed with an SMTP host. |
 | `Hasana__Email__PublicUrl` | none | The address people open Hasana at, such as `https://hasana.example.com/`, which links in emails start with; needed with an SMTP host. |
+| `Hasana__PublicUrl` | `Hasana__Email__PublicUrl`, else the address of each request | The address people and agents open Hasana at, such as `https://hasana.example.com`. Agents' tokens are bound to it. Set it behind a reverse proxy that terminates TLS, where requests would otherwise read as `http`. |
 | `Hasana__SecretKey` | none | At least 32 random characters, such as the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, so a sign-in provider can be connected only once it is set. Keep it with your database backups: without it, a stored secret cannot be read. |
 
 If the sign-in provider fails and nobody can sign in, `docker compose run --rm hasana admin-link [email] [address]` prints a one-time link that signs in the workspace admin with that email, or the first workspace admin. Give your Hasana address, such as `https://hasana.example.com/`, to print the whole link; without it, open the printed path on your Hasana address. The link works within an hour.
+
+## Connect an AI agent
+
+Give an MCP client the address `https://your-hasana/mcp`, also shown under **Connected agents** in the account menu. The client opens Hasana in your browser, where you allow it to read, or to read and change, as you. A reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/` through to Hasana along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. Registering a client is open, as MCP clients expect, and Hasana does not limit the rate of requests itself; limit `/oauth/register` at the proxy if Hasana is reachable from the internet.
 
 ## Develop
 

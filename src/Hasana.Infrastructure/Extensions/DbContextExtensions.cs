@@ -9,6 +9,9 @@ internal static class DbContextExtensions
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
+    /// <summary>The advisory lock that keeps blocking a client and connecting one apart.</summary>
+    private const long CLIENT_BLOCK_LOCK_KEY = 0x48_41_53_41_4E_42;
+
     /// <summary>
     ///     Runs <paramref name="change" />, which reads what it changes and saves it, again on fresh data while another save of the
     ///     same rows wins the race.
@@ -40,6 +43,21 @@ internal static class DbContextExtensions
     /// <summary>As <see cref="ChangeHoldingTasksAsync" />, holding the row of the project with <paramref name="projectId" />.</summary>
     public static Task ChangeHoldingProjectAsync(this DbContext db, long projectId, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = {projectId} FOR NO KEY UPDATE", change);
+
+    /// <summary>
+    ///     As <see cref="ChangeHoldingTasksAsync" />, holding the row of the authorization code with <paramref name="hash" />
+    ///     while no client is being blocked.
+    /// </summary>
+    public static Task ChangeHoldingCodeAsync(this DbContext db, string hash, Func<Task> change) => db.ChangeHoldingAsync(
+        $"SELECT pg_advisory_xact_lock_shared({CLIENT_BLOCK_LOCK_KEY}); SELECT 1 FROM agent_authorization_codes WHERE hash = {hash} FOR UPDATE", change);
+
+    /// <summary>As <see cref="ChangeHoldingTasksAsync" />, holding the row of the agent connection with <paramref name="connectionId" />.</summary>
+    public static Task ChangeHoldingConnectionAsync(this DbContext db, long connectionId, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT 1 FROM agent_connections WHERE id = {connectionId} FOR NO KEY UPDATE", change);
+
+    /// <summary>As <see cref="ChangeHoldingTasksAsync" />, while no connection is being made from a code.</summary>
+    public static Task ChangeBlockingClientsAsync(this DbContext db, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})", change);
 
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>

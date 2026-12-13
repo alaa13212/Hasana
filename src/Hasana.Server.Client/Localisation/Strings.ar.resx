@@ -2202,4 +2202,133 @@
   <data name="MentionKindAttachment" xml:space="preserve">
     <value>مرفق</value>
   </data>
+  <data name="ConnectAgent" xml:space="preserve">
+    <value>ربط وكيل</value>
+  </data>
+  <data name="AgentRequestFrom" xml:space="preserve">
+    <value>يطلب {0} أن يعمل نيابةً عنك في {1}.</value>
+  </data>
+  <data name="AgentNameUnchecked" xml:space="preserve">
+    <value>اختار العميل هذا الاسم بنفسه، ولم تتحقق Hasana منه.</value>
+  </data>
+  <data name="AgentDescribedBy" xml:space="preserve">
+    <value>يصفه الموقع</value>
+  </data>
+  <data name="AgentReturnsTo" xml:space="preserve">
+    <value>ستعود إلى</value>
+  </data>
+  <data name="AgentReturnsHere" xml:space="preserve">
+    <value>هذا العنوان برنامج على هذا الحاسوب. لا تسمح له إلا إذا كنت قد بدأت ربطه للتو بنفسك.</value>
+  </data>
+  <data name="AgentChooseAccess" xml:space="preserve">
+    <value>ماذا يُسمح له؟</value>
+  </data>
+  <data name="AgentAccessReadOnly" xml:space="preserve">
+    <value>قراءة فقط</value>
+  </data>
+  <data name="AgentAccessReadOnlyRights" xml:space="preserve">
+    <value>يقرأ ما تستطيع قراءته، ولا يغيّر شيئًا.</value>
+  </data>
+  <data name="AgentAccessReadAndChange" xml:space="preserve">
+    <value>قراءة وتغيير</value>
+  </data>
+  <data name="AgentAccessReadAndChangeRights" xml:space="preserve">
+    <value>يقرأ ما تستطيع قراءته، ويغيّر ما تستطيع تغييره.</value>
+  </data>
+  <data name="AgentActsAs" xml:space="preserve">
+    <value>يظهر ما يفعله باسم {0}[bot]. يمكنك إلغاؤه في أي وقت من «الوكلاء المرتبطون».</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>سماح</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="AgentFaultyRequest" xml:space="preserve">
+    <value>قدّم العميل طلبًا لا تقبله Hasana، فلا يمكن ربط شيء.</value>
+  </data>
+  <data name="AgentTellClient" xml:space="preserve">
+    <value>إبلاغ العميل</value>
+  </data>
+  <data name="ConnectedAgents" xml:space="preserve">
+    <value>الوكلاء المرتبطون</value>
+  </data>
+  <data name="AgentAddressIntro" xml:space="preserve">
+    <value>لربط وكيل، أعطِ عميله هذا العنوان.</value>
+  </data>
+  <data name="McpAddress" xml:space="preserve">
+    <value>عنوان MCP</value>
+  </data>
+  <data name="NoConnectedAgents" xml:space="preserve">
+    <value>لا يوجد وكيل مرتبط.</value>
+  </data>
+  <data name="AgentConnected" xml:space="preserve">
+    <value>رُبط</value>
+  </data>
+  <data name="AgentLastUsed" xml:space="preserve">
+    <value>آخر استخدام</value>
+  </data>
+  <data name="AgentActivity" xml:space="preserve">
+    <value>النشاط</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>إلغاء الوصول</value>
+  </data>
+  <data name="AgentConnections" xml:space="preserve">
+    <value>ارتباطات الوكلاء</value>
+  </data>
+  <data name="BlockClient" xml:space="preserve">
+    <value>حظر العميل</value>
+  </data>
+  <data name="BlockClientIntro" xml:space="preserve">
+    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد.</value>
+  </data>
+  <data name="BlockedClients" xml:space="preserve">
+    <value>العملاء المحظورون</value>
+  </data>
+  <data name="NoBlockedClients" xml:space="preserve">
+    <value>لا يوجد عميل محظور.</value>
+  </data>
+  <data name="AgentBlocked" xml:space="preserve">
+    <value>حُظر</value>
+  </data>
+  <data name="Unblock" xml:space="preserve">
+    <value>رفع الحظر</value>
+  </data>
+  <data name="AgentActivityTitle" xml:space="preserve">
+    <value>نشاط الوكلاء</value>
+  </data>
+  <data name="AgentActivityNote" xml:space="preserve">
+    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات والتعليقات التي قام بها أي وكيل من وكلاء هذا الشخص.</value>
+  </data>
+  <data name="NoAgentActivity" xml:space="preserve">
+    <value>لم يغيّر أي وكيل شيئًا ولم يعلّق بعد.</value>
+  </data>
+  <data name="AgentCommented" xml:space="preserve">
+    <value>علّق</value>
+  </data>
+  <data name="RefusalUnknownAgentClient" xml:space="preserve">
+    <value>لا تعرف Hasana هذا العميل. ابدأ ربطه من جديد من العميل نفسه.</value>
+  </data>
+  <data name="RefusalUnreadableClientMetadata" xml:space="preserve">
+    <value>تعذّر على Hasana قراءة الوصف الذي يشير إليه هذا العميل.</value>
+  </data>
+  <data name="RefusalUnregisteredReturnAddress" xml:space="preserve">
+    <value>العنوان المطلوب إرجاعك إليه ليس من العناوين التي سجّلها هذا العميل.</value>
+  </data>
+  <data name="RefusalBlockedAgentClient" xml:space="preserve">
+    <value>حظر أحد مسؤولي مساحة العمل هذا العميل.</value>
+  </data>
+  <data name="RefusalUnknownAgentConnection" xml:space="preserve">
+    <value>لم يعد هذا الارتباط موجودًا.</value>
+  </data>
+  <data name="RefusalAgentSignInMismatch" xml:space="preserve">
+    <value>سجّلت الدخول بحساب شخص آخر، فلم يُربط شيء.</value>
+  </data>
+  <data name="RefusalAgentIsReadOnly" xml:space="preserve">
+    <value>هذا الارتباط للقراءة فقط.</value>
+  </data>
+  <data name="RefusalUnknownAgentAccess" xml:space="preserve">
+    <value>اختر ما يُسمح به للوكيل.</value>
+  </data>
 </root>

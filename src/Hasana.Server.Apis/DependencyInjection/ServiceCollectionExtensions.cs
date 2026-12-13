@@ -1,10 +1,13 @@
+using Hasana.Application.Agents;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.RemoteService.Server.DependencyInjection;
+using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.AuthenticatorCodes;
 using Hasana.Server.Apis.LiveUpdates;
 using Hasana.Server.Apis.SignIn;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -17,9 +20,8 @@ namespace Hasana.Server.Apis.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers what a server process needs. With <paramref name="shouldServePages" /> that is the versioned HTTP API, the cookie sessions that sign
-    ///     people in to it and the live updates hub; map them with <c>MapRemoteServices()</c> and <c>MapLiveUpdates()</c>. Without it, only a publisher
-    ///     that reaches the browsers on every web container, and only when <paramref name="configuration" /> sets a Redis server.
+    ///     Registers what a server process needs: with <paramref name="shouldServePages" /> the HTTP API, sessions, the hub and the MCP
+    ///     server, and without it only a publisher to browsers, when <paramref name="configuration" /> sets a Redis server.
     /// </summary>
     public static IServiceCollection AddServerApis(this IServiceCollection services, IConfiguration configuration, bool shouldServePages)
     {
@@ -32,17 +34,29 @@ public static class ServiceCollectionExtensions
             return services;
         }
 
-        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(CookieSession.Configure);
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(CookieSession.Configure)
+            .AddScheme<AuthenticationSchemeOptions, AgentAuthenticationHandler>(AgentAuthenticationHandler.SCHEME, null);
         services.AddAuthorization(options =>
         {
             options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(AuthenticatorCodeGate.AllowsAsync).Build();
             options.AddPolicy(SessionPolicy.NAME, policy => policy.RequireAuthenticatedUser());
+            options.AddPolicy(AgentPolicy.NAME, AgentPolicy.Configure);
         });
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
         AddHubPublisher(services, settings);
+        AddAgentServer(services);
         return services.AddRemoteServiceServer().AddApplicationRefusals();
+    }
+
+    private static void AddAgentServer(IServiceCollection services)
+    {
+        services.AddScoped<IHasanaAddress, HttpHasanaAddress>();
+        services.AddMcpServer()
+            .WithHttpTransport(options => options.Stateless = true)
+            .WithTools<WhoamiTool>()
+            .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));
     }
 
     private static void AddHubPublisher(IServiceCollection services, LiveUpdateSettings settings)

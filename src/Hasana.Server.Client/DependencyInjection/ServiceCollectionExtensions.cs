@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBrowserFiles, BrowserFiles>();
         services.AddSingleton<IFormatter, Formatter>();
         services.AddScoped<IPinnedProjects, PinnedProjects>();
+        services.AddSingleton<IPendingAgentRequest, PendingAgentRequest>();
         services.AddSingleton<LanguageSelection>();
         services.AddSingleton<IChangeFeed>(provider =>
         {

@@ -66,4 +66,7 @@
   <data name="ProposalDeclined" xml:space="preserve">
     <value>رفض {0} المقترح في {1}</value>
   </data>
+  <data name="AgentConnected" xml:space="preserve">
+    <value>تم ربط {3} بحسابك</value>
+  </data>
 </root>

@@ -40,8 +40,11 @@ else
     {
         try
         {
-            await SignInService.FinishProviderSignInAsync(new ProviderSignInFinish { Code = Code, State = State, Error = Error }, CancellationToken.None);
-            Navigation.NavigateTo(Home.ROUTE, replace: true);
+            FinishedProviderSignIn finished = await SignInService.FinishProviderSignInAsync(new ProviderSignInFinish { Code = Code, State = State, Error = Error }, CancellationToken.None);
+            if (finished.AgentReturnAddress is { } agent)
+                Navigation.NavigateTo(agent, forceLoad: true);
+            else
+                Navigation.NavigateTo(Home.ROUTE, replace: true);
         }
         catch (RefusedException refused)
         {

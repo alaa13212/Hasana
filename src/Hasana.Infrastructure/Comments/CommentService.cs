@@ -30,7 +30,7 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
         foreach (Comment comment in comments)
         {
             string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(new CommentView(comment.Id, PersonSummary.From(comment.Author), comment.Body, html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me,
+            views.Add(new CommentView(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), comment.Body, html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me,
                 comment.IsDeleted ? [] : comment.Attachments.ToViews(_ => comment.AuthorId == me)));
         }
 
@@ -79,7 +79,7 @@ internal sealed class CommentService(HasanaDbContext db, ITaskAccess tasks, IRic
     private async Task<long> SaveAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), Body = form.Body.Trim(), CreatedAt = clock.GetUtcNow() };
+        Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), IsByAgent = session.IsAgent, Body = form.Body.Trim(), CreatedAt = clock.GetUtcNow() };
         added.Mentions.AddRange(added.Body.Mentions().Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);

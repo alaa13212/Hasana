@@ -1,0 +1,29 @@
+using System.ComponentModel;
+using Hasana.Application.Comments;
+using Hasana.Application.Tasks;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Server;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>
+///     Tools only a test server has, which change things as any tool that is not marked read only may, to test what every
+///     tool call passes.
+/// </summary>
+[McpServerToolType]
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments)
+{
+    public static void Configure(IWebHostBuilder builder) =>
+        builder.ConfigureTestServices(services => services.AddMcpServer().WithTools<AgentTestTools>());
+
+    [McpServerTool(Name = "test_assign")]
+    public Task AssignAsync(long taskId, long personId, CancellationToken cancellationToken) =>
+        tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId }, cancellationToken);
+
+    [McpServerTool(Name = "test_comment", ReadOnly = false)]
+    [Description("Comments on a task.")]
+    public Task<long> CommentAsync(long taskId, string body, CancellationToken cancellationToken) =>
+        comments.AddCommentAsync(new NewCommentForm { TaskId = taskId, Body = body }, cancellationToken);
+}

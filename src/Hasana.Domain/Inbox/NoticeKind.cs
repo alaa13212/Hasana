@@ -50,4 +50,7 @@ public enum NoticeKind
 
     /// <summary>A decider declined the proposal.</summary>
     ProposalDeclined,
+
+    /// <summary>A client was connected as the recipient's agent.</summary>
+    AgentConnected,
 }

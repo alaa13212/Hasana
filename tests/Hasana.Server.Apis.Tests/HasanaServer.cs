@@ -41,6 +41,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The files attached to this server's tasks.</summary>
     public InMemoryAttachmentStorage Files { get; } = new();
 
+    /// <summary>What agents' clients do against this server.</summary>
+    internal AgentClientCalls Agents => new(this);
+
     /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
     public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(Clock);
 

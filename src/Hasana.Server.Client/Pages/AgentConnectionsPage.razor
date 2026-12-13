@@ -1,0 +1,89 @@
+@attribute [Route(AgentConnectionsPage.ROUTE)]
+@using Hasana.Application.Agents
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
+@inject IAgentConnectionService Connections
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex max-w-2xl flex-col gap-6">
+    <PageHeading Text="@Localizer["AgentConnections"]"/>
+
+    @if (!Person.IsWorkspaceAdmin)
+    {
+        <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
+    }
+    else
+    {
+        <RefusalAlert Refusal="_refusal"/>
+
+        <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
+            <Actions Context="connection">
+                <button id="@($"block-{connection.Id}")" type="button" class="btn btn-ghost btn-sm" commandfor="@BLOCK_DIALOG" command="show-modal"
+                        @onclick="() => _blocking = connection">@Localizer["BlockClient"]</button>
+            </Actions>
+        </AgentConnectionList>
+
+        <PageSection Id="blocked-clients" Heading="@Localizer["BlockedClients"]">
+            <ItemList TItem="BlockedAgentClient" Items="_agents?.Blocked" EmptyText="@Localizer["NoBlockedClients"]" ItemId="@(client => $"blocked-client-{client.Id}")">
+                <ItemTemplate Context="client">
+                    <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                        <p class="font-semibold"><UserText Text="@client.Name"/></p>
+                        @foreach (string address in client.ReturnAddresses)
+                        {
+                            <p class="text-muted text-sm break-all" dir="ltr">@address</p>
+                        }
+                        <p class="text-muted text-sm">@Localizer["AgentBlocked"] <RelativeTime At="client.BlockedAt"/></p>
+                    </div>
+                    <ActionButton Id="@($"unblock-{client.Id}")" Class="btn-sm" Text="@Localizer["Unblock"]"
+                                  OnClick="() => ActAsync(() => Connections.UnblockClientAsync(client.Id, CancellationToken.None))"/>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+
+        <Modal Id="@BLOCK_DIALOG" Title="@Localizer["BlockClient"]">
+            @if (_blocking is { } blocking)
+            {
+                <div class="flex flex-col gap-3">
+                    <p>@Localizer.WithUserText("BlockClientIntro", blocking.ClientName)</p>
+                    <button id="confirm-block" type="button" class="btn btn-error" commandfor="@BLOCK_DIALOG" command="close"
+                            @onclick="() => ActAsync(() => Connections.BlockClientAsync(blocking.Id, CancellationToken.None))">@Localizer["BlockClient"]</button>
+                </div>
+            }
+        </Modal>
+    }
+</div>
+
+@code {
+    /// <summary>Where workspace admins see and revoke every connection and block clients.</summary>
+    public const string ROUTE = "/agent-connections";
+
+    private const string BLOCK_DIALOG = "block-client";
+
+    private AllAgentConnections? _agents;
+    private AgentConnectionView? _blocking;
+    private Refusal? _refusal;
+
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
+
+    private async Task ActAsync(Func<Task> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change();
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _agents = await Connections.GetAllAsync(CancellationToken.None);
+}

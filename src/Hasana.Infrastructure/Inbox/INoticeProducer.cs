@@ -1,3 +1,4 @@
+using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
@@ -8,6 +9,9 @@ namespace Hasana.Infrastructure.Inbox;
 /// <summary>Produces the notices that the caller's changes call for and hands them to every channel.</summary>
 internal interface INoticeProducer
 {
+    /// <summary>Tells the person of <paramref name="connection" />, which is saved with the notice, that it was made.</summary>
+    Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken);
+
     /// <summary>Tells the person with <paramref name="assigneeId" /> that the caller assigned them <paramref name="task" />; nobody is told of assigning themselves.</summary>
     Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken);
 

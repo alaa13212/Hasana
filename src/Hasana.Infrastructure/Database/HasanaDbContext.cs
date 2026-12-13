@@ -1,4 +1,5 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
@@ -103,6 +104,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
 
     public DbSet<SeenGroup> SeenGroups => Set<SeenGroup>();
+
+    public DbSet<AgentClient> AgentClients => Set<AgentClient>();
+
+    public DbSet<AgentConnection> AgentConnections => Set<AgentConnection>();
+
+    public DbSet<AgentAuthorizationCode> AgentAuthorizationCodes => Set<AgentAuthorizationCode>();
 
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

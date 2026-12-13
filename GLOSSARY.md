@@ -259,8 +259,16 @@ A browser's listening, while a project, a task or the list of projects is on its
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]".
+An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]" after their name. Hasana records that an agent did something, not which one.
 _Avoid_: Bot account (an agent has no account of its own)
+
+**Agent client**:
+The program that connects as a person's Agent, known by the address of its metadata document or by registering itself; its name is its own claim, which the consent page shows unchecked. A workspace admin blocks one for everyone, which ends its connections and stops new ones, also for a client that returns with the same name or to the same https website.
+_Avoid_: App, integration
+
+**Agent connection**:
+One person's consent for one Agent client to act as them, either Read only or Read and change. It is re-checked like a session, ends after 30 days without a call, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+_Avoid_: Grant, token
 
 **Attachment**:
 A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off removes it for good.
@@ -280,7 +288,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.

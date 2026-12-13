@@ -1,8 +1,10 @@
+using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Teams;
@@ -20,10 +22,11 @@ internal sealed class ProviderSignIns(
     IPendingProviderSignIn pending,
     ICurrentSession session,
     IGroupMemberships groupMemberships,
+    IAgentApprovals approvals,
     TimeProvider clock,
     ILogger<ProviderSignIns> logger) : IProviderSignIns
 {
-    public async Task<string> StartAsync(ProviderSignInStart start, CancellationToken cancellationToken)
+    public async Task<string> StartAsync(ProviderSignInStart start, AgentApproval? approval, CancellationToken cancellationToken)
     {
         OpenedProvider opened = await connections.OpenAsync(cancellationToken);
         string callback = ProviderSignInStart.CallbackAddressFor(start.HasanaAddress) ?? throw new RefusedException(Refusal.ProviderSignInFailed);
@@ -34,12 +37,13 @@ internal sealed class ProviderSignIns(
             CodeVerifier = RandomTokens.Create(),
             CallbackAddress = callback,
             StartedAt = clock.GetUtcNow(),
+            Approval = approval,
         };
         pending.Keep(ticket);
         return ProviderClient.AuthorizeAddress(opened, ticket);
     }
 
-    public async Task FinishAsync(ProviderSignInFinish finish, CancellationToken cancellationToken)
+    public async Task<FinishedProviderSignIn> FinishAsync(ProviderSignInFinish finish, CancellationToken cancellationToken)
     {
         ProviderSignInTicket ticket = TakeTicket(finish);
         OpenedProvider opened = await connections.OpenAsync(cancellationToken);
@@ -65,7 +69,16 @@ internal sealed class ProviderSignIns(
         else if (identity.Groups is { } seen)
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
-        await session.StartAsync(SignedInPerson.From(person), identity.RefreshToken);
+        if (ticket.Approval is not { } approval)
+        {
+            await session.StartAsync(SignedInPerson.From(person), identity.RefreshToken);
+            return new FinishedProviderSignIn(null);
+        }
+
+        if (approval.PersonId != person.Id || session.PersonId != person.Id)
+            throw new RefusedException(Refusal.AgentSignInMismatch);
+
+        return new FinishedProviderSignIn(await approvals.IssueAsync(approval, identity.RefreshToken, cancellationToken));
     }
 
     /// <summary>The ticket this browser kept, when <paramref name="finish" /> answers it in time with a code.</summary>

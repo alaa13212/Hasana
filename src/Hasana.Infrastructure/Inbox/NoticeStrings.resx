@@ -66,4 +66,7 @@
   <data name="ProposalDeclined" xml:space="preserve">
     <value>{0} declined the proposal on {1}</value>
   </data>
+  <data name="AgentConnected" xml:space="preserve">
+    <value>{3} was connected to your account</value>
+  </data>
 </root>

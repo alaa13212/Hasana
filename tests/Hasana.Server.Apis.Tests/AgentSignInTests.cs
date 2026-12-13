@@ -1,0 +1,102 @@
+using System.Net;
+using Hasana.Application.Agents;
+using Hasana.Application.Refusals;
+using Hasana.Application.Settings;
+using Hasana.Application.SignIn;
+using static Hasana.Server.Apis.Tests.AgentClientCalls;
+using static Hasana.Server.Apis.Tests.TestWorkspace;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>What the person's way of signing in asks of an agent connection.</summary>
+public sealed class AgentSignInTests(PostgresContainer postgres)
+{
+    private static readonly ProviderAccount HUDA = new("huda-at-provider", "huda@alnoor.example", Name: "Huda at the provider");
+    private static readonly ProviderAccount SARA = new("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani");
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_person_signed_in_through_the_provider_signs_in_there_again_and_the_agent_is_re_checked_on_its_own()
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        CookieContainer browser = await SignInThroughProviderAsync(workspace, HUDA);
+        Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
+
+        Answer tokens = await workspace.Server.Agents.PostTokenAsync(CodeForm(attempt, await ApproveThroughProviderAsync(new Approval(workspace, browser, attempt), HUDA)));
+        int checkedAtConnecting = workspace.Server.Provider.RefreshCount;
+        workspace.Server.Clock.Advance(TimeSpan.FromMinutes(31));
+        Connected agent = new(attempt.Query.ClientId!, tokens.Text("access_token"), tokens.Text("refresh_token"));
+        Answer refreshed = await workspace.Server.Agents.PostTokenAsync(RefreshForm(agent));
+        SignInState browserState = await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, tokens.Status);
+        Assert.Equal(HttpStatusCode.OK, refreshed.Status);
+        Assert.NotNull(browserState.Person);
+        Assert.Equal(checkedAtConnecting + 2, workspace.Server.Provider.RefreshCount);
+    }
+
+    [Fact]
+    public async Task Removing_the_persons_access_at_the_provider_ends_their_agent_at_its_next_refresh()
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        CookieContainer browser = await SignInThroughProviderAsync(workspace, HUDA);
+        Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
+        Answer tokens = await workspace.Server.Agents.PostTokenAsync(CodeForm(attempt, await ApproveThroughProviderAsync(new Approval(workspace, browser, attempt), HUDA)));
+        Connected agent = new(attempt.Query.ClientId!, tokens.Text("access_token"), tokens.Text("refresh_token"));
+
+        workspace.Server.Provider.Revoke(HUDA.Subject);
+        Answer refused = await workspace.Server.Agents.PostTokenAsync(RefreshForm(agent));
+
+        Assert.Equal("invalid_grant", refused.Text("error"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await workspace.Server.Agents.CallMcpAsync(agent.AccessToken));
+    }
+
+    [Fact]
+    public async Task Signing_in_at_the_provider_as_someone_else_allows_nothing()
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        CookieContainer browser = await SignInThroughProviderAsync(workspace, HUDA);
+        Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
+
+        await AssertRefusedAsync(Refusal.AgentSignInMismatch, () => ApproveThroughProviderAsync(new Approval(workspace, browser, attempt), SARA));
+    }
+
+    [Fact]
+    public async Task A_person_who_must_still_add_an_authenticator_code_can_allow_nothing_and_their_agent_stops()
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        Member sara = await workspace.AddPersonAsync("Sara Qahtani");
+        Connected agent = await workspace.Server.Agents.ConnectAsync(sara.Browser);
+        IOrganisationSettingsService settings = workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser);
+        OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
+        form.IsAuthenticatorCodeRequired = true;
+        await settings.ChangeAsync(form, Ct);
+        Attempt attempt = NewAttempt(agent.ClientId);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => workspace.Server.Agents.Consent(sara.Browser)
+            .ApproveAsync(new ApproveAgentForm { Request = attempt.Query }, Ct));
+        Assert.Equal(HttpStatusCode.Forbidden, await workspace.Server.Agents.CallMcpAsync(agent.AccessToken));
+    }
+
+    /// <summary>Connects the provider and signs <paramref name="account" /> in through it, in a browser of their own.</summary>
+    private static async Task<CookieContainer> SignInThroughProviderAsync(TestWorkspace workspace, ProviderAccount account)
+    {
+        await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
+        CookieContainer browser = new();
+        await workspace.Server.SignInThroughProviderAsync(browser, account);
+        return browser;
+    }
+
+    /// <summary>Allows the request of <paramref name="approval" />, signing <paramref name="account" /> in at the provider when sent there; the code.</summary>
+    private static async Task<string> ApproveThroughProviderAsync(Approval approval, ProviderAccount account)
+    {
+        (TestWorkspace workspace, CookieContainer browser, Attempt attempt) = approval;
+        ApproveAgentForm form = new() { Request = attempt.Query, HasanaAddress = HasanaServer.BROWSER_ADDRESS };
+        string atProvider = await workspace.Server.Agents.Consent(browser).ApproveAsync(form, Ct);
+        FinishedProviderSignIn finished = await workspace.Server.Api<ISignInService>(browser).FinishProviderSignInAsync(workspace.Server.Provider.SignIn(atProvider, account), Ct);
+        return ParameterOf(finished.AgentReturnAddress!, "code");
+    }
+
+    private sealed record Approval(TestWorkspace Workspace, CookieContainer Browser, Attempt Attempt);
+}

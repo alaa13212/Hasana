@@ -500,4 +500,28 @@ public enum Refusal
 
     /// <summary>The last attachment of a comment without words stays until the comment is deleted.</summary>
     LastInComment,
+
+    /// <summary>No client is registered with this id.</summary>
+    UnknownAgentClient,
+
+    /// <summary>The client's metadata document cannot be read or is not one.</summary>
+    UnreadableClientMetadata,
+
+    /// <summary>The client did not register the address it asks Hasana to send the person back to.</summary>
+    UnregisteredReturnAddress,
+
+    /// <summary>A workspace admin blocked the client for everyone.</summary>
+    BlockedAgentClient,
+
+    /// <summary>The caller has no live connection with this id.</summary>
+    UnknownAgentConnection,
+
+    /// <summary>The sign-in provider answered with another account than the person approving an agent.</summary>
+    AgentSignInMismatch,
+
+    /// <summary>The agent is connected as Read only, and the call changes something.</summary>
+    AgentIsReadOnly,
+
+    /// <summary>The access level chosen for an agent is not one Hasana offers.</summary>
+    UnknownAgentAccess,
 }

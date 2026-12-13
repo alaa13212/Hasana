@@ -51,6 +51,8 @@ using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
+using Hasana.Infrastructure.Agents;
+using Hasana.Application.Agents;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.Teams;
 using Hasana.Infrastructure.TeamSources;
@@ -150,11 +152,27 @@ public static class ServiceCollectionExtensions
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
+        AddAgents(services);
         if (!shouldRunJobs)
             return services;
 
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
         return services;
+    }
+
+    private static void AddAgents(IServiceCollection services)
+    {
+        services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
+        services.AddSingleton<IHostResolver, DnsHostResolver>();
+        services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME)
+            .ConfigurePrimaryHttpMessageHandler(provider => ClientMetadataReader.CreateHandler(provider.GetRequiredService<IHostResolver>()));
+        services.AddScoped<IClientMetadataReader, ClientMetadataReader>();
+        services.AddScoped<IAgentClients, AgentClients>();
+        services.AddScoped<IAgentApprovals, AgentApprovals>();
+        services.AddScoped<IAgentConsentService, AgentConsentService>();
+        services.AddScoped<IAgentConnectionService, AgentConnectionService>();
+        services.AddScoped<IAgentTokenService, AgentTokenService>();
+        services.AddScoped<IAgentProfileService, AgentProfileService>();
     }
 }

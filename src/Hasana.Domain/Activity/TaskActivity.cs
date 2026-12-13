@@ -17,6 +17,9 @@ public sealed class TaskActivity : ITaskScoped
 
     public long ActorId { get; set; }
 
+    /// <summary>Whether the actor's agent made the change for them.</summary>
+    public bool IsByAgent { get; set; }
+
     public DateTimeOffset At { get; set; }
 
     public ActivityKind Kind { get; set; }

@@ -2202,4 +2202,133 @@
   <data name="MentionKindAttachment" xml:space="preserve">
     <value>Attachment</value>
   </data>
+  <data name="ConnectAgent" xml:space="preserve">
+    <value>Connect an agent</value>
+  </data>
+  <data name="AgentRequestFrom" xml:space="preserve">
+    <value>{0} asks to act for you in {1}.</value>
+  </data>
+  <data name="AgentNameUnchecked" xml:space="preserve">
+    <value>The client chose that name. Hasana has not checked it.</value>
+  </data>
+  <data name="AgentDescribedBy" xml:space="preserve">
+    <value>Described by</value>
+  </data>
+  <data name="AgentReturnsTo" xml:space="preserve">
+    <value>You will be sent back to</value>
+  </data>
+  <data name="AgentReturnsHere" xml:space="preserve">
+    <value>That address is a program on this computer. Allow it only if you have just started connecting it yourself.</value>
+  </data>
+  <data name="AgentChooseAccess" xml:space="preserve">
+    <value>What may it do?</value>
+  </data>
+  <data name="AgentAccessReadOnly" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="AgentAccessReadOnlyRights" xml:space="preserve">
+    <value>It can read what you can read, and changes nothing.</value>
+  </data>
+  <data name="AgentAccessReadAndChange" xml:space="preserve">
+    <value>Read and change</value>
+  </data>
+  <data name="AgentAccessReadAndChangeRights" xml:space="preserve">
+    <value>It can read what you can read, and change what you can change.</value>
+  </data>
+  <data name="AgentActsAs" xml:space="preserve">
+    <value>What it does shows as {0}[bot]. You can revoke it at any time under Connected agents.</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Allow</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AgentFaultyRequest" xml:space="preserve">
+    <value>The client asked in a way Hasana cannot accept, so nothing can be connected.</value>
+  </data>
+  <data name="AgentTellClient" xml:space="preserve">
+    <value>Tell the client</value>
+  </data>
+  <data name="ConnectedAgents" xml:space="preserve">
+    <value>Connected agents</value>
+  </data>
+  <data name="AgentAddressIntro" xml:space="preserve">
+    <value>To connect an agent, give its client this address.</value>
+  </data>
+  <data name="McpAddress" xml:space="preserve">
+    <value>MCP address</value>
+  </data>
+  <data name="NoConnectedAgents" xml:space="preserve">
+    <value>No agent is connected.</value>
+  </data>
+  <data name="AgentConnected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="AgentLastUsed" xml:space="preserve">
+    <value>Last used</value>
+  </data>
+  <data name="AgentActivity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revoke</value>
+  </data>
+  <data name="AgentConnections" xml:space="preserve">
+    <value>Agent connections</value>
+  </data>
+  <data name="BlockClient" xml:space="preserve">
+    <value>Block client</value>
+  </data>
+  <data name="BlockClientIntro" xml:space="preserve">
+    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones.</value>
+  </data>
+  <data name="BlockedClients" xml:space="preserve">
+    <value>Blocked clients</value>
+  </data>
+  <data name="NoBlockedClients" xml:space="preserve">
+    <value>No client is blocked.</value>
+  </data>
+  <data name="AgentBlocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="Unblock" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="AgentActivityTitle" xml:space="preserve">
+    <value>Agent activity</value>
+  </data>
+  <data name="AgentActivityNote" xml:space="preserve">
+    <value>Hasana records that an agent acted, not which one. These are the changes and comments made by any of this person’s agents.</value>
+  </data>
+  <data name="NoAgentActivity" xml:space="preserve">
+    <value>No agent has changed or commented on anything yet.</value>
+  </data>
+  <data name="AgentCommented" xml:space="preserve">
+    <value>commented</value>
+  </data>
+  <data name="RefusalUnknownAgentClient" xml:space="preserve">
+    <value>Hasana does not know this client. Start connecting it again from the client itself.</value>
+  </data>
+  <data name="RefusalUnreadableClientMetadata" xml:space="preserve">
+    <value>Hasana could not read the description this client points to.</value>
+  </data>
+  <data name="RefusalUnregisteredReturnAddress" xml:space="preserve">
+    <value>The address to send you back to is not one this client registered.</value>
+  </data>
+  <data name="RefusalBlockedAgentClient" xml:space="preserve">
+    <value>A workspace admin blocked this client.</value>
+  </data>
+  <data name="RefusalUnknownAgentConnection" xml:space="preserve">
+    <value>That connection no longer exists.</value>
+  </data>
+  <data name="RefusalAgentSignInMismatch" xml:space="preserve">
+    <value>You signed in as someone else, so nothing was connected.</value>
+  </data>
+  <data name="RefusalAgentIsReadOnly" xml:space="preserve">
+    <value>This connection may only read.</value>
+  </data>
+  <data name="RefusalUnknownAgentAccess" xml:space="preserve">
+    <value>Choose what the agent may do.</value>
+  </data>
 </root>

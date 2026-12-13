@@ -21,12 +21,14 @@ WebApplication app = builder.Build();
 
 if (role.ShouldServePages)
 {
+    app.UseFramingProtection();
     app.MapStaticAssets();
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapRemoteServices().RequireAuthorization();
     app.MapLiveUpdates();
     app.MapAttachments();
+    app.MapAgents();
     app.MapFallbackToFile("index.html");
 }
 

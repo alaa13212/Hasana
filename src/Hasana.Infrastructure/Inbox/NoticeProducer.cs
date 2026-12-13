@@ -1,3 +1,4 @@
+using Hasana.Domain.Agents;
 using Hasana.Application.Inbox;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Comments;
@@ -15,6 +16,14 @@ namespace Hasana.Infrastructure.Inbox;
 internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, ICurrentSession session, TimeProvider clock) : INoticeProducer
 {
     private static readonly TeamRole[] ADDRESSED_ROLES = [TeamRole.Lead, TeamRole.Dispatcher];
+
+    public async Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.AgentConnected, ActorId = connection.PersonId, AgentConnection = connection, At = connection.ConnectedAt };
+        Person person = await db.People.AsNoTracking().SingleAsync(candidate => candidate.Id == connection.PersonId, cancellationToken);
+        foreach (INoticeChannel channel in channels)
+            await channel.DeliverAsync(notice, [person], cancellationToken);
+    }
 
     public async Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken)
     {
@@ -139,7 +148,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
                 continue;
 
             foreach (INoticeChannel channel in channels)
-                await channel.DeliverAsync(delivery.Notice, recipients, cancellationToken);
+                await channel.DeliverAsync(delivery.Notice with { IsByAgent = session.IsAgent }, recipients, cancellationToken);
         }
     }
 

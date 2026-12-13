@@ -12,6 +12,6 @@ public enum InboxQueue
     /// <summary>Work reviews and Decision requests waiting on the person.</summary>
     ReviewsForMe,
 
-    /// <summary>Everything else that happened around the person, such as mentions.</summary>
+    /// <summary>Everything else that happened around the person, such as mentions and new agent connections.</summary>
     Activity,
 }
