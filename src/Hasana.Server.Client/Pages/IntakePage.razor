@@ -26,25 +26,43 @@
             {
                 <LiveWatch @key="@($"watch-{group.TeamId}")" Item="@(new LiveItem(LiveItemKind.Intake, group.TeamId))" OnChanged="LoadAsync"/>
                 <PageSection @key="group.TeamId" Id="@($"intake-team-{group.TeamId}")" Heading="@group.TeamName">
-                    <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer["NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
-                              ItemClass="RowClass">
-                        <ItemTemplate Context="row">
-                            <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                                <a class="row-link font-medium" href="@PathOf(TeamId, row.Id)" aria-current="@(row.Id == TaskId ? "true" : null)"><UserText Text="@row.Name"/></a>
-                                <p class="text-muted text-sm flex flex-wrap gap-x-3">
-                                    @if (row.Requester is { } requester)
-                                    {
-                                        <span class="intake-requester">@Localizer.WithUserText("RequestedBy", requester.Name)</span>
-                                    }
-                                    @if (row.SuggestedAssignee is { } suggested)
-                                    {
-                                        <span class="intake-suggested">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>
-                                    }
-                                </p>
-                            </div>
-                            <StatusBadge Status="row.Status"/>
-                        </ItemTemplate>
-                    </ItemList>
+                    @if (group.ToReassign.Count > 0)
+                    {
+                        <PageSection Id="@($"reassign-team-{group.TeamId}")" Heading="@Localizer["ToReassign"]" HeadingLevel="3">
+                            <ItemList TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Items="group.ToReassign" EmptyText="@string.Empty" ItemId="@(row => $"reassign-task-{row.Id}")"
+                                      ItemClass="row => RowClass(row.Id)">
+                                <ItemTemplate Context="row">
+                                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                                        <a class="row-link font-medium" href="@PathOf(TeamId, row.Id)" aria-current="@(row.Id == TaskId ? "true" : null)"><UserText Text="@row.Name"/></a>
+                                        <p class="text-muted text-sm reassign-assignee">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</p>
+                                    </div>
+                                    <StatusBadge Status="row.Status"/>
+                                </ItemTemplate>
+                            </ItemList>
+                        </PageSection>
+                    }
+                    @if (group.Tasks.Count > 0 || group.ToReassign.Count == 0)
+                    {
+                        <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer["NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
+                                  ItemClass="row => RowClass(row.Id)">
+                            <ItemTemplate Context="row">
+                                <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                                    <a class="row-link font-medium" href="@PathOf(TeamId, row.Id)" aria-current="@(row.Id == TaskId ? "true" : null)"><UserText Text="@row.Name"/></a>
+                                    <p class="text-muted text-sm flex flex-wrap gap-x-3">
+                                        @if (row.Requester is { } requester)
+                                        {
+                                            <span class="intake-requester">@Localizer.WithUserText("RequestedBy", requester.Name)</span>
+                                        }
+                                        @if (row.SuggestedAssignee is { } suggested)
+                                        {
+                                            <span class="intake-suggested">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>
+                                        }
+                                    </p>
+                                </div>
+                                <StatusBadge Status="row.Status"/>
+                            </ItemTemplate>
+                        </ItemList>
+                    }
                 </PageSection>
             }
         }
@@ -97,7 +115,7 @@
         await LoadAsync();
     }
 
-    private string RowClass(IntakeRow row) => row.Id == TaskId ? "row-linked task-row-open" : "row-linked";
+    private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
 
     private async Task LoadAsync()
     {

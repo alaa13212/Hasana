@@ -114,6 +114,10 @@
                         {
                             <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
                         }
+                        @if (task.IsToReassign)
+                        {
+                            <ReassignmentFlag/>
+                        }
                     </span>
                     <TaskRowFacts Task="task"/>
                 </div>

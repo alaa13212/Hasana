@@ -4,6 +4,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Intake;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -408,6 +409,21 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Huda Karim is no longer in Engineering. Assign this task to someone else.")]
+    [InlineData("ar", "لم يعد Huda Karim في فريق Engineering. أسند هذه المهمة إلى شخص آخر.")]
+    public void A_task_to_reassign_says_who_left_which_team_and_offers_the_assignee_picker(string code, string warning)
+    {
+        UseLanguage(code);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true };
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(warning, pane.Find("#task-reassign").TextContent.Trim());
+        Assert.NotEmpty(pane.FindAll("#task-assignee option"));
         AssertFitsAPhone(pane);
     }
 

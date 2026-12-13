@@ -8,6 +8,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Intake;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -56,6 +57,24 @@ public sealed class IntakePageTests : LocalisedContextBase
         Assert.Equal(requester, page.Find("#intake-task-21 .intake-requester").TextContent.Trim());
         Assert.Equal(suggested, page.Find("#intake-task-21 .intake-suggested").TextContent.Trim());
         Assert.Equal(empty, page.Find("#intake-team-2 p").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Needs reassignment", "Assigned to Omar Salem")]
+    [InlineData("ar", "بحاجة إلى إعادة إسناد", "مسندة إلى Omar Salem")]
+    public void Tasks_to_reassign_are_listed_apart_under_their_team(string code, string heading, string assigned)
+    {
+        UseLanguage(code);
+        _intake.Groups[1] = _intake.Groups[1] with { ToReassign = [new ReassignmentRow(21, "Ink the hero", WorkStatus.InProgress, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"))] };
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Empty(page.FindAll("#reassign-team-1"));
+        Assert.Equal(heading, page.Find("#reassign-team-2 h3").TextContent.Trim());
+        Assert.Equal("/teams/1/intake?task=21", page.Find("#reassign-task-21 a").GetAttribute("href"));
+        Assert.Equal(assigned, page.Find("#reassign-task-21 .reassign-assignee").TextContent.Trim());
+        Assert.Empty(page.FindAll("#intake-tasks-2"));
         AssertFitsAPhone(page);
     }
 

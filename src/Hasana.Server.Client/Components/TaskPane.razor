@@ -114,6 +114,12 @@
                             <span id="task-team" class="badge badge-ghost"><UserText Text="@team.Name"/></span>
                         }
                     </div>
+                    @if (task.IsToReassign && task.Assignee is { } gone && task.AssigneeTeam is { } left)
+                    {
+                        <p id="task-reassign" class="alert alert-warning alert-soft text-sm" role="note">
+                            <span>@Localizer.WithUserText("AssigneeLeftTeam", gone.Name, left.Name)</span>
+                        </p>
+                    }
                     @if (task.SuggestedAssignee is { } suggested)
                     {
                         <p id="task-suggested" class="text-muted text-sm">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</p>

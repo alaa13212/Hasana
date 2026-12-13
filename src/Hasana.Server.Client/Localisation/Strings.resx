@@ -2334,4 +2334,13 @@
   <data name="RefusalUnknownAgentAccess" xml:space="preserve">
     <value>Choose what the agent may do.</value>
   </data>
+  <data name="ToReassign" xml:space="preserve">
+    <value>Needs reassignment</value>
+  </data>
+  <data name="AssigneeLeftTeam" xml:space="preserve">
+    <value>{0} is no longer in {1}. Assign this task to someone else.</value>
+  </data>
+  <data name="AssignedToPerson" xml:space="preserve">
+    <value>Assigned to {0}</value>
+  </data>
 </root>

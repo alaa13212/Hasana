@@ -16,6 +16,10 @@
             <button type="button" class="list-col-grow link text-start" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
                 <UserText Text="@subtask.Name"/>
             </button>
+            @if (subtask.IsToReassign)
+            {
+                <ReassignmentFlag/>
+            }
             <TaskRowFacts Task="subtask"/>
         </ItemTemplate>
     </ItemList>

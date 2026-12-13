@@ -161,7 +161,7 @@
         if (opened is { IsNew: true } && Queue is not null)
             await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
         if (opened is { TaskId: null })
-            Navigation.NavigateTo(ConnectedAgentsPage.ROUTE);
+            Navigation.NavigateTo(opened is { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } ? IntakePage.PathOf(teamId) : ConnectedAgentsPage.ROUTE);
     }
 
     private void Close() => Navigation.NavigateTo(PathOf(Shown));

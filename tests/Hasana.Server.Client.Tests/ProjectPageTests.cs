@@ -1123,6 +1123,20 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Empty(_feed.Watching);
     }
 
+    [Theory]
+    [InlineData("en", "Needs reassignment")]
+    [InlineData("ar", "بحاجة إلى إعادة إسناد")]
+    public void A_row_of_a_task_to_reassign_says_so(string code, string flag)
+    {
+        UseLanguage(code);
+        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.ToDo, 0, IsToReassign: true)])] };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(flag, page.Find("#task-21 .reassign-flag").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
     private void ShowSetupAs(WorkStatus status) =>
         _projects.Launch = _projects.Launch with
         {

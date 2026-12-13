@@ -2334,4 +2334,13 @@
   <data name="RefusalUnknownAgentAccess" xml:space="preserve">
     <value>اختر ما يُسمح به للوكيل.</value>
   </data>
+  <data name="ToReassign" xml:space="preserve">
+    <value>بحاجة إلى إعادة إسناد</value>
+  </data>
+  <data name="AssigneeLeftTeam" xml:space="preserve">
+    <value>لم يعد {0} في فريق {1}. أسند هذه المهمة إلى شخص آخر.</value>
+  </data>
+  <data name="AssignedToPerson" xml:space="preserve">
+    <value>مسندة إلى {0}</value>
+  </data>
 </root>

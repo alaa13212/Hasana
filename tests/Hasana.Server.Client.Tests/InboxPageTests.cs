@@ -273,6 +273,19 @@ public sealed class InboxPageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Fact]
+    public void Opening_a_departure_goes_to_the_Intake_of_the_team_that_was_left()
+    {
+        UseLanguage("en");
+        _inbox.Items.Add(new InboxItemView(5, NoticeKind.LeftTeam, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, null, "Omar Salem left Art", StubInboxService.POSTED, true, TeamId: 1));
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        Show(InboxPage.PathOf(InboxView.TeamIntake, 5));
+
+        Assert.Equal([5L], _inbox.SeenItems);
+        Assert.EndsWith(IntakePage.PathOf(1), navigation.Uri);
+    }
+
     private IRenderedComponent<InboxPage> Show(string path)
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(path);
