@@ -116,7 +116,7 @@ public sealed class WorkChangeTests
     [InlineData("Places.Renumber(jobs);")]
     public async Task Saving_beside_numbering_compiled_in_the_layer_below_raises_HSN0021(string call)
     {
-        const string DOMAIN = """
+        const string domain = """
             using System.Collections.Generic;
 
             namespace Hasana.Domain
@@ -138,7 +138,7 @@ public sealed class WorkChangeTests
             class S { async Task Act(Microsoft.EntityFrameworkCore.DbContext db, List<Job> jobs) { CALL await db.SaveChangesAsync(); } }
             """.Replace("CALL", call);
 
-        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", DOMAIN), ("Sample", service));
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", domain), ("Sample", service));
 
         Assert.Contains("HSN0021", ids);
     }

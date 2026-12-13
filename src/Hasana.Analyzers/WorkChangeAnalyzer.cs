@@ -113,7 +113,7 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
     {
         public ConcurrentBag<(INamedTypeSymbol Type, Location Location)> Saves { get; } = new();
 
-        public ConcurrentBag<(ISymbol Caller, IMethodSymbol Target)> Calls { get; } = new();
+        public ConcurrentBag<(ISymbol Caller, ISymbol Target)> Calls { get; } = new();
 
         private ConcurrentDictionary<ISymbol, bool> Writers { get; } = new(SymbolEqualityComparer.Default);
 
@@ -125,7 +125,7 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
         /// <summary>The types with a member that changes a task or project, itself or through any number of calls.</summary>
         public HashSet<INamedTypeSymbol> WritingTypes()
         {
-            ILookup<ISymbol, ISymbol> callers = Calls.ToLookup(call => (ISymbol)call.Target, call => call.Caller, SymbolEqualityComparer.Default);
+            ILookup<ISymbol, ISymbol> callers = Calls.ToLookup(call => call.Target, call => call.Caller, SymbolEqualityComparer.Default);
             HashSet<ISymbol> writing = new(Writers.Keys, SymbolEqualityComparer.Default);
             Queue<ISymbol> unfollowed = new(writing);
             while (unfollowed.Count > 0)
