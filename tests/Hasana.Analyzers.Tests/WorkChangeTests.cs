@@ -37,9 +37,19 @@ public sealed class WorkChangeTests
             }
         }
 
-        namespace Hasana.Domain { public interface IWorkRecord { } }
+        namespace Hasana.Domain
+        {
+            public interface IWorkRecord { }
+            public interface IPlaced { int Place { get; set; } }
+        }
 
-        class Job : IWorkRecord { public string Name { get; set; } = ""; public int Count { get; set; } public List<Job> Parts { get; } = new(); public void Close() { } }
+        static class Places
+        {
+            public static void Number(IEnumerable<IPlaced> items) { foreach (IPlaced item in items) item.Place = 1; }
+            public static void Clear<T>(this IReadOnlyList<T> items) where T : class, IPlaced { foreach (T item in items) item.Place = 0; }
+        }
+
+        class Job : IWorkRecord, IPlaced { public int Place { get; set; } public string Name { get; set; } = ""; public int Count { get; set; } public List<Job> Parts { get; } = new(); public void Close() { } }
         class Note { public string Name { get; set; } = ""; public void Close() { } }
         class Db : DbContext { public DbSet<Job> Jobs => Set<Job>(); public DbSet<Note> Notes => Set<Note>(); }
 
@@ -78,6 +88,56 @@ public sealed class WorkChangeTests
         string[] ids = await RunAsync(source);
 
         Assert.Equal(["HSN0021"], ids);
+    }
+
+    [Theory]
+    [InlineData("Places.Number(jobs);")]
+    [InlineData("jobs.Clear<Job>();")]
+    [InlineData("IPlaced first = jobs[0]; first.Place++;")]
+    public async Task Saving_a_change_made_through_an_interface_of_a_task_raises_HSN0021(string body)
+    {
+        string[] ids = await RunAsync("class S { async Task Act(Db db, List<Job> jobs) { " + body + " await db.SaveChangesAsync(); } }");
+
+        Assert.Equal(["HSN0021"], ids);
+    }
+
+    [Theory]
+    [InlineData("class Marker { public void Mark(Job job) => job.Name = \"x\"; } class Passer { public void Pass(Job job) => new Marker().Mark(job); } class Relay { public void Send(Job job) => new Passer().Pass(job); } class S { async Task Act(Db db, Job job) { new Relay().Send(job); await db.SaveChangesAsync(); } }")]
+    [InlineData("class Walker { public void Walk(Job job, int left) { if (left > 0) Step(job, left); else job.Name = \"x\"; } void Step(Job job, int left) => Walk(job, left - 1); } class S { async Task Act(Db db, Job job) { new Walker().Walk(job, 3); await db.SaveChangesAsync(); } }")]
+    public async Task Saving_a_change_made_any_number_of_calls_away_raises_HSN0021(string source)
+    {
+        string[] ids = await RunAsync(source);
+
+        Assert.Equal(["HSN0021"], ids);
+    }
+
+    [Fact]
+    public async Task Saving_beside_numbering_compiled_in_the_layer_below_raises_HSN0021()
+    {
+        const string DOMAIN = """
+            using System.Collections.Generic;
+
+            namespace Hasana.Domain
+            {
+                public interface IWorkRecord { }
+                public interface IPlaced { int Place { get; set; } }
+                public class Job : IWorkRecord, IPlaced { public int Place { get; set; } }
+                public static class Places { public static void Number(IEnumerable<IPlaced> items) { foreach (IPlaced item in items) item.Place = 1; } }
+            }
+            """;
+        const string SERVICE = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            using Hasana.Domain;
+
+            namespace Microsoft.EntityFrameworkCore { public class DbContext { public Task<int> SaveChangesAsync() => Task.FromResult(0); } }
+
+            class S { async Task Act(Microsoft.EntityFrameworkCore.DbContext db, List<Job> jobs) { Places.Number(jobs); await db.SaveChangesAsync(); } }
+            """;
+
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", DOMAIN), ("Sample", SERVICE));
+
+        Assert.Contains("HSN0021", ids);
     }
 
     [Theory]

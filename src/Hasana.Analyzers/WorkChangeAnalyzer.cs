@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Hasana.Analyzers.Extensions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -38,7 +39,7 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
             || (context.Compilation.AssemblyName ?? string.Empty).EndsWith(TEST_SUFFIX, StringComparison.Ordinal))
             return;
 
-        Types types = new(workRecord, context.Compilation.GetTypeByMetadataName(DB_CONTEXT), context.Compilation.GetTypeByMetadataName(DB_SET));
+        Types types = new(context.Compilation, workRecord, context.Compilation.GetTypeByMetadataName(DB_CONTEXT), context.Compilation.GetTypeByMetadataName(DB_SET));
         context.RegisterOperationAction(operationContext => AnalyzeInvocation(operationContext, types), OperationKind.Invocation);
         context.RegisterOperationAction(operationContext => AnalyzeAssignment(operationContext, types),
             OperationKind.SimpleAssignment, OperationKind.CompoundAssignment, OperationKind.CoalesceAssignment, OperationKind.Increment, OperationKind.Decrement);
@@ -56,11 +57,11 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
         if (BULK_CHANGES.Contains(method.Name) && method.TypeArguments.Concat(method.ContainingType.TypeArguments).Any(types.IsWork))
             context.ReportDiagnostic(Diagnostic.Create(Descriptors.WORK_BULK_CHANGE, invocation.Syntax.GetLocation()));
         else if (SAVES.Contains(method.Name) && types.IsContext(receiver))
-            types.Saves.Add((TopType(context.ContainingSymbol), invocation.Syntax.GetLocation()));
-        else if (IsChange(invocation, types))
+            types.Saves.Add((context.ContainingSymbol.OutermostType(), invocation.Syntax.GetLocation()));
+        else if (IsChange(invocation, types) || types.IsOutsideNumbering(method))
             types.AddWriter(context.ContainingSymbol);
         else
-            types.Calls.Add((TopType(context.ContainingSymbol), method.ReducedFrom ?? method.OriginalDefinition));
+            types.Calls.Add((context.ContainingSymbol.OriginalDefinition, (method.ReducedFrom ?? method).OriginalDefinition));
     }
 
     /// <summary>Whether the call changes a task or project: through a set, the context, a list it holds, or a method of its own.</summary>
@@ -89,17 +90,16 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
             IAssignmentOperation assignment => assignment.Target,
             _ => ((IIncrementOrDecrementOperation)context.Operation).Target,
         };
-        if (!IsInModule(context.ContainingSymbol) && target is IPropertyReferenceOperation { Property.ContainingType: var owner } && types.IsWork(owner))
+        if (!IsInModule(context.ContainingSymbol) && target is IPropertyReferenceOperation { Property.ContainingType: var owner } && types.IsWorkOrPartOfIt(owner))
             types.AddWriter(context.ContainingSymbol);
     }
 
     private static void ReportSaves(CompilationAnalysisContext context, Types types)
     {
-        HashSet<ISymbol> writing = types.WritingMembers();
-        HashSet<ISymbol> callers = new(types.Calls.Where(call => writing.Contains(call.Target)).Select(call => call.Caller), SymbolEqualityComparer.Default);
+        HashSet<INamedTypeSymbol> writers = types.WritingTypes();
         foreach ((INamedTypeSymbol type, Location location) in types.Saves)
         {
-            if (types.Writers.ContainsKey(type) || callers.Contains(type))
+            if (writers.Contains(type))
                 context.ReportDiagnostic(Diagnostic.Create(Descriptors.WORK_SAVE, location, type.Name));
         }
     }
@@ -108,63 +108,83 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
 
     private static bool IsInModule(ISymbol symbol) => symbol.ContainingNamespace?.ToDisplayString() == MODULE_NAMESPACE;
 
-    private static INamedTypeSymbol TopType(ISymbol symbol)
-    {
-        INamedTypeSymbol type = symbol as INamedTypeSymbol ?? symbol.ContainingType;
-        while (type.ContainingType is { } outer)
-            type = outer;
-
-        return type;
-    }
-
     /// <summary>The types the rule reads, and what each compiled type does.</summary>
-    private sealed class Types(INamedTypeSymbol workRecord, INamedTypeSymbol? dbContext, INamedTypeSymbol? dbSet)
+    private sealed class Types(Compilation compilation, INamedTypeSymbol workRecord, INamedTypeSymbol? dbContext, INamedTypeSymbol? dbSet)
     {
-        public ConcurrentDictionary<INamedTypeSymbol, bool> Writers { get; } = new(SymbolEqualityComparer.Default);
-
         public ConcurrentBag<(INamedTypeSymbol Type, Location Location)> Saves { get; } = new();
 
-        public ConcurrentBag<(INamedTypeSymbol Caller, IMethodSymbol Target)> Calls { get; } = new();
+        public ConcurrentBag<(ISymbol Caller, IMethodSymbol Target)> Calls { get; } = new();
 
-        private ConcurrentDictionary<IMethodSymbol, bool> WritingMethods { get; } = new(SymbolEqualityComparer.Default);
+        private ConcurrentDictionary<ISymbol, bool> Writers { get; } = new(SymbolEqualityComparer.Default);
+
+        private Lazy<HashSet<ISymbol>> Positions { get; } = new(() => SettableWorkInterfaces(workRecord, compilation));
 
         /// <summary>Notes that <paramref name="symbol" /> changes a task or project itself.</summary>
-        public void AddWriter(ISymbol symbol)
-        {
-            Writers.TryAdd(TopType(symbol), true);
-            if (symbol is IMethodSymbol method)
-                WritingMethods.TryAdd(method.OriginalDefinition, true);
-        }
+        public void AddWriter(ISymbol symbol) => Writers.TryAdd(symbol.OriginalDefinition, true);
 
-        /// <summary>The methods that change a task or project, with the interface methods they implement.</summary>
-        public HashSet<ISymbol> WritingMembers()
+        /// <summary>The types with a member that changes a task or project, itself or through any number of calls.</summary>
+        public HashSet<INamedTypeSymbol> WritingTypes()
         {
-            HashSet<ISymbol> members = new(WritingMethods.Keys, SymbolEqualityComparer.Default);
-            foreach (IMethodSymbol method in WritingMethods.Keys)
+            ILookup<ISymbol, ISymbol> callers = Calls.ToLookup(call => (ISymbol)call.Target, call => call.Caller, SymbolEqualityComparer.Default);
+            HashSet<ISymbol> writing = new(Writers.Keys, SymbolEqualityComparer.Default);
+            Queue<ISymbol> unfollowed = new(writing);
+            while (unfollowed.Count > 0)
             {
-                INamedTypeSymbol type = method.ContainingType;
-                members.UnionWith(type.AllInterfaces
-                    .SelectMany(contract => contract.GetMembers().OfType<IMethodSymbol>())
-                    .Where(member => SymbolEqualityComparer.Default.Equals(type.FindImplementationForInterfaceMember(member), method)));
+                ISymbol member = unfollowed.Dequeue();
+                foreach (ISymbol next in callers[member].Concat(ContractsOf(member)))
+                {
+                    if (writing.Add(next))
+                        unfollowed.Enqueue(next);
+                }
             }
 
-            return members;
+            return new HashSet<INamedTypeSymbol>(writing.Select(member => member.OutermostType()), SymbolEqualityComparer.Default);
         }
+
+        /// <summary>
+        ///     Whether the method is compiled elsewhere and takes what tasks or projects are through an interface it can set, as
+        ///     numbering a list does.
+        /// </summary>
+        public bool IsOutsideNumbering(IMethodSymbol method) =>
+            !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, compilation.Assembly)
+            && method.OriginalDefinition.Parameters.Any(parameter => Positions.Value.Contains(ElementOf(parameter.Type)));
+
+        /// <summary>Whether a property of the type is one of a task or project: its own, or of an interface it sets them through.</summary>
+        public bool IsWorkOrPartOfIt(ITypeSymbol type) => IsWork(type) || Positions.Value.Contains(type.OriginalDefinition);
 
         public bool IsWork(ITypeSymbol? type) =>
             type is not null && (SymbolEqualityComparer.Default.Equals(type, workRecord) || type.AllInterfaces.Contains(workRecord, SymbolEqualityComparer.Default));
 
         public bool IsSet(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, dbSet);
 
-        public bool IsContext(ITypeSymbol? type)
-        {
-            for (ITypeSymbol? current = type; current is not null; current = current.BaseType)
-            {
-                if (SymbolEqualityComparer.Default.Equals(current, dbContext))
-                    return true;
-            }
+        public bool IsContext(ITypeSymbol? type) =>
+            type is not null && (SymbolEqualityComparer.Default.Equals(type, dbContext) || type.DerivesFrom(dbContext));
 
-            return false;
-        }
+        /// <summary>The interface methods the method implements.</summary>
+        private static IEnumerable<ISymbol> ContractsOf(ISymbol member) =>
+            member.ContainingType.AllInterfaces
+                .SelectMany(contract => contract.GetMembers().OfType<IMethodSymbol>())
+                .Where(contract => SymbolEqualityComparer.Default.Equals(member.ContainingType.FindImplementationForInterfaceMember(contract), member));
+
+        /// <summary>What a parameter of the type takes: its items when it is a list, else itself.</summary>
+        private static ITypeSymbol ElementOf(ITypeSymbol type) => type switch
+        {
+            IArrayTypeSymbol array => array.ElementType,
+            INamedTypeSymbol { TypeArguments.Length: 1 } list => list.TypeArguments[0],
+            _ => type,
+        };
+
+        /// <summary>The interfaces with a settable property that a task or project, or part of one, implements.</summary>
+        private static HashSet<ISymbol> SettableWorkInterfaces(INamedTypeSymbol workRecord, Compilation compilation) =>
+            new(TypesIn(workRecord.ContainingAssembly.GlobalNamespace)
+                    .Concat(TypesIn(compilation.Assembly.GlobalNamespace))
+                    .Where(type => type.TypeKind == TypeKind.Class && type.AllInterfaces.Contains(workRecord, SymbolEqualityComparer.Default))
+                    .SelectMany(type => type.AllInterfaces)
+                    .Where(contract => contract.GetMembers().OfType<IPropertySymbol>().Any(property => property.SetMethod is not null))
+                    .Select(contract => contract.OriginalDefinition),
+                SymbolEqualityComparer.Default);
+
+        private static IEnumerable<INamedTypeSymbol> TypesIn(INamespaceSymbol space) =>
+            space.GetTypeMembers().Concat(space.GetNamespaceMembers().SelectMany(TypesIn));
     }
 }
