@@ -19,8 +19,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Connecting_the_provider_stores_its_client_secret_encrypted_with_the_install_key()
     {
-        string database = await postgres.TakeDatabaseAsync();
-        await using HasanaServer server = new(database);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SetUpAsync(server);
 
         SignInProviderSettings settings = await ConnectAsync(server, admin);
@@ -30,7 +29,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         Assert.Equal(FakeSignInProvider.CLIENT_ID, provider.ClientId);
         Assert.Equal(["alnoor.example", "alnoor.sa"], provider.AllowedDomains);
         Assert.True(provider.HasRefreshTokens);
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         string stored = (await db.SignInProviders.SingleAsync(Ct)).EncryptedClientSecret;
         Assert.DoesNotContain(FakeSignInProvider.CLIENT_SECRET, stored);
         OrganisationSecrets secrets = new(new ConfigurationBuilder()
@@ -41,8 +40,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task A_first_provider_sign_in_joins_the_person_with_that_verified_email_then_the_subject_is_the_link()
     {
-        string database = await postgres.TakeDatabaseAsync();
-        await using HasanaServer server = new(database);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
 
         SignedInPerson? first = await server.SignInThroughProviderAsync(new CookieContainer(), HUDA with { Email = "Huda@AlNoor.example" });
@@ -51,14 +49,14 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         Assert.Equal("Huda Al-Harbi", first?.Name);
         Assert.True(first?.IsWorkspaceAdmin);
         Assert.Equal(first, later);
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         Assert.Equal(1, await db.People.CountAsync(Ct));
     }
 
     [Fact]
     public async Task A_verified_email_on_an_allowed_domain_that_nobody_has_joins_as_a_new_member()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
 
         SignedInPerson? sara = await server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Email = "sara@alnoor.sa" });
@@ -70,7 +68,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task A_verified_email_sent_as_the_text_true_signs_in()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
         server.Provider.ShouldSendEmailVerifiedAsText = true;
 
@@ -84,7 +82,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [InlineData("sara@sub.alnoor.example", true, false, Refusal.ProviderEmailNotAllowed)]
     public async Task Only_verified_emails_on_listed_domains_sign_in_through_the_provider(string email, bool isVerified, bool isText, Refusal expected)
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
         server.Provider.ShouldSendEmailVerifiedAsText = isText;
         CookieContainer browser = new();
@@ -99,7 +97,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Another_provider_account_with_a_linked_email_is_refused()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
         await server.SignInThroughProviderAsync(new CookieContainer(), HUDA);
 
@@ -112,7 +110,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task The_providers_answer_signs_in_only_the_browser_that_started_once()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
         CookieContainer browser = new();
         ISignInService signIn = server.Api<ISignInService>(browser);
@@ -132,7 +130,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [InlineData(null, "access_denied")]
     public async Task A_forged_or_failed_answer_is_refused(string? state, string? error)
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
         ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
         ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
@@ -146,7 +144,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task An_answer_more_than_10_minutes_after_the_start_is_refused()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
         ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
         ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
@@ -160,7 +158,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Without_a_provider_provider_sign_in_is_refused_and_not_offered()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await SetUpAsync(server);
         ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
 
@@ -175,7 +173,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Only_workspace_admins_see_or_connect_the_provider()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
         CookieContainer sara = new();
         await server.SignInThroughProviderAsync(sara, SARA);
@@ -191,7 +189,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task A_provider_whose_configuration_cannot_be_read_is_not_connected()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SetUpAsync(server);
         server.Provider.IsDown = true;
 
@@ -204,7 +202,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task A_provider_that_states_another_issuer_is_not_connected()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SetUpAsync(server);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
@@ -221,7 +219,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [InlineData(FakeSignInProvider.ISSUER, "c", "s", "alnoor.example, localhost", Refusal.InvalidAllowedDomains)]
     public async Task An_incomplete_connection_is_refused(string issuer, string clientId, string secret, string domains, Refusal expected)
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SetUpAsync(server);
         SignInProviderForm form = new() { Issuer = issuer, ClientId = clientId, ClientSecret = secret, AllowedDomains = domains };
 
@@ -233,8 +231,13 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Without_the_install_secret_key_no_provider_is_connected()
     {
-        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(),
-            builder => builder.UseSetting(OrganisationSecrets.KEY_SETTING, string.Empty));
+        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
+        await using HasanaServer custom = new(database.ConnectionString, builder =>
+        {
+            HasanaServer.WebOnly(builder);
+            builder.UseSetting(OrganisationSecrets.KEY_SETTING, string.Empty);
+        });
+        await using HasanaSession server = new(custom, custom.Clock);
         CookieContainer admin = await SetUpAsync(server);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => ConnectAsync(server, admin));
@@ -245,7 +248,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Password_sign_in_turns_off_once_the_admin_has_signed_in_through_the_provider()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SetUpAsync(server);
         await ConnectAsync(server, admin);
         ISignInProviderService settings = server.Api<ISignInProviderService>(admin);
@@ -270,7 +273,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Reconnecting_the_same_provider_keeps_everyone_linked()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SetUpAsync(server);
         await ConnectAsync(server, admin);
         await server.SignInThroughProviderAsync(admin, HUDA);
@@ -285,7 +288,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_connects_the_provider_and_switches_the_first_admin_to_it()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer browser = new();
 
         SetupOutcome outcome = await server.Api<ISetupService>(browser).SetUpAsync(SetupWithProvider(), Ct);
@@ -301,7 +304,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_tells_the_admin_of_a_provider_without_refresh_tokens_that_deactivation_is_the_fast_path_for_leavers()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         server.Provider.HasRefreshTokens = false;
         CookieContainer browser = new();
 
@@ -314,7 +317,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_keeps_a_password_admin_beside_a_provider()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
 
         await server.Api<ISetupService>().SetUpAsync(
             SetupWithProvider(form => (form.ShouldAdminUseProvider, form.Password) = (false, SetupTests.PASSWORD)), Ct);
@@ -331,7 +334,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [InlineData(false, "alnoor.example", Refusal.NoSignInProvider)]
     public async Task Setup_never_switches_the_first_admin_to_a_provider_they_cannot_sign_in_with(bool shouldConnect, string domains, Refusal expected)
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         ISetupService setup = server.Api<ISetupService>();
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
@@ -342,7 +345,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     }
 
     /// <summary>A browser in which the first workspace admin has set the install up with a password.</summary>
-    internal static async Task<CookieContainer> SetUpAsync(HasanaServer server)
+    internal static async Task<CookieContainer> SetUpAsync(HasanaSession server)
     {
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
@@ -350,7 +353,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     }
 
     /// <summary>Connects the fake provider for alnoor.example and alnoor.sa as the workspace admin in <paramref name="admin" />.</summary>
-    internal static Task<SignInProviderSettings> ConnectAsync(HasanaServer server, CookieContainer admin) =>
+    internal static Task<SignInProviderSettings> ConnectAsync(HasanaSession server, CookieContainer admin) =>
         server.Api<ISignInProviderService>(admin).ConnectAsync(Form(), Ct);
 
     private static PasswordSignIn AdminPassword() => new() { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD };

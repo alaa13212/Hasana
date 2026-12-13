@@ -9,7 +9,7 @@ public sealed class WalkingSkeletonTests(PostgresContainer postgres)
     [Fact]
     public async Task The_shell_fetches_the_release_and_schema_through_the_API()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = postgres.SharedSession();
 
         AboutInfo about = await server.Api<IAboutService>().GetAboutAsync(Ct);
 
@@ -21,16 +21,17 @@ public sealed class WalkingSkeletonTests(PostgresContainer postgres)
     [Fact]
     public async Task A_server_refuses_to_start_on_a_schema_newer_than_it_knows()
     {
-        string database = await postgres.TakeDatabaseAsync();
-        await using (HasanaServer current = new(database))
-            current.CreateClient();
-
-        await TestDatabase.MigrateAsANewerReleaseWouldAsync(database, Ct);
-
-        await using HasanaServer older = new(database);
-        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => older.CreateClient());
-        Assert.Contains("schema is newer than this Hasana release", refusal.Message);
-
-        await TestDatabase.ForgetTheNewerReleaseAsync(database, Ct);
+        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
+        await TestDatabase.MigrateAsANewerReleaseWouldAsync(database.ConnectionString, Ct);
+        try
+        {
+            await using HasanaServer older = new(database.ConnectionString, shouldPrepareDatabase: true);
+            InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => older.CreateClient());
+            Assert.Contains("schema is newer than this Hasana release", refusal.Message);
+        }
+        finally
+        {
+            await TestDatabase.ForgetTheNewerReleaseAsync(database.ConnectionString, Ct);
+        }
     }
 }

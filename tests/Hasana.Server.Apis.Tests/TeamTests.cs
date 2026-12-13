@@ -1,12 +1,7 @@
-using System.Net;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Application.Setup;
-using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
-using Hasana.Domain.People;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -15,21 +10,16 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private string _database = string.Empty;
-    private HasanaServer _server = null!;
+    private TestWorkspace _workspace = null!;
     private Caller _admin = null!;
 
     public async ValueTask InitializeAsync()
     {
-        _database = await postgres.TakeDatabaseAsync();
-        _server = new HasanaServer(_database);
-        CookieContainer browser = new();
-        await _server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
-        SignInState state = await _server.Api<ISignInService>(browser).GetStateAsync(Ct);
-        _admin = new Caller(state.Person!.Id, _server.Api<ITeamService>(browser));
+        _workspace = await TestWorkspace.StartAsync(postgres);
+        _admin = new Caller(_workspace.Admin.Id, _workspace.Admin.Teams);
     }
 
-    public async ValueTask DisposeAsync() => await _server.DisposeAsync();
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
     public async Task A_workspace_admin_builds_a_tree_of_any_depth()
@@ -38,13 +28,14 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
         long characters = await _admin.CreateTeamAsync("Characters", art);
         long rigging = await _admin.CreateTeamAsync("Rigging", characters);
         long faces = await _admin.CreateTeamAsync("Faces", rigging);
+        HashSet<long> created = [art, characters, rigging, faces];
 
         TeamList list = await _admin.Teams.GetTeamsAsync(Ct);
 
         Assert.True(list.CanCreateTopTeam);
         Assert.Equal(
             [("Art", (long?)null), ("Characters", art), ("Faces", rigging), ("Rigging", characters)],
-            list.Teams.Select(team => (team.Name, team.ParentId)));
+            list.Teams.Where(team => created.Contains(team.Id)).Select(team => (team.Name, team.ParentId)));
         Assert.Equal(TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move, Find(list, faces).Rights.Rights);
     }
 
@@ -185,11 +176,11 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
         Caller artDirector = await AddPersonAsync("Saad Al-Qahtani");
         await _admin.Teams.SetMemberAsync(artDirector.AsMemberOf(art, TeamRole.Lead), Ct);
 
-        using IServiceScope scope = _server.Services.CreateScope();
+        using IServiceScope scope = _workspace.Server.Services.CreateScope();
         ITeamRights rights = scope.ServiceProvider.GetRequiredService<ITeamRights>();
 
         Assert.Equal(Find(await artDirector.Teams.GetTeamsAsync(Ct), characters).Rights, await rights.GetAsync(artDirector.Id, characters, Ct));
-        Assert.Equal(TeamRights.NONE, await rights.GetAsync(artDirector.Id, characters + 100, Ct));
+        Assert.Equal(TeamRights.NONE, await rights.GetAsync(artDirector.Id, TestWorkspace.UNKNOWN_ID, Ct));
     }
 
     [Fact]
@@ -239,10 +230,10 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
         long art = await _admin.CreateTeamAsync("Art");
 
         await AssertRefusedAsync(Refusal.MissingTeamName, () => _admin.CreateTeamAsync("   "));
-        await AssertRefusedAsync(Refusal.UnknownTeam, () => _admin.CreateTeamAsync("Characters", art + 100));
-        await AssertRefusedAsync(Refusal.UnknownTeam, () => _admin.Teams.GetMembersAsync(art + 100, Ct));
+        await AssertRefusedAsync(Refusal.UnknownTeam, () => _admin.CreateTeamAsync("Characters", TestWorkspace.UNKNOWN_ID));
+        await AssertRefusedAsync(Refusal.UnknownTeam, () => _admin.Teams.GetMembersAsync(TestWorkspace.UNKNOWN_ID, Ct));
         await AssertRefusedAsync(Refusal.UnknownPerson,
-            () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = _admin.Id + 100, Role = TeamRole.Member }, Ct));
+            () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = TestWorkspace.UNKNOWN_ID, Role = TeamRole.Member }, Ct));
         await AssertRefusedAsync(Refusal.UnknownPerson, () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, Role = TeamRole.Member }, Ct));
         await AssertRefusedAsync(Refusal.UnknownRole,
             () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = _admin.Id, Role = (TeamRole)42 }, Ct));
@@ -253,7 +244,10 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
     {
         Caller mona = await AddPersonAsync("Mona Al-Saud");
 
-        Assert.Equal(["Huda Al-Harbi", "Mona Al-Saud"], (await mona.Teams.GetPeopleAsync(Ct)).Select(person => person.Name));
+        IReadOnlyList<PersonSummary> people = await mona.Teams.GetPeopleAsync(Ct);
+
+        Assert.Contains(people, person => person.Id == _admin.Id && person.Name == "Huda Al-Harbi");
+        Assert.Contains(people, person => person.Id == mona.Id && person.Name == "Mona Al-Saud");
     }
 
     private static TeamSummary Find(TeamList list, long teamId) => list.Teams.Single(team => team.Id == teamId);
@@ -261,21 +255,10 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
     private static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
         Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
-    /// <summary>A person with a password account, added straight to the database and signed in in a browser of their own.</summary>
     private async Task<Caller> AddPersonAsync(string name)
     {
-        string email = $"{name.Replace(' ', '.').ToLowerInvariant()}@alnoor.example";
-        Person person = new() { Name = name, Email = email, CreatedAt = HasanaServer.START };
-        person.PasswordHash = new PasswordHasher<Person>().HashPassword(person, SetupTests.PASSWORD);
-        await using (HasanaDbContext db = TestDatabase.Open(_database))
-        {
-            db.People.Add(person);
-            await db.SaveChangesAsync(Ct);
-        }
-
-        CookieContainer browser = new();
-        await _server.Api<ISignInService>(browser).SignInAsync(new PasswordSignIn { Email = email, Password = SetupTests.PASSWORD }, Ct);
-        return new Caller(person.Id, _server.Api<ITeamService>(browser));
+        TestWorkspace.Member person = await _workspace.AddPersonAsync(name);
+        return new Caller(person.Id, person.Teams);
     }
 
     /// <summary>A signed-in person and the team service as their browser calls it.</summary>

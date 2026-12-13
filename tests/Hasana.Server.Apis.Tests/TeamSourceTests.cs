@@ -22,8 +22,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private string _database = string.Empty;
-    private HasanaServer _server = null!;
+    private HasanaSession _server = null!;
     private ITeamSourceService _source = null!;
     private ITeamService _teams = null!;
     private IOrganisationSettingsService _settings = null!;
@@ -32,8 +31,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _database = await postgres.TakeDatabaseAsync();
-        _server = new HasanaServer(_database);
+        _server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(_server);
         await SignInProviderTests.ConnectAsync(_server, admin);
         await _server.SignInThroughProviderAsync(admin, HUDA);
@@ -117,7 +115,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(Refusal.ProviderGroupsMissing, refusal.Reason);
         Assert.Null((await _server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person);
-        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await using HasanaDbContext db = _server.OpenDatabase();
         Assert.False(await db.People.AnyAsync(person => person.Email == SARA.Email, Ct));
     }
 
@@ -245,7 +243,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_providers_groups_cannot_be_the_source_while_no_provider_is_connected()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         ITeamSourceService source = server.Api<ITeamSourceService>(admin);
         await source.MapGroupAsync(new GroupMappingForm { Group = "directory-admins", IsWorkspaceAdmin = true }, Ct);
@@ -274,7 +272,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_mapping_names_a_group_a_known_team_and_a_role()
     {
         await AssertRefusedAsync(Refusal.MissingGroupName, () => _source.MapGroupAsync(Map("  ", (_art, TeamRole.Lead)), Ct));
-        await AssertRefusedAsync(Refusal.UnknownTeam, () => _source.MapGroupAsync(Map("art-staff", (_art + 100, TeamRole.Lead)), Ct));
+        await AssertRefusedAsync(Refusal.UnknownTeam, () => _source.MapGroupAsync(Map("art-staff", (TestWorkspace.UNKNOWN_ID, TeamRole.Lead)), Ct));
         await AssertRefusedAsync(Refusal.UnknownTeam, () => _source.MapGroupAsync(new GroupMappingForm { Group = "art-staff" }, Ct));
         await AssertRefusedAsync(Refusal.UnknownRole, () => _source.MapGroupAsync(Map("art-staff", (_art, (TeamRole)42)), Ct));
         await AssertRefusedAsync(Refusal.UnknownGroupMapping, () => _source.UnmapGroupAsync(9999, Ct));
@@ -314,7 +312,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _source.MapGroupAsync(Map("art-staff", (_art, TeamRole.Lead)), Ct);
 
-        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await using HasanaDbContext db = _server.OpenDatabase();
         await db.Database.ExecuteSqlAsync($"DELETE FROM teams WHERE id = {_art}", Ct);
 
         Assert.Empty((await _source.GetAsync(Ct)).Mappings);
@@ -343,7 +341,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
     private async Task<long> PersonIdAsync(string email)
     {
-        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await using HasanaDbContext db = _server.OpenDatabase();
         return (await db.People.SingleAsync(person => person.Email == email, Ct)).Id;
     }
 

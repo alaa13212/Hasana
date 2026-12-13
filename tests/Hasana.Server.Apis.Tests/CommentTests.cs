@@ -73,7 +73,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
-        long missing = secret + secretTask + 1000;
+        const long missing = TestWorkspace.UNKNOWN_ID;
         string markdown = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{secretTask}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{secret}) [Plan](hasana:portfolio/1)";
         string absent = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{missing}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{missing}) [Plan](hasana:portfolio/1)";
         await CommentAsync(_monaComments, "Unrelated");
@@ -141,8 +141,8 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => CommentAsync(_monaComments, "   "));
         await TestWorkspace.AssertRefusedAsync(Refusal.CommentTooLong, () => CommentAsync(_monaComments, new string('x', Comment.MAX_BODY_LENGTH + 1)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
-            () => _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task + 100, Body = "Hello" }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _monaComments.GetCommentsAsync(_task + 100, Ct));
+            () => _monaComments.AddCommentAsync(new NewCommentForm { TaskId = TestWorkspace.UNKNOWN_ID, Body = "Hello" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _monaComments.GetCommentsAsync(TestWorkspace.UNKNOWN_ID, Ct));
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.CommentChangeNotAllowed, () => _omarComments.DeleteCommentAsync(id, Ct));
         await _monaComments.DeleteCommentAsync(id, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownComment, () => _omarComments.RestoreCommentAsync(id, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownComment, () => _monaComments.DeleteCommentAsync(id + 100, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownComment, () => _monaComments.DeleteCommentAsync(TestWorkspace.UNKNOWN_ID, Ct));
     }
 
     private Task<long> CommentAsync(ICommentService author, string body) => author.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body }, Ct);

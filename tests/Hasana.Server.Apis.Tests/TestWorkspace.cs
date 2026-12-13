@@ -14,35 +14,80 @@ using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>A set-up workspace on its own database, its workspace admin signed in, with people added and signed in on demand.</summary>
+/// <summary>A set-up workspace on a shared or isolated database, its workspace admin signed in, with people added and signed in on demand.</summary>
 internal sealed class TestWorkspace : IAsyncDisposable
 {
+    /// <summary>An entity id guaranteed not to exist in the test database.</summary>
+    public const long UNKNOWN_ID = 999_999_999;
+
+    private static readonly string PASSWORD_HASH = CreateFastPasswordHash();
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly string _database;
+    private readonly PostgresContainer _postgres;
     private readonly List<HasanaServer> _others = new();
+    private readonly IsolatedDatabase? _isolatedDatabase;
 
-    public HasanaServer Server { get; }
+    public HasanaSession Server { get; }
 
     public Member Admin { get; private set; } = null!;
 
-    private TestWorkspace(string database, HasanaServer server)
+    private TestWorkspace(PostgresContainer postgres, HasanaSession server, IsolatedDatabase? isolatedDatabase = null)
     {
-        _database = database;
+        _postgres = postgres;
         Server = server;
+        _isolatedDatabase = isolatedDatabase;
     }
 
-    public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null)
+    /// <summary>Starts a workspace on the shared set-up server and database.</summary>
+    public static Task<TestWorkspace> StartAsync(PostgresContainer postgres)
     {
-        string database = await postgres.TakeDatabaseAsync();
-        TestWorkspace workspace = new(database, new HasanaServer(database, configure));
+        TestWorkspace workspace = new(postgres, postgres.SharedSession());
+        workspace.Admin = workspace.SignedIn(postgres.NewAdminBrowser(), (postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
+        return Task.FromResult(workspace);
+    }
+
+    /// <summary>Starts a workspace on the shared set-up server with the extra MCP test tools registered.</summary>
+    public static Task<TestWorkspace> StartWithAgentToolsAsync(PostgresContainer postgres)
+    {
+        TestWorkspace workspace = new(postgres, postgres.AgentToolsSession());
+        workspace.Admin = workspace.SignedIn(postgres.NewAdminBrowser(), (postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
+        return Task.FromResult(workspace);
+    }
+
+    /// <summary>Starts a custom-configured server against the shared set-up database.</summary>
+    public static Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
+    {
+        HasanaServer server = new(postgres.SharedDatabase, configure);
+        HasanaSession session = new(server, server.Clock, () => server.DisposeAsync());
+        TestWorkspace workspace = new(postgres, session);
+        workspace.Admin = workspace.SignedIn(postgres.NewAdminBrowser(), (postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
+        return Task.FromResult(workspace);
+    }
+
+    /// <summary>Starts a workspace on its own isolated database, using a pooled server unless <paramref name="configure" /> is set.</summary>
+    public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null)
+    {
+        HasanaSession session;
+        IsolatedDatabase? isolatedDatabase = null;
+        if (configure is null)
+            session = await postgres.TakeIsolatedSessionAsync();
+        else
+        {
+            isolatedDatabase = await postgres.TakeIsolatedDatabaseAsync();
+            HasanaServer server = new(isolatedDatabase.ConnectionString, configure);
+            session = new HasanaSession(server, server.Clock, () => server.DisposeAsync());
+        }
+
+        TestWorkspace workspace = new(postgres, session, isolatedDatabase);
         CookieContainer browser = new();
         await workspace.Server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         SignInState state = await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct);
-        workspace.Admin = workspace.SignedIn(browser, state.Person!.Id);
+        workspace.Admin = workspace.SignedIn(browser, (state.Person!.Id, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
         return workspace;
     }
 
@@ -56,66 +101,92 @@ internal sealed class TestWorkspace : IAsyncDisposable
             await other.DisposeAsync();
 
         await Server.DisposeAsync();
+        if (_isolatedDatabase is not null)
+            await _isolatedDatabase.DisposeAsync();
     }
 
     /// <summary>Another web container on this workspace's database, as a second container of the same install.</summary>
     public HasanaServer AddServer(Action<IWebHostBuilder>? configure = null)
     {
-        HasanaServer other = new(_database, configure);
+        HasanaServer other = new(Server.Database, configure ?? HasanaServer.WebOnly);
         _others.Add(other);
         return other;
     }
 
-    public async Task<long> CreateTeamAsync(string name, long? parentId = null) =>
-        await Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = name, ParentId = parentId }, Ct);
+    public async Task<long> CreateTeamAsync(string name, long? parentId = null)
+    {
+        Team team = new() { Name = name.Trim(), ParentId = parentId, CreatedAt = Server.Clock.GetUtcNow() };
+        await using HasanaDbContext db = Server.OpenDatabase();
+        db.Teams.Add(team);
+        await db.SaveChangesAsync(Ct);
+        return team.Id;
+    }
 
     /// <summary>Direct access to this workspace's database.</summary>
-    public HasanaDbContext OpenDatabase() => TestDatabase.Open(_database);
+    public HasanaDbContext OpenDatabase() => Server.OpenDatabase();
 
     /// <summary>Makes a team lead-only.</summary>
     public async Task MakeLeadOnlyAsync(long teamId)
     {
-        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await using HasanaDbContext db = Server.OpenDatabase();
         await db.Teams.Where(team => team.Id == teamId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.IsLeadOnly, true), Ct);
     }
 
     /// <summary>Lets a team's members claim from its Intake.</summary>
     public async Task AllowClaimingAsync(long teamId)
     {
-        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await using HasanaDbContext db = Server.OpenDatabase();
         await db.Teams.Where(team => team.Id == teamId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.IsClaimingAllowed, true), Ct);
     }
 
     /// <summary>A person with a password account, added straight to the database, signed in in a browser of their own.</summary>
-    public async Task<Member> AddPersonAsync(string name)
+    public Task<Member> AddPersonAsync(string name) => AddAccountAsync(new AccountSpec(name, IsAdmin: false));
+
+    /// <summary>A workspace admin with a password account, added straight to the database, signed in in a browser of their own.</summary>
+    public Task<Member> AddAdminAsync(string name) => AddAccountAsync(new AccountSpec(name, IsAdmin: true));
+
+    /// <summary>A new person with the team and role of <paramref name="seat" />.</summary>
+    public Task<Member> AddPersonToAsync(string name, (long TeamId, TeamRole Role) seat) =>
+        AddAccountAsync(new AccountSpec(name, IsAdmin: false, seat));
+
+    private async Task<Member> AddAccountAsync(AccountSpec account)
     {
-        string email = $"{name.Replace(' ', '.').ToLowerInvariant()}@alnoor.example";
-        Person person = new() { Name = name, Email = email, CreatedAt = HasanaServer.START };
-        person.PasswordHash = new PasswordHasher<Person>().HashPassword(person, SetupTests.PASSWORD);
-        await using (HasanaDbContext db = TestDatabase.Open(_database))
+        string slug = account.Name.Replace(' ', '.').ToLowerInvariant();
+        string email = $"{slug}.{_postgres.NextUniqueId()}@alnoor.example";
+        Person person = new()
+        {
+            Name = account.Name,
+            Email = email,
+            PasswordHash = PASSWORD_HASH,
+            IsWorkspaceAdmin = account.IsAdmin,
+            CreatedAt = HasanaServer.START,
+        };
+        await using (HasanaDbContext db = Server.OpenDatabase())
         {
             db.People.Add(person);
+            if (account.Seat is { } membership)
+                db.TeamMemberships.Add(new TeamMembership { TeamId = membership.TeamId, Person = person, Role = membership.Role });
+
             await db.SaveChangesAsync(Ct);
         }
 
-        CookieContainer browser = new();
-        await Server.Api<ISignInService>(browser).SignInAsync(new PasswordSignIn { Email = email, Password = SetupTests.PASSWORD }, Ct);
-        return SignedIn(browser, person.Id);
+        CookieContainer browser = Server.CreateSessionBrowser(person.Id);
+        return SignedIn(browser, (person.Id, email));
     }
 
-    /// <summary>A new person with the team and role of <paramref name="seat" />.</summary>
-    public async Task<Member> AddPersonToAsync(string name, (long TeamId, TeamRole Role) seat)
+    private Member SignedIn(CookieContainer browser, (long Id, string Email) account) =>
+        new(account.Id, account.Email, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionRequestService>(browser));
+
+    private static string CreateFastPasswordHash()
     {
-        Member person = await AddPersonAsync(name);
-        await Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = seat.TeamId, PersonId = person.Id, Role = seat.Role }, Ct);
-        return person;
+        PasswordHasher<Person> hasher = new(Options.Create(new PasswordHasherOptions { IterationCount = 1 }));
+        return hasher.HashPassword(new Person(), SetupTests.PASSWORD);
     }
 
-    private Member SignedIn(CookieContainer browser, long id) =>
-        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionRequestService>(browser));
+    private readonly record struct AccountSpec(string Name, bool IsAdmin, (long TeamId, TeamRole Role)? Seat = null);
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
-    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections, IDecisionRequestService DecisionRequests)
+    internal sealed record Member(long Id, string Email, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections, IDecisionRequestService DecisionRequests)
     {
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
 

@@ -215,7 +215,7 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Files(_omar).Service.RemoveAsync(id, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => AddAsync(_huda));
         Assert.False(Assert.Single((await DeliverableAsync(_sara)).Rounds[^1].Attachments!).CanRemove);
-        Assert.Single(_workspace.Server.Files.Keys);
+        Assert.Equal(HttpStatusCode.OK, await Files(_mona).DownloadStatusAsync(id));
     }
 
     [Fact]

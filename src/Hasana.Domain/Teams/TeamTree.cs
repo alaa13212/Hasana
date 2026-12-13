@@ -5,6 +5,8 @@ public sealed class TeamTree
 {
     private readonly Dictionary<long, long?> _parents;
 
+    public IReadOnlyCollection<long> TeamIds => _parents.Keys;
+
     public TeamTree(IEnumerable<TeamNode> teams) => _parents = teams.ToDictionary(team => team.Id, team => team.ParentId);
 
     public bool Contains(long teamId) => _parents.ContainsKey(teamId);

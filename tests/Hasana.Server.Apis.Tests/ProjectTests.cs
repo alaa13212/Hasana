@@ -23,7 +23,9 @@ public sealed class ProjectTests(PostgresContainer postgres)
 
         Assert.Equal(
             [(ideas, "Ideas", ProjectKind.Backlog, art, "Art"), (sprint, "Spring release", ProjectKind.Delivery, art, "Art")],
-            (await mona.Projects.GetProjectsAsync(Ct)).Select(project => (project.Id, project.Name, project.Kind, project.TeamId, project.TeamName)));
+            (await mona.Projects.GetProjectsAsync(Ct))
+                .Where(project => project.TeamId == art)
+                .Select(project => (project.Id, project.Name, project.Kind, project.TeamId, project.TeamName)));
     }
 
     [Theory]
@@ -55,7 +57,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => outsider.CreateProjectAsync("Spring release", art));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => workspace.Admin.CreateProjectAsync("Spring release", art));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => artMember.CreateProjectAsync("Rigging", characters));
-        Assert.Empty(await workspace.Admin.Projects.GetProjectsAsync(Ct));
+        Assert.DoesNotContain(await workspace.Admin.Projects.GetProjectsAsync(Ct), project => project.TeamId == art || project.TeamId == characters);
     }
 
     [Fact]
@@ -66,9 +68,9 @@ public sealed class ProjectTests(PostgresContainer postgres)
         long characters = await workspace.CreateTeamAsync("Characters", art);
         TestWorkspace.Member artDirector = await workspace.AddPersonToAsync("Saad Al-Qahtani", (art, TeamRole.Lead));
 
-        await artDirector.CreateProjectAsync("Rigging", characters);
+        long project = await artDirector.CreateProjectAsync("Rigging", characters);
 
-        Assert.Equal(characters, Assert.Single(await artDirector.Projects.GetProjectsAsync(Ct)).TeamId);
+        Assert.Equal(characters, (await artDirector.Projects.GetProjectsAsync(Ct)).Single(item => item.Id == project).TeamId);
     }
 
     [Fact]
@@ -283,14 +285,14 @@ public sealed class ProjectTests(PostgresContainer postgres)
         long project = await mona.CreateProjectAsync("Spring release", art);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingProjectName, () => mona.CreateProjectAsync("  ", art));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => mona.CreateProjectAsync("Ideas", art + 100));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => mona.CreateProjectAsync("Ideas", TestWorkspace.UNKNOWN_ID));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Ideas" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProjectKind, () => mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Ideas", TeamId = art, Kind = (ProjectKind)42 }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project + 100 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = TestWorkspace.UNKNOWN_ID }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingSectionName,
             () => mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = " " }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject,
-            () => mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project + 100, Name = "Design" }, Ct));
+            () => mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = TestWorkspace.UNKNOWN_ID, Name = "Design" }, Ct));
     }
 
     private static async Task<string[]> NamesAsync(TestWorkspace.Member member, ProjectQuery query) => Names(await member.Projects.GetProjectAsync(query, Ct));

@@ -11,6 +11,12 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>The keys something is kept under.</summary>
     public IReadOnlyCollection<string> Keys => _files.Keys.ToList();
 
+    /// <summary>Whether content is kept under <paramref name="key" />.</summary>
+    public bool Contains(string key) => _files.ContainsKey(key);
+
+    /// <summary>Removes every stored file between isolated tests.</summary>
+    public void Clear() => _files.Clear();
+
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
         using MemoryStream copy = new();

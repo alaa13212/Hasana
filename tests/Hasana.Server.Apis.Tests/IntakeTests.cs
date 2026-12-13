@@ -105,7 +105,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     {
         TestWorkspace.Member nobody = await _workspace.AddPersonAsync("Nora Aziz");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _mona.AssignTeamAsync(_task, _engineering + 1000));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _mona.AssignTeamAsync(_task, TestWorkspace.UNKNOWN_ID));
         await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotInTeam, () => _mona.AssignAsync(_task, nobody.Id));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task }, Ct));
         Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).AssigneeTeam);
@@ -116,10 +116,12 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _workspace.AddPersonToAsync("Gus Farouk", (_engineering, TeamRole.Guest));
 
-        IReadOnlyList<TeamChoice> teams = await _mona.Tasks.GetDestinationsAsync(_task, Ct);
+        IReadOnlyList<TeamChoice> teams = (await _mona.Tasks.GetDestinationsAsync(_task, Ct))
+            .Where(team => team.Id == _art || team.Id == _engineering)
+            .ToList();
 
         Assert.Equal(["Art", "Engineering"], teams.Select(team => team.Name));
-        Assert.Equal(["Lina Haddad", "Omar Salem"], teams[1].People.Select(person => person.Name));
+        Assert.Equal(["Lina Haddad", "Omar Salem"], teams.Single(team => team.Id == _engineering).People.Select(person => person.Name));
     }
 
     [Fact]
@@ -166,7 +168,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([_task], Assert.Single(await IntakeAsync(_omar, _engineering)).Tasks.Select(row => row.Id));
         Assert.Equal([_task, hidden], Assert.Single(await IntakeAsync(_lina, _engineering)).Tasks.Select(row => row.Id));
         Assert.Equal([_task, hidden], Assert.Single(await IntakeAsync(_mona, _engineering)).Tasks.Select(row => row.Id));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => IntakeAsync(outsider, _engineering + 1000));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => IntakeAsync(outsider, TestWorkspace.UNKNOWN_ID));
     }
 
     [Fact]
