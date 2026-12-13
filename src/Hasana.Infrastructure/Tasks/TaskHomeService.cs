@@ -1,3 +1,4 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -92,8 +93,15 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
     /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth.</summary>
     private async Task HandOverAsync(TaskItem task, long projectId, CancellationToken cancellationToken)
     {
-        await changes.UpdateInBulkAsync(db.Tasks.Where(item => item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id)),
-            setters => setters.SetProperty(item => item.ProjectId, projectId), cancellationToken);
+        IQueryable<TaskItem> affected = db.Tasks.Where(item => item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id));
+        long[] affectedIds = await affected.Select(item => item.Id).ToArrayAsync(cancellationToken);
+        LiveItem[] reaches =
+        [
+            new LiveItem(LiveItemKind.Project, task.ProjectId),
+            new LiveItem(LiveItemKind.Project, projectId),
+            .. affectedIds.Select(id => new LiveItem(LiveItemKind.Task, id)),
+        ];
+        await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected, setters => setters.SetProperty(item => item.ProjectId, projectId), reaches), cancellationToken);
         task.ProjectId = projectId;
     }
 

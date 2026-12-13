@@ -15,7 +15,7 @@ internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkC
         IQueryable<Attachment> drafts = db.Attachments.Where(attachment => attachment.StorageKey == job.Key && attachment.IsDraft);
         long[] taskIds = await drafts.Select(attachment => attachment.TaskId).ToArrayAsync(cancellationToken);
         if (taskIds.Length > 0)
-            await changes.ChangeTasksAsync(taskIds, () => changes.DeleteInBulkAsync(drafts, cancellationToken), cancellationToken);
+            await changes.ChangeTasksAsync(taskIds, () => changes.DeleteInBulkAsync(drafts, [], cancellationToken), cancellationToken);
 
         if (!await db.Attachments.AnyAsync(attachment => attachment.StorageKey == job.Key, cancellationToken))
             await storage.DeleteAsync(job.Key, cancellationToken);

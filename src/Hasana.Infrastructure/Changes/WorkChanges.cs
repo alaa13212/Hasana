@@ -1,15 +1,16 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query;
 
 namespace Hasana.Infrastructure.Changes;
 
-internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjectAccess projects) : IWorkChanges
+internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjectAccess projects, ILiveReach reach) : IWorkChanges
 {
     public Task ChangeTaskAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
         ChangeTasksAsync([taskId], async () => await decide(await tasks.FindForChangeAsync(taskId, cancellationToken)), cancellationToken);
@@ -55,16 +56,18 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UpdateInBulkAsync<T>(IQueryable<T> rows, Action<UpdateSettersBuilder<T>> set, CancellationToken cancellationToken) where T : class
+    public async Task UpdateInBulkAsync<T>(BulkUpdate<T> update, CancellationToken cancellationToken) where T : class
     {
         RequireOpenChange();
-        await rows.ExecuteUpdateAsync(set, cancellationToken);
+        await update.Rows.ExecuteUpdateAsync(update.Set, cancellationToken);
+        reach.Record(db, update.Reaches);
     }
 
-    public async Task DeleteInBulkAsync<T>(IQueryable<T> rows, CancellationToken cancellationToken) where T : class
+    public async Task DeleteInBulkAsync<T>(IQueryable<T> rows, IReadOnlyList<LiveItem> reaches, CancellationToken cancellationToken) where T : class
     {
         RequireOpenChange();
         await rows.ExecuteDeleteAsync(cancellationToken);
+        reach.Record(db, reaches);
     }
 
     private static FormattableString ProjectHold(long projectId) => $"SELECT 1 FROM projects WHERE id = {projectId} FOR NO KEY UPDATE";

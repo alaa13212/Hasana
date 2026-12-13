@@ -7,6 +7,8 @@ using Hasana.Domain.Reviews;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.LiveUpdates;
@@ -340,6 +342,218 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(_project, message.GetProperty("id").GetInt64());
     }
 
+    [Fact]
+    public async Task A_change_to_a_task_in_two_projects_reaches_a_member_watching_the_second_project()
+    {
+        long second = await _mona.CreateProjectAsync("Ideas", _art);
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = second }, Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, second), signal.SignalAsync);
+
+        await _mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task, Name = "Paint the hero" }, Ct);
+
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task Changing_a_project_s_visibility_or_members_reaches_the_project_list_and_the_project()
+    {
+        long legal = await _workspace.CreateTeamAsync("Legal");
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Rami Khoury", (legal, TeamRole.Member));
+        ChangeSignal listSignal = new();
+        ChangeSignal projectSignal = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
+        await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, listSignal.SignalAsync);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), projectSignal.SignalAsync);
+
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct);
+        await listSignal.WaitAsync();
+        await projectSignal.WaitAsync();
+
+        await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
+        await listSignal.WaitAsync();
+        await projectSignal.WaitAsync();
+
+        await _mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
+        await listSignal.WaitAsync();
+        await projectSignal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task Team_changes_reach_the_project_list_and_private_projects_in_that_team_tree()
+    {
+        long parentTeam = await _workspace.CreateTeamAsync("Product");
+        long subTeam = await _workspace.CreateTeamAsync("Mobile", parentTeam);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Nassar", (subTeam, TeamRole.Lead));
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("NadiaMansour", (_art, TeamRole.Member));
+        long privateProject = await lead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Roadmap", TeamId = subTeam, Visibility = ProjectVisibility.Private }, Ct);
+        ChangeSignal listSignal = new();
+        ChangeSignal projectSignal = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(lead.Browser);
+        await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, listSignal.SignalAsync);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, privateProject), projectSignal.SignalAsync);
+
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = parentTeam, PersonId = outsider.Id, Role = TeamRole.Member }, Ct);
+        await listSignal.WaitAsync();
+        await projectSignal.WaitAsync();
+
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = parentTeam, PersonId = outsider.Id, Role = TeamRole.Dispatcher }, Ct);
+        await listSignal.WaitAsync();
+        await projectSignal.WaitAsync();
+
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).RemoveMemberAsync(parentTeam, outsider.Id, Ct);
+        await listSignal.WaitAsync();
+        await projectSignal.WaitAsync();
+
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).MoveTeamAsync(new MoveTeamForm { TeamId = subTeam, ParentId = _art }, Ct);
+        await listSignal.WaitAsync();
+        await projectSignal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task Handing_a_task_over_to_another_project_reaches_members_watching_its_subtasks()
+    {
+        long second = await _mona.CreateProjectAsync("Ideas", _art);
+        long parent = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Pose" }, Ct);
+        long grandchild = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = subtask, Name = "Hand" }, Ct);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = parent, ProjectId = second }, Ct);
+        ChangeSignal subtaskSignal = new();
+        ChangeSignal grandchildSignal = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
+        await using IAsyncDisposable subtaskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, subtask), subtaskSignal.SignalAsync);
+        await using IAsyncDisposable grandchildWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, grandchild), grandchildSignal.SignalAsync);
+
+        await _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = parent, ProjectId = _project }, Ct);
+
+        await subtaskSignal.WaitAsync();
+        await grandchildSignal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task One_watcher_that_fails_does_not_keep_others_from_being_told()
+    {
+        ChangeSignal secondSignal = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
+        await using IAsyncDisposable failingWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), () => throw new InvalidOperationException("Watcher failed"));
+        await using IAsyncDisposable workingWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), secondSignal.SignalAsync);
+
+        await _mona.QuickAddAsync(_project, "Sketch the hero");
+
+        await secondSignal.WaitAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(ChangeReachCases))]
+    public async Task Each_kind_of_change_reaches_the_screens_that_show_it(ChangeKind kind)
+    {
+        long secondProject = await _mona.CreateProjectAsync("Second", _art);
+        long task = await _mona.QuickAddAsync(_project, "Base task");
+        long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Sub" }, Ct);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = secondProject }, Ct);
+
+        long parentTeam = await _workspace.CreateTeamAsync("Parent");
+        long subTeam = await _workspace.CreateTeamAsync("Sub", parentTeam);
+        long otherTeam = await _workspace.CreateTeamAsync("Other");
+        TestWorkspace.Member subLead = await _workspace.AddPersonToAsync("Sub Lead", (subTeam, TeamRole.Lead));
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Outsider", (otherTeam, TeamRole.Member));
+        long privateProject = await subLead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Secret", TeamId = subTeam, Visibility = ProjectVisibility.Private }, Ct);
+        long intakeTeam = await _workspace.CreateTeamAsync("Intake");
+
+        if (kind == ChangeKind.ProjectMemberRemoved)
+            await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
+
+        LiveItem[] expected = kind switch
+        {
+            ChangeKind.ProjectCreated => [LiveItem.ProjectList],
+            ChangeKind.ProjectVisibilityChanged => [LiveItem.ProjectList, new(LiveItemKind.Project, _project)],
+            ChangeKind.ProjectMemberAdded => [LiveItem.ProjectList, new(LiveItemKind.Project, _project)],
+            ChangeKind.ProjectMemberRemoved => [LiveItem.ProjectList, new(LiveItemKind.Project, _project)],
+            ChangeKind.SectionAdded => [new(LiveItemKind.Project, _project)],
+            ChangeKind.FieldCreated => [new(LiveItemKind.ProjectFields, _project)],
+            ChangeKind.TagCreated => [new(LiveItemKind.ProjectTags, _project)],
+            ChangeKind.TaskRenamedInTwoProjects => [new(LiveItemKind.Task, task), new(LiveItemKind.Project, _project), new(LiveItemKind.Project, secondProject)],
+            ChangeKind.SubtaskAdded => [new(LiveItemKind.Task, task), new(LiveItemKind.Project, _project), new(LiveItemKind.Project, secondProject)],
+            ChangeKind.TaskAssignedToTeam => [new(LiveItemKind.Task, task), new(LiveItemKind.Project, _project), new(LiveItemKind.Project, secondProject), new(LiveItemKind.Intake, intakeTeam)],
+            ChangeKind.TaskHandedOver => [new(LiveItemKind.Task, task), new(LiveItemKind.Task, subtask), new(LiveItemKind.Project, _project), new(LiveItemKind.Project, secondProject)],
+            ChangeKind.TeamMemberAdded => [LiveItem.ProjectList, new(LiveItemKind.Project, privateProject)],
+            ChangeKind.TeamMoved => [LiveItem.ProjectList, new(LiveItemKind.Project, privateProject)],
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
+        IChangeFeed feed = _workspace.Server.ChangeFeed(kind is ChangeKind.TeamMemberAdded or ChangeKind.TeamMoved ? subLead.Browser : _omar.Browser);
+        List<(IAsyncDisposable Watch, ChangeSignal Signal)> watches = new();
+        foreach (LiveItem item in expected)
+        {
+            ChangeSignal signal = new();
+            watches.Add((await feed.WatchAsync(item, signal.SignalAsync), signal));
+        }
+
+        try
+        {
+            switch (kind)
+            {
+                case ChangeKind.ProjectCreated:
+                    await _mona.CreateProjectAsync("Third", _art);
+                    break;
+                case ChangeKind.ProjectVisibilityChanged:
+                    await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct);
+                    break;
+                case ChangeKind.ProjectMemberAdded:
+                    await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
+                    break;
+                case ChangeKind.ProjectMemberRemoved:
+                    await _mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
+                    break;
+                case ChangeKind.SectionAdded:
+                    await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Done" }, Ct);
+                    break;
+                case ChangeKind.FieldCreated:
+                    await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Priority" }, Ct);
+                    break;
+                case ChangeKind.TagCreated:
+                    await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = _project, Name = "Hot" }, Ct);
+                    break;
+                case ChangeKind.TaskRenamedInTwoProjects:
+                    await _mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task, Name = "Renamed" }, Ct);
+                    break;
+                case ChangeKind.SubtaskAdded:
+                    await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Another sub" }, Ct);
+                    break;
+                case ChangeKind.TaskAssignedToTeam:
+                    await _mona.AssignTeamAsync(task, intakeTeam);
+                    break;
+                case ChangeKind.TaskHandedOver:
+                    await _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = _project }, Ct);
+                    break;
+                case ChangeKind.TeamMemberAdded:
+                    await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = parentTeam, PersonId = outsider.Id, Role = TeamRole.Lead }, Ct);
+                    break;
+                case ChangeKind.TeamMoved:
+                    await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).MoveTeamAsync(new MoveTeamForm { TeamId = subTeam, ParentId = _art }, Ct);
+                    break;
+            }
+
+            foreach ((_, ChangeSignal signal) in watches)
+                await signal.WaitAsync();
+        }
+        finally
+        {
+            foreach ((IAsyncDisposable watch, _) in watches)
+                await watch.DisposeAsync();
+        }
+    }
+
+    public static TheoryData<ChangeKind> ChangeReachCases()
+    {
+        TheoryData<ChangeKind> data = new();
+        foreach (ChangeKind kind in Enum.GetValues<ChangeKind>())
+            data.Add(kind);
+
+        return data;
+    }
+
     /// <summary>Has a member of <paramref name="workspace" /> add a task in a project that another member watches through <paramref name="second" />; the watcher's signal.</summary>
     private static async Task<ChangeSignal> ChangeWatchedOnAsync(TestWorkspace workspace, HasanaServer second)
     {
@@ -352,5 +566,22 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
 
         await mona.QuickAddAsync(project, "Sketch the hero");
         return signal;
+    }
+
+    public enum ChangeKind
+    {
+        ProjectCreated,
+        ProjectVisibilityChanged,
+        ProjectMemberAdded,
+        ProjectMemberRemoved,
+        SectionAdded,
+        FieldCreated,
+        TagCreated,
+        TaskRenamedInTwoProjects,
+        SubtaskAdded,
+        TaskAssignedToTeam,
+        TaskHandedOver,
+        TeamMemberAdded,
+        TeamMoved,
     }
 }

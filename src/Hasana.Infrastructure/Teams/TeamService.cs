@@ -1,3 +1,4 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -7,12 +8,13 @@ using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.Teams;
 
-internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, TimeProvider clock) : ITeamService
+internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrentSession session, TimeProvider clock) : ITeamService
 {
     private long CallerId => session.RequirePersonId();
 
@@ -85,6 +87,8 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
 
         await db.Teams.Where(team => team.Id == form.TeamId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(team => team.ParentId, form.ParentId), cancellationToken);
+        IReadOnlyList<LiveItem> affected = await reach.ReachOfTeamAsync(db, form.TeamId, cancellationToken);
+        reach.Record(db, affected);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -104,6 +108,8 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
              ON CONFLICT (team_id, person_id) DO UPDATE SET role = excluded.role
              """,
             cancellationToken);
+        IReadOnlyList<LiveItem> affected = await reach.ReachOfTeamAsync(db, form.TeamId, cancellationToken);
+        reach.Record(db, affected);
     }
 
     public async Task RemoveMemberAsync(long teamId, long personId, CancellationToken cancellationToken)

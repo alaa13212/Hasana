@@ -1,3 +1,4 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -158,14 +159,17 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         RefusalRules.Enforce(form);
         long personId = form.PersonId!.Value;
         await changes.ChangeProjectAsync(form.ProjectId, () => changes.DeleteInBulkAsync(
-            db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId), cancellationToken), cancellationToken);
+            db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId),
+            [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, form.ProjectId)], cancellationToken), cancellationToken);
     }
 
     public async Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeProjectAsync(form.ProjectId, () => changes.UpdateInBulkAsync(db.Projects.Where(project => project.Id == form.ProjectId),
-            setters => setters.SetProperty(project => project.Visibility, form.Visibility), cancellationToken), cancellationToken);
+        await changes.ChangeProjectAsync(form.ProjectId, () => changes.UpdateInBulkAsync(
+            new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
+                setters => setters.SetProperty(project => project.Visibility, form.Visibility),
+                [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, form.ProjectId)]), cancellationToken), cancellationToken);
     }
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)

@@ -1,7 +1,7 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
-using Microsoft.EntityFrameworkCore.Query;
 
 namespace Hasana.Infrastructure.Changes;
 
@@ -41,9 +41,9 @@ internal interface IWorkChanges
     /// <summary>Saves what the open change has made so far, for a decision that needs it saved before it goes on.</summary>
     Task SaveSoFarAsync(CancellationToken cancellationToken);
 
-    /// <summary>Updates rows in bulk within the open change.</summary>
-    Task UpdateInBulkAsync<T>(IQueryable<T> rows, Action<UpdateSettersBuilder<T>> set, CancellationToken cancellationToken) where T : class;
+    /// <summary>Updates rows in bulk within the open change, publishing live updates for its targets when it commits.</summary>
+    Task UpdateInBulkAsync<T>(BulkUpdate<T> update, CancellationToken cancellationToken) where T : class;
 
-    /// <summary>Deletes rows in bulk within the open change.</summary>
-    Task DeleteInBulkAsync<T>(IQueryable<T> rows, CancellationToken cancellationToken) where T : class;
+    /// <summary>Deletes rows in bulk within the open change, publishing live updates for <paramref name="reaches" /> when it commits.</summary>
+    Task DeleteInBulkAsync<T>(IQueryable<T> rows, IReadOnlyList<LiveItem> reaches, CancellationToken cancellationToken) where T : class;
 }
