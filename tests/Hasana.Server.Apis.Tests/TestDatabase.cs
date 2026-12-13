@@ -6,7 +6,7 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Direct access to a test database, beside the server.</summary>
 internal static class TestDatabase
 {
-    public const string LATEST_SCHEMA = "20261213005705_AddAgentConnections";
+    private const string FUTURE_MIGRATION = "99991231000000_FromTheFuture";
 
     public static HasanaDbContext Open(string database)
     {
@@ -20,6 +20,14 @@ internal static class TestDatabase
     {
         await using HasanaDbContext db = Open(database);
         await db.Database.ExecuteSqlAsync(
-            $"""INSERT INTO "__EFMigrationsHistory" VALUES ('99991231000000_FromTheFuture', '99.0.0')""", cancellationToken);
+            $"""INSERT INTO "__EFMigrationsHistory" VALUES ({FUTURE_MIGRATION}, '99.0.0')""", cancellationToken);
+    }
+
+    /// <summary>Undoes <see cref="MigrateAsANewerReleaseWouldAsync" />.</summary>
+    public static async Task ForgetTheNewerReleaseAsync(string database, CancellationToken cancellationToken)
+    {
+        await using HasanaDbContext db = Open(database);
+        await db.Database.ExecuteSqlAsync(
+            $"""DELETE FROM "__EFMigrationsHistory" WHERE migration_id = {FUTURE_MIGRATION}""", cancellationToken);
     }
 }

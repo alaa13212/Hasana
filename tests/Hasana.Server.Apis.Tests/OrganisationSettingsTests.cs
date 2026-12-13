@@ -239,7 +239,7 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
     /// </summary>
     private async Task<Install> SetUpAsync(int? uploadCeilingMegabytes = null)
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         HasanaServer server = new(database, builder =>
         {
             if (uploadCeilingMegabytes is { } ceiling)

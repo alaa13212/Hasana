@@ -2,7 +2,9 @@
 # Blocks a push whose new commits mention any word in a private list.
 # The list is one word or phrase per line (# comments allowed), matched case-insensitively.
 # Without the list this does nothing, so it never gets in anyone else's way.
-list="${HASANA_LEAK_WORDS:-private/deployment-profile/leak-words.txt}"
+# It lives in the main checkout, which every worktree shares.
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+list="${HASANA_LEAK_WORDS:-$main/private/deployment-profile/leak-words.txt}"
 [ -f "$list" ] || exit 0
 
 words=$(mktemp)

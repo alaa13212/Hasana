@@ -2,7 +2,7 @@
 
 **We follow the Microsoft [C# coding conventions](https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions) and [.NET Framework design guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), except for the rules below.** Anything not listed here uses the .NET recommendation.
 
-The build and pre-commit hook (the same checks CI runs) enforce whatever a tool can check, and fail on any breach:
+The build and the git hooks (the same checks CI runs) enforce whatever a tool can check, and fail on any breach:
 
 - [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
 - [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, and services that take concrete classes.
@@ -208,6 +208,24 @@ Review treats these smells (Fowler, _Refactoring_, ch. 3) as judgement calls. A 
 | Message Chains | Long `a.B().C().D()` navigation | Hide the walk behind one method on the first object |
 | Middle Man | A type or method that mostly delegates onward | Remove it and call the real target |
 | Refused Bequest | A subclass or implementation that ignores most of what it inherits | Replace inheritance with composition |
+
+## Where Reviews Find Mistakes
+
+Reviews keep finding these, and no tool catches them. Check each against the change:
+
+- **Near copies.** A second dialog, form or predicate beside one that exists. Extend the existing one.
+- **Read, decide, save.** A write that reads a task, decides and then saves lets a concurrent change slip between. Use `ChangeHoldingTasksAsync` or its siblings in `DbContextExtensions`, and test the race.
+- **Text left untrue.** A new kind or state makes glossary entries, XML comments and lists of kinds elsewhere false. Update them all.
+- **Default settings only.** Test a rule with project settings off and on, statuses set by hand, optional and Required items, and later rounds.
+- **Words to avoid.** Types, members and form fields named with a word `GLOSSARY.md` lists under _Avoid_.
+- **Data nobody can see.** Anything stored, such as an earlier round, an option or a file, can be seen again on a screen.
+- **Interrupted work.** A killed process leaves partial files and half-done jobs, and removing the last of something leaves an empty state. Handle both.
+- **Built inline.** A view record comes from its `From` factory, not from a service's own mapping.
+- **False empty states.** "Nothing yet" shows only when there is nothing, not when items are hidden, filtered or cut off.
+- **Comments that explain why.** Look for "so that", "because" and "as".
+- **Notices.** Nobody is told twice of one action, or told of a task they can no longer read.
+- **Visibility.** Names, counts, mentions and live updates reveal only what the reader may read.
+- **Rights.** A right is exactly as wide as the user story's actor: "As an assignee" means every assignee.
 
 ## Logging
 

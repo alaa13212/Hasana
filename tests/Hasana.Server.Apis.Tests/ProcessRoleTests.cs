@@ -19,7 +19,7 @@ public sealed class ProcessRoleTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_queued_on_a_web_server_waits_through_a_restart_and_runs_on_a_worker()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         GreetingInbox onWeb = new();
         GreetingInbox onWorker = new();
 

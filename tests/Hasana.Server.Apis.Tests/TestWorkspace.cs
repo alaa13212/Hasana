@@ -37,7 +37,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null)
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         TestWorkspace workspace = new(database, new HasanaServer(database, configure));
         CookieContainer browser = new();
         await workspace.Server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);

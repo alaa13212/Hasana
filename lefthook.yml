@@ -1,4 +1,4 @@
-# Mirrors .github/workflows/ci.yml: pre-commit runs every fast check, pre-push runs the tests.
+# Mirrors .github/workflows/ci.yml: pre-commit runs every fast check, pre-push runs inspectcode and the tests.
 pre-commit:
   piped: true
   commands:
@@ -12,15 +12,23 @@ pre-commit:
       run: sh scripts/no-ponytail.sh
     third-party-notices:
       run: sh scripts/third-party-notices.sh --check
-    inspectcode:
-      run: sh scripts/inspect.sh
 
 pre-push:
+  piped: true
   commands:
     leak-guard:
+      priority: 1
       run: sh scripts/leak-guard.sh
       use_stdin: true
+    build:
+      priority: 2
+      run: dotnet build Hasana.slnx -warnaserror
+    inspectcode:
+      priority: 3
+      run: sh scripts/inspect.sh
     test:
-      run: dotnet build Hasana.slnx && dotnet test --no-build
+      priority: 4
+      run: dotnet test --no-build
     release-versioning:
+      priority: 5
       run: sh scripts/next-version.test.sh

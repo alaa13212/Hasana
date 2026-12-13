@@ -32,7 +32,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _database = await postgres.CreateDatabaseAsync();
+        _database = await postgres.TakeDatabaseAsync();
         _server = new HasanaServer(_database);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(_server);
         await SignInProviderTests.ConnectAsync(_server, admin);

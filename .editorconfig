@@ -35,5 +35,12 @@ dotnet_diagnostic.IDE2001.severity = warning
 dotnet_diagnostic.IDE0001.severity = warning
 dotnet_diagnostic.IDE0002.severity = warning
 
+# No unused usings.
+dotnet_diagnostic.IDE0005.severity = warning
+
 [*.{csproj,props,targets,json,yml,yaml,slnx}]
 indent_size = 2
+
+# What `dotnet ef migrations add` writes always has usings to spare.
+[src/Hasana.Infrastructure/Database/Migrations/*.cs]
+dotnet_diagnostic.IDE0005.severity = none

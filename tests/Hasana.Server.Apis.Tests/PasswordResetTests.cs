@@ -30,7 +30,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     public async Task A_member_resets_their_password_from_the_emailed_link_and_is_signed_in()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         await InviteTests.SignedInAdminAsync(server);
         Assert.True((await server.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);
 
@@ -48,7 +48,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     public async Task The_reset_email_is_in_the_members_language_not_the_workspace_default()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         SentInvite sent = await (await InviteTests.SignedInAdminAsync(server)).InviteAsync(InviteTests.Form(), Ct);
         await server.Api<IInviteService>().AcceptAsync(InviteTests.Accept(sent.Token), Ct);
         IPasswordResetService reset = server.Api<IPasswordResetService>();
@@ -66,7 +66,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     public async Task A_member_who_picks_another_language_gets_their_emails_in_it()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         CookieContainer browser = new();
         SentInvite sent = await (await InviteTests.SignedInAdminAsync(server)).InviteAsync(InviteTests.Form(), Ct);
         await server.Api<IInviteService>(browser).AcceptAsync(InviteTests.Accept(sent.Token), Ct);
@@ -81,7 +81,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     public async Task An_email_without_a_password_account_gets_no_email_and_the_asker_is_not_told()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         await (await InviteTests.SignedInAdminAsync(server)).InviteAsync(InviteTests.Form(), Ct);
         IPasswordResetService reset = server.Api<IPasswordResetService>();
 
@@ -96,7 +96,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     public async Task A_reset_link_works_once_and_for_an_hour()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         await InviteTests.SignedInAdminAsync(server);
         IPasswordResetService reset = server.Api<IPasswordResetService>();
         await reset.RequestAsync(new PasswordResetRequest { Email = SetupTests.ADMIN_EMAIL }, Ct);
@@ -115,7 +115,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     public async Task The_new_password_needs_14_characters()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         await InviteTests.SignedInAdminAsync(server);
         IPasswordResetService reset = server.Api<IPasswordResetService>();
         await reset.RequestAsync(new PasswordResetRequest { Email = SetupTests.ADMIN_EMAIL }, Ct);
