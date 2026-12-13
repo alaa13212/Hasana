@@ -3,7 +3,6 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Pages;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 

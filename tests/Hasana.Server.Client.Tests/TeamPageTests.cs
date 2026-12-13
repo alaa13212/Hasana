@@ -145,7 +145,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         MembershipForm change = Assert.Single(Server.Sent<ITeamService, MembershipForm>(service => service.SetMemberAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.MONA.Id, TeamRole.Dispatcher), (change.TeamId, change.PersonId, change.Role));
         RecordedCall removal = Assert.Single(Server.CallsTo<ITeamService>(service => service.RemoveMemberAsync(0, 0, default)));
-        Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.SAAD.Id), (removal.Argument<long>(0), removal.Argument<long>(1)));
+        Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.SAAD.Id), (removal.Argument<long>(), removal.Argument<long>(1)));
         Assert.Equal("Remove Saad Al-Qahtani", page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").GetAttribute("aria-label"));
     }
 

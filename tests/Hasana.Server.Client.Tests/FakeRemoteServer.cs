@@ -39,7 +39,7 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
 
     /// <summary>Configures a call to compute its result from its first serialized argument.</summary>
     public void Answer<TService, TArg, TResult>(Expression<Func<TService, Task<TResult>>> call, Func<TArg, TResult> result) =>
-        SetHandler(RouteOf<TService>(call), arguments => Task.FromResult<object?>(result(new RecordedCall(string.Empty, arguments).Argument<TArg>(0))));
+        SetHandler(RouteOf<TService>(call), arguments => Task.FromResult<object?>(result(new RecordedCall(string.Empty, arguments).Argument<TArg>())));
 
     /// <summary>Configures a call to run <paramref name="handler" /> with its serialized arguments.</summary>
     public void Answer<TService, TResult>(Expression<Func<TService, Task<TResult>>> call, Func<JsonElement[], Task<TResult>> handler) =>
@@ -104,13 +104,9 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
             _calls.Add(new RecordedCall(route, arguments));
             if (_queued.TryGetValue(route, out Queue<Func<JsonElement[], Task<object?>>>? queue) &&
                 queue.TryDequeue(out Func<JsonElement[], Task<object?>>? queuedHandler))
-            {
                 handler = queuedHandler;
-            }
             else
-            {
                 _handlers.TryGetValue(route, out handler);
-            }
         }
 
         if (handler is null)
