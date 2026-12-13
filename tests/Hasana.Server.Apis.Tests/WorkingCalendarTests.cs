@@ -44,7 +44,7 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
     [Fact]
     public async Task Changing_the_work_week_applies_to_new_calculations_only()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         await using HasanaServer server = new(database);
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);

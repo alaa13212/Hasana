@@ -52,7 +52,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     public async Task With_email_the_invite_is_emailed_in_the_workspace_default_language()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         IInviteService admin = await SignedInAdminAsync(server);
 
         SentInvite sent = await admin.InviteAsync(Form(), Ct);
@@ -69,7 +69,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     public async Task When_the_email_cannot_be_sent_the_link_can_still_be_copied()
     {
         Outbox outbox = new() { ShouldFail = true };
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
 
         SentInvite sent = await (await SignedInAdminAsync(server)).InviteAsync(Form(), Ct);
 
@@ -101,7 +101,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     public async Task A_resent_invite_gets_a_fresh_link_good_for_7_more_days_and_the_old_link_stops_working()
     {
         Outbox outbox = new();
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(), HasanaServer.Email(outbox));
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), HasanaServer.Email(outbox));
         IInviteService admin = await SignedInAdminAsync(server);
         SentInvite first = await admin.InviteAsync(Form(), Ct);
         server.Clock.Advance(TimeSpan.FromDays(8));

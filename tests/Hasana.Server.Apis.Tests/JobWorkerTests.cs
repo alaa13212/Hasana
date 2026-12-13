@@ -74,7 +74,7 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
 
     private async Task<string> MigratedDatabaseAsync()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         Assert.Equal(ExitCodes.SUCCESS, await HasanaImage.RunAsync(database, MigrateCommand.NAME));
         return database;
     }

@@ -287,7 +287,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     public async Task A_worker_with_a_Redis_address_publishes_to_members_on_a_web_container()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(redis.Address));
-        await using HasanaServer worker = new(await postgres.CreateDatabaseAsync(), HasanaServer.WorkerOnRedis(redis.Address));
+        await using HasanaServer worker = new(await postgres.TakeDatabaseAsync(), HasanaServer.WorkerOnRedis(redis.Address));
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Haddad", (art, TeamRole.Member));
         ChangeSignal signal = new();

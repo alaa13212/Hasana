@@ -47,7 +47,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
     public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(Clock);
 
-    public static async Task<HasanaServer> StartAsync(PostgresContainer postgres) => new(await postgres.CreateDatabaseAsync());
+    public static async Task<HasanaServer> StartAsync(PostgresContainer postgres) => new(await postgres.TakeDatabaseAsync());
 
     /// <summary>An Application interface called through the HTTP API, exactly as the Blazor client calls it.</summary>
     public T Api<T>() where T : notnull => Api<T>(CreateClient());

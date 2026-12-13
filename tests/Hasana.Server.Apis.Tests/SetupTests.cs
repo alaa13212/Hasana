@@ -46,7 +46,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_stores_the_organisation_settings_in_the_database()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         await using HasanaServer server = new(database);
 
         await server.Api<ISetupService>().SetUpAsync(Form(form => form.WorkWeek = [DayOfWeek.Monday, DayOfWeek.Sunday, DayOfWeek.Monday]), Ct);
@@ -66,7 +66,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task The_first_workspace_admin_keeps_the_language_they_set_up_in_not_the_workspace_default()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         await using HasanaServer server = new(database);
 
         await server.Api<ISetupService>().SetUpAsync(Form(form => form.AdminLanguage = Language.ENGLISH), Ct);
@@ -103,7 +103,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Two_setups_at_once_create_one_workspace_admin()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         await using HasanaServer server = new(database);
         ISetupService setup = server.Api<ISetupService>();
 

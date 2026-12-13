@@ -50,7 +50,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task An_admin_link_does_not_sign_in_an_admin_who_has_been_deactivated()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         await using HasanaServer server = new(database);
         await SignInProviderTests.SetUpAsync(server);
         (_, string token) = await IssueAsync(server);

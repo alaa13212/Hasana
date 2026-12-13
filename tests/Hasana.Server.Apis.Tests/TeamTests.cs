@@ -21,7 +21,7 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _database = await postgres.CreateDatabaseAsync();
+        _database = await postgres.TakeDatabaseAsync();
         _server = new HasanaServer(_database);
         CookieContainer browser = new();
         await _server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);

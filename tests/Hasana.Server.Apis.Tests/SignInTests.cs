@@ -79,7 +79,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [Fact]
     public async Task A_session_started_on_one_web_container_works_on_another()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         CookieContainer browser = new();
         await using HasanaServer first = new(database);
         await first.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);

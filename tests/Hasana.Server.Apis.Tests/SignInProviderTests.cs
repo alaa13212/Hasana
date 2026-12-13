@@ -19,7 +19,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Connecting_the_provider_stores_its_client_secret_encrypted_with_the_install_key()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         await using HasanaServer server = new(database);
         CookieContainer admin = await SetUpAsync(server);
 
@@ -41,7 +41,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task A_first_provider_sign_in_joins_the_person_with_that_verified_email_then_the_subject_is_the_link()
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         await using HasanaServer server = new(database);
         await ConnectAsync(server, await SetUpAsync(server));
 
@@ -233,7 +233,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Without_the_install_secret_key_no_provider_is_connected()
     {
-        await using HasanaServer server = new(await postgres.CreateDatabaseAsync(),
+        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(),
             builder => builder.UseSetting(OrganisationSecrets.KEY_SETTING, string.Empty));
         CookieContainer admin = await SetUpAsync(server);
 

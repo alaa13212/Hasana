@@ -321,7 +321,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     /// </summary>
     private async Task<Install> InstallAsync(Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder>? configure = null)
     {
-        string database = await postgres.CreateDatabaseAsync();
+        string database = await postgres.TakeDatabaseAsync();
         HasanaServer server = new(database, configure);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
