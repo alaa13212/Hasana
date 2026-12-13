@@ -5,7 +5,7 @@ description: Implement one Hasana ticket from its branch to an open pull request
 
 # Implement one ticket
 
-You build one ticket alone, without subagents. The task names the ticket, your branch, its base branch and what neighbouring tickets own.
+You build one ticket yourself; the only subagents you start are the two reviewers in step 4. The task names the ticket, your branch, its base branch and what neighbouring tickets own.
 
 ## 1. Start
 
@@ -31,12 +31,19 @@ When the ticket changes a screen, call the Skill tool with `run-hasana` and driv
 
 Done when you have a screenshot of each changed page in all three forms.
 
-## 4. Finish
+## 4. Review your own work
 
 1. Commit in logical steps with imperative sentence subjects, like `git log`.
-2. Merge `origin/<base>` in if it moved, then push. The push hook runs inspectcode and every test, and takes minutes: give the command a 10 minute timeout, and let it be the full run. Hooks always run; a failing hook is a finding to fix.
-3. Open a pull request into the base branch. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then its place in the stack. The owner merges it.
+2. Call the Skill tool with `mattpocock-skills:code-review` against `origin/<base>`, with the ticket and its parent spec as the spec. When fixing review findings, review against the commit you started from, with the list of findings as the spec. Tell both reviewers to verify each claim in the code, and to skip what the build and hooks enforce.
+3. Fix every finding that holds, with a test where one can catch it, and commit. Open again each screen a fix touched.
+
+One round is enough: the coordinator reviews again after you. Done when every finding is fixed, or has a reason for leaving it in your report.
+
+## 5. Finish
+
+1. Merge `origin/<base>` in if it moved, then push. The push hook runs inspectcode and every test, and takes minutes: give the command a 10 minute timeout, and let it be the full run. Hooks always run; a failing hook is a finding to fix.
+2. Open a pull request into the base branch. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then its place in the stack. The owner merges it.
 
 When fixing review findings, push to the ticket's branch and update its pull request instead.
 
-Report in under 250 words: pull request URL, head SHA, test counts, screenshot paths, the product choices you made, and anything unfinished or unchecked.
+Report in under 250 words: pull request URL, head SHA, test counts, screenshot paths, what your review found and which findings you left and why, the product choices you made, and anything unfinished or unchecked.
