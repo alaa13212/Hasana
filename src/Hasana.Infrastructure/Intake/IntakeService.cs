@@ -140,7 +140,7 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
     public async Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
         await db.ChangeHoldingTasksAsync([taskId], async () =>
         {
-            await db.KeepPersonAsync(session.RequirePersonId(), cancellationToken);
+            await db.HoldPersonSharedAsync(session.RequirePersonId(), cancellationToken);
             TaskItem task = await RequireWaitingAsync(taskId, cancellationToken);
             if (!await triage.MayClaimAsync(task, cancellationToken))
                 throw new RefusedException(Refusal.ClaimNotAllowed);

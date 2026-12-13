@@ -10,7 +10,7 @@ namespace Hasana.Infrastructure.Teams;
 
 /// <summary>
 ///     Produces the notices of the departures a save makes, whatever makes it: a membership it removes, or a person it deactivates,
-///     who so leaves every team. It sees only tracked changes, so memberships are never removed by a bulk delete.
+///     who so leaves every team.
 /// </summary>
 internal sealed class DepartureInterceptor(Func<INoticeProducer> notices) : SaveChangesInterceptor
 {
