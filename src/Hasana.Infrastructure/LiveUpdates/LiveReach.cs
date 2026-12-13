@@ -177,7 +177,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
                 break;
             case ReviewReviewer reviewer:
-                if (reviewer.Deliverable?.Review is { } review)
+                if (reviewer.Deliverable is { Review: { } review })
                 {
                     reach.Items.Add(new LiveItem(LiveItemKind.Task, review.TaskId));
                     reach.DescendantRoots.Add(review.TaskId);
