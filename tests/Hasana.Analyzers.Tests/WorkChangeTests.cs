@@ -111,8 +111,10 @@ public sealed class WorkChangeTests
         Assert.Equal(["HSN0021"], ids);
     }
 
-    [Fact]
-    public async Task Saving_beside_numbering_compiled_in_the_layer_below_raises_HSN0021()
+    [Theory]
+    [InlineData("Places.Number(jobs);")]
+    [InlineData("Places.Renumber(jobs);")]
+    public async Task Saving_beside_numbering_compiled_in_the_layer_below_raises_HSN0021(string call)
     {
         const string DOMAIN = """
             using System.Collections.Generic;
@@ -122,20 +124,21 @@ public sealed class WorkChangeTests
                 public interface IWorkRecord { }
                 public interface IPlaced { int Place { get; set; } }
                 public class Job : IWorkRecord, IPlaced { public int Place { get; set; } }
-                public static class Places { public static void Number(IEnumerable<IPlaced> items) { foreach (IPlaced item in items) item.Place = 1; } }
+                public static class Places { public static void Number(IEnumerable<IPlaced> items) { foreach (IPlaced item in items) item.Place = 1; }
+                    public static void Renumber<T>(IEnumerable<T> items) where T : IPlaced { } }
             }
             """;
-        const string SERVICE = """
+        string service = """
             using System.Collections.Generic;
             using System.Threading.Tasks;
             using Hasana.Domain;
 
             namespace Microsoft.EntityFrameworkCore { public class DbContext { public Task<int> SaveChangesAsync() => Task.FromResult(0); } }
 
-            class S { async Task Act(Microsoft.EntityFrameworkCore.DbContext db, List<Job> jobs) { Places.Number(jobs); await db.SaveChangesAsync(); } }
-            """;
+            class S { async Task Act(Microsoft.EntityFrameworkCore.DbContext db, List<Job> jobs) { CALL await db.SaveChangesAsync(); } }
+            """.Replace("CALL", call);
 
-        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", DOMAIN), ("Sample", SERVICE));
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", DOMAIN), ("Sample", service));
 
         Assert.Contains("HSN0021", ids);
     }

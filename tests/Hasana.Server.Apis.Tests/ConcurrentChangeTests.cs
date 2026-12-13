@@ -19,6 +19,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const int RACES = 5;
+    private static readonly TimeSpan BLOCKED_POLL = TimeSpan.FromMilliseconds(20);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -341,9 +342,11 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     [Fact]
     public async Task An_empty_comment_on_a_task_the_writer_cannot_read_is_refused_as_empty()
     {
-        ICommentService comments = _workspace.Server.Api<ICommentService>(_omar.Browser);
+        long hidden = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private)), "Plan");
+        ICommentService comments = _workspace.Server.Api<ICommentService>((await _workspace.AddPersonAsync("Lina Haddad")).Browser);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => comments.AddCommentAsync(new NewCommentForm { TaskId = _task + 1000 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => comments.AddCommentAsync(new NewCommentForm { TaskId = hidden, Body = "Hi" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => comments.AddCommentAsync(new NewCommentForm { TaskId = hidden }, Ct));
     }
 
     private static async Task<Refusal?> OutcomeAsync(Task call)
@@ -364,7 +367,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
         while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(Ct) < count)
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
+            await Task.Delay(BLOCKED_POLL, TimeProvider.System, Ct);
     }
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync(long taskId) =>

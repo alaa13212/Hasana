@@ -80,7 +80,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
     public async Task RemoveAsync(long attachmentId, CancellationToken cancellationToken)
     {
-        long taskId = await db.Attachments.Where(attachment => attachment.Id == attachmentId).Select(attachment => (long?)attachment.TaskId)
+        ReadScope readable = await visibility.GetScopeAsync(cancellationToken);
+        long taskId = await db.ReadableAttachments(readable).Where(attachment => attachment.Id == attachmentId).Select(attachment => (long?)attachment.TaskId)
                           .SingleOrDefaultAsync(cancellationToken)
                       ?? throw new RefusedException(Refusal.UnknownAttachment);
         await changes.ChangeTasksAsync([taskId], async () =>

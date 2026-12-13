@@ -58,7 +58,7 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(Descriptors.WORK_BULK_CHANGE, invocation.Syntax.GetLocation()));
         else if (SAVES.Contains(method.Name) && types.IsContext(receiver))
             types.Saves.Add((context.ContainingSymbol.OutermostType(), invocation.Syntax.GetLocation()));
-        else if (IsChange(invocation, types) || types.IsOutsideNumbering(method))
+        else if (IsChange(invocation, types) || types.IsOutsideChangeThroughInterface(method))
             types.AddWriter(context.ContainingSymbol);
         else
             types.Calls.Add((context.ContainingSymbol.OriginalDefinition, (method.ReducedFrom ?? method).OriginalDefinition));
@@ -117,7 +117,7 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
 
         private ConcurrentDictionary<ISymbol, bool> Writers { get; } = new(SymbolEqualityComparer.Default);
 
-        private Lazy<HashSet<ISymbol>> Positions { get; } = new(() => SettableWorkInterfaces(workRecord, compilation));
+        private Lazy<HashSet<ISymbol>> SettableInterfaces { get; } = new(() => SettableWorkInterfaces(workRecord, compilation));
 
         /// <summary>Notes that <paramref name="symbol" /> changes a task or project itself.</summary>
         public void AddWriter(ISymbol symbol) => Writers.TryAdd(symbol.OriginalDefinition, true);
@@ -145,12 +145,12 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
         ///     Whether the method is compiled elsewhere and takes what tasks or projects are through an interface it can set, as
         ///     numbering a list does.
         /// </summary>
-        public bool IsOutsideNumbering(IMethodSymbol method) =>
+        public bool IsOutsideChangeThroughInterface(IMethodSymbol method) =>
             !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, compilation.Assembly)
-            && method.OriginalDefinition.Parameters.Any(parameter => Positions.Value.Contains(ElementOf(parameter.Type)));
+            && method.OriginalDefinition.Parameters.Any(parameter => TakesSettableInterface(ElementOf(parameter.Type)));
 
         /// <summary>Whether a property of the type is one of a task or project: its own, or of an interface it sets them through.</summary>
-        public bool IsWorkOrPartOfIt(ITypeSymbol type) => IsWork(type) || Positions.Value.Contains(type.OriginalDefinition);
+        public bool IsWorkOrPartOfIt(ITypeSymbol type) => IsWork(type) || SettableInterfaces.Value.Contains(type.OriginalDefinition);
 
         public bool IsWork(ITypeSymbol? type) =>
             type is not null && (SymbolEqualityComparer.Default.Equals(type, workRecord) || type.AllInterfaces.Contains(workRecord, SymbolEqualityComparer.Default));
@@ -159,6 +159,11 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
 
         public bool IsContext(ITypeSymbol? type) =>
             type is not null && (SymbolEqualityComparer.Default.Equals(type, dbContext) || type.DerivesFrom(dbContext));
+
+        /// <summary>Whether the type is one of the settable interfaces, or a type parameter constrained to one.</summary>
+        private bool TakesSettableInterface(ITypeSymbol type) =>
+            SettableInterfaces.Value.Contains(type.OriginalDefinition)
+            || type is ITypeParameterSymbol parameter && parameter.ConstraintTypes.Any(TakesSettableInterface);
 
         /// <summary>The interface methods the method implements.</summary>
         private static IEnumerable<ISymbol> ContractsOf(ISymbol member) =>
