@@ -44,6 +44,8 @@ internal sealed class StubProjectService : IProjectService
     /// <summary>What every change refuses with, or null to accept it.</summary>
     public Refusal? Refusal { get; set; }
 
+    public bool IsMissing { get; set; }
+
     public List<NewProjectForm> Created { get; } = new();
 
     public List<NewSectionForm> Sections { get; } = new();
@@ -98,7 +100,7 @@ internal sealed class StubProjectService : IProjectService
     public Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
         Queries.Add(new ProjectQuery { ProjectId = query.ProjectId, Filter = query.Filter, WindowDays = query.WindowDays, Since = query.Since });
-        if (query.ProjectId != LAUNCH)
+        if (IsMissing || query.ProjectId != LAUNCH)
             throw new RefusedException(Application.Refusals.Refusal.UnknownProject);
 
         ProjectDetail shown = query.Filter is { } filter ? Launch with { Filter = filter } : Launch;

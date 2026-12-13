@@ -1138,6 +1138,22 @@ public sealed class ProjectPageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "This project does not exist.")]
+    [InlineData("ar", "هذا المشروع غير موجود.")]
+    public async Task Losing_sight_of_a_project_shows_not_found(string code, string notFound)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        _projects.IsMissing = true;
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)));
+
+        Assert.Equal(notFound, page.Find("h1").TextContent.Trim());
+        Assert.Empty(page.FindAll("#task-list, #owned-by"));
+        AssertFitsAPhone(page);
+    }
+
     private void ShowSetupAs(WorkStatus status) =>
         _projects.Launch = _projects.Launch with
         {

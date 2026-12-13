@@ -361,6 +361,14 @@
         }
         catch (RefusedException)
         {
+            _task = null;
+            _parent = null;
+            _people = [];
+            _destinations = [];
+            _name.Name = string.Empty;
+            _description.Description = string.Empty;
+            _description.PreviousDescription = string.Empty;
+            _isDescriptionOvertaken = false;
             _isMissing = true;
             return false;
         }

@@ -135,10 +135,19 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
             return _watchers.Values.SelectMany(callbacks => callbacks).Distinct().ToList();
     }
 
-    private static async Task RunAsync(List<Func<Task>> callbacks)
+    private async Task RunAsync(List<Func<Task>> callbacks)
     {
         foreach (Func<Task> callback in callbacks)
-            await callback();
+        {
+            try
+            {
+                await callback();
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Live updates: a watcher failed to handle an update");
+            }
+        }
     }
 
     /// <summary>Starts the connection; false when the hub cannot be reached.</summary>

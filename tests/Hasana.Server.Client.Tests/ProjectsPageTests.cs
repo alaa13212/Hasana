@@ -36,6 +36,18 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Equal(3, page.FindAll("#projects li").Count);
     }
 
+    [Fact]
+    public async Task A_project_the_person_loses_sight_of_leaves_the_list()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        _projects.Projects = [_projects.Projects[0]];
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
+
+        Assert.Single(page.FindAll("#projects li"));
+    }
+
     [Theory]
     [InlineData("en", "Projects", "Project name", "Create project")]
     [InlineData("ar", "المشاريع", "اسم المشروع", "إنشاء مشروع")]

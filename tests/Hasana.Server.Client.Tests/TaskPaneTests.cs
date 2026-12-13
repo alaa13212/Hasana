@@ -506,6 +506,26 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
     }
 
+    [Theory]
+    [InlineData("en", "This task does not exist.")]
+    [InlineData("ar", "هذه المهمة غير موجودة.")]
+    public async Task Losing_sight_of_a_task_while_writing_in_it_shows_not_found_and_clears_everything_including_unsaved_text(string code, string notFound)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show(21);
+        pane.Find("#task-name").Change("Unsaved title");
+        pane.Find("#task-description").Input("Unsaved description");
+        _tasks.Tasks.Remove(21);
+
+        await ChangeElsewhereAsync(pane, 21);
+
+        Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
+        Assert.DoesNotContain("Unsaved title", pane.Markup);
+        Assert.DoesNotContain("Unsaved description", pane.Markup);
+        AssertFitsAPhone(pane);
+    }
+
     private Task ChangeElsewhereAsync(IRenderedComponent<TaskPane> pane, long taskId) =>
         pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, taskId)));
 
