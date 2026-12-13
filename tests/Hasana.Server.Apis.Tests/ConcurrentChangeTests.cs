@@ -6,6 +6,9 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -53,6 +56,47 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
             TaskHomeView left = Assert.Single(detail.Homes);
             Assert.Equal(left.ProjectId, detail.ProjectId);
         }
+    }
+
+    [Fact]
+    public async Task A_removal_that_fails_leaves_the_owning_project_as_it_was()
+    {
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = other }, Ct);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE FUNCTION refuse_removal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+            CREATE TRIGGER refuse_removal BEFORE DELETE ON task_homes FOR EACH ROW EXECUTE FUNCTION refuse_removal();
+            """, Ct);
+
+        try
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = _project }, Ct));
+
+            Assert.Equal(_project, (await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId);
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION refuse_removal CASCADE", Ct);
+        }
+    }
+
+    [Fact]
+    public async Task Editing_a_tag_as_it_leaves_the_project_is_refused()
+    {
+        await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = _project, Name = "Urgent" }, Ct);
+        ProjectTagView tag = Assert.Single(await _mona.Tags.GetProjectTagsAsync(_project, Ct));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction removal = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
+        await db.ProjectTags.Where(listing => listing.ProjectId == _project).ExecuteDeleteAsync(Ct);
+
+        Task edit = _omar.Tags.EditTagAsync(new EditTagForm { TagId = tag.Id, Name = "Later", Colour = tag.Colour }, Ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct);
+        await removal.CommitAsync(Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => edit);
     }
 
     [Fact]
@@ -118,7 +162,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
                 _omar.Fields.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = fields[2], Places = -2 }, Ct),
                 _omar.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = fields[3], IsListed = true }, Ct));
 
-            await using Infrastructure.Database.HasanaDbContext db = _workspace.OpenDatabase();
+            await using HasanaDbContext db = _workspace.OpenDatabase();
             int[] positions = db.CustomFields.Where(field => field.ProjectId == _project).OrderBy(field => field.Position).Select(field => field.Position).ToArray();
             Assert.Equal([1, 2, 3, 4], positions);
         }

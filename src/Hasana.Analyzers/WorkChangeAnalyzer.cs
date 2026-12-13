@@ -58,7 +58,9 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
         else if (SAVES.Contains(method.Name) && types.IsContext(receiver))
             types.Saves.Add((TopType(context.ContainingSymbol), invocation.Syntax.GetLocation()));
         else if (IsChange(invocation, types))
-            types.Writers.TryAdd(TopType(context.ContainingSymbol), true);
+            types.AddWriter(context.ContainingSymbol);
+        else
+            types.Calls.Add((TopType(context.ContainingSymbol), method.ReducedFrom ?? method.OriginalDefinition));
     }
 
     /// <summary>Whether the call changes a task or project: through a set, the context, a list it holds, or a method of its own.</summary>
@@ -88,14 +90,16 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
             _ => ((IIncrementOrDecrementOperation)context.Operation).Target,
         };
         if (!IsInModule(context.ContainingSymbol) && target is IPropertyReferenceOperation { Property.ContainingType: var owner } && types.IsWork(owner))
-            types.Writers.TryAdd(TopType(context.ContainingSymbol), true);
+            types.AddWriter(context.ContainingSymbol);
     }
 
     private static void ReportSaves(CompilationAnalysisContext context, Types types)
     {
+        HashSet<ISymbol> writing = types.WritingMembers();
+        HashSet<ISymbol> callers = new(types.Calls.Where(call => writing.Contains(call.Target)).Select(call => call.Caller), SymbolEqualityComparer.Default);
         foreach ((INamedTypeSymbol type, Location location) in types.Saves)
         {
-            if (types.Writers.ContainsKey(type))
+            if (types.Writers.ContainsKey(type) || callers.Contains(type))
                 context.ReportDiagnostic(Diagnostic.Create(Descriptors.WORK_SAVE, location, type.Name));
         }
     }
@@ -119,6 +123,33 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
         public ConcurrentDictionary<INamedTypeSymbol, bool> Writers { get; } = new(SymbolEqualityComparer.Default);
 
         public ConcurrentBag<(INamedTypeSymbol Type, Location Location)> Saves { get; } = new();
+
+        public ConcurrentBag<(INamedTypeSymbol Caller, IMethodSymbol Target)> Calls { get; } = new();
+
+        private ConcurrentDictionary<IMethodSymbol, bool> WritingMethods { get; } = new(SymbolEqualityComparer.Default);
+
+        /// <summary>Notes that <paramref name="symbol" /> changes a task or project itself.</summary>
+        public void AddWriter(ISymbol symbol)
+        {
+            Writers.TryAdd(TopType(symbol), true);
+            if (symbol is IMethodSymbol method)
+                WritingMethods.TryAdd(method.OriginalDefinition, true);
+        }
+
+        /// <summary>The methods that change a task or project, with the interface methods they implement.</summary>
+        public HashSet<ISymbol> WritingMembers()
+        {
+            HashSet<ISymbol> members = new(WritingMethods.Keys, SymbolEqualityComparer.Default);
+            foreach (IMethodSymbol method in WritingMethods.Keys)
+            {
+                INamedTypeSymbol type = method.ContainingType;
+                members.UnionWith(type.AllInterfaces
+                    .SelectMany(contract => contract.GetMembers().OfType<IMethodSymbol>())
+                    .Where(member => SymbolEqualityComparer.Default.Equals(type.FindImplementationForInterfaceMember(member), method)));
+            }
+
+            return members;
+        }
 
         public bool IsWork(ITypeSymbol? type) =>
             type is not null && (SymbolEqualityComparer.Default.Equals(type, workRecord) || type.AllInterfaces.Contains(workRecord, SymbolEqualityComparer.Default));

@@ -176,7 +176,7 @@
                         {
                             <div id="task-description-changed" class="alert alert-warning alert-soft flex flex-col items-stretch gap-2 text-sm" role="status">
                                 <p>@Localizer["DescriptionChangedNote"]</p>
-                                <DescriptionView Html="@task.DescriptionHtml"/>
+                                <RichTextView Html="@task.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" class="task-description rich-text"/>
                             </div>
                         }
                         <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
@@ -186,7 +186,7 @@
             }
             else
             {
-                <DescriptionView Html="@task.DescriptionHtml"/>
+                <RichTextView Html="@task.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" class="task-description rich-text"/>
             }
 
             @if (task.CanEdit || task.Attachments is [_, ..])

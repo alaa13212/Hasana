@@ -49,6 +49,9 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
         {
             Tag tag = await db.Tags.Include(item => item.Listings).SingleOrDefaultAsync(item => item.Id == form.TagId, cancellationToken)
                       ?? throw new RefusedException(Refusal.UnknownTag);
+            if (tag.Listings.All(listing => listing.ProjectId != projectId))
+                throw new RefusedException(Refusal.UnknownTag);
+
             string name = form.Name.Trim();
             if (name != tag.Name && await db.Tags.Where(other => other.Id != tag.Id).WhereNameIs(other => other.Name, name).AnyAsync(cancellationToken))
                 throw new RefusedException(Refusal.DuplicateTagName);

@@ -6,10 +6,7 @@ using Microsoft.EntityFrameworkCore.Query;
 namespace Hasana.Infrastructure.Changes;
 
 /// <summary>The one way a task or project is changed.</summary>
-/// <remarks>
-///     A change holds its row, reads it fresh, checks the caller's right, runs the decision it is given and saves, in one
-///     transaction that is run again while another change wins the race. The decision saves nothing itself.
-/// </remarks>
+/// <remarks>A decision saves nothing itself, and may run more than once.</remarks>
 internal interface IWorkChanges
 {
     /// <summary>Changes a task the caller may change; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>

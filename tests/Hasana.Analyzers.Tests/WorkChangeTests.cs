@@ -71,6 +71,16 @@ public sealed class WorkChangeTests
     }
 
     [Theory]
+    [InlineData("class Marker { public void Mark(Job job) => job.Name = \"x\"; } class S { async Task Act(Db db, Job job, Marker marker) { marker.Mark(job); await db.SaveChangesAsync(); } }")]
+    [InlineData("interface IMarker { void Mark(Job job); } class Marker : IMarker { public void Mark(Job job) => job.Name = \"x\"; } class S { async Task Act(Db db, Job job, IMarker marker) { marker.Mark(job); await db.SaveChangesAsync(); } }")]
+    public async Task Saving_what_another_class_changed_raises_HSN0021(string source)
+    {
+        string[] ids = await RunAsync(source);
+
+        Assert.Equal(["HSN0021"], ids);
+    }
+
+    [Theory]
     [InlineData("await db.Jobs.ExecuteUpdateAsync();")]
     [InlineData("await db.Jobs.Where(job => job.Count > 0).ExecuteDeleteAsync();")]
     [InlineData("db.Jobs.ExecuteDelete();")]
