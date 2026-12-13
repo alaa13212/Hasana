@@ -88,7 +88,7 @@ public sealed class WorkReviewTests
         WorkReview review = Requested(ApprovalRule.All, SARA, OMAR);
         Answer(review, (SARA, Verdict.Approve));
 
-        Assert.Equal(denial, review.Deliverables[0].Check(new VerdictAttempt(person, verdict, round)));
+        Assert.Equal(denial, review.Deliverables[0].Check(new VerdictAttempt(person, verdict, round, 0)));
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public sealed class WorkReviewTests
         review.SetByHand(status, NOW);
 
         Assert.Equal(isEnded, review.Deliverables[0].IsOver);
-        Assert.Equal(isEnded ? VerdictDenial.RoundOver : null, review.Deliverables[0].Check(new VerdictAttempt(OMAR, Verdict.Approve, 1)));
+        Assert.Equal(isEnded ? VerdictDenial.RoundOver : null, review.Deliverables[0].Check(new VerdictAttempt(OMAR, Verdict.Approve, 1, 0)));
     }
 
     [Theory]

@@ -28,7 +28,7 @@
     [Parameter, EditorRequired]
     public int Round { get; set; }
 
-    /// <summary>How many times the files of that round had changed when the screen showed them.</summary>
+    /// <summary>How many times the attachments of that round had changed when the screen showed them.</summary>
     [Parameter]
     public int Revision { get; set; }
 
@@ -45,7 +45,7 @@
         return Reviews.GiveVerdictAsync(verdict, CancellationToken.None);
     }
 
-    /// <summary>Shows the files as they are now, keeping what was chosen and written.</summary>
+    /// <summary>Shows the attachments as they are now, keeping what was chosen and written.</summary>
     private Task RefusedAsync(Refusal refusal) => refusal == Refusal.ReviewAttachmentsChanged ? OnAccepted.InvokeAsync() : Task.CompletedTask;
 
     private Task AcceptedAsync()

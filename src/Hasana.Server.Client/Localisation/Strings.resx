@@ -2151,8 +2151,8 @@
   <data name="FileNotSent" xml:space="preserve">
     <value>{0} was not attached: {1}</value>
   </data>
-  <data name="ApprovedBeforeFilesChanged" xml:space="preserve">
-    <value>Approved before the files changed</value>
+  <data name="ApprovedBeforeAttachmentsChanged" xml:space="preserve">
+    <value>Approved before the attachments changed</value>
   </data>
   <data name="PrivateAttachment" xml:space="preserve">
     <value>Private attachment</value>
@@ -2194,7 +2194,10 @@
     <value>A deliverable with files or links cannot be removed.</value>
   </data>
   <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
-    <value>The files changed. Look at them again before approving.</value>
+    <value>The attachments changed. Look at them again before approving.</value>
+  </data>
+  <data name="RefusalLastInComment" xml:space="preserve">
+    <value>This is all the comment holds. Delete the comment instead.</value>
   </data>
   <data name="MentionKindAttachment" xml:space="preserve">
     <value>Attachment</value>

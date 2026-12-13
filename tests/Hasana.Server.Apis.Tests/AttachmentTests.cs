@@ -257,6 +257,18 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_last_attachment_of_a_comment_without_words_stays()
+    {
+        long[] ids = [await DraftAsync(_sara, "hero.png"), await DraftAsync(_sara, "villain.png")];
+        await Comments(_sara).AddCommentAsync(new NewCommentForm { TaskId = _task, AttachmentIds = [.. ids] }, Ct);
+
+        await Files(_sara).Service.RemoveAsync(ids[0], Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.LastInComment, () => Files(_sara).Service.RemoveAsync(ids[1], Ct));
+        Assert.Equal(ids[1], Assert.Single((await DetailAsync()).Attachments!).Id);
+    }
+
+    [Fact]
     public async Task A_file_nobody_reads_the_task_of_cannot_be_told_from_a_missing_one()
     {
         long id = await UploadAsync(_mona, "hero.png");

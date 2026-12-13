@@ -497,4 +497,7 @@ public enum Refusal
 
     /// <summary>The attachments of the round changed after the reviewer read them.</summary>
     ReviewAttachmentsChanged,
+
+    /// <summary>The last attachment of a comment without words stays until the comment is deleted.</summary>
+    LastInComment,
 }

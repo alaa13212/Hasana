@@ -263,7 +263,7 @@ An AI assistant a person connects to Hasana, acting as that person with their ri
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Attachment**:
-A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off removes it for good.
+A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off removes it for good.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Deleted**:

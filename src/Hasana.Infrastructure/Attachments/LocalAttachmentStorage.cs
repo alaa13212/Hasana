@@ -38,8 +38,8 @@ internal sealed class LocalAttachmentStorage(AttachmentStorageSettings settings)
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
         string path = PathOf(key);
-        if (File.Exists(path))
-            File.Delete(path);
+        foreach (string kept in new[] { path, path + PARTIAL_EXTENSION }.Where(File.Exists))
+            File.Delete(kept);
 
         return Task.CompletedTask;
     }

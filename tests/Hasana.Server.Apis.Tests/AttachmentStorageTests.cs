@@ -50,6 +50,19 @@ public sealed class AttachmentStorageTests : IDisposable
         Assert.Empty(_folder.EnumerateFiles("*", SearchOption.AllDirectories));
     }
 
+    [Fact]
+    public async Task Deleting_a_key_clears_what_an_interrupted_upload_left_on_disk()
+    {
+        IAttachmentStorage storage = Storage(true);
+        await storage.SaveAsync(KEY, new MemoryStream([1]), Ct);
+        FileInfo saved = Assert.Single(_folder.EnumerateFiles("*", SearchOption.AllDirectories));
+        saved.MoveTo(saved.FullName + ".part");
+
+        await storage.DeleteAsync(KEY, Ct);
+
+        Assert.Empty(_folder.EnumerateFiles("*", SearchOption.AllDirectories));
+    }
+
     [Theory]
     [InlineData("..\\..\\secrets")]
     [InlineData("../../etc/passwd")]

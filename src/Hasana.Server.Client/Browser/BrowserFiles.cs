@@ -80,5 +80,5 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
     }
 
     /// <summary>What came back for one file.</summary>
-    internal sealed record Response(string Name, long Size, int Status, string Body);
+    private sealed record Response(string Name, long Size, int Status, string Body);
 }

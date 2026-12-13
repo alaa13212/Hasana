@@ -2151,8 +2151,8 @@
   <data name="FileNotSent" xml:space="preserve">
     <value>لم يُرفق {0}: {1}</value>
   </data>
-  <data name="ApprovedBeforeFilesChanged" xml:space="preserve">
-    <value>وافق قبل تغيّر الملفات</value>
+  <data name="ApprovedBeforeAttachmentsChanged" xml:space="preserve">
+    <value>وافق قبل تغيّر المرفقات</value>
   </data>
   <data name="PrivateAttachment" xml:space="preserve">
     <value>مرفق خاص</value>
@@ -2194,7 +2194,10 @@
     <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط.</value>
   </data>
   <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
-    <value>تغيّرت الملفات. اطّلع عليها من جديد قبل الموافقة.</value>
+    <value>تغيّرت المرفقات. اطّلع عليها من جديد قبل الموافقة.</value>
+  </data>
+  <data name="RefusalLastInComment" xml:space="preserve">
+    <value>هذا كل ما في التعليق. احذف التعليق بدلًا من ذلك.</value>
   </data>
   <data name="MentionKindAttachment" xml:space="preserve">
     <value>مرفق</value>

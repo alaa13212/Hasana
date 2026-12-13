@@ -190,8 +190,8 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Approved before the files changed", "attached hero.png to the review")]
-    [InlineData("ar", "وافق قبل تغيّر الملفات", "أرفق hero.png بالمراجعة")]
+    [InlineData("en", "Approved before the attachments changed", "attached hero.png to the review")]
+    [InlineData("ar", "وافق قبل تغيّر المرفقات", "أرفق hero.png بالمراجعة")]
     public void A_round_shows_its_files_and_who_approved_before_they_changed(string code, string stale, string change)
     {
         UseLanguage(code);

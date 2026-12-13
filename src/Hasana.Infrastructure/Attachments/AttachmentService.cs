@@ -102,6 +102,9 @@ internal sealed class AttachmentService(HasanaDbContext db, ITaskAccess tasks, I
             if (comment.AuthorId != session.RequirePersonId())
                 throw new RefusedException(Refusal.AttachmentChangeNotAllowed);
 
+            if (comment.Body.Length == 0 && !await db.Attachments.AnyAsync(other => other.CommentId == comment.Id && other.Id != attachment.Id, cancellationToken))
+                throw new RefusedException(Refusal.LastInComment);
+
             db.Attachments.Remove(attachment);
             return;
         }
