@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -23,8 +24,8 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
     private static readonly TimeSpan TOKEN_LIFETIME = TimeSpan.FromMinutes(5);
 
     private readonly RsaSecurityKey _signingKey = new(RSA.Create(2048)) { KeyId = "fake-key" };
-    private readonly Dictionary<string, Grant> _grants = new();
-    private readonly Dictionary<string, string> _refreshTokens = new();
+    private readonly ConcurrentDictionary<string, Grant> _grants = new();
+    private readonly ConcurrentDictionary<string, string> _refreshTokens = new();
 
     /// <summary>Whether the provider offers the refresh token grant in its configuration.</summary>
     public bool HasRefreshTokens { get; set; } = true;
@@ -42,7 +43,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
     public void Revoke(string subject)
     {
         foreach (string token in _refreshTokens.Where(pair => pair.Value == subject).Select(pair => pair.Key).ToList())
-            _refreshTokens.Remove(token);
+            _refreshTokens.TryRemove(token, out _);
     }
 
     /// <summary>
@@ -99,7 +100,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
         if (form["grant_type"] == "refresh_token")
             return Refresh(request, form["refresh_token"]!);
 
-        if (!IsHasana(request.Headers.Authorization) || !_grants.Remove(form["code"]!, out Grant? grant) ||
+        if (!IsHasana(request.Headers.Authorization) || !_grants.TryRemove(form["code"]!, out Grant? grant) ||
             grant.RedirectUri != form["redirect_uri"] || grant.CodeChallenge != ChallengeOf(form["code_verifier"]!))
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
 
@@ -137,7 +138,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
 
     private HttpResponseMessage Refresh(HttpRequestMessage request, string refreshToken)
     {
-        if (!IsHasana(request.Headers.Authorization) || !_refreshTokens.Remove(refreshToken, out string? subject))
+        if (!IsHasana(request.Headers.Authorization) || !_refreshTokens.TryRemove(refreshToken, out string? subject))
             return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { error = "invalid_grant" }) };
 
         RefreshCount++;
