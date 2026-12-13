@@ -41,7 +41,14 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
             .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
         ILookup<long, TaskItem> byTeam = waiting.ToLookup(task => task.AssigneeTeamId!.Value);
-        return shown.Select(team => new IntakeGroup(team.Id, team.Name, byTeam[team.Id].Select(RowOf).ToList())).ToList();
+        List<TaskItem> leftBehind = await db.TasksToReassign.AsNoTracking().Where(scope.Tasks)
+            .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value))
+            .Include(task => task.Assignee)
+            .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id)
+            .ToListAsync(cancellationToken);
+        ILookup<long, ReassignmentRow> toReassign = leftBehind.ToLookup(task => task.AssigneeTeamId!.Value,
+            task => new ReassignmentRow(task.Id, task.Name, task.Status, PersonSummary.From(task.Assignee!)));
+        return shown.Select(team => new IntakeGroup(team.Id, team.Name, byTeam[team.Id].Select(RowOf).ToList(), toReassign[team.Id].ToList())).ToList();
     }
 
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)
@@ -133,6 +140,7 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
     public async Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
         await db.ChangeHoldingTasksAsync([taskId], async () =>
         {
+            await db.KeepPersonAsync(session.RequirePersonId(), cancellationToken);
             TaskItem task = await RequireWaitingAsync(taskId, cancellationToken);
             if (!await triage.MayClaimAsync(task, cancellationToken))
                 throw new RefusedException(Refusal.ClaimNotAllowed);

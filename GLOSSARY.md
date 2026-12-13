@@ -106,6 +106,14 @@ A person who triages a team's intake and assigns its members on the lead's behal
 **Guest**:
 A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but is never assigned and never reviews; assigns only as a lead or Dispatcher of a team above.
 
+**Departure**:
+A person leaving a team: removed from it, by hand or through the group mapping, or deactivated, which leaves every team. A change of role is not one.
+_Avoid_: Offboarding, leaver event
+
+**Needs reassignment**:
+An open task whose assignee has made a Departure from its Assignee team. It stays assigned and is flagged, wherever it is listed and apart from the Intake on its team's Intake page, until it is reassigned or sent to another team, closed, or the person is back in the team; one reopened later is flagged again. A Departure that leaves such tasks tells the team's own lead and Dispatchers once, apart from whoever caused it, and while the team has no lead but the one leaving, the leads of the nearest team above with one.
+_Avoid_: Orphaned task, unassigned (it keeps its assignee)
+
 **Lead-only team**:
 A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.
 
@@ -113,7 +121,7 @@ A team in which only its lead and Dispatchers, and those of teams above it, assi
 The team a task is assigned to; its rules say who assigns the task, and until a task has one the owning project's team's rules do. Its lead and Dispatchers, and the assignee, may change the task and its subtasks, beside those who work on the owning team's projects, but not the projects it lives in.
 
 **Intake**:
-A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note.
+A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note. The page also lists, apart, the tasks of those teams that need reassignment.
 
 **Forward**:
 Moving an intake item to another team's intake, keeping its requester.
@@ -288,7 +296,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.

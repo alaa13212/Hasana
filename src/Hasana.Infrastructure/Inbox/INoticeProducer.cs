@@ -3,6 +3,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Teams;
 
 namespace Hasana.Infrastructure.Inbox;
 
@@ -17,6 +18,13 @@ internal interface INoticeProducer
 
     /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells the leads and Dispatchers of the team left, and while it has no lead but the one leaving those of the nearest team
+    ///     above with one, apart from the caller, that there are tasks to reassign; says nothing of a person already deactivated or
+    ///     with no open task in that team.
+    /// </summary>
+    Task ProduceDepartureAsync(Departure departure, CancellationToken cancellationToken);
 
     /// <summary>Tells the people with <paramref name="reviewerIds" />, apart from the caller, that they are asked to review <paramref name="task" />.</summary>
     Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken);

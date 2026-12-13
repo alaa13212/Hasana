@@ -32,6 +32,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
     /// <summary>Deactivates the person at <paramref name="now" /> and ends their agents' connections.</summary>
     private async Task DeactivateAsync(long personId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        await db.HoldPersonAsync(personId, cancellationToken);
         Person person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownPerson);
         person.DeactivatedAt ??= now;

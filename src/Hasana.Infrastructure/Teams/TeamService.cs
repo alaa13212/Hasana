@@ -110,9 +110,13 @@ internal sealed class TeamService(HasanaDbContext db, ICurrentSession session, T
     {
         await RefuseUnlessManagerAsync(teamId, cancellationToken);
         await RefuseWhileProviderManagesAsync(cancellationToken);
-        await db.TeamMemberships
-            .Where(membership => membership.TeamId == teamId && membership.PersonId == personId)
-            .ExecuteDeleteAsync(cancellationToken);
+        await db.ChangeHoldingPersonAsync(personId, async () =>
+        {
+            db.TeamMemberships.RemoveRange(await db.TeamMemberships
+                .Where(membership => membership.TeamId == teamId && membership.PersonId == personId)
+                .ToListAsync(cancellationToken));
+            await db.SaveChangesAsync(cancellationToken);
+        });
     }
 
     private static IReadOnlyList<PersonSummary> LeadsAmong(IEnumerable<TeamMembership> memberships) =>

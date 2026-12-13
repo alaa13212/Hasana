@@ -34,6 +34,6 @@ public interface ITeamService
     /// </summary>
     Task SetMemberAsync(MembershipForm form, CancellationToken cancellationToken);
 
-    /// <summary>Removes a person from a team, under the same rule as <see cref="SetMemberAsync" />.</summary>
+    /// <summary>Removes a person from a team, under the same rule as <see cref="SetMemberAsync" />; their open tasks there stay assigned, to be reassigned.</summary>
     Task RemoveMemberAsync(long teamId, long personId, CancellationToken cancellationToken);
 }

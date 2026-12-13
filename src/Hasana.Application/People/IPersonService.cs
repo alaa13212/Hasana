@@ -17,7 +17,7 @@ public interface IPersonService
 
     /// <summary>
     ///     Deactivates a person: they cannot sign in from now on and their sessions end at the next re-check, within
-    ///     <see cref="SignIn.SessionRecheck.INTERVAL" />. Refuses with <see cref="Refusal.UnknownPerson" /> and, for the
+    ///     <see cref="SignIn.SessionRecheck.INTERVAL" />, and their open tasks stay assigned, to be reassigned. Refuses with <see cref="Refusal.UnknownPerson" /> and, for the
     ///     caller themselves, <see cref="Refusal.CannotDeactivateYourself" />.
     /// </summary>
     [Authorize]

@@ -40,6 +40,21 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingTasksAsync(this DbContext db, long[] taskIds, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", change);
 
+    /// <summary>As <see cref="ChangeHoldingTasksAsync" />, holding the row of the person with <paramref name="personId" />, so nobody else changes their teams or assigns them.</summary>
+    public static Task ChangeHoldingPersonAsync(this DbContext db, long personId, Func<Task> change) =>
+        db.ChangeHoldingAsync(PersonHold(personId), change);
+
+    /// <summary>Holds the row of the person with <paramref name="personId" /> until the open transaction ends, as <see cref="ChangeHoldingPersonAsync" /> does.</summary>
+    public static Task HoldPersonAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(PersonHold(personId), cancellationToken);
+
+    /// <summary>
+    ///     Keeps the teams and account of the person with <paramref name="personId" /> from changing until the open transaction ends,
+    ///     waiting for a change that is being made.
+    /// </summary>
+    public static Task KeepPersonAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {personId} FOR SHARE", cancellationToken);
+
     /// <summary>As <see cref="ChangeHoldingTasksAsync" />, holding the row of the project with <paramref name="projectId" />.</summary>
     public static Task ChangeHoldingProjectAsync(this DbContext db, long projectId, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = {projectId} FOR NO KEY UPDATE", change);
@@ -62,6 +77,8 @@ internal static class DbContextExtensions
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    private static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
 
     private static Task ChangeHoldingAsync(this DbContext db, FormattableString hold, Func<Task> change) =>
         db.ChangeResolvingConflictsAsync(async () =>

@@ -69,4 +69,7 @@
   <data name="AgentConnected" xml:space="preserve">
     <value>{3} was connected to your account</value>
   </data>
+  <data name="LeftTeam" xml:space="preserve">
+    <value>{0} left {2}; reassign their open tasks</value>
+  </data>
 </root>

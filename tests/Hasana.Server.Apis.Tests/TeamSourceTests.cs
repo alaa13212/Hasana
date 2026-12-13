@@ -1,9 +1,13 @@
 using System.Net;
+using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
-using Hasana.Application.Teams;
+using Hasana.Application.Tasks;
 using Hasana.Application.TeamSources;
+using Hasana.Application.Teams;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -142,6 +146,34 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.NotEmpty((await _source.GetAsync(Ct)).UnmappedGroups);
         _server.Clock.Advance(TimeSpan.FromDays(20));
         Assert.Empty((await _source.GetAsync(Ct)).UnmappedGroups);
+    }
+
+    [Fact]
+    public async Task A_sync_that_takes_someone_out_of_a_team_tells_its_lead_once_however_often_and_together_it_runs()
+    {
+        await SwitchToGroupsAsync(Map("art-staff", (_art, TeamRole.Member)), Map("art-leads", (_art, TeamRole.Lead)), Map("art-guests", (_art, TeamRole.Guest)));
+        CookieContainer lead = new();
+        await _server.SignInThroughProviderAsync(lead, new ProviderAccount("lina-at-provider", "lina@alnoor.example", Name: "Lina Haddad", Groups: ["art-leads"]));
+        await _server.SignInThroughProviderAsync(new CookieContainer(), SARA);
+        long sara = await PersonIdAsync(SARA.Email);
+        long project = await _server.Api<IProjectService>(lead).CreateProjectAsync(new NewProjectForm { Name = "Posters", TeamId = _art }, Ct);
+        ITaskService tasks = _server.Api<ITaskService>(lead);
+        long task = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = project, Name = "Draw the poster" }, Ct);
+        await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = sara }, Ct);
+        IInboxService inbox = _server.Api<IInboxService>(lead);
+
+        await _server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Groups = ["art-guests"] });
+        Assert.Empty(await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct));
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => _server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Groups = [] })));
+        await _server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Groups = [] });
+
+        InboxItemView item = Assert.Single(await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct));
+        Assert.Equal((NoticeKind.LeftTeam, "Sara Al-Qahtani"), (item.Kind, item.Actor.Name));
+        Assert.True((await tasks.GetTaskAsync(task, Ct)).IsToReassign);
+
+        await _server.SignInThroughProviderAsync(new CookieContainer(), SARA);
+        Assert.False((await tasks.GetTaskAsync(task, Ct)).IsToReassign);
     }
 
     [Fact]

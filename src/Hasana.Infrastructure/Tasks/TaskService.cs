@@ -56,7 +56,8 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
             task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()),
             await reviews.ReadDecisionsAsync(task, canChange, cancellationToken),
-            await ReadAttachmentsAsync(taskId, canChange, cancellationToken));
+            await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
+            await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -308,7 +309,8 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
             .OrderBy(subtask => subtask.Position)
             .ThenBy(subtask => subtask.Id)
             .Select(subtask => new SubtaskEntry(subtask.SectionId, new TaskRow(subtask.Id, subtask.Name, subtask.Status, readable.Count(child => child.ParentId == subtask.Id),
-                subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email), subtask.Review != null)))
+                subtask.Assignee == null ? null : new PersonSummary(subtask.Assignee.Id, subtask.Assignee.Name, subtask.Assignee.Email), subtask.Review != null,
+                db.TasksToReassign.Any(left => left.Id == subtask.Id))))
             .ToListAsync(cancellationToken);
         List<SubtaskSection> sections = await db.SubtaskSections.AsNoTracking()
             .Where(section => section.TaskId == taskId)

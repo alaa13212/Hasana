@@ -15,8 +15,8 @@ internal sealed class StubIntakeService : IIntakeService
         [
             new IntakeRow(21, "Set up the rig", WorkStatus.ToDo, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"),
                 new PersonSummary(7, "Huda Karim", "huda@alnoor.example")),
-        ]),
-        new IntakeGroup(2, "Characters", []),
+        ], []),
+        new IntakeGroup(2, "Characters", [], []),
     ];
 
     public List<OriginalChoice> Originals { get; } = [new OriginalChoice(31, "Rig the hero")];

@@ -69,4 +69,7 @@
   <data name="AgentConnected" xml:space="preserve">
     <value>تم ربط {3} بحسابك</value>
   </data>
+  <data name="LeftTeam" xml:space="preserve">
+    <value>لم يعد {0} في فريق {2}؛ أعد إسناد مهامه المفتوحة</value>
+  </data>
 </root>

@@ -63,6 +63,7 @@ internal sealed class AssignmentGate(HasanaDbContext db, ITeamRights rights, ICu
 
     private async Task<AssignmentPlacement> PlacePersonAsync(Wanted wanted, CancellationToken cancellationToken)
     {
+        await db.KeepPersonAsync(wanted.PersonId, cancellationToken);
         if (!await db.People.AnyAsync(person => person.Id == wanted.PersonId && person.DeactivatedAt == null, cancellationToken))
             throw new RefusedException(Refusal.UnknownPerson);
 

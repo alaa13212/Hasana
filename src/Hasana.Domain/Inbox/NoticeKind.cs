@@ -53,4 +53,7 @@ public enum NoticeKind
 
     /// <summary>A client was connected as the recipient's agent.</summary>
     AgentConnected,
+
+    /// <summary>Someone left a team the recipient leads or dispatches, or was deactivated, with open tasks assigned to them there.</summary>
+    LeftTeam,
 }
