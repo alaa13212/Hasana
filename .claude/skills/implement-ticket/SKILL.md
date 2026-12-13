@@ -1,0 +1,42 @@
+---
+name: implement-ticket
+description: Implement one Hasana ticket from its branch to an open pull request. Use when a task or person hands you a single GitHub issue to build, or review findings to fix on its branch.
+---
+
+# Implement one ticket
+
+You build one ticket alone, without subagents. The task names the ticket, your branch, its base branch and what neighbouring tickets own.
+
+## 1. Start
+
+1. Create your branch from the base in your own worktree: `git fetch origin`, then `git switch -c <branch> origin/<base>`. When another worktree holds a branch you must fix, work on a local branch made from `origin/<branch>` and push with `git push origin HEAD:<branch>`.
+2. Read `CODE_STANDARDS.md` (every rule binds), `GLOSSARY.md`, the ADRs near your area, the ticket with its comments, and, in its parent spec, the user stories it names. The spec settles what the ticket leaves open.
+3. Read how the closest existing feature was built, and its pull request, before writing your own.
+
+Done when you can name, for each acceptance criterion, the test that will prove it. A product rule that neither ticket nor spec settles goes in your final report with the choice you made.
+
+## 2. Build
+
+- Call the Skill tool with `mattpocock-skills:tdd`. Behaviour is tested through the HTTP API against PostgreSQL (`tests/Hasana.Server.Apis.Tests`); screens with bUnit in every listed language.
+- Build exactly what the ticket and spec ask for. Work that belongs to another ticket gets no placeholder, link or hook.
+- Screens are low-friction and Asana-like: large click targets, drag to reorder, dialogs for creating things, and create buttons in the same place on every page. Arabic strings are real Arabic in the tone of the existing ones.
+- Migrations change the schema only, because Hasana has no release and so no old rows. One migration per ticket, generated once the model is final, in its own commit.
+- New domain terms go in `GLOSSARY.md`.
+
+Done when every acceptance criterion and every rule under [Where reviews find mistakes](../../../CODE_STANDARDS.md#where-reviews-find-mistakes) has been checked against your diff.
+
+## 3. Open the screens
+
+When the ticket changes a screen, call the Skill tool with `run-hasana` and drive each changed page in English, in Arabic and at phone width. Do what a person would do there, including what the tests stub: uploads, pasting, dragging, keyboard. Fix what you find and add a test where one can catch it.
+
+Done when you have a screenshot of each changed page in all three forms.
+
+## 4. Finish
+
+1. Commit in logical steps with imperative sentence subjects, like `git log`.
+2. Merge `origin/<base>` in if it moved, then push. The push hook runs inspectcode and every test, and takes minutes: give the command a 10 minute timeout, and let it be the full run. Hooks always run; a failing hook is a finding to fix.
+3. Open a pull request into the base branch. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then its place in the stack. The owner merges it.
+
+When fixing review findings, push to the ticket's branch and update its pull request instead.
+
+Report in under 250 words: pull request URL, head SHA, test counts, screenshot paths, the product choices you made, and anything unfinished or unchecked.

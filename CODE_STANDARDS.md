@@ -209,6 +209,24 @@ Review treats these smells (Fowler, _Refactoring_, ch. 3) as judgement calls. A 
 | Middle Man | A type or method that mostly delegates onward | Remove it and call the real target |
 | Refused Bequest | A subclass or implementation that ignores most of what it inherits | Replace inheritance with composition |
 
+## Where Reviews Find Mistakes
+
+Reviews keep finding these, and no tool catches them. Check each against the change:
+
+- **Near copies.** A second dialog, form or predicate beside one that exists. Extend the existing one.
+- **Read, decide, save.** A write that reads a task, decides and then saves lets a concurrent change slip between. Use `ChangeHoldingTasksAsync` or its siblings in `DbContextExtensions`, and test the race.
+- **Text left untrue.** A new kind or state makes glossary entries, XML comments and lists of kinds elsewhere false. Update them all.
+- **Default settings only.** Test a rule with project settings off and on, statuses set by hand, optional and Required items, and later rounds.
+- **Words to avoid.** Types, members and form fields named with a word `GLOSSARY.md` lists under _Avoid_.
+- **Data nobody can see.** Anything stored, such as an earlier round, an option or a file, can be seen again on a screen.
+- **Interrupted work.** A killed process leaves partial files and half-done jobs, and removing the last of something leaves an empty state. Handle both.
+- **Built inline.** A view record comes from its `From` factory, not from a service's own mapping.
+- **False empty states.** "Nothing yet" shows only when there is nothing, not when items are hidden, filtered or cut off.
+- **Comments that explain why.** Look for "so that", "because" and "as".
+- **Notices.** Nobody is told twice of one action, or told of a task they can no longer read.
+- **Visibility.** Names, counts, mentions and live updates reveal only what the reader may read.
+- **Rights.** A right is exactly as wide as the user story's actor: "As an assignee" means every assignee.
+
 ## Logging
 
 Write actionable log messages. Include the subsystem, the identifying context and what went wrong.

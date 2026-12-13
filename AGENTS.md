@@ -11,3 +11,11 @@ Default vocabulary, recorded as a `Status:` line in each issue file: `needs-tria
 ### Domain docs
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+
+### Code standards
+
+Read `CODE_STANDARDS.md` before writing or reviewing code.
+
+### Building tickets
+
+Build or fix a single ticket with the `implement-ticket` skill. `/implement-tickets <numbers>`, which only the owner starts, coordinates a batch.
