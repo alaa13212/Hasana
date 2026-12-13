@@ -9,11 +9,11 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProviderSignInPageTests : LocalisedContextBase
 {
-    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null, false, IsPasswordSignInOn: true, IsProviderConnected: true) };
-
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
-    public ProviderSignInPageTests() => Services.AddSingleton<ISignInService>(_signIn);
+    public ProviderSignInPageTests() =>
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, null, false, IsPasswordSignInOn: true, IsProviderConnected: true));
 
     [Theory]
     [InlineData("en", "Sign in with your organisation account")]
@@ -37,9 +37,9 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
 
         page.Find("#provider-sign-in").Click();
 
-        Assert.Equal(hasanaAddress, Assert.Single(_signIn.ProviderStarts).HasanaAddress);
+        Assert.Equal(hasanaAddress, Assert.Single(Server.Sent<ISignInService, ProviderSignInStart>(service => service.StartProviderSignInAsync(default!, default))).HasanaAddress);
         NavigationHistory sent = Assert.Single(Navigation.History);
-        Assert.Equal(_signIn.ProviderAddress, sent.Uri);
+        Assert.Equal(DefaultServerAnswers.PROVIDER_ADDRESS, sent.Uri);
         Assert.True(sent.Options.ForceLoad);
     }
 
@@ -47,7 +47,8 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     public void With_password_sign_in_off_only_the_provider_is_offered()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null, false, IsPasswordSignInOn: false, IsProviderConnected: true);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, null, false, IsPasswordSignInOn: false, IsProviderConnected: true));
 
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
 
@@ -59,7 +60,7 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     public void Without_a_provider_only_the_password_is_offered()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
 
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
 
@@ -75,7 +76,8 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
 
         Render<ProviderCallbackPage>();
 
-        Assert.Equal(new ProviderSignInFinish { Code = "the-code", State = "the-state" }, Assert.Single(_signIn.ProviderFinishes));
+        Assert.Equal(new ProviderSignInFinish { Code = "the-code", State = "the-state" },
+            Assert.Single(Server.Sent<ISignInService, ProviderSignInFinish>(service => service.FinishProviderSignInAsync(default!, default))));
         Assert.Equal(Home.ROUTE, Navigation.History.First().Uri);
     }
 
@@ -85,12 +87,12 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     public void A_refused_provider_sign_in_says_why_and_leads_back_to_sign_in(string code, string refusal)
     {
         UseLanguage(code);
-        _signIn.Refusal = Refusal.ProviderEmailNotAllowed;
+        Server.Refuse<ISignInService>(service => service.FinishProviderSignInAsync(default!, default), Refusal.ProviderEmailNotAllowed);
         ComeBackFromTheProvider("?error=access_denied");
 
         IRenderedComponent<ProviderCallbackPage> page = Render<ProviderCallbackPage>();
 
-        Assert.Equal("access_denied", Assert.Single(_signIn.ProviderFinishes).Error);
+        Assert.Equal("access_denied", Assert.Single(Server.Sent<ISignInService, ProviderSignInFinish>(service => service.FinishProviderSignInAsync(default!, default))).Error);
         Assert.Equal(refusal, page.Find("[role=alert]").TextContent);
         Assert.Equal(SignInPage.ROUTE, page.Find("#back-to-sign-in").GetAttribute("href"));
         Assert.Single(Navigation.History);
@@ -101,11 +103,11 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<AdminSignInLinkPage> page = Render<AdminSignInLinkPage>(parameters => parameters.Add(link => link.Token, "the-token"));
-        Assert.Empty(_signIn.OpenedAdminSignInLinks);
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.SignInWithAdminSignInLinkAsync(default!, default)));
 
         page.Find("#use-admin-sign-in-link").Click();
 
-        Assert.Equal("the-token", Assert.Single(_signIn.OpenedAdminSignInLinks).Token);
+        Assert.Equal("the-token", Assert.Single(Server.Sent<ISignInService, OpenedAdminSignInLink>(service => service.SignInWithAdminSignInLinkAsync(default!, default))).Token);
         Assert.Equal(Home.ROUTE, Assert.Single(Navigation.History).Uri);
     }
 
@@ -115,7 +117,7 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     public void A_used_admin_link_says_so(string code, string refusal)
     {
         UseLanguage(code);
-        _signIn.Refusal = Refusal.InvalidAdminSignInLink;
+        Server.Refuse<ISignInService>(service => service.SignInWithAdminSignInLinkAsync(default!, default), Refusal.InvalidAdminSignInLink);
         IRenderedComponent<AdminSignInLinkPage> page = Render<AdminSignInLinkPage>(parameters => parameters.Add(link => link.Token, "used"));
 
         page.Find("#use-admin-sign-in-link").Click();

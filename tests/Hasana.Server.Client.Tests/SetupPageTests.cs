@@ -16,16 +16,12 @@ public sealed class SetupPageTests : LocalisedContextBase
 {
     private const string BROWSER_TIME_ZONE = "Asia/Riyadh";
 
-    private readonly StubSetupService _setup = new();
-    private readonly StubSignInService _signIn = new() { State = new SignInState(false, null, false) };
-
     public SetupPageTests()
     {
         FakeTimeProvider browserClock = new();
         browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById(BROWSER_TIME_ZONE));
         Services.AddSingleton<TimeProvider>(browserClock);
-        Services.AddSingleton<ISetupService>(_setup);
-        Services.AddSingleton<ISignInService>(_signIn);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(false, null, false));
     }
 
     [Theory]
@@ -73,7 +69,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         page.Find("#password").Change("correct horse battery staple");
         page.Find("form").Submit();
 
-        SetupForm sent = Assert.Single(_setup.Forms);
+        SetupForm sent = Assert.Single(Server.Sent<ISetupService, SetupForm>(service => service.SetUpAsync(default!, default)));
         Assert.Equal("استوديو النور", sent.OrganisationName);
         Assert.Equal(BROWSER_TIME_ZONE, sent.TimeZone);
         Assert.Equal([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Saturday], sent.WorkWeek.Order());
@@ -95,7 +91,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         page.Find("#password").Change("13 characters");
         page.Find("form").Submit();
 
-        Assert.Empty(_setup.Forms);
+        Assert.Empty(Server.CallsTo<ISetupService>(service => service.SetUpAsync(default!, default)));
         Assert.Equal(refusal, page.Find("#password-refusal").TextContent);
         Assert.Equal("true", page.Find("#password").GetAttribute("aria-invalid"));
     }
@@ -104,7 +100,7 @@ public sealed class SetupPageTests : LocalisedContextBase
     public void A_refusal_from_the_server_shows_beside_its_answer()
     {
         UseLanguage("en");
-        _setup.Refusal = Refusal.UnknownTimeZone;
+        Server.Refuse<ISetupService>(service => service.SetUpAsync(default!, default), Refusal.UnknownTimeZone);
         IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
 
         page.Find("form").Submit();
@@ -116,7 +112,7 @@ public sealed class SetupPageTests : LocalisedContextBase
     public void Once_set_up_the_Setup_page_goes_to_sign_in()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
 
         IRenderedComponent<SetupPage> page = Render<SetupPage>();
 
@@ -128,8 +124,7 @@ public sealed class SetupPageTests : LocalisedContextBase
     public void Setup_shows_no_form_until_it_knows_the_install_is_fresh()
     {
         UseLanguage("en");
-        TaskCompletionSource<SignInState> state = new();
-        _signIn.PendingState = state.Task;
+        TaskCompletionSource<SignInState> state = Server.Hold<ISignInService, SignInState>(service => service.GetStateAsync(default));
 
         IRenderedComponent<SetupPage> page = Render<SetupPage>();
         Assert.Empty(page.FindAll("form"));
@@ -142,7 +137,7 @@ public sealed class SetupPageTests : LocalisedContextBase
     public void A_setup_someone_else_finished_first_goes_to_sign_in()
     {
         UseLanguage("en");
-        _setup.Refusal = Refusal.AlreadySetUp;
+        Server.Refuse<ISetupService>(service => service.SetUpAsync(default!, default), Refusal.AlreadySetUp);
         IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
 
         page.Find("form").Submit();
@@ -166,7 +161,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#password"));
         page.Find("form").Submit();
 
-        SetupForm sent = Assert.Single(_setup.Forms);
+        SetupForm sent = Assert.Single(Server.Sent<ISetupService, SetupForm>(service => service.SetUpAsync(default!, default)));
         Assert.True(sent.ShouldConnectProvider);
         Assert.True(sent.ShouldAdminUseProvider);
         Assert.Equal(
@@ -184,7 +179,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         page.Find("#connect-provider").Change(true);
         page.Find("form").Submit();
 
-        Assert.Empty(_setup.Forms);
+        Assert.Empty(Server.CallsTo<ISetupService>(service => service.SetUpAsync(default!, default)));
         Assert.Equal("Enter the provider's https address, such as https://login.example.com.", page.Find("#provider-issuer-refusal").TextContent);
     }
 
@@ -194,7 +189,7 @@ public sealed class SetupPageTests : LocalisedContextBase
     public void A_provider_without_refresh_tokens_shows_the_leaver_notice_before_going_home(string code, string notice)
     {
         UseLanguage(code);
-        _setup.Outcome = new SetupOutcome(true);
+        Server.Answer<ISetupService, SetupOutcome>(service => service.SetUpAsync(default!, default), new SetupOutcome(true));
         IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
 
         page.Find("form").Submit();

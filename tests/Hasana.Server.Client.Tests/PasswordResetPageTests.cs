@@ -12,14 +12,8 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
 {
     private const string TOKEN = "reset-token";
 
-    private readonly StubPasswordResetService _resets = new();
-    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null, CanResetPassword: true) };
-
-    public PasswordResetPageTests()
-    {
-        Services.AddSingleton<IPasswordResetService>(_resets);
-        Services.AddSingleton<ISignInService>(_signIn);
-    }
+    public PasswordResetPageTests() =>
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, CanResetPassword: true));
 
     [Theory]
     [InlineData("en", "Forgot your password?")]
@@ -37,7 +31,7 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     public void Without_email_sign_in_offers_no_password_reset()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
 
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
 
@@ -57,7 +51,8 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
         page.Find("#email").Change("huda@alnoor.example");
         page.Find("form").Submit();
 
-        Assert.Equal(["huda@alnoor.example"], _resets.Requests);
+        Assert.Equal(["huda@alnoor.example"],
+            Server.Sent<IPasswordResetService, PasswordResetRequest>(service => service.RequestAsync(default!, default)).Select(request => request.Email));
         Assert.Contains(sent, page.Find("#reset-link-sent").TextContent);
         Assert.Empty(page.FindAll("form"));
     }
@@ -71,7 +66,7 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
         page.Find("#password").Change("a brand new passphrase");
         page.Find("form").Submit();
 
-        PasswordResetForm sent = Assert.Single(_resets.Resets);
+        PasswordResetForm sent = Assert.Single(Server.Sent<IPasswordResetService, PasswordResetForm>(service => service.ResetAsync(default!, default)));
         Assert.Equal((TOKEN, "a brand new passphrase"), (sent.Token, sent.Password));
         Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
     }
@@ -82,7 +77,7 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     public void A_used_or_expired_link_is_said_in_its_language(string code, string refusal)
     {
         UseLanguage(code);
-        _resets.ResetRefusal = Refusal.InvalidPasswordResetLink;
+        Server.Refuse<IPasswordResetService>(service => service.ResetAsync(default!, default), Refusal.InvalidPasswordResetLink);
         IRenderedComponent<ResetPasswordPage> page = OpenLink();
 
         page.Find("#password").Change("a brand new passphrase");

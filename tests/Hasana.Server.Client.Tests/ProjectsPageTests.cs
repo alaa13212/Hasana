@@ -2,7 +2,6 @@ using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
-using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -13,15 +12,9 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectsPageTests : LocalisedContextBase
 {
-    private readonly StubProjectService _projects = new();
     private readonly StubChangeFeed _feed = new();
 
-    public ProjectsPageTests()
-    {
-        Services.AddSingleton<IProjectService>(_projects);
-        Services.AddSingleton<ITeamService>(new StubTeamService());
-        Services.AddSingleton<IChangeFeed>(_feed);
-    }
+    public ProjectsPageTests() => Services.AddSingleton<IChangeFeed>(_feed);
 
     [Fact]
     public async Task A_project_created_by_someone_else_appears_in_the_list_without_reloading()
@@ -29,7 +22,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
         Assert.Equal([LiveItem.ProjectList], _feed.Watching);
-        _projects.Projects = [.. _projects.Projects, new ProjectSummary(3, "Summer", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.ART, "Art")];
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            [.. DefaultServerAnswers.PROJECTS, new ProjectSummary(3, "Summer", ProjectKind.Delivery, ProjectVisibility.Public, DefaultServerAnswers.ART, "Art")]);
 
         await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
 
@@ -41,7 +35,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
-        _projects.Projects = [_projects.Projects[0]];
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            [DefaultServerAnswers.PROJECTS[0]]);
 
         await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
 
@@ -82,11 +77,11 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     public void A_private_project_is_marked_and_a_public_one_is_not(string code, string marker)
     {
         UseLanguage(code);
-        _projects.Projects =
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
         [
-            new ProjectSummary(1, "Reorganisation", ProjectKind.Delivery, ProjectVisibility.Private, StubTeamService.ART, "Art"),
-            new ProjectSummary(2, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, StubTeamService.ART, "Art"),
-        ];
+            new ProjectSummary(1, "Reorganisation", ProjectKind.Delivery, ProjectVisibility.Private, DefaultServerAnswers.ART, "Art"),
+            new ProjectSummary(2, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, DefaultServerAnswers.ART, "Art"),
+        ]);
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
@@ -100,7 +95,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     public void No_projects_says_so(string code, string message)
     {
         UseLanguage(code);
-        _projects.Projects = [];
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            Array.Empty<ProjectSummary>());
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
@@ -118,8 +114,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         page.Find("#project-team").Change("1");
         page.Find("#create-project-form").Submit();
 
-        NewProjectForm sent = Assert.Single(_projects.Created);
-        Assert.Equal(("Release 2", ProjectKind.Backlog, (long?)StubTeamService.ART), (sent.Name, sent.Kind, sent.TeamId));
+        NewProjectForm sent = Assert.Single(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default)));
+        Assert.Equal(("Release 2", ProjectKind.Backlog, (long?)DefaultServerAnswers.ART), (sent.Name, sent.Kind, sent.TeamId));
         Assert.Empty(sent.MemberIds);
         Assert.EndsWith("/projects/101", Services.GetRequiredService<NavigationManager>().Uri);
     }
@@ -143,7 +139,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         page.Find("#project-team").Change("1");
         page.Find("#create-project-form").Submit();
 
-        Assert.Single(Assert.Single(_projects.Created).MemberIds);
+        Assert.Single(Assert.Single(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default))).MemberIds);
     }
 
     [Theory]
@@ -155,12 +151,15 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
         Assert.Equal((name, pin, "false"), (page.Find("#pin-2").GetAttribute("aria-label"), page.Find("#pin-2").GetAttribute("title"), page.Find("#pin-2").GetAttribute("aria-pressed")));
 
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            [DefaultServerAnswers.PROJECTS[0] with { IsPinned = true }, DefaultServerAnswers.PROJECTS[1]]);
         page.Find("#pin-2").Click();
 
         Assert.Equal((unpin, "true"), (page.Find("#pin-2").GetAttribute("title"), page.Find("#pin-2").GetAttribute("aria-pressed")));
-        Assert.True(_projects.Projects[0].IsPinned);
+        Assert.Equal([DefaultServerAnswers.IDEAS], Server.Sent<IProjectService, long>(service => service.PinProjectAsync(0, default)));
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), DefaultServerAnswers.PROJECTS);
         page.Find("#pin-2").Click();
-        Assert.False(_projects.Projects[0].IsPinned);
+        Assert.Equal([DefaultServerAnswers.IDEAS], Server.Sent<IProjectService, long>(service => service.UnpinProjectAsync(0, default)));
     }
 
     [Theory]
@@ -173,7 +172,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         page.Find("#create-project-form").Submit();
 
-        Assert.Empty(_projects.Created);
+        Assert.Empty(Server.CallsTo<IProjectService>(service => service.CreateProjectAsync(default!, default)));
         Assert.Equal(refusal, page.Find("#project-name-refusal").TextContent);
     }
 
@@ -181,7 +180,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     public void A_refusal_from_the_server_shows_on_the_form()
     {
         UseLanguage("en");
-        _projects.Refusal = Refusal.ProjectChangeNotAllowed;
+        Server.Refuse<IProjectService>(service => service.CreateProjectAsync(default!, default), Refusal.ProjectChangeNotAllowed);
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
         page.Find("#project-name").Change("Release 2");

@@ -1,16 +1,11 @@
 using AngleSharp.Dom;
 using Bunit;
-using Hasana.Application.Activity;
-using Hasana.Application.Intake;
-using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -22,28 +17,10 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class TaskPaneTests : LocalisedContextBase
 {
-    private readonly StubProjectService _projects = new();
-    private readonly StubTaskService _tasks = new();
-    private readonly StubTaskHomeService _homes = new();
-    private readonly StubCustomFieldService _fields = new();
-    private readonly StubTagService _tags = new();
-    private readonly StubFollowerService _followers = new();
-    private readonly StubReviewService _reviews = new();
     private readonly StubChangeFeed _changes = new();
 
     public TaskPaneTests()
     {
-        Services.AddSingleton<IProjectService>(_projects);
-        Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<ITaskHomeService>(_homes);
-        Services.AddSingleton<ICustomFieldService>(_fields);
-        Services.AddSingleton<ITagService>(_tags);
-        Services.AddSingleton<IFollowerService>(_followers);
-        Services.AddSingleton<IReviewService>(_reviews);
-        Services.AddSingleton<IIntakeService>(new StubIntakeService());
-        Services.AddSingleton<ICommentService>(new StubCommentService());
-        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
-        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(_changes);
@@ -67,7 +44,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void The_projects_a_task_lives_in_are_listed_with_their_sections_and_a_task_with_one_cannot_leave_it()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Homes = [new TaskHomeView(1, "Launch", 31, "Polish", true)] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Homes = [new TaskHomeView(1, "Launch", 31, "Polish", true)] });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
@@ -83,7 +61,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void An_owning_project_the_person_may_not_read_shows_as_a_private_project_link_without_its_name(string code, string privateProject)
     {
         UseLanguage(code);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { ProjectId = 9, ProjectName = null, Homes = [new TaskHomeView(1, "Launch", null, null, false)] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { ProjectId = 9, ProjectName = null, Homes = [new TaskHomeView(1, "Launch", null, null, false)] });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
@@ -107,13 +86,14 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void A_task_in_several_projects_can_leave_one_the_person_works_on()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Homes = [new TaskHomeView(1, "Launch", null, null, true), new TaskHomeView(2, "أفكار", null, null, false)] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Homes = [new TaskHomeView(1, "Launch", null, null, true), new TaskHomeView(2, "أفكار", null, null, false)] });
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Empty(pane.FindAll("#remove-home-2"));
         pane.Find("#remove-home-1").Click();
 
-        RemoveHomeForm sent = Assert.Single(_homes.Removed);
+        RemoveHomeForm sent = Assert.Single(Server.Sent<ITaskHomeService, RemoveHomeForm>(service => service.RemoveHomeAsync(default!, default)));
         Assert.Equal((21L, 1L), (sent.TaskId, sent.ProjectId));
     }
 
@@ -123,7 +103,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void A_subtask_leaves_only_the_projects_it_was_added_to_itself(string code, string inherited)
     {
         UseLanguage(code);
-        _tasks.Tasks[41] = _tasks.Tasks[41] with { Homes = [new TaskHomeView(1, "Launch", null, null, true, true), new TaskHomeView(2, "Ideas", null, null, true)] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SKELETON_TASK_DETAIL with { Homes = [new TaskHomeView(1, "Launch", null, null, true, true), new TaskHomeView(2, "Ideas", null, null, true)] });
 
         IRenderedComponent<TaskPane> pane = Show(41);
 
@@ -144,8 +125,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#add-home-section").Change("1");
         pane.Find("#add-home-form").Submit();
 
-        AddHomeForm sent = Assert.Single(_homes.Added);
-        Assert.Equal((21L, (long?)1, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
+        AddHomeForm sent = Assert.Single(Server.Sent<ITaskHomeService, AddHomeForm>(service => service.AddHomeAsync(default!, default)));
+        Assert.Equal((21L, (long?)1, (long?)DefaultServerAnswers.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
     }
 
     [Fact]
@@ -156,14 +137,15 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         pane.Find("#add-home-form").Submit();
 
-        Assert.Empty(_homes.Added);
+        Assert.Empty(Server.CallsTo<ITaskHomeService>(service => service.AddHomeAsync(default!, default)));
     }
 
     [Fact]
     public void Someone_who_works_on_no_team_s_projects_cannot_add_the_task_to_one()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanAddToProject = false };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanAddToProject = false });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
@@ -198,20 +180,22 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#field-2").Change("");
         pane.Find("#field-form-2").Submit();
 
+        IReadOnlyList<SetFieldValueForm> values = Server.Sent<ICustomFieldService, SetFieldValueForm>(service => service.SetFieldValueAsync(default!, default));
         Assert.Equal(
             [("Mind the feet", (decimal?)null, (long?)null), (string.Empty, 4m, null), (string.Empty, null, 10), (string.Empty, null, null)],
-            _fields.Values.Select(value => (value.Text, value.Number, value.OptionId)));
-        Assert.Equal([1L, 2L, 3L, 2L], _fields.Values.Select(value => value.FieldId));
+            values.Select(value => (value.Text, value.Number, value.OptionId)));
+        Assert.Equal([1L, 2L, 3L, 2L], values.Select(value => value.FieldId));
     }
 
     [Fact]
     public void Each_field_of_a_task_in_several_projects_says_which_project_it_is_from()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with
-        {
-            Fields = [new TaskFieldView(1, "Size", CustomFieldKind.Text, [], null, null, null, "Ideas"), new TaskFieldView(2, "Size", CustomFieldKind.Text, [], null, null, null, "Launch")],
-        };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with
+            {
+                Fields = [new TaskFieldView(1, "Size", CustomFieldKind.Text, [], null, null, null, "Ideas"), new TaskFieldView(2, "Size", CustomFieldKind.Text, [], null, null, null, "Launch")],
+            });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
@@ -235,14 +219,15 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         Show(21);
 
-        Assert.Contains(new LiveItem(LiveItemKind.ProjectFields, StubProjectService.IDEAS), changes.Watching);
+        Assert.Contains(new LiveItem(LiveItemKind.ProjectFields, DefaultServerAnswers.IDEAS), changes.Watching);
     }
 
     [Fact]
     public void Someone_who_cannot_change_the_task_reads_the_fields_without_inputs()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanEdit = false, CanAddToProject = false };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
@@ -261,7 +246,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(((int)TagColour.Blue).ToString(), pane.Find("#task-tags .tag-chip").GetAttribute("data-tone"));
         pane.Find("#remove-tag-1").Click();
 
-        Assert.Equal(1, Assert.Single(_tags.Removed).TagId);
+        Assert.Equal(1, Assert.Single(Server.Sent<ITagService, RemoveTagForm>(service => service.RemoveTagAsync(default!, default))).TagId);
     }
 
     [Theory]
@@ -270,7 +255,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void The_tags_not_on_the_task_are_offered_with_add_new_naming_the_project_at_the_end(string code, string add, string addNew)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(21, StubProjectService.LAUNCH);
+        IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
         Assert.Equal(add, pane.Find("#add-tag-button").TextContent.Trim());
         Assert.Empty(pane.FindAll("#tag-choices"));
@@ -279,7 +264,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(["Hero art"], pane.FindAll("#tag-choices > button[id^=add-tag-] .tag-chip").Select(chip => chip.TextContent.Trim()));
         IElement last = pane.FindAll("#tag-choices > button").Last();
         Assert.Equal(("new-tag-open", addNew), (last.Id, last.TextContent.Trim()));
-        Assert.Equal((21L, (long?)StubProjectService.LAUNCH), (_tags.Queries[^1].TaskId, _tags.Queries[^1].OpenedFromProjectId));
+        TaskTagQuery query = Server.Sent<ITagService, TaskTagQuery>(service => service.GetTaskTagChoicesAsync(default!, default))[^1];
+        Assert.Equal((21L, (long?)DefaultServerAnswers.LAUNCH), (query.TaskId, query.OpenedFromProjectId));
         AssertFitsAPhone(pane);
     }
 
@@ -287,7 +273,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void An_offered_tag_is_picked_and_a_new_one_is_added_by_name()
     {
         UseLanguage("en");
-        IRenderedComponent<TaskPane> pane = Show(21, StubProjectService.LAUNCH);
+        IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
         pane.Find("#add-tag-button").Click();
         pane.Find("#add-tag-2").Click();
@@ -295,23 +281,25 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#new-tag-name").Change("Villain");
         pane.Find("#new-tag-form").Submit();
 
-        AddTagForm picked = Assert.Single(_tags.Added);
+        AddTagForm picked = Assert.Single(Server.Sent<ITagService, AddTagForm>(service => service.AddTagAsync(default!, default)));
         Assert.Equal((21L, 2L), (picked.TaskId, picked.TagId));
-        NewTaskTagForm added = Assert.Single(_tags.AddedNew);
-        Assert.Equal((21L, (long?)StubProjectService.LAUNCH, "Villain"), (added.TaskId, added.OpenedFromProjectId, added.Name));
+        NewTaskTagForm added = Assert.Single(Server.Sent<ITagService, NewTaskTagForm>(service => service.AddNewTagAsync(default!, default)));
+        Assert.Equal((21L, (long?)DefaultServerAnswers.LAUNCH, "Villain"), (added.TaskId, added.OpenedFromProjectId, added.Name));
     }
 
     [Fact]
     public void Add_new_is_left_out_without_a_project_to_add_to_and_the_picker_without_anything_to_offer()
     {
         UseLanguage("en");
-        _tags.Choices = _tags.Choices with { NewTagProject = null };
+        Server.Answer<ITagService, TaskTagChoices>(service => service.GetTaskTagChoicesAsync(default!, default),
+            DefaultServerAnswers.TAG_CHOICES with { NewTagProject = null });
         IRenderedComponent<TaskPane> pane = Show(21);
 
         pane.Find("#add-tag-button").Click();
 
         Assert.Empty(pane.FindAll("#new-tag-open"));
-        _tags.Choices = new TaskTagChoices([], null);
+        Server.Answer<ITagService, TaskTagChoices>(service => service.GetTaskTagChoicesAsync(default!, default),
+            new TaskTagChoices([], null));
         Assert.Empty(Show(21).FindAll("#add-tag-button"));
     }
 
@@ -319,12 +307,13 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void A_person_who_cannot_change_the_task_is_offered_no_tags()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanEdit = false, CanAddToProject = false };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Empty(pane.FindAll("#add-tag-button, #remove-tag-1"));
-        Assert.Empty(_tags.Queries);
+        Assert.Empty(Server.CallsTo<ITagService>(service => service.GetTaskTagChoicesAsync(default!, default)));
     }
 
     [Fact]
@@ -332,9 +321,10 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Tags = [new TagSummary(1, "Now", TagColour.Red)] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Tags = [new TagSummary(1, "Now", TagColour.Red)] });
 
-        await pane.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.ProjectTags, StubProjectService.IDEAS)));
+        await pane.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.ProjectTags, DefaultServerAnswers.IDEAS)));
 
         Assert.Equal("Now", pane.Find("#task-tags .tag-chip").TextContent.Trim());
     }
@@ -347,12 +337,13 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(["Huda Karim"], pane.FindAll("#task-followers .list-row").Select(row => row.TextContent.Trim()));
 
         pane.Find("#follow-task").Click();
-        Assert.Equal([21L], _followers.Follows);
+        Assert.Equal([21L], Server.Sent<IFollowerService, long>(service => service.FollowTaskAsync(0, default)));
 
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { IsFollowing = true };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { IsFollowing = true });
         pane = Show(21);
         pane.Find("#follow-task").Click();
-        Assert.Equal([21L], _followers.Unfollows);
+        Assert.Equal([21L], Server.Sent<IFollowerService, long>(service => service.UnfollowTaskAsync(0, default)));
         Assert.Equal("Unfollow", pane.Find("#follow-task").TextContent.Trim());
     }
 
@@ -361,7 +352,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
-        _fields.Refusal = Refusal.InvalidFieldValue;
+        Server.Refuse<ICustomFieldService>(service => service.SetFieldValueAsync(default!, default), Refusal.InvalidFieldValue);
 
         pane.Find("#field-1").Change("x");
         pane.Find("#field-form-1").Submit();
@@ -374,7 +365,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
-        _tags.Refusal = Refusal.UnknownTag;
+        Server.Refuse<ITagService>(service => service.AddTagAsync(default!, default), Refusal.UnknownTag);
 
         pane.Find("#add-tag-button").Click();
         pane.Find("#add-tag-2").Click();
@@ -386,9 +377,10 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void A_person_who_reads_a_task_through_the_project_the_pane_was_opened_from_mentions_that_projects_tasks_though_its_owning_project_refuses_them()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { ProjectId = 9, ProjectName = null };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { ProjectId = 9, ProjectName = null });
 
-        IRenderedComponent<TaskPane> pane = Show(21, StubProjectService.LAUNCH);
+        IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
         pane.Find("#mention-open").Click();
         pane.Find("#mention-kind").Change("3");
@@ -400,7 +392,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void A_person_who_reads_a_task_only_through_a_home_mentions_that_homes_tasks_when_the_pane_was_not_opened_from_a_project()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { ProjectId = 9, ProjectName = null, Homes = [new TaskHomeView(StubProjectService.LAUNCH, "Launch", null, null, false)] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { ProjectId = 9, ProjectName = null, Homes = [new TaskHomeView(DefaultServerAnswers.LAUNCH, "Launch", null, null, false)] });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
@@ -425,7 +418,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void A_task_to_reassign_says_who_left_which_team_and_offers_the_assignee_picker(string code, string warning)
     {
         UseLanguage(code);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
@@ -440,7 +434,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        _tasks.Describe(21, "Rig the villain");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
 
         Assert.Equal("Rig the villain", pane.Find("#task-description").GetAttribute("value"));
@@ -456,7 +451,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.Find("#task-description").Input("Rig the sidekick");
 
-        _tasks.Describe(21, "Rig the villain");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
 
         Assert.Equal(note, pane.Find("#task-description-changed p").TextContent.Trim());
@@ -466,7 +462,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         pane.Find("#task-form").Submit();
 
-        TaskDescriptionForm sent = Assert.Single(_tasks.Descriptions);
+        TaskDescriptionForm sent = Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
         Assert.Equal(("Rig the sidekick", "Rig the villain"), (sent.Description, sent.PreviousDescription));
         Assert.Empty(pane.FindAll("#task-description-changed"));
     }
@@ -479,19 +475,24 @@ public sealed class TaskPaneTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.Find("#task-description").Input("Rig the sidekick");
-        _tasks.Describe(21, "Rig the villain");
+        Server.Refuse<ITaskService>(service => service.DescribeTaskAsync(default!, default), Refusal.DescriptionChanged);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
 
         pane.Find("#task-form").Submit();
 
-        Assert.Empty(_tasks.Descriptions);
+        Assert.Single(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
         Assert.Contains(refusal, pane.Find("#task-form").TextContent);
         Assert.Contains("Rig the villain", pane.Find("#task-description-changed .rich-text").TextContent);
         Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
         AssertFitsAPhone(pane);
 
+        Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
         pane.Find("#task-form").Submit();
 
-        Assert.Equal("Rig the sidekick", Assert.Single(_tasks.Descriptions).Description);
+        IReadOnlyList<TaskDescriptionForm> descriptions = Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default));
+        Assert.Equal(2, descriptions.Count);
+        Assert.Equal("Rig the sidekick", descriptions[^1].Description);
     }
 
     [Fact]
@@ -500,14 +501,15 @@ public sealed class TaskPaneTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.Find("#task-description").Input("Rig the sidekick");
-        _tasks.Describe(21, "Rig the villain");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
 
         pane.Find("#task-name").Change("Rig the villain");
         pane.Find("#task-name-form").Submit();
 
-        Assert.Equal("Rig the villain", Assert.Single(_tasks.Renames).Name);
-        Assert.Empty(_tasks.Descriptions);
+        Assert.Equal("Rig the villain", Assert.Single(Server.Sent<ITaskService, TaskRenameForm>(service => service.RenameTaskAsync(default!, default))).Name);
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
         Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
     }
 
@@ -520,7 +522,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.Find("#task-name").Change("Unsaved title");
         pane.Find("#task-description").Input("Unsaved description");
-        _tasks.Tasks.Remove(21);
+        Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
 
         await ChangeElsewhereAsync(pane, 21);
 
@@ -543,9 +545,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#task-name").Change("Unsaved title");
         pane.Find("#task-description").Input("Unsaved description");
         if (shouldRefuseAssignable)
-            _tasks.AssignableRefusal = Refusal.UnknownTask;
+            Server.Refuse<ITaskService>(service => service.GetAssignableAsync(0, default), Refusal.UnknownTask);
         else
-            _tasks.DestinationsRefusal = Refusal.UnknownTask;
+            Server.Refuse<ITaskService>(service => service.GetDestinationsAsync(0, default), Refusal.UnknownTask);
 
         await ChangeElsewhereAsync(pane, 21);
 
@@ -563,22 +565,23 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage(code);
         DateTimeOffset asked = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-        PersonSummary sara = StubReviewService.SARA;
+        PersonSummary sara = DefaultServerAnswers.SARA;
         ReviewRoundView reviewRound = new(1, sara, asked, [], [], 1);
         DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [], [sara], [reviewRound]);
         DecisionRoundView decisionRound = new(1, sara, sara, "Ship?", string.Empty, new DateOnly(2026, 12, 3), [], asked, null, string.Empty);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with
-        {
-            Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable], CanChange: true),
-            DecisionRequests = [new DecisionRequestView(7, 1, false, true, false, false, [decisionRound], true)],
-        };
-        _reviews.OptionsRefusal = Refusal.UnknownTask;
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with
+            {
+                Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable], CanChange: true),
+                DecisionRequests = [new DecisionRequestView(7, 1, false, true, false, false, [decisionRound], true)],
+            });
+        Server.Refuse<IReviewService>(service => service.GetRequestOptionsAsync(0, default), Refusal.UnknownTask);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.NotEmpty(pane.FindAll("#task-review, #task-decisions, #request-approval-open"));
 
-        _tasks.Tasks.Remove(21);
+        Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
         await ChangeElsewhereAsync(pane, 21);
 
         Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
