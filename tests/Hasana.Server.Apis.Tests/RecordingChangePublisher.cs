@@ -3,8 +3,10 @@ using Hasana.Application.LiveUpdates;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>A change publisher that records every published live item for tests.</summary>
-public sealed class RecordingChangePublisher : IChangePublisher
+internal sealed class RecordingChangePublisher : IChangePublisher
 {
+    private static readonly TimeSpan WAIT_TIMEOUT = TimeSpan.FromSeconds(30);
+
     private readonly List<LiveItem> _items = new();
     private readonly List<(Func<IReadOnlyList<LiveItem>, bool> Predicate, TaskCompletionSource Ready)> _waiters = new();
 
@@ -47,6 +49,6 @@ public sealed class RecordingChangePublisher : IChangePublisher
             _waiters.Add((predicate, ready));
         }
 
-        return ready.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+        return ready.Task.WaitAsync(WAIT_TIMEOUT, cancellationToken);
     }
 }
