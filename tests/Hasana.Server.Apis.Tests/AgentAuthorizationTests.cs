@@ -61,20 +61,28 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task A_registration_without_a_name_or_addresses_or_beyond_its_size_is_refused()
+    public async Task A_registration_without_addresses_or_beyond_its_size_is_refused()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
         string[] six = Enumerable.Range(1, 6).Select(number => $"https://desk.example/{number}").ToArray();
 
-        Answer nameless = await workspace.Server.Agents.PostRegistrationAsync(new { redirect_uris = new[] { RETURN_ADDRESS } });
         Answer homeless = await workspace.Server.Agents.PostRegistrationAsync(new { client_name = "Desk helper" });
         Answer crowded = await workspace.Server.Agents.PostRegistrationAsync(new { client_name = "Desk helper", redirect_uris = six });
         Answer huge = await workspace.Server.Agents.PostRegistrationAsync(new { client_name = new string('a', 20_000), redirect_uris = new[] { RETURN_ADDRESS } });
 
-        Assert.Equal("invalid_client_metadata", nameless.Text("error"));
         Assert.Equal("invalid_client_metadata", homeless.Text("error"));
         Assert.Equal("invalid_redirect_uri", crowded.Text("error"));
         Assert.Equal(HttpStatusCode.BadRequest, huge.Status);
+    }
+
+    [Fact]
+    public async Task A_client_that_gives_no_name_is_named_by_where_it_returns_to()
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+
+        Answer nameless = await workspace.Server.Agents.PostRegistrationAsync(new { redirect_uris = new[] { "https://desk.example/callback" } });
+
+        Assert.Equal((HttpStatusCode.Created, "desk.example"), (nameless.Status, nameless.Text("client_name")));
     }
 
     [Fact]

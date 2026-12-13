@@ -19,38 +19,29 @@
 
         <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
             <Actions Context="connection">
-                <button id="@($"block-{connection.Id}")" type="button" class="btn btn-ghost btn-sm" commandfor="@BLOCK_DIALOG" command="show-modal"
-                        @onclick="() => _blocking = connection">@Localizer["BlockClient"]</button>
+                <BlockAgentClient Id="@($"block-{connection.Id}")" Name="@connection.ClientName" OnBlock="() => BlockAsync(connection.ClientId)"/>
             </Actions>
         </AgentConnectionList>
 
+        @if (_agents is { Former: [_, ..] former })
+        {
+            <PageSection Id="former-clients" Heading="@Localizer["FormerClients"]">
+                <AgentClientList Clients="former" EmptyText="@string.Empty">
+                    <Action Context="client">
+                        <BlockAgentClient Id="@($"block-client-{client.Id}")" Name="@client.Name" OnBlock="() => BlockAsync(client.Id)"/>
+                    </Action>
+                </AgentClientList>
+            </PageSection>
+        }
+
         <PageSection Id="blocked-clients" Heading="@Localizer["BlockedClients"]">
-            <ItemList TItem="BlockedAgentClient" Items="_agents?.Blocked" EmptyText="@Localizer["NoBlockedClients"]" ItemId="@(client => $"blocked-client-{client.Id}")">
-                <ItemTemplate Context="client">
-                    <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                        <p class="font-semibold"><UserText Text="@client.Name"/></p>
-                        @foreach (string address in client.ReturnAddresses)
-                        {
-                            <p class="text-muted text-sm break-all" dir="ltr">@address</p>
-                        }
-                        <p class="text-muted text-sm">@Localizer["AgentBlocked"] <RelativeTime At="client.BlockedAt"/></p>
-                    </div>
+            <AgentClientList Clients="_agents?.Blocked" EmptyText="@Localizer["NoBlockedClients"]">
+                <Action Context="client">
                     <ActionButton Id="@($"unblock-{client.Id}")" Class="btn-sm" Text="@Localizer["Unblock"]"
                                   OnClick="() => ActAsync(() => Connections.UnblockClientAsync(client.Id, CancellationToken.None))"/>
-                </ItemTemplate>
-            </ItemList>
+                </Action>
+            </AgentClientList>
         </PageSection>
-
-        <Modal Id="@BLOCK_DIALOG" Title="@Localizer["BlockClient"]">
-            @if (_blocking is { } blocking)
-            {
-                <div class="flex flex-col gap-3">
-                    <p>@Localizer.WithUserText("BlockClientIntro", blocking.ClientName)</p>
-                    <button id="confirm-block" type="button" class="btn btn-error" commandfor="@BLOCK_DIALOG" command="close"
-                            @onclick="() => ActAsync(() => Connections.BlockClientAsync(blocking.Id, CancellationToken.None))">@Localizer["BlockClient"]</button>
-                </div>
-            }
-        </Modal>
     }
 </div>
 
@@ -58,10 +49,7 @@
     /// <summary>Where workspace admins see and revoke every connection and block clients.</summary>
     public const string ROUTE = "/agent-connections";
 
-    private const string BLOCK_DIALOG = "block-client";
-
     private AllAgentConnections? _agents;
-    private AgentConnectionView? _blocking;
     private Refusal? _refusal;
 
     /// <summary>The person signed in, as the shell passes them down.</summary>
@@ -69,6 +57,8 @@
     private SignedInPerson Person { get; set; } = null!;
 
     protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
+
+    private Task BlockAsync(long clientId) => ActAsync(() => Connections.BlockClientAsync(clientId, CancellationToken.None));
 
     private async Task ActAsync(Func<Task> change)
     {

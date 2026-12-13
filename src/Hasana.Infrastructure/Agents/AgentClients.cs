@@ -39,7 +39,7 @@ internal sealed class AgentClients(HasanaDbContext db, IClientMetadataReader met
     public async Task<bool> IsBlockedAsync(AgentClient client, CancellationToken cancellationToken)
     {
         List<AgentClient> blocked = await db.AgentClients.AsNoTracking().Where(candidate => candidate.BlockedAt != null).ToListAsync(cancellationToken);
-        return blocked.Any(client.IsRecognisedAs);
+        return blocked.Any(client.IsBlockedWith);
     }
 
     public async Task AddAsync(AgentClient client, CancellationToken cancellationToken)

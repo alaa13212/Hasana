@@ -1,0 +1,26 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@Id" type="button" class="btn btn-ghost btn-sm" commandfor="@DialogId" command="show-modal">@Localizer["BlockClient"]</button>
+<Modal Id="@DialogId" Title="@Localizer["BlockClient"]">
+    <div class="flex flex-col gap-3">
+        <p>@Localizer.WithUserText("BlockClientIntro", Name)</p>
+        <button id="@($"{Id}-confirm")" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="OnBlock">@Localizer["BlockClient"]</button>
+    </div>
+</Modal>
+
+@code {
+    /// <summary>The element id of the button, which the ids in its dialog start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the client calls itself.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Runs once the admin confirms.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnBlock { get; set; }
+
+    private string DialogId => $"{Id}-dialog";
+}

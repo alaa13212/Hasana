@@ -20,6 +20,13 @@ public static class RedirectAddress
     /// <summary>Whether <paramref name="address" /> leads to a program on the computer the browser runs on.</summary>
     public static bool IsLoopback(string address) => Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && uri.IsLoopback;
 
+    /// <summary>The host of <paramref name="address" />; null when it is no address.</summary>
+    public static string? HostOf(string address) => Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) ? uri.IdnHost : null;
+
+    /// <summary>The host of <paramref name="address" /> when it is an https address on the network; null otherwise.</summary>
+    public static string? WebsiteOf(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps && !uri.IsLoopback ? uri.IdnHost : null;
+
     /// <summary>
     ///     Whether <paramref name="requested" /> is the <paramref name="registered" /> address character for character, the
     ///     port aside for an http loopback one.

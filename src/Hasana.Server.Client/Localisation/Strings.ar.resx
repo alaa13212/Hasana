@@ -2281,7 +2281,10 @@
     <value>حظر العميل</value>
   </data>
   <data name="BlockClientIntro" xml:space="preserve">
-    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد.</value>
+    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد. ويسري ذلك على أي عميل بالاسم نفسه أو على موقع ارتبط منه.</value>
+  </data>
+  <data name="FormerClients" xml:space="preserve">
+    <value>غير مرتبطين الآن</value>
   </data>
   <data name="BlockedClients" xml:space="preserve">
     <value>العملاء المحظورون</value>
@@ -2299,10 +2302,10 @@
     <value>نشاط الوكلاء</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات والتعليقات التي قام بها أي وكيل من وكلاء هذا الشخص.</value>
+    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات والتعليقات التي قام بها أي وكيل من وكلاء هذا الشخص. يظهر أحدث 100 منها، على المهام التي يمكنك فتحها.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>لم يغيّر أي وكيل شيئًا ولم يعلّق بعد.</value>
+    <value>لا شيء لعرضه. لم يغيّر أي وكيل مهمة يمكنك فتحها ولم يعلّق عليها منذ ذلك الحين.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>علّق</value>

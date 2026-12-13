@@ -166,6 +166,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("blocked_at");
 
+                b.PrimitiveCollection<string[]>("BlockedHosts")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("blocked_hosts");
+
                 b.Property<string>("ClientId")
                     .IsRequired()
                     .HasMaxLength(500)

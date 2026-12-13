@@ -1,0 +1,42 @@
+@typeparam TValue
+
+<fieldset class="flex flex-col gap-1">
+    <legend class="font-semibold">@Label</legend>
+    @foreach (TValue item in Items)
+    {
+        <label @key="item" class="flex cursor-pointer items-start gap-3 rounded-box border border-base-300 p-3">
+            <input id="@($"{Id}-{item}")" type="radio" name="@Id" class="radio mt-0.5" checked="@Equals(item, Value)" @onchange="() => ValueChanged.InvokeAsync(item)"/>
+            <span class="flex flex-col">
+                <span class="font-medium">@ItemText(item)</span>
+                <span class="text-muted text-sm">@ItemDescription(item)</span>
+            </span>
+        </label>
+    }
+</fieldset>
+
+@code {
+    /// <summary>The name of the group, which each choice's element id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The choices, in the order they are shown.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words on a choice.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = null!;
+
+    /// <summary>What a choice means, shown under its words.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemDescription { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public TValue Value { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+}

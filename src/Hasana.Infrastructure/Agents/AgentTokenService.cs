@@ -35,16 +35,16 @@ internal sealed class AgentTokenService(
 
     public async Task<RegisteredAgentClient> RegisterAsync(ClientRegistration registration, CancellationToken cancellationToken)
     {
-        string name = registration.Name?.AsClientName() ?? string.Empty;
-        if (name.Length == 0)
-            throw new OAuthException(OAuthException.INVALID_CLIENT_METADATA, "Send a client_name.");
-
         string[] returnAddresses = registration.ReturnAddresses?.ToArray() ?? [];
         if (returnAddresses.Length is 0 or > AgentClient.MAX_RETURN_ADDRESSES || !returnAddresses.All(RedirectAddress.IsAllowed))
         {
             throw new OAuthException(OAuthException.INVALID_REDIRECT_URI,
                 $"Send 1 to {AgentClient.MAX_RETURN_ADDRESSES} redirect_uris, each an https or a loopback http address without a fragment.");
         }
+
+        string? name = registration.Name?.AsClientName();
+        if (string.IsNullOrEmpty(name))
+            name = RedirectAddress.HostOf(returnAddresses[0])!.CutTo(AgentClient.MAX_NAME_LENGTH);
 
         AgentClient client = new() { ClientId = RandomTokens.Create(), Name = name, ReturnAddresses = returnAddresses, RegisteredAt = clock.GetUtcNow() };
         if (await clients.IsBlockedAsync(client, cancellationToken))

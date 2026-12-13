@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Hasana.Domain.Extensions;
 using System.Net;
 using System.Net.Sockets;
@@ -79,7 +80,7 @@ internal sealed class ClientMetadataReader(IHttpClientFactory httpClients, IHost
     }
 
     /// <summary>Whether <paramref name="address" /> is an https address with a path, written as it is read, and no fragment or user info.</summary>
-    private static bool IsDocumentAddress(string address, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Uri? document) =>
+    private static bool IsDocumentAddress(string address, [NotNullWhen(true)] out Uri? document) =>
         Uri.TryCreate(address, UriKind.Absolute, out document)
         && document.Scheme == Uri.UriSchemeHttps
         && document.AbsoluteUri == address

@@ -221,15 +221,32 @@ public sealed class AgentScreenTests : LocalisedContextBase
         Assert.Equal(blocked, page.Find("#blocked-clients h2").TextContent);
 
         page.Find("#block-4").Click();
-        Assert.Empty(_connections.BlockedConnections);
-        Assert.Equal(block, page.Find("#confirm-block").TextContent);
-        page.Find("#confirm-block").Click();
+        Assert.Empty(_connections.BlockedClients);
+        Assert.Equal(block, page.Find("#block-4-confirm").TextContent);
+        page.Find("#block-4-confirm").Click();
 
-        Assert.Equal([4L], _connections.BlockedConnections);
+        Assert.Equal([9L], _connections.BlockedClients);
         Assert.Equal(unblock, page.Find("#unblock-9").TextContent.Trim());
         page.Find("#unblock-9").Click();
         Assert.Equal([9L], _connections.Unblocked);
-        Assert.Empty(page.FindAll("#blocked-client-9"));
+        Assert.Empty(page.FindAll("#agent-client-9"));
+    }
+
+    [Theory]
+    [InlineData("en", "Not connected now")]
+    [InlineData("ar", "غير مرتبطين الآن")]
+    public void An_admin_blocks_a_client_whose_connections_all_ended(string code, string heading)
+    {
+        UseLanguage(code);
+        _connections.Former.Add(new AgentClientView(12, "Desk helper", ["https://desk.example/callback"]));
+        IRenderedComponent<AgentConnectionsPage> page = RenderAdminPage(StubSignInService.ADMIN);
+        Assert.Equal(heading, page.Find("#former-clients h2").TextContent);
+
+        page.Find("#block-client-12-confirm").Click();
+
+        Assert.Equal([12L], _connections.BlockedClients);
+        Assert.Empty(page.FindAll("#former-clients"));
+        Assert.NotEmpty(page.FindAll("#unblock-12"));
     }
 
     [Fact]

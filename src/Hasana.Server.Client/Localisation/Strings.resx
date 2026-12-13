@@ -2281,7 +2281,10 @@
     <value>Block client</value>
   </data>
   <data name="BlockClientIntro" xml:space="preserve">
-    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones.</value>
+    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones. The same goes for any client with that name, or at a website it connected from.</value>
+  </data>
+  <data name="FormerClients" xml:space="preserve">
+    <value>Not connected now</value>
   </data>
   <data name="BlockedClients" xml:space="preserve">
     <value>Blocked clients</value>
@@ -2299,10 +2302,10 @@
     <value>Agent activity</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>Hasana records that an agent acted, not which one. These are the changes and comments made by any of this person’s agents.</value>
+    <value>Hasana records that an agent acted, not which one. These are the changes and comments made by any of this person’s agents. The newest 100 show, on tasks you can open.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>No agent has changed or commented on anything yet.</value>
+    <value>Nothing to show. No agent has changed or commented on a task you can open since then.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>commented</value>

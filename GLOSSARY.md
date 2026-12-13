@@ -263,11 +263,11 @@ An AI assistant a person connects to Hasana, acting as that person with their ri
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Agent client**:
-The program that connects as a person's Agent, known by the address of its metadata document or by registering itself; its name is its own claim, which the consent page shows unchecked. A workspace admin blocks one for everyone, which ends its connections and stops new ones, also for a client that returns with the same name or to the same https website.
+The program that connects as a person's Agent, known by the address of its metadata document or by registering itself; its name is its own claim, which the consent page shows unchecked. A workspace admin blocks one for everyone, which ends its connections and stops new ones, also for a client that returns with the same name, or at a website the blocked one connected from or is described at; a client without a name is called by the host it returns to.
 _Avoid_: App, integration
 
 **Agent connection**:
-One person's consent for one Agent client to act as them, either Read only or Read and change. It is re-checked like a session, ends after 30 days without a call, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+One person's consent for one Agent client to act as them, either Read only or Read and change. It is re-checked like a session, ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
 _Avoid_: Grant, token
 
 **Attachment**:

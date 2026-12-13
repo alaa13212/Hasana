@@ -1,5 +1,4 @@
 using Hasana.Application.Agents;
-using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Agents;
@@ -30,8 +29,12 @@ internal sealed class AgentConnectionService(
         IReadOnlyList<AgentConnectionView> connections = await ReadAsync(Live(), cancellationToken);
         List<AgentClient> blocked = await db.AgentClients.AsNoTracking().Where(client => client.BlockedAt != null)
             .OrderByDescending(client => client.BlockedAt).ToListAsync(cancellationToken);
-        return new AllAgentConnections(connections,
-            blocked.Select(client => new BlockedAgentClient(client.Id, client.Name, client.ReturnAddresses, client.BlockedAt!.Value)).ToList());
+        IQueryable<AgentConnection> live = Live();
+        List<AgentClient> former = await db.AgentClients.AsNoTracking()
+            .Where(client => client.BlockedAt == null && db.AgentConnections.Any(connection => connection.AgentClientId == client.Id)
+                                                      && !live.Any(connection => connection.AgentClientId == client.Id))
+            .OrderBy(client => client.Name).ThenBy(client => client.Id).ToListAsync(cancellationToken);
+        return new AllAgentConnections(connections, former.Select(AgentClientView.From).ToList(), blocked.Select(AgentClientView.From).ToList());
     }
 
     public async Task RevokeAsync(long connectionId, CancellationToken cancellationToken)
@@ -48,19 +51,20 @@ internal sealed class AgentConnectionService(
                 .SetProperty(connection => connection.EncryptedProviderToken, (string?)null), cancellationToken);
     }
 
-    public async Task BlockClientAsync(long connectionId, CancellationToken cancellationToken)
+    public async Task BlockClientAsync(long clientId, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        long clientId = await db.AgentConnections.Where(connection => connection.Id == connectionId).Select(connection => (long?)connection.AgentClientId)
-            .SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownAgentConnection);
-        await db.ChangeBlockingClientsAsync(async () =>
+        await db.ChangeWhileNobodyConnectsAsync(async () =>
         {
             DateTimeOffset now = clock.GetUtcNow();
-            AgentClient blocked = await db.AgentClients.SingleAsync(client => client.Id == clientId, cancellationToken);
-            blocked.BlockedAt ??= now;
+            AgentClient blocked = await db.AgentClients.SingleOrDefaultAsync(client => client.Id == clientId, cancellationToken)
+                                  ?? throw new RefusedException(Refusal.UnknownAgentClient);
+            List<string> used = await db.AgentConnections.Where(connection => connection.AgentClientId == clientId)
+                .Select(connection => connection.ReturnAddress).Distinct().ToListAsync(cancellationToken);
+            blocked.Block(now, used);
             List<AgentConnection> standing = await db.AgentConnections.Include(connection => connection.AgentClient)
                 .Where(connection => connection.EndedAt == null).ToListAsync(cancellationToken);
-            foreach (AgentConnection connection in standing.Where(connection => connection.AgentClient.IsRecognisedAs(blocked)))
+            foreach (AgentConnection connection in standing.Where(connection => connection.AgentClient.IsBlockedWith(blocked)))
                 connection.End(now);
 
             await db.SaveChangesAsync(cancellationToken);
@@ -71,15 +75,16 @@ internal sealed class AgentConnectionService(
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         await db.AgentClients.Where(client => client.Id == clientId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(client => client.BlockedAt, (DateTimeOffset?)null), cancellationToken);
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(client => client.BlockedAt, (DateTimeOffset?)null)
+                .SetProperty(client => client.BlockedHosts, Array.Empty<string>()), cancellationToken);
     }
 
     private static async Task<IReadOnlyList<AgentConnectionView>> ReadAsync(IQueryable<AgentConnection> connections, CancellationToken cancellationToken)
     {
         List<AgentConnection> read = await connections.Include(connection => connection.AgentClient).Include(connection => connection.Person)
             .OrderByDescending(connection => connection.ConnectedAt).ThenByDescending(connection => connection.Id).ToListAsync(cancellationToken);
-        return read.Select(connection => new AgentConnectionView(connection.Id, connection.AgentClient.Name, connection.AgentClient.Host,
-            connection.ReturnAddress, connection.ConnectedAt, connection.LastUsedAt, connection.Access, PersonSummary.From(connection.Person))).ToList();
+        return read.Select(AgentConnectionView.From).ToList();
     }
 
     /// <summary>The connections that still work, of people who are active.</summary>

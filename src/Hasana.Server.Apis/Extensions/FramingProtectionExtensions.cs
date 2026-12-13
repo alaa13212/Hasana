@@ -6,7 +6,7 @@ public static class FramingProtectionExtensions
 {
     private const string NEVER_FRAMED = "frame-ancestors 'none'";
 
-    /// <summary>Keeps every page Hasana serves out of the frames of any page, so no click on one is borrowed.</summary>
+    /// <summary>Keeps every page Hasana serves out of the frames of any page.</summary>
     public static IApplicationBuilder UseFramingProtection(this IApplicationBuilder app) => app.Use((http, next) =>
     {
         http.Response.OnStarting(() =>

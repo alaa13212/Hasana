@@ -33,6 +33,21 @@ public sealed class AgentClientDocumentTests(PostgresContainer postgres)
         Assert.Equal(new Uri(DOCUMENT), Assert.Single(hosts.Requests));
     }
 
+    [Fact]
+    public async Task Blocking_a_client_blocks_every_other_document_of_its_website()
+    {
+        using AgentClientDocuments hosts = new();
+        hosts.Answer = () => Json(Document(new ClientDocument()));
+        await using TestWorkspace workspace = await StartAsync(postgres, hosts.Serve);
+        await workspace.Server.Agents.ConnectClientAsync(workspace.Admin.Browser, NewAttempt(DOCUMENT, CALLBACK));
+        IAgentConnectionService connections = workspace.Server.Api<IAgentConnectionService>(workspace.Admin.Browser);
+        await connections.BlockClientAsync(Assert.Single((await connections.GetAllAsync(Ct)).Connections).ClientId, Ct);
+        string other = DOCUMENT + "x";
+        hosts.Answer = () => Json(Document(new ClientDocument { ClientId = other, Name = "Another" }));
+
+        await AssertRefusedAsync(Refusal.BlockedAgentClient, () => workspace.Server.Agents.Consent(workspace.Admin.Browser).DescribeAsync(NewAttempt(other, CALLBACK).Query, Ct));
+    }
+
     [Theory]
     [InlineData("127.0.0.1")]
     [InlineData("10.1.2.3")]

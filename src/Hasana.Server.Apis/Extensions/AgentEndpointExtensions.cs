@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Hasana.Application.Agents;
 using Hasana.Domain.Extensions;
@@ -141,13 +142,13 @@ public static class AgentEndpointExtensions
         {
             using JsonDocument document = JsonDocument.Parse(body);
             JsonElement metadata = document.RootElement;
-            string? name = metadata.GetProperty("client_name").GetString();
+            string? name = metadata.TryGetProperty("client_name", out JsonElement named) ? named.GetString() : null;
             string[] returnAddresses = metadata.GetProperty("redirect_uris").EnumerateArray().Select(address => address.GetString() ?? string.Empty).ToArray();
             return new ClientRegistration(name, returnAddresses);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException)
         {
-            throw new OAuthException(OAuthException.INVALID_CLIENT_METADATA, "Send a JSON object with client_name and redirect_uris.");
+            throw new OAuthException(OAuthException.INVALID_CLIENT_METADATA, "Send a JSON object with redirect_uris.");
         }
     }
 
@@ -156,7 +157,7 @@ public static class AgentEndpointExtensions
         if (http.Request.ContentType?.StartsWith(FORM_CONTENT_TYPE, StringComparison.OrdinalIgnoreCase) != true)
             throw new OAuthException(OAuthException.INVALID_REQUEST, $"Send {FORM_CONTENT_TYPE}.");
 
-        Dictionary<string, StringValues> form = QueryHelpers.ParseQuery(System.Text.Encoding.UTF8.GetString(await ReadBodyAsync(http)));
+        Dictionary<string, StringValues> form = QueryHelpers.ParseQuery(Encoding.UTF8.GetString(await ReadBodyAsync(http)));
         return form.Values.Any(values => values.Count > 1)
             ? throw new OAuthException(OAuthException.INVALID_REQUEST, "Send each parameter once.")
             : form;

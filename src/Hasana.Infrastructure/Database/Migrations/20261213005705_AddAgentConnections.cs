@@ -55,6 +55,7 @@ internal partial class AddAgentConnections : Migration
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 client_id = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                 name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                blocked_hosts = table.Column<string[]>(type: "text[]", nullable: false),
                 return_addresses = table.Column<string[]>(type: "text[]", nullable: false),
                 is_metadata_document = table.Column<bool>(type: "boolean", nullable: false),
                 registered_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),

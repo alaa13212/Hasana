@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Agents;
@@ -36,24 +37,33 @@ public sealed class AgentClient
     /// <summary>When a workspace admin blocked the client for everyone; null while it is not blocked.</summary>
     public DateTimeOffset? BlockedAt { get; set; }
 
+    /// <summary>The websites a blocked client was seen to be at: that of its metadata document and those its connections returned to.</summary>
+    public string[] BlockedHosts { get; set; } = [];
+
     /// <summary>The host of the metadata document's address; null for a registered client.</summary>
     public string? Host => IsMetadataDocument && Uri.TryCreate(ClientId, UriKind.Absolute, out Uri? address) ? address.Authority : null;
 
-    private string NameKey => new(Name.Normalize(System.Text.NormalizationForm.FormKC).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+    /// <summary>The letters and digits of the name, case aside; empty when the name is only the host of a return address.</summary>
+    private string NameKey => ReturnAddresses.Any(address => RedirectAddress.HostOf(address) == Name) ? string.Empty : new string(Name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
     /// <summary>Whether the client may have a person sent back to <paramref name="address" />.</summary>
     public bool AllowsRedirect(string address) => ReturnAddresses.Any(registered => RedirectAddress.Matches(registered, address));
 
-    /// <summary>
-    ///     Whether this client is recognisably <paramref name="other" />: the same client id, the same name, letters and
-    ///     digits only and case aside, or a return address on the same https host.
-    /// </summary>
-    public bool IsRecognisedAs(AgentClient other) =>
-        ClientId == other.ClientId
-        || (NameKey.Length > 0 && NameKey == other.NameKey)
-        || RemoteHosts().Intersect(other.RemoteHosts(), StringComparer.OrdinalIgnoreCase).Any();
+    /// <summary>Blocks the client at <paramref name="now" />, whose connections returned to <paramref name="usedAddresses" />.</summary>
+    public void Block(DateTimeOffset now, IEnumerable<string> usedAddresses)
+    {
+        BlockedAt ??= now;
+        BlockedHosts = WebsitesOf(IsMetadataDocument ? usedAddresses.Append(ClientId) : usedAddresses);
+    }
 
-    private IEnumerable<string> RemoteHosts() => ReturnAddresses
-        .Select(address => Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps && !uri.IsLoopback ? uri.Authority : null)
-        .OfType<string>();
+    /// <summary>
+    ///     Whether blocking <paramref name="blocked" /> blocks this client: it has the same client id, the same name, letters
+    ///     and digits only and case aside, or its metadata document or a return address is at a website of the blocked one.
+    /// </summary>
+    public bool IsBlockedWith(AgentClient blocked) =>
+        ClientId == blocked.ClientId
+        || (NameKey.Length > 0 && NameKey == blocked.NameKey)
+        || WebsitesOf(IsMetadataDocument ? ReturnAddresses.Append(ClientId) : ReturnAddresses).Intersect(blocked.BlockedHosts).Any();
+
+    private static string[] WebsitesOf(IEnumerable<string> addresses) => addresses.Select(RedirectAddress.WebsiteOf).OfType<string>().Distinct().ToArray();
 }

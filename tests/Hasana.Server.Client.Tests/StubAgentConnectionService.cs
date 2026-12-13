@@ -13,15 +13,17 @@ internal sealed class StubAgentConnectionService : IAgentConnectionService
 
     public List<AgentConnectionView> Connections { get; } =
     [
-        new AgentConnectionView(4, "Desk helper", "desk.example", "https://desk.example/callback", CONNECTED, CONNECTED.AddHours(1),
+        new AgentConnectionView(4, 9, "Desk helper", "https://desk.example/callback", CONNECTED, CONNECTED.AddHours(1),
             AgentAccess.ReadOnly, new PersonSummary(7, "سارة", "sara@alnoor.example")),
     ];
 
-    public List<BlockedAgentClient> Blocked { get; } = new();
+    public List<AgentClientView> Former { get; } = new();
+
+    public List<AgentClientView> Blocked { get; } = new();
 
     public List<long> Revoked { get; } = new();
 
-    public List<long> BlockedConnections { get; } = new();
+    public List<long> BlockedClients { get; } = new();
 
     public List<long> Unblocked { get; } = new();
 
@@ -29,7 +31,7 @@ internal sealed class StubAgentConnectionService : IAgentConnectionService
         Task.FromResult(new OwnAgentConnections(MCP_ADDRESS, Connections.ToList()));
 
     public Task<AllAgentConnections> GetAllAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new AllAgentConnections(Connections.ToList(), Blocked.ToList()));
+        Task.FromResult(new AllAgentConnections(Connections.ToList(), Former.ToList(), Blocked.ToList()));
 
     public Task RevokeAsync(long connectionId, CancellationToken cancellationToken)
     {
@@ -38,12 +40,12 @@ internal sealed class StubAgentConnectionService : IAgentConnectionService
         return Task.CompletedTask;
     }
 
-    public Task BlockClientAsync(long connectionId, CancellationToken cancellationToken)
+    public Task BlockClientAsync(long clientId, CancellationToken cancellationToken)
     {
-        BlockedConnections.Add(connectionId);
-        AgentConnectionView connection = Connections.Single(candidate => candidate.Id == connectionId);
-        Connections.Remove(connection);
-        Blocked.Add(new BlockedAgentClient(9, connection.ClientName, [connection.ReturnAddress], CONNECTED.AddHours(2)));
+        BlockedClients.Add(clientId);
+        Connections.RemoveAll(connection => connection.ClientId == clientId);
+        Former.RemoveAll(client => client.Id == clientId);
+        Blocked.Add(new AgentClientView(clientId, "Desk helper", ["https://desk.example/callback"], CONNECTED.AddHours(2)));
         return Task.CompletedTask;
     }
 

@@ -8,7 +8,7 @@ internal sealed class PendingAgentRequest(IBrowserStorage storage, TimeProvider 
     private const string KEY = "hasana.pending-agent";
     private const char SEPARATOR = '|';
 
-    /// <summary>How long a kept request is still taken up, long enough to sign in.</summary>
+    /// <summary>How long a kept request is still taken up.</summary>
     private static readonly TimeSpan LIFETIME = TimeSpan.FromMinutes(10);
 
     public Task KeepAsync(string query) => storage.SetAsync(KEY, string.Create(CultureInfo.InvariantCulture, $"{clock.GetUtcNow().ToUnixTimeSeconds()}{SEPARATOR}{query}"));

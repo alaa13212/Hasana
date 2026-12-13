@@ -9,7 +9,7 @@ public interface IAgentConnectionService
     /// <summary>The caller's own connections, newest first.</summary>
     Task<OwnAgentConnections> GetOwnAsync(CancellationToken cancellationToken);
 
-    /// <summary>Every connection and blocked client, for workspace admins only (<see cref="Refusal.NotWorkspaceAdmin" />).</summary>
+    /// <summary>Every connection, former client and blocked client, for workspace admins only (<see cref="Refusal.NotWorkspaceAdmin" />).</summary>
     Task<AllAgentConnections> GetAllAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -19,10 +19,10 @@ public interface IAgentConnectionService
     Task RevokeAsync(long connectionId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Blocks the client of a connection for everyone: ends every connection of a client recognised as it, and lets no
-    ///     such client connect. Workspace admins only.
+    ///     Blocks a client for everyone: ends every connection of a client recognised as it, and lets no such client connect.
+    ///     Workspace admins only.
     /// </summary>
-    Task BlockClientAsync(long connectionId, CancellationToken cancellationToken);
+    Task BlockClientAsync(long clientId, CancellationToken cancellationToken);
 
     /// <summary>Lifts a block, leaving ended connections ended. Workspace admins only.</summary>
     Task UnblockClientAsync(long clientId, CancellationToken cancellationToken);

@@ -9,7 +9,7 @@ internal static class DbContextExtensions
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
-    /// <summary>The advisory lock that keeps blocking a client and connecting one apart.</summary>
+    /// <summary>The advisory lock that keeps connecting a client apart from blocking one and deactivating a person.</summary>
     private const long CLIENT_BLOCK_LOCK_KEY = 0x48_41_53_41_4E_42;
 
     /// <summary>
@@ -46,7 +46,7 @@ internal static class DbContextExtensions
 
     /// <summary>
     ///     As <see cref="ChangeHoldingTasksAsync" />, holding the row of the authorization code with <paramref name="hash" />
-    ///     while no client is being blocked.
+    ///     while no client is being blocked and nobody deactivated.
     /// </summary>
     public static Task ChangeHoldingCodeAsync(this DbContext db, string hash, Func<Task> change) => db.ChangeHoldingAsync(
         $"SELECT pg_advisory_xact_lock_shared({CLIENT_BLOCK_LOCK_KEY}); SELECT 1 FROM agent_authorization_codes WHERE hash = {hash} FOR UPDATE", change);
@@ -56,7 +56,7 @@ internal static class DbContextExtensions
         db.ChangeHoldingAsync($"SELECT 1 FROM agent_connections WHERE id = {connectionId} FOR NO KEY UPDATE", change);
 
     /// <summary>As <see cref="ChangeHoldingTasksAsync" />, while no connection is being made from a code.</summary>
-    public static Task ChangeBlockingClientsAsync(this DbContext db, Func<Task> change) =>
+    public static Task ChangeWhileNobodyConnectsAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})", change);
 
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>

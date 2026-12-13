@@ -4,10 +4,8 @@ namespace Hasana.Application.Agents;
 public sealed class OAuthException(string error, string description) : Exception(description)
 {
     public const string INVALID_REQUEST = "invalid_request";
-    public const string INVALID_CLIENT = "invalid_client";
     public const string INVALID_GRANT = "invalid_grant";
     public const string INVALID_TARGET = "invalid_target";
-    public const string INVALID_SCOPE = "invalid_scope";
     public const string UNSUPPORTED_GRANT_TYPE = "unsupported_grant_type";
     public const string UNSUPPORTED_RESPONSE_TYPE = "unsupported_response_type";
     public const string INVALID_REDIRECT_URI = "invalid_redirect_uri";
