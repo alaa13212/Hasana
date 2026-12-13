@@ -154,7 +154,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         await ChangeAsync(Asked(CODE, _sara));
         Assert.Equal([CODE], (await DetailAsync()).Review!.Deliverables.Select(deliverable => deliverable.Name));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverable, () => _mona.Reviews.ChangeRequestAsync(
-            new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { Id = code + 100, ReviewerIds = [_sara.Id] }] }, Ct));
+            new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { Id = TestWorkspace.UNKNOWN_ID, ReviewerIds = [_sara.Id] }] }, Ct));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
             await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRulesNotAllowed, () => SetRulesAsync(member, new ReviewRulesForm()));
 
         Assert.Equal((false, true), (rules.CanEdit, (await _lina.Projects.GetReviewRulesAsync(_project, Ct)).CanEdit));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => SetRulesAsync(_lina, new ReviewRulesForm { RequiredReviewerIds = [_huda.Id + 1000] }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => SetRulesAsync(_lina, new ReviewRulesForm { RequiredReviewerIds = [TestWorkspace.UNKNOWN_ID] }));
 
         await SetRulesAsync(_lina, new ReviewRulesForm { ShouldCompleteOnApproval = false, ShouldCountStaleApprovals = true, RequiredReviewerIds = [_sara.Id, _huda.Id, _sara.Id] });
 

@@ -110,12 +110,12 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member gone = await _workspace.AddPersonAsync("Nora Aziz");
         await DeactivateAsync(gone);
 
-        List<string> offered = (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Candidates.Select(person => person.Name).ToList();
+        List<long> offered = (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Candidates.Select(person => person.Id).ToList();
 
-        Assert.Contains("Omar Salem", offered);
-        Assert.DoesNotContain("Mona Al-Saud", offered);
-        Assert.DoesNotContain("Gus Farouk", offered);
-        Assert.DoesNotContain("Nora Aziz", offered);
+        Assert.Contains(_omar.Id, offered);
+        Assert.DoesNotContain(_mona.Id, offered);
+        Assert.DoesNotContain(guest.Id, offered);
+        Assert.DoesNotContain(gone.Id, offered);
         await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotDecide, () => _mona.DecisionRequests.AskAsync(Form(_mona), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotDecide, () => _mona.DecisionRequests.AskAsync(Form(guest), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.DecisionRequests.AskAsync(Form(gone), Ct));

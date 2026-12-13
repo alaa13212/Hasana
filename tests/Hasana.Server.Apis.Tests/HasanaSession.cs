@@ -1,0 +1,92 @@
+using System.Collections.Concurrent;
+using System.Net;
+using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Database;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>A test's handle to a <see cref="HasanaServer" /> with its own clock, cached API clients and disposal hook.</summary>
+internal sealed class HasanaSession : IAsyncDisposable
+{
+    private readonly HasanaServer _server;
+    private readonly Func<ValueTask>? _onDispose;
+    private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
+
+    public FakeTimeProvider Clock { get; }
+
+    public InMemoryAttachmentStorage Files => _server.Files;
+
+    public FakeSignInProvider Provider => _server.Provider;
+
+    public RoutedAgentClientDocuments Documents => _server.Documents;
+
+    public string Database => _server.ConnectionString;
+
+    public IServiceProvider Services => _server.Services;
+
+    public AgentClientCalls Agents => new(this);
+
+    public HasanaSession(HasanaServer server, FakeTimeProvider clock, Func<ValueTask>? onDispose = null)
+    {
+        _server = server;
+        Clock = clock;
+        _onDispose = onDispose;
+    }
+
+    /// <summary>An Application interface called through the HTTP API with no session cookies.</summary>
+    public T Api<T>() where T : notnull => Api<T>(new CookieContainer());
+
+    /// <summary>An Application interface called through the HTTP API using <paramref name="cookies" /> and this session's clock.</summary>
+    public T Api<T>(CookieContainer cookies) where T : notnull =>
+        _clients.GetOrAdd(cookies, BuildClientScope).ServiceProvider.GetRequiredService<T>();
+
+    /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> at this session's current clock time.</summary>
+    public CookieContainer CreateSessionBrowser(long personId) => _server.CreateSessionBrowser(personId, Clock.GetUtcNow());
+
+    /// <summary>An HTTP client that sends this session's clock header on every request.</summary>
+    public HttpClient CreateClient() => _server.CreateDefaultClient(new TestClockHandler(Clock));
+
+    /// <summary>An HTTP client wrapped with this session's clock handler and <paramref name="handlers" />.</summary>
+    public HttpClient CreateDefaultClient(params DelegatingHandler[] handlers) =>
+        _server.CreateDefaultClient([new TestClockHandler(Clock), .. handlers]);
+
+    /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server.</summary>
+    public IChangeFeed ChangeFeed(CookieContainer cookies) => _server.ChangeFeed(cookies);
+
+    /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
+    public HubConnection Connect(CookieContainer cookies) => _server.Connect(cookies);
+
+    /// <summary>Direct access to the database backing this session.</summary>
+    public HasanaDbContext OpenDatabase() => TestDatabase.Open(_server.ConnectionString);
+
+    /// <summary>Signs <paramref name="account" /> in through the fake provider using this session's clock.</summary>
+    public async Task<SignedInPerson?> SignInThroughProviderAsync(CookieContainer cookies, ProviderAccount account)
+    {
+        ISignInService signIn = Api<ISignInService>(cookies);
+        ProviderSignInFinish answer = Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), account);
+        await signIn.FinishProviderSignInAsync(answer, TestContext.Current.CancellationToken);
+        return (await signIn.GetStateAsync(TestContext.Current.CancellationToken)).Person;
+    }
+
+    /// <summary>Runs <c>admin-link</c> against this session's database using this session's clock.</summary>
+    public Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers) =>
+        _server.RunAdminLinkAsync(new CommandContext(output, Clock), answers);
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (IServiceScope scope in _clients.Values)
+            scope.Dispose();
+
+        _clients.Clear();
+        if (_onDispose is not null)
+            await _onDispose();
+    }
+
+    private IServiceScope BuildClientScope(CookieContainer cookies) =>
+        TestApiClientFactory.CreateScope(CreateDefaultClient(new CookieContainerHandler(cookies)));
+}

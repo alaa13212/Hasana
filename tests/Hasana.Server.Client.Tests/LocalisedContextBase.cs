@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Bunit;
 using Hasana.Domain.Localisation;
@@ -29,11 +30,13 @@ public abstract partial class LocalisedContextBase : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
-    /// <summary>Applies the listed language with this code, as the app does at start.</summary>
+    /// <summary>Applies the listed language with this code to the current test's async flow.</summary>
     protected static Language UseLanguage(string code)
     {
         Language language = Language.Find(code) ?? throw new ArgumentException($"{code} is not a listed language.", nameof(code));
-        language.Apply();
+        CultureInfo culture = language.CreateCulture();
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
         return language;
     }
 

@@ -15,7 +15,9 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_whose_worker_stopped_mid_run_counts_that_attempt_and_retries_later()
     {
-        string database = await MigratedDatabaseAsync();
+        await using IsolatedDatabase lease = await postgres.TakeIsolatedDatabaseAsync();
+        string database = lease.ConnectionString;
+        Assert.Equal(ExitCodes.SUCCESS, await HasanaImage.RunAsync(database, MigrateCommand.NAME));
         long crashed = await QueueAsync(database, ClaimedJob(new Greeting("crashed"), attempts: 1));
         GreetingInbox inbox = new() { ShouldFail = true };
 
@@ -36,7 +38,8 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_that_fails_its_last_attempt_is_marked_failed()
     {
-        string database = await MigratedDatabaseAsync();
+        await using IsolatedDatabase lease = await postgres.TakeIsolatedDatabaseAsync();
+        string database = lease.ConnectionString;
         long last = await QueueAsync(database, ClaimedJob(new Greeting("last"), attempts: JobLeases.MAX_ATTEMPTS - 1));
         GreetingInbox inbox = new() { ShouldFail = true };
 
@@ -54,7 +57,8 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_whose_worker_stopped_on_its_last_attempt_fails_without_running_again()
     {
-        string database = await MigratedDatabaseAsync();
+        await using IsolatedDatabase lease = await postgres.TakeIsolatedDatabaseAsync();
+        string database = lease.ConnectionString;
         long abandoned = await QueueAsync(database, ClaimedJob(new Greeting("abandoned"), attempts: JobLeases.MAX_ATTEMPTS));
         long due = await QueueAsync(database, ClaimedJob(new Greeting("due"), attempts: 0));
         GreetingInbox inbox = new();
@@ -70,13 +74,6 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
         Assert.Equal(HasanaServer.START, job.FailedAt);
         await using HasanaDbContext db = TestDatabase.Open(database);
         Assert.False(await db.Jobs.AnyAsync(queued => queued.Id == due, Ct));
-    }
-
-    private async Task<string> MigratedDatabaseAsync()
-    {
-        string database = await postgres.TakeDatabaseAsync();
-        Assert.Equal(ExitCodes.SUCCESS, await HasanaImage.RunAsync(database, MigrateCommand.NAME));
-        return database;
     }
 
     /// <summary>Queues a job as a worker that claimed it <paramref name="attempts" /> times and then stopped would leave it.</summary>

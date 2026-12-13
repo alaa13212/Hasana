@@ -51,7 +51,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.QuickAddAsync(_project, "   "));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => _mona.QuickAddAsync(new QuickAddForm { ProjectId = _project, SectionId = otherSection, Name = "Sketch" }));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _mona.QuickAddAsync(_project + 100, "Sketch"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _mona.QuickAddAsync(TestWorkspace.UNKNOWN_ID, "Sketch"));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.QuickAddAsync(_project, new string('x', TaskItem.MAX_NAME_LENGTH + 1)));
     }
 
@@ -78,7 +78,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         long other = await _mona.QuickAddAsync(_project, "Ink the hero");
         string markdown = $"[@old](hasana:person/{_mona.Id}) [#old](hasana:task/{other}) [old](hasana:project/{_project}) " +
-                          $"[@gone](hasana:person/{_mona.Id + 1000}) [#gone](hasana:task/{other + 1000}) [gone](hasana:project/{_project + 1000}) ![pic.png](hasana:attachment/1)";
+                          $"[@gone](hasana:person/{TestWorkspace.UNKNOWN_ID}) [#gone](hasana:task/{TestWorkspace.UNKNOWN_ID}) [gone](hasana:project/{TestWorkspace.UNKNOWN_ID}) ![pic.png](hasana:attachment/{TestWorkspace.UNKNOWN_ID})";
         await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = markdown }, Ct);
 
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
@@ -93,7 +93,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_team_mention_shows_the_current_team_name_and_a_portfolio_or_missing_team_shows_as_private()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        string markdown = $"[@old](hasana:team/{_art}) [@gone](hasana:team/{_art + 1000}) [Plan](hasana:portfolio/1)";
+        string markdown = $"[@old](hasana:team/{_art}) [@gone](hasana:team/{TestWorkspace.UNKNOWN_ID}) [Plan](hasana:portfolio/1)";
         await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = markdown }, Ct);
 
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
@@ -118,8 +118,8 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong,
             () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1) }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id + 100, Name = "Sketch" }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.GetTaskAsync(id + 100, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = TestWorkspace.UNKNOWN_ID, Name = "Sketch" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.GetTaskAsync(TestWorkspace.UNKNOWN_ID, Ct));
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await _mona.QuickAddAsync(_project, "Sketch");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => AddSubtaskAsync(id, " "));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => AddSubtaskAsync(id + 100, "Outline"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => AddSubtaskAsync(TestWorkspace.UNKNOWN_ID, "Outline"));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = id }, Ct));
     }
 

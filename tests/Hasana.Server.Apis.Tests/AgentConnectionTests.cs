@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
@@ -15,9 +16,9 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Agents;
-using ModelContextProtocol;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
@@ -47,7 +48,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         WhoamiResult whoami = answer.StructuredContent!.Value.Deserialize<WhoamiResult>(McpJsonUtilities.DefaultOptions)!;
         Assert.Equal("read", whoami.Access);
         AgentProfile person = whoami.Person;
-        Assert.Equal(("Sara Qahtani", "sara.qahtani@alnoor.example", "Al-Noor Studio", false), (person.Name, person.Email, person.Organisation, person.IsWorkspaceAdmin));
+        Assert.Equal(("Sara Qahtani", sara.Email, "Al-Noor Studio", false), (person.Name, person.Email, person.Organisation, person.IsWorkspaceAdmin));
         AgentProfileTeam team = Assert.Single(person.Teams);
         Assert.Equal((design, "Design", TeamRole.Lead), (team.Id, team.Name, team.Role));
     }
@@ -55,13 +56,13 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     [Fact]
     public async Task A_connection_that_may_only_read_is_refused_every_tool_that_is_not_marked_read_only()
     {
-        await using TestWorkspace workspace = await StartAsync(postgres, AgentTestTools.Configure);
-        long task = await CreateTaskAsync(workspace);
-        Connected reader = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser, AgentAccess.ReadOnly);
+        await using TestWorkspace workspace = await StartWithAgentToolsAsync(postgres);
+        (_, long task, Member owner) = await CreateTaskAsync(workspace);
+        Connected reader = await workspace.Server.Agents.ConnectAsync(owner.Browser, AgentAccess.ReadOnly);
         await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(reader.AccessToken);
 
         CallToolResult unmarked = await client.CallToolAsync("test_assign",
-            new Dictionary<string, object?> { ["taskId"] = task, ["personId"] = workspace.Admin.Id }, cancellationToken: Ct);
+            new Dictionary<string, object?> { ["taskId"] = task, ["personId"] = owner.Id }, cancellationToken: Ct);
         CallToolResult writing = await client.CallToolAsync("test_comment", Comment(task, "Done."), cancellationToken: Ct);
         CallToolResult reading = await client.CallToolAsync("whoami", cancellationToken: Ct);
 
@@ -72,17 +73,17 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         }
 
         Assert.NotEqual(true, reading.IsError);
-        Assert.Empty(await Comments(workspace, workspace.Admin).GetCommentsAsync(task, Ct));
+        Assert.Empty(await Comments(workspace, owner).GetCommentsAsync(task, Ct));
     }
 
     [Fact]
     public async Task A_refusal_reaches_the_agent_as_its_reason()
     {
-        await using TestWorkspace workspace = await StartAsync(postgres, AgentTestTools.Configure);
+        await using TestWorkspace workspace = await StartWithAgentToolsAsync(postgres);
         Connected agent = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
         await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
 
-        CallToolResult answer = await client.CallToolAsync("test_comment", Comment(404, "Hello"), cancellationToken: Ct);
+        CallToolResult answer = await client.CallToolAsync("test_comment", Comment(UNKNOWN_ID, "Hello"), cancellationToken: Ct);
 
         Assert.True(answer.IsError);
         Assert.Equal("Refused: UnknownTask.", TextOf(answer));
@@ -91,15 +92,15 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     [Fact]
     public async Task What_an_agent_does_shows_as_its_persons_bot_wherever_their_name_is_shown()
     {
-        await using TestWorkspace workspace = await StartAsync(postgres, AgentTestTools.Configure);
-        long task = await CreateTaskAsync(workspace);
-        Member sara = await AddDesignerAsync(workspace);
-        Connected agent = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
+        await using TestWorkspace workspace = await StartWithAgentToolsAsync(postgres);
+        (long team, long task, Member owner) = await CreateTaskAsync(workspace);
+        Member sara = await AddDesignerAsync(workspace, team);
+        Connected agent = await workspace.Server.Agents.ConnectAsync(owner.Browser);
         await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
 
         await client.CallToolAsync("test_assign", new Dictionary<string, object?> { ["taskId"] = task, ["personId"] = sara.Id }, cancellationToken: Ct);
         await client.CallToolAsync("test_comment", Comment(task, "Over to you."), cancellationToken: Ct);
-        await Comments(workspace, workspace.Admin).AddCommentAsync(new NewCommentForm { TaskId = task, Body = "That was me." }, Ct);
+        await Comments(workspace, owner).AddCommentAsync(new NewCommentForm { TaskId = task, Body = "That was me." }, Ct);
 
         IReadOnlyList<CommentView> comments = await Comments(workspace, sara).GetCommentsAsync(task, Ct);
         Assert.Equal(["Huda Al-Harbi[bot]", "Huda Al-Harbi"], comments.Select(comment => comment.Author.Name));
@@ -119,16 +120,16 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     [Fact]
     public async Task The_activity_of_a_persons_agents_lists_only_what_agents_did_for_them()
     {
-        await using TestWorkspace workspace = await StartAsync(postgres, AgentTestTools.Configure);
-        long task = await CreateTaskAsync(workspace);
-        Member sara = await AddDesignerAsync(workspace);
-        Connected agent = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
+        await using TestWorkspace workspace = await StartWithAgentToolsAsync(postgres);
+        (long team, long task, Member owner) = await CreateTaskAsync(workspace);
+        Member sara = await AddDesignerAsync(workspace, team);
+        Connected agent = await workspace.Server.Agents.ConnectAsync(owner.Browser);
         await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
         await client.CallToolAsync("test_assign", new Dictionary<string, object?> { ["taskId"] = task, ["personId"] = sara.Id }, cancellationToken: Ct);
         await client.CallToolAsync("test_comment", Comment(task, "Over to you."), cancellationToken: Ct);
 
-        IReadOnlyList<AgentActionView> own = await Activity(workspace, workspace.Admin).GetByAgentsAsync(new AgentActivityQuery(), Ct);
-        IReadOnlyList<AgentActionView> later = await Activity(workspace, workspace.Admin)
+        IReadOnlyList<AgentActionView> own = await Activity(workspace, owner).GetByAgentsAsync(new AgentActivityQuery(), Ct);
+        IReadOnlyList<AgentActionView> later = await Activity(workspace, owner)
             .GetByAgentsAsync(new AgentActivityQuery { Since = workspace.Server.Clock.GetUtcNow().AddMinutes(1) }, Ct);
         IReadOnlyList<AgentActionView> others = await Activity(workspace, sara).GetByAgentsAsync(new AgentActivityQuery(), Ct);
 
@@ -139,19 +140,21 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         Assert.Empty(later);
         Assert.Empty(others);
         await AssertRefusedAsync(Refusal.NotWorkspaceAdmin,
-            () => Activity(workspace, sara).GetByAgentsAsync(new AgentActivityQuery { PersonId = workspace.Admin.Id }, Ct));
+            () => Activity(workspace, sara).GetByAgentsAsync(new AgentActivityQuery { PersonId = owner.Id }, Ct));
     }
 
     [Fact]
     public async Task Every_new_connection_tells_its_person_in_the_Inbox_in_their_language()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
-        await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
-        await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
-        IInboxService inbox = workspace.Server.Api<IInboxService>(workspace.Admin.Browser);
+        Member person = await workspace.AddPersonAsync("Huda Karim");
+        await workspace.Server.Api<IPersonLanguageService>(person.Browser).SaveAsync(Language.ARABIC, Ct);
+        await workspace.Server.Agents.ConnectAsync(person.Browser);
+        await workspace.Server.Agents.ConnectAsync(person.Browser);
+        IInboxService inbox = workspace.Server.Api<IInboxService>(person.Browser);
 
         IReadOnlyList<InboxItemView> arabic = await inbox.GetItemsAsync(InboxQueue.Activity, Ct);
-        await workspace.Server.Api<IPersonLanguageService>(workspace.Admin.Browser).SaveAsync(Language.ENGLISH, Ct);
+        await workspace.Server.Api<IPersonLanguageService>(person.Browser).SaveAsync(Language.ENGLISH, Ct);
         IReadOnlyList<InboxItemView> items = await inbox.GetItemsAsync(InboxQueue.Activity, Ct);
 
         Assert.All(arabic, item => Assert.Equal("تم ربط \u2068Desk helper\u2069 بحسابك", item.Text));
@@ -171,18 +174,19 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
         Member sara = await workspace.AddPersonAsync("Sara Qahtani");
+        Member otherAdmin = await workspace.AddAdminAsync("Admin Viewer");
         await workspace.Server.Agents.ConnectAsync(sara.Browser, AgentAccess.ReadOnly);
 
         OwnAgentConnections own = await Connections(workspace, sara).GetOwnAsync(Ct);
-        OwnAgentConnections admins = await Connections(workspace, workspace.Admin).GetOwnAsync(Ct);
-        AllAgentConnections all = await Connections(workspace, workspace.Admin).GetAllAsync(Ct);
+        OwnAgentConnections admins = await Connections(workspace, otherAdmin).GetOwnAsync(Ct);
+        AllAgentConnections all = await Connections(workspace, otherAdmin).GetAllAsync(Ct);
 
         Assert.Equal(MCP_ADDRESS, own.McpAddress);
         AgentConnectionView connection = Assert.Single(own.Connections);
         Assert.Equal(new AgentConnectionView(connection.Id, connection.ClientId, "Desk helper", RETURN_ADDRESS, HasanaServer.START, HasanaServer.START, AgentAccess.ReadOnly,
-            new PersonSummary(sara.Id, "Sara Qahtani", "sara.qahtani@alnoor.example")), connection);
+            new PersonSummary(sara.Id, "Sara Qahtani", sara.Email)), connection);
         Assert.Empty(admins.Connections);
-        Assert.Equal(connection, Assert.Single(all.Connections));
+        Assert.Equal(connection, Assert.Single(all.Connections, candidate => candidate.Id == connection.Id));
         await AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Connections(workspace, sara).GetAllAsync(Ct));
     }
 
@@ -215,12 +219,17 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
         Member sara = await workspace.AddPersonAsync("Sara Qahtani");
-        Connected sarasAgent = await workspace.Server.Agents.ConnectAsync(sara.Browser);
-        Attempt again = NewAttempt(await workspace.Server.Agents.RegisterAsync("DESK  helper."));
+        long id = postgres.NextUniqueId();
+        string name = $"Block helper {id}";
+        string variant = $"BLOCK  helper {id}.";
+        string renamedVariant = $"block-helper-{id}";
+        Connected sarasAgent = await workspace.Server.Agents.ConnectClientAsync(sara.Browser,
+            NewAttempt(await workspace.Server.Agents.RegisterAsync(name)));
+        Attempt again = NewAttempt(await workspace.Server.Agents.RegisterAsync(variant));
         Connected sameAgainBefore = await workspace.Server.Agents.ConnectClientAsync(sara.Browser, again);
-        string other = await workspace.Server.Agents.RegisterAsync("Calendar");
+        string other = await workspace.Server.Agents.RegisterAsync($"Calendar {id}");
         Connected unrelated = await workspace.Server.Agents.ConnectClientAsync(sara.Browser, NewAttempt(other));
-        long blocked = (await Connections(workspace, sara).GetOwnAsync(Ct)).Connections.Single(connection => connection.ClientName == "Desk helper").ClientId;
+        long blocked = (await Connections(workspace, sara).GetOwnAsync(Ct)).Connections.Single(connection => connection.ClientName == name).ClientId;
         await AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Connections(workspace, sara).BlockClientAsync(blocked, Ct));
 
         await Connections(workspace, workspace.Admin).BlockClientAsync(blocked, Ct);
@@ -229,14 +238,14 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
             Assert.Equal(HttpStatusCode.Unauthorized, await workspace.Server.Agents.CallMcpAsync(ended.AccessToken));
         Assert.Equal(HttpStatusCode.OK, await workspace.Server.Agents.CallMcpAsync(unrelated.AccessToken));
         await AssertRefusedAsync(Refusal.BlockedAgentClient, () => workspace.Server.Agents.Consent(sara.Browser).DescribeAsync(again.Query, Ct));
-        Answer renamed = await workspace.Server.Agents.PostRegistrationAsync(new { client_name = "desk-helper", redirect_uris = new[] { RETURN_ADDRESS } });
+        Answer renamed = await workspace.Server.Agents.PostRegistrationAsync(new { client_name = renamedVariant, redirect_uris = new[] { RETURN_ADDRESS } });
         Assert.Equal("invalid_client_metadata", renamed.Text("error"));
 
-        AgentClientView entry = Assert.Single((await Connections(workspace, workspace.Admin).GetAllAsync(Ct)).Blocked);
-        Assert.Equal("Desk helper", entry.Name);
+        AgentClientView entry = Assert.Single((await Connections(workspace, workspace.Admin).GetAllAsync(Ct)).Blocked, candidate => candidate.Id == blocked);
+        Assert.Equal(name, entry.Name);
         await AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Connections(workspace, sara).UnblockClientAsync(entry.Id, Ct));
         await Connections(workspace, workspace.Admin).UnblockClientAsync(entry.Id, Ct);
-        Assert.Equal("DESK  helper.", (await workspace.Server.Agents.Consent(sara.Browser).DescribeAsync(again.Query, Ct)).ClientName);
+        Assert.Equal(variant, (await workspace.Server.Agents.Consent(sara.Browser).DescribeAsync(again.Query, Ct)).ClientName);
         Assert.Equal(HttpStatusCode.Unauthorized, await workspace.Server.Agents.CallMcpAsync(sarasAgent.AccessToken));
     }
 
@@ -244,13 +253,17 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     public async Task A_client_returning_to_a_blocked_clients_website_is_blocked_under_any_name()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
-        string clientId = await workspace.Server.Agents.RegisterAsync("Desk helper", "https://desk.example/callback");
-        Attempt attempt = NewAttempt(clientId, "https://desk.example/callback");
-        await workspace.Server.Agents.ConnectClientAsync(workspace.Admin.Browser, attempt);
-        long connection = Assert.Single((await Connections(workspace, workspace.Admin).GetOwnAsync(Ct)).Connections).ClientId;
+        Member user = await workspace.AddPersonAsync("Site User");
+        long id = postgres.NextUniqueId();
+        string host = $"site-{id}.example";
+        string callback = $"https://{host}/callback";
+        string clientId = await workspace.Server.Agents.RegisterAsync($"Site helper {id}", callback);
+        Attempt attempt = NewAttempt(clientId, callback);
+        await workspace.Server.Agents.ConnectClientAsync(user.Browser, attempt);
+        long connection = Assert.Single((await Connections(workspace, user).GetOwnAsync(Ct)).Connections).ClientId;
 
         await Connections(workspace, workspace.Admin).BlockClientAsync(connection, Ct);
-        Answer renamed = await workspace.Server.Agents.PostRegistrationAsync(new { client_name = "Another", redirect_uris = new[] { "https://desk.example:8443/elsewhere" } });
+        Answer renamed = await workspace.Server.Agents.PostRegistrationAsync(new { client_name = $"Another {id}", redirect_uris = new[] { $"https://{host}:8443/elsewhere" } });
 
         Assert.Equal("invalid_client_metadata", renamed.Text("error"));
     }
@@ -259,33 +272,42 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     public async Task A_website_a_blocked_client_only_named_stays_open_to_others()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
-        Connected honest = await workspace.Server.Agents.ConnectClientAsync(workspace.Admin.Browser,
-            NewAttempt(await workspace.Server.Agents.RegisterAsync("Desk helper", "https://desk.example/callback"), "https://desk.example/callback"));
-        await workspace.Server.Agents.ConnectClientAsync(workspace.Admin.Browser,
-            NewAttempt(await workspace.Server.Agents.RegisterAsync("Impostor", RETURN_ADDRESS, "https://desk.example/callback")));
-        long impostor = (await Connections(workspace, workspace.Admin).GetAllAsync(Ct)).Connections.Single(connection => connection.ClientName == "Impostor").ClientId;
+        Member user = await workspace.AddPersonAsync("Host User");
+        long id = postgres.NextUniqueId();
+        string callback = $"https://open-{id}.example/callback";
+        string impostorName = $"Impostor {id}";
+        Connected honest = await workspace.Server.Agents.ConnectClientAsync(user.Browser,
+            NewAttempt(await workspace.Server.Agents.RegisterAsync($"Honest helper {id}", callback), callback));
+        await workspace.Server.Agents.ConnectClientAsync(user.Browser,
+            NewAttempt(await workspace.Server.Agents.RegisterAsync(impostorName, RETURN_ADDRESS, callback)));
+        long impostor = (await Connections(workspace, user).GetOwnAsync(Ct)).Connections.Single(connection => connection.ClientName == impostorName).ClientId;
 
         await Connections(workspace, workspace.Admin).BlockClientAsync(impostor, Ct);
 
         Assert.Equal(HttpStatusCode.OK, await workspace.Server.Agents.CallMcpAsync(honest.AccessToken));
-        await workspace.Server.Agents.RegisterAsync("Desk helper two", "https://desk.example/callback");
+        await workspace.Server.Agents.RegisterAsync($"Honest helper two {id}", callback);
     }
 
     [Fact]
     public async Task A_client_whose_connections_all_ended_can_still_be_blocked()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
-        await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
+        Member user = await workspace.AddPersonAsync("Former User");
+        long id = postgres.NextUniqueId();
+        string name = $"Former helper {id}";
+        await workspace.Server.Agents.ConnectClientAsync(user.Browser, NewAttempt(await workspace.Server.Agents.RegisterAsync(name)));
         IAgentConnectionService connections = Connections(workspace, workspace.Admin);
-        Assert.Empty((await connections.GetAllAsync(Ct)).Former);
-        await connections.RevokeAsync(Assert.Single((await connections.GetAllAsync(Ct)).Connections).Id, Ct);
+        AgentConnectionView active = Assert.Single((await Connections(workspace, user).GetOwnAsync(Ct)).Connections);
+        Assert.DoesNotContain((await connections.GetAllAsync(Ct)).Former, former => former.Id == active.ClientId);
+        await connections.RevokeAsync(active.Id, Ct);
 
-        await connections.BlockClientAsync(Assert.Single((await connections.GetAllAsync(Ct)).Former).Id, Ct);
+        AgentClientView formerClient = Assert.Single((await connections.GetAllAsync(Ct)).Former, former => former.Id == active.ClientId);
+        await connections.BlockClientAsync(formerClient.Id, Ct);
 
         AllAgentConnections all = await connections.GetAllAsync(Ct);
-        Assert.Empty(all.Former);
-        Assert.Single(all.Blocked);
-        await AssertRefusedAsync(Refusal.UnknownAgentClient, () => connections.BlockClientAsync(all.Blocked[0].Id + 1000, Ct));
+        Assert.DoesNotContain(all.Former, former => former.Id == active.ClientId);
+        Assert.Contains(all.Blocked, blocked => blocked.Id == active.ClientId);
+        await AssertRefusedAsync(Refusal.UnknownAgentClient, () => connections.BlockClientAsync(UNKNOWN_ID, Ct));
     }
 
     [Fact]
@@ -342,18 +364,19 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     public async Task A_revoke_during_a_refresh_leaves_no_working_token()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
+        Member user = await workspace.AddPersonAsync("Race User");
         for (int round = 0; round < 5; round++)
         {
-            Connected agent = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
-            long id = Assert.Single((await Connections(workspace, workspace.Admin).GetOwnAsync(Ct)).Connections).Id;
+            Connected agent = await workspace.Server.Agents.ConnectAsync(user.Browser);
+            long id = Assert.Single((await Connections(workspace, user).GetOwnAsync(Ct)).Connections).Id;
 
             Task<Answer> refresh = workspace.Server.Agents.PostTokenAsync(RefreshForm(agent));
-            await Task.WhenAll(refresh, Connections(workspace, workspace.Admin).RevokeAsync(id, Ct));
+            await Task.WhenAll(refresh, Connections(workspace, user).RevokeAsync(id, Ct));
 
             Answer answer = await refresh;
             if (answer.Status == HttpStatusCode.OK)
                 Assert.Equal(HttpStatusCode.Unauthorized, await workspace.Server.Agents.CallMcpAsync(answer.Text("access_token")));
-            Assert.Empty((await Connections(workspace, workspace.Admin).GetOwnAsync(Ct)).Connections);
+            Assert.Empty((await Connections(workspace, user).GetOwnAsync(Ct)).Connections);
         }
     }
 
@@ -386,8 +409,8 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         Assert.Equal("invalid_grant", (await workspace.Server.Agents.PostTokenAsync(RefreshForm(agent))).Text("error"));
         Assert.Equal(HttpStatusCode.Unauthorized, await workspace.Server.Agents.CallMcpAsync(agent.AccessToken));
         await using (HasanaDbContext db = workspace.OpenDatabase())
-            Assert.All(await db.AgentConnections.AsNoTracking().ToListAsync(Ct), connection => Assert.NotNull(connection.EndedAt));
-        Assert.Empty((await Connections(workspace, workspace.Admin).GetAllAsync(Ct)).Connections);
+            Assert.All(await db.AgentConnections.AsNoTracking().Where(connection => connection.PersonId == sara.Id).ToListAsync(Ct), connection => Assert.NotNull(connection.EndedAt));
+        Assert.DoesNotContain((await Connections(workspace, workspace.Admin).GetAllAsync(Ct)).Connections, connection => connection.Person.Id == sara.Id);
     }
 
     [Fact]
@@ -418,7 +441,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         HttpClient bearer = workspace.Server.CreateClient();
         bearer.DefaultRequestHeaders.Authorization = new("Bearer", agent.AccessToken);
 
-        using StringContent list = new("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", System.Text.Encoding.UTF8, "application/json");
+        using StringContent list = new("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", Encoding.UTF8, "application/json");
         list.Headers.ContentType!.CharSet = null;
         HttpResponseMessage withCookie = await browser.PostAsync("/mcp", list, Ct);
 
@@ -457,18 +480,19 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
 
     private static string TextOf(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 
-    private static async Task<long> CreateTaskAsync(TestWorkspace workspace)
+    private static async Task<(long TeamId, long TaskId, Member Owner)> CreateTaskAsync(TestWorkspace workspace)
     {
+        Member owner = await workspace.AddAdminAsync("Huda Al-Harbi");
         long team = await workspace.CreateTeamAsync("Design");
-        await workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = team, PersonId = workspace.Admin.Id, Role = TeamRole.Lead }, Ct);
-        long project = await workspace.Admin.CreateProjectAsync("Brand", team);
-        return await workspace.Admin.QuickAddAsync(project, "Draw the logo");
+        await workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = team, PersonId = owner.Id, Role = TeamRole.Lead }, Ct);
+        long project = await owner.CreateProjectAsync("Brand", team);
+        long task = await owner.QuickAddAsync(project, "Draw the logo");
+        return (team, task, owner);
     }
 
-    private static async Task<Member> AddDesignerAsync(TestWorkspace workspace)
+    private static async Task<Member> AddDesignerAsync(TestWorkspace workspace, long team)
     {
         Member sara = await workspace.AddPersonAsync("Sara Qahtani");
-        long team = Assert.Single((await workspace.Admin.Teams.GetTeamsAsync(Ct)).Teams).Id;
         await workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = team, PersonId = sara.Id, Role = TeamRole.Member }, Ct);
         return sara;
     }

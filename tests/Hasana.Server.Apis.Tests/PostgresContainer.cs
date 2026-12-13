@@ -1,61 +1,220 @@
 using System.Collections.Concurrent;
+using System.Net;
+using Hasana.Application.Setup;
+using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Database;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Testcontainers.PostgreSql;
+using Testcontainers.Redis;
 
 [assembly: AssemblyFixture(typeof(Hasana.Server.Apis.Tests.PostgresContainer))]
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>One PostgreSQL 16 container for the whole test run; the tests of a class take turns on the class's database in it.</summary>
+/// <summary>
+///     One PostgreSQL 16 container and one Redis container for the whole test run, with a single migrated template
+///     database, a shared set-up database and server for parallel tests, and pooled isolated servers for singleton tests.
+/// </summary>
 public sealed class PostgresContainer : IAsyncLifetime
 {
-    /// <summary>Enough connections for every class's own pool, which keeps idle connections open while the run goes on.</summary>
-    private const int MAX_CONNECTIONS = 1000;
-
-    /// <summary>Empties every table but the migration history, and does nothing to a database not migrated yet.</summary>
-    private const string CLEAR =
-        """
-        DO $$
-        DECLARE tables text;
-        BEGIN
-            SELECT string_agg(format('%I', tablename), ', ') INTO tables
-            FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory';
-            IF tables IS NOT NULL THEN
-                EXECUTE 'TRUNCATE ' || tables || ' RESTART IDENTITY CASCADE';
-            END IF;
-        END $$
-        """;
+    private const int MAX_CONNECTIONS = 300;
+    private const string TEMPLATE_DATABASE = "hasana_template";
+    private const string SHARED_DATABASE = "hasana_shared";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16")
-        .WithCommand("-c", $"max_connections={MAX_CONNECTIONS}")
+        .WithCommand(
+            "-c", $"max_connections={MAX_CONNECTIONS}",
+            "-c", "fsync=off",
+            "-c", "synchronous_commit=off",
+            "-c", "full_page_writes=off",
+            "-c", "autovacuum=off",
+            "-c", "wal_level=minimal",
+            "-c", "max_wal_senders=0",
+            "-c", "shared_buffers=256MB")
         .Build();
 
-    private readonly ConcurrentDictionary<string, ClassDatabases> _classes = new();
+    private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
+    private readonly SemaphoreSlim _templateLock = new(1, 1);
+    private readonly ConcurrentBag<IsolatedSlot> _isolatedServers = new();
+    private readonly ConcurrentBag<string> _isolatedDatabases = new();
+    private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
+    private readonly Outbox _sharedOutbox = new();
+    private readonly Lazy<HasanaServer> _emailServer;
+    private readonly Lazy<HasanaServer> _agentToolsServer;
+    private string _sharedDatabase = string.Empty;
+    private string _truncateUserTablesSql = string.Empty;
+    private string _truncateAllTablesSql = string.Empty;
+    private HasanaServer _sharedServer = null!;
+    private Uri _sharedBaseAddress = null!;
+    private Cookie[] _adminCookies = [];
+    private long _uniqueCounter;
+    private long _databaseCounter;
 
-    public async ValueTask InitializeAsync() => await _container.StartAsync();
+    /// <summary>The connection string of the shared, already-migrated and set-up database.</summary>
+    public string SharedDatabase => _sharedDatabase;
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    /// <summary>The Redis connection string for multi-container live update tests.</summary>
+    public string RedisAddress => _redis.GetConnectionString();
 
-    /// <summary>
-    ///     The running test class's database, emptied of what its earlier tests left. A test that asks again gets another
-    ///     database. The first server to start on a database migrates it.
-    /// </summary>
-    public async Task<string> TakeDatabaseAsync()
+    /// <summary>The workspace admin created once during shared workspace setup.</summary>
+    public long AdminId { get; private set; }
+
+    public PostgresContainer()
     {
-        ITestContext context = TestContext.Current;
-        ClassDatabases databases = _classes.GetOrAdd(context.TestClass!.UniqueID, _ => new ClassDatabases());
-        if (databases.Next(context.Test!.UniqueID) is not { } database)
-            return databases.Add(await CreateDatabaseAsync());
-
-        await ExecuteAsync(database, CLEAR);
-        return database;
+        _emailServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, HasanaServer.Email(_sharedOutbox))));
+        _agentToolsServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, builder =>
+        {
+            HasanaServer.WebOnly(builder);
+            AgentTestTools.Configure(builder);
+        })));
     }
 
-    private async Task<string> CreateDatabaseAsync()
+    public async ValueTask InitializeAsync()
     {
-        string name = $"hasana_{Guid.NewGuid():N}";
-        await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {name}");
-        return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name }.ConnectionString;
+        await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
+
+        string templateConnection = ConnectionFor(TEMPLATE_DATABASE);
+        await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {TEMPLATE_DATABASE}");
+        await using (HasanaDbContext db = TestDatabase.Open(templateConnection))
+            await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
+
+        (_truncateUserTablesSql, _truncateAllTablesSql) = await BuildTruncateStatementsAsync(templateConnection);
+        NpgsqlConnection.ClearAllPools();
+        await TerminateConnectionsAsync(TEMPLATE_DATABASE);
+
+        _sharedDatabase = await CloneFromTemplateAsync(SHARED_DATABASE);
+        _sharedServer = Track(new HasanaServer(_sharedDatabase, HasanaServer.WebOnly));
+
+        CookieContainer adminBrowser = new();
+        await _sharedServer.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), CancellationToken.None);
+        SignInState state = await _sharedServer.Api<ISignInService>(adminBrowser).GetStateAsync(CancellationToken.None);
+        AdminId = state.Person!.Id;
+        _sharedBaseAddress = _sharedServer.Server.BaseAddress;
+        _adminCookies = adminBrowser.GetAllCookies().ToArray();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (HasanaServer server in _ownedServers)
+            await server.DisposeAsync();
+
+        _templateLock.Dispose();
+        await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
+    }
+
+    /// <summary>A monotonically increasing number unique within this test run.</summary>
+    public long NextUniqueId() => Interlocked.Increment(ref _uniqueCounter);
+
+    /// <summary>A fresh browser holding a copy of the shared workspace admin's session cookies.</summary>
+    public CookieContainer NewAdminBrowser()
+    {
+        CookieContainer copy = new();
+        foreach (Cookie cookie in _adminCookies)
+            copy.Add(_sharedBaseAddress, new Cookie(cookie.Name, cookie.Value, cookie.Path));
+
+        return copy;
+    }
+
+    /// <summary>A lightweight session on the shared server with its own clock.</summary>
+    internal HasanaSession SharedSession() => new(_sharedServer, new FakeTimeProvider(HasanaServer.START));
+
+    /// <summary>A lightweight session on the shared server with SMTP email captured in the returned outbox.</summary>
+    internal (HasanaSession Session, Outbox Outbox) EmailSession() =>
+        (new HasanaSession(_emailServer.Value, new FakeTimeProvider(HasanaServer.START)), _sharedOutbox);
+
+    /// <summary>A lightweight session on the shared server with the extra MCP test tools registered.</summary>
+    internal HasanaSession AgentToolsSession() => new(_agentToolsServer.Value, new FakeTimeProvider(HasanaServer.START));
+
+    /// <summary>Checks out a pooled isolated server with an empty migrated database and resets it for one test.</summary>
+    internal async Task<HasanaSession> TakeIsolatedSessionAsync()
+    {
+        if (!_isolatedServers.TryTake(out IsolatedSlot? slot))
+        {
+            string database = await CloneFromTemplateAsync($"hasana_iso_{Interlocked.Increment(ref _databaseCounter)}");
+            HasanaServer server = Track(new HasanaServer(database, HasanaServer.WebOnly));
+            slot = new IsolatedSlot(database, server);
+        }
+        else
+        {
+            await ExecuteAsync(slot.Database, _truncateUserTablesSql);
+            slot.Server.ResetForReuse();
+        }
+
+        return new HasanaSession(slot.Server, slot.Server.Clock, () =>
+        {
+            _isolatedServers.Add(slot);
+            return ValueTask.CompletedTask;
+        });
+    }
+
+    /// <summary>Checks out a pooled isolated migrated database for a test that builds its own custom server.</summary>
+    internal async Task<IsolatedDatabase> TakeIsolatedDatabaseAsync()
+    {
+        if (!_isolatedDatabases.TryTake(out string? database))
+            database = await CloneFromTemplateAsync($"hasana_db_{Interlocked.Increment(ref _databaseCounter)}");
+        else
+            await ExecuteAsync(database, _truncateAllTablesSql);
+
+        return new IsolatedDatabase(database, returned => _isolatedDatabases.Add(returned));
+    }
+
+    private HasanaServer Track(HasanaServer server)
+    {
+        _ownedServers.Add(server);
+        return server;
+    }
+
+    private string ConnectionFor(string databaseName)
+    {
+        NpgsqlConnectionStringBuilder builder = new(_container.GetConnectionString())
+        {
+            Database = databaseName,
+            MaxAutoPrepare = 200,
+            AutoPrepareMinUsages = 2,
+            NoResetOnClose = true,
+            Enlist = false,
+            MaxPoolSize = 100,
+        };
+        if (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase))
+            builder.Host = "127.0.0.1";
+
+        return builder.ConnectionString;
+    }
+
+    private async Task<string> CloneFromTemplateAsync(string databaseName)
+    {
+        await _templateLock.WaitAsync();
+        try
+        {
+            await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {databaseName} TEMPLATE {TEMPLATE_DATABASE}");
+            return ConnectionFor(databaseName);
+        }
+        finally
+        {
+            _templateLock.Release();
+        }
+    }
+
+    private Task TerminateConnectionsAsync(string databaseName) => ExecuteAsync(
+        _container.GetConnectionString(),
+        $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{databaseName}' AND pid <> pg_backend_pid()");
+
+    private static async Task<(string UserTables, string AllTables)> BuildTruncateStatementsAsync(string database)
+    {
+        List<string> allTables = new();
+        await using NpgsqlConnection connection = new(database);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = new(
+            "SELECT format('%I', tablename) FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory' ORDER BY tablename",
+            connection);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            allTables.Add(reader.GetString(0));
+
+        string all = $"TRUNCATE {string.Join(", ", allTables)} RESTART IDENTITY CASCADE";
+        string user = $"TRUNCATE {string.Join(", ", allTables.Where(table => table != "data_protection_keys"))} RESTART IDENTITY CASCADE";
+        return (user, all);
     }
 
     private static async Task ExecuteAsync(string database, string sql)
@@ -66,27 +225,5 @@ public sealed class PostgresContainer : IAsyncLifetime
         await command.ExecuteNonQueryAsync();
     }
 
-    /// <summary>The databases of one test class, whose tests run one after another.</summary>
-    private sealed class ClassDatabases
-    {
-        private readonly List<string> _databases = new();
-        private string? _test;
-        private int _taken;
-
-        /// <summary>The next database <paramref name="test" /> has not taken yet, or null when a new one is needed.</summary>
-        public string? Next(string test)
-        {
-            if (_test != test)
-                (_test, _taken) = (test, 0);
-
-            return _taken < _databases.Count ? _databases[_taken++] : null;
-        }
-
-        public string Add(string database)
-        {
-            _databases.Add(database);
-            _taken++;
-            return database;
-        }
-    }
+    private sealed record IsolatedSlot(string Database, HasanaServer Server);
 }

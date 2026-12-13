@@ -19,11 +19,11 @@ public sealed class ProcessRoleTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_queued_on_a_web_server_waits_through_a_restart_and_runs_on_a_worker()
     {
-        string database = await postgres.TakeDatabaseAsync();
+        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
         GreetingInbox onWeb = new();
         GreetingInbox onWorker = new();
 
-        await using (HasanaServer web = new(database, HasanaServer.Greeting(ProcessRole.Web, onWeb)))
+        await using (HasanaServer web = new(database.ConnectionString, HasanaServer.Greeting(ProcessRole.Web, onWeb)))
         {
             Assert.Contains("_framework/blazor.webassembly.js", await web.CreateClient().GetStringAsync("/", Ct));
             Assert.Empty(web.Services.GetServices<IHostedService>().OfType<JobWorker>());
@@ -32,7 +32,7 @@ public sealed class ProcessRoleTests(PostgresContainer postgres)
         }
 
         Assert.False(onWeb.Received.Task.IsCompleted);
-        await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, onWorker)))
+        await using (HasanaServer worker = new(database.ConnectionString, HasanaServer.Greeting(ProcessRole.Worker, onWorker)))
         {
             HttpClient client = worker.CreateClient();
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/", Ct)).StatusCode);
@@ -41,7 +41,7 @@ public sealed class ProcessRoleTests(PostgresContainer postgres)
             Assert.Equal("web", await onWorker.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
         }
 
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = TestDatabase.Open(database.ConnectionString);
         Assert.Empty(await db.Jobs.ToListAsync(Ct));
     }
 }

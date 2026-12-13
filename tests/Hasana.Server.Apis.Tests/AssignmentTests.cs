@@ -138,8 +138,8 @@ public sealed class AssignmentTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => outsider.AssignAsync(_task, _huda.Id));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.AssignAsync(_task, _huda.Id + 1000));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.AssignAsync(_task + 1000, _huda.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.AssignAsync(_task, TestWorkspace.UNKNOWN_ID));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.AssignAsync(TestWorkspace.UNKNOWN_ID, _huda.Id));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task }, Ct));
     }
 }

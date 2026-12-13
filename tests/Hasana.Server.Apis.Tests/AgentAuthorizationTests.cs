@@ -88,7 +88,7 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
     [Fact]
     public async Task Registrations_nobody_connected_are_forgotten_beyond_five_hundred_and_connected_ones_are_kept()
     {
-        await using TestWorkspace workspace = await StartAsync(postgres);
+        await using TestWorkspace workspace = await StartIsolatedAsync(postgres);
         Connected connected = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
         string first = await workspace.Server.Agents.RegisterAsync("The first of many");
 
@@ -138,7 +138,7 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
 
         Assert.False(answer.IsSuccessStatusCode);
         await using HasanaDbContext db = workspace.OpenDatabase();
-        Assert.False(await db.AgentAuthorizationCodes.AnyAsync(Ct));
+        Assert.False(await db.AgentAuthorizationCodes.AnyAsync(code => code.AgentClient.ClientId == attempt.Query.ClientId, Ct));
     }
 
     [Fact]
@@ -238,8 +238,8 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
         await using HasanaDbContext db = workspace.OpenDatabase();
         string stored = JsonSerializer.Serialize(new
         {
-            codes = await db.AgentAuthorizationCodes.Select(row => new { row.Hash }).ToListAsync(Ct),
-            connections = await db.AgentConnections.Select(row => new { row.AccessTokenHash, row.RefreshFamilyHash, row.RefreshSecretHash }).ToListAsync(Ct),
+            codes = await db.AgentAuthorizationCodes.Where(row => row.AgentClient.ClientId == attempt.Query.ClientId).Select(row => new { row.Hash }).ToListAsync(Ct),
+            connections = await db.AgentConnections.Where(row => row.AgentClient.ClientId == attempt.Query.ClientId).Select(row => new { row.AccessTokenHash, row.RefreshFamilyHash, row.RefreshSecretHash }).ToListAsync(Ct),
         });
         Assert.DoesNotContain(code, stored, StringComparison.Ordinal);
         Assert.DoesNotContain(answer.Text("access_token"), stored, StringComparison.Ordinal);
@@ -315,7 +315,7 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
 
         Assert.Single(answers, answer => answer.Status == HttpStatusCode.OK);
         await using HasanaDbContext db = workspace.OpenDatabase();
-        Assert.NotNull((await db.AgentConnections.SingleAsync(Ct)).EndedAt);
+        Assert.NotNull((await db.AgentConnections.SingleAsync(row => row.AgentClient.ClientId == attempt.Query.ClientId, Ct)).EndedAt);
     }
 
     private static async Task<JsonElement> ReadJsonAsync(HttpClient client, string address) =>
