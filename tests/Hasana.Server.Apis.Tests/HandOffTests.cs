@@ -218,9 +218,24 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotHandedOff, () => _omar.HandOffAsync(_task, _design));
-        await _omar.AssignTeamAsync(_task, _design);
 
         Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).RequestChain);
+    }
+
+    [Fact]
+    public async Task A_closed_task_is_assigned_to_a_person_of_its_team_but_sent_to_no_team()
+    {
+        TestWorkspace.Member noor = await _workspace.AddPersonToAsync("Noor Hamdan", (_engineering, TeamRole.Member));
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotSentToTeam, () => _omar.AssignTeamAsync(_task, _design));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotSentToTeam, () => _omar.AssignAsync(_task, _sara.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotSentToTeam, () => _omar.AssignTeamAsync(_task, _engineering));
+        await _omar.AssignAsync(_task, noor.Id);
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((WorkStatus.Done, "Engineering", "Noor Hamdan"), (detail.Status, detail.AssigneeTeam!.Name, detail.Assignee!.Name));
+        Assert.Empty(await Inbox(_dana).GetItemsAsync(InboxQueue.TeamIntake, Ct));
     }
 
     [Fact]

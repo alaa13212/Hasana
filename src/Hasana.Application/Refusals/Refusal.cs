@@ -408,6 +408,9 @@ public enum Refusal
     /// <summary>A closed task is not handed off.</summary>
     ClosedTaskNotHandedOff,
 
+    /// <summary>A closed task is assigned only to a person of the team it is in, not to a team or to a person of another one.</summary>
+    ClosedTaskNotSentToTeam,
+
     /// <summary>The question is longer than the limit.</summary>
     QuestionTooLong,
 

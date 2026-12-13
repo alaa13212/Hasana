@@ -167,6 +167,9 @@ internal sealed class TaskService(HasanaDbContext db, ITaskAccess tasks, ITaskFa
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await assignments.PlaceAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
+            if (task.IsClosed && (placement.AssigneeId is null || placement.TeamId != task.AssigningTeamId))
+                throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
+
             if (placement.AssigneeId is { } assigneeId)
             {
                 await handOffs.RecordAsync(task, placement, cancellationToken);
