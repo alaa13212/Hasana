@@ -39,7 +39,7 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
 
     /// <summary>Configures a call to compute its result from its first serialized argument.</summary>
     public void Answer<TService, TArg, TResult>(Expression<Func<TService, Task<TResult>>> call, Func<TArg, TResult> result) =>
-        SetHandler(RouteOf<TService>(call), arguments => Task.FromResult<object?>(result(Deserialize<TArg>(arguments, 0))));
+        SetHandler(RouteOf<TService>(call), arguments => Task.FromResult<object?>(result(new RecordedCall(string.Empty, arguments).Argument<TArg>(0))));
 
     /// <summary>Configures a call to run <paramref name="handler" /> with its serialized arguments.</summary>
     public void Answer<TService, TResult>(Expression<Func<TService, Task<TResult>>> call, Func<JsonElement[], Task<TResult>> handler) =>
@@ -54,44 +54,20 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
         SetHandler(RouteOf<TService>(call), _ => throw exception);
 
     /// <summary>Holds calls to <paramref name="call" /> until the returned source completes.</summary>
-    public TaskCompletionSource Hold<TService>(Expression<Func<TService, Task>> call)
-    {
-        TaskCompletionSource pending = new();
-        SetHandler(RouteOf<TService>(call), async _ =>
-        {
-            await pending.Task;
-            return null;
-        });
-        return pending;
-    }
+    public TaskCompletionSource Hold<TService>(Expression<Func<TService, Task>> call) =>
+        Hold(RouteOf<TService>(call), SetHandler);
 
     /// <summary>Holds calls to <paramref name="call" /> until the returned source completes.</summary>
-    public TaskCompletionSource<TResult> Hold<TService, TResult>(Expression<Func<TService, Task<TResult>>> call)
-    {
-        TaskCompletionSource<TResult> pending = new();
-        SetHandler(RouteOf<TService>(call), async _ => await pending.Task);
-        return pending;
-    }
+    public TaskCompletionSource<TResult> Hold<TService, TResult>(Expression<Func<TService, Task<TResult>>> call) =>
+        Hold<TResult>(RouteOf<TService>(call), SetHandler);
 
     /// <summary>Holds the next call to <paramref name="call" /> while later calls continue to use its configured answer.</summary>
-    public TaskCompletionSource HoldNext<TService>(Expression<Func<TService, Task>> call)
-    {
-        TaskCompletionSource pending = new();
-        EnqueueHandler(RouteOf<TService>(call), async _ =>
-        {
-            await pending.Task;
-            return null;
-        });
-        return pending;
-    }
+    public TaskCompletionSource HoldNext<TService>(Expression<Func<TService, Task>> call) =>
+        Hold(RouteOf<TService>(call), EnqueueHandler);
 
     /// <summary>Holds the next call to <paramref name="call" /> while later calls continue to use its configured answer.</summary>
-    public TaskCompletionSource<TResult> HoldNext<TService, TResult>(Expression<Func<TService, Task<TResult>>> call)
-    {
-        TaskCompletionSource<TResult> pending = new();
-        EnqueueHandler(RouteOf<TService>(call), async _ => await pending.Task);
-        return pending;
-    }
+    public TaskCompletionSource<TResult> HoldNext<TService, TResult>(Expression<Func<TService, Task<TResult>>> call) =>
+        Hold<TResult>(RouteOf<TService>(call), EnqueueHandler);
 
     /// <summary>All recorded calls to <paramref name="call" />, in arrival order.</summary>
     public IReadOnlyList<RecordedCall> CallsTo<TService>(Expression<Func<TService, Task>> call)
@@ -143,6 +119,24 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
         return await handler(arguments);
     }
 
+    private static TaskCompletionSource Hold(string route, Action<string, Func<JsonElement[], Task<object?>>> register)
+    {
+        TaskCompletionSource pending = new();
+        register(route, async _ =>
+        {
+            await pending.Task;
+            return null;
+        });
+        return pending;
+    }
+
+    private static TaskCompletionSource<TResult> Hold<TResult>(string route, Action<string, Func<JsonElement[], Task<object?>>> register)
+    {
+        TaskCompletionSource<TResult> pending = new();
+        register(route, async _ => await pending.Task);
+        return pending;
+    }
+
     private void SetHandler(string route, Func<JsonElement[], Task<object?>> handler)
     {
         lock (_gate)
@@ -162,9 +156,6 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
             queue.Enqueue(handler);
         }
     }
-
-    private static T Deserialize<T>(JsonElement[] arguments, int index) =>
-        arguments[index].Deserialize<T>(RemoteJson.OPTIONS)!;
 
     private static string RouteOf<TService>(LambdaExpression call)
     {

@@ -42,6 +42,7 @@ internal static class DefaultServerAnswers
     public const long SHIPPED_TASK = 23;
     public const long DROPPED_TASK = 24;
     public const long SECTION = 31;
+    public const long SKELETON_TASK = 41;
 
     public const long ART = 1;
     public const long CHARACTERS = 2;
@@ -112,7 +113,7 @@ internal static class DefaultServerAnswers
     public static readonly TaskDetail SETUP_TASK_DETAIL = new(
         SETUP_TASK, LAUNCH, "Launch", null, "Set up the rig",
         "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
-        [new SectionView(null, null, [new TaskRow(41, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)])], null, true,
+        [new SectionView(null, null, [new TaskRow(SKELETON_TASK, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)])], null, true,
         [new TaskHomeView(IDEAS, "أفكار", null, null, true)],
         [
             new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null),
@@ -126,7 +127,7 @@ internal static class DefaultServerAnswers
         string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
 
     public static readonly TaskDetail SKELETON_TASK_DETAIL = new(
-        41, LAUNCH, "Launch", SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true,
+        SKELETON_TASK, LAUNCH, "Launch", SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true,
         [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
@@ -273,7 +274,7 @@ internal static class DefaultServerAnswers
         {
             SETUP_TASK => SETUP_TASK_DETAIL,
             REVIEW_TASK => REVIEW_TASK_DETAIL,
-            41 => SKELETON_TASK_DETAIL,
+            SKELETON_TASK => SKELETON_TASK_DETAIL,
             _ => throw new RefusedException(Refusal.UnknownTask),
         });
         server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 301L);
