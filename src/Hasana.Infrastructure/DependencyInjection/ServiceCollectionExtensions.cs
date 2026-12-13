@@ -1,9 +1,12 @@
+using Hasana.Application.Decisions;
 using Hasana.Application.About;
+using Hasana.Application.Attachments;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Calendar;
 using Hasana.Application.Database;
+using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
@@ -25,6 +28,7 @@ using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
@@ -47,6 +51,8 @@ using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.SignIn;
+using Hasana.Infrastructure.Agents;
+using Hasana.Application.Agents;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.Teams;
 using Hasana.Infrastructure.TeamSources;
@@ -74,7 +80,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(ChangePublishingInterceptor.Create(provider)));
+            .AddInterceptors(ChangePublishingInterceptor.Create(provider), DepartureInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -112,6 +118,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IAssignmentGate, AssignmentGate>();
+        services.AddScoped<IAutomaticFollowing, AutomaticFollowing>();
+        services.AddScoped<IHandOffs, HandOffs>();
+        services.AddScoped<IIntakeArrivals, IntakeArrivals>();
+        services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
@@ -119,6 +129,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskFacets, TaskFacets>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<ITaskReviewers, TaskReviewers>();
+        services.AddScoped<IDecisionRequestService, DecisionRequestService>();
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
@@ -133,13 +145,34 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IRichText, RichTextService>();
+        services.AddSingleton(AttachmentStorageSettings.Read(configuration));
+        services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
+        services.AddScoped<IAttachmentService, AttachmentService>();
+        services.AddScoped<IAttachmentContentService, AttachmentService>();
+        services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
+        AddAgents(services);
         if (!shouldRunJobs)
             return services;
 
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
         return services;
+    }
+
+    private static void AddAgents(IServiceCollection services)
+    {
+        services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
+        services.AddSingleton<IHostResolver, DnsHostResolver>();
+        services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME)
+            .ConfigurePrimaryHttpMessageHandler(provider => ClientMetadataReader.CreateHandler(provider.GetRequiredService<IHostResolver>()));
+        services.AddScoped<IClientMetadataReader, ClientMetadataReader>();
+        services.AddScoped<IAgentClients, AgentClients>();
+        services.AddScoped<IAgentApprovals, AgentApprovals>();
+        services.AddScoped<IAgentConsentService, AgentConsentService>();
+        services.AddScoped<IAgentConnectionService, AgentConnectionService>();
+        services.AddScoped<IAgentTokenService, AgentTokenService>();
+        services.AddScoped<IAgentProfileService, AgentProfileService>();
     }
 }

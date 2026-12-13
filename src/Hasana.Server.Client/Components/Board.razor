@@ -92,6 +92,10 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <StatusBadge Status="task.Status"/>
+                    @if (task.IsToReassign)
+                    {
+                        <ReassignmentFlag/>
+                    }
                     @if (task.SubtaskCount > 0)
                     {
                         <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>

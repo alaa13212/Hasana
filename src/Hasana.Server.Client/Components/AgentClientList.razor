@@ -1,0 +1,33 @@
+@using Hasana.Application.Agents
+@inject IStringLocalizer<Strings> Localizer
+
+<ItemList TItem="AgentClientView" Items="Clients" EmptyText="@EmptyText" ItemId="@(client => $"agent-client-{client.Id}")">
+    <ItemTemplate Context="client">
+        <div class="list-col-grow flex min-w-0 flex-col gap-1">
+            <p class="font-semibold"><UserText Text="@client.Name"/></p>
+            @foreach (string address in client.ReturnAddresses)
+            {
+                <p class="text-muted text-sm break-all" dir="ltr">@address</p>
+            }
+            @if (client.BlockedAt is { } blockedAt)
+            {
+                <p class="text-muted text-sm">@Localizer["AgentBlocked"] <RelativeTime At="blockedAt"/></p>
+            }
+        </div>
+        @Action(client)
+    </ItemTemplate>
+</ItemList>
+
+@code {
+    /// <summary>The clients listed; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AgentClientView>? Clients { get; set; }
+
+    /// <summary>The words shown when there are none.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The button of a client.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<AgentClientView> Action { get; set; } = null!;
+}

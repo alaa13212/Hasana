@@ -71,4 +71,40 @@ public enum ActivityKind
 
     /// <summary>The pending round of the task's review was cancelled.</summary>
     ReviewCancelled,
+
+    /// <summary>An Intake item moved to another team's Intake, from the one team's name to the other's, with the new team's id as the target id.</summary>
+    Forwarded,
+
+    /// <summary>The Requester of an Intake item was asked a question.</summary>
+    AskedRequester,
+
+    /// <summary>The task was declined from an Intake, with the reason as the to value.</summary>
+    Declined,
+
+    /// <summary>The task was merged as a duplicate into another, with that task's name as the to value and its id as the target id.</summary>
+    MergedInto,
+
+    /// <summary>A duplicate was merged into the task, with that task's name as the to value and its id as the target id.</summary>
+    MergedFrom,
+
+    /// <summary>The assignee handed the task off, from their team's name to the other's, with the new team's id as the target id.</summary>
+    HandedOff,
+
+    /// <summary>A waiting Decision request changed, with its question as the to value.</summary>
+    DecisionChanged,
+
+    /// <summary>A Decision request was withdrawn, with its question as the to value.</summary>
+    DecisionWithdrawn,
+
+    /// <summary>An attachment was put on the task, with its name as the to value.</summary>
+    AttachmentAdded,
+
+    /// <summary>An attachment was taken off the task, with its name as the from value.</summary>
+    AttachmentRemoved,
+
+    /// <summary>An attachment was put on a round of a review, with its name as the to value.</summary>
+    ReviewAttachmentAdded,
+
+    /// <summary>An attachment was taken off a round of a review, with its name as the from value.</summary>
+    ReviewAttachmentRemoved,
 }

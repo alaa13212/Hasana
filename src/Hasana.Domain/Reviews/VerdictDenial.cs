@@ -10,4 +10,7 @@ public enum VerdictDenial
 
     /// <summary>The reviewer already approved, requested changes or rejected in this round.</summary>
     AlreadyAnswered,
+
+    /// <summary>An Approve of a round whose attachments changed after the reviewer read them.</summary>
+    AttachmentsChanged,
 }

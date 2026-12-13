@@ -350,4 +350,178 @@ public enum Refusal
 
     /// <summary>In review, Changes requested, Review rejected and Approved come from a task's review, so are not set by hand on a task with one.</summary>
     StatusSetByReview,
+
+    /// <summary>Every deliverable of a review is optional, or it has none.</summary>
+    NoRequiredDeliverable,
+
+    /// <summary>A review with several deliverables names each of them.</summary>
+    MissingDeliverableName,
+
+    /// <summary>Two deliverables of a review have the same name, case ignored.</summary>
+    DuplicateDeliverableName,
+
+    /// <summary>The deliverable's name is longer than the limit.</summary>
+    DeliverableNameTooLong,
+
+    /// <summary>The review has no such deliverable.</summary>
+    UnknownDeliverable,
+
+    /// <summary>A deliverable someone answered stays on the review.</summary>
+    DeliverableHasVerdicts,
+
+    /// <summary>A deliverable sent back and not approved since does not become optional.</summary>
+    DeliverableSentBack,
+
+    /// <summary>The task no longer waits in an Intake.</summary>
+    NotInIntake,
+
+    /// <summary>Only the lead and Dispatchers of an Intake's team, or of a team above it, triage it.</summary>
+    TriageNotAllowed,
+
+    /// <summary>Only a member of an Intake's team claims from it, and only while the team allows claiming.</summary>
+    ClaimNotAllowed,
+
+    /// <summary>Nobody asked for the task, so there is no Requester to ask.</summary>
+    NoRequester,
+
+    /// <summary>The question, for the Requester or a decider, is empty.</summary>
+    MissingQuestion,
+
+    /// <summary>Declining a task says why.</summary>
+    MissingDeclineReason,
+
+    /// <summary>The reason for declining is longer than the limit.</summary>
+    DeclineReasonTooLong,
+
+    /// <summary>A task is not a duplicate of itself.</summary>
+    MergeIntoItself,
+
+    /// <summary>A Rejected task is not the one to keep of two duplicates.</summary>
+    MergeIntoRejected,
+
+    /// <summary>The task already waits in that team's Intake.</summary>
+    AlreadyInThatIntake,
+
+    /// <summary>A task is handed off to another team than the one it is assigned to.</summary>
+    AlreadyInThatTeam,
+
+    /// <summary>A closed task is not handed off.</summary>
+    ClosedTaskNotHandedOff,
+
+    /// <summary>The question is longer than the limit.</summary>
+    QuestionTooLong,
+
+    /// <summary>The context of a Decision request is longer than the limit.</summary>
+    DecisionContextTooLong,
+
+    /// <summary>Every option has a name.</summary>
+    MissingOptionName,
+
+    /// <summary>An option's name is longer than the limit.</summary>
+    OptionNameTooLong,
+
+    /// <summary>An option's trade-off is longer than the limit.</summary>
+    TradeOffTooLong,
+
+    /// <summary>Two options of a Decision request have the same name, case ignored.</summary>
+    DuplicateOption,
+
+    /// <summary>A Decision request names who decides.</summary>
+    MissingDecider,
+
+    /// <summary>The Author of a Decision request is not its decider.</summary>
+    AuthorCannotDecide,
+
+    /// <summary>A Guest of the task's owning or assigning team does not decide on it.</summary>
+    GuestCannotDecide,
+
+    /// <summary>The task has no such Decision request.</summary>
+    UnknownDecision,
+
+    /// <summary>Only the person asked records the decision.</summary>
+    NotTheDecider,
+
+    /// <summary>The Decision request is decided, sent back or withdrawn.</summary>
+    DecisionNotWaiting,
+
+    /// <summary>The Decision request changed since the caller read it.</summary>
+    DecisionChanged,
+
+    /// <summary>Only a Decision request sent back for revision is asked again.</summary>
+    DecisionNotSentBack,
+
+    /// <summary>The Decision request is decided or withdrawn already.</summary>
+    DecisionNotOpen,
+
+    /// <summary>The round offers no such option.</summary>
+    UnknownOption,
+
+    /// <summary>The outcome is none of those a decision has.</summary>
+    UnknownDecisionOutcome,
+
+    /// <summary>Writing an answer, asking for a revision and declining the proposal need words.</summary>
+    MissingDecisionComment,
+
+    /// <summary>The words of a decision are longer than the limit.</summary>
+    DecisionCommentTooLong,
+
+    /// <summary>An open required Decision request keeps the task from being completed.</summary>
+    RequiredDecisionOpen,
+
+    /// <summary>Only the owning team's lead, or the lead of a team above it, changes a project's review rules.</summary>
+    ReviewRulesNotAllowed,
+
+    /// <summary>The file is larger than the attachment size limit.</summary>
+    AttachmentTooLarge,
+
+    /// <summary>The caller reads no attachment with this id.</summary>
+    UnknownAttachment,
+
+    /// <summary>Only the author of a comment takes its attachments off.</summary>
+    AttachmentChangeNotAllowed,
+
+    /// <summary>A link has no address.</summary>
+    MissingLink,
+
+    /// <summary>The address of a link is longer than the limit.</summary>
+    LinkTooLong,
+
+    /// <summary>The address of a link is not an http or https address.</summary>
+    InvalidLink,
+
+    /// <summary>The title of a link is longer than the limit.</summary>
+    AttachmentNameTooLong,
+
+    /// <summary>A Deliverable with attachments is removed only once they are taken off.</summary>
+    DeliverableHasAttachments,
+
+    /// <summary>The attachments of the round changed after the reviewer read them.</summary>
+    ReviewAttachmentsChanged,
+
+    /// <summary>The last attachment of a comment without words stays until the comment is deleted.</summary>
+    LastInComment,
+
+    /// <summary>No client is registered with this id.</summary>
+    UnknownAgentClient,
+
+    /// <summary>The client's metadata document cannot be read or is not one.</summary>
+    UnreadableClientMetadata,
+
+    /// <summary>The client did not register the address it asks Hasana to send the person back to.</summary>
+    UnregisteredReturnAddress,
+
+    /// <summary>A workspace admin blocked the client for everyone.</summary>
+    BlockedAgentClient,
+
+    /// <summary>The caller has no live connection with this id.</summary>
+    UnknownAgentConnection,
+
+    /// <summary>The sign-in provider answered with another account than the person approving an agent.</summary>
+    AgentSignInMismatch,
+
+    /// <summary>The agent is connected as Read only, and the call changes something.</summary>
+    AgentIsReadOnly,
+
+    /// <summary>The access level chosen for an agent is not one Hasana offers.</summary>
+    UnknownAgentAccess,
 }

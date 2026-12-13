@@ -1,5 +1,7 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Attachments
 @using Hasana.Application.People
+@using Hasana.Application.Decisions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
@@ -74,6 +76,8 @@
         {
             <RefusalAlert Refusal="Refusal"/>
 
+            <TaskTriage Detail="task" Teams="_destinations" OnChanged="ReloadAsync"/>
+
             <div class="task-properties">
                 <PageSection Heading="@Localizer["Status"]" HeadingLevel="3" Class="task-property">
                     @if (task.CanEdit)
@@ -110,6 +114,12 @@
                             <span id="task-team" class="badge badge-ghost"><UserText Text="@team.Name"/></span>
                         }
                     </div>
+                    @if (task.IsToReassign && task.Assignee is { } gone && task.AssigneeTeam is { } left)
+                    {
+                        <p id="task-reassign" class="alert alert-warning alert-soft text-sm" role="note">
+                            <span>@Localizer.WithUserText("AssigneeLeftTeam", gone.Name, left.Name)</span>
+                        </p>
+                    }
                     @if (task.SuggestedAssignee is { } suggested)
                     {
                         <p id="task-suggested" class="text-muted text-sm">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</p>
@@ -117,6 +127,15 @@
                     @if (task.Requester is { } requester)
                     {
                         <p id="task-requester" class="text-muted text-sm">@Localizer.WithUserText("RequestedBy", requester.Name)</p>
+                    }
+                    @if (task.RequestChain is { } chain)
+                    {
+                        <RequestChainLine People="chain"/>
+                    }
+                    @if (task.CanReturn && _destinations.Any(team => team.Id != task.AssigneeTeam?.Id))
+                    {
+                        <SendToTeamDialog Id="hand-off-task" TeamFieldId="hand-off-team" Title="@Localizer["HandOff"]" TeamLabel="@Localizer["HandOffTo"]" ButtonClass="btn-ghost btn-sm self-start"
+                                          Detail="task" Teams="_destinations" Send="HandOffAsync" OnSent="ReloadAsync"/>
                     }
                     @if (task.CanReturn)
                     {
@@ -126,6 +145,19 @@
                         </FormDialog>
                     }
                 </PageSection>
+                @if (Decided is [_, ..] decided)
+                {
+                    <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
+                        <div id="task-decision" class="flex flex-col gap-1">
+                            @foreach (DecisionRequestView decision in decided)
+                            {
+                                <div @key="decision.Id" id="decision-field-@decision.Id" title="@decision.Rounds[^1].Question">
+                                    <DecisionAnswer Round="decision.Rounds[^1]"/>
+                                </div>
+                            }
+                        </div>
+                    </PageSection>
+                }
                 <TaskProjects Detail="task" OnChanged="ReloadAsync"/>
                 <TaskFields Detail="task" OnChanged="ReloadAsync"/>
                 <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadAsync"/>
@@ -133,13 +165,15 @@
             </div>
 
             <TaskReview Detail="task" OnChanged="ReloadAsync"/>
+            <TaskDecisions Detail="task" OnChanged="ReloadAsync"/>
+            <RequestApproval Detail="task" OnChanged="ReloadAsync"/>
 
             @if (task.CanEdit)
             {
                 <RefusalForm Id="task-form" Model="_description" Send="SaveDescriptionAsync" SubmitText="@Localizer["SaveTask"]" Class="task-form" OnAccepted="ReloadDescriptionAsync">
                     <FormSection>
                         <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
-                                       @bind-Value="_description.Description"/>
+                                       ImagePlace="@(new AttachmentPlace { TaskId = TaskId })" OnImageSent="ReloadAsync" @bind-Value="_description.Description"/>
                     </FormSection>
                 </RefusalForm>
             }
@@ -157,8 +191,19 @@
                 </div>
             }
 
+            @if (task.CanEdit || task.Attachments is [_, ..])
+            {
+                <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3">
+                    <AttachmentList Id="task-files" Items="task.Attachments ?? []" OnChanged="ReloadAsync"/>
+                    @if (task.CanEdit)
+                    {
+                        <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" OnChanged="ReloadAsync"/>
+                    }
+                </PageSection>
+            }
+
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadAsync"/>
-            <TaskFeed @ref="_feed" TaskId="TaskId"/>
+            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadAsync"/>
         }
     </div>
     @if (_task is not null)
@@ -208,6 +253,9 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
+    /// <summary>The Decision requests with a recorded decision.</summary>
+    private IReadOnlyList<DecisionRequestView> Decided => (_task?.DecisionRequests ?? []).Where(decision => decision.IsDecided).ToList();
+
     /// <summary>What to watch of the projects the task lives in.</summary>
     private IEnumerable<LiveItem> HomeItems => (_task?.Homes ?? []).SelectMany(home => HOME_KINDS.Select(kind => new LiveItem(kind, home.ProjectId)));
 
@@ -219,7 +267,7 @@
     [
         .. _task!.Assignee is null ? new AssigneeChoice?[] { null } : [],
         .. _people.Select(person => new AssigneeChoice(person.Id)),
-        .. _destinations.SelectMany(team => team.People
+        .. _destinations.Where(team => team.Id != _task.AssigneeTeam?.Id).SelectMany(team => team.People
             .Where(person => _people.All(own => own.Id != person.Id) && person.Id != _task.Assignee?.Id)
             .Select(person => new AssigneeChoice(person.Id, team.Id))),
     ];
@@ -280,10 +328,17 @@
             ResetDescription();
     }
 
-    /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page.</summary>
+    /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page; closes the pane when the change took the task out of the person's sight.</summary>
     private async Task ReloadAsync()
     {
         await RefreshAsync();
+        if (_isMissing)
+        {
+            await OnChanged.InvokeAsync();
+            await OnClose.InvokeAsync();
+            return;
+        }
+
         await ReloadFeedAsync();
         await OnChanged.InvokeAsync();
     }
@@ -305,7 +360,7 @@
 
         _parent = await FetchParentAsync();
         _people = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
-        _destinations = _task.CanAssign ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
+        _destinations = _task.CanAssign || _task.CanReturn ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
         _return.TaskId = TaskId;
         return true;
     }
@@ -397,6 +452,8 @@
         await ActAsync(() => TaskService.AssignTaskAsync(form, CancellationToken.None));
         await ReloadAsync();
     }
+
+    private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
 
     private Task ReturnAsync(ReturnTaskForm form) => TaskService.ReturnTaskAsync(form, CancellationToken.None);
 

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,9 @@ public sealed class Comment : ITaskScoped
     public long TaskId { get; set; }
 
     public long AuthorId { get; set; }
+
+    /// <summary>Whether the author's agent wrote the comment for them.</summary>
+    public bool IsByAgent { get; set; }
 
     /// <summary>The comment as Markdown, kept as written.</summary>
     [StringLength(MAX_BODY_LENGTH)] public string Body { get; set; } = string.Empty;
@@ -35,6 +39,8 @@ public sealed class Comment : ITaskScoped
     public Person? DeletedBy { get; set; }
 
     public List<Mention> Mentions { get; set; } = [];
+
+    public List<Attachment> Attachments { get; set; } = [];
 
     /// <summary>Whether the comment is deleted.</summary>
     public bool IsDeleted => DeletedAt is not null;

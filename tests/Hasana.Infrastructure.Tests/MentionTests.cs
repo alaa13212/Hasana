@@ -69,7 +69,7 @@ public sealed class MentionTests
     [InlineData(null)]
     [InlineData("https://example.com")]
     [InlineData("hasana:")]
-    [InlineData("hasana:attachment/9")]
+    [InlineData("hasana:file/9")]
     [InlineData("hasana:unknown/3")]
     public void An_address_that_is_not_hasana_or_names_an_unknown_kind_has_no_kind(string? address) => Assert.False(MentionLink.TryParseKind(address, out _));
 
@@ -81,7 +81,7 @@ public sealed class MentionTests
     [InlineData("hasana:person/+3")]
     [InlineData("hasana:person/ 3")]
     [InlineData("hasana:unknown/3")]
-    [InlineData("hasana:attachment/9")]
+    [InlineData("hasana:file/9")]
     [InlineData("hasana:1/3")]
     public void Any_other_address_is_not_a_hasana_link(string address) => Assert.False(MentionLink.TryParse(address, out _));
 }

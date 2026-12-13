@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Intake;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
@@ -43,6 +44,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
         Services.AddSingleton<ITagService>(new StubTagService());
         Services.AddSingleton<IFollowerService>(new StubFollowerService());
+        Services.AddSingleton<IIntakeService>(new StubIntakeService());
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(_activity);
         Services.AddSingleton<ITeamService>(new StubTeamService());

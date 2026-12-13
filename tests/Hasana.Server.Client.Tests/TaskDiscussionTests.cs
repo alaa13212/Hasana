@@ -41,16 +41,16 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Activity", "Comments", "All activity", "Comment")]
-    [InlineData("ar", "النشاط", "التعليقات", "كل النشاط", "تعليق")]
-    public void Comments_speak_the_interface_language(string code, string heading, string comments, string all, string submit)
+    [InlineData("en", "Activity", "Comments", "All activity", "Reviews", "Comment")]
+    [InlineData("ar", "النشاط", "التعليقات", "كل النشاط", "المراجعات", "تعليق")]
+    public void Comments_speak_the_interface_language(string code, string heading, string comments, string all, string reviews, string submit)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskFeed> list = ShowComments();
 
         Assert.Equal(heading, list.Find("h3").TextContent.Trim());
-        Assert.Equal([comments, all], list.FindAll("#feed-mode input").Select(mode => mode.GetAttribute("aria-label")));
+        Assert.Equal([comments, all, reviews], list.FindAll("#feed-mode input").Select(mode => mode.GetAttribute("aria-label")));
         Assert.Equal(submit, ShowComposer().Find("#comment-form button[type=submit]").TextContent);
         AssertFitsAPhone(list);
     }

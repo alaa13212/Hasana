@@ -52,3 +52,24 @@ function startLines(textArea, { marker, prefix }) {
     const changed = lines.map((line, index) => (isMarked ? "" : prefix(index)) + line.replace(marker, ""));
     textArea.setRangeText(changed.join("\n"), from, to, "select");
 }
+
+/** Puts text in place of what is selected in textArea, leaving the cursor after it, and returns the text box's new text. */
+export function insert(textArea, text) {
+    textArea.setRangeText(text, textArea.selectionStart, textArea.selectionEnd, "end");
+    return textArea.value;
+}
+
+/**
+ * Keeps pictures pasted into textArea and tells listener. A paste that also holds text pastes as usual.
+ */
+export function watchPastedImages(textArea, listener) {
+    textArea.addEventListener("paste", (event) => {
+        const images = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+        if (images.length === 0 || event.clipboardData.types.includes("text/plain"))
+            return;
+
+        event.preventDefault();
+        textArea.pastedFiles = images;
+        listener.invokeMethodAsync("PastedAsync");
+    });
+}

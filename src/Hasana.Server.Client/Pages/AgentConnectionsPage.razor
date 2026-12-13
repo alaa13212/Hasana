@@ -1,0 +1,79 @@
+@attribute [Route(AgentConnectionsPage.ROUTE)]
+@using Hasana.Application.Agents
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
+@inject IAgentConnectionService Connections
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex max-w-2xl flex-col gap-6">
+    <PageHeading Text="@Localizer["AgentConnections"]"/>
+
+    @if (!Person.IsWorkspaceAdmin)
+    {
+        <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
+    }
+    else
+    {
+        <RefusalAlert Refusal="_refusal"/>
+
+        <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
+            <Actions Context="connection">
+                <BlockAgentClient Id="@($"block-{connection.Id}")" Name="@connection.ClientName" OnBlock="() => BlockAsync(connection.ClientId)"/>
+            </Actions>
+        </AgentConnectionList>
+
+        @if (_agents is { Former: [_, ..] former })
+        {
+            <PageSection Id="former-clients" Heading="@Localizer["FormerClients"]">
+                <AgentClientList Clients="former" EmptyText="@string.Empty">
+                    <Action Context="client">
+                        <BlockAgentClient Id="@($"block-client-{client.Id}")" Name="@client.Name" OnBlock="() => BlockAsync(client.Id)"/>
+                    </Action>
+                </AgentClientList>
+            </PageSection>
+        }
+
+        <PageSection Id="blocked-clients" Heading="@Localizer["BlockedClients"]">
+            <AgentClientList Clients="_agents?.Blocked" EmptyText="@Localizer["NoBlockedClients"]">
+                <Action Context="client">
+                    <ActionButton Id="@($"unblock-{client.Id}")" Class="btn-sm" Text="@Localizer["Unblock"]"
+                                  OnClick="() => ActAsync(() => Connections.UnblockClientAsync(client.Id, CancellationToken.None))"/>
+                </Action>
+            </AgentClientList>
+        </PageSection>
+    }
+</div>
+
+@code {
+    /// <summary>Where workspace admins see and revoke every connection and block clients.</summary>
+    public const string ROUTE = "/agent-connections";
+
+    private AllAgentConnections? _agents;
+    private Refusal? _refusal;
+
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
+
+    private Task BlockAsync(long clientId) => ActAsync(() => Connections.BlockClientAsync(clientId, CancellationToken.None));
+
+    private async Task ActAsync(Func<Task> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change();
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _agents = await Connections.GetAllAsync(CancellationToken.None);
+}

@@ -29,4 +29,31 @@ public enum NoticeKind
 
     /// <summary>A reviewer commented on the recipient's work without deciding.</summary>
     ReviewCommented,
+
+    /// <summary>The recipient, who asked for the task, is asked a question about it.</summary>
+    QuestionAsked,
+
+    /// <summary>The task the recipient asked for was declined.</summary>
+    Declined,
+
+    /// <summary>The task the recipient asked for was closed as a duplicate of another.</summary>
+    MergedAsDuplicate,
+
+    /// <summary>The recipient is asked to decide, for a first round or a later one.</summary>
+    DecisionRequested,
+
+    /// <summary>A decider picked an option or wrote the answer.</summary>
+    DecisionMade,
+
+    /// <summary>A decider asked for the question to be revised and asked again.</summary>
+    DecisionRevisionAsked,
+
+    /// <summary>A decider declined the proposal.</summary>
+    ProposalDeclined,
+
+    /// <summary>A client was connected as the recipient's agent.</summary>
+    AgentConnected,
+
+    /// <summary>Someone left a team the recipient leads or dispatches, or was deactivated, with open tasks assigned to them there.</summary>
+    LeftTeam,
 }

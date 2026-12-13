@@ -16,6 +16,9 @@ public sealed class Team : INamed
     /// <summary>Whether only the team's lead and Dispatchers assign its tasks, not every member.</summary>
     public bool IsLeadOnly { get; set; }
 
+    /// <summary>Whether the team's members may claim tasks from its Intake.</summary>
+    public bool IsClaimingAllowed { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public Team? Parent { get; set; }

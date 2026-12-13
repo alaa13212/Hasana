@@ -1,7 +1,10 @@
 @using Hasana.Application.Activity
 @using Hasana.Application.Comments
+@using Hasana.Application.Decisions
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
 @using Hasana.Application.Refusals
+@using Hasana.Application.Reviews
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
 @inject ITaskActivityService History
@@ -14,12 +17,96 @@
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="_refusal"/>
-        <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer["NoComments"]" ItemClass="@(entry => entry.Comment is null ? "feed-change" : "feed-comment")">
+        @if (Review is { } review)
+        {
+            <div id="review-pinned" class="review-pinned">
+                @foreach (DeliverableView deliverable in review.Deliverables)
+                {
+                    <div @key="deliverable.Id" class="flex flex-wrap items-baseline gap-x-2">
+                        @if (deliverable.Name.Length > 0)
+                        {
+                            <span class="text-sm font-semibold"><UserText Text="@deliverable.Name"/></span>
+                        }
+                        <ReviewSummary Id="@($"review-pinned-{deliverable.Id}")" Review="review" Only="deliverable"/>
+                    </div>
+                }
+            </div>
+        }
+        @foreach (DecisionRequestView decision in DecisionRequests.Where(decision => decision.IsDecided))
+        {
+            DecisionRoundView decided = decision.Rounds[^1];
+
+            <div @key="decision.Id" id="decision-pinned-@decision.Id" class="review-pinned">
+                <p class="text-muted text-xs font-semibold">@Localizer["Decision"]</p>
+                <p class="font-semibold"><UserText Text="@decided.Question"/></p>
+                <DecisionAnswer Round="decided" IsExplained="true"/>
+                <p class="text-muted flex flex-wrap gap-x-2 text-sm"><UserText Text="@decided.Decider.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></p>
+            </div>
+        }
+        <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
+                  ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")">
             <ItemTemplate Context="entry">
                 @if (entry.Change is { } change)
                 {
                     <span class="feed-mark" aria-hidden="true"></span>
                     <span class="list-col-grow"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/></span>
+                }
+                else if (entry.Step is { } step)
+                {
+                    PersonSummary person = step.Verdict?.Reviewer ?? step.Round.Author;
+
+                    <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                        <p class="flex flex-wrap items-center gap-2 text-sm">
+                            <span class="font-medium"><UserText Text="@person.Name"/></span>
+                            @if (step.Verdict is { } verdict)
+                            {
+                                <VerdictBadge Verdict="verdict.Verdict"/>
+                            }
+                            else
+                            {
+                                <span>@Localizer["ReviewSubmitted"]</span>
+                            }
+                            @if (step.Deliverable.Length > 0)
+                            {
+                                <span><UserText Text="@step.Deliverable"/></span>
+                            }
+                            <span class="text-muted">@Localizer["ReviewRound", step.Round.Number]</span>
+                            <RelativeTime At="entry.At"/>
+                        </p>
+                        @if (step.Verdict is { Comment.Length: > 0 } said)
+                        {
+                            <UserText Text="@said.Comment" IsBlock="true"/>
+                        }
+                        else if (step.Verdict is null)
+                        {
+                            <AttachmentList Id="@($"feed-round-files-{step.Round.Number}-{entry.At.Ticks}")" Items="step.Round.Attachments ?? []" IsReadOnly="true"/>
+                        }
+                    </div>
+                }
+                else if (entry.Decision is { } asked)
+                {
+                    PersonSummary person = asked.IsAnswer ? asked.Round.Decider : asked.Round.Author;
+
+                    <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                        <p class="flex flex-wrap items-center gap-2 text-sm">
+                            <span class="font-medium"><UserText Text="@person.Name"/></span>
+                            <span>@Localizer[asked.IsAnswer ? "DecisionAnswered" : "DecisionAsked"]</span>
+                            <span class="text-muted">@Localizer["ReviewRound", asked.Round.Number]</span>
+                            <RelativeTime At="entry.At"/>
+                        </p>
+                        <UserText Text="@asked.Round.Question" IsBlock="true"/>
+                        @if (asked.IsAnswer)
+                        {
+                            <DecisionAnswer Round="asked.Round" IsExplained="true"/>
+                        }
+                        else
+                        {
+                            <DecisionDetails Round="asked.Round"/>
+                            <AttachmentList Id="@($"feed-decision-files-{asked.Round.Number}-{entry.At.Ticks}")" Items="asked.Round.Attachments ?? []" IsReadOnly="true"/>
+                        }
+                    </div>
                 }
                 else if (entry.Comment is { } comment)
                 {
@@ -36,6 +123,7 @@
                         else
                         {
                             <div class="rich-text" dir="auto"><RichHtml Html="@comment.BodyHtml"/></div>
+                            <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
                         }
                     </div>
                     @if (comment.IsOwn && comment.IsDeleted)
@@ -64,7 +152,29 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
-    private IReadOnlyList<FeedEntry>? Shown => _mode == FeedMode.All ? _entries : _entries?.Where(entry => entry.IsMain).ToList();
+    /// <summary>The task's review, whose rounds and verdicts the feed shows; null when it has none.</summary>
+    [Parameter]
+    public WorkReviewView? Review { get; set; }
+
+    /// <summary>The task's Decision requests, whose rounds the feed shows and whose decisions it pins.</summary>
+    [Parameter]
+    public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
+
+    /// <summary>Runs once a comment's file was taken off.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private IReadOnlyList<FeedEntry>? Shown => _entries?
+        .Concat(Review is null ? [] : FeedEntry.Of(Review))
+        .Concat(FeedEntry.Of(DecisionRequests))
+        .Where(entry => _mode switch
+        {
+            FeedMode.All => true,
+            FeedMode.Reviews => entry.IsOfReview,
+            _ => entry.IsMain,
+        })
+        .OrderBy(entry => entry.At)
+        .ToList();
 
     /// <summary>Reads the comments and the changes again, the oldest first.</summary>
     public async Task ReloadAsync()
@@ -88,12 +198,18 @@
         {
             IReadOnlyList<CommentView> comments = await Comments.GetCommentsAsync(TaskId, CancellationToken.None);
             IReadOnlyList<ActivityView> changes = await History.GetActivityAsync(TaskId, CancellationToken.None);
-            _entries = changes.Reverse().Select(FeedEntry.Of).Concat(comments.Select(FeedEntry.Of)).OrderBy(entry => entry.At).ToList();
+            _entries = changes.Reverse().Select(FeedEntry.Of).Concat(comments.Select(FeedEntry.Of)).ToList();
         }
         catch (RefusedException)
         {
             _entries = [];
         }
+    }
+
+    private async Task ChangedAsync()
+    {
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
     }
 
     /// <summary>Runs a change to a comment, shows what it was refused for, if anything, and reads the feed again.</summary>

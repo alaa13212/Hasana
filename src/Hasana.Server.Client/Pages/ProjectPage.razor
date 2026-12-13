@@ -73,6 +73,7 @@ else
                 <ProjectFields @key="ProjectId" ProjectId="ProjectId"/>
                 <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId"/>
             }
+            <ReviewRulesSection @key="@($"rules-{ProjectId}")" ProjectId="ProjectId"/>
 
             @if (detail.Visibility == ProjectVisibility.Private)
             {

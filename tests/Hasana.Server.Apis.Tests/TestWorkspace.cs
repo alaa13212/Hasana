@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.Decisions;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -78,6 +79,13 @@ internal sealed class TestWorkspace : IAsyncDisposable
         await db.Teams.Where(team => team.Id == teamId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.IsLeadOnly, true), Ct);
     }
 
+    /// <summary>Lets a team's members claim from its Intake.</summary>
+    public async Task AllowClaimingAsync(long teamId)
+    {
+        await using HasanaDbContext db = TestDatabase.Open(_database);
+        await db.Teams.Where(team => team.Id == teamId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.IsClaimingAllowed, true), Ct);
+    }
+
     /// <summary>A person with a password account, added straight to the database, signed in in a browser of their own.</summary>
     public async Task<Member> AddPersonAsync(string name)
     {
@@ -104,10 +112,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     private Member SignedIn(CookieContainer browser, long id) =>
-        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser));
+        new(id, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionRequestService>(browser));
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
-    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections)
+    internal sealed record Member(long Id, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections, IDecisionRequestService DecisionRequests)
     {
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
 
@@ -127,6 +135,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
         public Task AssignTeamAsync(long taskId, long teamId) =>
             Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, TeamId = teamId }, Ct);
+
+        public Task HandOffAsync(long taskId, long teamId) =>
+            Tasks.HandOffAsync(new SendToTeamForm { TaskId = taskId, TeamId = teamId }, Ct);
 
         public Task ReturnAsync(long taskId, string note) =>
             Tasks.ReturnTaskAsync(new ReturnTaskForm { TaskId = taskId, Note = note }, Ct);

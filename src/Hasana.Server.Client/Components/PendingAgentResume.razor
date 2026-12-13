@@ -1,0 +1,11 @@
+@using Hasana.Server.Client.Navigation
+@inject IPendingAgentRequest Pending
+@inject NavigationManager Navigation
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Pending.TakeAsync() is { } query)
+            Navigation.NavigateTo(ConsentPage.ROUTE + query);
+    }
+}

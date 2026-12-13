@@ -1,0 +1,55 @@
+@using Hasana.Application.Decisions
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IDecisionRequestService DecisionRequests
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalForm Id="@($"decide-form-{Decision.Id}")" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" OnAccepted="OnAccepted">
+    <ChoiceChips TValue="DecisionOutcome" Id="@($"decide-outcome-{Decision.Id}")" Label="@Localizer["DecisionOutcomeLabel"]" Items="Outcomes"
+                 ItemText="outcome => Localizer.Name(outcome)" IsPicked="outcome => outcome == _answer.Outcome" ValueChanged="outcome => _answer.Outcome = outcome"/>
+    @if (_answer.IsPick)
+    {
+        <ChoiceChips TValue="long" Id="@($"decide-option-{Decision.Id}")" Label="@Localizer["Options"]" Items="OptionIds" ItemText="OptionName"
+                     IsPicked="id => id == _answer.OptionId" ValueChanged="id => _answer.OptionId = id"/>
+        <FieldMessages Id="@($"decide-option-{Decision.Id}-refusal")" Field="FieldIdentifier.Create(() => _answer.OptionId)"/>
+    }
+    <TextField Id="@($"decide-answer-{Decision.Id}")" Label="@Localizer[AnswerLabel]" IsMultiline="true" MaxLength="DecisionRound.MAX_ANSWER_LENGTH" @bind-Value="_answer.Answer"/>
+</RefusalForm>
+
+@code {
+    private readonly DecideForm _answer = new() { Outcome = DecisionOutcome.Answered };
+
+    /// <summary>The id of the task asked about.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The request the person decides.</summary>
+    [Parameter, EditorRequired]
+    public DecisionRequestView Decision { get; set; } = null!;
+
+    /// <summary>Runs once the server took the decision.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    private IReadOnlyList<long> OptionIds => Decision.Rounds[^1].Options.Select(option => option.Id).ToList();
+
+    private IReadOnlyList<DecisionOutcome> Outcomes => Enum.GetValues<DecisionOutcome>().Where(outcome => outcome != DecisionOutcome.OptionPicked || OptionIds.Count > 0).ToList();
+
+    private string AnswerLabel => _answer.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "VerdictCommentLabel";
+
+    protected override void OnParametersSet()
+    {
+        if (!Outcomes.Contains(_answer.Outcome))
+            _answer.Outcome = DecisionOutcome.Answered;
+    }
+
+    private string OptionName(long optionId) => Decision.Rounds[^1].Options.First(option => option.Id == optionId).Name;
+
+    private Task SendAsync(DecideForm answer)
+    {
+        answer.TaskId = TaskId;
+        answer.DecisionRequestId = Decision.Id;
+        answer.Version = Decision.Version;
+        return DecisionRequests.DecideAsync(answer, CancellationToken.None);
+    }
+}

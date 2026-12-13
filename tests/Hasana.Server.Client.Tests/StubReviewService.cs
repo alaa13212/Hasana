@@ -21,7 +21,10 @@ internal sealed class StubReviewService : IReviewService
 
     public List<VerdictForm> Verdicts { get; } = new();
 
-    public List<long> Resubmissions { get; } = new();
+    public List<ResubmitForm> Resubmissions { get; } = new();
+
+    /// <summary>The reviewers the project requires.</summary>
+    public IReadOnlyList<PersonSummary> Required { get; set; } = [];
 
     public Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
@@ -44,25 +47,36 @@ internal sealed class StubReviewService : IReviewService
         return Task.CompletedTask;
     }
 
-    public Task ResubmitAsync(long taskId, CancellationToken cancellationToken)
+    public Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Resubmissions.Add(taskId);
+        Resubmissions.Add(form);
         return Task.CompletedTask;
     }
 
     public Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Verdicts.Add(new VerdictForm { TaskId = form.TaskId, Round = form.Round, Verdict = form.Verdict, Comment = form.Comment });
+        Verdicts.Add(new VerdictForm { TaskId = form.TaskId, DeliverableId = form.DeliverableId, Round = form.Round, Revision = form.Revision, Verdict = form.Verdict, Comment = form.Comment });
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<PersonSummary>> GetCandidatesAsync(long taskId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<PersonSummary>>([OMAR, SARA]);
+    public Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken) =>
+        Task.FromResult(new ReviewRequestOptions([OMAR, SARA], Required));
 
-    private static RequestApprovalForm CopyOf(RequestApprovalForm form) =>
-        new() { TaskId = form.TaskId, ReviewerIds = form.ReviewerIds.ToList(), Rule = form.Rule, ApprovalsAsked = form.ApprovalsAsked };
+    private static RequestApprovalForm CopyOf(RequestApprovalForm form) => new()
+    {
+        TaskId = form.TaskId,
+        Deliverables = form.Deliverables.Select(part => new DeliverableForm
+        {
+            Id = part.Id,
+            Name = part.Name,
+            IsOptional = part.IsOptional,
+            ReviewerIds = part.ReviewerIds.ToList(),
+            Rule = part.Rule,
+            ApprovalsAsked = part.ApprovalsAsked,
+        }).ToList(),
+    };
 
     private void RefuseIfSet()
     {

@@ -23,10 +23,19 @@ public sealed class Project : INamed
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>Whether an approved Work review completes its task; else the task goes back to In progress.</summary>
+    public bool ShouldCompleteOnApproval { get; set; } = true;
+
+    /// <summary>Whether an Approve still counts once its deliverable is submitted again.</summary>
+    public bool ShouldCountStaleApprovals { get; set; }
+
     public Team Team { get; set; } = null!;
 
     /// <summary>The people added to the project.</summary>
     public List<ProjectMember> Members { get; set; } = new();
+
+    /// <summary>The people every Work review of the project's tasks takes an Approve from.</summary>
+    public List<ProjectRequiredReviewer> RequiredReviewers { get; set; } = new();
 
     /// <summary>The filter the project's List view starts with.</summary>
     public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;

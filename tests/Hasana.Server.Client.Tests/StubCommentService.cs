@@ -30,7 +30,7 @@ internal sealed class StubCommentService : ICommentService
     public Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Added.Add(new NewCommentForm { TaskId = form.TaskId, Body = form.Body });
+        Added.Add(new NewCommentForm { TaskId = form.TaskId, Body = form.Body, AttachmentIds = [.. form.AttachmentIds], Links = [.. form.Links] });
         return Task.FromResult(100L + Added.Count);
     }
 

@@ -1,22 +1,80 @@
-@using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<PeopleField Id="review-reviewers" Label="@Localizer["Reviewers"]" People="Candidates" Value="Request.ReviewerIds" ValueChanged="ids => Request.ReviewerIds = ids"/>
-<FieldMessages Id="review-reviewers-refusal" Field="FieldIdentifier.Create(() => Request.ReviewerIds)"/>
-<EnumField TEnum="ApprovalRule" Id="review-rule" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="Request.Rule"/>
-@if (Request.IsCounted)
+@foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <NumberField TValue="int?" Id="review-approvals" Label="@Localizer["ApprovalsAsked"]" @bind-Value="Request.ApprovalsAsked"/>
+    <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
+        <TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
+                   Hint="@(Request.Deliverables.Count > 1 ? null : Localizer["DeliverableNameHint"].Value)" @bind-Value="part.Name"/>
+        @if (Request.Deliverables.Count > 1 || part.IsOptional)
+        {
+            <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
+                         ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
+        }
+        <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="Options.Candidates" Value="part.ReviewerIds"
+                     ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
+        <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
+        <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
+        @if (part.IsCounted)
+        {
+            <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
+        }
+        @if (Request.Deliverables.Count > 1)
+        {
+            <button id="remove-deliverable-@index" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Request.Deliverables.Remove(part)">
+                <Icon Name="IconName.Close" Class="size-4"/>
+                @Localizer["RemoveDeliverable"]
+            </button>
+        }
+    </fieldset>
 }
+<button id="add-deliverable" type="button" class="btn btn-ghost btn-sm self-start" @onclick="Add">
+    <Icon Name="IconName.Plus" Class="size-4"/>
+    @Localizer["AddDeliverable"]
+</button>
 
 @code {
     /// <summary>The answers the fields fill in.</summary>
     [Parameter, EditorRequired]
     public RequestApprovalForm Request { get; set; } = null!;
 
-    /// <summary>The people who can be named, by name.</summary>
+    /// <summary>The people who can be named, and those the project requires.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<PersonSummary> Candidates { get; set; } = [];
+    public ReviewRequestOptions Options { get; set; } = null!;
+
+    /// <summary>The review being changed; null for a new request.</summary>
+    [Parameter]
+    public WorkReviewView? Review { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        foreach (DeliverableForm part in Request.Deliverables)
+            Seat(part);
+    }
+
+    /// <summary>The required reviewers a deliverable cannot leave out: none when it is optional, and never whoever submitted its current round.</summary>
+    private IReadOnlyList<long> RequiredOn(DeliverableForm part)
+    {
+        if (part.IsOptional)
+            return [];
+
+        long? authorId = Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.Rounds[^1].Author.Id;
+        return Options.Required.Select(person => person.Id).Where(id => id != authorId).ToList();
+    }
+
+    private void Seat(DeliverableForm part) => part.ReviewerIds = part.ReviewerIds.Union(RequiredOn(part)).ToList();
+
+    private void SetOptional(DeliverableForm part, bool isOptional)
+    {
+        part.IsOptional = isOptional;
+        Seat(part);
+    }
+
+    private void Add()
+    {
+        DeliverableForm added = new();
+        Seat(added);
+        Request.Deliverables.Add(added);
+    }
 }

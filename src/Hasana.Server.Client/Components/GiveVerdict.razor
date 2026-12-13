@@ -1,13 +1,14 @@
+@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="_verdict" Id="verdict-form" Model="_verdict" Send="SendAsync" SubmitText="@Localizer["SendVerdict"]" OnAccepted="AcceptedAsync">
-    <ChoiceChips TValue="Verdict" Id="verdict-choice" Label="@Localizer["VerdictChoice"]" Items="VERDICTS" ItemText="verdict => Localizer.Name(verdict)"
+<RefusalForm @key="_verdict" Id="@($"verdict-form-{DeliverableId}")" Model="_verdict" Send="SendAsync" SubmitText="@Localizer["SendVerdict"]" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
+    <ChoiceChips TValue="Verdict" Id="@($"verdict-choice-{DeliverableId}")" Label="@Localizer["VerdictChoice"]" Items="VERDICTS" ItemText="verdict => Localizer.Name(verdict)"
                  IsPicked="verdict => verdict == _verdict.Verdict" ValueChanged="verdict => _verdict.Verdict = verdict"/>
-    <TextField Id="verdict-comment" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
+    <TextField Id="@($"verdict-comment-{DeliverableId}")" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
 </RefusalForm>
 
 @code {
@@ -19,20 +20,33 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
+    /// <summary>The id of the deliverable answered.</summary>
+    [Parameter, EditorRequired]
+    public long DeliverableId { get; set; }
+
     /// <summary>The number of the round the person answers.</summary>
     [Parameter, EditorRequired]
     public int Round { get; set; }
 
-    /// <summary>Runs once the server took the verdict.</summary>
+    /// <summary>How many times the attachments of that round had changed when the screen showed them.</summary>
+    [Parameter]
+    public int Revision { get; set; }
+
+    /// <summary>Runs once the server took the verdict, or when what was answered has changed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
 
     private Task SendAsync(VerdictForm verdict)
     {
         verdict.TaskId = TaskId;
+        verdict.DeliverableId = DeliverableId;
         verdict.Round = Round;
+        verdict.Revision = Revision;
         return Reviews.GiveVerdictAsync(verdict, CancellationToken.None);
     }
+
+    /// <summary>Shows the attachments as they are now, keeping what was chosen and written.</summary>
+    private Task RefusedAsync(Refusal refusal) => refusal == Refusal.ReviewAttachmentsChanged ? OnAccepted.InvokeAsync() : Task.CompletedTask;
 
     private Task AcceptedAsync()
     {

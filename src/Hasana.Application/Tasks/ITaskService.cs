@@ -28,10 +28,8 @@ public interface ITaskService
     /// </summary>
     Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />. On a task with a review it ends the current round,
-    ///     unless that sent the work back and the status is open, and refuses with <see cref="Refusal.StatusSetByReview" /> for the statuses a review gives.
-    /// </summary>
+    /// <summary>Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />, ending the review rounds and Decision requests it overrides.</summary>
+    /// <remarks>Refuses with <see cref="Refusal.StatusSetByReview" /> or <see cref="Refusal.RequiredDecisionOpen" />.</remarks>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>
@@ -41,10 +39,17 @@ public interface ITaskService
     /// </summary>
     Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Passes the caller's own open task to another team's Intake, adding them to its Request chain. Refuses
+    ///     with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotHandedOff" />, <see cref="Refusal.AlreadyInThatTeam" />
+    ///     or <see cref="Refusal.UnknownTeam" />.
+    /// </summary>
+    Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken);
+
     /// <summary>The people of the task's team that <see cref="AssignTaskAsync" /> assigns, by name; none when the caller may not assign it.</summary>
     Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people; none when the caller may not assign it.</summary>
+    /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people; none when the caller neither may assign it nor is its assignee.</summary>
     Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>

@@ -1,7 +1,9 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Agents;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.People;
@@ -24,9 +26,20 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
         if (admin.Id == personId)
             throw new RefusedException(Refusal.CannotDeactivateYourself);
 
+        await db.ChangeWhileNobodyConnectsAsync(() => DeactivateAsync(personId, clock.GetUtcNow(), cancellationToken));
+    }
+
+    /// <summary>Deactivates the person at <paramref name="now" /> and ends their agents' connections.</summary>
+    private async Task DeactivateAsync(long personId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await db.HoldPersonAsync(personId, cancellationToken);
         Person person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownPerson);
-        person.DeactivatedAt ??= clock.GetUtcNow();
+        person.DeactivatedAt ??= now;
+        List<AgentConnection> standing = await db.AgentConnections.Where(connection => connection.PersonId == personId && connection.EndedAt == null).ToListAsync(cancellationToken);
+        foreach (AgentConnection connection in standing)
+            connection.End(now);
+
         await db.SaveChangesAsync(cancellationToken);
     }
 }

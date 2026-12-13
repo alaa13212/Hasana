@@ -1,0 +1,32 @@
+@using Hasana.Application.Decisions
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-col gap-0.5 text-sm">
+    @if (Round.Outcome == DecisionOutcome.OptionPicked)
+    {
+        <p class="font-medium"><UserText Text="@Round.Options.First(option => option.IsChosen).Name"/></p>
+    }
+    else if (Round.Outcome == DecisionOutcome.Answered)
+    {
+        <UserText Text="@Round.Answer" IsBlock="true"/>
+    }
+    else
+    {
+        <p class="font-medium">@Localizer[Round.Outcome == DecisionOutcome.Declined ? "ProposalDeclined" : "RevisionAsked"]</p>
+    }
+    @if (IsExplained && Round.Outcome != DecisionOutcome.Answered && Round.Answer.Length > 0)
+    {
+        <UserText Text="@Round.Answer" IsBlock="true"/>
+    }
+</div>
+
+@code {
+    /// <summary>An answered round.</summary>
+    [Parameter, EditorRequired]
+    public DecisionRoundView Round { get; set; } = null!;
+
+    /// <summary>Whether the decider's comment shows too.</summary>
+    [Parameter]
+    public bool IsExplained { get; set; }
+}

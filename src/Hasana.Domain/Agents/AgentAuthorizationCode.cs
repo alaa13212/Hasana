@@ -1,0 +1,44 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.People;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.Agents;
+
+/// <summary>A person's approval on its way to the client, which trades it once for tokens.</summary>
+[Index(nameof(ExpiresAt))]
+public sealed class AgentAuthorizationCode
+{
+    public const int MAX_CHALLENGE_LENGTH = 128;
+
+    public static readonly TimeSpan LIFETIME = TimeSpan.FromMinutes(1);
+
+    /// <summary>The hash of the code.</summary>
+    [Key, StringLength(TokenHashes.LENGTH)] public string Hash { get; set; } = string.Empty;
+
+    public long AgentClientId { get; set; }
+
+    public long PersonId { get; set; }
+
+    [StringLength(RedirectAddress.MAX_LENGTH)] public string ReturnAddress { get; set; } = string.Empty;
+
+    /// <summary>The PKCE S256 challenge the client's verifier has to answer.</summary>
+    [StringLength(MAX_CHALLENGE_LENGTH)] public string CodeChallenge { get; set; } = string.Empty;
+
+    public AgentAccess Access { get; set; }
+
+    [StringLength(AgentConnection.MAX_RESOURCE_LENGTH)] public string Resource { get; set; } = string.Empty;
+
+    public string? EncryptedProviderToken { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    /// <summary>The connection the code was traded for; null while it is unused.</summary>
+    public long? ConnectionId { get; set; }
+
+    public AgentClient AgentClient { get; set; } = null!;
+
+    public Person Person { get; set; } = null!;
+
+    public AgentConnection? Connection { get; set; }
+}

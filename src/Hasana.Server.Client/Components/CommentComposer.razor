@@ -1,18 +1,49 @@
+@using Hasana.Application.Attachments
+@using System.Text.RegularExpressions
 @using Hasana.Application.Comments
+@using Hasana.Domain.Comments
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
+@inject IAttachmentService Attachments
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
     <FormSection>
         <RichTextField Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
-                       @bind-Value="_form.Body"/>
+                       ImagePlace="Place" OnImageSent="Keep" @bind-Value="_form.Body"/>
         <MentionPicker ProjectId="ProjectId" OnPicked="Mention"/>
     </FormSection>
 </RefusalForm>
+<div class="composer-files">
+    @if (_form.HasAttachments)
+    {
+        <ul id="comment-files" class="flex flex-wrap gap-2">
+            @foreach (SentFile file in _files)
+            {
+                <li @key="file.Id" id="comment-file-@file.Id" class="attachment-chip">
+                    <UserText Text="@file.Name"/>
+                    <ActionButton Id="@($"drop-comment-file-{file.Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", file.Name]"
+                                  AriaLabel="@Localizer["RemoveAttachment", file.Name]" OnClick="() => DropAsync(file)"/>
+                </li>
+            }
+            @foreach (NewLinkForm link in _form.Links)
+            {
+                <li @key="link" class="attachment-chip">
+                    <UserText Text="@(link.Name.Length > 0 ? link.Name : link.Url)"/>
+                    <ActionButton Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", link.Url]"
+                                  AriaLabel="@Localizer["RemoveAttachment", link.Url]" OnClick="() => _form.Links.Remove(link)"/>
+                </li>
+            }
+        </ul>
+    }
+    <AttachmentAdder Id="comment-attach" Place="Place" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="StateHasChanged"/>
+</div>
 
 @code {
     private readonly NewCommentForm _form = new();
+    private readonly List<SentFile> _files = new();
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -26,6 +57,8 @@
     [Parameter]
     public EventCallback OnAdded { get; set; }
 
+    private AttachmentPlace Place => new() { TaskId = TaskId, IsForComment = true };
+
     protected override void OnParametersSet() => _form.TaskId = TaskId;
 
     private Task AddAsync(NewCommentForm form) => Comments.AddCommentAsync(form, CancellationToken.None);
@@ -35,7 +68,38 @@
     private Task AddedAsync()
     {
         _form.Body = string.Empty;
+        _form.AttachmentIds.Clear();
+        _form.Links.Clear();
+        _files.Clear();
         return OnAdded.InvokeAsync();
+    }
+
+    private void Keep(SentFile file)
+    {
+        _files.Add(file);
+        _form.AttachmentIds.Add(file.Id!.Value);
+    }
+
+    private Task KeepLinkAsync(NewLinkForm link)
+    {
+        _form.Links.Add(link);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Takes a file off the comment being written, and forgets it.</summary>
+    private async Task DropAsync(SentFile file)
+    {
+        _files.Remove(file);
+        _form.AttachmentIds.Remove(file.Id!.Value);
+        string address = Regex.Escape(new MentionLink(MentionKind.Attachment, file.Id.Value).ToAddress());
+        _form.Body = Regex.Replace(_form.Body, $@"!?\[[^\[\]]*\]\({address}\)", string.Empty);
+        try
+        {
+            await Attachments.RemoveAsync(file.Id.Value, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+        }
     }
 
     private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);

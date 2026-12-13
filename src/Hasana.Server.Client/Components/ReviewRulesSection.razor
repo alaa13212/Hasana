@@ -1,0 +1,68 @@
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.Teams
+@inject IProjectService ProjectService
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="review-rules-section" Heading="@Localizer["ReviewRules"]">
+    <Actions>
+        @if (_rules is { CanEdit: true })
+        {
+            <FormDialog Id="edit-review-rules" Title="@Localizer["EditReviewRules"]" SubmitText="@Localizer["SaveReviewRules"]" ButtonIcon="IconName.Pencil" Model="_form"
+                        Send="SaveAsync" OnAccepted="LoadAsync">
+                <ToggleField Id="approval-completes" Label="@Localizer["ApprovalCompletesTask"]" @bind-Value="_form.ShouldCompleteOnApproval"/>
+                <ToggleField Id="stale-approvals-count" Label="@Localizer["StaleApprovalsCount"]" @bind-Value="_form.ShouldCountStaleApprovals"/>
+                <PeopleField Id="required-reviewers" Label="@Localizer["RequiredReviewers"]" People="_people" Value="_form.RequiredReviewerIds"
+                             ValueChanged="ids => _form.RequiredReviewerIds = ids"/>
+            </FormDialog>
+        }
+    </Actions>
+    <ChildContent>
+        @if (_rules is { } rules)
+        {
+            <ul id="review-rules" class="flex flex-col gap-1 text-sm">
+                <li>@Localizer[rules.ShouldCompleteOnApproval ? "ApprovalCompletesTask" : "ApprovalLeavesTaskOpen"]</li>
+                <li>@Localizer[rules.ShouldCountStaleApprovals ? "StaleApprovalsCount" : "StaleApprovalsDoNotCount"]</li>
+                <li class="flex flex-wrap items-center gap-2">
+                    @if (rules.RequiredReviewers.Count == 0)
+                    {
+                        @Localizer["NoRequiredReviewers"]
+                    }
+                    else
+                    {
+                        <span>@Localizer["RequiredReviewers"]</span>
+                        @foreach (PersonSummary person in rules.RequiredReviewers)
+                        {
+                            <span @key="person.Id" class="badge badge-ghost"><UserText Text="@person.Name"/></span>
+                        }
+                    }
+                </li>
+            </ul>
+        }
+    </ChildContent>
+</PageSection>
+
+@code {
+    private readonly ReviewRulesForm _form = new();
+    private ProjectReviewRules? _rules;
+    private IReadOnlyList<PersonSummary> _people = [];
+
+    /// <summary>The id of the project whose rules are shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _rules = await ProjectService.GetReviewRulesAsync(ProjectId, CancellationToken.None);
+        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+        _form.ProjectId = ProjectId;
+        _form.ShouldCompleteOnApproval = _rules.ShouldCompleteOnApproval;
+        _form.ShouldCountStaleApprovals = _rules.ShouldCountStaleApprovals;
+        _form.RequiredReviewerIds = _rules.RequiredReviewers.Select(person => person.Id).ToList();
+    }
+
+    private Task SaveAsync(ReviewRulesForm form) => ProjectService.SetReviewRulesAsync(form, CancellationToken.None);
+}

@@ -3,11 +3,14 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Projects;
 
-/// <summary>Whether the caller works on a team's projects.</summary>
+/// <summary>What the caller may do to a team's projects.</summary>
 internal interface IProjectAccess
 {
     /// <summary>Whether the caller works on the projects of <paramref name="teamId" />.</summary>
     Task<bool> CanWorkAsync(long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the caller leads <paramref name="teamId" />, as its lead or the lead of a team above it.</summary>
+    Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>Refuses with <see cref="Refusal.ProjectChangeNotAllowed" /> unless the caller works on the projects of <paramref name="teamId" />.</summary>
     Task RequireWorkAsync(long teamId, CancellationToken cancellationToken);

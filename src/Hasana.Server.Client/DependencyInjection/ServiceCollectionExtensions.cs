@@ -27,8 +27,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserElements, BrowserElements>();
         services.AddSingleton<IBrowserDragging, BrowserDragging>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
+        services.AddScoped<IBrowserFiles, BrowserFiles>();
         services.AddSingleton<IFormatter, Formatter>();
         services.AddScoped<IPinnedProjects, PinnedProjects>();
+        services.AddSingleton<IPendingAgentRequest, PendingAgentRequest>();
         services.AddSingleton<LanguageSelection>();
         services.AddSingleton<IChangeFeed>(provider =>
         {

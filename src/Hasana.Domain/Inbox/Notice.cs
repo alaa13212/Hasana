@@ -1,3 +1,4 @@
+using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
 
 namespace Hasana.Domain.Inbox;
@@ -7,16 +8,23 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice.</summary>
+    /// <summary>The id of the person whose change produced the notice, or for a departure the one who left.</summary>
     public required long ActorId { get; init; }
 
-    public required long TaskId { get; init; }
+    /// <summary>Whether the actor's agent made the change for them.</summary>
+    public bool IsByAgent { get; init; }
+
+    /// <summary>The task the notice is about; null for a notice about a new connection or a departure.</summary>
+    public long? TaskId { get; init; }
+
+    /// <summary>The new connection the notice is about, which may not be saved yet; null for any other kind.</summary>
+    public AgentConnection? AgentConnection { get; init; }
 
     public required DateTimeOffset At { get; init; }
 
     /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for an assignment or a mention in the task's description.</summary>
     public Comment? Comment { get; init; }
 
-    /// <summary>The id of the team mentioned, or whose Intake the task landed in; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
 }

@@ -12,6 +12,7 @@ internal sealed class ActivityLog(HasanaDbContext db, ICurrentSession session, T
     {
         Task = task,
         ActorId = session.RequirePersonId(),
+        IsByAgent = session.IsAgent,
         At = clock.GetUtcNow(),
         Kind = change.Kind,
         From = change.From,

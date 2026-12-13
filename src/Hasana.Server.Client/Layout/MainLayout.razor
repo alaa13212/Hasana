@@ -17,6 +17,11 @@
     </CascadingValue>
 
     <LanguageDialog/>
+
+    @if (!state.ShouldAddAuthenticatorCode)
+    {
+        <PendingAgentResume/>
+    }
 </SignInGate>
 
 @code {

@@ -1,0 +1,84 @@
+@using Hasana.Application.Attachments
+@using Hasana.Domain.Attachments
+@using Hasana.Server.Client.Browser
+@inject IAttachmentService Attachments
+@inject IBrowserFiles Files
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="flex flex-col gap-1">
+    <div class="flex flex-wrap items-center gap-2">
+        <label class="btn btn-ghost btn-sm attach-file">
+            <Icon Name="IconName.Paperclip" Class="size-4"/>
+            <span>@Localizer["AttachFile"]</span>
+            <input @ref="_input" id="@($"{Id}-file")" type="file" multiple class="sr-only" disabled="@_isSending" @onchange="SendAsync"/>
+        </label>
+        <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" Model="_link" Send="SendLinkAsync" OnAccepted="LinkedAsync">
+            <TextField Id="@($"{Id}-link-url")" Label="@Localizer["LinkAddress"]" MaxLength="Attachment.MAX_URL_LENGTH" @bind-Value="_link.Url"/>
+            <TextField Id="@($"{Id}-link-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="_link.Name"/>
+        </FormDialog>
+        @if (_isSending)
+        {
+            <span class="text-muted text-sm" role="status">@Localizer["Uploading"]</span>
+        }
+    </div>
+    <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
+</div>
+
+@code {
+    private ElementReference _input;
+    private NewLinkForm _link = new();
+    private IReadOnlyList<SentFile> _failed = [];
+    private long _sizeLimit;
+    private bool _isSending;
+
+    /// <summary>The element id, which the field and dialog ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Where the files and links go.</summary>
+    [Parameter, EditorRequired]
+    public AttachmentPlace Place { get; set; } = null!;
+
+    /// <summary>Takes a link that passes its rules; null to attach it to <see cref="Place" /> straight away.</summary>
+    [Parameter]
+    public Func<NewLinkForm, Task>? SendLink { get; set; }
+
+    /// <summary>Runs with each file that became an attachment.</summary>
+    [Parameter]
+    public EventCallback<SentFile> OnSent { get; set; }
+
+    /// <summary>Runs once something was attached, or the server would not take it.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private async Task SendAsync()
+    {
+        _isSending = true;
+        try
+        {
+            _sizeLimit = await Attachments.GetSizeLimitAsync(CancellationToken.None);
+            _failed = await Files.SendAsync(_input, new FileDestination(Place, _sizeLimit));
+        }
+        finally
+        {
+            _isSending = false;
+        }
+
+        foreach (SentFile file in _failed.Where(file => file.Id is not null))
+            await OnSent.InvokeAsync(file);
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task SendLinkAsync(NewLinkForm link)
+    {
+        link.Place = Place;
+        return SendLink is null ? Attachments.AddLinkAsync(link, CancellationToken.None) : SendLink(link);
+    }
+
+    private Task LinkedAsync()
+    {
+        _link = new NewLinkForm();
+        return OnChanged.InvokeAsync();
+    }
+}

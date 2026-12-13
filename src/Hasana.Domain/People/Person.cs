@@ -57,6 +57,9 @@ public sealed class Person : INamed
 
     public bool HasAuthenticatorCode => EncryptedAuthenticatorSecret is not null;
 
+    /// <summary>The person's name on what they did, marked "[bot]" when their agent did it.</summary>
+    public string NameAs(bool isByAgent) => isByAgent ? $"{Name}[bot]" : Name;
+
     /// <summary>
     ///     Whether the person is held back until they add an authenticator code: codes are required, password sign-in is
     ///     on, and they have a password account without one.

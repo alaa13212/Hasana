@@ -84,27 +84,29 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     /// <summary>The items of <paramref name="items" />, in its order, worded for the caller.</summary>
     private async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
-        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).AsNoTracking().ToListAsync(cancellationToken);
-        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).Distinct().ToArray(), cancellationToken))
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team)
+            .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
+        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
             .ToDictionary(task => task.Id, task => task.PageProjectId);
         Language language = await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
-        return read.Select(item => ViewOf(new Placed(item, pages.GetValueOrDefault(item.TaskId)), language)).ToList();
+        return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null), language)).ToList();
     }
 
     private InboxItemView ViewOf(Placed placed, Language language)
     {
         InboxItem item = placed.Item;
-        return new InboxItemView(item.Id, item.Kind, PersonSummary.From(item.Actor), item.TaskId, placed.ProjectId,
-            writer.Write(new NoticeWording(item.Kind, item.Actor.Name, item.Task.Name, item.Team?.Name, item.IsInDescription), language), item.CreatedAt, item.IsNew, item.SnoozedUntil);
+        return new InboxItemView(item.Id, item.Kind, PersonSummary.Of(item.Actor, item.IsByAgent), item.TaskId, placed.ProjectId,
+            writer.Write(new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
+                item.AgentConnection?.AgentClient.Name), language), item.CreatedAt, item.IsNew, item.SnoozedUntil, item.TeamId);
     }
 
-    /// <summary>The caller's items about tasks they may read and comments that stand, archived and snoozed ones too.</summary>
+    /// <summary>The caller's items about no task or tasks they may read, and comments that stand, archived and snoozed ones too.</summary>
     private async Task<IQueryable<InboxItem>> OwnAsync(CancellationToken cancellationToken) => Own(await visibility.GetScopeAsync(cancellationToken));
 
     private IQueryable<InboxItem> Own(ReadScope scope) =>
         db.InboxItems.Where(item => item.RecipientId == scope.PersonId
                                     && (item.Comment == null || item.Comment.DeletedAt == null)
-                                    && db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId));
+                                    && (item.TaskId == null || db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId)));
 
     private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own)
     {

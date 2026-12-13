@@ -1,7 +1,12 @@
 @using System.Linq.Expressions
 
 <label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
-@if (IsWrapping)
+@if (IsMultiline)
+{
+    <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="3" placeholder="@Placeholder" dir="auto" maxlength="@MaxLength" aria-describedby="@DescribedBy"
+                   Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+}
+else if (IsWrapping)
 {
     <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="1" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
                    maxlength="@MaxLength" aria-describedby="@DescribedBy" Value="@Value" ValueChanged="ChangeLineAsync" ValueExpression="ValueExpression"/>
@@ -71,6 +76,10 @@ else
     /// <summary>Whether a long answer wraps onto more lines instead of running out of the box; it stays one line of text.</summary>
     [Parameter]
     public bool IsWrapping { get; set; }
+
+    /// <summary>Whether the answer is text of several lines.</summary>
+    [Parameter]
+    public bool IsMultiline { get; set; }
 
     /// <summary>Classes added to the input, such as <c>task-title-input</c>.</summary>
     [Parameter]

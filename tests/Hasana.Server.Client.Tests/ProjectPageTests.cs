@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Sections;
+using Hasana.Application.Intake;
 using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
@@ -42,6 +43,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
         Services.AddSingleton<ITagService>(new StubTagService());
         Services.AddSingleton<IFollowerService>(new StubFollowerService());
+        Services.AddSingleton<IIntakeService>(new StubIntakeService());
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
@@ -495,14 +497,15 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Someone_who_may_not_change_the_project_sees_tasks_and_only_a_comment_form()
     {
         UseLanguage("en");
+        _projects.Rules = _projects.Rules with { CanEdit = false };
         _projects.Launch = _projects.Launch with { CanEdit = false };
         _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanEdit = false, CanAddToProject = false };
         IRenderedComponent<ProjectPage> page = Show();
 
         page.Find("#task-name-21").Click();
 
-        Assert.Equal(["comment-form"], page.FindAll("form").Select(form => form.Id));
-        Assert.Empty(page.FindAll("#task-pane input:not([type=radio])"));
+        Assert.Equal(["comment-form", "comment-attach-link-form"], page.FindAll("form[id]").Select(form => form.Id));
+        Assert.Empty(page.FindAll("#task-pane input:not([type=radio]):not([id^=comment-attach])"));
         Assert.Contains("<strong>hero</strong>", page.Find("#task-pane .task-description").InnerHtml);
         Assert.Equal(["comment-body"], page.FindAll("#task-pane textarea").Select(box => box.Id));
     }
@@ -1118,6 +1121,20 @@ public sealed class ProjectPageTests : LocalisedContextBase
         await DisposeComponentsAsync();
 
         Assert.Empty(_feed.Watching);
+    }
+
+    [Theory]
+    [InlineData("en", "Needs reassignment")]
+    [InlineData("ar", "بحاجة إلى إعادة إسناد")]
+    public void A_row_of_a_task_to_reassign_says_so(string code, string flag)
+    {
+        UseLanguage(code);
+        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.ToDo, 0, IsToReassign: true)])] };
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(flag, page.Find("#task-21 .reassign-flag").TextContent.Trim());
+        AssertFitsAPhone(page);
     }
 
     private void ShowSetupAs(WorkStatus status) =>

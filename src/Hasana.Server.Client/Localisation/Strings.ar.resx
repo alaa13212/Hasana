@@ -648,6 +648,9 @@
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>اختر إحدى حالات المهمة.</value>
   </data>
+  <data name="RefusalReviewRulesNotAllowed" xml:space="preserve">
+    <value>لا يغيّر قواعد المراجعة إلا قائد الفريق المالك أو قائد فريق أعلى منه.</value>
+  </data>
   <data name="RefusalProjectChangeNotAllowed" xml:space="preserve">
     <value>لا ينشئ مشاريع الفريق المالك ولا يغيّرها إلا قائده وموزّعوه وأعضاؤه، أو قائد فريق أعلى منه أو موزّعوه.</value>
   </data>
@@ -1527,9 +1530,6 @@
   <data name="ReviewRound" xml:space="preserve">
     <value>الجولة {0}</value>
   </data>
-  <data name="ReviewNoVerdicts" xml:space="preserve">
-    <value>لا قرارات.</value>
-  </data>
   <data name="ReviewWithdrawn" xml:space="preserve">
     <value>سُحبت المراجعة</value>
   </data>
@@ -1766,5 +1766,581 @@
   </data>
   <data name="FromParentTask" xml:space="preserve">
     <value>من المهمة الأم</value>
+  </data>
+  <data name="Triage" xml:space="preserve">
+    <value>معالجة الطلب</value>
+  </data>
+  <data name="Claim" xml:space="preserve">
+    <value>أتولاها</value>
+  </data>
+  <data name="AskRequester" xml:space="preserve">
+    <value>اسأل طالب المهمة</value>
+  </data>
+  <data name="Question" xml:space="preserve">
+    <value>سؤالك</value>
+  </data>
+  <data name="Decline" xml:space="preserve">
+    <value>رفض الطلب</value>
+  </data>
+  <data name="DeclineReason" xml:space="preserve">
+    <value>لماذا ترفض الطلب؟</value>
+  </data>
+  <data name="MergeDuplicate" xml:space="preserve">
+    <value>دمج كمهمة مكررة</value>
+  </data>
+  <data name="DuplicateOf" xml:space="preserve">
+    <value>مكررة من المهمة</value>
+  </data>
+  <data name="PickTask" xml:space="preserve">
+    <value>اختر مهمة</value>
+  </data>
+  <data name="Forward" xml:space="preserve">
+    <value>تحويل إلى فريق آخر</value>
+  </data>
+  <data name="ForwardTo" xml:space="preserve">
+    <value>التحويل إلى</value>
+  </data>
+  <data name="PickTeam" xml:space="preserve">
+    <value>اختر فريقًا</value>
+  </data>
+  <data name="ActivityForwarded" xml:space="preserve">
+    <value>حوّل المهمة من فريق {0} إلى طلبات فريق {1}</value>
+  </data>
+  <data name="ActivityAskedRequester" xml:space="preserve">
+    <value>سأل طالب المهمة سؤالًا</value>
+  </data>
+  <data name="ActivityDeclined" xml:space="preserve">
+    <value>رفض المهمة: {0}</value>
+  </data>
+  <data name="ActivityMergedInto" xml:space="preserve">
+    <value>دمج هذه المهمة كمكررة في «{0}»</value>
+  </data>
+  <data name="ActivityMergedFrom" xml:space="preserve">
+    <value>دمج المهمة المكررة «{0}» في هذه المهمة</value>
+  </data>
+  <data name="RefusalNotInIntake" xml:space="preserve">
+    <value>لم تعد المهمة في طلبات الفريق.</value>
+  </data>
+  <data name="RefusalTriageNotAllowed" xml:space="preserve">
+    <value>لا يعالج طلبات الفريق إلا قائده وموزّعو المهام فيه.</value>
+  </data>
+  <data name="RefusalClaimNotAllowed" xml:space="preserve">
+    <value>لا يسمح هذا الفريق لك بتولي مهمة من طلباته.</value>
+  </data>
+  <data name="RefusalNoRequester" xml:space="preserve">
+    <value>لا يوجد طالب لهذه المهمة.</value>
+  </data>
+  <data name="RefusalMissingQuestion" xml:space="preserve">
+    <value>اكتب سؤالك.</value>
+  </data>
+  <data name="RefusalMissingDeclineReason" xml:space="preserve">
+    <value>اذكر سبب الرفض.</value>
+  </data>
+  <data name="RefusalDeclineReasonTooLong" xml:space="preserve">
+    <value>السبب أطول من المسموح.</value>
+  </data>
+  <data name="RefusalMergeIntoItself" xml:space="preserve">
+    <value>لا تكون المهمة مكررة من نفسها.</value>
+  </data>
+  <data name="RefusalMergeIntoRejected" xml:space="preserve">
+    <value>تلك المهمة مرفوضة. اختر المهمة التي ستبقى.</value>
+  </data>
+  <data name="RefusalAlreadyInThatIntake" xml:space="preserve">
+    <value>المهمة موجودة في طلبات ذلك الفريق بالفعل.</value>
+  </data>
+  <data name="HandOff" xml:space="preserve">
+    <value>تسليم لفريق آخر</value>
+  </data>
+  <data name="HandOffTo" xml:space="preserve">
+    <value>التسليم إلى</value>
+  </data>
+  <data name="RequestChain" xml:space="preserve">
+    <value>سلسلة الطلب</value>
+  </data>
+  <data name="ActivityHandedOff" xml:space="preserve">
+    <value>سلّم المهمة من فريق {0} إلى فريق {1}</value>
+  </data>
+  <data name="RefusalAlreadyInThatTeam" xml:space="preserve">
+    <value>المهمة لدى ذلك الفريق بالفعل.</value>
+  </data>
+  <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
+    <value>أعد فتح المهمة قبل تسليمها.</value>
+  </data>
+  <data name="FeedModeReviews" xml:space="preserve">
+    <value>المراجعات</value>
+  </data>
+  <data name="ReviewSubmitted" xml:space="preserve">
+    <value>طلب المراجعة</value>
+  </data>
+  <data name="NoReviewActivity" xml:space="preserve">
+    <value>لا يوجد نشاط مراجعة بعد.</value>
+  </data>
+  <data name="DeliverableName" xml:space="preserve">
+    <value>اسم المُخرَج</value>
+  </data>
+  <data name="DeliverableNameHint" xml:space="preserve">
+    <value>مطلوب فقط عند وجود أكثر من مُخرَج.</value>
+  </data>
+  <data name="OptionalDeliverable" xml:space="preserve">
+    <value>اختياري</value>
+  </data>
+  <data name="OptionalDeliverableToggle" xml:space="preserve">
+    <value>اختياري: الاعتماد لا ينتظره</value>
+  </data>
+  <data name="AddDeliverable" xml:space="preserve">
+    <value>إضافة مُخرَج</value>
+  </data>
+  <data name="RemoveDeliverable" xml:space="preserve">
+    <value>إزالة المُخرَج</value>
+  </data>
+  <data name="RequiredReviewer" xml:space="preserve">
+    <value>إلزامي</value>
+  </data>
+  <data name="ApprovedEarlier" xml:space="preserve">
+    <value>وافق على جولة سابقة</value>
+  </data>
+  <data name="ReviewRules" xml:space="preserve">
+    <value>قواعد المراجعة</value>
+  </data>
+  <data name="EditReviewRules" xml:space="preserve">
+    <value>تعديل قواعد المراجعة</value>
+  </data>
+  <data name="SaveReviewRules" xml:space="preserve">
+    <value>حفظ القواعد</value>
+  </data>
+  <data name="ApprovalCompletesTask" xml:space="preserve">
+    <value>الموافقة تُكمل المهمة</value>
+  </data>
+  <data name="ApprovalLeavesTaskOpen" xml:space="preserve">
+    <value>تبقى المهمة المعتمدة مفتوحة</value>
+  </data>
+  <data name="StaleApprovalsCount" xml:space="preserve">
+    <value>تبقى الموافقات محسوبة بعد إعادة تقديم العمل</value>
+  </data>
+  <data name="StaleApprovalsDoNotCount" xml:space="preserve">
+    <value>تُطلب الموافقات من جديد بعد إعادة تقديم العمل</value>
+  </data>
+  <data name="RequiredReviewers" xml:space="preserve">
+    <value>المراجعون الإلزاميون</value>
+  </data>
+  <data name="NoRequiredReviewers" xml:space="preserve">
+    <value>لا يوجد مراجعون إلزاميون</value>
+  </data>
+  <data name="RefusalNoRequiredDeliverable" xml:space="preserve">
+    <value>أبقِ مُخرَجًا واحدًا على الأقل غير اختياري.</value>
+  </data>
+  <data name="RefusalMissingDeliverableName" xml:space="preserve">
+    <value>سمِّ كل مُخرَج عند وجود أكثر من واحد.</value>
+  </data>
+  <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
+    <value>يوجد مُخرَجان بالاسم نفسه.</value>
+  </data>
+  <data name="RefusalDeliverableNameTooLong" xml:space="preserve">
+    <value>اسم المُخرَج طويل جدًا.</value>
+  </data>
+  <data name="RefusalUnknownDeliverable" xml:space="preserve">
+    <value>لم يعد هذا المُخرَج ضمن المراجعة.</value>
+  </data>
+  <data name="RefusalDeliverableHasVerdicts" xml:space="preserve">
+    <value>لا يمكن إزالة مُخرَج أجاب عنه أحد.</value>
+  </data>
+  <data name="RefusalDeliverableSentBack" xml:space="preserve">
+    <value>لا يمكن جعل مُخرَج أُعيد للتعديل اختياريًا.</value>
+  </data>
+  <data name="Decision" xml:space="preserve">
+    <value>القرار</value>
+  </data>
+  <data name="DecisionRequests" xml:space="preserve">
+    <value>طلبات القرار</value>
+  </data>
+  <data name="ReviewKindLabel" xml:space="preserve">
+    <value>نوع المراجعة</value>
+  </data>
+  <data name="ReviewKindWorkReview" xml:space="preserve">
+    <value>مراجعة العمل</value>
+  </data>
+  <data name="ReviewKindDecisionRequest" xml:space="preserve">
+    <value>طلب قرار</value>
+  </data>
+  <data name="DecisionQuestion" xml:space="preserve">
+    <value>السؤال</value>
+  </data>
+  <data name="DecisionContext" xml:space="preserve">
+    <value>السياق</value>
+  </data>
+  <data name="OptionName" xml:space="preserve">
+    <value>الخيار {0}</value>
+  </data>
+  <data name="OptionTradeOff" xml:space="preserve">
+    <value>المفاضلات</value>
+  </data>
+  <data name="AddOption" xml:space="preserve">
+    <value>إضافة خيار</value>
+  </data>
+  <data name="RemoveOption" xml:space="preserve">
+    <value>إزالة الخيار</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>الخيارات</value>
+  </data>
+  <data name="Decider" xml:space="preserve">
+    <value>صاحب القرار</value>
+  </data>
+  <data name="PickDecider" xml:space="preserve">
+    <value>اختر صاحب القرار</value>
+  </data>
+  <data name="AnswerBy" xml:space="preserve">
+    <value>الرد بحلول</value>
+  </data>
+  <data name="DecisionRequiredToggle" xml:space="preserve">
+    <value>مطلوب: لا يمكن إكمال المهمة ما دام هذا الطلب مفتوحًا</value>
+  </data>
+  <data name="DecisionRequired" xml:space="preserve">
+    <value>مطلوب</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>السائل: {0}</value>
+  </data>
+  <data name="DeciderIs" xml:space="preserve">
+    <value>صاحب القرار: {0}</value>
+  </data>
+  <data name="AnswerByDate" xml:space="preserve">
+    <value>الرد بحلول {0}</value>
+  </data>
+  <data name="WaitingForDecisionOf" xml:space="preserve">
+    <value>بانتظار قرار {0}.</value>
+  </data>
+  <data name="DecisionOutcomeLabel" xml:space="preserve">
+    <value>قرارك</value>
+  </data>
+  <data name="DecisionOutcomeOptionPicked" xml:space="preserve">
+    <value>اختيار أحد الخيارات</value>
+  </data>
+  <data name="DecisionOutcomeAnswered" xml:space="preserve">
+    <value>كتابة إجابة</value>
+  </data>
+  <data name="DecisionOutcomeRevisionAsked" xml:space="preserve">
+    <value>لا شيء مما سبق، راجِع</value>
+  </data>
+  <data name="DecisionOutcomeDeclined" xml:space="preserve">
+    <value>رفض المقترح</value>
+  </data>
+  <data name="DecisionAnswerLabel" xml:space="preserve">
+    <value>إجابتك</value>
+  </data>
+  <data name="RecordDecision" xml:space="preserve">
+    <value>تسجيل القرار</value>
+  </data>
+  <data name="RevisionAsked" xml:space="preserve">
+    <value>طُلبت المراجعة</value>
+  </data>
+  <data name="ProposalDeclined" xml:space="preserve">
+    <value>رُفض المقترح</value>
+  </data>
+  <data name="DecisionAsked" xml:space="preserve">
+    <value>طلب قرارًا</value>
+  </data>
+  <data name="DecisionAnswered" xml:space="preserve">
+    <value>ردّ على طلب القرار</value>
+  </data>
+  <data name="ChangeDecision" xml:space="preserve">
+    <value>تعديل السؤال</value>
+  </data>
+  <data name="SaveDecision" xml:space="preserve">
+    <value>حفظ السؤال</value>
+  </data>
+  <data name="AskAgain" xml:space="preserve">
+    <value>السؤال من جديد</value>
+  </data>
+  <data name="WithdrawDecision" xml:space="preserve">
+    <value>سحب السؤال</value>
+  </data>
+  <data name="ActivityDecisionChanged" xml:space="preserve">
+    <value>غيّر طلب القرار «{0}»</value>
+  </data>
+  <data name="ActivityDecisionWithdrawn" xml:space="preserve">
+    <value>سحب طلب القرار «{0}»</value>
+  </data>
+  <data name="RefusalQuestionTooLong" xml:space="preserve">
+    <value>السؤال طويل جدًا.</value>
+  </data>
+  <data name="RefusalDecisionContextTooLong" xml:space="preserve">
+    <value>السياق طويل جدًا.</value>
+  </data>
+  <data name="RefusalMissingOptionName" xml:space="preserve">
+    <value>سمِّ كل خيار.</value>
+  </data>
+  <data name="RefusalOptionNameTooLong" xml:space="preserve">
+    <value>اسم الخيار طويل جدًا.</value>
+  </data>
+  <data name="RefusalTradeOffTooLong" xml:space="preserve">
+    <value>نص المفاضلة طويل جدًا.</value>
+  </data>
+  <data name="RefusalDuplicateOption" xml:space="preserve">
+    <value>خياران يحملان الاسم نفسه.</value>
+  </data>
+  <data name="RefusalMissingDecider" xml:space="preserve">
+    <value>اختر صاحب القرار.</value>
+  </data>
+  <data name="RefusalAuthorCannotDecide" xml:space="preserve">
+    <value>لا يمكن لصاحب السؤال أن يكون صاحب القرار.</value>
+  </data>
+  <data name="RefusalGuestCannotDecide" xml:space="preserve">
+    <value>لا يمكن طلب القرار من ضيف.</value>
+  </data>
+  <data name="RefusalUnknownDecision" xml:space="preserve">
+    <value>طلب القرار هذا ليس على هذه المهمة.</value>
+  </data>
+  <data name="RefusalNotTheDecider" xml:space="preserve">
+    <value>صاحب القرار وحده يستطيع الرد.</value>
+  </data>
+  <data name="RefusalDecisionNotWaiting" xml:space="preserve">
+    <value>لم يعد هذا الطلب ينتظر قرارًا.</value>
+  </data>
+  <data name="RefusalDecisionChanged" xml:space="preserve">
+    <value>تغيّر الطلب أثناء قراءتك له. اقرأه من جديد ثم أجب.</value>
+  </data>
+  <data name="RefusalDecisionNotSentBack" xml:space="preserve">
+    <value>لا يُعاد السؤال إلا في طلب أُعيد للمراجعة.</value>
+  </data>
+  <data name="RefusalDecisionNotOpen" xml:space="preserve">
+    <value>هذا الطلب حُسم أو سُحب من قبل.</value>
+  </data>
+  <data name="RefusalUnknownOption" xml:space="preserve">
+    <value>اختر أحد الخيارات.</value>
+  </data>
+  <data name="RefusalUnknownDecisionOutcome" xml:space="preserve">
+    <value>اختر إحدى الإجابات المعروضة.</value>
+  </data>
+  <data name="RefusalMissingDecisionComment" xml:space="preserve">
+    <value>اكتب إجابتك أو تعليقك.</value>
+  </data>
+  <data name="RefusalDecisionCommentTooLong" xml:space="preserve">
+    <value>الإجابة طويلة جدًا.</value>
+  </data>
+  <data name="RefusalRequiredDecisionOpen" xml:space="preserve">
+    <value>ما زال على هذه المهمة طلب قرار مطلوب لم يُحسم.</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>المرفقات</value>
+  </data>
+  <data name="AttachFile" xml:space="preserve">
+    <value>إرفاق ملف</value>
+  </data>
+  <data name="AddLink" xml:space="preserve">
+    <value>إضافة رابط</value>
+  </data>
+  <data name="LinkAddress" xml:space="preserve">
+    <value>العنوان على الويب</value>
+  </data>
+  <data name="LinkTitle" xml:space="preserve">
+    <value>العنوان (اختياري)</value>
+  </data>
+  <data name="RemoveAttachment" xml:space="preserve">
+    <value>إزالة {0}</value>
+  </data>
+  <data name="Uploading" xml:space="preserve">
+    <value>جارٍ الرفع…</value>
+  </data>
+  <data name="UploadFailed" xml:space="preserve">
+    <value>تعذّر إرساله. تحقق من الاتصال ثم أعد المحاولة.</value>
+  </data>
+  <data name="FileTooLarge" xml:space="preserve">
+    <value>حجم {0} هو {1}، وهو أكبر من الحد {2}.</value>
+  </data>
+  <data name="FileNotSent" xml:space="preserve">
+    <value>لم يُرفق {0}: {1}</value>
+  </data>
+  <data name="ApprovedBeforeAttachmentsChanged" xml:space="preserve">
+    <value>وافق قبل تغيّر المرفقات</value>
+  </data>
+  <data name="PrivateAttachment" xml:space="preserve">
+    <value>مرفق خاص</value>
+  </data>
+  <data name="ActivityAttachmentAdded" xml:space="preserve">
+    <value>أرفق {0}</value>
+  </data>
+  <data name="ActivityAttachmentRemoved" xml:space="preserve">
+    <value>أزال المرفق {0}</value>
+  </data>
+  <data name="ActivityReviewAttachmentAdded" xml:space="preserve">
+    <value>أرفق {0} بالمراجعة</value>
+  </data>
+  <data name="ActivityReviewAttachmentRemoved" xml:space="preserve">
+    <value>أزال {0} من المراجعة</value>
+  </data>
+  <data name="RefusalAttachmentTooLarge" xml:space="preserve">
+    <value>الملف أكبر من الحد الأقصى لحجم المرفقات.</value>
+  </data>
+  <data name="RefusalUnknownAttachment" xml:space="preserve">
+    <value>لا يوجد مرفق كهذا.</value>
+  </data>
+  <data name="RefusalAttachmentChangeNotAllowed" xml:space="preserve">
+    <value>لا يمكن إزالة هذا إلا لكاتب التعليق.</value>
+  </data>
+  <data name="RefusalMissingLink" xml:space="preserve">
+    <value>أدخل العنوان.</value>
+  </data>
+  <data name="RefusalLinkTooLong" xml:space="preserve">
+    <value>العنوان طويل جدًا.</value>
+  </data>
+  <data name="RefusalInvalidLink" xml:space="preserve">
+    <value>أدخل عنوانًا يبدأ بـ http:// أو https://.</value>
+  </data>
+  <data name="RefusalAttachmentNameTooLong" xml:space="preserve">
+    <value>العنوان طويل جدًا.</value>
+  </data>
+  <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
+    <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط.</value>
+  </data>
+  <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
+    <value>تغيّرت المرفقات. اطّلع عليها من جديد قبل الموافقة.</value>
+  </data>
+  <data name="RefusalLastInComment" xml:space="preserve">
+    <value>هذا كل ما في التعليق. احذف التعليق بدلًا من ذلك.</value>
+  </data>
+  <data name="MentionKindAttachment" xml:space="preserve">
+    <value>مرفق</value>
+  </data>
+  <data name="ConnectAgent" xml:space="preserve">
+    <value>ربط وكيل</value>
+  </data>
+  <data name="AgentRequestFrom" xml:space="preserve">
+    <value>يطلب {0} أن يعمل نيابةً عنك في {1}.</value>
+  </data>
+  <data name="AgentNameUnchecked" xml:space="preserve">
+    <value>اختار العميل هذا الاسم بنفسه، ولم تتحقق Hasana منه.</value>
+  </data>
+  <data name="AgentDescribedBy" xml:space="preserve">
+    <value>يصفه الموقع</value>
+  </data>
+  <data name="AgentReturnsTo" xml:space="preserve">
+    <value>ستعود إلى</value>
+  </data>
+  <data name="AgentReturnsHere" xml:space="preserve">
+    <value>هذا العنوان برنامج على هذا الحاسوب. لا تسمح له إلا إذا كنت قد بدأت ربطه للتو بنفسك.</value>
+  </data>
+  <data name="AgentChooseAccess" xml:space="preserve">
+    <value>ماذا يُسمح له؟</value>
+  </data>
+  <data name="AgentAccessReadOnly" xml:space="preserve">
+    <value>قراءة فقط</value>
+  </data>
+  <data name="AgentAccessReadOnlyRights" xml:space="preserve">
+    <value>يقرأ ما تستطيع قراءته، ولا يغيّر شيئًا.</value>
+  </data>
+  <data name="AgentAccessReadAndChange" xml:space="preserve">
+    <value>قراءة وتغيير</value>
+  </data>
+  <data name="AgentAccessReadAndChangeRights" xml:space="preserve">
+    <value>يقرأ ما تستطيع قراءته، ويغيّر ما تستطيع تغييره.</value>
+  </data>
+  <data name="AgentActsAs" xml:space="preserve">
+    <value>يظهر ما يفعله باسم {0}[bot]. يمكنك إلغاؤه في أي وقت من «الوكلاء المرتبطون».</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>سماح</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="AgentFaultyRequest" xml:space="preserve">
+    <value>قدّم العميل طلبًا لا تقبله Hasana، فلا يمكن ربط شيء.</value>
+  </data>
+  <data name="AgentTellClient" xml:space="preserve">
+    <value>إبلاغ العميل</value>
+  </data>
+  <data name="ConnectedAgents" xml:space="preserve">
+    <value>الوكلاء المرتبطون</value>
+  </data>
+  <data name="AgentAddressIntro" xml:space="preserve">
+    <value>لربط وكيل، أعطِ عميله هذا العنوان.</value>
+  </data>
+  <data name="McpAddress" xml:space="preserve">
+    <value>عنوان MCP</value>
+  </data>
+  <data name="NoConnectedAgents" xml:space="preserve">
+    <value>لا يوجد وكيل مرتبط.</value>
+  </data>
+  <data name="AgentConnected" xml:space="preserve">
+    <value>رُبط</value>
+  </data>
+  <data name="AgentLastUsed" xml:space="preserve">
+    <value>آخر استخدام</value>
+  </data>
+  <data name="AgentActivity" xml:space="preserve">
+    <value>النشاط</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>إلغاء الوصول</value>
+  </data>
+  <data name="AgentConnections" xml:space="preserve">
+    <value>ارتباطات الوكلاء</value>
+  </data>
+  <data name="BlockClient" xml:space="preserve">
+    <value>حظر العميل</value>
+  </data>
+  <data name="BlockClientIntro" xml:space="preserve">
+    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد. ويسري ذلك على أي عميل بالاسم نفسه أو على موقع ارتبط منه.</value>
+  </data>
+  <data name="FormerClients" xml:space="preserve">
+    <value>غير مرتبطين الآن</value>
+  </data>
+  <data name="BlockedClients" xml:space="preserve">
+    <value>العملاء المحظورون</value>
+  </data>
+  <data name="NoBlockedClients" xml:space="preserve">
+    <value>لا يوجد عميل محظور.</value>
+  </data>
+  <data name="AgentBlocked" xml:space="preserve">
+    <value>حُظر</value>
+  </data>
+  <data name="Unblock" xml:space="preserve">
+    <value>رفع الحظر</value>
+  </data>
+  <data name="AgentActivityTitle" xml:space="preserve">
+    <value>نشاط الوكلاء</value>
+  </data>
+  <data name="AgentActivityNote" xml:space="preserve">
+    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات والتعليقات التي قام بها أي وكيل من وكلاء هذا الشخص. يظهر أحدث 100 منها، على المهام التي يمكنك فتحها.</value>
+  </data>
+  <data name="NoAgentActivity" xml:space="preserve">
+    <value>لا شيء لعرضه. لم يغيّر أي وكيل مهمة يمكنك فتحها ولم يعلّق عليها منذ ذلك الحين.</value>
+  </data>
+  <data name="AgentCommented" xml:space="preserve">
+    <value>علّق</value>
+  </data>
+  <data name="RefusalUnknownAgentClient" xml:space="preserve">
+    <value>لا تعرف Hasana هذا العميل. ابدأ ربطه من جديد من العميل نفسه.</value>
+  </data>
+  <data name="RefusalUnreadableClientMetadata" xml:space="preserve">
+    <value>تعذّر على Hasana قراءة الوصف الذي يشير إليه هذا العميل.</value>
+  </data>
+  <data name="RefusalUnregisteredReturnAddress" xml:space="preserve">
+    <value>العنوان المطلوب إرجاعك إليه ليس من العناوين التي سجّلها هذا العميل.</value>
+  </data>
+  <data name="RefusalBlockedAgentClient" xml:space="preserve">
+    <value>حظر أحد مسؤولي مساحة العمل هذا العميل.</value>
+  </data>
+  <data name="RefusalUnknownAgentConnection" xml:space="preserve">
+    <value>لم يعد هذا الارتباط موجودًا.</value>
+  </data>
+  <data name="RefusalAgentSignInMismatch" xml:space="preserve">
+    <value>سجّلت الدخول بحساب شخص آخر، فلم يُربط شيء.</value>
+  </data>
+  <data name="RefusalAgentIsReadOnly" xml:space="preserve">
+    <value>هذا الارتباط للقراءة فقط.</value>
+  </data>
+  <data name="RefusalUnknownAgentAccess" xml:space="preserve">
+    <value>اختر ما يُسمح به للوكيل.</value>
+  </data>
+  <data name="ToReassign" xml:space="preserve">
+    <value>بحاجة إلى إعادة إسناد</value>
+  </data>
+  <data name="AssigneeLeftTeam" xml:space="preserve">
+    <value>لم يعد {0} في فريق {1}. أسند هذه المهمة إلى شخص آخر.</value>
+  </data>
+  <data name="AssignedToPerson" xml:space="preserve">
+    <value>مسندة إلى {0}</value>
   </data>
 </root>

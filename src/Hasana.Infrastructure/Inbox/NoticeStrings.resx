@@ -45,4 +45,31 @@
   <data name="ReviewCommented" xml:space="preserve">
     <value>{0} commented on the review of {1}</value>
   </data>
+  <data name="QuestionAsked" xml:space="preserve">
+    <value>{0} asked you about {1}</value>
+  </data>
+  <data name="Declined" xml:space="preserve">
+    <value>{0} declined {1}</value>
+  </data>
+  <data name="MergedAsDuplicate" xml:space="preserve">
+    <value>{0} closed {1} as a duplicate</value>
+  </data>
+  <data name="DecisionRequested" xml:space="preserve">
+    <value>{0} asked you to decide on {1}</value>
+  </data>
+  <data name="DecisionMade" xml:space="preserve">
+    <value>{0} decided on {1}</value>
+  </data>
+  <data name="DecisionRevisionAsked" xml:space="preserve">
+    <value>{0} asked for the question on {1} to be revised</value>
+  </data>
+  <data name="ProposalDeclined" xml:space="preserve">
+    <value>{0} declined the proposal on {1}</value>
+  </data>
+  <data name="AgentConnected" xml:space="preserve">
+    <value>{3} was connected to your account</value>
+  </data>
+  <data name="LeftTeam" xml:space="preserve">
+    <value>{0} left {2}; reassign their open tasks</value>
+  </data>
 </root>

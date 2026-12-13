@@ -102,6 +102,10 @@
                     }
                     <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnStatus="status => SetStatusAsync(subtask, status)"/>
                     <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
+                    @if (subtask.IsToReassign)
+                    {
+                        <ReassignmentFlag/>
+                    }
                     @if (subtask.Assignee is { } assignee)
                     {
                         <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>

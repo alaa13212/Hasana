@@ -1,23 +1,42 @@
+using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Teams;
 
 namespace Hasana.Infrastructure.Inbox;
 
 /// <summary>Produces the notices that the caller's changes call for and hands them to every channel.</summary>
 internal interface INoticeProducer
 {
+    /// <summary>Tells the person of <paramref name="connection" />, which is saved with the notice, that it was made.</summary>
+    Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken);
+
     /// <summary>Tells the person with <paramref name="assigneeId" /> that the caller assigned them <paramref name="task" />; nobody is told of assigning themselves.</summary>
     Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken);
 
     /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells the leads and Dispatchers of the team left, and while it has no lead but the one leaving those of the nearest team
+    ///     above with one, apart from the caller, that there are tasks to reassign; says nothing of a person already deactivated or
+    ///     with no open task in that team.
+    /// </summary>
+    Task ProduceDepartureAsync(Departure departure, CancellationToken cancellationToken);
+
     /// <summary>Tells the people with <paramref name="reviewerIds" />, apart from the caller, that they are asked to review <paramref name="task" />.</summary>
     Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken);
 
     /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which <paramref name="verdict" /> a reviewer gave; nobody is told of their own.</summary>
     Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="deciderId" />, apart from the caller, that they are asked to decide on <paramref name="task" />.</summary>
+    Task ProduceDecisionRequestedAsync(TaskItem task, long deciderId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Author of <paramref name="round" /> and the assignee of <paramref name="task" />, apart from the decider, what was decided.</summary>
+    Task ProduceDecisionAsync(TaskItem task, DecisionRound round, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author
@@ -30,4 +49,10 @@ internal interface INoticeProducer
     ///     <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller, who wrote it.
     /// </summary>
     Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
+    Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller or <paramref name="question" /> mentions them, that it asks them something; the task has a Requester.</summary>
+    Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 }

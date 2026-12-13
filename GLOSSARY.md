@@ -106,6 +106,14 @@ A person who triages a team's intake and assigns its members on the lead's behal
 **Guest**:
 A role in a team whose holder sees and comments on that team's tasks shared with them and may request work, but is never assigned and never reviews; assigns only as a lead or Dispatcher of a team above.
 
+**Departure**:
+A person leaving a team: removed from it, by hand or through the group mapping, or deactivated, which leaves every team. A change of role is not one.
+_Avoid_: Offboarding, leaver event
+
+**Needs reassignment**:
+An open task whose assignee has made a Departure from its Assignee team. It stays assigned and is flagged, wherever it is listed and apart from the Intake on its team's Intake page, until it is reassigned or sent to another team, closed, or the person is back in the team; one reopened later is flagged again. A Departure that leaves such tasks tells the team's own lead and Dispatchers once, apart from whoever caused it, and while the team has no lead but the one leaving, the leads of the nearest team above with one.
+_Avoid_: Orphaned task, unassigned (it keeps its assignee)
+
 **Lead-only team**:
 A team in which only its lead and Dispatchers, and those of teams above it, assign its tasks, not every member.
 
@@ -113,11 +121,32 @@ A team in which only its lead and Dispatchers, and those of teams above it, assi
 The team a task is assigned to; its rules say who assigns the task, and until a task has one the owning project's team's rules do. Its lead and Dispatchers, and the assignee, may change the task and its subtasks, beside those who work on the owning team's projects, but not the projects it lives in.
 
 **Intake**:
-A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note.
+A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note. The page also lists, apart, the tasks of those teams that need reassignment.
 
 **Forward**:
 Moving an intake item to another team's intake, keeping its requester.
 _Avoid_: Hand-off (that is an assignee passing their task to another team)
+
+**Hand-off**:
+An assignee passing their open task to another team, which adds them to the task's Request chain; the task waits in that team's Intake. Any assignee may, in a Lead-only team too. An assignee who assigns another team or one of its people hands off as well, and there a person they may assign directly gets the task at once.
+_Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that keeps the team)
+
+**Triage**:
+What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
+
+**Ask requester**:
+Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake.
+
+**Decline**:
+Turning an Intake item down with a reason; the task becomes Rejected and its Requester is told.
+_Avoid_: Decline to review (that is a reviewer's answer)
+
+**Merge as duplicate**:
+Closing an Intake item as Rejected because another task asks for the same work; each task's Activity history names the other.
+
+**Claim**:
+A member taking an Intake item of their own team for themselves, while the team allows claiming.
+_Avoid_: Pick up, self-assign
 
 **Suggested assignee**:
 A person in another team named when assigning that team, or asked for by someone who may not assign them directly; the team's lead or dispatcher decides whether to assign them.
@@ -141,7 +170,7 @@ _Avoid_: Resolved task
 The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
 
 **Completion checkbox**:
-The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing. A task with a review is always treated so, and offers no status only a review gives.
+The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing. A task with a Work review is always treated so, and offers no status only a review gives.
 
 **Done group**:
 The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
@@ -163,7 +192,7 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way until the current round is cancelled or ended by hand, and get no right to change it.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it. The decider of a Decision request reads them in that way from being asked until the request is withdrawn.
 
 **Section**:
 A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
@@ -202,11 +231,11 @@ A link in Rich text that names a person, task, team or project by id (`hasana:pe
 _Avoid_: Tag, @-name
 
 **Comment**:
-Rich text a person writes on a task that anyone who can read the task may add; its Mentions are recorded when it is saved, its author can delete and restore it, and a deleted comment shows only to its author.
+Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, its author can delete and restore it, and a deleted comment shows only to its author.
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments and status changes; times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting record)
 
 **Requester**:
@@ -227,10 +256,10 @@ A day of the organisation's one work week, in the organisation's time zone; holi
 The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers.
 
 **Request chain**:
-The people a task has passed through by hand-off, from its Requester to its assignee; the person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
+The people a task has passed through by hand-off, from its Requester to its assignee, each hand-off adding the one who made it, also when it goes back to a team already there; Forwards, returns, Claims and assignments inside a team or by someone else than the assignee add nobody. The person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
 
 **Follower**:
-A person who receives a task's updates without being its assignee; anyone who may read a task can follow it, and only for themselves.
+A person who receives a task's updates and reads it whatever its projects' visibility. Anyone who may read a task can follow it or stop, only for themselves; its Requester, whoever is assigned it and whoever hands it off start following it then.
 _Avoid_: Collaborator
 
 **Live-update watch**:
@@ -238,11 +267,19 @@ A browser's listening, while a project, a task or the list of projects is on its
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]".
+An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]" after their name. Hasana records that an agent did something, not which one.
 _Avoid_: Bot account (an agent has no account of its own)
 
+**Agent client**:
+The program that connects as a person's Agent, known by the address of its metadata document or by registering itself; its name is its own claim, which the consent page shows unchecked. A workspace admin blocks one for everyone, which ends its connections and stops new ones, also for a client that returns with the same name, or at a website the blocked one connected from or is described at; a client without a name is called by the host it returns to.
+_Avoid_: App, integration
+
+**Agent connection**:
+One person's consent for one Agent client to act as them, either Read only or Read and change. It is re-checked like a session, ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+_Avoid_: Grant, token
+
 **Attachment**:
-A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too.
+A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off removes it for good.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Deleted**:
@@ -259,7 +296,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, Reviews for me for rounds of a review asking for their verdict, and Activity for mentions of them or of a team they lead or dispatch and for verdicts on a task assigned to them.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
@@ -279,29 +316,47 @@ A request for a verdict on a task, answered in numbered rounds; it is either a W
 _Avoid_: Approval, approval subtask (for the Review itself)
 
 **Work review**:
-A Review asking whether the task's output is good to use or merge. A task has at most one, asked for by whoever may change the open task; while it waits the task is In review, and its outcome makes it Approved, Changes requested or Review rejected. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current round, unless the round sent the work back and the task stays open. While the task is open, whoever may change it and does not review it can change the reviewers and the Approval rule, and a pending round can be cancelled, which puts the task back In progress.
+A Review asking whether the task's output is good to use or merge, in one or more Deliverables. A task has at most one, asked for by whoever may change the open task. Its outcome comes from the Deliverables that are not optional: any rejected one makes the task Review rejected, otherwise any sent back makes it Changes requested, it is Approved once all of them are, and until then it is In review. Only the review gives those four statuses to the task. A person may still set another by hand, which ends the current rounds, except those of a sent-back review while the task stays open. While the task is open, whoever may change it and does not review it can change the Deliverables, their reviewers and their Approval rules, and pending rounds can be cancelled, which puts the task back In progress unless another Deliverable was sent back. A Deliverable someone has answered or that holds Attachments stays, and one sent back and not approved since cannot be made optional. The rules of the task's owning project apply.
+
+**Deliverable**:
+One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. It has a name when the review has several. An optional Deliverable is reviewed like any other but neither holds up the review nor sends the task back.
 
 **Reviewer**:
-A person the Author names to give a verdict on a review: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review, until the request is changed. The Approve of a person taken off the review no longer counts; their objection does.
+A person the Author names to give a verdict on a Deliverable: active, not the Author, and not a guest of the task's owning or assigning team. There is no default reviewer, and every round asks the same ones, less those who may no longer review, until the request is changed. The Approve of a person taken off no longer counts; their objection does.
+
+**Required reviewer**:
+A person a project requires on every Deliverable that is not optional, whose Approve is needed whatever the Approval rule says. Added when a review is requested or changed and when a Deliverable is submitted again; never to their own submission, nor to a task they may not review.
 
 **Round**:
-One submission of the work within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
+One submission of a Deliverable within a review, numbered from 1; asked for again once the previous one is decided or over, and keeping the earlier ones with their verdicts.
+
+**Stale approval**:
+An Approve given on a round before the current one, or on the current round before an Attachment was put on or taken off it, so for work that changed since. A project says, for each round as it is submitted, whether it still counts; where it does, the reviewer is not asked again and may still answer the round, and whoever objected last has to approve too. Where it does not, the reviewer is waited on again and the task's status follows. Objections never go stale, and on a task an approval closed the files of its rounds can no longer change.
 
 **Verdict**:
-A reviewer's answer on the current round: Approve, Request changes or Reject, one per reviewer per round, or a Comment, any number. All but Approve need words. The task's assignee is told of each one, or the Author while the task has no assignee. Any Reject rejects the work at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
+A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one per reviewer per round (again once an Approve is stale), or a Comment, any number. An Approve of files that changed since the reviewer saw them is refused. All but Approve need words. The task's assignee is told of each one, or the round's Author while the task has no assignee. Any Reject rejects the Deliverable at once; otherwise any Request changes sends it back at once; otherwise it is approved once enough reviewers approve.
 
 **Approval rule**:
-How many Approves a review needs, chosen per request: all reviewers (the default), any one, or a number of them.
+How many Approves a Deliverable needs, chosen per request: all reviewers (the default), any one, or a number of them.
 
 **Decision request**:
-A Review asking which way to go, optionally with options to choose from.
+A Review asking one decider which way to go: a question, optionally options with their trade-offs, context, the date the answer is wanted by (two Working days ahead unless named; nothing happens when it passes) and whether it is Required. A task may have any number, asked together or over time, and is Awaiting decision while one waits, unless a Work review has sent it back. Whoever may change the open task asks, changes and withdraws it. The decider is one active person, not the Author and not a guest of the task's owning or assigning team, and answers once with a Decision. Each asking is a Round; after "None of these, revise" the request stays open and can be asked again, with any part changed. Withdrawing keeps the rounds. A Rejected task, by hand, by Decline or as a duplicate, withdraws its open requests, and so does completing one by hand or by review; moving a task by hand out of Awaiting decision withdraws those waiting. A task a Work review sent back, moved on by hand while a request waits, becomes Awaiting decision.
 _Avoid_: Decision (for the request itself; a decision is its outcome)
+
+**Decision**:
+The decider's answer to a Decision request: an option picked, an answer written, "None of these, revise" or "Decline the proposal", the last two with a comment; an option may carry one too. It puts the task back In progress, unless another request waits or a Work review gives the status. Only deciding the last Required request an approved task waited for completes it. Every outcome but "None of these, revise" closes the request and shows as the task's Decision field and as a card above its activity.
+
+**Required**:
+A Decision request the task cannot be completed past: while it is open, waiting or sent back for revision, nobody marks the task Done or Approved, and an approving Work review does not complete it until the request is decided or withdrawn. A request that is not Required holds nothing up, and is withdrawn when the task completes.
+
+**Review rules**:
+What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress), whether Stale approvals count, and its Required reviewers. The owning team's lead, or the lead of a team above it, sets them; whoever reads the project reads them.
 
 **Review type**:
 A team's named preset of a Work review or Decision request, with its own verdict names and defaults, such as "Fixed needs verify"; offered on tasks whose request chain puts that team just before the assignee.
 
 **Author**:
-The person who asks for a Review, usually the task's assignee.
+The person who asks for a Review or submits a round of it, usually the task's assignee.
 _Avoid_: Review requester, submitter
 
 **Review due date**:

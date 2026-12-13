@@ -65,6 +65,27 @@ internal sealed class StubProjectService : IProjectService
 
     public List<ProjectVisibilityForm> VisibilityChanges { get; } = new();
 
+    public ProjectReviewRules Rules { get; set; } = new(true, false, [], true);
+
+    public List<ReviewRulesForm> RuleChanges { get; } = new();
+
+    public Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken) => Task.FromResult(Rules);
+
+    public Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken)
+    {
+        if (Refusal is { } refusal)
+            throw new RefusedException(refusal);
+
+        RuleChanges.Add(new ReviewRulesForm
+        {
+            ProjectId = form.ProjectId,
+            ShouldCompleteOnApproval = form.ShouldCompleteOnApproval,
+            ShouldCountStaleApprovals = form.ShouldCountStaleApprovals,
+            RequiredReviewerIds = form.RequiredReviewerIds.ToList(),
+        });
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => Task.FromResult(Projects);
 
     public Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)

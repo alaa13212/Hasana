@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
+using Hasana.Server.Apis.Agents;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
@@ -11,7 +12,7 @@ namespace Hasana.Server.Apis.SignIn;
 
 /// <summary>
 ///     A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use and is re-checked every
-///     <see cref="SessionRecheck.INTERVAL" />.
+///     <see cref="SessionRecheck.INTERVAL" />; an agent's call has its person, and no cookie.
 /// </summary>
 internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider clock) : ICurrentSession
 {
@@ -28,6 +29,8 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider 
 
     public long? PersonId =>
         long.TryParse(Http.User.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
+
+    public bool IsAgent => Http.User.HasClaim(claim => claim.Type == AgentClaims.ACCESS);
 
     /// <summary>Sets the cookie's name, lifetime and protections, and answers the HTTP API with 401 and 403 instead of redirects.</summary>
     public static void Configure(CookieAuthenticationOptions options)
@@ -52,6 +55,8 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider 
         HoldRefreshToken(properties, providerRefreshToken);
         return Http.SignInAsync(principal, properties);
     }
+
+    public async Task<string?> GetProviderRefreshTokenAsync() => (await Http.AuthenticateAsync()).Properties?.GetTokenValue(REFRESH_TOKEN_NAME);
 
     public Task EndAsync() => Http.SignOutAsync();
 

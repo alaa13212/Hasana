@@ -11,9 +11,26 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
 
     public List<EditorFormat> Formats { get; } = new();
 
+    public List<string> Inserted { get; } = new();
+
+    /// <summary>What each text box watched for pasted pictures runs on a paste, in the order they asked.</summary>
+    public List<Func<Task>> Pastes { get; } = new();
+
     public Task<string?> FormatAsync(ElementReference textArea, EditorFormat format)
     {
         Formats.Add(format);
         return Task.FromResult(Answer);
+    }
+
+    public Task<string?> InsertAsync(ElementReference textArea, string text)
+    {
+        Inserted.Add(text);
+        return Task.FromResult<string?>(string.Concat(Inserted));
+    }
+
+    public Task<IDisposable> WatchPastedImagesAsync(ElementReference textArea, Func<Task> pasted)
+    {
+        Pastes.Add(pasted);
+        return Task.FromResult<IDisposable>(new MemoryStream());
     }
 }

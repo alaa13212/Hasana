@@ -648,6 +648,9 @@
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>Choose one of the task statuses.</value>
   </data>
+  <data name="RefusalReviewRulesNotAllowed" xml:space="preserve">
+    <value>Only the owning team’s lead, or the lead of a team above it, can change the review rules.</value>
+  </data>
   <data name="RefusalProjectChangeNotAllowed" xml:space="preserve">
     <value>Only the lead, Dispatchers and members of the owning team, or the lead or Dispatchers of a team above it, can create and change its projects.</value>
   </data>
@@ -1527,9 +1530,6 @@
   <data name="ReviewRound" xml:space="preserve">
     <value>Round {0}</value>
   </data>
-  <data name="ReviewNoVerdicts" xml:space="preserve">
-    <value>No verdicts.</value>
-  </data>
   <data name="ReviewWithdrawn" xml:space="preserve">
     <value>Review withdrawn</value>
   </data>
@@ -1766,5 +1766,581 @@
   </data>
   <data name="FromParentTask" xml:space="preserve">
     <value>from the parent task</value>
+  </data>
+  <data name="Triage" xml:space="preserve">
+    <value>Triage</value>
+  </data>
+  <data name="Claim" xml:space="preserve">
+    <value>Claim</value>
+  </data>
+  <data name="AskRequester" xml:space="preserve">
+    <value>Ask requester</value>
+  </data>
+  <data name="Question" xml:space="preserve">
+    <value>Your question</value>
+  </data>
+  <data name="Decline" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="DeclineReason" xml:space="preserve">
+    <value>Why are you declining it?</value>
+  </data>
+  <data name="MergeDuplicate" xml:space="preserve">
+    <value>Merge as duplicate</value>
+  </data>
+  <data name="DuplicateOf" xml:space="preserve">
+    <value>Duplicate of</value>
+  </data>
+  <data name="PickTask" xml:space="preserve">
+    <value>Pick a task</value>
+  </data>
+  <data name="Forward" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="ForwardTo" xml:space="preserve">
+    <value>Forward to</value>
+  </data>
+  <data name="PickTeam" xml:space="preserve">
+    <value>Pick a team</value>
+  </data>
+  <data name="ActivityForwarded" xml:space="preserve">
+    <value>forwarded the task from {0} to {1}’s Intake</value>
+  </data>
+  <data name="ActivityAskedRequester" xml:space="preserve">
+    <value>asked the Requester a question</value>
+  </data>
+  <data name="ActivityDeclined" xml:space="preserve">
+    <value>declined the task: {0}</value>
+  </data>
+  <data name="ActivityMergedInto" xml:space="preserve">
+    <value>merged this task as a duplicate into “{0}”</value>
+  </data>
+  <data name="ActivityMergedFrom" xml:space="preserve">
+    <value>merged the duplicate “{0}” into this task</value>
+  </data>
+  <data name="RefusalNotInIntake" xml:space="preserve">
+    <value>The task no longer waits in an Intake.</value>
+  </data>
+  <data name="RefusalTriageNotAllowed" xml:space="preserve">
+    <value>Only the team’s lead and Dispatchers triage its Intake.</value>
+  </data>
+  <data name="RefusalClaimNotAllowed" xml:space="preserve">
+    <value>This team does not let you claim from its Intake.</value>
+  </data>
+  <data name="RefusalNoRequester" xml:space="preserve">
+    <value>Nobody asked for this task.</value>
+  </data>
+  <data name="RefusalMissingQuestion" xml:space="preserve">
+    <value>Write your question.</value>
+  </data>
+  <data name="RefusalMissingDeclineReason" xml:space="preserve">
+    <value>Say why you are declining it.</value>
+  </data>
+  <data name="RefusalDeclineReasonTooLong" xml:space="preserve">
+    <value>The reason is too long.</value>
+  </data>
+  <data name="RefusalMergeIntoItself" xml:space="preserve">
+    <value>A task is not a duplicate of itself.</value>
+  </data>
+  <data name="RefusalMergeIntoRejected" xml:space="preserve">
+    <value>That task is Rejected. Pick the one that stays.</value>
+  </data>
+  <data name="RefusalAlreadyInThatIntake" xml:space="preserve">
+    <value>The task already waits in that team’s Intake.</value>
+  </data>
+  <data name="HandOff" xml:space="preserve">
+    <value>Hand off</value>
+  </data>
+  <data name="HandOffTo" xml:space="preserve">
+    <value>Hand off to</value>
+  </data>
+  <data name="RequestChain" xml:space="preserve">
+    <value>Request chain</value>
+  </data>
+  <data name="ActivityHandedOff" xml:space="preserve">
+    <value>handed the task off from {0} to {1}</value>
+  </data>
+  <data name="RefusalAlreadyInThatTeam" xml:space="preserve">
+    <value>The task is already with that team.</value>
+  </data>
+  <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
+    <value>Reopen the task before handing it off.</value>
+  </data>
+  <data name="FeedModeReviews" xml:space="preserve">
+    <value>Reviews</value>
+  </data>
+  <data name="ReviewSubmitted" xml:space="preserve">
+    <value>asked for review</value>
+  </data>
+  <data name="NoReviewActivity" xml:space="preserve">
+    <value>No review activity yet.</value>
+  </data>
+  <data name="DeliverableName" xml:space="preserve">
+    <value>Deliverable name</value>
+  </data>
+  <data name="DeliverableNameHint" xml:space="preserve">
+    <value>Needed only when there are several.</value>
+  </data>
+  <data name="OptionalDeliverable" xml:space="preserve">
+    <value>Optional</value>
+  </data>
+  <data name="OptionalDeliverableToggle" xml:space="preserve">
+    <value>Optional: approval does not wait for it</value>
+  </data>
+  <data name="AddDeliverable" xml:space="preserve">
+    <value>Add deliverable</value>
+  </data>
+  <data name="RemoveDeliverable" xml:space="preserve">
+    <value>Remove deliverable</value>
+  </data>
+  <data name="RequiredReviewer" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="ApprovedEarlier" xml:space="preserve">
+    <value>Approved an earlier round</value>
+  </data>
+  <data name="ReviewRules" xml:space="preserve">
+    <value>Review rules</value>
+  </data>
+  <data name="EditReviewRules" xml:space="preserve">
+    <value>Edit review rules</value>
+  </data>
+  <data name="SaveReviewRules" xml:space="preserve">
+    <value>Save rules</value>
+  </data>
+  <data name="ApprovalCompletesTask" xml:space="preserve">
+    <value>Approval completes the task</value>
+  </data>
+  <data name="ApprovalLeavesTaskOpen" xml:space="preserve">
+    <value>An approved task stays open</value>
+  </data>
+  <data name="StaleApprovalsCount" xml:space="preserve">
+    <value>Approvals still count after the work is submitted again</value>
+  </data>
+  <data name="StaleApprovalsDoNotCount" xml:space="preserve">
+    <value>Approvals are asked again after the work is submitted again</value>
+  </data>
+  <data name="RequiredReviewers" xml:space="preserve">
+    <value>Required reviewers</value>
+  </data>
+  <data name="NoRequiredReviewers" xml:space="preserve">
+    <value>No required reviewers</value>
+  </data>
+  <data name="RefusalNoRequiredDeliverable" xml:space="preserve">
+    <value>Keep at least one deliverable that is not optional.</value>
+  </data>
+  <data name="RefusalMissingDeliverableName" xml:space="preserve">
+    <value>Name every deliverable when there are several.</value>
+  </data>
+  <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
+    <value>Two deliverables have the same name.</value>
+  </data>
+  <data name="RefusalDeliverableNameTooLong" xml:space="preserve">
+    <value>That deliverable name is too long.</value>
+  </data>
+  <data name="RefusalUnknownDeliverable" xml:space="preserve">
+    <value>That deliverable is no longer on the review.</value>
+  </data>
+  <data name="RefusalDeliverableHasVerdicts" xml:space="preserve">
+    <value>A deliverable someone has answered cannot be removed.</value>
+  </data>
+  <data name="RefusalDeliverableSentBack" xml:space="preserve">
+    <value>A deliverable that was sent back cannot be made optional.</value>
+  </data>
+  <data name="Decision" xml:space="preserve">
+    <value>Decision</value>
+  </data>
+  <data name="DecisionRequests" xml:space="preserve">
+    <value>Decision requests</value>
+  </data>
+  <data name="ReviewKindLabel" xml:space="preserve">
+    <value>Kind of review</value>
+  </data>
+  <data name="ReviewKindWorkReview" xml:space="preserve">
+    <value>Work review</value>
+  </data>
+  <data name="ReviewKindDecisionRequest" xml:space="preserve">
+    <value>Decision request</value>
+  </data>
+  <data name="DecisionQuestion" xml:space="preserve">
+    <value>Question</value>
+  </data>
+  <data name="DecisionContext" xml:space="preserve">
+    <value>Context</value>
+  </data>
+  <data name="OptionName" xml:space="preserve">
+    <value>Option {0}</value>
+  </data>
+  <data name="OptionTradeOff" xml:space="preserve">
+    <value>Trade-offs</value>
+  </data>
+  <data name="AddOption" xml:space="preserve">
+    <value>Add option</value>
+  </data>
+  <data name="RemoveOption" xml:space="preserve">
+    <value>Remove option</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="Decider" xml:space="preserve">
+    <value>Decider</value>
+  </data>
+  <data name="PickDecider" xml:space="preserve">
+    <value>Pick who decides</value>
+  </data>
+  <data name="AnswerBy" xml:space="preserve">
+    <value>Answer by</value>
+  </data>
+  <data name="DecisionRequiredToggle" xml:space="preserve">
+    <value>Required: the task cannot be completed while this is open</value>
+  </data>
+  <data name="DecisionRequired" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>Asked by {0}</value>
+  </data>
+  <data name="DeciderIs" xml:space="preserve">
+    <value>Decider: {0}</value>
+  </data>
+  <data name="AnswerByDate" xml:space="preserve">
+    <value>Answer by {0}</value>
+  </data>
+  <data name="WaitingForDecisionOf" xml:space="preserve">
+    <value>Waiting for {0} to decide.</value>
+  </data>
+  <data name="DecisionOutcomeLabel" xml:space="preserve">
+    <value>Your decision</value>
+  </data>
+  <data name="DecisionOutcomeOptionPicked" xml:space="preserve">
+    <value>Pick an option</value>
+  </data>
+  <data name="DecisionOutcomeAnswered" xml:space="preserve">
+    <value>Write an answer</value>
+  </data>
+  <data name="DecisionOutcomeRevisionAsked" xml:space="preserve">
+    <value>None of these, revise</value>
+  </data>
+  <data name="DecisionOutcomeDeclined" xml:space="preserve">
+    <value>Decline the proposal</value>
+  </data>
+  <data name="DecisionAnswerLabel" xml:space="preserve">
+    <value>Your answer</value>
+  </data>
+  <data name="RecordDecision" xml:space="preserve">
+    <value>Record decision</value>
+  </data>
+  <data name="RevisionAsked" xml:space="preserve">
+    <value>Revision asked</value>
+  </data>
+  <data name="ProposalDeclined" xml:space="preserve">
+    <value>Proposal declined</value>
+  </data>
+  <data name="DecisionAsked" xml:space="preserve">
+    <value>asked for a decision</value>
+  </data>
+  <data name="DecisionAnswered" xml:space="preserve">
+    <value>answered the decision request</value>
+  </data>
+  <data name="ChangeDecision" xml:space="preserve">
+    <value>Edit question</value>
+  </data>
+  <data name="SaveDecision" xml:space="preserve">
+    <value>Save question</value>
+  </data>
+  <data name="AskAgain" xml:space="preserve">
+    <value>Ask again</value>
+  </data>
+  <data name="WithdrawDecision" xml:space="preserve">
+    <value>Withdraw question</value>
+  </data>
+  <data name="ActivityDecisionChanged" xml:space="preserve">
+    <value>changed the decision request “{0}”</value>
+  </data>
+  <data name="ActivityDecisionWithdrawn" xml:space="preserve">
+    <value>withdrew the decision request “{0}”</value>
+  </data>
+  <data name="RefusalQuestionTooLong" xml:space="preserve">
+    <value>That question is too long.</value>
+  </data>
+  <data name="RefusalDecisionContextTooLong" xml:space="preserve">
+    <value>That context is too long.</value>
+  </data>
+  <data name="RefusalMissingOptionName" xml:space="preserve">
+    <value>Name every option.</value>
+  </data>
+  <data name="RefusalOptionNameTooLong" xml:space="preserve">
+    <value>That option name is too long.</value>
+  </data>
+  <data name="RefusalTradeOffTooLong" xml:space="preserve">
+    <value>That trade-off is too long.</value>
+  </data>
+  <data name="RefusalDuplicateOption" xml:space="preserve">
+    <value>Two options have the same name.</value>
+  </data>
+  <data name="RefusalMissingDecider" xml:space="preserve">
+    <value>Pick who decides.</value>
+  </data>
+  <data name="RefusalAuthorCannotDecide" xml:space="preserve">
+    <value>The person asking cannot be the decider.</value>
+  </data>
+  <data name="RefusalGuestCannotDecide" xml:space="preserve">
+    <value>A Guest cannot be asked to decide.</value>
+  </data>
+  <data name="RefusalUnknownDecision" xml:space="preserve">
+    <value>That decision request is not on this task.</value>
+  </data>
+  <data name="RefusalNotTheDecider" xml:space="preserve">
+    <value>Only the decider can answer this.</value>
+  </data>
+  <data name="RefusalDecisionNotWaiting" xml:space="preserve">
+    <value>This request no longer waits for a decision.</value>
+  </data>
+  <data name="RefusalDecisionChanged" xml:space="preserve">
+    <value>The request changed while you were reading it. Read it again, then answer.</value>
+  </data>
+  <data name="RefusalDecisionNotSentBack" xml:space="preserve">
+    <value>Only a request sent back for revision can be asked again.</value>
+  </data>
+  <data name="RefusalDecisionNotOpen" xml:space="preserve">
+    <value>This request is already decided or withdrawn.</value>
+  </data>
+  <data name="RefusalUnknownOption" xml:space="preserve">
+    <value>Pick one of the options.</value>
+  </data>
+  <data name="RefusalUnknownDecisionOutcome" xml:space="preserve">
+    <value>Pick one of the answers offered.</value>
+  </data>
+  <data name="RefusalMissingDecisionComment" xml:space="preserve">
+    <value>Write your answer or comment.</value>
+  </data>
+  <data name="RefusalDecisionCommentTooLong" xml:space="preserve">
+    <value>That answer is too long.</value>
+  </data>
+  <data name="RefusalRequiredDecisionOpen" xml:space="preserve">
+    <value>A required decision request is still open on this task.</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="AttachFile" xml:space="preserve">
+    <value>Attach file</value>
+  </data>
+  <data name="AddLink" xml:space="preserve">
+    <value>Add link</value>
+  </data>
+  <data name="LinkAddress" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="LinkTitle" xml:space="preserve">
+    <value>Title (optional)</value>
+  </data>
+  <data name="RemoveAttachment" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Uploading" xml:space="preserve">
+    <value>Uploading…</value>
+  </data>
+  <data name="UploadFailed" xml:space="preserve">
+    <value>it could not be sent. Check your connection and try again.</value>
+  </data>
+  <data name="FileTooLarge" xml:space="preserve">
+    <value>{0} is {1}, over the limit of {2}.</value>
+  </data>
+  <data name="FileNotSent" xml:space="preserve">
+    <value>{0} was not attached: {1}</value>
+  </data>
+  <data name="ApprovedBeforeAttachmentsChanged" xml:space="preserve">
+    <value>Approved before the attachments changed</value>
+  </data>
+  <data name="PrivateAttachment" xml:space="preserve">
+    <value>Private attachment</value>
+  </data>
+  <data name="ActivityAttachmentAdded" xml:space="preserve">
+    <value>attached {0}</value>
+  </data>
+  <data name="ActivityAttachmentRemoved" xml:space="preserve">
+    <value>removed the attachment {0}</value>
+  </data>
+  <data name="ActivityReviewAttachmentAdded" xml:space="preserve">
+    <value>attached {0} to the review</value>
+  </data>
+  <data name="ActivityReviewAttachmentRemoved" xml:space="preserve">
+    <value>removed {0} from the review</value>
+  </data>
+  <data name="RefusalAttachmentTooLarge" xml:space="preserve">
+    <value>The file is over the attachment size limit.</value>
+  </data>
+  <data name="RefusalUnknownAttachment" xml:space="preserve">
+    <value>There is no such attachment.</value>
+  </data>
+  <data name="RefusalAttachmentChangeNotAllowed" xml:space="preserve">
+    <value>Only the comment's author can remove this.</value>
+  </data>
+  <data name="RefusalMissingLink" xml:space="preserve">
+    <value>Enter the address.</value>
+  </data>
+  <data name="RefusalLinkTooLong" xml:space="preserve">
+    <value>The address is too long.</value>
+  </data>
+  <data name="RefusalInvalidLink" xml:space="preserve">
+    <value>Enter an address that starts with http:// or https://.</value>
+  </data>
+  <data name="RefusalAttachmentNameTooLong" xml:space="preserve">
+    <value>The title is too long.</value>
+  </data>
+  <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
+    <value>A deliverable with files or links cannot be removed.</value>
+  </data>
+  <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
+    <value>The attachments changed. Look at them again before approving.</value>
+  </data>
+  <data name="RefusalLastInComment" xml:space="preserve">
+    <value>This is all the comment holds. Delete the comment instead.</value>
+  </data>
+  <data name="MentionKindAttachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="ConnectAgent" xml:space="preserve">
+    <value>Connect an agent</value>
+  </data>
+  <data name="AgentRequestFrom" xml:space="preserve">
+    <value>{0} asks to act for you in {1}.</value>
+  </data>
+  <data name="AgentNameUnchecked" xml:space="preserve">
+    <value>The client chose that name. Hasana has not checked it.</value>
+  </data>
+  <data name="AgentDescribedBy" xml:space="preserve">
+    <value>Described by</value>
+  </data>
+  <data name="AgentReturnsTo" xml:space="preserve">
+    <value>You will be sent back to</value>
+  </data>
+  <data name="AgentReturnsHere" xml:space="preserve">
+    <value>That address is a program on this computer. Allow it only if you have just started connecting it yourself.</value>
+  </data>
+  <data name="AgentChooseAccess" xml:space="preserve">
+    <value>What may it do?</value>
+  </data>
+  <data name="AgentAccessReadOnly" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="AgentAccessReadOnlyRights" xml:space="preserve">
+    <value>It can read what you can read, and changes nothing.</value>
+  </data>
+  <data name="AgentAccessReadAndChange" xml:space="preserve">
+    <value>Read and change</value>
+  </data>
+  <data name="AgentAccessReadAndChangeRights" xml:space="preserve">
+    <value>It can read what you can read, and change what you can change.</value>
+  </data>
+  <data name="AgentActsAs" xml:space="preserve">
+    <value>What it does shows as {0}[bot]. You can revoke it at any time under Connected agents.</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Allow</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AgentFaultyRequest" xml:space="preserve">
+    <value>The client asked in a way Hasana cannot accept, so nothing can be connected.</value>
+  </data>
+  <data name="AgentTellClient" xml:space="preserve">
+    <value>Tell the client</value>
+  </data>
+  <data name="ConnectedAgents" xml:space="preserve">
+    <value>Connected agents</value>
+  </data>
+  <data name="AgentAddressIntro" xml:space="preserve">
+    <value>To connect an agent, give its client this address.</value>
+  </data>
+  <data name="McpAddress" xml:space="preserve">
+    <value>MCP address</value>
+  </data>
+  <data name="NoConnectedAgents" xml:space="preserve">
+    <value>No agent is connected.</value>
+  </data>
+  <data name="AgentConnected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="AgentLastUsed" xml:space="preserve">
+    <value>Last used</value>
+  </data>
+  <data name="AgentActivity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revoke</value>
+  </data>
+  <data name="AgentConnections" xml:space="preserve">
+    <value>Agent connections</value>
+  </data>
+  <data name="BlockClient" xml:space="preserve">
+    <value>Block client</value>
+  </data>
+  <data name="BlockClientIntro" xml:space="preserve">
+    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones. The same goes for any client with that name, or at a website it connected from.</value>
+  </data>
+  <data name="FormerClients" xml:space="preserve">
+    <value>Not connected now</value>
+  </data>
+  <data name="BlockedClients" xml:space="preserve">
+    <value>Blocked clients</value>
+  </data>
+  <data name="NoBlockedClients" xml:space="preserve">
+    <value>No client is blocked.</value>
+  </data>
+  <data name="AgentBlocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="Unblock" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="AgentActivityTitle" xml:space="preserve">
+    <value>Agent activity</value>
+  </data>
+  <data name="AgentActivityNote" xml:space="preserve">
+    <value>Hasana records that an agent acted, not which one. These are the changes and comments made by any of this person’s agents. The newest 100 show, on tasks you can open.</value>
+  </data>
+  <data name="NoAgentActivity" xml:space="preserve">
+    <value>Nothing to show. No agent has changed or commented on a task you can open since then.</value>
+  </data>
+  <data name="AgentCommented" xml:space="preserve">
+    <value>commented</value>
+  </data>
+  <data name="RefusalUnknownAgentClient" xml:space="preserve">
+    <value>Hasana does not know this client. Start connecting it again from the client itself.</value>
+  </data>
+  <data name="RefusalUnreadableClientMetadata" xml:space="preserve">
+    <value>Hasana could not read the description this client points to.</value>
+  </data>
+  <data name="RefusalUnregisteredReturnAddress" xml:space="preserve">
+    <value>The address to send you back to is not one this client registered.</value>
+  </data>
+  <data name="RefusalBlockedAgentClient" xml:space="preserve">
+    <value>A workspace admin blocked this client.</value>
+  </data>
+  <data name="RefusalUnknownAgentConnection" xml:space="preserve">
+    <value>That connection no longer exists.</value>
+  </data>
+  <data name="RefusalAgentSignInMismatch" xml:space="preserve">
+    <value>You signed in as someone else, so nothing was connected.</value>
+  </data>
+  <data name="RefusalAgentIsReadOnly" xml:space="preserve">
+    <value>This connection may only read.</value>
+  </data>
+  <data name="RefusalUnknownAgentAccess" xml:space="preserve">
+    <value>Choose what the agent may do.</value>
+  </data>
+  <data name="ToReassign" xml:space="preserve">
+    <value>Needs reassignment</value>
+  </data>
+  <data name="AssigneeLeftTeam" xml:space="preserve">
+    <value>{0} is no longer in {1}. Assign this task to someone else.</value>
+  </data>
+  <data name="AssignedToPerson" xml:space="preserve">
+    <value>Assigned to {0}</value>
   </data>
 </root>

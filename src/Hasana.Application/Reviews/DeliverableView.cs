@@ -1,0 +1,22 @@
+using Hasana.Application.People;
+using Hasana.Domain.Reviews;
+
+namespace Hasana.Application.Reviews;
+
+/// <summary>A deliverable as the pane shows it: how its current round stands, its reviewers, those it waits on, and every round.</summary>
+public sealed record DeliverableView(
+    long Id,
+    string Name,
+    bool IsOptional,
+    ApprovalRule Rule,
+    ReviewOutcome Outcome,
+    bool IsOver,
+    int Approvals,
+    int ApprovalsNeeded,
+    IReadOnlyList<ReviewerView> Reviewers,
+    IReadOnlyList<PersonSummary> WaitingOn,
+    IReadOnlyList<ReviewRoundView> Rounds,
+    bool CanAnswer = false,
+    bool CanResubmit = false,
+    int? ApprovalsAsked = null,
+    bool CanAttach = false);

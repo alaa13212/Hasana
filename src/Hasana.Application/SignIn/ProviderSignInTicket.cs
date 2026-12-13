@@ -1,3 +1,5 @@
+using Hasana.Application.Agents;
+
 namespace Hasana.Application.SignIn;
 
 /// <summary>What Hasana checks the provider's answer against when the browser comes back.</summary>
@@ -19,4 +21,7 @@ public sealed record ProviderSignInTicket
     public required string CallbackAddress { get; init; }
 
     public required DateTimeOffset StartedAt { get; init; }
+
+    /// <summary>The agent approval the sign-in finishes, or null for a sign-in that starts a session.</summary>
+    public AgentApproval? Approval { get; init; }
 }

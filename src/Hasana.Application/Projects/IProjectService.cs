@@ -44,6 +44,15 @@ public interface IProjectService
     /// <summary>Makes a project public or private, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken);
 
+    /// <summary>The rules the project puts on the Work reviews of its tasks; refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Replaces the project's review rules; refuses with <see cref="Refusal.ReviewRulesNotAllowed" /> unless the caller leads the owning
+    ///     team or one above it, and with <see cref="Refusal.UnknownPerson" /> for a required reviewer who is not active.
+    /// </summary>
+    Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken);
+
     /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task PinProjectAsync(long projectId, CancellationToken cancellationToken);
 

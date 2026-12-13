@@ -1,0 +1,37 @@
+using System.Text.Json.Serialization;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.Reviews;
+
+namespace Hasana.Application.Decisions;
+
+/// <summary>What asking a Decision request asks, and changing it or asking again later.</summary>
+public sealed class DecisionRequestForm : ICompositeForm
+{
+    public long TaskId { get; set; }
+
+    /// <summary>The id of the request changed or asked again; null for a new one.</summary>
+    public long? DecisionRequestId { get; set; }
+
+    [NotBlank(Refusal.MissingQuestion)]
+    [MaxTextLength(Refusal.QuestionTooLong, DecisionRound.MAX_QUESTION_LENGTH)]
+    public string Question { get; set; } = string.Empty;
+
+    [MaxTextLength(Refusal.DecisionContextTooLong, DecisionRound.MAX_CONTEXT_LENGTH)]
+    public string Context { get; set; } = string.Empty;
+
+    /// <summary>The ways to go; none leaves the decider to write the answer.</summary>
+    public List<DecisionOptionForm> Options { get; set; } = new();
+
+    [Chosen(Refusal.MissingDecider)]
+    public long? DeciderId { get; set; }
+
+    /// <summary>The date a decision is wanted by; null for two working days from today, or for the date a changed request has.</summary>
+    public DateOnly? AnswerBy { get; set; }
+
+    /// <summary>Whether the task cannot be completed while the request is open.</summary>
+    public bool IsRequired { get; set; }
+
+    [JsonIgnore]
+    public IEnumerable<object> Parts => Options;
+}

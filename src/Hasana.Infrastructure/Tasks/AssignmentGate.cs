@@ -33,11 +33,8 @@ internal sealed class AssignmentGate(HasanaDbContext db, ITeamRights rights, ICu
             .ToList();
     }
 
-    public async Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(long teamId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken)
     {
-        if (!await MayAssignAsync(teamId, cancellationToken))
-            return [];
-
         List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
         List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
             .Where(membership => membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
@@ -66,6 +63,7 @@ internal sealed class AssignmentGate(HasanaDbContext db, ITeamRights rights, ICu
 
     private async Task<AssignmentPlacement> PlacePersonAsync(Wanted wanted, CancellationToken cancellationToken)
     {
+        await db.HoldPersonSharedAsync(wanted.PersonId, cancellationToken);
         if (!await db.People.AnyAsync(person => person.Id == wanted.PersonId && person.DeactivatedAt == null, cancellationToken))
             throw new RefusedException(Refusal.UnknownPerson);
 

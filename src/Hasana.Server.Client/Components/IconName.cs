@@ -74,4 +74,8 @@ public enum IconName
     Pencil,
 
     Trash,
+
+    Paperclip,
+
+    File,
 }

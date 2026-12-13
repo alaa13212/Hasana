@@ -71,9 +71,9 @@ internal sealed class SignInService(
     public Task SignOutAsync(CancellationToken cancellationToken) => session.EndAsync();
 
     public Task<string> StartProviderSignInAsync(ProviderSignInStart start, CancellationToken cancellationToken) =>
-        providerSignIns.StartAsync(start, cancellationToken);
+        providerSignIns.StartAsync(start, null, cancellationToken);
 
-    public Task FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken) =>
+    public Task<FinishedProviderSignIn> FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken) =>
         providerSignIns.FinishAsync(finish, cancellationToken);
 
     public Task SignInWithAdminSignInLinkAsync(OpenedAdminSignInLink link, CancellationToken cancellationToken) =>

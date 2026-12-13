@@ -53,6 +53,19 @@ public static class VerdictRule
         return isCountWrong ? ReviewRequestDenial.ApprovalCount : null;
     }
 
+    /// <summary>Why the deliverables cannot make up a review, or null when they can.</summary>
+    public static ReviewRequestDenial? Check(IReadOnlyList<DeliverableTerms> deliverables)
+    {
+        if (deliverables.All(deliverable => deliverable.IsOptional))
+            return ReviewRequestDenial.NoRequiredDeliverable;
+
+        if (deliverables.Count > 1 && deliverables.Any(deliverable => deliverable.Name.Length == 0))
+            return ReviewRequestDenial.UnnamedDeliverable;
+
+        bool isNamedTwice = deliverables.Select(deliverable => deliverable.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != deliverables.Count;
+        return isNamedTwice ? ReviewRequestDenial.DeliverableTwice : null;
+    }
+
     /// <summary>Whether someone with <paramref name="reviewer" /> rights in a team reviews its work: anyone but its Guests, save those who lead or dispatch it from above.</summary>
     public static bool MayReview(TeamRights reviewer) => reviewer.Role != TeamRole.Guest || reviewer.Has(TeamRight.Dispatch);
 }

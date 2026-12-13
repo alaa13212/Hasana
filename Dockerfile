@@ -8,6 +8,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=build /src/LICENSE /src/THIRD-PARTY-NOTICES.md ./
+RUN install -d -o $APP_UID /var/lib/hasana/attachments
+ENV Hasana__AttachmentsPath=/var/lib/hasana/attachments
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Hasana.Server.dll"]

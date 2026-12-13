@@ -1,0 +1,54 @@
+@using Hasana.Application.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@Id" Title="@Title" ButtonIcon="IconName.Exchange" ButtonClass="@ButtonClass" Model="_form" Send="Send" OnAccepted="SentAsync">
+    <OptionField TValue="long?" Id="@TeamFieldId" Label="@TeamLabel" Items="OtherTeams" ItemText="TeamText" @bind-Value="_form.TeamId"/>
+</FormDialog>
+
+@code {
+    private readonly SendToTeamForm _form = new();
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string TeamFieldId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string TeamLabel { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ButtonClass { get; set; } = string.Empty;
+
+    /// <summary>The task to send.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Every team of the workspace.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamChoice> Teams { get; set; } = [];
+
+    /// <summary>Sends the task to the team picked.</summary>
+    [Parameter, EditorRequired]
+    public Func<SendToTeamForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Raised when the task was sent.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnSent { get; set; }
+
+    /// <summary>No team yet, then every team but the one the task is assigned to.</summary>
+    private IReadOnlyList<long?> OtherTeams => [null, .. Teams.Where(team => team.Id != Detail.AssigneeTeam?.Id).Select(team => (long?)team.Id)];
+
+    protected override void OnParametersSet() => _form.TaskId = Detail.Id;
+
+    private string TeamText(long? teamId) => Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["PickTeam"];
+
+    private Task SentAsync()
+    {
+        _form.TeamId = null;
+        return OnSent.InvokeAsync();
+    }
+}

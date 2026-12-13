@@ -1,0 +1,49 @@
+using Hasana.Domain.Extensions;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Attachments;
+
+/// <summary>The addresses that carry the bytes of files, which are not remote service calls.</summary>
+public static class AttachmentRoutes
+{
+    public const string PREFIX = $"{RemoteRoutes.PREFIX}/attachments";
+
+    /// <summary>The route under <see cref="PREFIX" /> a file is sent to, as the body of a POST of <see cref="UPLOAD_CONTENT_TYPE" />.</summary>
+    public const string UPLOAD = "files";
+
+    public const string UPLOAD_CONTENT_TYPE = "application/octet-stream";
+
+    public const string NAME_PARAMETER = "name";
+
+    public const string TASK_PARAMETER = "taskId";
+
+    public const string COMMENT_PARAMETER = "isForComment";
+
+    public const string DELIVERABLE_PARAMETER = "deliverableId";
+
+    public const string DECISION_PARAMETER = "decisionRequestId";
+
+    public const string ROUND_PARAMETER = "round";
+
+    /// <summary>The address the file of the attachment with <paramref name="id" /> is read from.</summary>
+    public static string ContentPathOf(long id) => $"/{PREFIX}/{id.ToInvariantString()}";
+
+    /// <summary>The address a file for <paramref name="place" /> is sent to, its name still to be added as <see cref="NAME_PARAMETER" />.</summary>
+    public static string UploadPathOf(AttachmentPlace place)
+    {
+        List<string> parameters = [$"{TASK_PARAMETER}={place.TaskId.ToInvariantString()}"];
+        if (place.IsForComment)
+            parameters.Add($"{COMMENT_PARAMETER}=true");
+
+        if (place.DeliverableId is { } deliverableId)
+            parameters.Add($"{DELIVERABLE_PARAMETER}={deliverableId.ToInvariantString()}");
+
+        if (place.DecisionRequestId is { } decisionId)
+            parameters.Add($"{DECISION_PARAMETER}={decisionId.ToInvariantString()}");
+
+        if (place.Round is { } round)
+            parameters.Add($"{ROUND_PARAMETER}={round.ToInvariantString()}");
+
+        return $"{PREFIX}/{UPLOAD}?{string.Join('&', parameters)}";
+    }
+}

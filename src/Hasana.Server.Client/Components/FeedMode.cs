@@ -8,4 +8,7 @@ public enum FeedMode
 
     /// <summary>The comments and every change.</summary>
     All,
+
+    /// <summary>Only the reviews' rounds, verdicts, decisions and changes.</summary>
+    Reviews,
 }

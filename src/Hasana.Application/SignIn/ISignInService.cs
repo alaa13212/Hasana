@@ -32,10 +32,11 @@ public interface ISignInService
 
     /// <summary>
     ///     Finishes the provider sign-in this browser started: starts a session for the person with the provider
-    ///     account, joining the person with its verified email on first sign-in, or creating one when nobody has it.
+    ///     account, joining the person with its verified email on first sign-in, or creating one when nobody has it. A
+    ///     sign-in that was to approve an agent connects it instead: the address to send the browser to next, null otherwise.
     /// </summary>
     [AllowAnonymous]
-    Task FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken);
+    Task<FinishedProviderSignIn> FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Starts a session for the workspace admin a one-time admin sign-in link names, or refuses with

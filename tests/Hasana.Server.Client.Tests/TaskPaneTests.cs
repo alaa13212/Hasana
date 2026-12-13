@@ -1,8 +1,10 @@
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Intake;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -32,6 +34,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Services.AddSingleton<ICustomFieldService>(_fields);
         Services.AddSingleton<ITagService>(_tags);
         Services.AddSingleton<IFollowerService>(_followers);
+        Services.AddSingleton<IIntakeService>(new StubIntakeService());
         Services.AddSingleton<ICommentService>(new StubCommentService());
         Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
         Services.AddSingleton<ITeamService>(new StubTeamService());
@@ -40,15 +43,15 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Subtasks", "Activity")]
-    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المهام الفرعية", "النشاط")]
-    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string subtasks, string activity)
+    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Attachments", "Subtasks", "Activity")]
+    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المرفقات", "المهام الفرعية", "النشاط")]
+    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string attachments, string subtasks, string activity)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal([projects, fields, tags, followers, subtasks, activity], pane.FindAll("#task-pane h3").Skip(2).Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([projects, fields, tags, followers, attachments, subtasks, activity], pane.FindAll("#task-pane h3").Skip(2).Select(heading => heading.TextContent.Trim()));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
     }
@@ -406,6 +409,21 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Huda Karim is no longer in Engineering. Assign this task to someone else.")]
+    [InlineData("ar", "لم يعد Huda Karim في فريق Engineering. أسند هذه المهمة إلى شخص آخر.")]
+    public void A_task_to_reassign_says_who_left_which_team_and_offers_the_assignee_picker(string code, string warning)
+    {
+        UseLanguage(code);
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true };
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(warning, pane.Find("#task-reassign").TextContent.Trim());
+        Assert.NotEmpty(pane.FindAll("#task-assignee option"));
         AssertFitsAPhone(pane);
     }
 

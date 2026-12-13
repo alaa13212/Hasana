@@ -43,8 +43,11 @@ public sealed class ReadScope
         Expression<Func<TaskItem, bool>> awaited = WithSubtasks(task => task.RequesterId == personId
                                                                         || task.Followers.Any(follower => follower.PersonId == personId)
                                                                         || (task.Review != null
-                                                                            && task.Review.Reviewers.Any(reviewer => reviewer.PersonId == personId)
-                                                                            && !task.Review.Rounds.Any(round => round.EndedAt != null && round.Number == task.Review.Rounds.Count)));
+                                                                            && task.Review.Deliverables.Any(deliverable =>
+                                                                                deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId)
+                                                                                && !deliverable.Rounds.Any(round => round.EndedAt != null && round.Number == deliverable.Rounds.Count)))
+                                                                        || task.DecisionRequests.Any(decision => decision.Rounds.Any(round =>
+                                                                            round.DeciderId == personId && round.EndedAt == null && round.Number == decision.Rounds.Count)));
         Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
     }
 

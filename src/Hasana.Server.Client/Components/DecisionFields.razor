@@ -1,0 +1,64 @@
+@using Hasana.Application.Calendar
+@using Hasana.Application.Decisions
+@using Hasana.Application.People
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Reviews
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<TextField Id="@($"{Id}-question")" Label="@Localizer["DecisionQuestion"]" IsWrapping="true" MaxLength="DecisionRound.MAX_QUESTION_LENGTH" @bind-Value="Form.Question"/>
+<TextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" IsMultiline="true" MaxLength="DecisionRound.MAX_CONTEXT_LENGTH" @bind-Value="Form.Context"/>
+@foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
+{
+    <fieldset @key="option" id="@($"{Id}-option-{index}")" class="deliverable">
+        <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["OptionName", index + 1]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
+        <TextField Id="@($"{Id}-option-trade-off-{index}")" Label="@Localizer["OptionTradeOff"]" IsWrapping="true" MaxLength="DecisionOption.MAX_TRADE_OFF_LENGTH" @bind-Value="option.TradeOff"/>
+        <button id="@($"{Id}-remove-option-{index}")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Remove(option)">
+            <Icon Name="IconName.Close" Class="size-4"/>
+            @Localizer["RemoveOption"]
+        </button>
+    </fieldset>
+}
+<button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Add(new DecisionOptionForm())">
+    <Icon Name="IconName.Plus" Class="size-4"/>
+    @Localizer["AddOption"]
+</button>
+<OptionField TValue="long?" Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Items="DeciderIds" ItemText="DeciderText" @bind-Value="Form.DeciderId"/>
+@if (_calendar is { } calendar)
+{
+    <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" Calendar="calendar" @bind-Value="Form.AnswerBy"/>
+}
+<ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
+
+@code {
+    private WorkingCalendar? _calendar;
+
+    /// <summary>What the element ids start with.</summary>
+    [Parameter]
+    public string Id { get; set; } = "decision";
+
+    /// <summary>The answers the fields fill in.</summary>
+    [Parameter, EditorRequired]
+    public DecisionRequestForm Form { get; set; } = null!;
+
+    /// <summary>The people who can be asked to decide.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> Deciders { get; set; } = [];
+
+    /// <summary>Nobody, then everyone who can be asked.</summary>
+    private IReadOnlyList<long?> DeciderIds => [null, .. Deciders.Select(person => (long?)person.Id)];
+
+    protected override async Task OnInitializedAsync() =>
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+
+    /// <summary>Puts the default date in a form that names none, once the calendar is read.</summary>
+    protected override void OnParametersSet()
+    {
+        if (_calendar is { } calendar)
+            Form.AnswerBy ??= calendar.AddWorkingDays(calendar.Today, DecisionRound.DEFAULT_ANSWER_WORKING_DAYS);
+    }
+
+    private string DeciderText(long? personId) =>
+        Deciders.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickDecider"];
+}

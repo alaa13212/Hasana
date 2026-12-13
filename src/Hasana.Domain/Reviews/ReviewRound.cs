@@ -1,24 +1,39 @@
+using Hasana.Domain.Attachments;
+using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Reviews;
 
-/// <summary>One submission of the work for review, with the verdicts given on it.</summary>
-[Index(nameof(ReviewId), nameof(Number), IsUnique = true)]
+/// <summary>One submission of a deliverable for review, with the verdicts given on it.</summary>
+[Index(nameof(DeliverableId), nameof(Number), IsUnique = true)]
 public sealed class ReviewRound
 {
     public long Id { get; set; }
 
-    public long ReviewId { get; set; }
+    public long DeliverableId { get; set; }
 
-    /// <summary>The place of the round in its review, counting from 1.</summary>
+    /// <summary>The place of the round among its deliverable's, counting from 1.</summary>
     public int Number { get; set; }
+
+    /// <summary>The id of the person who asked for the round.</summary>
+    public long AuthorId { get; set; }
 
     public DateTimeOffset SubmittedAt { get; set; }
 
-    /// <summary>When a status set by hand ended the round; null while it takes verdicts.</summary>
+    /// <summary>When a cancelled request or a status set by hand ended the round; null while it takes verdicts.</summary>
     public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>Whether an Approve given on an earlier round still counts on this one.</summary>
+    public bool ShouldKeepApprovals { get; set; }
+
+    /// <summary>How many times its attachments changed; an Approve given before the last change is stale.</summary>
+    public int Revision { get; set; }
 
     public List<ReviewVerdict> Verdicts { get; set; } = new();
 
-    public WorkReview Review { get; set; } = null!;
+    public List<Attachment> Attachments { get; set; } = new();
+
+    public Deliverable Deliverable { get; set; } = null!;
+
+    public Person Author { get; set; } = null!;
 }

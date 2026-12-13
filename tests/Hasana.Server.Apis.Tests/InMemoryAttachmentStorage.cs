@@ -1,0 +1,29 @@
+using System.Collections.Concurrent;
+using Hasana.Application.Attachments;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>Keeps attached files in memory in place of a disk.</summary>
+public sealed class InMemoryAttachmentStorage : IAttachmentStorage
+{
+    private readonly ConcurrentDictionary<string, byte[]> _files = new();
+
+    /// <summary>The keys something is kept under.</summary>
+    public IReadOnlyCollection<string> Keys => _files.Keys.ToList();
+
+    public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
+    {
+        using MemoryStream copy = new();
+        await content.CopyToAsync(copy, cancellationToken);
+        _files[key] = copy.ToArray();
+    }
+
+    public Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken) =>
+        Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content, false) : null);
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        _files.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
+}

@@ -1,8 +1,8 @@
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.Teams;
 
@@ -10,14 +10,16 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
 {
     public async Task FollowAsync(Person person, IReadOnlyList<string> groups, CancellationToken cancellationToken)
     {
-        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await RecordSeenAsync(groups, cancellationToken);
-        WorkspaceStanding standing = GroupMapping.StandingFor(await db.GroupMappings.AsNoTracking().ToListAsync(cancellationToken), groups);
-        await db.TeamMemberships.Where(membership => membership.PersonId == person.Id).ExecuteDeleteAsync(cancellationToken);
-        db.TeamMemberships.AddRange(standing.Roles.Select(role => new TeamMembership { TeamId = role.Key, PersonId = person.Id, Role = role.Value }));
-        person.IsWorkspaceAdmin = standing.IsWorkspaceAdmin;
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        long personId = person.Id;
+        await db.ChangeHoldingPersonAsync(personId, async () =>
+        {
+            await RecordSeenAsync(groups, cancellationToken);
+            WorkspaceStanding standing = GroupMapping.StandingFor(await db.GroupMappings.AsNoTracking().ToListAsync(cancellationToken), groups);
+            await SetAsync(personId, standing.Roles, cancellationToken);
+            Person followed = await db.People.SingleAsync(candidate => candidate.Id == personId, cancellationToken);
+            followed.IsWorkspaceAdmin = standing.IsWorkspaceAdmin;
+            await db.SaveChangesAsync(cancellationToken);
+        });
     }
 
     public async Task RecordSeenAsync(IReadOnlyList<string> groups, CancellationToken cancellationToken)
@@ -30,5 +32,21 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
              ON CONFLICT (name) DO UPDATE SET last_seen_at = excluded.last_seen_at
              """,
             cancellationToken);
+    }
+
+    /// <summary>Makes the person's memberships those of <paramref name="roles" />, removing only the teams they are no longer in.</summary>
+    private async Task SetAsync(long personId, IReadOnlyDictionary<long, TeamRole> roles, CancellationToken cancellationToken)
+    {
+        List<TeamMembership> held = await db.TeamMemberships.Where(membership => membership.PersonId == personId).ToListAsync(cancellationToken);
+        foreach (TeamMembership membership in held)
+        {
+            if (roles.TryGetValue(membership.TeamId, out TeamRole role))
+                membership.Role = role;
+            else
+                db.TeamMemberships.Remove(membership);
+        }
+
+        db.TeamMemberships.AddRange(roles.Where(role => held.All(membership => membership.TeamId != role.Key))
+            .Select(role => new TeamMembership { TeamId = role.Key, PersonId = personId, Role = role.Value }));
     }
 }

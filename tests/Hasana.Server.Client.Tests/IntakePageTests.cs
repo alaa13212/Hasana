@@ -4,9 +4,11 @@ using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Intake;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -58,6 +60,24 @@ public sealed class IntakePageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Needs reassignment", "Assigned to Omar Salem")]
+    [InlineData("ar", "بحاجة إلى إعادة إسناد", "مسندة إلى Omar Salem")]
+    public void Tasks_to_reassign_are_listed_apart_under_their_team(string code, string heading, string assigned)
+    {
+        UseLanguage(code);
+        _intake.Groups[1] = _intake.Groups[1] with { ToReassign = [new ReassignmentRow(21, "Ink the hero", WorkStatus.InProgress, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"))] };
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Empty(page.FindAll("#reassign-team-1"));
+        Assert.Equal(heading, page.Find("#reassign-team-2 h3").TextContent.Trim());
+        Assert.Equal("/teams/1/intake?task=21", page.Find("#reassign-task-21 a").GetAttribute("href"));
+        Assert.Equal(assigned, page.Find("#reassign-task-21 .reassign-assignee").TextContent.Trim());
+        Assert.Empty(page.FindAll("#intake-tasks-2"));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void A_task_named_in_the_address_opens_beside_the_Intake()
     {
@@ -92,19 +112,19 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda Karim", "Omar Salem · Engineering", "Engineering", "Requested by Mona Al-Saud", "Suggested assignee: Omar Salem")]
-    [InlineData("ar", "Huda Karim", "Omar Salem · Engineering", "Engineering", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Omar Salem")]
+    [InlineData("en", "Huda Karim", "Omar Salem · Design", "Design", "Requested by Mona Al-Saud", "Suggested assignee: Omar Salem")]
+    [InlineData("ar", "Huda Karim", "Omar Salem · Design", "Design", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Omar Salem")]
     public void The_pane_offers_other_teams_and_their_people_and_names_who_asked(string code, string own, string elsewhere, string team, string requester, string suggested)
     {
         UseLanguage(code);
         PersonSummary omar = new(9, "Omar Salem", "omar@alnoor.example");
-        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", [omar]));
+        _tasks.Destinations.AddRange([new TeamChoice(5, "Engineering", [new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), new PersonSummary(7, "Huda Karim", "huda@alnoor.example")]), new TeamChoice(6, "Design", [omar])]);
         _tasks.Tasks[21] = _tasks.Tasks[21] with { AssigneeTeam = new AssigneeTeam(5, "Engineering"), Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), SuggestedAssignee = omar };
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
         Assert.Equal([own, "Mona Al-Saud", elsewhere], pane.FindAll("#task-assignee option").Skip(1).Select(option => option.TextContent));
-        Assert.Equal([team], pane.FindAll("#task-team option").Select(option => option.TextContent));
+        Assert.Equal(["Engineering", team], pane.FindAll("#task-team option").Select(option => option.TextContent));
         Assert.Equal(requester, pane.Find("#task-requester").TextContent.Trim());
         Assert.Equal(suggested, pane.Find("#task-suggested").TextContent.Trim());
         AssertFitsAPhone(pane);
@@ -139,6 +159,58 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         ReturnTaskForm sent = Assert.Single(_tasks.Returns);
         Assert.Equal((21L, "Away next week"), (sent.TaskId, sent.Note));
+    }
+
+    [Theory]
+    [InlineData("en", "Hand off", "Hand off to")]
+    [InlineData("ar", "تسليم لفريق آخر", "التسليم إلى")]
+    public void The_assignee_hands_their_task_off_to_another_team(string code, string title, string question)
+    {
+        UseLanguage(code);
+        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanReturn = true };
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+
+        Assert.Equal(title, pane.Find("#hand-off-task-open").TextContent.Trim());
+        Assert.Equal(question, pane.Find("#hand-off-team").ParentElement!.FirstElementChild!.TextContent);
+        pane.Find("#hand-off-team").Change("1");
+        pane.Find("#hand-off-task-form").Submit();
+
+        SendToTeamForm sent = Assert.Single(_tasks.HandOffs);
+        Assert.Equal((21L, 5L), (sent.TaskId, sent.TeamId));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Only_the_assignee_is_offered_a_hand_off(bool canReturn, bool canAssign)
+    {
+        UseLanguage("en");
+        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanReturn = canReturn, CanAssign = canAssign };
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(open => open.TaskId, 21));
+
+        Assert.Equal(canReturn, pane.FindAll("#hand-off-task-open").Count == 1);
+    }
+
+    [Theory]
+    [InlineData("en", "Request chain:", "handed the task off from Art to Engineering")]
+    [InlineData("ar", "سلسلة الطلب:", "سلّم المهمة من فريق Art إلى فريق Engineering")]
+    public void A_handed_off_task_shows_its_Request_chain_and_history(string code, string heading, string history)
+    {
+        UseLanguage(code);
+        PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { RequestChain = [mona, new PersonSummary(9, "Omar Salem", "omar@alnoor.example")] };
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+        IRenderedComponent<ActivitySentence> entry = Render<ActivitySentence>(parameters => parameters
+            .Add(sentence => sentence.Entry, new ActivityView(mona, default, Domain.Activity.ActivityKind.HandedOff, "Art", "Engineering", null)));
+
+        Assert.StartsWith(heading, pane.Find("#task-chain").TextContent.Trim());
+        Assert.Equal(["Mona Al-Saud", "Omar Salem"], pane.FindAll("#task-chain li").Select(person => person.TextContent.Trim()));
+        Assert.EndsWith(history, entry.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
+        AssertFitsAPhone(pane);
     }
 
     [Fact]
@@ -179,6 +251,86 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         Assert.EndsWith(sent, first.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
         Assert.EndsWith(returned, second.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Triage", "Claim", "Ask requester", "Forward", "Merge as duplicate", "Decline")]
+    [InlineData("ar", "معالجة الطلب", "أتولاها", "اسأل طالب المهمة", "تحويل إلى فريق آخر", "دمج كمهمة مكررة", "رفض الطلب")]
+    public void The_pane_of_an_Intake_item_offers_the_triage_actions(string code, string title, string claim, string ask, string forward, string merge, string decline)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
+
+        Assert.Equal(title, pane.Find("#task-triage h3").TextContent.Trim());
+        Assert.Equal([claim, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task").Select(button => button.TextContent.Trim()));
+        AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void Each_triage_action_sends_what_was_answered()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
+
+        pane.Find("#claim-task").Click();
+        pane.Find("#ask-question").Change("Which hero?");
+        pane.Find("#ask-requester-form").Submit();
+        pane.Find("#forward-team").Change("1");
+        pane.Find("#forward-task-form").Submit();
+        pane.Find("#merge-original").Change("1");
+        pane.Find("#merge-task-form").Submit();
+        pane.Find("#decline-reason").Change("Out of scope");
+        pane.Find("#decline-task-form").Submit();
+
+        Assert.Equal(21, Assert.Single(_intake.Claims));
+        AskRequesterForm question = Assert.Single(_intake.Questions);
+        SendToTeamForm forwarded = Assert.Single(_intake.Forwards);
+        MergeDuplicateForm merged = Assert.Single(_intake.Merges);
+        DeclineForm declined = Assert.Single(_intake.Declines);
+        Assert.Equal((21L, "Which hero?"), (question.TaskId, question.Question));
+        Assert.Equal((21L, 5L), (forwarded.TaskId, forwarded.TeamId));
+        Assert.Equal((21L, 31L), (merged.TaskId, merged.OriginalId));
+        Assert.Equal((21L, "Out of scope"), (declined.TaskId, declined.Reason));
+    }
+
+    [Fact]
+    public void A_refused_claim_says_why()
+    {
+        UseLanguage("en");
+        _intake.ClaimRefusal = Refusal.NotInIntake;
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: false, CanClaim: true));
+
+        pane.Find("#claim-task").Click();
+
+        Assert.Contains("The task no longer waits in an Intake.", pane.Markup);
+        Assert.Empty(pane.FindAll("#decline-task-open"));
+    }
+
+    [Theory]
+    [InlineData("en", "forwarded the task from Art to Engineering’s Intake", "declined the task: Out of scope", "merged this task as a duplicate into “Private task”")]
+    [InlineData("ar", "حوّل المهمة من فريق Art إلى طلبات فريق Engineering", "رفض المهمة: Out of scope", "دمج هذه المهمة كمكررة في «مهمة خاصة»")]
+    public void The_history_tells_how_a_task_was_triaged(string code, string forwarded, string declined, string merged)
+    {
+        UseLanguage(code);
+        PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
+
+        IEnumerable<string> sentences = new[]
+        {
+            new ActivityView(mona, default, Domain.Activity.ActivityKind.Forwarded, "Art", "Engineering", null),
+            new ActivityView(mona, default, Domain.Activity.ActivityKind.Declined, null, "Out of scope", null),
+            new ActivityView(mona, default, Domain.Activity.ActivityKind.MergedInto, null, null, null),
+        }.Select(entry => Render<ActivitySentence>(parameters => parameters.Add(sentence => sentence.Entry, entry))
+            .Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim()).ToList();
+
+        Assert.All(sentences.Zip([forwarded, declined, merged]), pair => Assert.EndsWith(pair.Second, pair.First));
+    }
+
+    private IRenderedComponent<TaskPane> ShowTriaged(TriageRights rights)
+    {
+        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
+        _tasks.Tasks[21] = _tasks.Tasks[21] with { Triage = rights, Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") };
+        return Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
     }
 
     private IRenderedComponent<IntakePage> Show() => Render<IntakePage>(parameters => parameters.Add(page => page.TeamId, 1));

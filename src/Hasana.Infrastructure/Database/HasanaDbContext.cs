@@ -1,4 +1,6 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.Agents;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -43,6 +45,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
 
+    public DbSet<ProjectRequiredReviewer> ProjectRequiredReviewers => Set<ProjectRequiredReviewer>();
+
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
     public DbSet<Section> Sections => Set<Section>();
@@ -69,9 +73,13 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
+    public DbSet<HandOff> HandOffs => Set<HandOff>();
+
     public DbSet<Comment> Comments => Set<Comment>();
 
     public DbSet<Mention> Mentions => Set<Mention>();
+
+    public DbSet<Attachment> Attachments => Set<Attachment>();
 
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
 
@@ -79,18 +87,38 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<WorkReview> WorkReviews => Set<WorkReview>();
 
+    public DbSet<Deliverable> Deliverables => Set<Deliverable>();
+
     public DbSet<ReviewReviewer> ReviewReviewers => Set<ReviewReviewer>();
 
     public DbSet<ReviewRound> ReviewRounds => Set<ReviewRound>();
 
     public DbSet<ReviewVerdict> ReviewVerdicts => Set<ReviewVerdict>();
 
+    public DbSet<DecisionRequest> DecisionRequests => Set<DecisionRequest>();
+
+    public DbSet<DecisionRound> DecisionRounds => Set<DecisionRound>();
+
+    public DbSet<DecisionOption> DecisionOptions => Set<DecisionOption>();
+
     public DbSet<GroupMapping> GroupMappings => Set<GroupMapping>();
 
     public DbSet<SeenGroup> SeenGroups => Set<SeenGroup>();
 
+    public DbSet<AgentClient> AgentClients => Set<AgentClient>();
+
+    public DbSet<AgentConnection> AgentConnections => Set<AgentConnection>();
+
+    public DbSet<AgentAuthorizationCode> AgentAuthorizationCodes => Set<AgentAuthorizationCode>();
+
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    /// <summary>The open tasks to reassign: those whose assignee has left the Assignee team or is deactivated.</summary>
+    public IQueryable<TaskItem> TasksToReassign =>
+        Tasks.Where(task => task.ClosedAt == null && task.AssigneeId != null && task.AssigneeTeamId != null
+                            && (task.Assignee!.DeactivatedAt != null
+                                || !TeamMemberships.Any(membership => membership.TeamId == task.AssigneeTeamId && membership.PersonId == task.AssigneeId)));
 
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);

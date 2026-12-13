@@ -22,6 +22,7 @@ Install configuration is set in the environment:
 | `Hasana__Role` | `all` | `all` serves pages and runs background jobs; `web` runs no jobs; `worker` serves no pages. Background jobs queue in PostgreSQL, so a large install can run the same image as web and worker containers with no broker. |
 | `Hasana__Redis` | none | A Redis address such as `redis:6379`. Live updates reach people on the container they are connected to; set it when you run several web containers so a change made on one reaches people on the others. Optional: one container needs only PostgreSQL. |
 | `Hasana__MigrateOnStart` | `true` | `false` stops migrating on start, so you migrate on your own schedule with `docker compose run --rm hasana migrate`, which applies pending migrations and exits. |
+| `Hasana__AttachmentsPath` | `/var/lib/hasana/attachments` in the image | The folder attached files are kept in; `docker compose` keeps it in the `attachments` volume. Web and worker containers must share it. Back it up with the database, the database first. |
 | `Hasana__UploadCeilingMegabytes` | `100` | The largest attachment size limit, in megabytes, any organisation setting may allow. Lowering it lowers a larger limit with it. |
 | `Hasana__Email__SmtpHost` | none | The SMTP server that sends invites and password reset links. Without it Hasana sends no email: invites are copied links and passwords cannot be reset by email. |
 | `Hasana__Email__SmtpPort` | `587` | The SMTP server's port. |
@@ -29,9 +30,14 @@ Install configuration is set in the environment:
 | `Hasana__Email__SmtpUsername`, `Hasana__Email__SmtpPassword` | none | The SMTP sign-in, when the server needs one. |
 | `Hasana__Email__From` | none | The address emails come from; needed with an SMTP host. |
 | `Hasana__Email__PublicUrl` | none | The address people open Hasana at, such as `https://hasana.example.com/`, which links in emails start with; needed with an SMTP host. |
+| `Hasana__PublicUrl` | `Hasana__Email__PublicUrl`, else the address of each request | The address people and agents open Hasana at, such as `https://hasana.example.com`. Agents' tokens are bound to it. Set it behind a reverse proxy that terminates TLS, where requests would otherwise read as `http`. |
 | `Hasana__SecretKey` | none | At least 32 random characters, such as the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, so a sign-in provider can be connected only once it is set. Keep it with your database backups: without it, a stored secret cannot be read. |
 
 If the sign-in provider fails and nobody can sign in, `docker compose run --rm hasana admin-link [email] [address]` prints a one-time link that signs in the workspace admin with that email, or the first workspace admin. Give your Hasana address, such as `https://hasana.example.com/`, to print the whole link; without it, open the printed path on your Hasana address. The link works within an hour.
+
+## Connect an AI agent
+
+Give an MCP client the address `https://your-hasana/mcp`, also shown under **Connected agents** in the account menu. The client opens Hasana in your browser, where you allow it to read, or to read and change, as you. A reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/` through to Hasana along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. Registering a client is open, as MCP clients expect, and Hasana does not limit the rate of requests itself; limit `/oauth/register` at the proxy if Hasana is reachable from the internet.
 
 ## Develop
 

@@ -23,6 +23,9 @@ public sealed class ReviewVerdict
 
     public DateTimeOffset At { get; set; }
 
+    /// <summary>The revision of the round when the verdict was given.</summary>
+    public int Revision { get; set; }
+
     public ReviewRound Round { get; set; } = null!;
 
     public Person Reviewer { get; set; } = null!;
