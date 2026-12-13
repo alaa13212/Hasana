@@ -1,9 +1,11 @@
 using AngleSharp.Dom;
 using Bunit;
+using Bunit.TestDoubles;
 using Hasana.Application.Activity;
 using Hasana.Application.Intake;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -39,6 +41,21 @@ public sealed class InboxPageTests : LocalisedContextBase
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<TimeProvider>(_clock);
+    }
+
+    [Fact]
+    public void A_new_agent_connection_opens_the_connected_agents_page_and_is_seen()
+    {
+        UseLanguage("en");
+        _inbox.Items.Add(new InboxItemView(4, NoticeKind.AgentConnected, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,
+            "Desk helper was connected to your account", StubInboxService.POSTED, true));
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity, 4));
+
+        Render<InboxPage>();
+
+        Assert.Equal([4L], _inbox.SeenItems);
+        Assert.Equal(ConnectedAgentsPage.ROUTE, navigation.History.First().Uri);
     }
 
     [Theory]
