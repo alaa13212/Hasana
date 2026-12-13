@@ -27,8 +27,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     [Fact]
     public async Task Every_API_call_needs_a_session_unless_it_is_open_to_anyone_on_purpose()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
-        server.CreateClient();
+        await using HasanaSession server = postgres.SharedSession();
 
         RouteEndpoint[] calls = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith($"/{RemoteRoutes.PREFIX}/", StringComparison.Ordinal))

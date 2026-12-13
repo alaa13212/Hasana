@@ -67,7 +67,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateReviewer, () => RequestAsync(_sara, _sara));
         await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => RequestAsync(_sara, _mona));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson,
-            () => _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_huda.Id + 1000] }] }, Ct));
+            () => _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [TestWorkspace.UNKNOWN_ID] }] }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownApprovalRule, () => RequestAsync(((ApprovalRule)9, null), _sara));
         foreach (int? count in new int?[] { null, 0, 3 })
             await TestWorkspace.AssertRefusedAsync(Refusal.InvalidApprovalCount, () => RequestAsync((ApprovalRule.AtLeast, count), _sara, _omar));
@@ -82,13 +82,13 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member gone = await _workspace.AddPersonAsync("Nora Aziz");
         await DeactivateAsync(gone);
 
-        List<string> offered = (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Candidates.Select(person => person.Name).ToList();
+        List<long> offered = (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Candidates.Select(person => person.Id).ToList();
 
-        Assert.Contains("Sara Nasser", offered);
-        Assert.Contains("Huda Karim", offered);
-        Assert.DoesNotContain("Gus Farouk", offered);
-        Assert.DoesNotContain("Nora Aziz", offered);
-        Assert.DoesNotContain("Mona Al-Saud", offered);
+        Assert.Contains(_sara.Id, offered);
+        Assert.Contains(_huda.Id, offered);
+        Assert.DoesNotContain(guest.Id, offered);
+        Assert.DoesNotContain(gone.Id, offered);
+        Assert.DoesNotContain(_mona.Id, offered);
         await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotReview, () => RequestAsync(guest));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => RequestAsync(gone));
     }

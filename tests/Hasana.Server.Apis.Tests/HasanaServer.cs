@@ -1,29 +1,41 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
+using System.Security.Claims;
 using Hasana.Application.Attachments;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Extensions;
+using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.SignIn;
 using Hasana.Server.Apis.LiveUpdates;
 using Hasana.Server.Client.LiveUpdates;
-using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The real Hasana server in-process against a test database, with the clock under the test's control.</summary>
 /// <param name="configure">Install configuration and test services for this server, such as its process role.</param>
-public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
+/// <param name="shouldPrepareDatabase">Whether the startup migration hosted service runs when this server starts.</param>
+public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder>? configure = null, bool shouldPrepareDatabase = false) : WebApplicationFactory<Program>
 {
     /// <summary>The install's key that encrypts organisation secrets.</summary>
     public const string SECRET_KEY = "a test key of at least thirty-two characters";
@@ -34,29 +46,54 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The time every server's clock starts at.</summary>
     public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
+    private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
+    private FakeTimeProvider _clock = new(START);
     private FakeSignInProvider? _provider;
 
-    public FakeTimeProvider Clock { get; } = new(START);
+    /// <summary>The database connection string this server runs against.</summary>
+    public string ConnectionString => connectionString;
+
+    public FakeTimeProvider Clock => _clock;
 
     /// <summary>The files attached to this server's tasks.</summary>
     public InMemoryAttachmentStorage Files { get; } = new();
 
-    /// <summary>What agents' clients do against this server.</summary>
-    internal AgentClientCalls Agents => new(this);
+    /// <summary>Per-host metadata document handlers registered on this server.</summary>
+    internal RoutedAgentClientDocuments Documents { get; } = new();
 
     /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
-    public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(Clock);
-
-    public static async Task<HasanaServer> StartAsync(PostgresContainer postgres) => new(await postgres.TakeDatabaseAsync());
+    public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(() => _clock);
 
     /// <summary>An Application interface called through the HTTP API, exactly as the Blazor client calls it.</summary>
-    public T Api<T>() where T : notnull => Api<T>(CreateClient());
+    public T Api<T>() where T : notnull => Api<T>(new CookieContainer());
 
     /// <summary>
     ///     An Application interface called through the HTTP API from a browser holding <paramref name="cookies" />, so
     ///     calls through every interface made with the same cookies share one session, on this server or another.
     /// </summary>
-    public T Api<T>(CookieContainer cookies) where T : notnull => Api<T>(CreateDefaultClient(new CookieContainerHandler(cookies)));
+    public T Api<T>(CookieContainer cookies) where T : notnull =>
+        _clients.GetOrAdd(cookies, BuildClientScope).ServiceProvider.GetRequiredService<T>();
+
+    /// <summary>Creates a browser holding a sealed session cookie for <paramref name="personId" /> stamped at <paramref name="issuedAt" />.</summary>
+    public CookieContainer CreateSessionBrowser(long personId, DateTimeOffset issuedAt)
+    {
+        CookieAuthenticationOptions options = Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        Claim id = new(ClaimTypes.NameIdentifier, personId.ToInvariantString());
+        ClaimsPrincipal principal = new(new ClaimsIdentity([id], CookieAuthenticationDefaults.AuthenticationScheme));
+        AuthenticationProperties properties = new()
+        {
+            IsPersistent = true,
+            IssuedUtc = issuedAt,
+            ExpiresUtc = issuedAt + options.ExpireTimeSpan,
+        };
+        properties.Items["hasana.rechecked-at"] = issuedAt.ToString("O", CultureInfo.InvariantCulture);
+        AuthenticationTicket ticket = new(principal, properties, CookieAuthenticationDefaults.AuthenticationScheme);
+        string sealedCookie = options.TicketDataFormat.Protect(ticket);
+        CookieContainer browser = new();
+        browser.Add(Server.BaseAddress, new Cookie(options.Cookie.Name!, sealedCookie, "/"));
+        return browser;
+    }
 
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
     public IChangeFeed ChangeFeed(CookieContainer cookies) => new ChangeFeed(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), () => Connect(cookies), NullLogger<ChangeFeed>.Instance);
@@ -86,15 +123,37 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         return (await signIn.GetStateAsync(TestContext.Current.CancellationToken)).Person;
     }
 
+    /// <summary>Restores the server's in-memory test state between pooled isolated tests.</summary>
+    public void ResetForReuse()
+    {
+        _clock = new FakeTimeProvider(START);
+        _provider?.Reset();
+        Files.Clear();
+        ClearClientCache();
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        ClearClientCache();
+        await base.DisposeAsync();
+    }
+
+    /// <summary>An isolated server session from <paramref name="postgres" />'s pool.</summary>
+    internal static Task<HasanaSession> StartAsync(PostgresContainer postgres) => postgres.TakeIsolatedSessionAsync();
+
     /// <summary>
     ///     Runs <c>admin-link</c> with <paramref name="answers" /> against this server's database as the image would,
-    ///     printing to <paramref name="output" />.
+    ///     using <paramref name="context" />.
     /// </summary>
-    internal Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers)
+    internal Task<int> RunAdminLinkAsync(CommandContext context, params string[] answers)
     {
         string[] args = [.. answers, $"--ConnectionStrings:Hasana={connectionString}"];
-        return AdminLinkCommand.RunAsync(args, new CommandContext(output, Clock));
+        return AdminLinkCommand.RunAsync(args, context);
     }
+
+    /// <summary>Runs <c>admin-link</c> using this server's clock.</summary>
+    internal Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers) =>
+        RunAdminLinkAsync(new CommandContext(output, Clock), answers);
 
     /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
     internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
@@ -103,54 +162,87 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
     };
 
+    /// <summary>Configuration for a server that serves HTTP without running the background job worker.</summary>
+    internal static void WebOnly(IWebHostBuilder builder) =>
+        builder.UseSetting(InstallConfiguration.ROLE_KEY, nameof(ProcessRole.Web));
+
     /// <summary>Configuration for a server whose install shares live updates between web containers through the Redis at <paramref name="address" />.</summary>
-    internal static Action<IWebHostBuilder> Redis(string address) => builder => builder.UseSetting(LiveUpdateSettings.REDIS_KEY, address);
+    internal static Action<IWebHostBuilder> Redis(string address) => builder =>
+    {
+        WebOnly(builder);
+        builder.UseSetting(LiveUpdateSettings.REDIS_KEY, address);
+    };
 
     /// <summary>Configuration for a worker whose install shares live updates through the Redis at <paramref name="address" />.</summary>
     internal static Action<IWebHostBuilder> WorkerOnRedis(string address) => builder =>
     {
         builder.UseSetting(InstallConfiguration.ROLE_KEY, nameof(ProcessRole.Worker));
-        Redis(address)(builder);
+        builder.UseSetting(LiveUpdateSettings.REDIS_KEY, address);
     };
 
     /// <summary>Configuration for a server whose live updates cannot be published, as when the Redis server is unreachable.</summary>
-    internal static void FailingPublisher(IWebHostBuilder builder) =>
+    internal static void FailingPublisher(IWebHostBuilder builder)
+    {
+        WebOnly(builder);
         builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher, UnreachablePublisher>());
+    }
 
     /// <summary>Configuration for a server whose live updates never finish publishing, as when the Redis server accepts the connection and then says nothing.</summary>
-    internal static void HangingPublisher(IWebHostBuilder builder) =>
+    internal static void HangingPublisher(IWebHostBuilder builder)
+    {
+        WebOnly(builder);
         builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher, SilentPublisher>());
+    }
 
     /// <summary>Configuration for a server whose install sends email, into <paramref name="outbox" />.</summary>
     internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
     {
+        WebOnly(builder);
         builder.UseSetting("Hasana:Email:PublicUrl", Outbox.PUBLIC_URL);
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(outbox));
     };
 
     /// <summary>Configuration for a server whose notices also go through <paramref name="channel" />.</summary>
     internal static Action<IWebHostBuilder> Notices(RecordingNoticeChannel channel) => builder =>
+    {
+        WebOnly(builder);
         builder.ConfigureTestServices(services => services.AddSingleton<INoticeChannel>(channel));
+    };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.UseSetting("ConnectionStrings:Hasana", connectionString);
         builder.UseSetting(OrganisationSecrets.KEY_SETTING, SECRET_KEY);
         builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton<TimeProvider>(Clock);
+            if (!shouldPrepareDatabase)
+            {
+                ServiceDescriptor? prepare = services.FirstOrDefault(descriptor => descriptor.ImplementationType == typeof(PrepareDatabaseOnStart));
+                if (prepare is not null)
+                    services.Remove(prepare);
+            }
+
+            services.AddHttpContextAccessor();
+            services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => _clock));
             services.AddSingleton<IAttachmentStorage>(Files);
+            services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
             services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Provider);
+            services.AddSingleton<IHostResolver>(Documents);
+            services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
         });
         configure?.Invoke(builder);
     }
 
-    private static T Api<T>(HttpClient client) where T : notnull
+    private IServiceScope BuildClientScope(CookieContainer cookies) =>
+        TestApiClientFactory.CreateScope(CreateDefaultClient(new CookieContainerHandler(cookies)));
+
+    private void ClearClientCache()
     {
-        ServiceCollection services = new();
-        services.AddSingleton(client);
-        services.AddApplicationClient();
-        return services.BuildServiceProvider().GetRequiredService<T>();
+        foreach (IServiceScope scope in _clients.Values)
+            scope.Dispose();
+
+        _clients.Clear();
     }
 
     private sealed class SilentPublisher : IChangePublisher

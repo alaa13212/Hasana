@@ -61,6 +61,6 @@ public sealed class FollowerTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await huda.QuickAddAsync(secret, "Plan the reorg");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Followers.FollowTaskAsync(task, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Followers.UnfollowTaskAsync(task + 100, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Followers.UnfollowTaskAsync(TestWorkspace.UNKNOWN_ID, Ct));
     }
 }

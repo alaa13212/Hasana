@@ -13,7 +13,7 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What an agent's client does against a server, over the same HTTP a real one uses.</summary>
-internal sealed class AgentClientCalls(HasanaServer server)
+internal sealed class AgentClientCalls(HasanaSession server)
 {
     public const string RETURN_ADDRESS = "http://127.0.0.1:5000/callback";
 

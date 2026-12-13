@@ -265,7 +265,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).ArchiveAsync(itemId, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.OneDay }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => _hudaInbox.ArchiveAsync(itemId + 100, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => _hudaInbox.ArchiveAsync(TestWorkspace.UNKNOWN_ID, Ct));
         Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
     }
 
@@ -410,7 +410,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await InboxOf(lead).GetItemsAsync(InboxQueue.Activity, Ct)).Kind);
         Assert.Empty(await InboxOf(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
         await using HasanaDbContext saved = _workspace.OpenDatabase();
-        Assert.Equal([lead.Id], await saved.InboxItems.Select(item => item.RecipientId).ToListAsync(Ct));
+        Assert.Equal([lead.Id], await saved.InboxItems.Where(item => item.TaskId == _task).Select(item => item.RecipientId).ToListAsync(Ct));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Hasana.Application.Email;
 
 namespace Hasana.Server.Apis.Tests;
@@ -9,9 +10,7 @@ public sealed class Outbox : IEmailSender
     public const string PUBLIC_URL = "https://hasana.example/";
 
     private readonly List<EmailMessage> _sent = new();
-
-    /// <summary>Whether sending throws, as an unreachable SMTP server does.</summary>
-    public bool ShouldFail { get; set; }
+    private readonly ConcurrentDictionary<string, byte> _failingRecipients = new(StringComparer.OrdinalIgnoreCase);
 
     public bool CanSend => true;
 
@@ -26,7 +25,7 @@ public sealed class Outbox : IEmailSender
 
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        if (ShouldFail)
+        if (_failingRecipients.ContainsKey(message.To))
             throw new InvalidOperationException("The test SMTP server is unreachable.");
 
         lock (_sent)
@@ -35,11 +34,27 @@ public sealed class Outbox : IEmailSender
         return Task.CompletedTask;
     }
 
+    /// <summary>Every email sent to <paramref name="to" />.</summary>
+    public IReadOnlyList<EmailMessage> SentTo(string to) =>
+        Sent.Where(email => string.Equals(email.To, to, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>Makes sending to <paramref name="to" /> throw until the returned handle is disposed.</summary>
+    public IDisposable FailFor(string to)
+    {
+        _failingRecipients[to] = 0;
+        return new FailingRecipient(_failingRecipients, to);
+    }
+
     /// <summary>The secret in the link of the last email sent to <paramref name="to" />.</summary>
     public string LastTokenTo(string to)
     {
-        EmailMessage message = Sent.Last(sent => sent.To == to);
+        EmailMessage message = Sent.Last(sent => string.Equals(sent.To, to, StringComparison.OrdinalIgnoreCase));
         string link = message.Body.ReplaceLineEndings("\n").Split('\n').Single(line => line.StartsWith(PUBLIC_URL, StringComparison.Ordinal));
         return Uri.UnescapeDataString(link[(link.LastIndexOf('/') + 1)..]);
+    }
+
+    private sealed class FailingRecipient(ConcurrentDictionary<string, byte> recipients, string address) : IDisposable
+    {
+        public void Dispose() => recipients.TryRemove(address, out _);
     }
 }

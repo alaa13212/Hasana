@@ -20,7 +20,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task A_fresh_install_is_not_set_up_and_nobody_is_signed_in()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
 
         SignInState state = await server.Api<ISignInService>().GetStateAsync(Ct);
 
@@ -31,7 +31,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_signs_the_first_workspace_admin_in()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer browser = new();
 
         await server.Api<ISetupService>(browser).SetUpAsync(Form(), Ct);
@@ -46,12 +46,11 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_stores_the_organisation_settings_in_the_database()
     {
-        string database = await postgres.TakeDatabaseAsync();
-        await using HasanaServer server = new(database);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
 
         await server.Api<ISetupService>().SetUpAsync(Form(form => form.WorkWeek = [DayOfWeek.Monday, DayOfWeek.Sunday, DayOfWeek.Monday]), Ct);
 
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         Organisation organisation = await db.Organisations.SingleAsync(Ct);
         Assert.Equal("Al-Noor Studio", organisation.Name);
         Assert.Equal("Asia/Riyadh", organisation.TimeZone);
@@ -66,12 +65,11 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task The_first_workspace_admin_keeps_the_language_they_set_up_in_not_the_workspace_default()
     {
-        string database = await postgres.TakeDatabaseAsync();
-        await using HasanaServer server = new(database);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
 
         await server.Api<ISetupService>().SetUpAsync(Form(form => form.AdminLanguage = Language.ENGLISH), Ct);
 
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         Assert.Same(Language.ARABIC, (await db.Organisations.SingleAsync(Ct)).DefaultLanguage);
         Assert.Same(Language.ENGLISH, (await db.People.SingleAsync(Ct)).Language);
     }
@@ -79,7 +77,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_refuses_a_password_under_14_characters_and_creates_nobody()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
             server.Api<ISetupService>().SetUpAsync(Form(form => form.Password = "13 characters"), Ct));
@@ -91,7 +89,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Once_set_up_setup_is_refused()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         ISetupService setup = server.Api<ISetupService>();
         await setup.SetUpAsync(Form(), Ct);
 
@@ -103,15 +101,14 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Two_setups_at_once_create_one_workspace_admin()
     {
-        string database = await postgres.TakeDatabaseAsync();
-        await using HasanaServer server = new(database);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         ISetupService setup = server.Api<ISetupService>();
 
         Task[] setups = [setup.SetUpAsync(Form(), Ct), setup.SetUpAsync(Form(form => form.AdminEmail = "second@example.com"), Ct)];
         await Assert.ThrowsAsync<RefusedException>(() => Task.WhenAll(setups));
 
         Assert.Equal(1, setups.Count(task => task.IsCompletedSuccessfully));
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         Assert.Equal(1, await db.People.CountAsync(Ct));
     }
 
