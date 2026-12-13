@@ -1,4 +1,3 @@
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -16,11 +15,12 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ICurrentSession session, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -160,7 +160,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long personId = form.PersonId!.Value;
         await changes.ChangeProjectAsync(form.ProjectId, () => changes.DeleteInBulkAsync(
             db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId),
-            [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, form.ProjectId)], cancellationToken), cancellationToken);
+            reach.ProjectAccess(form.ProjectId), cancellationToken), cancellationToken);
     }
 
     public async Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)
@@ -169,7 +169,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, () => changes.UpdateInBulkAsync(
             new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
                 setters => setters.SetProperty(project => project.Visibility, form.Visibility),
-                [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, form.ProjectId)]), cancellationToken), cancellationToken);
+                reach.ProjectAccess(form.ProjectId)), cancellationToken), cancellationToken);
     }
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)

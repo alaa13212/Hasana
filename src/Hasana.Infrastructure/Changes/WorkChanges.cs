@@ -60,14 +60,14 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
     {
         RequireOpenChange();
         await update.Rows.ExecuteUpdateAsync(update.Set, cancellationToken);
-        reach.Record(db, update.Reaches);
+        reach.Record(db, update.Items);
     }
 
-    public async Task DeleteInBulkAsync<T>(IQueryable<T> rows, IReadOnlyList<LiveItem> reaches, CancellationToken cancellationToken) where T : class
+    public async Task DeleteInBulkAsync<T>(IQueryable<T> rows, IReadOnlyList<LiveItem> items, CancellationToken cancellationToken) where T : class
     {
         RequireOpenChange();
         await rows.ExecuteDeleteAsync(cancellationToken);
-        reach.Record(db, reaches);
+        reach.Record(db, items);
     }
 
     private static FormattableString ProjectHold(long projectId) => $"SELECT 1 FROM projects WHERE id = {projectId} FOR NO KEY UPDATE";

@@ -75,13 +75,13 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
         return true;
     }
 
-    private async Task ChangedAsync(LiveItem item) => await RunAsync(CallbacksOf(item));
+    private async Task ChangedAsync(LiveItem item) => await RunAsync(CallbacksOf(item), item);
 
     /// <summary>Watches every item again and runs every callback after the connection returned.</summary>
     private async Task RefreshAsync(string? connectionId)
     {
         await WatchAllAsync();
-        await RunAsync(AllCallbacks());
+        await RunAsync(AllCallbacks(), item: null);
     }
 
     private async Task WatchAllAsync()
@@ -135,7 +135,7 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
             return _watchers.Values.SelectMany(callbacks => callbacks).Distinct().ToList();
     }
 
-    private async Task RunAsync(List<Func<Task>> callbacks)
+    private async Task RunAsync(List<Func<Task>> callbacks, LiveItem? item)
     {
         foreach (Func<Task> callback in callbacks)
         {
@@ -145,7 +145,10 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
             }
             catch (Exception exception)
             {
-                logger.LogError(exception, "Live updates: a watcher failed to handle an update");
+                if (item is { } changed)
+                    logger.LogError(exception, "Live updates: a watcher failed to handle an update for {Kind} {Id}", changed.Kind, changed.Id);
+                else
+                    logger.LogError(exception, "Live updates: a watcher failed to handle a reconnect refresh");
             }
         }
     }

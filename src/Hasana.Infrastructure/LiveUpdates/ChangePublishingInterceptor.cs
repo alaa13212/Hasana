@@ -6,25 +6,31 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Infrastructure.LiveUpdates;
 
-/// <summary>Tells everyone watching the projects, sections and tasks a save changed once the change has committed.</summary>
+/// <summary>Tells everyone watching a live-update item that a save changed it once the change has committed.</summary>
 internal sealed class ChangePublishingInterceptor(ILiveReach reach) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
-    private IReadOnlyList<LiveItem> _pending = [];
+    private IReadOnlyList<PendingChange> _pending = [];
 
     public static ChangePublishingInterceptor Create(IServiceProvider provider) =>
         new(provider.GetRequiredService<ILiveReach>());
 
-    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
-        _pending = await reach.ReachOfSaveAsync((HasanaDbContext)eventData.Context!, cancellationToken);
-        return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        _pending = reach.CaptureSave((HasanaDbContext)eventData.Context!);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
-    public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
     {
-        reach.Record((HasanaDbContext)eventData.Context!, _pending);
+        if (_pending.Count == 0)
+            return result;
+
+        IReadOnlyList<PendingChange> pending = _pending;
         _pending = [];
-        return ValueTask.FromResult(result);
+        HasanaDbContext db = (HasanaDbContext)eventData.Context!;
+        IReadOnlyList<LiveItem> items = await reach.ResolveSaveAsync(db, pending, cancellationToken);
+        reach.Record(db, items);
+        return result;
     }
 
     public ValueTask<DbTransaction> TransactionStartedAsync(DbConnection connection, TransactionEndEventData eventData, DbTransaction result, CancellationToken cancellationToken = default)

@@ -11,12 +11,13 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IActivityLog activity, IVisibility visibility) : ITaskHomeService
+internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IActivityLog activity, IVisibility visibility, ILiveReach reach) : ITaskHomeService
 {
     public async Task AddHomeAsync(AddHomeForm form, CancellationToken cancellationToken)
     {
@@ -95,13 +96,8 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
     {
         IQueryable<TaskItem> affected = db.Tasks.Where(item => item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id));
         long[] affectedIds = await affected.Select(item => item.Id).ToArrayAsync(cancellationToken);
-        LiveItem[] reaches =
-        [
-            new LiveItem(LiveItemKind.Project, task.ProjectId),
-            new LiveItem(LiveItemKind.Project, projectId),
-            .. affectedIds.Select(id => new LiveItem(LiveItemKind.Task, id)),
-        ];
-        await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected, setters => setters.SetProperty(item => item.ProjectId, projectId), reaches), cancellationToken);
+        IReadOnlyList<LiveItem> items = reach.HandOver(new HandOverReach(task.ProjectId, projectId, affectedIds));
+        await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected, setters => setters.SetProperty(item => item.ProjectId, projectId), items), cancellationToken);
         task.ProjectId = projectId;
     }
 

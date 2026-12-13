@@ -44,6 +44,6 @@ internal interface IWorkChanges
     /// <summary>Updates rows in bulk within the open change, publishing live updates for its targets when it commits.</summary>
     Task UpdateInBulkAsync<T>(BulkUpdate<T> update, CancellationToken cancellationToken) where T : class;
 
-    /// <summary>Deletes rows in bulk within the open change, publishing live updates for <paramref name="reaches" /> when it commits.</summary>
-    Task DeleteInBulkAsync<T>(IQueryable<T> rows, IReadOnlyList<LiveItem> reaches, CancellationToken cancellationToken) where T : class;
+    /// <summary>Deletes rows in bulk within the open change, publishing live updates for <paramref name="items" /> when it commits.</summary>
+    Task DeleteInBulkAsync<T>(IQueryable<T> rows, IReadOnlyList<LiveItem> items, CancellationToken cancellationToken) where T : class;
 }
