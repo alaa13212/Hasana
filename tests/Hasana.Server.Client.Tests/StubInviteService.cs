@@ -15,6 +15,9 @@ internal sealed class StubInviteService : IInviteService
     /// <summary>What listing refuses with, or null to list <see cref="Waiting" />.</summary>
     public Refusal? ListRefusal { get; set; }
 
+    /// <summary>What resending refuses with, or null to resend.</summary>
+    public Refusal? ResendRefusal { get; set; }
+
     /// <summary>What opening and accepting the invite refuse with, or null to let them through.</summary>
     public Refusal? LinkRefusal { get; set; }
 
@@ -37,6 +40,9 @@ internal sealed class StubInviteService : IInviteService
 
     public Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken)
     {
+        if (ResendRefusal is { } refusal)
+            throw new RefusedException(refusal);
+
         Resends.Add(inviteId);
         return Task.FromResult(new SentInvite(inviteId, TOKEN, IsEmailed));
     }

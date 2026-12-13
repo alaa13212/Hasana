@@ -1866,6 +1866,9 @@
   <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
     <value>Reopen the task before handing it off.</value>
   </data>
+  <data name="RefusalClosedTaskNotSentToTeam" xml:space="preserve">
+    <value>Reopen the task before sending it to a team.</value>
+  </data>
   <data name="FeedModeReviews" xml:space="preserve">
     <value>Reviews</value>
   </data>

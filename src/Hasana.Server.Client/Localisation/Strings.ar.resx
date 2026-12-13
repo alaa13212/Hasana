@@ -1866,6 +1866,9 @@
   <data name="RefusalClosedTaskNotHandedOff" xml:space="preserve">
     <value>أعد فتح المهمة قبل تسليمها.</value>
   </data>
+  <data name="RefusalClosedTaskNotSentToTeam" xml:space="preserve">
+    <value>أعد فتح المهمة قبل إرسالها إلى فريق.</value>
+  </data>
   <data name="FeedModeReviews" xml:space="preserve">
     <value>المراجعات</value>
   </data>

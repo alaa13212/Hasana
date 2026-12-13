@@ -95,6 +95,23 @@ public sealed class InvitesPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_refused_resend_is_explained_until_one_succeeds()
+    {
+        UseLanguage("en");
+        _invites.Waiting.Add(new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false));
+        _invites.ResendRefusal = Refusal.UnknownInvite;
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        page.Find("#invite-7 button").Click();
+        Assert.Single(page.FindAll("[role=alert]"));
+
+        _invites.ResendRefusal = null;
+        page.Find("#invite-7 button").Click();
+        Assert.Empty(page.FindAll("[role=alert]"));
+        Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent);
+    }
+
+    [Fact]
     public void A_member_who_is_not_a_workspace_admin_is_told_so_and_sees_no_form()
     {
         UseLanguage("en");
