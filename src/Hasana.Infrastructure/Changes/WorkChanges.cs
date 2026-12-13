@@ -1,0 +1,73 @@
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
+
+namespace Hasana.Infrastructure.Changes;
+
+internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjectAccess projects) : IWorkChanges
+{
+    public Task ChangeTaskAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
+        ChangeTasksAsync([taskId], async () => await decide(await tasks.FindForChangeAsync(taskId, cancellationToken)), cancellationToken);
+
+    public Task ChangeTaskAsReaderAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
+        ChangeTasksAsync([taskId], async () => await decide(await tasks.RequireReadAsync(taskId, cancellationToken)), cancellationToken);
+
+    public Task ChangeTasksAsync(long[] taskIds, Func<Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", decide, cancellationToken);
+
+    public Task ChangeProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync(ProjectHold(projectId), async () =>
+        {
+            await projects.RequireWorkOnProjectAsync(projectId, cancellationToken);
+            await decide();
+        }, cancellationToken);
+
+    public Task ChangeProjectAsReaderAsync(long projectId, Func<Project, Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync(ProjectHold(projectId), async () => await decide(await projects.RequireReadAsync(projectId, cancellationToken)), cancellationToken);
+
+    public async Task AddProjectAsync(Project project, CancellationToken cancellationToken)
+    {
+        db.Projects.Add(project);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SaveSoFarAsync(CancellationToken cancellationToken)
+    {
+        RequireOpenChange();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateInBulkAsync<T>(IQueryable<T> rows, Action<UpdateSettersBuilder<T>> set, CancellationToken cancellationToken) where T : class
+    {
+        RequireOpenChange();
+        await rows.ExecuteUpdateAsync(set, cancellationToken);
+    }
+
+    public async Task DeleteInBulkAsync<T>(IQueryable<T> rows, CancellationToken cancellationToken) where T : class
+    {
+        RequireOpenChange();
+        await rows.ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private static FormattableString ProjectHold(long projectId) => $"SELECT 1 FROM projects WHERE id = {projectId} FOR NO KEY UPDATE";
+
+    private void RequireOpenChange()
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Call this only from the decision of a change");
+    }
+
+    /// <summary>Runs <paramref name="decide" /> on fresh data while <paramref name="hold" /> holds its rows, and saves.</summary>
+    private Task ChangeHoldingAsync(FormattableString hold, Func<Task> decide, CancellationToken cancellationToken) =>
+        db.ChangeHoldingAsync(hold, async () =>
+        {
+            db.ChangeTracker.Clear();
+            await decide();
+            await db.SaveChangesAsync(cancellationToken);
+        });
+}

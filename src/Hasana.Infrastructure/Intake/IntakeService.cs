@@ -14,6 +14,8 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -23,7 +25,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Intake;
 
-internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, ITaskAccess tasks, ITriageGate triage, IIntakeArrivals arrivals, IAutomaticFollowing following, ITaskReviews reviews, ICommentService comments, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IIntakeService
+internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IVisibility visibility, ITaskAccess tasks, ITriageGate triage, IIntakeArrivals arrivals, IAutomaticFollowing following, ITaskReviews reviews, ICommentWriter comments, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IIntakeService
 {
     public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(long teamId, CancellationToken cancellationToken)
     {
@@ -54,31 +56,29 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            TaskItem task = await RequireTriageAsync(form.TaskId, cancellationToken);
+            await RequireTriageAsync(task, cancellationToken);
             if (task.RequesterId is null)
                 throw new RefusedException(Refusal.NoRequester);
 
-            long commentId = await comments.AddCommentAsync(new NewCommentForm { TaskId = task.Id, Body = form.Question }, cancellationToken);
-            Comment question = await db.Comments.SingleAsync(comment => comment.Id == commentId, cancellationToken);
+            Comment question = await comments.AddAsync(new NewCommentForm { TaskId = task.Id, Body = form.Question }, cancellationToken);
+            await changes.SaveSoFarAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.AskedRequester));
             await notices.ProduceQuestionAsync(task, question, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task DeclineAsync(DeclineForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            TaskItem task = await RequireTriageAsync(form.TaskId, cancellationToken);
+            await RequireTriageAsync(task, cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.Declined, To: form.Reason.Trim()));
             await RejectAsync(task, cancellationToken);
             await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task<IReadOnlyList<OriginalChoice>> GetOriginalsAsync(long taskId, CancellationToken cancellationToken)
@@ -101,9 +101,10 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
     {
         RefusalRules.Enforce(form);
         long originalId = form.OriginalId!.Value;
-        await db.ChangeHoldingTasksAsync([form.TaskId, originalId], async () =>
+        await changes.ChangeTasksAsync([form.TaskId, originalId], async () =>
         {
-            TaskItem task = await RequireTriageAsync(form.TaskId, cancellationToken);
+            TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+            await RequireTriageAsync(task, cancellationToken);
             if (originalId == task.Id)
                 throw new RefusedException(Refusal.MergeIntoItself);
 
@@ -115,17 +116,16 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
             activity.Record(original, new ActivityChange(ActivityKind.MergedFrom, To: task.Name, TargetId: task.Id));
             await RejectAsync(task, cancellationToken);
             await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            TaskItem task = await RequireTriageAsync(form.TaskId, cancellationToken);
+            await RequireTriageAsync(task, cancellationToken);
             if (teamId == task.AssigneeTeamId)
                 throw new RefusedException(Refusal.AlreadyInThatIntake);
 
@@ -133,15 +133,15 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
                 throw new RefusedException(Refusal.UnknownTeam);
 
             await arrivals.SendAsync(task, new AssignmentPlacement(teamId), cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
-        await db.ChangeHoldingTasksAsync([taskId], async () =>
+        await changes.ChangeTasksAsync([taskId], async () =>
         {
             await db.HoldPersonSharedAsync(session.RequirePersonId(), cancellationToken);
-            TaskItem task = await RequireWaitingAsync(taskId, cancellationToken);
+            TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+            RequireWaiting(task);
             if (!await triage.MayClaimAsync(task, cancellationToken))
                 throw new RefusedException(Refusal.ClaimNotAllowed);
 
@@ -149,21 +149,21 @@ internal sealed class IntakeService(HasanaDbContext db, IVisibility visibility, 
             activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: claimerId));
             await following.FollowAsync(task, claimerId, cancellationToken);
             task.Place(new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId));
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
 
-    /// <summary>A task the caller may read that waits in an Intake.</summary>
-    private async Task<TaskItem> RequireWaitingAsync(long taskId, CancellationToken cancellationToken)
+    /// <summary>Refuses unless the task waits in an Intake.</summary>
+    private static void RequireWaiting(TaskItem task)
     {
-        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-        return task.IsInIntake ? task : throw new RefusedException(Refusal.NotInIntake);
+        if (!task.IsInIntake)
+            throw new RefusedException(Refusal.NotInIntake);
     }
 
-    /// <summary>A task waiting in an Intake the caller triages.</summary>
-    private async Task<TaskItem> RequireTriageAsync(long taskId, CancellationToken cancellationToken)
+    /// <summary>Refuses unless the task waits in an Intake the caller triages.</summary>
+    private async Task RequireTriageAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        TaskItem task = await RequireWaitingAsync(taskId, cancellationToken);
-        return await triage.MayTriageAsync(task, cancellationToken) ? task : throw new RefusedException(Refusal.TriageNotAllowed);
+        RequireWaiting(task);
+        if (!await triage.MayTriageAsync(task, cancellationToken))
+            throw new RefusedException(Refusal.TriageNotAllowed);
     }
 
     /// <summary>Makes the task Rejected, ending the round of a review of it and withdrawing its open Decision requests.</summary>

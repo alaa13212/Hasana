@@ -5,7 +5,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>One part of the work under review, with its own reviewers, approval rule and numbered rounds.</summary>
 [Index(nameof(ReviewId))]
-public sealed class Deliverable
+public sealed class Deliverable : IWorkRecord
 {
     public const int MAX_NAME_LENGTH = 100;
 

@@ -1,7 +1,7 @@
-using Hasana.Application.Sections;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -12,13 +12,14 @@ using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, IVisibility visibility, ICurrentSession session, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ICurrentSession session, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -45,9 +46,8 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             throw new RefusedException(Refusal.UnknownPerson);
 
         Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, Visibility = form.Visibility, TeamId = teamId, CreatedAt = clock.GetUtcNow() };
-        db.Projects.Add(project);
         db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
-        await db.SaveChangesAsync(cancellationToken);
+        await changes.AddProjectAsync(project, cancellationToken);
         return project.Id;
     }
 
@@ -93,40 +93,32 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        int last = await db.Sections.Where(section => section.ProjectId == form.ProjectId).MaxAsync(section => (int?)section.Position, cancellationToken) ?? 0;
-        Section added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = last + 1 };
-        db.Sections.Add(added);
-        await db.SaveChangesAsync(cancellationToken);
-        return added.Id;
+        Section? added = null;
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            int last = await db.Sections.Where(section => section.ProjectId == form.ProjectId).MaxAsync(section => (int?)section.Position, cancellationToken) ?? 0;
+            added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = last + 1 };
+            db.Sections.Add(added);
+        }, cancellationToken);
+        return added!.Id;
     }
 
     public async Task RenameSectionAsync(RenameSectionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.OwnerId, cancellationToken);
-        await db.ChangeResolvingConflictsAsync(async () =>
-        {
-            (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId).Name = form.Name.Trim();
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        await changes.ChangeProjectAsync(form.OwnerId, async () =>
+            (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId).Name = form.Name.Trim(), cancellationToken);
     }
 
-    public async Task MoveSectionAsync(MoveSectionForm form, CancellationToken cancellationToken)
-    {
-        await access.RequireWorkOnProjectAsync(form.OwnerId, cancellationToken);
-        await db.ChangeResolvingConflictsAsync(async () =>
+    public async Task MoveSectionAsync(MoveSectionForm form, CancellationToken cancellationToken) =>
+        await changes.ChangeProjectAsync(form.OwnerId, async () =>
         {
             List<Section> sections = await ReadSectionsAsync(form.OwnerId, cancellationToken);
             sections.Move(sections.Require(form.SectionId), form.Places);
-            await db.SaveChangesAsync(cancellationToken);
-        });
-    }
+        }, cancellationToken);
 
-    public async Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken)
-    {
-        await access.RequireWorkOnProjectAsync(form.OwnerId, cancellationToken);
-        await db.ChangeResolvingConflictsAsync(async () =>
+    public async Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
+        await changes.ChangeProjectAsync(form.OwnerId, async () =>
         {
             Section section = (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId);
             List<TaskHome> homes = await db.TaskHomes.Where(home => home.ProjectId == form.OwnerId && (home.SectionId == section.Id || home.SectionId == null))
@@ -134,9 +126,7 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             List<TaskHome> loose = homes.Where(home => home.SectionId is null).ToList();
             homes.Where(home => home.SectionId is not null).ToList().MoveToNoSection(loose);
             db.Sections.Remove(section);
-            await db.SaveChangesAsync(cancellationToken);
-        });
-    }
+        }, cancellationToken);
 
     public async Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -152,32 +142,30 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
     public async Task AddMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         long personId = form.PersonId!.Value;
-        if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
-            throw new RefusedException(Refusal.UnknownPerson);
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
+                throw new RefusedException(Refusal.UnknownPerson);
 
-        if (await db.ProjectMembers.AnyAsync(member => member.ProjectId == form.ProjectId && member.PersonId == personId, cancellationToken))
-            return;
-
-        db.ProjectMembers.Add(new ProjectMember { ProjectId = form.ProjectId, PersonId = personId });
-        await db.SaveChangesAsync(cancellationToken);
+            if (!await db.ProjectMembers.AnyAsync(member => member.ProjectId == form.ProjectId && member.PersonId == personId, cancellationToken))
+                db.ProjectMembers.Add(new ProjectMember { ProjectId = form.ProjectId, PersonId = personId });
+        }, cancellationToken);
     }
 
     public async Task RemoveMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         long personId = form.PersonId!.Value;
-        await db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
+        await changes.ChangeProjectAsync(form.ProjectId, () => changes.DeleteInBulkAsync(
+            db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId), cancellationToken), cancellationToken);
     }
 
     public async Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        await db.Projects.Where(project => project.Id == form.ProjectId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(project => project.Visibility, form.Visibility), cancellationToken);
+        await changes.ChangeProjectAsync(form.ProjectId, () => changes.UpdateInBulkAsync(db.Projects.Where(project => project.Id == form.ProjectId),
+            setters => setters.SetProperty(project => project.Visibility, form.Visibility), cancellationToken), cancellationToken);
     }
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)
@@ -195,13 +183,12 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
     public async Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        Project owned = await access.RequireReadAsync(form.ProjectId, cancellationToken);
-        if (!await access.CanLeadAsync(owned.TeamId, cancellationToken))
-            throw new RefusedException(Refusal.ReviewRulesNotAllowed);
-
         List<long> wanted = form.RequiredReviewerIds.Distinct().ToList();
-        await db.ChangeHoldingProjectAsync(form.ProjectId, async () =>
+        await changes.ChangeProjectAsReaderAsync(form.ProjectId, async owned =>
         {
+            if (!await access.CanLeadAsync(owned.TeamId, cancellationToken))
+                throw new RefusedException(Refusal.ReviewRulesNotAllowed);
+
             Project project = await db.Projects.Include(item => item.RequiredReviewers).SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
             List<long> added = wanted.Where(id => project.RequiredReviewers.All(rule => rule.PersonId != id)).ToList();
             if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Count)
@@ -211,8 +198,7 @@ internal sealed class ProjectService(HasanaDbContext db, IProjectAccess access, 
             project.ShouldCountStaleApprovals = form.ShouldCountStaleApprovals;
             project.RequiredReviewers.RemoveAll(rule => !wanted.Contains(rule.PersonId));
             project.RequiredReviewers.AddRange(added.Select(id => new ProjectRequiredReviewer { PersonId = id }));
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)

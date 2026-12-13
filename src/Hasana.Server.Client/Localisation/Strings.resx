@@ -645,6 +645,12 @@
   <data name="RefusalDescriptionTooLong" xml:space="preserve">
     <value>The description is too long. Shorten it.</value>
   </data>
+  <data name="RefusalDescriptionChanged" xml:space="preserve">
+    <value>Someone else changed the description. Read theirs, add what you need to yours, then save again.</value>
+  </data>
+  <data name="DescriptionChangedNote" xml:space="preserve">
+    <value>The description changed while you were typing. This is how it reads now; your text is kept below.</value>
+  </data>
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>Choose one of the task statuses.</value>
   </data>

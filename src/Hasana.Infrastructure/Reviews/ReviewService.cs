@@ -7,6 +7,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -15,14 +16,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IReviewService
+internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IReviewService
 {
     public async Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             if (task.IsClosed)
                 throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
@@ -47,16 +47,14 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
 
             activity.FollowReviews(new ReviewedTask(task, state with { Work = added }), now);
             await notices.ProduceReviewRequestedAsync(task, asked.SelectMany(terms => terms.ReviewerIds).Distinct().ToList(), cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             if (task.IsClosed)
@@ -112,19 +110,17 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             if (review.Deliverables.Any(deliverable => !deliverable.IsOver))
                 activity.FollowReviewsFrom(new ReviewedTask(task, state), standing);
 
-            await db.SaveChangesAsync(cancellationToken);
+            await changes.SaveSoFarAsync(cancellationToken);
             List<long> told = review.Deliverables.Where(deliverable => !deliverable.IsOver)
                 .SelectMany(deliverable => deliverable.Reviewers.Where(reviewer => !before.Contains((deliverable.Id, reviewer.PersonId))).Select(reviewer => reviewer.PersonId))
                 .Distinct()
                 .ToList();
             await notices.ProduceReviewRequestedAsync(task, told, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
-    public Task CancelRequestAsync(long taskId, CancellationToken cancellationToken) => db.ChangeHoldingTasksAsync([taskId], async () =>
+    public Task CancelRequestAsync(long taskId, CancellationToken cancellationToken) => changes.ChangeTaskAsync(taskId, async task =>
     {
-        TaskItem task = await tasks.FindForChangeAsync(taskId, cancellationToken);
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
         if (!review.IsPending)
@@ -136,13 +132,10 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
         activity.Record(task, new ActivityChange(ActivityKind.ReviewCancelled));
         if (didWait && review.IsWithdrawn)
             activity.FollowReviews(new ReviewedTask(task, state), now);
+    }, cancellationToken);
 
-        await db.SaveChangesAsync(cancellationToken);
-    });
-
-    public Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken) => db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+    public Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken) => changes.ChangeTaskAsync(form.TaskId, async task =>
     {
-        TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
         Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
@@ -169,15 +162,13 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             activity.FollowReviews(new ReviewedTask(task, state), now);
 
         await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.ToList(), cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-    });
+    }, cancellationToken);
 
     public async Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
@@ -192,8 +183,7 @@ internal sealed class ReviewService(HasanaDbContext db, ITaskAccess tasks, ITask
             activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
 
             await notices.ProduceVerdictAsync(task, verdict, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken)

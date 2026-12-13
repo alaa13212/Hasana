@@ -170,8 +170,15 @@
 
             @if (task.CanEdit)
             {
-                <RefusalForm Id="task-form" Model="_description" Send="SaveDescriptionAsync" SubmitText="@Localizer["SaveTask"]" Class="task-form" OnAccepted="ReloadDescriptionAsync">
+                <RefusalForm Id="task-form" Model="_description" Send="SaveDescriptionAsync" SubmitText="@Localizer["SaveTask"]" Class="task-form" OnAccepted="ReloadDescriptionAsync" OnRefused="RefreshRefusedAsync">
                     <FormSection>
+                        @if (_isDescriptionOvertaken)
+                        {
+                            <div id="task-description-changed" class="alert alert-warning alert-soft flex flex-col items-stretch gap-2 text-sm" role="status">
+                                <p>@Localizer["DescriptionChangedNote"]</p>
+                                <DescriptionView Html="@task.DescriptionHtml"/>
+                            </div>
+                        }
                         <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
                                        ImagePlace="@(new AttachmentPlace { TaskId = TaskId })" OnImageSent="ReloadAsync" @bind-Value="_description.Description"/>
                     </FormSection>
@@ -179,16 +186,7 @@
             }
             else
             {
-                <div class="task-description rich-text" dir="auto">
-                    @if (task.Description.Length == 0)
-                    {
-                        <p>@Localizer["NoDescription"]</p>
-                    }
-                    else
-                    {
-                        <RichHtml Html="@task.DescriptionHtml"/>
-                    }
-                </div>
+                <DescriptionView Html="@task.DescriptionHtml"/>
             }
 
             @if (task.CanEdit || task.Attachments is [_, ..])
@@ -221,8 +219,8 @@
     /// <summary>What of each project of the task changes what the pane shows: its sections, custom fields and tags.</summary>
     private static readonly LiveItemKind[] HOME_KINDS = [LiveItemKind.Project, LiveItemKind.ProjectFields, LiveItemKind.ProjectTags];
 
-    private readonly TaskEditForm _name = new();
-    private readonly TaskEditForm _description = new();
+    private readonly TaskRenameForm _name = new();
+    private readonly TaskDescriptionForm _description = new();
     private readonly ReturnTaskForm _return = new();
     private TaskFeed? _feed;
     private TaskDetail? _task;
@@ -230,6 +228,7 @@
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TeamChoice> _destinations = [];
     private bool _isMissing;
+    private bool _isDescriptionOvertaken;
     private bool _isNamePending;
     private bool _isEnterSubmitting;
 
@@ -317,15 +316,23 @@
     /// <summary>Shows what another person changed, leaving alone a name or description being typed.</summary>
     private async Task RefreshAsync()
     {
-        bool isNameEdited = _task is not null && _name.Name != _task.Name;
-        bool isDescriptionEdited = _task is not null && _description.Description != _task.Description;
+        string? name = _task?.Name;
         if (!await FetchAsync())
             return;
 
-        if (!isNameEdited)
+        if (_name.Name == name)
             ResetName();
-        if (!isDescriptionEdited)
+
+        if (_task!.Description == _description.PreviousDescription)
+            return;
+
+        if (_description.Description == _description.PreviousDescription || _description.Description == _task.Description)
             ResetDescription();
+        else
+        {
+            _description.PreviousDescription = _task.Description;
+            _isDescriptionOvertaken = true;
+        }
     }
 
     /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page; closes the pane when the change took the task out of the person's sight.</summary>
@@ -391,7 +398,8 @@
     {
         _description.TaskId = _task!.Id;
         _description.Description = _task.Description;
-        _description.Name = _task.Name;
+        _description.PreviousDescription = _task.Description;
+        _isDescriptionOvertaken = false;
     }
 
     /// <summary>Reloads after the name was saved, so it shows what the server kept.</summary>
@@ -410,19 +418,12 @@
 
     private Task<string> PreviewAsync(string markdown) => TaskService.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
-    /// <summary>Saves the name beside the description the task has, whatever is being typed there.</summary>
-    private Task SaveNameAsync(TaskEditForm form)
-    {
-        form.Description = _task!.Description;
-        return TaskService.EditTaskAsync(form, CancellationToken.None);
-    }
+    private Task SaveNameAsync(TaskRenameForm form) => TaskService.RenameTaskAsync(form, CancellationToken.None);
 
-    /// <summary>Saves the description beside the name the task has, whatever is being typed there.</summary>
-    private Task SaveDescriptionAsync(TaskEditForm form)
-    {
-        form.Name = _task!.Name;
-        return TaskService.EditTaskAsync(form, CancellationToken.None);
-    }
+    private Task SaveDescriptionAsync(TaskDescriptionForm form) => TaskService.DescribeTaskAsync(form, CancellationToken.None);
+
+    /// <summary>Reads the task again when a save was refused for a description the person has not seen.</summary>
+    private Task RefreshRefusedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.DescriptionChanged ? RefreshAsync() : Task.CompletedTask;
 
     private Task SetStatusAsync(WorkStatus status) =>
         ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));

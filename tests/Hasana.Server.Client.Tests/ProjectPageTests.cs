@@ -609,7 +609,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal("Rig the *hero*", page.Find("#task-description").GetAttribute("value"));
         page.Find("#task-form").Submit();
         Assert.Equal([EditorFormat.Italic], _textArea.Formats);
-        Assert.Equal("Rig the *hero*", Assert.Single(_tasks.Edits).Description);
+        Assert.Equal("Rig the *hero*", Assert.Single(_tasks.Descriptions).Description);
     }
 
     [Fact]
@@ -622,7 +622,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.FindAll("#task-description-toolbar button")[0].Click();
         page.Find("#task-form").Submit();
 
-        Assert.Equal("Rig the **hero**", Assert.Single(_tasks.Edits).Description);
+        Assert.Equal("Rig the **hero**", Assert.Single(_tasks.Descriptions).Description);
     }
 
     [Fact]
@@ -637,9 +637,10 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name-form").Submit();
         page.Find("#task-form").Submit();
 
-        Assert.Equal(
-            [(StubProjectService.SETUP_TASK, "Rig the hero", "Rig the **hero**"), (StubProjectService.SETUP_TASK, "Set up the rig", "New _words_ and <script>x</script>")],
-            _tasks.Edits.Select(sent => (sent.TaskId, sent.Name, sent.Description)));
+        TaskRenameForm renamed = Assert.Single(_tasks.Renames);
+        Assert.Equal((StubProjectService.SETUP_TASK, "Rig the hero"), (renamed.TaskId, renamed.Name));
+        TaskDescriptionForm described = Assert.Single(_tasks.Descriptions);
+        Assert.Equal((StubProjectService.SETUP_TASK, "New _words_ and <script>x</script>"), (described.TaskId, described.Description));
     }
 
     [Fact]
@@ -703,7 +704,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name").Change(string.Empty);
         page.Find("#task-name-form").Submit();
 
-        Assert.Empty(_tasks.Edits);
+        Assert.Empty(_tasks.Renames);
         Assert.Equal("Enter the task's name, up to 500 characters.", page.Find("#task-name-refusal").TextContent);
     }
 

@@ -6,7 +6,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>A verdict one reviewer gave on one round.</summary>
 [Index(nameof(RoundId))]
-public sealed class ReviewVerdict
+public sealed class ReviewVerdict : IWorkRecord
 {
     public const int MAX_COMMENT_LENGTH = 5_000;
 

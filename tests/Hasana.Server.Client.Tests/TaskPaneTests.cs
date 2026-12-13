@@ -25,6 +25,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     private readonly StubCustomFieldService _fields = new();
     private readonly StubTagService _tags = new();
     private readonly StubFollowerService _followers = new();
+    private readonly StubChangeFeed _changes = new();
 
     public TaskPaneTests()
     {
@@ -40,6 +41,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IChangeFeed>(_changes);
     }
 
     [Theory]
@@ -426,6 +428,86 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.NotEmpty(pane.FindAll("#task-assignee option"));
         AssertFitsAPhone(pane);
     }
+
+    [Fact]
+    public async Task A_description_nobody_is_typing_in_follows_what_others_save()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        _tasks.Describe(21, "Rig the villain");
+        await ChangeElsewhereAsync(pane, 21);
+
+        Assert.Equal("Rig the villain", pane.Find("#task-description").GetAttribute("value"));
+        Assert.Empty(pane.FindAll("#task-description-changed"));
+    }
+
+    [Theory]
+    [InlineData("en", "The description changed while you were typing. This is how it reads now; your text is kept below.")]
+    [InlineData("ar", "تغيّر الوصف أثناء كتابتك. هذا نصه الآن، ونصك محفوظ أدناه.")]
+    public async Task A_description_changed_while_it_is_being_typed_shows_above_the_text_and_the_next_save_goes_through(string code, string note)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show(21);
+        pane.Find("#task-description").Input("Rig the sidekick");
+
+        _tasks.Describe(21, "Rig the villain");
+        await ChangeElsewhereAsync(pane, 21);
+
+        Assert.Equal(note, pane.Find("#task-description-changed p").TextContent.Trim());
+        Assert.Contains("Rig the villain", pane.Find("#task-description-changed .rich-text").TextContent);
+        Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
+        AssertFitsAPhone(pane);
+
+        pane.Find("#task-form").Submit();
+
+        TaskDescriptionForm sent = Assert.Single(_tasks.Descriptions);
+        Assert.Equal(("Rig the sidekick", "Rig the villain"), (sent.Description, sent.PreviousDescription));
+        Assert.Empty(pane.FindAll("#task-description-changed"));
+    }
+
+    [Theory]
+    [InlineData("en", "Someone else changed the description. Read theirs, add what you need to yours, then save again.")]
+    [InlineData("ar", "غيّر شخص آخر الوصف. اقرأ نصه وأضف ما تحتاج إليه إلى نصك ثم احفظ من جديد.")]
+    public void A_save_over_an_unseen_change_is_refused_keeps_the_typed_text_and_shows_the_current_description(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show(21);
+        pane.Find("#task-description").Input("Rig the sidekick");
+        _tasks.Describe(21, "Rig the villain");
+
+        pane.Find("#task-form").Submit();
+
+        Assert.Empty(_tasks.Descriptions);
+        Assert.Contains(refusal, pane.Find("#task-form").TextContent);
+        Assert.Contains("Rig the villain", pane.Find("#task-description-changed .rich-text").TextContent);
+        Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
+        AssertFitsAPhone(pane);
+
+        pane.Find("#task-form").Submit();
+
+        Assert.Equal("Rig the sidekick", Assert.Single(_tasks.Descriptions).Description);
+    }
+
+    [Fact]
+    public async Task Renaming_after_someone_else_changed_the_description_sends_the_name_alone()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = Show(21);
+        pane.Find("#task-description").Input("Rig the sidekick");
+        _tasks.Describe(21, "Rig the villain");
+        await ChangeElsewhereAsync(pane, 21);
+
+        pane.Find("#task-name").Change("Rig the villain");
+        pane.Find("#task-name-form").Submit();
+
+        Assert.Equal("Rig the villain", Assert.Single(_tasks.Renames).Name);
+        Assert.Empty(_tasks.Descriptions);
+        Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
+    }
+
+    private Task ChangeElsewhereAsync(IRenderedComponent<TaskPane> pane, long taskId) =>
+        pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, taskId)));
 
     private IRenderedComponent<TaskPane> Show(long taskId) =>
         Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId));

@@ -27,6 +27,8 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor CONFIGURATION_LAYER = Create("HSN0018", "Move the entity configuration '{0}' to Hasana.Infrastructure");
     public static readonly DiagnosticDescriptor SERVICE_INTERFACE = Create("HSN0019", "Register the service '{0}' behind an interface declared in {1}");
     public static readonly DiagnosticDescriptor CONCRETE_DEPENDENCY = CreateCompilationEnd("HSN0020", "Take an interface instead of the class '{0}' in '{1}'");
+    public static readonly DiagnosticDescriptor WORK_SAVE = CreateCompilationEnd("HSN0021", "Change tasks and projects through IWorkChanges: '{0}' saves a change to one itself");
+    public static readonly DiagnosticDescriptor WORK_BULK_CHANGE = Create("HSN0022", "Change tasks and projects in bulk through IWorkChanges");
 
     private static DiagnosticDescriptor Create(string id, string message) =>
         new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);

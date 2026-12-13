@@ -14,7 +14,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(ProjectId))]
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
-public sealed class TaskItem : ISectioned
+public sealed class TaskItem : ISectioned, IWorkRecord
 {
     public const int MAX_NAME_LENGTH = 500;
 

@@ -33,7 +33,9 @@ internal sealed class StubTaskService : ITaskService
 
     public List<NewSubtaskForm> Subtasks { get; } = new();
 
-    public List<TaskEditForm> Edits { get; } = new();
+    public List<TaskRenameForm> Renames { get; } = new();
+
+    public List<TaskDescriptionForm> Descriptions { get; } = new();
 
     public List<string> Previews { get; } = new();
 
@@ -100,12 +102,27 @@ internal sealed class StubTaskService : ITaskService
         return Task.FromResult(400L + Subtasks.Count);
     }
 
-    public Task EditTaskAsync(TaskEditForm form, CancellationToken cancellationToken)
+    public Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken)
     {
         RefuseIfSet();
-        Edits.Add(new TaskEditForm { TaskId = form.TaskId, Name = form.Name, Description = form.Description });
+        Renames.Add(new TaskRenameForm { TaskId = form.TaskId, Name = form.Name });
         return Task.CompletedTask;
     }
+
+    public Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
+    {
+        RefuseIfSet();
+        if (form.PreviousDescription != Tasks[form.TaskId].Description)
+            throw new RefusedException(Application.Refusals.Refusal.DescriptionChanged);
+
+        Descriptions.Add(new TaskDescriptionForm { TaskId = form.TaskId, Description = form.Description, PreviousDescription = form.PreviousDescription });
+        Describe(form.TaskId, form.Description);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Gives a task the description another person saved.</summary>
+    public void Describe(long taskId, string description) =>
+        Tasks[taskId] = Tasks[taskId] with { Description = description, DescriptionHtml = $"<p>{description}</p>" };
 
     public Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
     {

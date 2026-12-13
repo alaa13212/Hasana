@@ -645,6 +645,12 @@
   <data name="RefusalDescriptionTooLong" xml:space="preserve">
     <value>الوصف طويل جدًا. اختصره.</value>
   </data>
+  <data name="RefusalDescriptionChanged" xml:space="preserve">
+    <value>غيّر شخص آخر الوصف. اقرأ نصه وأضف ما تحتاج إليه إلى نصك ثم احفظ من جديد.</value>
+  </data>
+  <data name="DescriptionChangedNote" xml:space="preserve">
+    <value>تغيّر الوصف أثناء كتابتك. هذا نصه الآن، ونصك محفوظ أدناه.</value>
+  </data>
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>اختر إحدى حالات المهمة.</value>
   </data>

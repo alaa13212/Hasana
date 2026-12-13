@@ -49,9 +49,9 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch the hero", Description = string.Empty }, Ct);
+        await _mona.RenameAsync(id, "Sketch the hero");
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch the hero", Description = "Front and side" }, Ct);
+        await _mona.DescribeAsync(id, "Front and side");
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = WorkStatus.InProgress }, Ct);
 
@@ -74,7 +74,8 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
 
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = " Sketch ", Description = string.Empty }, Ct);
+        await _mona.RenameAsync(id, " Sketch ");
+        await _mona.DescribeAsync(id, string.Empty);
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = WorkStatus.ToDo }, Ct);
 
         Assert.Equal([ActivityKind.Created], await KindsAsync(id));

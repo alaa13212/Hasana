@@ -375,7 +375,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         long document = await UploadAsync(_mona, "brief.pdf");
         string markdown = $"![x](hasana:attachment/{picture}) ![x](hasana:attachment/{document}) [x](hasana:attachment/{picture})";
 
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = _task, Name = "Sketch the hero", Description = markdown }, Ct);
+        await _mona.DescribeAsync(_task, markdown);
 
         string source = AttachmentRoutes.ContentPathOf(picture);
         string html = (await DetailAsync()).DescriptionHtml;

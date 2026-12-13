@@ -7,7 +7,7 @@ namespace Hasana.Domain.Tasks;
 
 /// <summary>A named value the tasks of one project may carry, such as Story points; no two fields of a project share a name, ignoring case.</summary>
 [Index(nameof(ProjectId), nameof(Position))]
-public sealed class CustomField
+public sealed class CustomField : IWorkRecord
 {
     public const int MAX_TEXT_LENGTH = 2000;
 

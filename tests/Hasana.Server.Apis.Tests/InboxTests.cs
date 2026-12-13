@@ -465,7 +465,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     private Task<long> CommentAsync(string body) => _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body }, Ct);
 
     private async Task DescribeAsync(long taskId, string description) =>
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = taskId, Name = (await _mona.Tasks.GetTaskAsync(taskId, Ct)).Name, Description = description }, Ct);
+        await _mona.DescribeAsync(taskId, description);
 
     private static IReadOnlyList<(InboxQueue Queue, int NewCount)> Counts(IReadOnlyList<InboxQueueSummary> queues) =>
         queues.Select(queue => (queue.Queue, queue.NewCount)).ToList();

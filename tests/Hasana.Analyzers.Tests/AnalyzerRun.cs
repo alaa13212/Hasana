@@ -23,6 +23,7 @@ internal static class AnalyzerRun
         new LayeringAnalyzer(),
         new RepeatedBodyAnalyzer(),
         new ServiceAnalyzer(),
+        new WorkChangeAnalyzer(),
     ];
 
     private static readonly MetadataReference[] REFERENCES = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

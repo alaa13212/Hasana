@@ -61,7 +61,8 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         const string markdown = "Use **bold** lines\n\n- Front <b>raw</b>\n- Click [here](javascript:alert(1)) <script>alert(1)</script>";
 
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = " Sketch the villain ", Description = markdown }, Ct);
+        await _mona.RenameAsync(id, " Sketch the villain ");
+        await _mona.DescribeAsync(id, markdown);
 
         TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
         Assert.Equal(("Sketch the villain", markdown), (task.Name, task.Description));
@@ -79,7 +80,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         long other = await _mona.QuickAddAsync(_project, "Ink the hero");
         string markdown = $"[@old](hasana:person/{_mona.Id}) [#old](hasana:task/{other}) [old](hasana:project/{_project}) " +
                           $"[@gone](hasana:person/{_mona.Id + 1000}) [#gone](hasana:task/{other + 1000}) [gone](hasana:project/{_project + 1000}) ![pic.png](hasana:attachment/1)";
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = markdown }, Ct);
+        await _mona.DescribeAsync(id, markdown);
 
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
 
@@ -94,7 +95,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         string markdown = $"[@old](hasana:team/{_art}) [@gone](hasana:team/{_art + 1000}) [Plan](hasana:portfolio/1)";
-        await _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = markdown }, Ct);
+        await _mona.DescribeAsync(id, markdown);
 
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
 
@@ -115,10 +116,12 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTaskName, () => _mona.RenameAsync(id, ""));
         await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong,
-            () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Sketch", Description = new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1) }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id + 100, Name = "Sketch" }, Ct));
+            () => _mona.DescribeAsync(id, new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.RenameAsync(id + 100, "Sketch"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
+            () => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id + 100, Description = "Ink" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.GetTaskAsync(id + 100, Ct));
     }
 
@@ -200,7 +203,8 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
             () => person.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = id, Name = "Ink" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
-            () => person.Tasks.EditTaskAsync(new TaskEditForm { TaskId = id, Name = "Ink" }, Ct));
+            () => person.RenameAsync(id, "Ink"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => person.DescribeAsync(id, "Ink"));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
             () => person.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = WorkStatus.Done }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,

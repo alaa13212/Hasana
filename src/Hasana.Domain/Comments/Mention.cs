@@ -4,7 +4,7 @@ namespace Hasana.Domain.Comments;
 
 /// <summary>An item a comment names, by kind and id, recorded when the comment is saved.</summary>
 [Index(nameof(Kind), nameof(TargetId))]
-public sealed class Mention
+public sealed class Mention : IWorkRecord
 {
     public long Id { get; set; }
 

@@ -29,6 +29,7 @@ using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Attachments;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
@@ -126,6 +127,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskAccess, TaskAccess>();
+        services.AddScoped<IWorkChanges, WorkChanges>();
+        services.AddScoped<ICommentWriter, CommentWriter>();
         services.AddScoped<ITaskFacets, TaskFacets>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewService, ReviewService>();
