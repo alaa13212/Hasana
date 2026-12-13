@@ -6,7 +6,10 @@ using Microsoft.EntityFrameworkCore.Query;
 namespace Hasana.Infrastructure.Changes;
 
 /// <summary>The one way a task or project is changed.</summary>
-/// <remarks>A decision saves nothing itself, and may run more than once.</remarks>
+/// <remarks>
+///     A decision saves nothing itself, and may run more than once. Rows are held in one order: projects before tasks, and tasks
+///     by id.
+/// </remarks>
 internal interface IWorkChanges
 {
     /// <summary>Changes a task the caller may change; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
@@ -14,6 +17,15 @@ internal interface IWorkChanges
 
     /// <summary>Changes a task the caller may read, for a decision that checks its own right; refuses with <see cref="Refusal.UnknownTask" />.</summary>
     Task ChangeTaskAsReaderAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     As <see cref="ChangeTaskAsync" />, holding the tasks above it too, for a decision about its place under them: its
+    ///     project or its order among its siblings.
+    /// </summary>
+    Task ChangeTaskUnderParentsAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="ChangeTaskAsReaderAsync" />, holding the project too, for a decision about the task's place in it.</summary>
+    Task ChangeTaskHomeAsync(HomeKey home, Func<TaskItem, Task> decide, CancellationToken cancellationToken);
 
     /// <summary>Changes what belongs to several tasks, holding all of them, for a decision that reads them and checks the caller's rights.</summary>
     Task ChangeTasksAsync(long[] taskIds, Func<Task> decide, CancellationToken cancellationToken);

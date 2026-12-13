@@ -25,7 +25,7 @@ internal static class DbContextExtensions
                 await change();
                 return;
             }
-            catch (DbUpdateException exception) when (attempt < MAX_ATTEMPTS && IsLostRace(exception))
+            catch (Exception exception) when (attempt < MAX_ATTEMPTS && IsLostRace(exception))
             {
                 db.ChangeTracker.Clear();
             }
@@ -82,7 +82,17 @@ internal static class DbContextExtensions
     private static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
 
     /// <summary>Whether another save changed a row first, added the one this save adds, removed or newly referred to a row this save refers to or removes, or locked rows this save waits for while waiting for its own.</summary>
-    private static bool IsLostRace(DbUpdateException exception) =>
-        exception is DbUpdateConcurrencyException || exception.IsDuplicate()
-                                                  || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.DeadlockDetected };
+    private static bool IsLostRace(Exception exception)
+    {
+        if (exception is DbUpdateConcurrencyException)
+            return true;
+
+        for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.DeadlockDetected })
+                return true;
+        }
+
+        return false;
+    }
 }

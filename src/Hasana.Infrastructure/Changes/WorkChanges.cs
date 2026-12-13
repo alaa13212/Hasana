@@ -17,6 +17,14 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
     public Task ChangeTaskAsReaderAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
         ChangeTasksAsync([taskId], async () => await decide(await tasks.RequireReadAsync(taskId, cancellationToken)), cancellationToken);
 
+    public Task ChangeTaskUnderParentsAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = {taskId} OR id IN (SELECT ancestor_id FROM task_ancestors WHERE task_id = {taskId}) ORDER BY id FOR NO KEY UPDATE",
+            async () => await decide(await tasks.FindForChangeAsync(taskId, cancellationToken)), cancellationToken);
+
+    public Task ChangeTaskHomeAsync(HomeKey home, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = {home.ProjectId} FOR NO KEY UPDATE; SELECT 1 FROM tasks WHERE id = {home.TaskId} FOR NO KEY UPDATE",
+            async () => await decide(await tasks.RequireReadAsync(home.TaskId, cancellationToken)), cancellationToken);
+
     public Task ChangeTasksAsync(long[] taskIds, Func<Task> decide, CancellationToken cancellationToken) =>
         ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", decide, cancellationToken);
 
@@ -28,7 +36,12 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
         }, cancellationToken);
 
     public Task ChangeProjectAsReaderAsync(long projectId, Func<Project, Task> decide, CancellationToken cancellationToken) =>
-        ChangeHoldingAsync(ProjectHold(projectId), async () => await decide(await projects.RequireReadAsync(projectId, cancellationToken)), cancellationToken);
+        ChangeHoldingAsync(ProjectHold(projectId), async () =>
+        {
+            Project project = await projects.RequireReadAsync(projectId, cancellationToken);
+            db.Attach(project);
+            await decide(project);
+        }, cancellationToken);
 
     public async Task AddProjectAsync(Project project, CancellationToken cancellationToken)
     {

@@ -82,7 +82,7 @@ internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITas
     {
         RefusalRules.Enforce(form);
         TaskItem? added = null;
-        await changes.ChangeTaskAsync(form.ParentId, async parent =>
+        await changes.ChangeTaskUnderParentsAsync(form.ParentId, async parent =>
         {
             SubtaskSectionKey section = new(parent.Id, form.SectionId);
             await RequireSubtaskSectionAsync(section, cancellationToken);
@@ -249,7 +249,7 @@ internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITas
     }
 
     public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken) =>
-        await changes.ChangeTaskAsync(form.SubtaskId, async subtask =>
+        await changes.ChangeTaskUnderParentsAsync(form.SubtaskId, async subtask =>
         {
             if (subtask.ParentId is not { } parentId)
                 throw new RefusedException(Refusal.UnknownTask);

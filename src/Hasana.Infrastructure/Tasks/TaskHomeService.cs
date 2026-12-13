@@ -21,7 +21,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
     {
         RefusalRules.Enforce(form);
         long projectId = form.ProjectId!.Value;
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, projectId), async task =>
         {
             ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
             if (!await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == task.Id, cancellationToken))
@@ -39,7 +39,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
     }
 
     public async Task RemoveHomeAsync(RemoveHomeForm form, CancellationToken cancellationToken) =>
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, form.ProjectId), async task =>
         {
             await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
             List<TaskHome> homes = await db.TaskHomes.Where(home => home.TaskId == task.Id).OrderBy(home => home.ProjectId).ToListAsync(cancellationToken);
@@ -57,7 +57,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
         }, cancellationToken);
 
     public async Task MoveTaskAsync(MoveTaskForm form, CancellationToken cancellationToken) =>
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, form.ProjectId), async task =>
         {
             await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
             await RequireSectionAsync(form.ProjectId, form.SectionId, cancellationToken);

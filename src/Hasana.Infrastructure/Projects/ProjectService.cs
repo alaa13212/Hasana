@@ -184,12 +184,12 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         List<long> wanted = form.RequiredReviewerIds.Distinct().ToList();
-        await changes.ChangeProjectAsReaderAsync(form.ProjectId, async owned =>
+        await changes.ChangeProjectAsReaderAsync(form.ProjectId, async project =>
         {
-            if (!await access.CanLeadAsync(owned.TeamId, cancellationToken))
+            if (!await access.CanLeadAsync(project.TeamId, cancellationToken))
                 throw new RefusedException(Refusal.ReviewRulesNotAllowed);
 
-            Project project = await db.Projects.Include(item => item.RequiredReviewers).SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            await db.Entry(project).Collection(item => item.RequiredReviewers).LoadAsync(cancellationToken);
             List<long> added = wanted.Where(id => project.RequiredReviewers.All(rule => rule.PersonId != id)).ToList();
             if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Count)
                 throw new RefusedException(Refusal.UnknownPerson);

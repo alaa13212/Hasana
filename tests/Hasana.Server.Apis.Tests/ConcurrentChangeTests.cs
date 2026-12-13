@@ -1,7 +1,10 @@
 using Hasana.Application.Activity;
+using Hasana.Application.Attachments;
+using Hasana.Application.Comments;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -210,6 +213,139 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         }
     }
 
+    [Fact]
+    public async Task Moving_and_adding_subtasks_at_once_leaves_them_in_one_order()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long parent = await _mona.QuickAddAsync(_project, $"Task {race}");
+            List<long> subtasks = new();
+            foreach (string name in (string[])["One", "Two", "Three", "Four"])
+                subtasks.Add(await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = name }, Ct));
+
+            await Task.WhenAll(
+                _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtasks[3], NeighbourId = subtasks[0] }, Ct),
+                _omar.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = subtasks[2], NeighbourId = subtasks[0] }, Ct),
+                _omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Five" }, Ct));
+
+            await using HasanaDbContext db = _workspace.OpenDatabase();
+            int[] positions = db.Tasks.Where(task => task.ParentId == parent).OrderBy(task => task.Position).Select(task => task.Position).ToArray();
+            Assert.Equal([1, 2, 3, 4, 5], positions);
+        }
+    }
+
+    [Fact]
+    public async Task Moving_adding_and_removing_tasks_in_a_project_at_once_leaves_them_in_one_order()
+    {
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        for (int race = 0; race < RACES; race++)
+        {
+            long project = await _mona.CreateProjectAsync($"Board {race}", _art);
+            List<long> tasks = new();
+            foreach (string name in (string[])["One", "Two", "Three", "Four"])
+                tasks.Add(await _mona.QuickAddAsync(project, name));
+
+            await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = tasks[1], ProjectId = other }, Ct);
+            long joining = await _mona.QuickAddAsync(other, "Joining");
+
+            await Task.WhenAll(
+                _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = tasks[3], ProjectId = project, NeighbourId = tasks[0] }, Ct),
+                _omar.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = tasks[2], ProjectId = project, NeighbourId = tasks[0] }, Ct),
+                _omar.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = tasks[1], ProjectId = project }, Ct),
+                _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = joining, ProjectId = project }, Ct),
+                _omar.QuickAddAsync(project, "Five"));
+
+            await using HasanaDbContext db = _workspace.OpenDatabase();
+            int[] positions = db.TaskHomes.Where(home => home.ProjectId == project).OrderBy(home => home.Position).Select(home => home.Position).ToArray();
+            Assert.Equal([1, 2, 3, 4, 5], positions);
+        }
+    }
+
+    [Fact]
+    public async Task A_subtask_added_under_a_subtask_as_its_task_changes_project_follows_it()
+    {
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = other }, Ct);
+        long middle = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Ink" }, Ct);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE task_ancestors IN SHARE MODE", Ct);
+
+        Task<long> add = _omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = middle, Name = "Shade" }, Ct);
+        await WaitForBlockedAsync(1);
+        Task removal = _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = _project }, Ct);
+        await Task.WhenAny(removal, WaitForBlockedAsync(2));
+        await stall.CommitAsync(Ct);
+        long added = await add;
+        await removal;
+
+        Assert.Equal(other, (await _mona.Tasks.GetTaskAsync(added, Ct)).ProjectId);
+    }
+
+    [Fact]
+    public async Task A_change_that_deadlocks_as_it_takes_its_rows_is_made_again()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR UPDATE", Ct);
+
+        Task move = _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = _task, ProjectId = _project }, Ct);
+        await WaitForBlockedAsync(1);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR UPDATE", Ct);
+        await rival.CommitAsync(Ct);
+
+        await move;
+    }
+
+    [Fact]
+    public async Task A_change_that_deadlocks_in_a_bulk_change_is_made_again()
+    {
+        ProjectMemberForm form = new() { ProjectId = _project, PersonId = _omar.Id };
+        await _mona.Projects.AddMemberAsync(form, Ct);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM project_members WHERE project_id = {_project} FOR UPDATE", Ct);
+
+        Task removal = _mona.Projects.RemoveMemberAsync(form, Ct);
+        await WaitForBlockedAsync(1);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR UPDATE", Ct);
+        await rival.CommitAsync(Ct);
+
+        await removal;
+        Assert.Empty(await _mona.Projects.GetMembersAsync(_project, Ct));
+    }
+
+    [Fact]
+    public async Task Removing_an_attachment_as_the_task_stops_being_readable_is_refused()
+    {
+        long design = await _workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Member));
+        long project = await lina.CreateProjectAsync("Secret", (design, ProjectVisibility.Private));
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = design, PersonId = _omar.Id, Role = TeamRole.Member }, Ct);
+        long task = await lina.QuickAddAsync(project, "Plan");
+        ICommentService comments = _workspace.Server.Api<ICommentService>(_omar.Browser);
+        await comments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = "See", Links = [new NewLinkForm { Url = "https://drive.example/plan" }] }, Ct);
+        long attachment = Assert.Single(Assert.Single(await comments.GetCommentsAsync(task, Ct)).Attachments!).Id;
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR NO KEY UPDATE", Ct);
+
+        Task removal = _workspace.Server.Api<IAttachmentService>(_omar.Browser).RemoveAsync(attachment, Ct);
+        await WaitForBlockedAsync(1);
+        await db.TeamMemberships.Where(member => member.PersonId == _omar.Id && member.TeamId == design).ExecuteDeleteAsync(Ct);
+        await stall.CommitAsync(Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => removal);
+    }
+
+    [Fact]
+    public async Task An_empty_comment_on_a_task_the_writer_cannot_read_is_refused_as_empty()
+    {
+        ICommentService comments = _workspace.Server.Api<ICommentService>(_omar.Browser);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => comments.AddCommentAsync(new NewCommentForm { TaskId = _task + 1000 }, Ct));
+    }
+
     private static async Task<Refusal?> OutcomeAsync(Task call)
     {
         try
@@ -221,6 +357,14 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         {
             return refused.Reason;
         }
+    }
+
+    /// <summary>Waits until that many calls wait for a lock in this workspace's database.</summary>
+    private async Task WaitForBlockedAsync(int count)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(Ct) < count)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
     }
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync(long taskId) =>
