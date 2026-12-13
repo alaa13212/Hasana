@@ -347,7 +347,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_description_mentioning_a_person_tells_them_in_their_Activity_queue_in_their_language_and_not_its_writer()
     {
-        await DescribeAsync(_task, $"Ask [@x](hasana:person/{_huda.Id}) and [@me](hasana:person/{_mona.Id})");
+        await _mona.DescribeAsync(_task, $"Ask [@x](hasana:person/{_huda.Id}) and [@me](hasana:person/{_mona.Id})");
 
         InboxItemView english = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
         await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ARABIC, Ct);
@@ -364,11 +364,11 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
         TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
         string description = $"[@x](hasana:person/{_huda.Id}) [Art](hasana:team/{_art})";
-        await DescribeAsync(_task, description);
+        await _mona.DescribeAsync(_task, description);
 
-        await DescribeAsync(_task, description);
-        await DescribeAsync(_task, $"Before [@Huda](hasana:person/{_huda.Id}), then [Art team](hasana:team/{_art}) after");
-        await DescribeAsync(_task, $"{description} [@y](hasana:person/{sara.Id})");
+        await _mona.DescribeAsync(_task, description);
+        await _mona.DescribeAsync(_task, $"Before [@Huda](hasana:person/{_huda.Id}), then [Art team](hasana:team/{_art}) after");
+        await _mona.DescribeAsync(_task, $"{description} [@y](hasana:person/{sara.Id})");
 
         Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
         Assert.Single(await InboxOf(lead).GetItemsAsync(InboxQueue.Activity, Ct));
@@ -386,7 +386,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member above = await _workspace.AddPersonToAsync("Omar Haddad", (studio, TeamRole.Lead));
         await _workspace.Server.Api<IPersonLanguageService>(dispatcher.Browser).SaveAsync(Language.ARABIC, Ct);
 
-        await DescribeAsync(_task, $"[Design](hasana:team/{design})");
+        await _mona.DescribeAsync(_task, $"[Design](hasana:team/{design})");
 
         InboxItemView leadItem = Assert.Single(await InboxOf(lead).GetItemsAsync(InboxQueue.Activity, Ct));
         InboxItemView dispatcherItem = Assert.Single(await InboxOf(dispatcher).GetItemsAsync(InboxQueue.Activity, Ct));
@@ -405,7 +405,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await using (HasanaDbContext db = _workspace.OpenDatabase())
             await db.People.Where(person => person.Id == gone.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DeactivatedAt, HasanaServer.START), Ct);
 
-        await DescribeAsync(_task, $"[Art](hasana:team/{_art}) [@x](hasana:person/{lead.Id})");
+        await _mona.DescribeAsync(_task, $"[Art](hasana:team/{_art}) [@x](hasana:person/{lead.Id})");
 
         Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await InboxOf(lead).GetItemsAsync(InboxQueue.Activity, Ct)).Kind);
         Assert.Empty(await InboxOf(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
@@ -418,7 +418,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Ink the hero" }, Ct);
 
-        await DescribeAsync(subtask, $"[@x](hasana:person/{_huda.Id})");
+        await _mona.DescribeAsync(subtask, $"[@x](hasana:person/{_huda.Id})");
 
         InboxItemView item = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
         Assert.Equal((subtask, $"{Isolated("Mona Al-Saud")} mentioned you in the description of {Isolated("Ink the hero")}"), (item.TaskId, item.Text));
@@ -463,9 +463,6 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     private IInboxService InboxOf(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);
 
     private Task<long> CommentAsync(string body) => _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body }, Ct);
-
-    private async Task DescribeAsync(long taskId, string description) =>
-        await _mona.DescribeAsync(taskId, description);
 
     private static IReadOnlyList<(InboxQueue Queue, int NewCount)> Counts(IReadOnlyList<InboxQueueSummary> queues) =>
         queues.Select(queue => (queue.Queue, queue.NewCount)).ToList();
