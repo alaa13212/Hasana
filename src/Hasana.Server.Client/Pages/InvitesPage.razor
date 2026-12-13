@@ -78,6 +78,7 @@
 
     private async Task ResendAsync(WaitingInvite invite)
     {
+        _refusal = null;
         try
         {
             _sent = await InviteService.ResendAsync(invite.Id, CancellationToken.None);
