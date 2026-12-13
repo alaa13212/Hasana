@@ -5,7 +5,7 @@ internal sealed class ChangeSignal
 {
     private static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(30);
 
-    private static readonly TimeSpan QUIET = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan QUIET = TimeSpan.FromMilliseconds(200);
 
     private readonly SemaphoreSlim _received = new(0);
 

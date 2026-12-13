@@ -15,15 +15,15 @@ namespace Hasana.Server.Apis.Tests;
 ///     An OpenID Connect provider answering Hasana's HTTP calls in-process: configuration, signing keys and the token
 ///     endpoint, with a browser's sign-in at it played by <see cref="SignIn" />.
 /// </summary>
-public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
+public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHandler
 {
     public const string ISSUER = "https://login.alnoor.example";
     public const string CLIENT_ID = "hasana";
     public const string CLIENT_SECRET = "s3cret-the-provider-gave-hasana";
 
     private static readonly TimeSpan TOKEN_LIFETIME = TimeSpan.FromMinutes(5);
+    private static readonly RsaSecurityKey SIGNING_KEY = new(RSA.Create(2048)) { KeyId = "fake-key" };
 
-    private readonly RsaSecurityKey _signingKey = new(RSA.Create(2048)) { KeyId = "fake-key" };
     private readonly ConcurrentDictionary<string, Grant> _grants = new();
     private readonly ConcurrentDictionary<string, string> _refreshTokens = new();
 
@@ -44,6 +44,17 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
     {
         foreach (string token in _refreshTokens.Where(pair => pair.Value == subject).Select(pair => pair.Key).ToList())
             _refreshTokens.TryRemove(token, out _);
+    }
+
+    /// <summary>Restores the provider to its initial state between isolated tests.</summary>
+    public void Reset()
+    {
+        _grants.Clear();
+        _refreshTokens.Clear();
+        HasRefreshTokens = true;
+        IsDown = false;
+        ShouldSendEmailVerifiedAsText = false;
+        RefreshCount = 0;
     }
 
     /// <summary>
@@ -71,7 +82,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
         return request.RequestUri!.AbsolutePath switch
         {
             "/.well-known/openid-configuration" => Json(Configuration()),
-            "/jwks" => Json(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(_signingKey) } }),
+            "/jwks" => Json(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(SIGNING_KEY) } }),
             "/token" => await TokenAsync(request, cancellationToken),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
@@ -104,7 +115,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
             grant.RedirectUri != form["redirect_uri"] || grant.CodeChallenge != ChallengeOf(form["code_verifier"]!))
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
 
-        DateTime now = clock.GetUtcNow().UtcDateTime;
+        DateTime now = clock().GetUtcNow().UtcDateTime;
         Dictionary<string, object> claims = new()
         {
             ["sub"] = grant.Account.Subject,
@@ -123,7 +134,7 @@ public sealed class FakeSignInProvider(TimeProvider clock) : HttpMessageHandler
             IssuedAt = now,
             NotBefore = now,
             Expires = now + TOKEN_LIFETIME,
-            SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.RsaSha256),
+            SigningCredentials = new SigningCredentials(SIGNING_KEY, SecurityAlgorithms.RsaSha256),
             Claims = claims,
         });
         return Json(new

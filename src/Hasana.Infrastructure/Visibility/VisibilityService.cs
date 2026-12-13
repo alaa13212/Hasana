@@ -3,7 +3,6 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Visibility;
 
@@ -12,11 +11,22 @@ internal sealed class VisibilityService(HasanaDbContext db, ICurrentSession sess
     public async Task<ReadScope> GetScopeAsync(CancellationToken cancellationToken)
     {
         long personId = session.PersonId ?? throw new InvalidOperationException("Reading needs a signed-in person.");
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         WorkspaceStanding standing = await db.ReadStandingAsync(personId, cancellationToken);
-        List<long> teamIds = await db.Teams.Select(team => team.Id).ToListAsync(cancellationToken);
-        List<long> workedTeamIds = teamIds.Where(teamId => tree.RightsIn(teamId, standing).Has(TeamRight.WorkOnProjects)).ToList();
-        List<long> dispatchedTeamIds = teamIds.Where(teamId => tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch)).ToList();
+        if (standing.Roles.Count == 0)
+            return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, [], []));
+
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        List<long> workedTeamIds = new();
+        List<long> dispatchedTeamIds = new();
+        foreach (long teamId in tree.TeamIds)
+        {
+            TeamRights rights = tree.RightsIn(teamId, standing);
+            if (rights.Has(TeamRight.WorkOnProjects))
+                workedTeamIds.Add(teamId);
+            if (rights.Has(TeamRight.Dispatch))
+                dispatchedTeamIds.Add(teamId);
+        }
+
         return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, workedTeamIds, dispatchedTeamIds));
     }
 }

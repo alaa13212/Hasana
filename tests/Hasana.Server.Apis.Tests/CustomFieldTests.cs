@@ -205,7 +205,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, "small")] });
         await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, " ")] });
         await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, small] });
-        await RefusedEditAsync(Refusal.UnknownField, new EditCustomFieldForm { FieldId = size + 1000, Name = "Size" });
+        await RefusedEditAsync(Refusal.UnknownField, new EditCustomFieldForm { FieldId = TestWorkspace.UNKNOWN_ID, Name = "Size" });
     }
 
     [Fact]
@@ -218,7 +218,9 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         long hidden = await CreateAsync((_spring, "Retired"), CustomFieldKind.Text);
         await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = hidden }, Ct);
 
-        CloneableField offered = Assert.Single(await _mona.Fields.GetCloneableFieldsAsync(ideas, Ct));
+        IReadOnlyList<CloneableField> cloneable = await _mona.Fields.GetCloneableFieldsAsync(ideas, Ct);
+        CloneableField offered = Assert.Single(cloneable, field => field.Id == size);
+        Assert.DoesNotContain(cloneable, field => field.Id == hidden);
         long clone = await _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = ideas, FieldId = offered.Id }, Ct);
 
         Assert.Equal((size, "Size", CustomFieldKind.Dropdown, "Spring release"), (offered.Id, offered.Name, offered.Kind, offered.ProjectName));
@@ -248,7 +250,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
         long budget = await CreateAsync((secret, "Budget"), CustomFieldKind.Number);
 
-        Assert.Empty(await lina.Fields.GetCloneableFieldsAsync(tools, Ct));
+        Assert.DoesNotContain(await lina.Fields.GetCloneableFieldsAsync(tools, Ct), field => field.Id == budget);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField,
             () => lina.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = tools, FieldId = budget }, Ct));
     }
@@ -340,12 +342,12 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         long huge = (await FieldsOf(_spring)).Single(field => field.Id == other).Options[0].Id;
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
 
-        await RefusedValueAsync(Refusal.UnknownField, new SetFieldValueForm { TaskId = _task, FieldId = other + 100, Text = "x" });
+        await RefusedValueAsync(Refusal.UnknownField, new SetFieldValueForm { TaskId = _task, FieldId = TestWorkspace.UNKNOWN_ID, Text = "x" });
         await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = points, Text = "three" });
         await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = notes, Number = 3 });
         await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = size, OptionId = huge });
         await RefusedValueAsync(Refusal.InvalidFieldValue, new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = new string('x', CustomField.MAX_TEXT_LENGTH + 1) });
-        await RefusedValueAsync(Refusal.UnknownTask, new SetFieldValueForm { TaskId = _task + 100, FieldId = notes, Text = "x" });
+        await RefusedValueAsync(Refusal.UnknownTask, new SetFieldValueForm { TaskId = TestWorkspace.UNKNOWN_ID, FieldId = notes, Text = "x" });
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = _task, FieldId = notes, Text = "x" }, Ct));
     }
 

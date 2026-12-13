@@ -12,6 +12,7 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private readonly string _suffix = $"-{postgres.NextUniqueId()}";
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
     private long _art;
@@ -36,23 +37,25 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
         long elsewhere = await _mona.QuickAddAsync(ideas, "Name the villain");
+        string heroArt = Tag("Hero art");
 
         Assert.Equal(new TagProject(_spring, "Spring release"), (await ChoicesAsync(_task)).NewTagProject);
-        await AddNewAsync(_task, " Hero art ");
+        await AddNewAsync(_task, $" {heroArt} ");
 
         TagSummary tag = Assert.Single((await ReadAsync(_task)).Tags);
-        Assert.Equal("Hero art", tag.Name);
+        Assert.Equal(heroArt, tag.Name);
         Assert.Equal([tag], (await ChoicesAsync(_other)).Offered);
         Assert.Empty((await ReadAsync(_other)).Tags);
         Assert.Empty((await ChoicesAsync(elsewhere)).Offered);
-        Assert.Equal(["Hero art"], (await TagsOf(_spring)).Select(item => item.Name));
+        Assert.Equal([heroArt], (await TagsOf(_spring)).Select(item => item.Name));
         Assert.Empty(await TagsOf(ideas));
     }
 
     [Fact]
     public async Task An_offered_tag_is_put_on_a_task_once_and_comes_off_while_the_project_keeps_it()
     {
-        await AddNewAsync(_task, "Urgent");
+        string urgentName = Tag("Urgent");
+        await AddNewAsync(_task, urgentName);
         long urgent = Assert.Single(await TagsOf(_spring)).Id;
 
         await _mona.Tags.AddTagAsync(new AddTagForm { TaskId = _other, TagId = urgent }, Ct);
@@ -61,8 +64,8 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = _task, TagId = urgent }, Ct);
 
         Assert.Empty((await ReadAsync(_task)).Tags);
-        Assert.Equal(["Urgent"], (await ReadAsync(_other)).Tags.Select(tag => tag.Name));
-        Assert.Equal(["Urgent"], (await TagsOf(_spring)).Select(tag => tag.Name));
+        Assert.Equal([urgentName], (await ReadAsync(_other)).Tags.Select(tag => tag.Name));
+        Assert.Equal([urgentName], (await TagsOf(_spring)).Select(tag => tag.Name));
     }
 
     [Fact]
@@ -70,14 +73,15 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
         long idea = await _mona.QuickAddAsync(ideas, "Name the villain");
-        await AddNewAsync(_task, "Art");
-        await AddNewAsync(_task, "Urgent");
+        string urgentName = Tag("Urgent");
+        await AddNewAsync(_task, Tag("Art"));
+        await AddNewAsync(_task, urgentName);
         TagSummary urgent = (await ReadAsync(_task)).Tags[1];
 
-        await AddNewAsync(idea, "URGENT");
+        await AddNewAsync(idea, urgentName.ToUpperInvariant());
 
         Assert.Equal([urgent], (await ReadAsync(idea)).Tags);
-        Assert.Equal([(urgent.Id, "Urgent", urgent.Colour)], (await TagsOf(ideas)).Select(tag => (tag.Id, tag.Name, tag.Colour)));
+        Assert.Equal([(urgent.Id, urgentName, urgent.Colour)], (await TagsOf(ideas)).Select(tag => (tag.Id, tag.Name, tag.Colour)));
     }
 
     [Fact]
@@ -85,16 +89,17 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     {
         TagColour[] colours = Enum.GetValues<TagColour>();
         for (int index = 0; index < colours.Length; index++)
-            await CreateAsync(_spring, $"Tag {index}");
+            await CreateAsync(_spring, Tag($"Tag {index}"));
 
         Assert.Equal(colours, (await TagsOf(_spring)).Select(tag => tag.Colour));
 
-        await CreateAsync(_spring, "Tag 8");
+        await CreateAsync(_spring, Tag("Tag 8"));
         ProjectTagView green = (await TagsOf(_spring)).Single(tag => tag.Colour == TagColour.Green);
         await _mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = _spring, TagId = green.Id }, Ct);
-        await CreateAsync(_spring, "Tag 9");
+        string ninth = Tag("Tag 9");
+        await CreateAsync(_spring, ninth);
 
-        Assert.Equal(TagColour.Green, (await TagsOf(_spring)).Single(tag => tag.Name == "Tag 9").Colour);
+        Assert.Equal(TagColour.Green, (await TagsOf(_spring)).Single(tag => tag.Name == ninth).Colour);
     }
 
     [Fact]
@@ -102,7 +107,8 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
-        await AddNewAsync((_task, ideas), "Theme");
+        string themeName = Tag("Theme");
+        await AddNewAsync((_task, ideas), themeName);
         long theme = Assert.Single(await TagsOf(ideas)).Id;
 
         await _mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = ideas, TagId = theme }, Ct);
@@ -111,14 +117,14 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty((await ReadAsync(_task)).Tags);
         Assert.DoesNotContain(await HistoryAsync(_mona, _task), entry => entry.Kind == ActivityKind.TagAdded);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => _mona.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = _task, TagId = theme }, Ct));
-        await CreateAsync(ideas, "theme");
-        Assert.Equal(["Theme"], (await ReadAsync(_task)).Tags.Select(tag => tag.Name));
-        Assert.Contains(await HistoryAsync(_mona, _task), entry => entry is { Kind: ActivityKind.TagAdded, To: "Theme" });
+        await CreateAsync(ideas, themeName.ToLowerInvariant());
+        Assert.Equal([themeName], (await ReadAsync(_task)).Tags.Select(tag => tag.Name));
+        Assert.Contains(await HistoryAsync(_mona, _task), entry => entry is { Kind: ActivityKind.TagAdded } && entry.To == themeName);
 
         await _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
         Assert.Empty((await ReadAsync(_task)).Tags);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
-        Assert.Equal(["Theme"], (await ReadAsync(_task)).Tags.Select(tag => tag.Name));
+        Assert.Equal([themeName], (await ReadAsync(_task)).Tags.Select(tag => tag.Name));
     }
 
     [Fact]
@@ -126,13 +132,15 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = secret }, Ct);
-        await AddNewAsync((_task, secret), "Falcon");
-        await AddNewAsync(_task, "Urgent");
+        string falcon = Tag("Falcon");
+        string urgent = Tag("Urgent");
+        await AddNewAsync((_task, secret), falcon);
+        await AddNewAsync(_task, urgent);
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
 
-        Assert.Equal(["Urgent"], (await omar.Tasks.GetTaskAsync(_task, Ct)).Tags.Select(tag => tag.Name));
-        Assert.Equal(["Urgent"], (await HistoryAsync(omar, _task)).Where(entry => entry.Kind == ActivityKind.TagAdded).Select(entry => entry.To));
-        Assert.Equal(["Falcon", "Urgent"], (await ReadAsync(_task)).Tags.Select(tag => tag.Name));
+        Assert.Equal([urgent], (await omar.Tasks.GetTaskAsync(_task, Ct)).Tags.Select(tag => tag.Name));
+        Assert.Equal([urgent], (await HistoryAsync(omar, _task)).Where(entry => entry.Kind == ActivityKind.TagAdded).Select(entry => entry.To));
+        Assert.Equal([falcon, urgent], (await ReadAsync(_task)).Tags.Select(tag => tag.Name));
     }
 
     [Fact]
@@ -140,7 +148,8 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
         long hidden = await _mona.QuickAddAsync(secret, "Storyboard");
-        await AddNewAsync(hidden, "Falcon");
+        string falconName = Tag("Falcon");
+        await AddNewAsync(hidden, falconName);
         long falcon = Assert.Single(await TagsOf(secret)).Id;
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
@@ -156,14 +165,15 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => omar.Tags.AddTagAsync(new AddTagForm { TaskId = hidden, TagId = falcon }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => omar.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = hidden, TagId = falcon }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
-            () => omar.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = hidden, OpenedFromProjectId = secret, Name = "Falcon" }, Ct));
+            () => omar.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = hidden, OpenedFromProjectId = secret, Name = falconName }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => omar.Tags.GetProjectTagsAsync(secret, Ct));
     }
 
     [Fact]
     public async Task An_assignee_who_cannot_change_the_project_picks_its_tags_but_adds_no_new_one()
     {
-        await AddNewAsync(_other, "Urgent");
+        string urgentName = Tag("Urgent");
+        await AddNewAsync(_other, urgentName);
         long urgent = Assert.Single(await TagsOf(_spring)).Id;
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
@@ -174,7 +184,7 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
 
         TaskTagChoices choices = await omar.Tags.GetTaskTagChoicesAsync(new TaskTagQuery { TaskId = _task }, Ct);
         Assert.Null(choices.NewTagProject);
-        Assert.Equal(["Urgent"], (await omar.Tasks.GetTaskAsync(_task, Ct)).Tags.Select(tag => tag.Name));
+        Assert.Equal([urgentName], (await omar.Tasks.GetTaskAsync(_task, Ct)).Tags.Select(tag => tag.Name));
     }
 
     [Fact]
@@ -186,14 +196,16 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
         await lina.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = tools }, Ct);
+        string theme = Tag("Theme");
+        string urgent = Tag("Urgent");
 
         Assert.Equal("Ideas", (await ChoicesAsync(_task, ideas)).NewTagProject!.Name);
         Assert.Equal("Spring release", (await ChoicesAsync(_task, tools)).NewTagProject!.Name);
-        await AddNewAsync((_task, ideas), "Theme");
-        await AddNewAsync((_task, tools), "Urgent");
+        await AddNewAsync((_task, ideas), theme);
+        await AddNewAsync((_task, tools), urgent);
 
-        Assert.Equal(["Theme"], (await TagsOf(ideas)).Select(tag => tag.Name));
-        Assert.Equal(["Urgent"], (await TagsOf(_spring)).Select(tag => tag.Name));
+        Assert.Equal([theme], (await TagsOf(ideas)).Select(tag => tag.Name));
+        Assert.Equal([urgent], (await TagsOf(_spring)).Select(tag => tag.Name));
         Assert.Empty(await TagsOf(tools));
     }
 
@@ -202,17 +214,19 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
-        await CreateAsync(ideas, "Theme");
-        await CreateAsync(_spring, "Urgent");
+        string theme = Tag("Theme");
+        string urgent = Tag("Urgent");
+        await CreateAsync(ideas, theme);
+        await CreateAsync(_spring, urgent);
         long child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Head" }, Ct);
         long grandchild = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Eyes" }, Ct);
 
         TaskTagChoices choices = await ChoicesAsync(grandchild);
         await _mona.Tags.AddTagAsync(new AddTagForm { TaskId = grandchild, TagId = choices.Offered[0].Id }, Ct);
 
-        Assert.Equal(["Theme", "Urgent"], choices.Offered.Select(tag => tag.Name));
+        Assert.Equal([theme, urgent], choices.Offered.Select(tag => tag.Name));
         Assert.Equal(_spring, choices.NewTagProject!.Id);
-        Assert.Equal(["Theme"], (await ReadAsync(grandchild)).Tags.Select(tag => tag.Name));
+        Assert.Equal([theme], (await ReadAsync(grandchild)).Tags.Select(tag => tag.Name));
         Assert.Empty((await ReadAsync(_task)).Tags);
     }
 
@@ -222,7 +236,7 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
         for (int round = 0; round < 10; round++)
         {
-            string name = $"Tag {round}";
+            string name = Tag($"Tag {round}");
 
             await Task.WhenAll(AddNewAsync(_task, name), AddNewAsync(_other, name.ToUpperInvariant()), CreateAsync(ideas, name), AddNewAsync(_task, name));
 
@@ -237,21 +251,24 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Tagging_is_refused_for_a_blank_or_overlong_name_an_unknown_task_or_tag_and_someone_who_cannot_change_the_task()
     {
-        await AddNewAsync(_task, "Urgent");
+        string urgentName = Tag("Urgent");
+        await AddNewAsync(_task, urgentName);
         long urgent = Assert.Single(await TagsOf(_spring)).Id;
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingTagName, () => AddNewAsync(_task, "  "));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingTagName, () => AddNewAsync(_task, new string('x', 201)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => AddNewAsync(_task + 100, "Urgent"));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => _mona.Tags.AddTagAsync(new AddTagForm { TaskId = _task, TagId = urgent + 100 }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => _mona.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = _task, TagId = urgent + 100 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => AddNewAsync(TestWorkspace.UNKNOWN_ID, urgentName));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => _mona.Tags.AddTagAsync(new AddTagForm { TaskId = _task, TagId = TestWorkspace.UNKNOWN_ID }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => _mona.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = _task, TagId = TestWorkspace.UNKNOWN_ID }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Tags.GetTaskTagChoicesAsync(new TaskTagQuery { TaskId = _task }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Tags.AddTagAsync(new AddTagForm { TaskId = _task, TagId = urgent }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = _task, Name = "Mine" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = _task, Name = Tag("Mine") }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = _task, TagId = urgent }, Ct));
-        Assert.Equal(["Urgent"], (await omar.Tasks.GetTaskAsync(_task, Ct)).Tags.Select(tag => tag.Name));
+        Assert.Equal([urgentName], (await omar.Tasks.GetTaskAsync(_task, Ct)).Tags.Select(tag => tag.Name));
     }
+
+    private string Tag(string name) => $"{name}{_suffix}";
 
     private Task AddNewAsync(long taskId, string name) =>
         _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = taskId, Name = name }, Ct);

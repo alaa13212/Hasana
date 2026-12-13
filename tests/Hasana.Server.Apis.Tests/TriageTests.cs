@@ -78,7 +78,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.False((await _lina.Tasks.GetTaskAsync(_task, Ct)).Triage.CanTriage);
         await TestWorkspace.AssertRefusedAsync(Refusal.NotInIntake, () => DeclineAsync(_lina, (_task, "No")));
         await TestWorkspace.AssertRefusedAsync(Refusal.NotInIntake, () => ForwardAsync(_lina, (_task, _design)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => DeclineAsync(_lina, (_task + 1000, "No")));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => DeclineAsync(_lina, (TestWorkspace.UNKNOWN_ID, "No")));
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_Forward_goes_to_another_team_that_exists()
     {
         await TestWorkspace.AssertRefusedAsync(Refusal.AlreadyInThatIntake, () => ForwardAsync(_lina, (_task, _engineering)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => ForwardAsync(_lina, (_task, _design + 1000)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => ForwardAsync(_lina, (_task, TestWorkspace.UNKNOWN_ID)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Intake(_lina).ForwardAsync(new SendToTeamForm { TaskId = _task }, Ct));
     }
 

@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,8 +14,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task The_admin_link_command_prints_a_link_that_signs_the_first_workspace_admin_in_once()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
-        await SignInProviderTests.SetUpAsync(server);
+        await using HasanaSession server = postgres.SharedSession();
 
         (int exitCode, string token) = await IssueAsync(server);
         ISignInService browser = server.Api<ISignInService>(new CookieContainer());
@@ -32,8 +32,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task The_admin_link_command_prints_the_whole_link_on_the_Hasana_address_it_is_given()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
-        await SignInProviderTests.SetUpAsync(server);
+        await using HasanaSession server = postgres.SharedSession();
         StringWriter output = new();
 
         int exitCode = await server.RunAdminLinkAsync(output, SetupTests.ADMIN_EMAIL, "https://hasana.alnoor.example/");
@@ -50,12 +49,17 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task An_admin_link_does_not_sign_in_an_admin_who_has_been_deactivated()
     {
-        string database = await postgres.TakeDatabaseAsync();
-        await using HasanaServer server = new(database);
-        await SignInProviderTests.SetUpAsync(server);
-        (_, string token) = await IssueAsync(server);
-        await using (HasanaDbContext db = TestDatabase.Open(database))
-            await db.People.ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DeactivatedAt, server.Clock.GetUtcNow()), Ct);
+        await using HasanaSession server = postgres.SharedSession();
+        string email = $"deactivated.admin.{postgres.NextUniqueId()}@alnoor.example";
+        await using (HasanaDbContext db = server.OpenDatabase())
+        {
+            db.People.Add(new Person { Name = "Deactivated Admin", Email = email, IsWorkspaceAdmin = true, CreatedAt = HasanaServer.START });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        (_, string token) = await IssueAsync(server, email);
+        await using (HasanaDbContext db = server.OpenDatabase())
+            await db.People.Where(person => person.Email == email).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DeactivatedAt, server.Clock.GetUtcNow()), Ct);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
             server.Api<ISignInService>(new CookieContainer()).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct));
@@ -66,8 +70,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task An_admin_link_unused_for_an_hour_has_expired()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
-        await SignInProviderTests.SetUpAsync(server);
+        await using HasanaSession server = postgres.SharedSession();
         (_, string token) = await IssueAsync(server);
 
         server.Clock.Advance(TimeSpan.FromHours(1));
@@ -80,7 +83,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task An_admin_link_signs_in_while_password_sign_in_is_off_and_the_provider_is_down()
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
         await server.SignInThroughProviderAsync(admin, new ProviderAccount("huda", SetupTests.ADMIN_EMAIL));
@@ -99,7 +102,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [InlineData("sara@alnoor.example")]
     public async Task The_admin_link_command_fails_for_an_email_no_workspace_admin_has(string email)
     {
-        await using HasanaServer server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
         await server.SignInThroughProviderAsync(new CookieContainer(), new ProviderAccount("sara", "sara@alnoor.example"));
@@ -112,7 +115,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     }
 
     /// <summary>Runs <c>admin-link</c> as the image would, and returns its exit code and the token of the link it printed.</summary>
-    private static async Task<(int ExitCode, string Token)> IssueAsync(HasanaServer server, string? email = null)
+    private static async Task<(int ExitCode, string Token)> IssueAsync(HasanaSession server, string? email = null)
     {
         StringWriter output = new();
         int exitCode = await server.RunAdminLinkAsync(output, email is null ? [] : [email]);

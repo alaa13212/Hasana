@@ -9,8 +9,9 @@ public sealed class EmailSettingsTests(PostgresContainer postgres)
     [Fact]
     public async Task An_install_with_an_SMTP_host_but_no_public_address_refuses_to_start()
     {
-        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), builder =>
+        await using HasanaServer server = new(postgres.SharedDatabase, builder =>
         {
+            HasanaServer.WebOnly(builder);
             builder.UseSetting("Hasana:Email:SmtpHost", "smtp.alnoor.example");
             builder.UseSetting("Hasana:Email:From", "hasana@alnoor.example");
         });
@@ -23,8 +24,9 @@ public sealed class EmailSettingsTests(PostgresContainer postgres)
     [Fact]
     public async Task An_install_with_SMTP_set_up_offers_password_reset()
     {
-        await using HasanaServer server = new(await postgres.TakeDatabaseAsync(), builder =>
+        await using HasanaServer server = new(postgres.SharedDatabase, builder =>
         {
+            HasanaServer.WebOnly(builder);
             builder.UseSetting("Hasana:Email:SmtpHost", "smtp.alnoor.example");
             builder.UseSetting("Hasana:Email:From", "hasana@alnoor.example");
             builder.UseSetting("Hasana:Email:PublicUrl", Outbox.PUBLIC_URL);

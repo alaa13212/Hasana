@@ -16,7 +16,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Hasana.Server.Apis.Tests;
 
-public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer redis) : IAsyncLifetime
+public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -252,9 +252,9 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
         await using HubConnection connection = _workspace.Server.Connect(_omar.Browser);
         await connection.StartAsync(Ct);
 
-        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Project, _project + 1000), Ct));
-        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Task, 1000), Ct));
-        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.ProjectTags, _project + 1000), Ct));
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Project, TestWorkspace.UNKNOWN_ID), Ct));
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.Task, TestWorkspace.UNKNOWN_ID), Ct));
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.ProjectTags, TestWorkspace.UNKNOWN_ID), Ct));
     }
 
     [Fact]
@@ -286,8 +286,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     [Fact]
     public async Task A_worker_with_a_Redis_address_publishes_to_members_on_a_web_container()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(redis.Address));
-        await using HasanaServer worker = new(await postgres.TakeDatabaseAsync(), HasanaServer.WorkerOnRedis(redis.Address));
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
+        await using HasanaServer worker = new(postgres.SharedDatabase, HasanaServer.WorkerOnRedis(postgres.RedisAddress));
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Haddad", (art, TeamRole.Member));
         ChangeSignal signal = new();
@@ -309,8 +309,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres, RedisContainer r
     [Fact]
     public async Task With_a_Redis_address_a_change_on_one_web_container_reaches_a_member_on_another()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(redis.Address));
-        HasanaServer second = workspace.AddServer(HasanaServer.Redis(redis.Address));
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
+        HasanaServer second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
 
         await (await ChangeWatchedOnAsync(workspace, second)).WaitAsync();
     }

@@ -212,9 +212,9 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
             await TestWorkspace.AssertRefusedAsync(Refusal.NotTheAssignee, () => member.HandOffAsync(_task, _design));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AlreadyInThatTeam, () => _omar.HandOffAsync(_task, _engineering));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.HandOffAsync(_task, _design + 1000));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.HandOffAsync(_task, TestWorkspace.UNKNOWN_ID));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.Tasks.HandOffAsync(new SendToTeamForm { TaskId = _task }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.HandOffAsync(_task + 1000, _design));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.HandOffAsync(TestWorkspace.UNKNOWN_ID, _design));
 
         await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotHandedOff, () => _omar.HandOffAsync(_task, _design));

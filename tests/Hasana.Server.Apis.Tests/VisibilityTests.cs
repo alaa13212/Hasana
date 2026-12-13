@@ -34,8 +34,8 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         long open = await _mona.CreateProjectAsync("Spring release", _art);
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
 
-        Assert.Equal([open], (await _omar.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
-        Assert.Equal([open, secret], (await _mona.Projects.GetProjectsAsync(Ct)).Select(project => project.Id).Order());
+        Assert.Equal([open], await VisibleAmongAsync(_omar, open, secret));
+        Assert.Equal([open, secret], await VisibleAmongAsync(_mona, open, secret));
         Assert.Equal(ProjectVisibility.Private, (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = secret }, Ct)).Visibility);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = secret }, Ct));
     }
@@ -62,12 +62,12 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
     {
         NewProjectForm form = new() { Name = "Reorganisation", TeamId = _art, Visibility = ProjectVisibility.Private, MemberIds = [_omar.Id, _omar.Id] };
         long secret = await _mona.Projects.CreateProjectAsync(form, Ct);
-        form.MemberIds = [_omar.Id, _omar.Id + 100];
+        form.MemberIds = [_omar.Id, TestWorkspace.UNKNOWN_ID];
 
-        Assert.Equal([secret], (await _omar.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
+        Assert.Equal([secret], await VisibleAmongAsync(_omar, secret));
         Assert.Equal([_omar.Id], (await _mona.Projects.GetMembersAsync(secret, Ct)).Select(member => member.PersonId));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.CreateProjectAsync(form, Ct));
-        Assert.Single(await _mona.Projects.GetProjectsAsync(Ct));
+        Assert.Single(await _mona.Projects.GetProjectsAsync(Ct), project => project.TeamId == _art);
     }
 
     [Fact]
@@ -80,11 +80,11 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         await _omar.Projects.PinProjectAsync(open, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.PinProjectAsync(secret, Ct));
-        Assert.True(Assert.Single(await _omar.Projects.GetProjectsAsync(Ct)).IsPinned);
+        Assert.True((await _omar.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == open).IsPinned);
         Assert.True((await _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = open }, Ct)).IsPinned);
-        Assert.DoesNotContain(await _mona.Projects.GetProjectsAsync(Ct), project => project.IsPinned);
+        Assert.DoesNotContain(await _mona.Projects.GetProjectsAsync(Ct), project => project.Id == open && project.IsPinned);
         await _omar.Projects.UnpinProjectAsync(open, Ct);
-        Assert.False(Assert.Single(await _omar.Projects.GetProjectsAsync(Ct)).IsPinned);
+        Assert.False((await _omar.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == open).IsPinned);
     }
 
     [Fact]
@@ -97,9 +97,9 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member guest = await _workspace.AddPersonToAsync("Layla Farouk", (_characters, TeamRole.Guest));
 
         foreach (TestWorkspace.Member reader in new[] { artLead, dispatcher })
-            Assert.Equal([secret], (await reader.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
+            Assert.Equal([secret], await VisibleAmongAsync(reader, secret));
 
-        Assert.Empty(await guest.Projects.GetProjectsAsync(Ct));
+        Assert.Empty(await VisibleAmongAsync(guest, secret));
     }
 
     [Fact]
@@ -110,9 +110,9 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await rigger.QuickAddAsync(secret, "Merge teams");
         TestWorkspace.Member artDispatcher = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Dispatcher));
 
-        Assert.Equal([secret], (await artDispatcher.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
+        Assert.Equal([secret], await VisibleAmongAsync(artDispatcher, secret));
         Assert.Equal("Merge teams", (await artDispatcher.Tasks.GetTaskAsync(task, Ct)).Name);
-        Assert.Empty(await _mona.Projects.GetProjectsAsync(Ct));
+        Assert.Empty(await VisibleAmongAsync(_mona, secret));
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long task = await _mona.QuickAddAsync(secret, "Merge teams");
 
-        Assert.Equal([secret], (await _workspace.Admin.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
+        Assert.Equal([secret], await VisibleAmongAsync(_workspace.Admin, secret));
         Assert.Equal("Reorganisation", (await _workspace.Admin.Projects.GetProjectAsync(new ProjectQuery { ProjectId = secret }, Ct)).Name);
         Assert.Equal("Merge teams", (await _workspace.Admin.Tasks.GetTaskAsync(task, Ct)).Name);
     }
@@ -137,14 +137,14 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([_omar.Id], (await _mona.Projects.GetMembersAsync(secret, Ct)).Select(member => member.PersonId));
         Assert.Equal(["Omar Haddad"], (await _omar.Projects.GetMembersAsync(secret, Ct)).Select(member => member.Name));
-        Assert.Equal([secret], (await _omar.Projects.GetProjectsAsync(Ct)).Select(project => project.Id));
+        Assert.Equal([secret], await VisibleAmongAsync(_omar, secret));
         Assert.Equal("Merge teams", (await _omar.Tasks.GetTaskAsync(task, Ct)).Name);
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.QuickAddAsync(secret, "Sneak"));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id }, Ct));
 
         await _mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id }, Ct);
 
-        Assert.Empty(await _omar.Projects.GetProjectsAsync(Ct));
+        Assert.Empty(await VisibleAmongAsync(_omar, secret));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(task, Ct));
         Assert.Empty(await _mona.Projects.GetMembersAsync(secret, Ct));
     }
@@ -158,14 +158,14 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Private }, Ct);
 
-        Assert.Empty(await _omar.Projects.GetProjectsAsync(Ct));
+        Assert.Empty(await VisibleAmongAsync(_omar, project));
         Assert.Equal(ProjectVisibility.Private, (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct)).Visibility);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject,
             () => _omar.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Public }, Ct));
 
         await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Public }, Ct);
 
-        Assert.Equal([project], (await _omar.Projects.GetProjectsAsync(Ct)).Select(candidate => candidate.Id));
+        Assert.Equal([project], await VisibleAmongAsync(_omar, project));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProjectVisibility,
             () => _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = (ProjectVisibility)99 }, Ct));
     }
@@ -178,7 +178,7 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _mona.Id }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.GetMembersAsync(secret, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id + 1000 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = TestWorkspace.UNKNOWN_ID }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret }, Ct));
     }
 
@@ -197,11 +197,20 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         const string expected = "<p><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n";
         Assert.Equal(expected, (await engineer.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml);
         Assert.Equal(expected, await engineer.Tasks.PreviewDescriptionAsync(markdown, Ct));
-        long missing = Math.Max(secretTask, secretProject) + 1000;
-        string absent = await engineer.Tasks.PreviewDescriptionAsync($"[the task](hasana:task/{missing}) [the project](hasana:project/{missing})", Ct);
+        string absent = await engineer.Tasks.PreviewDescriptionAsync($"[the task](hasana:task/{TestWorkspace.UNKNOWN_ID}) [the project](hasana:project/{TestWorkspace.UNKNOWN_ID})", Ct);
         Assert.Equal(expected, absent);
         string html = (await _mona.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml;
         Assert.Contains("#" + secretTask + " Merge teams", html);
         Assert.Contains("Reorganisation", html);
+    }
+
+    private static async Task<long[]> VisibleAmongAsync(TestWorkspace.Member member, params long[] projectIds)
+    {
+        HashSet<long> wanted = [.. projectIds];
+        return (await member.Projects.GetProjectsAsync(Ct))
+            .Select(project => project.Id)
+            .Where(wanted.Contains)
+            .Order()
+            .ToArray();
     }
 }

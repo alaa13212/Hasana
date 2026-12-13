@@ -11,6 +11,8 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -32,13 +34,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAsync(postgres);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _engineering = await _workspace.CreateTeamAsync("Engineering");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
-        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
-        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
-        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
-        _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        await SeedWorkspaceAsync();
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -64,7 +60,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([first, second], (await DetailAsync()).Attachments!.Select(attachment => attachment.Id));
         using HttpResponseMessage response = await Files(_mona).DownloadAsync(first);
         Assert.Equal([1], await response.Content.ReadAsByteArrayAsync(Ct));
-        Assert.Equal(2, _workspace.Server.Files.Keys.Count);
+        Assert.Equal(2, (await TaskStorageKeysAsync()).Count);
     }
 
     [Fact]
@@ -78,7 +74,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
             [("The hero", "https://drive.example/hero"), ("http://drive.example/villain", "http://drive.example/villain")],
             links.Select(link => (link.Name, link.Address)));
         Assert.Equal(HttpStatusCode.NotFound, await Files(_mona).DownloadStatusAsync(links[0].Id));
-        Assert.Empty(_workspace.Server.Files.Keys);
+        Assert.Empty(await TaskStorageKeysAsync());
     }
 
     [Theory]
@@ -164,6 +160,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(false)]
     public async Task The_size_limit_holds_whether_or_not_the_length_is_told_up_front(bool isLengthTold)
     {
+        await UseIsolatedAsync();
         await LimitToAsync(1);
         Assert.Equal(MEGABYTE, await Files(_mona).Service.GetSizeLimitAsync(Ct));
 
@@ -245,6 +242,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_comments_file_is_taken_off_by_its_author_only()
     {
+        await UseIsolatedAsync(shouldRunJobs: true);
         long id = await DraftAsync(_sara, "hero.png");
         await PostAsync(_sara, id);
         Assert.False(Assert.Single((await DetailAsync()).Attachments!).CanRemove);
@@ -274,7 +272,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await UploadAsync(_mona, "hero.png");
 
         using HttpResponseMessage hidden = await Files(_omar).DownloadAsync(id);
-        using HttpResponseMessage missing = await Files(_omar).DownloadAsync(id + 1000);
+        using HttpResponseMessage missing = await Files(_omar).DownloadAsync(TestWorkspace.UNKNOWN_ID);
         using HttpResponseMessage anonymous = await _workspace.Server.CreateClient().GetAsync(AttachmentRoutes.ContentPathOf(id), Ct);
 
         Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.Unauthorized), (hidden.StatusCode, missing.StatusCode, anonymous.StatusCode));
@@ -283,7 +281,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => DraftAsync(_omar, "intruder.png"));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => LinkAsync(_omar, ("https://drive.example", string.Empty)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => Files(_omar).Service.RemoveAsync(id, Ct));
-        Assert.Single(_workspace.Server.Files.Keys);
+        Assert.Single(await TaskStorageKeysAsync());
     }
 
     [Fact]
@@ -308,6 +306,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Taking_a_file_off_records_it_and_forgets_the_file()
     {
+        await UseIsolatedAsync(shouldRunJobs: true);
         long id = await UploadAsync(_mona, "hero.png");
 
         await Files(_sara).Service.RemoveAsync(id, Ct);
@@ -321,6 +320,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_upload_nobody_posts_is_forgotten_after_a_day_and_a_posted_one_is_not()
     {
+        await UseIsolatedAsync(shouldRunJobs: true);
         await DraftAsync(_sara, "abandoned.png");
         long posted = await DraftAsync(_sara, "posted.png");
         await PostAsync(_sara, posted);
@@ -404,6 +404,37 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
     private static string Header(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out IEnumerable<string>? values) || response.Content.Headers.TryGetValues(name, out values) ? string.Join(", ", values) : string.Empty;
+
+    private async Task UseIsolatedAsync(bool shouldRunJobs = false)
+    {
+        await _workspace.DisposeAsync();
+        _workspace = shouldRunJobs
+            ? await TestWorkspace.StartIsolatedAsync(postgres, _ => { })
+            : await TestWorkspace.StartIsolatedAsync(postgres);
+        await SeedWorkspaceAsync();
+    }
+
+    private async Task SeedWorkspaceAsync()
+    {
+        _art = await _workspace.CreateTeamAsync("Art");
+        _engineering = await _workspace.CreateTeamAsync("Engineering");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
+        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+    }
+
+    private async Task<List<string>> TaskStorageKeysAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        List<string> keys = await db.Attachments
+            .AsNoTracking()
+            .Where(attachment => attachment.TaskId == _task && attachment.StorageKey != null)
+            .Select(attachment => attachment.StorageKey!)
+            .ToListAsync(Ct);
+        return keys.Where(_workspace.Server.Files.Contains).ToList();
+    }
 
     private AttachmentCalls Files(TestWorkspace.Member member) => new(_workspace, member);
 

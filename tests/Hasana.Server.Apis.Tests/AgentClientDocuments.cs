@@ -46,6 +46,9 @@ internal sealed class AgentClientDocuments : HttpMessageHandler, IHostResolver
     public void ResolveOnly(IWebHostBuilder builder) =>
         builder.ConfigureTestServices(services => services.AddSingleton<IHostResolver>(this));
 
+    internal Task<HttpResponseMessage> HandleAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        SendAsync(request, cancellationToken);
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(request.RequestUri!);
