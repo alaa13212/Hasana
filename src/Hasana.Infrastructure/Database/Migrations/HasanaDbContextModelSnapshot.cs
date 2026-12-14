@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213005705_AddAgentConnections";
+    public override string LastMigrationId => "20261214134522_AddRequestedAndDueDates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -58,6 +58,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("kind");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
 
                 b.Property<long?>("TargetId")
                     .HasColumnType("bigint")
@@ -1781,11 +1786,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100000)")
                     .HasColumnName("description");
 
+                b.Property<DateOnly?>("DueDate")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date");
+
+                b.Property<int>("ManualPushCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("manual_push_count");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("name");
+
+                b.Property<DateOnly?>("OriginalDueDate")
+                    .HasColumnType("date")
+                    .HasColumnName("original_due_date");
 
                 b.Property<long?>("ParentId")
                     .HasColumnType("bigint")
@@ -1798,6 +1815,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<DateOnly?>("RequestedDate")
+                    .HasColumnType("date")
+                    .HasColumnName("requested_date");
 
                 b.Property<long?>("RequesterId")
                     .HasColumnType("bigint")
