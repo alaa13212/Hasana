@@ -19,3 +19,7 @@ Read `CODE_STANDARDS.md` before writing or reviewing code.
 ### Building tickets
 
 Build or fix a single ticket with the `implement-ticket` skill. `/implement-tickets <numbers>`, which only the owner starts, coordinates a batch.
+
+### Skills
+
+This repository's skills live in `.claude/skills/<name>/SKILL.md`. `.agents/skills/<name>/SKILL.md` points other agents to them: when you add, rename or re-describe a skill, change its pointer too.
