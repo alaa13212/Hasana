@@ -54,7 +54,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             return;
 
         Notice notice = new() { Kind = NoticeKind.LeftTeam, ActorId = departure.PersonId, TeamId = departure.TeamId, At = clock.GetUtcNow() };
-        long[] told = (await LeadersForAsync(departure, cancellationToken)).Where(personId => personId != session.PersonId).ToArray();
+        long[] told = (await TeamLeadersOrAncestorLeadsAsync(departure.TeamId, departure.PersonId, cancellationToken)).Where(personId => personId != session.PersonId).ToArray();
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
@@ -98,12 +98,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
     {
-        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(teamId, exceptPersonId: null, cancellationToken);
-        List<long> leaders = seats.Where(seat => seat.TeamId == teamId).Select(seat => seat.PersonId).ToList();
-        if (!seats.Any(seat => seat.TeamId == teamId && seat.Role == TeamRole.Lead))
-            leaders.AddRange(FirstAncestorLeads(teams, seats));
-
-        long[] recipients = leaders.Distinct().ToArray();
+        long[] recipients = await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken);
         if (recipients.Length == 0)
             return;
 
@@ -183,13 +178,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync(deliveries, cancellationToken);
     }
 
-    /// <summary>The leads and Dispatchers of the team left and, while none of them is a lead, the leads of the nearest team above that has one.</summary>
-    private async Task<IReadOnlyList<long>> LeadersForAsync(Departure departure, CancellationToken cancellationToken)
+    /// <summary>The leads and Dispatchers of <paramref name="teamId" /> and, while none of them is a lead, the leads of the nearest team above that has one.</summary>
+    private async Task<long[]> TeamLeadersOrAncestorLeadsAsync(long teamId, long? exceptPersonId, CancellationToken cancellationToken)
     {
-        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(departure.TeamId, departure.PersonId, cancellationToken);
-        List<long> leaders = seats.Where(seat => seat.TeamId == departure.TeamId).Select(seat => seat.PersonId).ToList();
-        leaders.AddRange(FirstAncestorLeads(teams, seats));
-        return leaders;
+        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(teamId, exceptPersonId, cancellationToken);
+        List<long> leaders = seats.Where(seat => seat.TeamId == teamId).Select(seat => seat.PersonId).ToList();
+        if (!seats.Any(seat => seat.TeamId == teamId && seat.Role == TeamRole.Lead))
+            leaders.AddRange(FirstAncestorLeads(teams, seats));
+
+        return leaders.Distinct().ToArray();
     }
 
     /// <summary>The leads of <paramref name="teamId" />, or of the nearest team above it that has one.</summary>
