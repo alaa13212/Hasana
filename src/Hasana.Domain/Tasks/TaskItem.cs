@@ -122,15 +122,22 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
         IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
 
-    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and clearing it when it reopens.</summary>
+    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)
     {
         bool isAlreadyClosed = IsClosed;
         Status = status;
         if (!IsClosed)
+        {
             ClosedAt = null;
+            if (isAlreadyClosed && IsInIntake)
+                EnterIntake(now);
+        }
         else if (!isAlreadyClosed)
+        {
             ClosedAt = now;
+            LeaveIntake();
+        }
     }
 
     /// <summary>Whether the person with <paramref name="personId" /> moving the task to <paramref name="placement" /> hands it off: it is open, theirs and leaves them for another team.</summary>

@@ -8,6 +8,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -131,6 +132,58 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         IReadOnlyList<InboxItemView> parentItems = await workspace.Server.Api<IInboxService>(parentLead.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
         Assert.Single(parentItems, item => item.TaskId == taskWithoutOwnLeaders && item.Kind == NoticeKind.TriageTargetPassed);
         Assert.DoesNotContain(parentItems, item => item.TaskId == taskWithOwnLeaders && item.Kind == NoticeKind.TriageTargetPassed);
+    }
+
+    [Fact]
+    public async Task Closing_and_reopening_an_intake_task_starts_a_fresh_triage_target_spell()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        long engineering = await workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));
+        long project = await lina.CreateProjectAsync("Core", engineering);
+
+        long completedTask = await lina.QuickAddAsync(project, "Closed by status");
+        long declinedTask = await lina.QuickAddAsync(project, "Declined task");
+        long originalTask = await lina.QuickAddAsync(project, "Original task");
+        long mergedTask = await lina.QuickAddAsync(project, "Merged task");
+        await lina.AssignTeamAsync(completedTask, engineering);
+        await lina.AssignTeamAsync(declinedTask, engineering);
+        await lina.AssignTeamAsync(mergedTask, engineering);
+
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(5));
+        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(lina.Browser), completedTask);
+
+        IIntakeService intake = workspace.Server.Api<IIntakeService>(lina.Browser);
+        Assert.True(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, completedTask)));
+        Assert.True(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, declinedTask)));
+        Assert.True(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, mergedTask)));
+
+        await lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = completedTask, Status = WorkStatus.Done }, Ct);
+        await intake.DeclineAsync(new DeclineForm { TaskId = declinedTask, Reason = "Not needed" }, Ct);
+        await intake.MergeAsync(new MergeDuplicateForm { TaskId = mergedTask, OriginalId = originalTask }, Ct);
+
+        await lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = completedTask, Status = WorkStatus.ToDo }, Ct);
+        await lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = declinedTask, Status = WorkStatus.ToDo }, Ct);
+        await lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = mergedTask, Status = WorkStatus.ToDo }, Ct);
+
+        Assert.False(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, completedTask)));
+        Assert.False(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, declinedTask)));
+        Assert.False(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, mergedTask)));
+
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(5));
+        Assert.True(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, completedTask)));
+
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            IReadOnlyList<InboxItemView> items = await workspace.Server.Api<IInboxService>(lina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
+            if (items.Count(item => item.TaskId == completedTask && item.Kind == NoticeKind.TriageTargetPassed) == 2)
+                return;
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
+        }
+
+        Assert.Fail($"Expected a second triage-target reminder for reopened task {completedTask}.");
     }
 
     private static async Task<bool> IsFlaggedAsync(IIntakeService intake, IntakeTargetCheck target) =>
