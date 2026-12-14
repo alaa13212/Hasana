@@ -159,6 +159,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
+        services.AddHostedService<TriageReminderWorker>();
         return services;
     }
 

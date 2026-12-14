@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
@@ -45,6 +46,12 @@ public sealed class TaskItem : ISectioned, IWorkRecord
 
     /// <summary>When the task last went from an open status to a closed one; null while it is open.</summary>
     public DateTimeOffset? ClosedAt { get; set; }
+
+    /// <summary>When the task entered its current spell in Intake, kept across Forwards; null when not in Intake.</summary>
+    public DateTimeOffset? IntakeEnteredAt { get; set; }
+
+    /// <summary>When a triage-target reminder was sent for the task's current team in Intake; null until one is sent.</summary>
+    public DateTimeOffset? TriageTargetRemindedAt { get; set; }
 
     /// <summary>The date the Requester needs the task delivered; null when none was asked for.</summary>
     public DateOnly? RequestedDate { get; set; }
@@ -110,6 +117,10 @@ public sealed class TaskItem : ISectioned, IWorkRecord
 
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
+
+    /// <summary>Whether the task has waited in Intake longer than <paramref name="targetWorkingDays" /> working days in <paramref name="calendar" />.</summary>
+    public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
+        IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
 
     /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and clearing it when it reopens.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)

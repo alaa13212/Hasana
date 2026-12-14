@@ -25,7 +25,8 @@ internal sealed class TaskHands(
     ITriageGate triage,
     IActivityLog activity,
     INoticeProducer notices,
-    ICurrentSession session) : ITaskHands
+    ICurrentSession session,
+    TimeProvider clock) : ITaskHands
 {
     public async Task<bool> MayAssignAsync(long teamId, CancellationToken cancellationToken)
     {
@@ -121,6 +122,8 @@ internal sealed class TaskHands(
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
             await notices.ProduceLandedAsync(task, teamId, cancellationToken);
             task.Place(new AssignmentPlacement(teamId));
+            task.IntakeEnteredAt = clock.GetUtcNow();
+            task.TriageTargetRemindedAt = null;
         }, cancellationToken);
     }
 
@@ -182,6 +185,8 @@ internal sealed class TaskHands(
 
         await RequireDueDateChangeAllowedAsync(task, assignment, cancellationToken);
         task.Place(placement);
+        task.IntakeEnteredAt = null;
+        task.TriageTargetRemindedAt = null;
         await ApplyDueDateOnAssignAsync(task, assignment, cancellationToken);
     }
 
@@ -252,6 +257,8 @@ internal sealed class TaskHands(
 
         await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
         task.Place(placement);
+        task.IntakeEnteredAt = isForward ? task.IntakeEnteredAt ?? clock.GetUtcNow() : clock.GetUtcNow();
+        task.TriageTargetRemindedAt = null;
     }
 
     private async Task<AssignmentPlacement> PlaceAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)

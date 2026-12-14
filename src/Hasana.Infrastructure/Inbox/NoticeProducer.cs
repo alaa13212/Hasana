@@ -96,6 +96,21 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync(deliveries, cancellationToken);
     }
 
+    public async Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
+    {
+        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(teamId, exceptPersonId: null, cancellationToken);
+        long[] leaders = seats.Where(seat => seat.TeamId == teamId).Select(seat => seat.PersonId).ToArray();
+        if (leaders.Length == 0)
+            leaders = FirstAncestorLeads(teams, seats);
+
+        if (leaders.Length == 0)
+            return;
+
+        long actorId = task.RequesterId ?? leaders[0];
+        Notice notice = new() { Kind = NoticeKind.TriageTargetPassed, ActorId = actorId, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
+        await DeliverAsync([new Delivery(notice, leaders, ShouldIncludeActor: true)], cancellationToken);
+    }
+
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
@@ -216,16 +231,17 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         List<Person> active = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Id) && person.DeactivatedAt == null).ToListAsync(cancellationToken);
         foreach (Delivery delivery in deliveries)
         {
-            List<Person> recipients = active.Where(person => person.Id != delivery.Notice.ActorId && delivery.PersonIds.Contains(person.Id)).ToList();
+            List<Person> recipients = active.Where(person => (delivery.ShouldIncludeActor || person.Id != delivery.Notice.ActorId) && delivery.PersonIds.Contains(person.Id)).ToList();
             if (recipients.Count == 0)
                 continue;
 
+            bool isByAgent = !delivery.ShouldIncludeActor && session.IsAgent && delivery.Notice.ActorId == session.PersonId;
             foreach (INoticeChannel channel in channels)
-                await channel.DeliverAsync(delivery.Notice with { IsByAgent = session.IsAgent && delivery.Notice.ActorId == session.PersonId }, recipients, cancellationToken);
+                await channel.DeliverAsync(delivery.Notice with { IsByAgent = isByAgent }, recipients, cancellationToken);
         }
     }
 
     private sealed record Addressed(long TeamId, long PersonId);
 
-    private sealed record Delivery(Notice Notice, long[] PersonIds);
+    private sealed record Delivery(Notice Notice, long[] PersonIds, bool ShouldIncludeActor = false);
 }

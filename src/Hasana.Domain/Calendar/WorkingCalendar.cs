@@ -70,4 +70,26 @@ public sealed class WorkingCalendar
 
     /// <summary>Whether <paramref name="due" /> has ended in the organisation's time zone.</summary>
     public bool IsLate(DateOnly due) => Today > due;
+
+    /// <summary>The last working day of the current week in the organisation's time zone.</summary>
+    public DateOnly LastWorkingDayOfWeek()
+    {
+        DateOnly day = Today;
+        if (IsWorkingDay(day))
+        {
+            while (day.DayOfWeek != DayOfWeek.Saturday && IsWorkingDay(day.AddDays(1)))
+                day = day.AddDays(1);
+
+            return day;
+        }
+
+        for (int step = 0; step < 7; step++)
+        {
+            day = day.AddDays(-1);
+            if (IsWorkingDay(day))
+                return day;
+        }
+
+        return Today;
+    }
 }

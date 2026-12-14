@@ -75,7 +75,7 @@ public sealed class InboxItem
     public static InboxQueue QueueOf(NoticeKind kind) => kind switch
     {
         NoticeKind.Assigned => InboxQueue.AssignedToMe,
-        NoticeKind.LandedInIntake or NoticeKind.LeftTeam => InboxQueue.TeamIntake,
+        NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed => InboxQueue.TeamIntake,
         NoticeKind.ReviewRequested or NoticeKind.DecisionRequested => InboxQueue.ReviewsForMe,
         _ => InboxQueue.Activity,
     };

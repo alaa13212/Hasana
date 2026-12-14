@@ -1,11 +1,15 @@
+using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.Intake;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
@@ -24,7 +28,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Intake;
 
-internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IVisibility visibility, ITaskAccess tasks, ITriageGate triage, ITaskHands hands, ITaskReviews reviews, ICommentWriter comments, IActivityLog activity, INoticeProducer notices, TimeProvider clock) : IIntakeService
+internal sealed class IntakeService(
+    HasanaDbContext db,
+    IWorkChanges changes,
+    IVisibility visibility,
+    ITaskAccess tasks,
+    ITriageGate triage,
+    ITaskHands hands,
+    ITaskReviews reviews,
+    ICommentWriter comments,
+    IActivityLog activity,
+    INoticeProducer notices,
+    IWorkingCalendarService calendars,
+    ITeamRights rights,
+    ICurrentSession session,
+    TimeProvider clock) : IIntakeService
 {
     public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(long teamId, CancellationToken cancellationToken)
     {
@@ -35,6 +53,7 @@ internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IV
 
         List<Team> shown = InTreeOrder(teams, teams.Single(team => team.Id == teamId)).ToList();
         long[] teamIds = shown.Select(team => team.Id).ToArray();
+        WorkingCalendar calendar = new(await calendars.GetCalendarSettingsAsync(cancellationToken), clock);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
             .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value))
@@ -49,7 +68,14 @@ internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IV
             .ToListAsync(cancellationToken);
         ILookup<long, ReassignmentRow> toReassign = leftBehind.ToLookup(task => task.AssigneeTeamId!.Value,
             task => new ReassignmentRow(task.Id, task.Name, task.Status, PersonSummary.From(task.Assignee!)));
-        return shown.Select(team => new IntakeGroup(team.Id, team.Name, byTeam[team.Id].Select(RowOf).ToList(), toReassign[team.Id].ToList())).ToList();
+        TeamLoads loads = await ReadTeamLoadsAsync(shown, calendar, cancellationToken);
+        return shown.Select(team => new IntakeGroup(
+            team.Id,
+            team.Name,
+            byTeam[team.Id].Select(task => RowOf(task, task.IsPastTriageTarget(calendar, team.TriageTargetWorkingDays))).ToList(),
+            toReassign[team.Id].ToList(),
+            loads.ByTeam.GetValueOrDefault(team.Id, []),
+            loads.ByTeam.ContainsKey(team.Id) ? loads.MemberCapacity : 0)).ToList();
     }
 
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)
@@ -147,12 +173,95 @@ internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IV
         activity.Record(task, transition.Activity);
     }
 
+    private async Task<TeamLoads> ReadTeamLoadsAsync(IReadOnlyList<Team> shown, WorkingCalendar calendar, CancellationToken cancellationToken)
+    {
+        long callerId = session.RequirePersonId();
+        List<long> triagedTeams = [];
+        foreach (Team team in shown)
+        {
+            if (TriageRule.MayTriage(await rights.GetAsync(callerId, team.Id, cancellationToken)))
+                triagedTeams.Add(team.Id);
+        }
+
+        if (triagedTeams.Count == 0)
+            return new TeamLoads([], 0);
+
+        int memberCapacity = await db.Organisations.AsNoTracking().Select(organisation => organisation.MemberCapacity).SingleAsync(cancellationToken);
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking()
+            .Include(membership => membership.Person)
+            .Where(membership => triagedTeams.Contains(membership.TeamId) && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
+            .ToListAsync(cancellationToken);
+        long[] memberIds = memberships.Select(membership => membership.PersonId).Distinct().ToArray();
+        Dictionary<long, TaskLoadCounts> taskCounts = memberIds.Length == 0 ? [] : await ReadTaskCountsAsync(memberIds, calendar.LastWorkingDayOfWeek(), cancellationToken);
+        Dictionary<long, int> waitingReviews = memberIds.Length == 0 ? [] : await ReadWaitingReviewsAsync(memberIds, cancellationToken);
+        Dictionary<long, IReadOnlyList<MemberLoad>> byTeam = triagedTeams.ToDictionary(
+            teamId => teamId,
+            teamId => (IReadOnlyList<MemberLoad>)memberships
+                .Where(membership => membership.TeamId == teamId)
+                .OrderBy(membership => membership.Person.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(membership => membership.PersonId)
+                .Select(membership =>
+                {
+                    TaskLoadCounts counts = taskCounts.GetValueOrDefault(membership.PersonId, new TaskLoadCounts(membership.PersonId, 0, 0, 0));
+                    return new MemberLoad(PersonSummary.From(membership.Person), counts.OpenTasks, counts.DueThisWeek, counts.InReview, waitingReviews.GetValueOrDefault(membership.PersonId));
+                })
+                .ToList());
+        return new TeamLoads(byTeam, memberCapacity);
+    }
+
+    private async Task<Dictionary<long, TaskLoadCounts>> ReadTaskCountsAsync(long[] memberIds, DateOnly weekEnd, CancellationToken cancellationToken) =>
+        await db.Tasks.AsNoTracking()
+            .Where(task => task.ClosedAt == null && task.AssigneeId != null && memberIds.Contains(task.AssigneeId.Value))
+            .GroupBy(task => task.AssigneeId!.Value)
+            .Select(group => new TaskLoadCounts(
+                group.Key,
+                group.Count(),
+                group.Count(task => task.DueDate != null && task.DueDate <= weekEnd),
+                group.Count(task => task.Status == WorkStatus.InReview || task.Status == WorkStatus.AwaitingDecision)))
+            .ToDictionaryAsync(counts => counts.PersonId, cancellationToken);
+
+    private async Task<Dictionary<long, int>> ReadWaitingReviewsAsync(long[] memberIds, CancellationToken cancellationToken)
+    {
+        Dictionary<long, int> waiting = [];
+        List<Deliverable> deliverables = await db.Deliverables.AsNoTracking()
+            .Include(deliverable => deliverable.Reviewers)
+            .Include(deliverable => deliverable.Rounds)
+            .ThenInclude(round => round.Verdicts)
+            .Where(deliverable => deliverable.Review.Task.ClosedAt == null
+                                  && deliverable.Reviewers.Any(reviewer => memberIds.Contains(reviewer.PersonId))
+                                  && deliverable.Rounds.Any(round => round.EndedAt == null))
+            .ToListAsync(cancellationToken);
+        foreach (Deliverable deliverable in deliverables.Where(item => item.IsPending))
+        {
+            foreach (long reviewerId in deliverable.WaitingOn)
+                waiting[reviewerId] = waiting.GetValueOrDefault(reviewerId) + 1;
+        }
+
+        List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTracking()
+            .Include(decision => decision.Rounds)
+            .Where(decision => decision.Task.ClosedAt == null
+                               && decision.Rounds.Any(round => round.EndedAt == null && round.Outcome == null && memberIds.Contains(round.DeciderId)))
+            .ToListAsync(cancellationToken);
+        foreach (DecisionRequest decision in decisions.Where(item => item.IsWaiting))
+        {
+            long deciderId = decision.CurrentRound.DeciderId;
+            waiting[deciderId] = waiting.GetValueOrDefault(deciderId) + 1;
+        }
+
+        return waiting;
+    }
+
     private static IEnumerable<Team> InTreeOrder(List<Team> teams, Team top) =>
         teams.Where(team => team.ParentId == top.Id).SelectMany(child => InTreeOrder(teams, child)).Prepend(top);
 
-    private static IntakeRow RowOf(TaskItem task) =>
+    private static IntakeRow RowOf(TaskItem task, bool isPastTriageTarget) =>
         new(task.Id, task.Name, task.Status,
             task.Requester is null ? null : PersonSummary.From(task.Requester),
             task.SuggestedAssignee is null ? null : PersonSummary.From(task.SuggestedAssignee),
-            task.RequestedDate);
+            task.RequestedDate,
+            isPastTriageTarget);
+
+    private sealed record TaskLoadCounts(long PersonId, int OpenTasks, int DueThisWeek, int InReview);
+
+    private sealed record TeamLoads(Dictionary<long, IReadOnlyList<MemberLoad>> ByTeam, int MemberCapacity);
 }

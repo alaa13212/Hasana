@@ -134,6 +134,9 @@ _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that ke
 **Triage**:
 What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
 
+**Triage target**:
+How many Working days an item may wait in a team's Intake before it is flagged there and one reminder goes to the team's own lead and Dispatchers (or the nearest ancestor lead if it has none); a team policy, 2 working days by default.
+
 **Ask requester**:
 Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake.
 
@@ -299,7 +302,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, for questions, Declines, merges and Due date changes on a task they requested, and for Due dates passing the Requested date on a task in a team they lead.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, for items past the Triage target, and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, for questions, Declines, merges and Due date changes on a task they requested, and for Due dates passing the Requested date on a task in a team they lead.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
