@@ -360,11 +360,18 @@ internal static class DefaultServerAnswers
         server.Answer<IReviewService>(service => service.CancelRequestAsync(0, default));
         server.Answer<IReviewService>(service => service.ResubmitAsync(default!, default));
         server.Answer<IReviewService>(service => service.GiveVerdictAsync(default!, default));
+        server.Answer<IReviewService>(service => service.RouteDeliverableAsync(default!, default));
+        server.Answer<IReviewService>(service => service.HandAsync(default!, default));
+        server.Answer<IReviewService>(service => service.DeclineAsync(default!, default));
+        server.Answer<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), []);
+        server.Answer<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetHandCandidatesAsync(0, 0, default), []);
 
         server.Answer<IDecisionRequestService>(service => service.AskAsync(default!, default));
         server.Answer<IDecisionRequestService>(service => service.ChangeAsync(default!, default));
         server.Answer<IDecisionRequestService>(service => service.DecideAsync(default!, default));
         server.Answer<IDecisionRequestService>(service => service.WithdrawAsync(default!, default));
+        server.Answer<IDecisionRequestService>(service => service.RouteAsync(default!, default));
+        server.Answer<IDecisionRequestService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), []);
 
         server.Answer<IIntakeService, long, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
             teamId => teamId == ART ? INTAKE_GROUPS : throw new RefusedException(Refusal.UnknownTeam));

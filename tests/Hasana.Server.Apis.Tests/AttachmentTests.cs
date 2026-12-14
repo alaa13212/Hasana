@@ -288,7 +288,9 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_reviewer_and_a_follower_read_the_tasks_files_and_comment_with_files_but_do_not_change_the_task()
     {
         long id = await UploadAsync(_mona, "hero.png");
-        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_omar.Id] }] }, Ct);
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { TeamId = _engineering }] }, Ct);
+        DeliverableView asked = Assert.Single((await _mona.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables);
+        await _omar.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = asked.Id, TargetId = _omar.Id }, Ct);
 
         Assert.Equal(HttpStatusCode.OK, await Files(_omar).DownloadStatusAsync(id));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => UploadAsync(_omar, "mine.png"));
@@ -420,7 +422,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         _engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
-        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Lead));
         _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }

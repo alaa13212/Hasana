@@ -1,6 +1,9 @@
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
+using Hasana.Application.People;
+using Hasana.Application.Teams;
+using Hasana.Domain.Teams;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -244,6 +247,29 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find($"#decide-form-{DECISION}").Submit();
 
         Assert.Contains("The request changed while you were reading it.", pane.Find($"#decide-form-{DECISION}").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "Waiting for", "Route")]
+    [InlineData("ar", "بانتظار توجيه", "توجيه")]
+    public void A_team_routed_decision_shows_its_team_and_route_action_in_both_languages(string language, string waitingText, string routeText)
+    {
+        UseLanguage(language);
+        TeamSummary design = new(3, "Design", null, TeamRights.NONE);
+        Server.Answer<IDecisionRequestService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), [DefaultServerAnswers.OMAR]);
+        DecisionRoundView unrouted = new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), null, QUESTION, string.Empty, new DateOnly(2026, 12, 3), [], ASKED, Team: design);
+        Asked(new DecisionRequestView(DECISION, 3, true, true, true, false, [unrouted], CanRoute: true));
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        string card = pane.Find($"#decision-{DECISION}").TextContent;
+        Assert.Contains(waitingText, card, StringComparison.Ordinal);
+        Assert.Contains("Design", card, StringComparison.Ordinal);
+        Assert.Contains(routeText, pane.Find($"#route-decision-{DECISION}-open").TextContent, StringComparison.Ordinal);
+
+        pane.Find($"#route-decision-target-{DECISION}").Change("1");
+        pane.Find($"#route-decision-{DECISION}-form").Submit();
+        Assert.Single(Server.Sent<IDecisionRequestService, RouteDecisionForm>(service => service.RouteAsync(default!, default)));
     }
 
     private static ActivityView Entry(ActivityKind kind) => new(new(8, "Mona Al-Saud", "mona@alnoor.example"), ASKED, kind, null, QUESTION, null);

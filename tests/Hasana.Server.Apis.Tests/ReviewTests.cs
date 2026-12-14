@@ -23,8 +23,10 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _sara = null!;
     private TestWorkspace.Member _omar = null!;
+    private TestWorkspace.Member _engLead = null!;
     private TestWorkspace.Member _huda = null!;
     private long _art;
+    private long _engineering;
     private long _project;
     private long _task;
 
@@ -32,11 +34,12 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     {
         _workspace = await TestWorkspace.StartAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
-        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        _engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
-        _omar = await _workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
-        _huda = await _workspace.AddPersonAsync("Huda Karim");
+        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        _engLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_engineering, TeamRole.Lead));
+        _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));
         _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
@@ -267,7 +270,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     {
         List<TestWorkspace.Member> reviewers = [_sara, _omar, _huda];
         foreach (string name in new[] { "Dana Omar", "Zaid Mansour", "Lina Haddad" })
-            reviewers.Add(await _workspace.AddPersonAsync(name));
+            reviewers.Add(await _workspace.AddPersonToAsync(name, (_art, TeamRole.Member)));
         await RequestAsync(reviewers.ToArray());
         long deliverable = Only(await DetailAsync()).Id;
 
@@ -318,7 +321,8 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         {
             InboxItemView item = Assert.Single(await Inbox(reviewer).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
             Assert.Equal((NoticeKind.ReviewRequested, _task, true), (item.Kind, item.TaskId, item.IsNew));
-            Assert.Equal("⁨Mona Al-Saud⁩ asked you to review ⁨Sketch the hero⁩", item.Text);
+            string expectedActor = reviewer.Id == _omar.Id ? "Tariq Mansour" : "Mona Al-Saud";
+            Assert.Equal($"⁨{expectedActor}⁩ asked you to review ⁨Sketch the hero⁩", item.Text);
         }
 
         Assert.Empty(await Inbox(_huda).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
@@ -541,23 +545,34 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task<TaskDetail> DetailAsync() => _mona.Tasks.GetTaskAsync(_task, Ct);
 
-    private Task RequestAsync(params TestWorkspace.Member[] reviewers) => _mona.Reviews.RequestApprovalAsync(Form(_task, reviewers), Ct);
+    private Task RequestAsync(params TestWorkspace.Member[] reviewers) => RequestWithAsync((ApprovalRule.All, null), reviewers);
 
-    private Task RequestAsync((ApprovalRule Rule, int? Asked) terms, params TestWorkspace.Member[] reviewers)
+    private Task RequestAsync((ApprovalRule Rule, int? Asked) terms, params TestWorkspace.Member[] reviewers) => RequestWithAsync(terms, reviewers);
+
+    private async Task RequestWithAsync((ApprovalRule Rule, int? Asked) terms, params TestWorkspace.Member[] reviewers)
     {
-        RequestApprovalForm form = Form(_task, reviewers);
+        bool isOmar = reviewers.Any(reviewer => reviewer.Id == _omar.Id);
+        RequestApprovalForm form = Form(_task, reviewers.Where(reviewer => reviewer.Id != _omar.Id).ToArray());
+        form.Deliverables[0].TeamId = isOmar ? _engineering : null;
         form.Deliverables[0].Rule = terms.Rule;
         form.Deliverables[0].ApprovalsAsked = terms.Asked;
-        return _mona.Reviews.RequestApprovalAsync(form, Ct);
+        await _mona.Reviews.RequestApprovalAsync(form, Ct);
+        if (isOmar)
+            await _engLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = await DeliverableIdAsync(), TargetId = _omar.Id }, Ct);
     }
 
     private async Task ChangeAsync((ApprovalRule Rule, int? Asked) terms, params TestWorkspace.Member[] reviewers)
     {
-        RequestApprovalForm form = Form(_task, reviewers);
-        form.Deliverables[0].Id = (await DetailAsync()).Review?.Deliverables[0].Id;
+        DeliverableView? existing = (await DetailAsync()).Review?.Deliverables.SingleOrDefault();
+        bool isOmar = existing is not null && reviewers.Any(reviewer => reviewer.Id == _omar.Id) && existing.Reviewers.All(r => r.Person.Id != _omar.Id);
+        RequestApprovalForm form = Form(_task, isOmar ? reviewers.Where(reviewer => reviewer.Id != _omar.Id).ToArray() : reviewers);
+        form.Deliverables[0].Id = existing?.Id;
+        form.Deliverables[0].TeamId = isOmar ? _engineering : null;
         form.Deliverables[0].Rule = terms.Rule;
         form.Deliverables[0].ApprovalsAsked = terms.Asked;
         await _mona.Reviews.ChangeRequestAsync(form, Ct);
+        if (isOmar)
+            await _engLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = existing!.Id, TargetId = _omar.Id }, Ct);
     }
 
     private Task VerdictAsync(TestWorkspace.Member reviewer, Verdict verdict) => VerdictAsync(reviewer, (verdict, string.Empty));
