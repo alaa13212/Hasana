@@ -36,7 +36,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (sentBack is null)
                 task.DecisionRequests.Add(request);
 
-            ReviewTransition transition = new ReviewedTask(task, state).AskDecision(request, new DecisionAsking(terms, new DecisionStart(authorId, clock.GetUtcNow()), form.IsRequired));
+            ReviewTransition transition = new ReviewedTask(task, state).AskDecisionRequest(request, new DecisionAsking(terms, new DecisionStart(authorId, clock.GetUtcNow()), form.IsRequired));
             activity.Record(task, transition.Activity);
 
             await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
@@ -59,7 +59,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
                 throw new RefusedException(Refusal.AuthorCannotDecide);
 
             DecisionTerms terms = await TermsOfAsync(new Asking(task, round.AuthorId, round.AnswerBy), form, cancellationToken);
-            ReviewTransition transition = new ReviewedTask(task, state).ChangeDecision(request, new DecisionChange(terms, form.IsRequired, clock.GetUtcNow()));
+            ReviewTransition transition = new ReviewedTask(task, state).ChangeDecisionRequest(request, new DecisionChange(terms, form.IsRequired, clock.GetUtcNow()));
             activity.Record(task, transition.Activity);
             if (terms.DeciderId != previousDeciderId)
                 await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
@@ -89,7 +89,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         DecisionRequest request = Require(state, form.DecisionRequestId);
         request.CheckWithdraw(new ReviewViewer(session.RequirePersonId(), CanChange: true, task.IsClosed)).ThrowIfDenied();
 
-        ReviewTransition transition = new ReviewedTask(task, state).WithdrawDecision(request, clock.GetUtcNow());
+        ReviewTransition transition = new ReviewedTask(task, state).WithdrawDecisionRequest(request, clock.GetUtcNow());
         activity.Record(task, transition.Activity);
     }, cancellationToken);
 

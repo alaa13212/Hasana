@@ -121,13 +121,14 @@ public sealed class DecisionRequest : ITaskScoped
     public DecisionRights RightsFor(ReviewViewer viewer)
     {
         bool isDecider = CurrentRound.DeciderId == viewer.PersonId;
+        bool canAttach = viewer.CanChange && CheckAttach(viewer, CurrentRound.Number) is null;
         return new DecisionRights(
             isDecider,
             isDecider && !viewer.IsTaskClosed && IsWaiting,
-            viewer.CanChange && !viewer.IsTaskClosed && IsWaiting && !isDecider,
-            viewer.CanChange && !viewer.IsTaskClosed && IsSentBack,
-            viewer.CanChange && !viewer.IsTaskClosed && IsOpen,
-            viewer.CanChange && !viewer.IsTaskClosed && IsWaiting && !isDecider);
+            canAttach,
+            viewer.CanChange && CheckAskAgain(viewer) is null,
+            viewer.CanChange && CheckWithdraw(viewer) is null,
+            canAttach);
     }
 
     /// <summary>Why <paramref name="viewer" /> may not ask this Decision request again, or null when they may.</summary>

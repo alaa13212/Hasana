@@ -65,7 +65,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     }
 
     /// <summary>Asks a Decision request and moves the task to Awaiting decision unless a Work review holds it sent back.</summary>
-    public ReviewTransition AskDecision(DecisionRequest request, DecisionAsking asking)
+    public ReviewTransition AskDecisionRequest(DecisionRequest request, DecisionAsking asking)
     {
         request.SetRequired(asking.IsRequired);
         request.Ask(asking.Terms, asking.Start);
@@ -79,7 +79,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     }
 
     /// <summary>Changes an open Decision request and follows any resulting change in review status.</summary>
-    public ReviewTransition ChangeDecision(DecisionRequest request, DecisionChange change)
+    public ReviewTransition ChangeDecisionRequest(DecisionRequest request, DecisionChange change)
     {
         WorkStatus before = Reviews.Status;
         request.SetRequired(change.IsRequired);
@@ -96,7 +96,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     }
 
     /// <summary>Withdraws an open Decision request and follows any resulting change in review status.</summary>
-    public ReviewTransition WithdrawDecision(DecisionRequest request, DateTimeOffset now)
+    public ReviewTransition WithdrawDecisionRequest(DecisionRequest request, DateTimeOffset now)
     {
         WorkStatus before = Reviews.Status;
         TransitionLog log = new(now);

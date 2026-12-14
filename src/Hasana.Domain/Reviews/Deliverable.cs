@@ -128,8 +128,8 @@ public sealed class Deliverable : IWorkRecord
         return new DeliverableRights(
             isReviewer,
             isReviewer && !viewer.IsTaskClosed && !IsOver && !HasAnswered(viewer.PersonId),
-            viewer.CanChange && !viewer.IsTaskClosed && !isReviewer && !IsPending,
-            viewer.CanChange && !viewer.IsTaskClosed && !isReviewer && !IsOver);
+            viewer.CanChange && CheckResubmit(viewer) is null,
+            viewer.CanChange && CheckAttach(viewer, CurrentRound.Number) is null);
     }
 
     /// <summary>Why <paramref name="viewer" /> may not submit a new round of this deliverable, or null when they may.</summary>

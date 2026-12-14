@@ -25,7 +25,7 @@ public sealed class ReviewedTaskTests
         Assert.Equal((WorkStatus.InProgress, WorkStatus.InReview), (transition.PreviousStatus, transition.Status));
         Assert.Equal(WorkStatus.InReview, task.Status);
         Assert.Equal([new ActivityChange(ActivityKind.StatusChanged, nameof(WorkStatus.InProgress), nameof(WorkStatus.InReview))], transition.Activity);
-        Assert.Empty(transition.WithdrawnDecisions);
+        Assert.Empty(transition.WithdrawnRequests);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class ReviewedTaskTests
         Assert.Equal((WorkStatus.InReview, WorkStatus.Approved), (transition.PreviousStatus, transition.Status));
         Assert.True(task.IsClosed);
         Assert.False(optionalDecision.IsOpen);
-        Assert.Equal([optionalDecision], transition.WithdrawnDecisions);
+        Assert.Equal([optionalDecision], transition.WithdrawnRequests);
         Assert.Equal([
             new ActivityChange(ActivityKind.StatusChanged, nameof(WorkStatus.InReview), nameof(WorkStatus.Approved)),
             new ActivityChange(ActivityKind.DecisionWithdrawn, To: optionalDecision.CurrentRound.Question),
@@ -55,7 +55,7 @@ public sealed class ReviewedTaskTests
         DecisionRequest first = new() { TaskId = 1 };
         ReviewedTask sentBackReviewed = new(sentBackTask, new TaskReviewState(null, [], true));
 
-        ReviewTransition kept = sentBackReviewed.AskDecision(first, new DecisionAsking(DecisionTermsOf(OMAR), new DecisionStart(AUTHOR, NOW), false));
+        ReviewTransition kept = sentBackReviewed.AskDecisionRequest(first, new DecisionAsking(DecisionTermsOf(OMAR), new DecisionStart(AUTHOR, NOW), false));
 
         Assert.Equal((WorkStatus.ChangesRequested, WorkStatus.ChangesRequested), (kept.PreviousStatus, kept.Status));
         Assert.Empty(kept.Activity);
@@ -64,7 +64,7 @@ public sealed class ReviewedTaskTests
         DecisionRequest second = new() { TaskId = 1 };
         ReviewedTask handSetReviewed = new(handSetTask, new TaskReviewState(null, [], true));
 
-        ReviewTransition moved = handSetReviewed.AskDecision(second, new DecisionAsking(DecisionTermsOf(OMAR), new DecisionStart(AUTHOR, NOW), false));
+        ReviewTransition moved = handSetReviewed.AskDecisionRequest(second, new DecisionAsking(DecisionTermsOf(OMAR), new DecisionStart(AUTHOR, NOW), false));
 
         Assert.Equal((WorkStatus.ToDo, WorkStatus.AwaitingDecision), (moved.PreviousStatus, moved.Status));
         Assert.Equal(WorkStatus.AwaitingDecision, handSetTask.Status);
@@ -98,7 +98,7 @@ public sealed class ReviewedTaskTests
         Assert.Equal((WorkStatus.AwaitingDecision, WorkStatus.Done), (transition.PreviousStatus, transition.Status));
         Assert.True(review.Deliverables[0].IsOver);
         Assert.False(decision.IsOpen);
-        Assert.Equal([decision], transition.WithdrawnDecisions);
+        Assert.Equal([decision], transition.WithdrawnRequests);
         Assert.Equal([
             new ActivityChange(ActivityKind.DecisionWithdrawn, To: decision.CurrentRound.Question),
             new ActivityChange(ActivityKind.StatusChanged, nameof(WorkStatus.AwaitingDecision), nameof(WorkStatus.Done)),
@@ -115,7 +115,7 @@ public sealed class ReviewedTaskTests
         ReviewTransition leftAwaited = awaited.SetStatusByHand(WorkStatus.InProgress, NOW);
 
         Assert.Equal((WorkStatus.AwaitingDecision, WorkStatus.InProgress), (leftAwaited.PreviousStatus, leftAwaited.Status));
-        Assert.Equal([awaitedDecision], leftAwaited.WithdrawnDecisions);
+        Assert.Equal([awaitedDecision], leftAwaited.WithdrawnRequests);
         Assert.False(awaitedDecision.IsWaiting);
 
         TaskItem sentBackTask = NewTask(WorkStatus.ChangesRequested);
@@ -127,7 +127,7 @@ public sealed class ReviewedTaskTests
         ReviewTransition movedToAwaiting = sentBack.SetStatusByHand(WorkStatus.InProgress, NOW);
 
         Assert.Equal((WorkStatus.ChangesRequested, WorkStatus.AwaitingDecision), (movedToAwaiting.PreviousStatus, movedToAwaiting.Status));
-        Assert.Empty(movedToAwaiting.WithdrawnDecisions);
+        Assert.Empty(movedToAwaiting.WithdrawnRequests);
         Assert.True(waiting.IsWaiting);
     }
 
@@ -168,6 +168,68 @@ public sealed class ReviewedTaskTests
         Assert.Equal(ReviewActionDenial.ClosedTaskNotReviewed, waiting.CheckChange(closedEditor));
         Assert.Equal(ReviewActionDenial.ClosedTaskNotReviewed, waiting.CheckWithdraw(closedEditor));
         Assert.Equal(ReviewActionDenial.ClosedTaskNotReviewed, waiting.CheckAttach(closedEditor, waiting.CurrentRound.Number));
+        Assert.Equal(ReviewActionDenial.ClosedTaskNotReviewed, waiting.CheckAskAgain(closedEditor));
+        Assert.Equal(ReviewActionDenial.DecisionNotSentBack, waiting.CheckAskAgain(new ReviewViewer(AUTHOR, CanChange: true, IsTaskClosed: false)));
+    }
+
+    [Fact]
+    public void Deliverable_capabilities_and_refusals_check_reviewer_round_and_closed_task()
+    {
+        WorkReview review = NewWorkReview(SARA);
+        Deliverable deliverable = review.Deliverables[0];
+        ReviewViewer author = new(AUTHOR, CanChange: true, IsTaskClosed: false);
+        ReviewViewer reviewer = new(SARA, CanChange: true, IsTaskClosed: false);
+        ReviewViewer closedAuthor = new(AUTHOR, CanChange: true, IsTaskClosed: true);
+
+        Assert.Equal(new DeliverableRights(false, false, false, true), deliverable.RightsFor(author));
+        Assert.Equal(new DeliverableRights(true, true, false, false), deliverable.RightsFor(reviewer));
+        Assert.Equal(ReviewActionDenial.ReviewStillPending, deliverable.CheckResubmit(author));
+        Assert.Equal(ReviewActionDenial.AuthorCannotReview, deliverable.CheckAttach(reviewer, 1));
+        Assert.Equal(ReviewActionDenial.ReviewRoundOver, deliverable.CheckAttach(author, 0));
+        Assert.Equal(ReviewActionDenial.ClosedTaskNotReviewed, deliverable.CheckAttach(closedAuthor, 1));
+    }
+
+    [Fact]
+    public void Cancelling_resubmitting_changing_and_attachment_updates_compute_status_transitions()
+    {
+        TaskItem task = NewTask(WorkStatus.InReview);
+        WorkReview review = NewWorkReview(SARA);
+        Deliverable deliverable = review.Deliverables[0];
+        ReviewedTask reviewed = new(task, new TaskReviewState(review, [], true));
+
+        ReviewTransition cancelled = reviewed.CancelWork(NOW);
+        Assert.Equal((WorkStatus.InReview, WorkStatus.InProgress), (cancelled.PreviousStatus, cancelled.Status));
+        Assert.Contains(new ActivityChange(ActivityKind.ReviewCancelled), cancelled.Activity);
+
+        ReviewTransition resubmitted = reviewed.Resubmit(new Resubmission(
+            deliverable,
+            new DeliverableTerms(string.Empty, false, [SARA], [], ApprovalRule.All, null),
+            new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false)));
+        Assert.Equal((WorkStatus.InProgress, WorkStatus.InReview), (resubmitted.PreviousStatus, resubmitted.Status));
+
+        ReviewTransition changed = reviewed.ChangeWork(() => review.Change(deliverable, new DeliverableTerms(string.Empty, false, [SARA, OMAR], [], ApprovalRule.AnyOne, null)), NOW);
+        Assert.Contains(new ActivityChange(ActivityKind.ReviewChanged), changed.Activity);
+
+        reviewed.GiveVerdict(deliverable, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+        Assert.Equal(WorkStatus.Approved, task.Status);
+
+        ReviewTransition attachmentRemoved = reviewed.ChangeRoundAttachments(deliverable, new RoundAttachmentChange(new ActivityChange(ActivityKind.ReviewAttachmentRemoved, From: "a.png"), NOW));
+        Assert.Equal((WorkStatus.Approved, WorkStatus.InReview), (attachmentRemoved.PreviousStatus, attachmentRemoved.Status));
+    }
+
+    [Fact]
+    public void Changing_and_withdrawing_a_Decision_request_update_status_and_activity()
+    {
+        TaskItem task = NewTask(WorkStatus.AwaitingDecision);
+        DecisionRequest decision = NewDecision(OMAR, isRequired: true);
+        ReviewedTask reviewed = new(task, new TaskReviewState(null, [decision], true));
+
+        ReviewTransition changed = reviewed.ChangeDecisionRequest(decision, new DecisionChange(DecisionTermsOf(OMAR), false, NOW));
+        Assert.Equal([new ActivityChange(ActivityKind.DecisionChanged, To: "Proceed?")], changed.Activity);
+
+        ReviewTransition withdrawn = reviewed.WithdrawDecisionRequest(decision, NOW);
+        Assert.Equal((WorkStatus.AwaitingDecision, WorkStatus.InProgress), (withdrawn.PreviousStatus, withdrawn.Status));
+        Assert.Equal([decision], withdrawn.WithdrawnRequests);
     }
 
     [Theory]

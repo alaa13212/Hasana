@@ -126,14 +126,10 @@ public sealed class WorkReview : ITaskScoped
     }
 
     /// <summary>What <paramref name="viewer" /> may do on this review.</summary>
-    public WorkReviewRights RightsFor(ReviewViewer viewer)
-    {
-        bool isReviewer = Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId));
-        return new WorkReviewRights(
-            isReviewer,
-            viewer.CanChange && !viewer.IsTaskClosed && !isReviewer,
-            viewer.CanChange && !viewer.IsTaskClosed && IsPending);
-    }
+    public WorkReviewRights RightsFor(ReviewViewer viewer) => new(
+        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId)),
+        viewer.CanChange && CheckChange(viewer) is null,
+        viewer.CanChange && CheckCancel(viewer) is null);
 
     /// <summary>Why <paramref name="viewer" /> may not change this review, or null when they may.</summary>
     public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>

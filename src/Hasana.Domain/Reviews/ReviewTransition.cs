@@ -8,4 +8,4 @@ public sealed record ReviewTransition(
     WorkStatus PreviousStatus,
     WorkStatus Status,
     IReadOnlyList<ActivityChange> Activity,
-    IReadOnlyList<DecisionRequest> WithdrawnDecisions);
+    IReadOnlyList<DecisionRequest> WithdrawnRequests);
