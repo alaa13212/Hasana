@@ -170,37 +170,36 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     /// <summary>The leads and Dispatchers of the team left and, while none of them is a lead, the leads of the nearest team above that has one.</summary>
     private async Task<IReadOnlyList<long>> LeadersForAsync(Departure departure, CancellationToken cancellationToken)
     {
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        long[] teams = tree.AncestorsOf(departure.TeamId).Prepend(departure.TeamId).ToArray();
-        List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => teams.Contains(membership.TeamId) && ADDRESSED_ROLES.Contains(membership.Role)
-                                                                   && membership.PersonId != departure.PersonId && membership.Person.DeactivatedAt == null)
-            .ToListAsync(cancellationToken);
+        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(departure.TeamId, departure.PersonId, cancellationToken);
         List<long> leaders = seats.Where(seat => seat.TeamId == departure.TeamId).Select(seat => seat.PersonId).ToList();
-        foreach (long teamId in teams)
-        {
-            long[] leads = seats.Where(seat => seat.TeamId == teamId && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray();
-            if (leads.Length == 0)
-                continue;
-
-            leaders.AddRange(leads);
-            break;
-        }
-
+        leaders.AddRange(FirstAncestorLeads(teams, seats));
         return leaders;
     }
 
     /// <summary>The leads of <paramref name="teamId" />, or of the nearest team above it that has one.</summary>
     private async Task<long[]> TeamLeadsForAsync(long teamId, CancellationToken cancellationToken)
     {
+        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(teamId, exceptPersonId: null, cancellationToken);
+        return FirstAncestorLeads(teams, seats);
+    }
+
+    private async Task<(long[] Teams, List<TeamMembership> Seats)> ReadTeamLeadersAsync(long teamId, long? exceptPersonId, CancellationToken cancellationToken)
+    {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] teams = tree.AncestorsOf(teamId).Prepend(teamId).ToArray();
         List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => teams.Contains(membership.TeamId) && membership.Role == TeamRole.Lead && membership.Person.DeactivatedAt == null)
+            .Where(membership => teams.Contains(membership.TeamId) && ADDRESSED_ROLES.Contains(membership.Role)
+                                                                   && (exceptPersonId == null || membership.PersonId != exceptPersonId.Value)
+                                                                   && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
+        return (teams, seats);
+    }
+
+    private static long[] FirstAncestorLeads(long[] teams, List<TeamMembership> seats)
+    {
         foreach (long candidate in teams)
         {
-            long[] leads = seats.Where(seat => seat.TeamId == candidate).Select(seat => seat.PersonId).ToArray();
+            long[] leads = seats.Where(seat => seat.TeamId == candidate && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray();
             if (leads.Length > 0)
                 return leads;
         }

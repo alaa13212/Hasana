@@ -1,3 +1,4 @@
+using Hasana.Application.Calendar;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -20,7 +21,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -78,9 +79,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         if (query.MinManualPushCount is { } minPushes)
             homes = homes.Where(home => home.Task.ManualPushCount >= minPushes);
 
-        CalendarSettings calendarSettings = await db.Organisations.AsNoTracking()
-            .Select(organisation => new CalendarSettings(organisation.WorkWeek, organisation.TimeZone))
-            .SingleAsync(cancellationToken);
+        CalendarSettings calendarSettings = await calendar.GetCalendarSettingsAsync(cancellationToken);
         DateOnly today = new WorkingCalendar(calendarSettings, clock).Today;
 
         IOrderedQueryable<TaskHome> ordered = (query.Sort, query.IsSortDescending) switch
@@ -252,13 +251,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await db.Sections.Where(section => section.ProjectId == projectId)
             .OrderBy(section => section.Position).ThenBy(section => section.Id).ToListAsync(cancellationToken);
 
-    private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken)
-    {
-        CalendarSettings settings = await db.Organisations.AsNoTracking()
-            .Select(organisation => new CalendarSettings(organisation.WorkWeek, organisation.TimeZone))
-            .SingleAsync(cancellationToken);
-        return new WorkingCalendar(settings, clock).StartOf(day);
-    }
+    private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken) =>
+        new WorkingCalendar(await calendar.GetCalendarSettingsAsync(cancellationToken), clock).StartOf(day);
 
     private async Task<int> ReadBacklogWindowDaysAsync(CancellationToken cancellationToken) =>
         await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)

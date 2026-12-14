@@ -212,5 +212,20 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         Assert.Equal([second, first, third], sortedByPushes.Sections[0].Tasks.Select(row => row.Id).ToArray());
     }
 
+    [Fact]
+    public async Task Direct_assignment_outside_Intake_enforces_due_date_permissions_and_closed_task_guard()
+    {
+        TestWorkspace.Member artTeammate = await _workspace.AddPersonToAsync("Huda Art", (_art, TeamRole.Member));
+        long task = await _mona.QuickAddAsync(_project, "Project task");
+        await _mona.AssignAsync(task, _mona.Id);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () =>
+            artTeammate.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = artTeammate.Id, DueDate = LATER }, Ct));
+
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskDatesNotChanged, () =>
+            _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = artTeammate.Id, DueDate = LATER }, Ct));
+    }
+
     private IInboxService Inbox(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);
 }

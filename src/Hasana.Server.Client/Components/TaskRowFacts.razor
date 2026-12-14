@@ -1,6 +1,4 @@
-@using System.Globalization
 @using Hasana.Application.Tasks
-@inject IStringLocalizer<Strings> Localizer
 
 <span class="task-assignee">
     @if (Task.Assignee is { } assignee)
@@ -8,29 +6,10 @@
         <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
     }
 </span>
-@if (Task.DueDate is { } due)
-{
-    <span class="text-sm whitespace-nowrap @(Task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer["DueDate"]">
-        @due.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture)
-    </span>
-}
-@if (Task.OriginalDueDate is { } original && original != Task.DueDate)
-{
-    <span class="text-muted text-xs whitespace-nowrap" title="@Localizer["OriginalDueDate"]">
-        (@original.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture))
-    </span>
-}
-@if (Task.ManualPushCount > 0)
-{
-    <span class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["ManualPushCount"]">
-        @Localizer["PushedCount", Task.ManualPushCount.ToString(CultureInfo.CurrentCulture)]
-    </span>
-}
+<TaskDateFacts Task="Task"/>
 <StatusBadge Status="Task.Status"/>
 
 @code {
-    private const string SHORT_DATE_FORMAT = "d";
-
     /// <summary>The task whose assignee, dates and status end its row.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;

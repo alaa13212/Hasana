@@ -1,6 +1,5 @@
 @attribute [Route(IntakePage.ROUTE)]
 @inherits ActingComponentBase
-@using System.Globalization
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
 @using Hasana.Server.Client.Extensions
@@ -55,7 +54,7 @@
                                     }
                                     @if (row.RequestedDate is { } requested)
                                     {
-                                        <span class="intake-requested text-muted text-sm">@Localizer["RequestedDate"]: @requested.ToString("d", CultureInfo.CurrentCulture)</span>
+                                        <span class="intake-requested text-muted text-sm">@Localizer["RequestedDate"]: @requested.ToShortDate()</span>
                                     }
                                 </IntakeTaskRow>
                             </ItemTemplate>

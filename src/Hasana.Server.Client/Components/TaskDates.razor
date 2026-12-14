@@ -4,6 +4,7 @@
 @using Hasana.Application.Settings
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
 @inject IWorkingCalendarService CalendarService
 @inject IOrganisationSettingsService SettingsService
@@ -22,7 +23,7 @@
         }
         else if (Detail.RequestedDate is { } requested)
         {
-            <p id="task-requested-date" class="text-sm">@FormatDate(requested)</p>
+            <p id="task-requested-date" class="text-sm">@requested.ToShortDate()</p>
         }
     </PageSection>
 }
@@ -32,7 +33,7 @@
     <PageSection Heading="@Localizer["DueDate"]" HeadingLevel="3" Class="task-property">
         <div class="flex flex-wrap items-center gap-2">
             <span id="task-due-date" class="text-sm @(Detail.IsLate ? "text-error font-medium" : null)">
-                @(Detail.DueDate is { } due ? FormatDate(due) : Localizer["NoDueDate"].Value)
+                @(Detail.DueDate is { } due ? due.ToShortDate() : Localizer["NoDueDate"].Value)
             </span>
             @if (Detail.IsLate)
             {
@@ -56,7 +57,7 @@
 @if (Detail.OriginalDueDate is { } original)
 {
     <PageSection Heading="@Localizer["OriginalDueDate"]" HeadingLevel="3" Class="task-property">
-        <p id="task-original-due-date" class="text-sm">@FormatDate(original)</p>
+        <p id="task-original-due-date" class="text-sm">@original.ToShortDate()</p>
     </PageSection>
 }
 
@@ -68,8 +69,6 @@
 }
 
 @code {
-    private const string SHORT_DATE_FORMAT = "d";
-
     private readonly ChangeDueDateForm _dueForm = new();
     private WorkingCalendar? _calendar;
     private IReadOnlyList<string> _presets = [];
@@ -100,8 +99,6 @@
         _dueForm.ReasonPreset = null;
         _dueForm.ReasonText = string.Empty;
     }
-
-    private static string FormatDate(DateOnly date) => date.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture);
 
     private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
 

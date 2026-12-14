@@ -1,5 +1,4 @@
 @inherits TaskArrangementBase
-@using System.Globalization
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -101,24 +100,7 @@
                     {
                         <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
                     }
-                    @if (task.DueDate is { } due)
-                    {
-                        <span class="text-sm whitespace-nowrap @(task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer["DueDate"]">
-                            @due.ToString("d", CultureInfo.CurrentCulture)
-                        </span>
-                    }
-                    @if (task.OriginalDueDate is { } original && original != task.DueDate)
-                    {
-                        <span class="text-muted text-xs whitespace-nowrap" title="@Localizer["OriginalDueDate"]">
-                            (@original.ToString("d", CultureInfo.CurrentCulture))
-                        </span>
-                    }
-                    @if (task.ManualPushCount > 0)
-                    {
-                        <span class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["ManualPushCount"]">
-                            @Localizer["PushedCount", task.ManualPushCount.ToString(CultureInfo.CurrentCulture)]
-                        </span>
-                    }
+                    <TaskDateFacts Task="task"/>
                     @if (task.Assignee is { } assignee)
                     {
                         <span class="ms-auto"><PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/></span>

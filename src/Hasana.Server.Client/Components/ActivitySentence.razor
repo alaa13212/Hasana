@@ -1,4 +1,3 @@
-@using System.Globalization
 @using Hasana.Application.Activity
 @using Hasana.Domain.Activity
 @using Hasana.Domain.Extensions
@@ -83,7 +82,7 @@
         }
     };
 
-    private static string FormatDate(string iso) => iso.ParseIsoDate().ToString("d", CultureInfo.CurrentCulture);
+    private static string FormatDate(string iso) => iso.ParseIsoDate().ToShortDate();
 
     private static RenderFragment Words(string words) => builder => builder.AddContent(0, words);
 }

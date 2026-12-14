@@ -180,8 +180,8 @@ internal sealed class TaskHands(
                 activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId));
         }
 
-        task.Place(placement);
         await ApplyDueDateOnAssignAsync(task, assignment, cancellationToken);
+        task.Place(placement);
     }
 
     private async Task ApplyDueDateOnAssignAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
@@ -194,7 +194,17 @@ internal sealed class TaskHands(
                 change = task.AcceptDueDate(nextDue);
         }
         else if (assignment.DueDate is { } explicitDue && explicitDue != task.DueDate)
+        {
+            if (task.IsClosed)
+                throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
+
+            long actorId = session.RequirePersonId();
+            TeamRights actorRights = await rights.GetAsync(actorId, task.AssigningTeamId, cancellationToken);
+            if (!task.MayChangeDueDate(actorId, actorRights))
+                throw new RefusedException(Refusal.DueDateNotAllowed);
+
             change = task.ChangeDueDate(explicitDue);
+        }
 
         if (change is not { } applied)
             return;

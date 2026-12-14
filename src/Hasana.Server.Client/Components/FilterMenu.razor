@@ -59,6 +59,7 @@
 
 @code {
     private const string CUSTOM_KEY = "custom";
+    private const string ANY_PUSH_KEY = "any";
 
     private static readonly IReadOnlyList<TaskFilter> FILTERS = Enum.GetValues<TaskFilter>();
     private static readonly IReadOnlyList<int?> WINDOWS = [7, 14, 30, 90, null];
@@ -139,7 +140,7 @@
 
     private static string WindowKey(int? days) => days?.ToString(CultureInfo.InvariantCulture) ?? CUSTOM_KEY;
 
-    private static string PushKey(int? count) => count?.ToString(CultureInfo.InvariantCulture) ?? "any";
+    private static string PushKey(int? count) => count?.ToString(CultureInfo.InvariantCulture) ?? ANY_PUSH_KEY;
 
     private string PushText(int? count) => count is { } min ? Localizer["AtLeastPushes", min.ToString(CultureInfo.CurrentCulture)] : Localizer["AnyCount"];
 

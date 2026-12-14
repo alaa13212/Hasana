@@ -28,7 +28,7 @@
                                 Send="form => TaskService.AssignTaskAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
                         <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
                                      @bind-Value="_accept.PersonId"/>
-                        <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" IsClearable="true" @bind-Value="_accept.DueDate"/>
+                        <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" @bind-Value="_accept.DueDate"/>
                     </FormDialog>
                 }
                 @if (Detail.Requester is not null)
