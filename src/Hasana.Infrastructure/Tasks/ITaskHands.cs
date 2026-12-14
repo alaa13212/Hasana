@@ -1,12 +1,10 @@
 using Hasana.Application.People;
-using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Tasks;
 
-/// <summary>Where every way of assigning a task is checked against <see cref="AssignmentRule" />.</summary>
-internal interface IAssignmentGate
+/// <summary>Moves tasks between people, teams and Intake, and reports who may be assigned.</summary>
+internal interface ITaskHands
 {
     /// <summary>Whether the caller may assign people to the tasks of <paramref name="teamId" />.</summary>
     Task<bool> MayAssignAsync(long teamId, CancellationToken cancellationToken);
@@ -17,9 +15,6 @@ internal interface IAssignmentGate
     /// <summary>Every team with its active people who are not Guests, by name.</summary>
     Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Where <paramref name="form" /> leaves a task of <paramref name="teamId" />: a named person is assigned when the caller may, else their team's Intake gets it.
-    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />.
-    /// </summary>
-    Task<AssignmentPlacement> PlaceAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken);
+    /// <summary>Executes <paramref name="intention" />, checking rights, closed-task rules, Intake, Request chain, Followers, Activity history and Notices.</summary>
+    Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken);
 }

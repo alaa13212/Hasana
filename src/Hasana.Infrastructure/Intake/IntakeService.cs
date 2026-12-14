@@ -2,7 +2,6 @@ using Hasana.Application.Comments;
 using Hasana.Application.Intake;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
@@ -25,7 +24,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Intake;
 
-internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IVisibility visibility, ITaskAccess tasks, ITriageGate triage, IIntakeArrivals arrivals, IAutomaticFollowing following, ITaskReviews reviews, ICommentWriter comments, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IIntakeService
+internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IVisibility visibility, ITaskAccess tasks, ITriageGate triage, ITaskHands hands, ITaskReviews reviews, ICommentWriter comments, IActivityLog activity, INoticeProducer notices, TimeProvider clock) : IIntakeService
 {
     public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(long teamId, CancellationToken cancellationToken)
     {
@@ -119,37 +118,11 @@ internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IV
         }, cancellationToken);
     }
 
-    public async Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        long teamId = form.TeamId!.Value;
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
-        {
-            await RequireTriageAsync(task, cancellationToken);
-            if (teamId == task.AssigneeTeamId)
-                throw new RefusedException(Refusal.AlreadyInThatIntake);
+    public Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken) =>
+        hands.ChangeAsync(new TaskHandIntentionBase.Forward(form), cancellationToken);
 
-            if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-                throw new RefusedException(Refusal.UnknownTeam);
-
-            await arrivals.SendAsync(task, new AssignmentPlacement(teamId), cancellationToken);
-        }, cancellationToken);
-    }
-
-    public async Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
-        await changes.ChangeTasksAsync([taskId], async () =>
-        {
-            await db.HoldPersonSharedAsync(session.RequirePersonId(), cancellationToken);
-            TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-            RequireWaiting(task);
-            if (!await triage.MayClaimAsync(task, cancellationToken))
-                throw new RefusedException(Refusal.ClaimNotAllowed);
-
-            long claimerId = session.RequirePersonId();
-            activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: claimerId));
-            await following.FollowAsync(task, claimerId, cancellationToken);
-            task.Place(new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId));
-        }, cancellationToken);
+    public Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
+        hands.ChangeAsync(new TaskHandIntentionBase.Claim(taskId), cancellationToken);
 
     /// <summary>Refuses unless the task waits in an Intake.</summary>
     private static void RequireWaiting(TaskItem task)

@@ -26,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IVisibility visibility, IAssignmentGate assignments, IIntakeArrivals arrivals, ITriageGate triage, ITaskReviews reviews, IHandOffs handOffs, IAutomaticFollowing following, IRichText richText, TimeProvider clock) : ITaskService
+internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskFacets facets, IActivityLog activity, INoticeProducer notices, ICurrentSession session, IVisibility visibility, ITaskHands hands, ITriageGate triage, ITaskReviews reviews, IRichText richText, TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -46,7 +46,7 @@ internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITas
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             canChange, subtasks,
-            SummaryOf(task.Assignee), await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken),
+            SummaryOf(task.Assignee), await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
             await facets.ReadTagsAsync(task.Id, homes, cancellationToken), followers, followers.Any(follower => follower.Id == session.RequirePersonId()),
             isReadThroughProject && scope.CanWorkOnProjects,
@@ -164,53 +164,11 @@ internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITas
         }, cancellationToken);
     }
 
-    public async Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
-        {
-            AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await assignments.PlaceAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
-            if (task.IsClosed && (placement.AssigneeId is null || placement.TeamId != task.AssigningTeamId))
-                throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
+    public Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken) =>
+        hands.ChangeAsync(new TaskHandIntentionBase.Assign(form), cancellationToken);
 
-            if (placement.AssigneeId is { } assigneeId)
-            {
-                await handOffs.RecordAsync(task, placement, cancellationToken);
-                if (assigneeId != task.AssigneeId)
-                {
-                    activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
-                    await following.FollowAsync(task, assigneeId, cancellationToken);
-                    await notices.ProduceAssignedAsync(task, assigneeId, cancellationToken);
-                }
-
-                task.Place(placement);
-            }
-            else
-                await arrivals.SendAsync(task, placement, cancellationToken);
-        }, cancellationToken);
-    }
-
-    public async Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        long teamId = form.TeamId!.Value;
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
-        {
-            if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()))
-                throw new RefusedException(Refusal.NotTheAssignee);
-
-            if (task.IsClosed)
-                throw new RefusedException(Refusal.ClosedTaskNotHandedOff);
-
-            if (teamId == task.AssigneeTeamId)
-                throw new RefusedException(Refusal.AlreadyInThatTeam);
-
-            if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-                throw new RefusedException(Refusal.UnknownTeam);
-
-            await arrivals.SendAsync(task, new AssignmentPlacement(teamId), cancellationToken);
-        }, cancellationToken);
-    }
+    public Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken) =>
+        hands.ChangeAsync(new TaskHandIntentionBase.HandOff(form), cancellationToken);
 
     public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -218,35 +176,20 @@ internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITas
         if (task.IsInIntake && !await triage.MayTriageAsync(task, cancellationToken))
             return [];
 
-        return await assignments.ListAssignableAsync(task.AssigningTeamId, cancellationToken);
+        return await hands.ListAssignableAsync(task.AssigningTeamId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-        if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()) && !await assignments.MayAssignAsync(task.AssigningTeamId, cancellationToken))
+        if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()) && !await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken))
             return [];
 
-        return await assignments.ListDestinationsAsync(cancellationToken);
+        return await hands.ListDestinationsAsync(cancellationToken);
     }
 
-    public async Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
-        {
-            if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()))
-                throw new RefusedException(Refusal.NotTheAssignee);
-
-            if (task.IsClosed)
-                throw new RefusedException(Refusal.ClosedTaskNotReturned);
-
-            long teamId = task.AssigningTeamId;
-            activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
-            await notices.ProduceLandedAsync(task, teamId, cancellationToken);
-            task.Place(new AssignmentPlacement(teamId));
-        }, cancellationToken);
-    }
+    public Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken) =>
+        hands.ChangeAsync(new TaskHandIntentionBase.Return(form), cancellationToken);
 
     public async Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken) =>
         await changes.ChangeTaskUnderParentsAsync(form.SubtaskId, async subtask =>
@@ -268,21 +211,6 @@ internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITas
             if (from != form.SectionId || fromPosition != subtask.Position)
                 await RecordMoveAsync(subtask, from, cancellationToken);
         }, cancellationToken);
-
-    /// <summary>
-    ///     The placement as it stands, save for an Intake item moved by someone who does not triage it: a person of another team is only
-    ///     suggested to that team, and one of its own team is refused.
-    /// </summary>
-    private async Task<AssignmentPlacement> KeepWaitingUnlessTriagedAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
-    {
-        if (placement.AssigneeId is null || !task.IsInIntake || await triage.MayTriageAsync(task, cancellationToken))
-            return placement;
-
-        if (placement.TeamId == task.AssigneeTeamId)
-            throw new RefusedException(Refusal.TriageNotAllowed);
-
-        return new AssignmentPlacement(placement.TeamId, SuggestedAssigneeId: placement.AssigneeId);
-    }
 
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)
