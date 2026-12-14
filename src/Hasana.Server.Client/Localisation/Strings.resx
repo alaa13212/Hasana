@@ -2553,4 +2553,67 @@
   <data name="PastTriageTarget" xml:space="preserve">
     <value>Past triage target</value>
   </data>
+  <data name="RefusalReviewReviewerNotAllowed" xml:space="preserve">
+    <value>Reviews outside your teams must route through the reviewer's team</value>
+  </data>
+  <data name="RefusalRequiredReviewerCannotDecline" xml:space="preserve">
+    <value>Required reviewers cannot decline</value>
+  </data>
+  <data name="RefusalReviewRouteNotAllowed" xml:space="preserve">
+    <value>Only a lead or Dispatcher of the team, or of a team above it, may route this review</value>
+  </data>
+  <data name="RefusalNotTeamRouted" xml:space="preserve">
+    <value>This review is not waiting on a team to route</value>
+  </data>
+  <data name="RefusalAlreadyReviewer" xml:space="preserve">
+    <value>That person is already reviewing this deliverable</value>
+  </data>
+  <data name="ActivityReviewRouted" xml:space="preserve">
+    <value>routed {0}'s review to {1}</value>
+  </data>
+  <data name="ActivityDecisionRouted" xml:space="preserve">
+    <value>routed {0}'s decision to {1}</value>
+  </data>
+  <data name="ActivityReviewHanded" xml:space="preserve">
+    <value>handed the review to {0}</value>
+  </data>
+  <data name="ActivityReviewDeclined" xml:space="preserve">
+    <value>declined to review: {0}</value>
+  </data>
+  <data name="ReviewerTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="WaitingForTeamToRoute" xml:space="preserve">
+    <value>Waiting for {0} to route</value>
+  </data>
+  <data name="RouteReview" xml:space="preserve">
+    <value>Route to reviewer</value>
+  </data>
+  <data name="RouteDecision" xml:space="preserve">
+    <value>Route to decider</value>
+  </data>
+  <data name="RouteAction" xml:space="preserve">
+    <value>Route</value>
+  </data>
+  <data name="RouteTo" xml:space="preserve">
+    <value>Teammate</value>
+  </data>
+  <data name="HandReview" xml:space="preserve">
+    <value>Hand to a teammate</value>
+  </data>
+  <data name="HandAction" xml:space="preserve">
+    <value>Hand</value>
+  </data>
+  <data name="HandTo" xml:space="preserve">
+    <value>Teammate</value>
+  </data>
+  <data name="DeclineReview" xml:space="preserve">
+    <value>Decline to review</value>
+  </data>
+  <data name="DeclineAction" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="PickTeammate" xml:space="preserve">
+    <value>Pick a teammate</value>
+  </data>
 </root>

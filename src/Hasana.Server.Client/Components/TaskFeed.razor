@@ -39,7 +39,7 @@
                 <p class="text-muted text-xs font-semibold">@Localizer["Decision"]</p>
                 <p class="font-semibold"><UserText Text="@decided.Question"/></p>
                 <DecisionAnswer Round="decided" IsExplained="true"/>
-                <p class="text-muted flex flex-wrap gap-x-2 text-sm"><UserText Text="@decided.Decider.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></p>
+                <p class="text-muted flex flex-wrap gap-x-2 text-sm"><UserText Text="@decided.Decider!.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></p>
             </div>
         }
         <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
@@ -85,7 +85,7 @@
                 }
                 else if (entry.Decision is { } asked)
                 {
-                    PersonSummary person = asked.IsAnswer ? asked.Round.Decider : asked.Round.Author;
+                    PersonSummary person = asked.IsAnswer ? asked.Round.Decider! : asked.Round.Author;
 
                     <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
                     <div class="list-col-grow flex min-w-0 flex-col gap-0.5">

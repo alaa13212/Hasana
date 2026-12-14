@@ -22,7 +22,7 @@
         <ChildContent>
             @if (IsDecision)
             {
-                <DecisionFields Form="_decision" Deciders="_options.Candidates"/>
+                <DecisionFields Form="_decision" Deciders="_options.Candidates" Teams="_options.Teams ?? []"/>
             }
             else
             {

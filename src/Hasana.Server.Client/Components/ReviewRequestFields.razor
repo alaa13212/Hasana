@@ -15,6 +15,11 @@
         <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="Options.Candidates" Value="part.ReviewerIds"
                      ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
         <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
+        @if (Options.Teams is { Count: > 0 } teams)
+        {
+            <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
+                         ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
+        }
         <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
         @if (part.IsCounted)
         {
@@ -77,4 +82,10 @@
         Seat(added);
         Request.Deliverables.Add(added);
     }
+
+    private static IReadOnlyList<long?> TeamIds(IReadOnlyList<Hasana.Application.Teams.TeamSummary> teams) =>
+        [null, .. teams.Select(team => (long?)team.Id)];
+
+    private string TeamText(IReadOnlyList<Hasana.Application.Teams.TeamSummary> teams, long? teamId) =>
+        teams.FirstOrDefault(team => team.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
 }

@@ -5,6 +5,7 @@
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
@@ -71,6 +72,10 @@
                     }
                 </ul>
 
+                @if (deliverable.Team is { } team)
+                {
+                    <p id="deliverable-team-@deliverable.Id" class="text-sm font-medium">@Localizer.WithUserText("WaitingForTeamToRoute", team.Name)</p>
+                }
                 <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
                 @if (deliverable.CanAttach)
                 {
@@ -80,6 +85,38 @@
                 @if (deliverable.CanAnswer)
                 {
                     <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" OnAccepted="OnChanged"/>
+                }
+                @if (deliverable.CanRoute || deliverable.CanHand || deliverable.CanDecline)
+                {
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if (deliverable.CanRoute)
+                        {
+                            RouteDeliverableForm routeForm = RouteFormFor(deliverable.Id);
+                            <FormDialog Id="@($"route-review-{deliverable.Id}")" Title="@Localizer["RouteReview"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="btn-primary btn-sm"
+                                        Model="routeForm" Send="form => RouteAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                                <OptionField TValue="long?" Id="@($"route-review-target-{deliverable.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds(deliverable.Id)"
+                                             ItemText="id => CandidateText(_routeCandidates.GetValueOrDefault(deliverable.Id), id)" @bind-Value="routeForm.TargetId"/>
+                            </FormDialog>
+                        }
+                        @if (deliverable.CanHand)
+                        {
+                            HandReviewForm handForm = HandFormFor(deliverable.Id);
+                            <FormDialog Id="@($"hand-review-{deliverable.Id}")" Title="@Localizer["HandReview"]" SubmitText="@Localizer["HandAction"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-ghost btn-sm"
+                                        Model="handForm" Send="form => HandAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                                <OptionField TValue="long?" Id="@($"hand-review-target-{deliverable.Id}")" Label="@Localizer["HandTo"]" Items="HandCandidateIds(deliverable.Id)"
+                                             ItemText="id => CandidateText(_handCandidates.GetValueOrDefault(deliverable.Id), id)" @bind-Value="handForm.TargetId"/>
+                            </FormDialog>
+                        }
+                        @if (deliverable.CanDecline)
+                        {
+                            DeclineReviewForm declineForm = DeclineFormFor(deliverable.Id);
+                            <FormDialog Id="@($"decline-review-{deliverable.Id}")" Title="@Localizer["DeclineReview"]" SubmitText="@Localizer["DeclineAction"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm"
+                                        Model="declineForm" Send="form => DeclineAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                                <TextField Id="@($"decline-review-comment-{deliverable.Id}")" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH"
+                                           @bind-Value="declineForm.Comment"/>
+                            </FormDialog>
+                        }
+                    </div>
                 }
                 @if (deliverable.CanResubmit)
                 {
@@ -108,7 +145,12 @@
 
 @code {
     private readonly RequestApprovalForm _request = new() { Deliverables = [new DeliverableForm()] };
-    private ReviewRequestOptions _options = new([], []);
+    private readonly Dictionary<long, IReadOnlyList<PersonSummary>> _routeCandidates = new();
+    private readonly Dictionary<long, IReadOnlyList<PersonSummary>> _handCandidates = new();
+    private readonly Dictionary<long, RouteDeliverableForm> _routeForms = new();
+    private readonly Dictionary<long, HandReviewForm> _handForms = new();
+    private readonly Dictionary<long, DeclineReviewForm> _declineForms = new();
+    private ReviewRequestOptions _options = new([], [], []);
     private string? _filledWith;
 
     /// <summary>The task whose review is shown.</summary>
@@ -117,20 +159,32 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (Detail.Review is not { CanChange: true } review)
+        if (Detail.Review is not { } review)
             return;
 
-        try
+        if (review.CanChange)
         {
-            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _options = new([], []);
-            return;
+            try
+            {
+                _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
+            }
+            catch (RefusedException)
+            {
+                _options = new([], [], []);
+                return;
+            }
+
+            Fill(review);
         }
 
-        Fill(review);
+        foreach (DeliverableView deliverable in review.Deliverables)
+        {
+            if (deliverable.CanRoute)
+                _routeCandidates[deliverable.Id] = await Reviews.GetRouteCandidatesAsync(Detail.Id, deliverable.Id, CancellationToken.None);
+
+            if (deliverable.CanHand)
+                _handCandidates[deliverable.Id] = await Reviews.GetHandCandidatesAsync(Detail.Id, deliverable.Id, CancellationToken.None);
+        }
     }
 
     /// <summary>The reviewers, then those taken off the deliverable who answered its current round.</summary>
@@ -140,7 +194,7 @@
             .DistinctBy(person => person.Id);
 
     private static string StandingOf(DeliverableView deliverable) =>
-        $"{deliverable.Id}:{deliverable.Name}:{deliverable.IsOptional}:{string.Join(',', deliverable.Reviewers.Select(reviewer => reviewer.Person.Id))}:{deliverable.Rule}:{deliverable.ApprovalsAsked}";
+        $"{deliverable.Id}:{deliverable.Name}:{deliverable.IsOptional}:{string.Join(',', deliverable.Reviewers.Select(reviewer => reviewer.Person.Id))}:{deliverable.Team?.Id}:{deliverable.Rule}:{deliverable.ApprovalsAsked}";
 
     /// <summary>Puts the request as it stands in the form, unless it stands as it did when the form was last filled.</summary>
     private void Fill(WorkReviewView review)
@@ -156,9 +210,49 @@
             Name = deliverable.Name,
             IsOptional = deliverable.IsOptional,
             ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => _options.Candidates.Any(person => person.Id == id)).ToList(),
+            TeamId = deliverable.Team?.Id,
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
         }).ToList();
+    }
+
+    private RouteDeliverableForm RouteFormFor(long deliverableId) =>
+        _routeForms.TryGetValue(deliverableId, out RouteDeliverableForm? form) ? form : _routeForms[deliverableId] = new RouteDeliverableForm();
+
+    private HandReviewForm HandFormFor(long deliverableId) =>
+        _handForms.TryGetValue(deliverableId, out HandReviewForm? form) ? form : _handForms[deliverableId] = new HandReviewForm();
+
+    private DeclineReviewForm DeclineFormFor(long deliverableId) =>
+        _declineForms.TryGetValue(deliverableId, out DeclineReviewForm? form) ? form : _declineForms[deliverableId] = new DeclineReviewForm();
+
+    private IReadOnlyList<long?> RouteCandidateIds(long deliverableId) =>
+        [null, .. (_routeCandidates.GetValueOrDefault(deliverableId) ?? []).Select(person => (long?)person.Id)];
+
+    private IReadOnlyList<long?> HandCandidateIds(long deliverableId) =>
+        [null, .. (_handCandidates.GetValueOrDefault(deliverableId) ?? []).Select(person => (long?)person.Id)];
+
+    private string CandidateText(IReadOnlyList<PersonSummary>? candidates, long? personId) =>
+        candidates?.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickTeammate"];
+
+    private Task RouteAsync(long deliverableId, RouteDeliverableForm form)
+    {
+        form.TaskId = Detail.Id;
+        form.DeliverableId = deliverableId;
+        return Reviews.RouteDeliverableAsync(form, CancellationToken.None);
+    }
+
+    private Task HandAsync(long deliverableId, HandReviewForm form)
+    {
+        form.TaskId = Detail.Id;
+        form.DeliverableId = deliverableId;
+        return Reviews.HandAsync(form, CancellationToken.None);
+    }
+
+    private Task DeclineAsync(long deliverableId, DeclineReviewForm form)
+    {
+        form.TaskId = Detail.Id;
+        form.DeliverableId = deliverableId;
+        return Reviews.DeclineAsync(form, CancellationToken.None);
     }
 
     private Task ChangeAsync(RequestApprovalForm request)

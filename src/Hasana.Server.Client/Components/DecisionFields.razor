@@ -1,6 +1,7 @@
 @using Hasana.Application.Calendar
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
+@using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Reviews
 @inject IWorkingCalendarService CalendarService
@@ -24,7 +25,13 @@
     <Icon Name="IconName.Plus" Class="size-4"/>
     @Localizer["AddOption"]
 </button>
-<OptionField TValue="long?" Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Items="DeciderIds" ItemText="DeciderText" @bind-Value="Form.DeciderId"/>
+<OptionField TValue="long?" Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Items="DeciderIds" ItemText="DeciderText"
+             Value="Form.DeciderId" ValueChanged="SetDecider" ValueExpression="() => Form.DeciderId"/>
+@if (Teams.Count > 0)
+{
+    <OptionField TValue="long?" Id="@($"{Id}-team")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds" ItemText="TeamText"
+                 Value="Form.TeamId" ValueChanged="SetTeam" ValueExpression="() => Form.TeamId"/>
+}
 @if (_calendar is { } calendar)
 {
     <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" Calendar="calendar" @bind-Value="Form.AnswerBy"/>
@@ -46,8 +53,14 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<PersonSummary> Deciders { get; set; } = [];
 
+    /// <summary>The teams that can be asked to route the decision.</summary>
+    [Parameter]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
     /// <summary>Nobody, then everyone who can be asked.</summary>
     private IReadOnlyList<long?> DeciderIds => [null, .. Deciders.Select(person => (long?)person.Id)];
+
+    private IReadOnlyList<long?> TeamIds => [null, .. Teams.Select(team => (long?)team.Id)];
 
     protected override async Task OnInitializedAsync() =>
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
@@ -61,4 +74,21 @@
 
     private string DeciderText(long? personId) =>
         Deciders.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickDecider"];
+
+    private string TeamText(long? teamId) =>
+        Teams.FirstOrDefault(team => team.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
+
+    private void SetDecider(long? deciderId)
+    {
+        Form.DeciderId = deciderId;
+        if (deciderId is not null)
+            Form.TeamId = null;
+    }
+
+    private void SetTeam(long? teamId)
+    {
+        Form.TeamId = teamId;
+        if (teamId is not null)
+            Form.DeciderId = null;
+    }
 }
