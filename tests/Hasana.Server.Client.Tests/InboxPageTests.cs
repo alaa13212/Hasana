@@ -239,10 +239,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     public void An_empty_queue_says_so(string code, string message)
     {
         UseLanguage(code);
-        Server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default),
-            Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, 0)).ToArray());
-        Server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
-            Array.Empty<InboxItemView>());
+        AnswerInbox();
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
@@ -290,13 +287,8 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.EndsWith(IntakePage.PathOf(1), navigation.Uri);
     }
 
-    private void AnswerInbox(params InboxItemView[] items)
-    {
-        Server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default),
-            Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, items.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToArray());
-        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
-            queue => items.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToArray());
-    }
+    private void AnswerInbox(params InboxItemView[] items) =>
+        DefaultServerAnswers.AnswerInbox(Server, items);
 
     private IRenderedComponent<InboxPage> Show(string path)
     {

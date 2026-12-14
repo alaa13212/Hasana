@@ -10,13 +10,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
 {
     private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
 
-    public PeoplePageTests() =>
-        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
-        [
-            new ListedPerson(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, "huda@alnoor.example", true, false),
-            new ListedPerson(7, "سارة", "sara@alnoor.example", false, false),
-            new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true),
-        ]);
+    public PeoplePageTests() => AnswerPeople(isSaraDeactivated: false);
 
     [Theory]
     [InlineData("en", "People", "Deactivate", "Deactivated")]
@@ -40,12 +34,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
         Assert.Empty(page.FindAll($"#person-{DefaultServerAnswers.ADMIN.Id} button"));
         Assert.Empty(page.FindAll("#person-8 button"));
 
-        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
-        [
-            new ListedPerson(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, "huda@alnoor.example", true, false),
-            new ListedPerson(7, "سارة", "sara@alnoor.example", false, true),
-            new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true),
-        ]);
+        AnswerPeople(isSaraDeactivated: true);
         page.Find("#person-7 button").Click();
 
         Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
@@ -60,12 +49,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
         Server.Refuse<IPersonService>(service => service.DeactivateAsync(0, default), Refusal.UnknownPerson);
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
-        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
-        [
-            new ListedPerson(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, "huda@alnoor.example", true, false),
-            new ListedPerson(7, "سارة", "sara@alnoor.example", false, true),
-            new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true),
-        ]);
+        AnswerPeople(isSaraDeactivated: true);
         page.Find("#person-7 button").Click();
 
         Assert.Equal("Choose a person from the list.", page.Find("[role=alert]").TextContent);
@@ -90,6 +74,14 @@ public sealed class PeoplePageTests : LocalisedContextBase
 
         AssertFitsAPhone(RenderAs(DefaultServerAnswers.ADMIN));
     }
+
+    private void AnswerPeople(bool isSaraDeactivated) =>
+        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
+        [
+            new ListedPerson(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, "huda@alnoor.example", true, false),
+            new ListedPerson(7, "سارة", "sara@alnoor.example", false, isSaraDeactivated),
+            new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true),
+        ]);
 
     private IRenderedComponent<PeoplePage> RenderAs(SignedInPerson person) =>
         Render<PeoplePage>(parameters => parameters.AddCascadingValue(person));

@@ -15,16 +15,6 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     private readonly Dictionary<string, Func<JsonElement[], Task<object?>>> _handlers = new();
     private readonly Dictionary<string, Queue<Func<JsonElement[], Task<object?>>>> _queued = new();
 
-    /// <summary>Every remote call received so far, in arrival order.</summary>
-    public IReadOnlyList<RecordedCall> Calls
-    {
-        get
-        {
-            lock (_gate)
-                return _calls.ToArray();
-        }
-    }
-
     /// <summary>Configures a <see cref="Task" /> call to succeed.</summary>
     public void Answer<TService>(Expression<Func<TService, Task>> call) =>
         SetHandler(RouteOf<TService>(call), _ => Task.FromResult<object?>(null));
@@ -39,31 +29,15 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
 
     /// <summary>Configures a call to compute its result from its first serialized argument.</summary>
     public void Answer<TService, TArg, TResult>(Expression<Func<TService, Task<TResult>>> call, Func<TArg, TResult> result) =>
-        SetHandler(RouteOf<TService>(call), arguments => Task.FromResult<object?>(result(new RecordedCall(string.Empty, arguments).Argument<TArg>())));
-
-    /// <summary>Configures a call to run <paramref name="handler" /> with its serialized arguments.</summary>
-    public void Answer<TService, TResult>(Expression<Func<TService, Task<TResult>>> call, Func<JsonElement[], Task<TResult>> handler) =>
-        SetHandler(RouteOf<TService>(call), async arguments => await handler(arguments));
+        SetHandler(RouteOf<TService>(call), arguments => Task.FromResult<object?>(result(RecordedCall.Argument<TArg>(arguments))));
 
     /// <summary>Configures a call to refuse with <paramref name="refusal" />.</summary>
     public void Refuse<TService>(Expression<Func<TService, Task>> call, Refusal refusal) =>
-        Fail(call, new RefusedException(refusal));
-
-    /// <summary>Configures a call to fail with <paramref name="exception" />.</summary>
-    public void Fail<TService>(Expression<Func<TService, Task>> call, Exception exception) =>
-        SetHandler(RouteOf<TService>(call), _ => throw exception);
-
-    /// <summary>Holds calls to <paramref name="call" /> until the returned source completes.</summary>
-    public TaskCompletionSource Hold<TService>(Expression<Func<TService, Task>> call) =>
-        Hold(RouteOf<TService>(call), SetHandler);
+        SetHandler(RouteOf<TService>(call), _ => throw new RefusedException(refusal));
 
     /// <summary>Holds calls to <paramref name="call" /> until the returned source completes.</summary>
     public TaskCompletionSource<TResult> Hold<TService, TResult>(Expression<Func<TService, Task<TResult>>> call) =>
         Hold<TResult>(RouteOf<TService>(call), SetHandler);
-
-    /// <summary>Holds the next call to <paramref name="call" /> while later calls continue to use its configured answer.</summary>
-    public TaskCompletionSource HoldNext<TService>(Expression<Func<TService, Task>> call) =>
-        Hold(RouteOf<TService>(call), EnqueueHandler);
 
     /// <summary>Holds the next call to <paramref name="call" /> while later calls continue to use its configured answer.</summary>
     public TaskCompletionSource<TResult> HoldNext<TService, TResult>(Expression<Func<TService, Task<TResult>>> call) =>
@@ -73,14 +47,14 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     public IReadOnlyList<RecordedCall> CallsTo<TService>(Expression<Func<TService, Task>> call)
     {
         string route = RouteOf<TService>(call);
-        return Calls.Where(recorded => recorded.Route == route).ToArray();
+        lock (_gate)
+            return _calls.Where(recorded => recorded.Route == route).ToArray();
     }
 
     /// <summary>The deserialized arguments sent to <paramref name="call" /> at <paramref name="argumentIndex" />.</summary>
     public IReadOnlyList<TArg> Sent<TService, TArg>(Expression<Func<TService, Task>> call, int argumentIndex = 0) =>
         CallsTo(call).Select(recorded => recorded.Argument<TArg>(argumentIndex)).ToArray();
 
-    /// <summary>Clears all recorded calls.</summary>
     public void ClearCalls()
     {
         lock (_gate)
@@ -115,20 +89,9 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
         return await handler(arguments);
     }
 
-    private static TaskCompletionSource Hold(string route, Action<string, Func<JsonElement[], Task<object?>>> register)
-    {
-        TaskCompletionSource pending = new();
-        register(route, async _ =>
-        {
-            await pending.Task;
-            return null;
-        });
-        return pending;
-    }
-
     private static TaskCompletionSource<TResult> Hold<TResult>(string route, Action<string, Func<JsonElement[], Task<object?>>> register)
     {
-        TaskCompletionSource<TResult> pending = new();
+        TaskCompletionSource<TResult> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         register(route, async _ => await pending.Task);
         return pending;
     }
@@ -136,7 +99,10 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     private void SetHandler(string route, Func<JsonElement[], Task<object?>> handler)
     {
         lock (_gate)
+        {
+            _queued.Remove(route);
             _handlers[route] = handler;
+        }
     }
 
     private void EnqueueHandler(string route, Func<JsonElement[], Task<object?>> handler)

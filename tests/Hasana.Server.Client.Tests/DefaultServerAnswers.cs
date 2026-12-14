@@ -39,10 +39,10 @@ internal static class DefaultServerAnswers
     public const long IDEAS = 2;
     public const long SETUP_TASK = 21;
     public const long REVIEW_TASK = 22;
-    public const long SHIPPED_TASK = 23;
-    public const long DROPPED_TASK = 24;
+    private const long SHIPPED_TASK = 23;
+    private const long DROPPED_TASK = 24;
     public const long SECTION = 31;
-    public const long SKELETON_TASK = 41;
+    private const long SKELETON_TASK = 41;
 
     public const long ART = 1;
     public const long CHARACTERS = 2;
@@ -55,16 +55,20 @@ internal static class DefaultServerAnswers
     public const string PROVIDER_ADDRESS = "https://login.alnoor.example/authorize?state=abc";
 
     public static readonly DateTimeOffset POSTED = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
-    public static readonly DateTimeOffset CONNECTED = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
+    public static readonly DateTimeOffset CONNECTED = POSTED;
 
     public static readonly SignedInPerson ADMIN = new(1, "هدى الحربي", true);
-    public static readonly TeamRights ADMIN_RIGHTS = new(null, TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move);
+    private static readonly TeamRights ADMIN_RIGHTS = new(null, TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move);
 
     public static readonly PersonSummary HUDA = new(10, "هدى الحربي", "huda@alnoor.example");
     public static readonly PersonSummary SAAD = new(11, "Saad Al-Qahtani", "saad@alnoor.example");
     public static readonly PersonSummary MONA = new(12, "منى السعود", "mona@alnoor.example");
     public static readonly PersonSummary SARA = new(11, "Sara Nasser", "sara@alnoor.example");
     public static readonly PersonSummary OMAR = new(12, "Omar Salem", "omar@alnoor.example");
+
+    private static readonly PersonSummary HUDA_AL_HARBI = new(7, "هدى الحربي", "huda@alnoor.example");
+    private static readonly PersonSummary HUDA_KARIM = new(7, "Huda Karim", "huda@alnoor.example");
+    private static readonly PersonSummary MONA_AL_SAUD = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
     public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example");
     public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
@@ -104,7 +108,7 @@ internal static class DefaultServerAnswers
         new TeamSummary(RIGGING, "Rigging", CHARACTERS, ADMIN_RIGHTS),
     ]);
 
-    public static readonly IReadOnlyList<TeamMember> CHARACTERS_MEMBERS =
+    private static readonly IReadOnlyList<TeamMember> CHARACTERS_MEMBERS =
     [
         new TeamMember(SAAD.Id, SAAD.Name, TeamRole.Lead),
         new TeamMember(MONA.Id, MONA.Name, TeamRole.Member),
@@ -120,9 +124,9 @@ internal static class DefaultServerAnswers
             new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null),
             new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11),
         ],
-        [new TagSummary(1, "Urgent", TagColour.Blue)], [new PersonSummary(7, "Huda Karim", "huda@alnoor.example")], false, true);
+        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true);
 
-    public static readonly TaskDetail REVIEW_TASK_DETAIL = new(
+    private static readonly TaskDetail REVIEW_TASK_DETAIL = new(
         REVIEW_TASK, LAUNCH, "Launch", null, "Review shots",
         string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
 
@@ -132,23 +136,22 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
     [
-        new CommentView(1, new PersonSummary(7, "هدى الحربي", "huda@alnoor.example"), "Looks **good**", "<p>Looks <strong>good</strong></p>", POSTED, false, false),
-        new CommentView(2, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), "Mine", "<p>Mine</p>", POSTED.AddHours(1), false, true),
+        new CommentView(1, HUDA_AL_HARBI, "Looks **good**", "<p>Looks <strong>good</strong></p>", POSTED, false, false),
+        new CommentView(2, MONA_AL_SAUD, "Mine", "<p>Mine</p>", POSTED.AddHours(1), false, true),
     ];
 
     public static readonly IReadOnlyList<InboxItemView> INBOX_ITEMS =
     [
-        new InboxItemView(1, NoticeKind.Assigned, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), 21, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", POSTED.AddHours(2), true),
-        new InboxItemView(2, NoticeKind.Assigned, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), 22, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Review shots\u2069", POSTED.AddHours(1), false),
-        new InboxItemView(3, NoticeKind.MentionedYou, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), 21, 1, "\u2068Mona Al-Saud\u2069 mentioned you in a comment on \u2068Set up the rig\u2069", POSTED, true),
+        new InboxItemView(1, NoticeKind.Assigned, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", POSTED.AddHours(2), true),
+        new InboxItemView(2, NoticeKind.Assigned, MONA_AL_SAUD, 22, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Review shots\u2069", POSTED.AddHours(1), false),
+        new InboxItemView(3, NoticeKind.MentionedYou, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 mentioned you in a comment on \u2068Set up the rig\u2069", POSTED, true),
     ];
 
     public static readonly IReadOnlyList<IntakeGroup> INTAKE_GROUPS =
     [
         new IntakeGroup(ART, "Art",
         [
-            new IntakeRow(21, "Set up the rig", WorkStatus.ToDo, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"),
-                new PersonSummary(7, "Huda Karim", "huda@alnoor.example")),
+            new IntakeRow(21, "Set up the rig", WorkStatus.ToDo, MONA_AL_SAUD, HUDA_KARIM),
         ], []),
         new IntakeGroup(CHARACTERS, "Characters", [], []),
     ];
@@ -158,22 +161,43 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<ActivityView> ACTIVITY =
     [
-        new ActivityView(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
-        new ActivityView(new PersonSummary(7, "هدى الحربي", "huda@alnoor.example"), POSTED.AddHours(5), ActivityKind.Assigned, null, null, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example")),
-        new ActivityView(new PersonSummary(7, "هدى الحربي", "huda@alnoor.example"), POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
-        new ActivityView(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),
-        new ActivityView(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null),
-        new ActivityView(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), POSTED.AddHours(1), ActivityKind.Renamed, "Sketch", "Sketch the hero", null),
-        new ActivityView(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), POSTED, ActivityKind.Created, null, null, null),
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
+        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(5), ActivityKind.Assigned, null, null, MONA_AL_SAUD),
+        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null),
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(1), ActivityKind.Renamed, "Sketch", "Sketch the hero", null),
+        new ActivityView(MONA_AL_SAUD, POSTED, ActivityKind.Created, null, null, null),
     ];
 
-    /// <summary>Configures <paramref name="server" /> with default answers for all 29 remote services.</summary>
+    /// <summary>Configures <paramref name="server" /> with default answers for the shared remote services.</summary>
     public static void Configure(FakeRemoteServer server)
     {
         ConfigureIdentityAndAdmin(server);
         ConfigureTeamsAndProjects(server);
         ConfigureTasksAndCollaboration(server);
     }
+
+    public static void AnswerProject(FakeRemoteServer server, ProjectDetail launch) =>
+        server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query =>
+        {
+            if (query.ProjectId != launch.Id)
+                throw new RefusedException(Refusal.UnknownProject);
+
+            ProjectDetail shown = query.Filter is { } filter ? launch with { Filter = filter } : launch;
+            return shown with { WindowDays = query.WindowDays ?? shown.WindowDays, Since = query.Since };
+        });
+
+    public static void AnswerInbox(FakeRemoteServer server, IReadOnlyList<InboxItemView> items)
+    {
+        server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default),
+            Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, items.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToArray());
+        server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
+            queue => items.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToArray());
+    }
+
+    public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
+        new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList());
 
     private static void ConfigureIdentityAndAdmin(FakeRemoteServer server)
     {
@@ -245,14 +269,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
-        server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query =>
-        {
-            if (query.ProjectId != LAUNCH)
-                throw new RefusedException(Refusal.UnknownProject);
-
-            ProjectDetail shown = query.Filter is { } filter ? LAUNCH_DETAIL with { Filter = filter } : LAUNCH_DETAIL;
-            return shown with { WindowDays = query.WindowDays ?? shown.WindowDays, Since = query.Since };
-        });
+        AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], true));
         server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default), Array.Empty<ProjectMemberSummary>());
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
@@ -279,7 +296,7 @@ internal static class DefaultServerAnswers
         });
         server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 301L);
         server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default),
-            [new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example")]);
+            [HUDA_KARIM, MONA_AL_SAUD]);
         server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), Array.Empty<TeamChoice>());
         server.Answer<ITaskService, string, string>(service => service.PreviewDescriptionAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");
         server.Answer<ITaskService, long>(service => service.AddSubtaskAsync(default!, default), 401L);
@@ -355,10 +372,7 @@ internal static class DefaultServerAnswers
         server.Answer<IIntakeService>(service => service.ForwardAsync(default!, default));
         server.Answer<IIntakeService>(service => service.ClaimAsync(0, default));
 
-        server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default),
-            Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, INBOX_ITEMS.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToArray());
-        server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
-            queue => INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToArray());
+        AnswerInbox(server, INBOX_ITEMS);
         server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), Array.Empty<InboxItemView>());
         server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetArchivedAsync(default), Array.Empty<InboxItemView>());
         server.Answer<IInboxService>(service => service.MarkQueueSeenAsync(default, default));

@@ -1162,14 +1162,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     private void AnswerLaunch(ProjectDetail launch) =>
-        Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query =>
-        {
-            if (query.ProjectId != DefaultServerAnswers.LAUNCH)
-                throw new RefusedException(Refusal.UnknownProject);
-
-            ProjectDetail shown = query.Filter is { } filter ? launch with { Filter = filter } : launch;
-            return shown with { WindowDays = query.WindowDays ?? shown.WindowDays, Since = query.Since };
-        });
+        DefaultServerAnswers.AnswerProject(Server, launch);
 
     private void ShowSetupAs(WorkStatus status) =>
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with

@@ -13,7 +13,8 @@ public sealed class FakeRemoteServerTests
     public async Task An_unconfigured_call_fails_with_its_name()
     {
         FakeRemoteServer server = new();
-        IAboutService about = BuildProxy<IAboutService>(server);
+        using ServiceProvider provider = BuildProvider(server);
+        IAboutService about = provider.GetRequiredService<IAboutService>();
 
         InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             about.GetAboutAsync(CancellationToken.None));
@@ -26,12 +27,15 @@ public sealed class FakeRemoteServerTests
     {
         FakeRemoteServer server = new();
         server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 42L);
-        ITaskService tasks = BuildProxy<ITaskService>(server);
+        using ServiceProvider provider = BuildProvider(server);
+        ITaskService tasks = provider.GetRequiredService<ITaskService>();
 
         long id = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = 1, SectionId = 3, Name = "Draft spec" }, CancellationToken.None);
 
         Assert.Equal(42L, id);
-        QuickAddForm sent = Assert.Single(server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default)));
+        RecordedCall recorded = Assert.Single(server.CallsTo<ITaskService>(service => service.QuickAddAsync(default!, default)));
+        Assert.Equal("Draft spec", recorded.Arguments[0].GetProperty("name").GetString());
+        QuickAddForm sent = recorded.Argument<QuickAddForm>();
         Assert.Equal((1L, 3L, "Draft spec"), (sent.ProjectId, sent.SectionId, sent.Name));
     }
 
@@ -40,7 +44,8 @@ public sealed class FakeRemoteServerTests
     {
         FakeRemoteServer server = new();
         server.Refuse<ITaskService>(service => service.RenameTaskAsync(default!, default), Refusal.UnknownTask);
-        ITaskService tasks = BuildProxy<ITaskService>(server);
+        using ServiceProvider provider = BuildProvider(server);
+        ITaskService tasks = provider.GetRequiredService<ITaskService>();
 
         RefusedException error = await Assert.ThrowsAsync<RefusedException>(() =>
             tasks.RenameTaskAsync(new TaskRenameForm { TaskId = 5, Name = "Test" }, CancellationToken.None));
@@ -54,7 +59,8 @@ public sealed class FakeRemoteServerTests
         FakeRemoteServer server = new();
         server.Answer<IAboutService, AboutInfo>(service => service.GetAboutAsync(default), new AboutInfo("2.0.0", "New"));
         TaskCompletionSource<AboutInfo> held = server.HoldNext<IAboutService, AboutInfo>(service => service.GetAboutAsync(default));
-        IAboutService about = BuildProxy<IAboutService>(server);
+        using ServiceProvider provider = BuildProvider(server);
+        IAboutService about = provider.GetRequiredService<IAboutService>();
 
         Task<AboutInfo> first = about.GetAboutAsync(CancellationToken.None);
         Task<AboutInfo> second = about.GetAboutAsync(CancellationToken.None);
@@ -66,11 +72,11 @@ public sealed class FakeRemoteServerTests
         Assert.Equal(new AboutInfo("1.0.0", "Old"), await first);
     }
 
-    private static TService BuildProxy<TService>(FakeRemoteServer server) where TService : class
+    private static ServiceProvider BuildProvider(FakeRemoteServer server)
     {
         ServiceCollection services = new();
         services.AddSingleton<IRemoteServiceInvoker>(server);
         services.AddApplicationClient();
-        return services.BuildServiceProvider().GetRequiredService<TService>();
+        return services.BuildServiceProvider();
     }
 }

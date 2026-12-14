@@ -17,7 +17,7 @@ public sealed class TeamPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            new TeamList(false, DefaultServerAnswers.TEAM_LIST.Teams.Select(team => team with { Rights = TeamRights.NONE }).ToList()));
+            DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
@@ -56,9 +56,7 @@ public sealed class TeamPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            new TeamList(false, DefaultServerAnswers.TEAM_LIST.Teams
-                .Select(team => team with { Rights = team.Id == DefaultServerAnswers.CHARACTERS ? new TeamRights(TeamRole.Member, TeamRight.None) : TeamRights.NONE })
-                .ToList()));
+            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.CHARACTERS ? new TeamRights(TeamRole.Member, TeamRight.None) : TeamRights.NONE));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
@@ -76,9 +74,7 @@ public sealed class TeamPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            new TeamList(false, DefaultServerAnswers.TEAM_LIST.Teams
-                .Select(team => team with { Rights = new TeamRights(null, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam) })
-                .ToList()));
+            DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam)));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 

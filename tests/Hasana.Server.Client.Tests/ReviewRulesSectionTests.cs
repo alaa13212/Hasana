@@ -70,6 +70,7 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
 
         section.Find("#edit-review-rules-form").Submit();
 
+        Assert.Single(Server.CallsTo<IProjectService>(service => service.SetReviewRulesAsync(default!, default)));
         Assert.NotEmpty(section.Find("#edit-review-rules-form [role=alert]").TextContent);
     }
 

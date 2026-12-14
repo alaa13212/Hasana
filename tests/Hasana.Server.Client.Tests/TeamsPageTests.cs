@@ -62,9 +62,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            new TeamList(false, DefaultServerAnswers.TEAM_LIST.Teams
-                .Select(team => team with { Rights = team.Id == DefaultServerAnswers.CHARACTERS ? new TeamRights(TeamRole.Lead, TeamRight.Lead) : TeamRights.NONE })
-                .ToList()));
+            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.CHARACTERS ? new TeamRights(TeamRole.Lead, TeamRight.Lead) : TeamRights.NONE));
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
@@ -76,7 +74,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            new TeamList(false, DefaultServerAnswers.TEAM_LIST.Teams.Select(team => team with { Rights = TeamRights.NONE }).ToList()));
+            DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
