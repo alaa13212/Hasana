@@ -116,4 +116,43 @@ public sealed class DecisionRequest : ITaskScoped
         CurrentRound.EndedAt = now;
         Version++;
     }
+
+    /// <summary>What <paramref name="viewer" /> may do on this Decision request.</summary>
+    public DecisionRights RightsFor(ReviewViewer viewer)
+    {
+        bool isDecider = CurrentRound.DeciderId == viewer.PersonId;
+        return new DecisionRights(
+            isDecider,
+            isDecider && !viewer.IsTaskClosed && IsWaiting,
+            viewer.CanChange && !viewer.IsTaskClosed && IsWaiting && !isDecider,
+            viewer.CanChange && !viewer.IsTaskClosed && IsSentBack,
+            viewer.CanChange && !viewer.IsTaskClosed && IsOpen,
+            viewer.CanChange && !viewer.IsTaskClosed && IsWaiting && !isDecider);
+    }
+
+    /// <summary>Why <paramref name="viewer" /> may not ask this Decision request again, or null when they may.</summary>
+    public ReviewActionDenial? CheckAskAgain(ReviewViewer viewer) =>
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        !IsSentBack ? ReviewActionDenial.DecisionNotSentBack :
+        null;
+
+    /// <summary>Why <paramref name="viewer" /> may not change this Decision request, or null when they may.</summary>
+    public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        !IsWaiting ? ReviewActionDenial.DecisionNotWaiting :
+        CurrentRound.DeciderId == viewer.PersonId ? ReviewActionDenial.AuthorCannotDecide :
+        null;
+
+    /// <summary>Why <paramref name="viewer" /> may not withdraw this Decision request, or null when they may.</summary>
+    public ReviewActionDenial? CheckWithdraw(ReviewViewer viewer) =>
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        !IsOpen ? ReviewActionDenial.DecisionNotOpen :
+        null;
+
+    /// <summary>Why <paramref name="viewer" /> may not change attachments on round <paramref name="round" />, or null when they may.</summary>
+    public ReviewActionDenial? CheckAttach(ReviewViewer viewer, int? round) =>
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        !IsWaiting || round != CurrentRound.Number ? ReviewActionDenial.DecisionNotWaiting :
+        CurrentRound.DeciderId == viewer.PersonId ? ReviewActionDenial.AuthorCannotDecide :
+        null;
 }

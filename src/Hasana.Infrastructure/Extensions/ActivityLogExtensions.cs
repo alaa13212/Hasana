@@ -6,12 +6,10 @@ namespace Hasana.Infrastructure.Extensions;
 
 internal static class ActivityLogExtensions
 {
-    /// <summary>Makes <paramref name="move" /> on <paramref name="task" />, recording it in the task's history.</summary>
-    public static void MoveStatus(this IActivityLog activity, TaskItem task, StatusMove move)
+    /// <summary>Records every entry of <paramref name="entries" /> on <paramref name="task" />.</summary>
+    public static void Record(this IActivityLog activity, TaskItem task, IEnumerable<ActivityChange> entries)
     {
-        if (move.Status != task.Status)
-            activity.Record(task, new ActivityChange(ActivityKind.StatusChanged, task.Status.ToString(), move.Status.ToString()));
-
-        task.SetStatus(move.Status, move.At);
+        foreach (ActivityChange entry in entries)
+            activity.Record(task, entry);
     }
 }

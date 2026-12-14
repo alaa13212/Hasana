@@ -3,7 +3,6 @@ using Hasana.Application.Decisions;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
-using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -27,21 +26,18 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
                 throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-            DecisionRequest? sentBack = form.DecisionRequestId is { } id ? Require(state, id) : null;
-            if (sentBack is { IsSentBack: false })
-                throw new RefusedException(Refusal.DecisionNotSentBack);
-
             long authorId = session.RequirePersonId();
+            DecisionRequest? sentBack = form.DecisionRequestId is { } id ? Require(state, id) : null;
+            if (sentBack is not null)
+                sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+
             DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(cancellationToken)), form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
             if (sentBack is null)
                 task.DecisionRequests.Add(request);
 
-            DateTimeOffset now = clock.GetUtcNow();
-            request.SetRequired(form.IsRequired);
-            request.Ask(terms, new DecisionStart(authorId, now));
-            if (task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected))
-                activity.MoveStatus(task, new StatusMove(WorkStatus.AwaitingDecision, now));
+            ReviewTransition transition = new ReviewedTask(task, state).AskDecision(request, new DecisionAsking(terms, new DecisionStart(authorId, clock.GetUtcNow()), form.IsRequired));
+            activity.Record(task, transition.Activity);
 
             await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
         }, cancellationToken);
@@ -54,21 +50,17 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest request = Require(state, form.DecisionRequestId ?? 0);
-            if (!request.IsWaiting)
-                throw new RefusedException(Refusal.DecisionNotWaiting);
+            long personId = session.RequirePersonId();
+            request.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
             DecisionRound round = request.CurrentRound;
             long previousDeciderId = round.DeciderId;
-            long personId = session.RequirePersonId();
-            if (personId == previousDeciderId || personId == form.DeciderId)
+            if (personId == form.DeciderId)
                 throw new RefusedException(Refusal.AuthorCannotDecide);
 
             DecisionTerms terms = await TermsOfAsync(new Asking(task, round.AuthorId, round.AnswerBy), form, cancellationToken);
-            StatusMove before = new(state.Status, clock.GetUtcNow());
-            request.SetRequired(form.IsRequired);
-            request.Change(terms);
-            activity.Record(task, new ActivityChange(ActivityKind.DecisionChanged, To: terms.Question));
-            activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
+            ReviewTransition transition = new ReviewedTask(task, state).ChangeDecision(request, new DecisionChange(terms, form.IsRequired, clock.GetUtcNow()));
+            activity.Record(task, transition.Activity);
             if (terms.DeciderId != previousDeciderId)
                 await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
         }, cancellationToken);
@@ -85,9 +77,8 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (request.Check(attempt) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
-            StatusMove before = new(state.Status, clock.GetUtcNow());
-            request.Decide(attempt, before.At);
-            activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
+            ReviewTransition transition = new ReviewedTask(task, state).Decide(request, new DecisionTaking(attempt, clock.GetUtcNow()));
+            activity.Record(task, transition.Activity);
             await notices.ProduceDecisionAsync(task, request.CurrentRound, cancellationToken);
         }, cancellationToken);
     }
@@ -96,12 +87,10 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
     {
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         DecisionRequest request = Require(state, form.DecisionRequestId);
-        if (!request.IsOpen)
-            throw new RefusedException(Refusal.DecisionNotOpen);
+        request.CheckWithdraw(new ReviewViewer(session.RequirePersonId(), CanChange: true, task.IsClosed)).ThrowIfDenied();
 
-        StatusMove before = new(state.Status, clock.GetUtcNow());
-        activity.Withdraw(task, new Withdrawal([request], before.At));
-        activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
+        ReviewTransition transition = new ReviewedTask(task, state).WithdrawDecision(request, clock.GetUtcNow());
+        activity.Record(task, transition.Activity);
     }, cancellationToken);
 
     private static DecisionRequest Require(TaskReviewState state, long decisionId) =>

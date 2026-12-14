@@ -43,7 +43,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
             .OrderBy(decision => decision.Id)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
-        Viewer viewer = new(session.RequirePersonId(), canChange);
+        ReviewViewer viewer = new(session.RequirePersonId(), canChange, task.IsClosed);
         return decisions.Select(decision => ViewOf(decision, viewer)).ToList();
     }
 
@@ -59,24 +59,22 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         if (review is null)
             return null;
 
-        long personId = session.RequirePersonId();
-        bool isReviewer = review.Deliverables.Any(deliverable => IsAsked(deliverable, personId));
-        bool canAmend = canChange && !task.IsClosed;
-        List<DeliverableView> deliverables = review.Deliverables.Select(deliverable => ViewOf(deliverable, new Viewer(personId, canAmend))).ToList();
-        return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, canAmend && !isReviewer, canChange && review.IsPending);
+        ReviewViewer viewer = new(session.RequirePersonId(), canChange, task.IsClosed);
+        WorkReviewRights rights = review.RightsFor(viewer);
+        List<DeliverableView> deliverables = review.Deliverables.Select(deliverable => ViewOf(deliverable, viewer)).ToList();
+        return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, rights.CanChange, rights.CanCancel);
     }
 
-    private static DecisionRequestView ViewOf(DecisionRequest decision, Viewer viewer)
+    private static DecisionRequestView ViewOf(DecisionRequest decision, ReviewViewer viewer)
     {
-        bool isDecider = decision.CurrentRound.DeciderId == viewer.PersonId;
-        bool canAttach = viewer.CanAmend && decision.IsWaiting && !isDecider;
+        DecisionRights rights = decision.RightsFor(viewer);
         return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
-            decision.Rounds.Select(round => ViewOf(round, canAttach && round == decision.CurrentRound)).ToList(),
-            decision.IsWaiting && isDecider,
-            viewer.CanAmend && decision.IsWaiting && !isDecider,
-            viewer.CanAmend && decision.IsSentBack,
-            viewer.CanAmend && decision.IsOpen,
-            canAttach);
+            decision.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == decision.CurrentRound)).ToList(),
+            rights.CanAnswer,
+            rights.CanChange,
+            rights.CanAskAgain,
+            rights.CanWithdraw,
+            rights.CanAttach);
     }
 
     private static DecisionRoundView ViewOf(DecisionRound round, bool canRemove) =>
@@ -84,26 +82,23 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
             round.Options.Select(option => new DecisionOptionView(option.Id, option.Name, option.TradeOff, option.IsChosen)).ToList(),
             round.AskedAt, round.Outcome, round.Answer, round.DecidedAt, round.Attachments.ToViews(_ => canRemove));
 
-    private static bool IsAsked(Deliverable deliverable, long personId) => deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId);
-
-    private static DeliverableView ViewOf(Deliverable deliverable, Viewer viewer)
+    private static DeliverableView ViewOf(Deliverable deliverable, ReviewViewer viewer)
     {
         List<ReviewReviewer> reviewers = deliverable.Reviewers
             .OrderBy(reviewer => reviewer.Person.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(reviewer => reviewer.PersonId)
             .ToList();
         HashSet<long> waiting = deliverable.WaitingOn.ToHashSet();
-        bool isAsked = IsAsked(deliverable, viewer.PersonId);
-        bool canAttach = viewer.CanAmend && !isAsked && !deliverable.IsOver;
+        DeliverableRights rights = deliverable.RightsFor(viewer);
         ReviewRound current = deliverable.CurrentRound;
         return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
             deliverable.Approvals, deliverable.ApprovalsNeeded,
             reviewers.Select(reviewer => new ReviewerView(PersonSummary.From(reviewer.Person), deliverable.StandingOf(reviewer.PersonId),
                 deliverable.IsFromEarlierRound(reviewer.PersonId), reviewer.IsRequired, deliverable.IsApprovedBeforeChange(reviewer.PersonId))).ToList(),
             reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
-            deliverable.Rounds.Select(round => ViewOf(round, canAttach && round == current)).ToList(),
-            isAsked && !deliverable.IsOver && !deliverable.HasAnswered(viewer.PersonId),
-            viewer.CanAmend && !isAsked && !deliverable.IsPending, deliverable.ApprovalsAsked, canAttach);
+            deliverable.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == current)).ToList(),
+            rights.CanAnswer,
+            rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach);
     }
 
     private static ReviewRoundView ViewOf(ReviewRound round, bool canRemove) =>
@@ -111,7 +106,4 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
             round.Verdicts.Select(verdict => new VerdictView(PersonSummary.From(verdict.Reviewer), verdict.Kind, verdict.Comment, verdict.At,
                 verdict.Kind == Verdict.Approve && verdict.Revision < round.Revision)).ToList(),
             round.Attachments.ToViews(_ => canRemove), round.Revision);
-
-    /// <summary>The person looking, and whether they may change an open task.</summary>
-    private readonly record struct Viewer(long PersonId, bool CanAmend);
 }

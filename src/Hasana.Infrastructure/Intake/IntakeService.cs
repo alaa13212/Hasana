@@ -143,7 +143,8 @@ internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IV
     private async Task RejectAsync(TaskItem task, CancellationToken cancellationToken)
     {
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-        activity.MoveByHand(new ReviewedTask(task, state), new StatusMove(WorkStatus.Rejected, clock.GetUtcNow()));
+        ReviewTransition transition = new ReviewedTask(task, state).SetStatusByHand(WorkStatus.Rejected, clock.GetUtcNow());
+        activity.Record(task, transition.Activity);
     }
 
     private static IEnumerable<Team> InTreeOrder(List<Team> teams, Team top) =>

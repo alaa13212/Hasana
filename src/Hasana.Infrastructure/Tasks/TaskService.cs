@@ -8,7 +8,6 @@ using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Reviews;
@@ -154,13 +153,9 @@ internal sealed class TaskService(HasanaDbContext db, IWorkChanges changes, ITas
             if (form.Status == task.Status)
                 return;
 
-            if (state.Work is not null && form.Status.IsSetByReview())
-                throw new RefusedException(Refusal.StatusSetByReview);
-
-            if (form.Status is WorkStatus.Done or WorkStatus.Approved && state.IsHeldByDecision)
-                throw new RefusedException(Refusal.RequiredDecisionOpen);
-
-            activity.MoveByHand(new ReviewedTask(task, state), new StatusMove(form.Status, clock.GetUtcNow()));
+            state.CheckManualStatus(form.Status).ThrowIfDenied();
+            ReviewTransition transition = new ReviewedTask(task, state).SetStatusByHand(form.Status, clock.GetUtcNow());
+            activity.Record(task, transition.Activity);
         }, cancellationToken);
     }
 

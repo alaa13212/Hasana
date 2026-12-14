@@ -1,3 +1,4 @@
+using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Activity;
