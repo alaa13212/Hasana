@@ -126,7 +126,6 @@ public sealed class Deliverable : IWorkRecord
     {
         bool isReviewer = IsReviewer(viewer.PersonId);
         return new DeliverableRights(
-            isReviewer,
             isReviewer && !viewer.IsTaskClosed && !IsOver && !HasAnswered(viewer.PersonId),
             viewer.CanChange && CheckResubmit(viewer) is null,
             viewer.CanChange && CheckAttach(viewer, CurrentRound.Number) is null);

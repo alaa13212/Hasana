@@ -123,7 +123,6 @@ public sealed class DecisionRequest : ITaskScoped
         bool isDecider = CurrentRound.DeciderId == viewer.PersonId;
         bool canAttach = viewer.CanChange && CheckAttach(viewer, CurrentRound.Number) is null;
         return new DecisionRights(
-            isDecider,
             isDecider && !viewer.IsTaskClosed && IsWaiting,
             canAttach,
             viewer.CanChange && CheckAskAgain(viewer) is null,

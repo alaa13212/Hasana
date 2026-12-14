@@ -9,7 +9,6 @@ public sealed class ReviewedTaskTests
     private const long AUTHOR = 1;
     private const long SARA = 2;
     private const long OMAR = 3;
-    private const long STRANGER = 9;
 
     private static readonly DateTimeOffset NOW = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
@@ -181,8 +180,10 @@ public sealed class ReviewedTaskTests
         ReviewViewer reviewer = new(SARA, CanChange: true, IsTaskClosed: false);
         ReviewViewer closedAuthor = new(AUTHOR, CanChange: true, IsTaskClosed: true);
 
-        Assert.Equal(new DeliverableRights(false, false, false, true), deliverable.RightsFor(author));
-        Assert.Equal(new DeliverableRights(true, true, false, false), deliverable.RightsFor(reviewer));
+        DeliverableRights authorRights = deliverable.RightsFor(author);
+        DeliverableRights reviewerRights = deliverable.RightsFor(reviewer);
+        Assert.Equal((false, false, true), (authorRights.CanAnswer, authorRights.CanResubmit, authorRights.CanAttach));
+        Assert.Equal((true, false, false), (reviewerRights.CanAnswer, reviewerRights.CanResubmit, reviewerRights.CanAttach));
         Assert.Equal(ReviewActionDenial.ReviewStillPending, deliverable.CheckResubmit(author));
         Assert.Equal(ReviewActionDenial.AuthorCannotReview, deliverable.CheckAttach(reviewer, 1));
         Assert.Equal(ReviewActionDenial.ReviewRoundOver, deliverable.CheckAttach(author, 0));
