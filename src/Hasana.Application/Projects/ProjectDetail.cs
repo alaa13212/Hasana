@@ -18,4 +18,9 @@ public sealed record ProjectDetail(
     int WindowDays,
     DateOnly? Since,
     IReadOnlyList<SectionView> Sections,
-    bool IsPinned = false);
+    bool IsPinned = false,
+    DateOnly? OriginalDueFrom = null,
+    DateOnly? OriginalDueTo = null,
+    int? MinManualPushCount = null,
+    TaskSort Sort = TaskSort.Position,
+    bool IsSortDescending = false);

@@ -64,4 +64,10 @@ public interface ITaskService
 
     /// <summary>Moves a subtask among its siblings, under the same rule as <see cref="AddSubtaskAsync" />.</summary>
     Task MoveSubtaskAsync(MoveSubtaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>Sets or clears an open task's Requested date: by anyone who may change the task while there is no Requester, else only by the Requester.</summary>
+    Task SetRequestedDateAsync(TaskDateForm form, CancellationToken cancellationToken);
+
+    /// <summary>Changes or clears an open task's Due date with an optional preset reason and text, for the assignee or a lead or Dispatcher.</summary>
+    Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken);
 }

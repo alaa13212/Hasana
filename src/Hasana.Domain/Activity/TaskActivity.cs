@@ -33,6 +33,9 @@ public sealed class TaskActivity : ITaskScoped
     /// <summary>The id of the person, team, task, project, custom field or tag the change concerns, when the kind names one.</summary>
     public long? TargetId { get; set; }
 
+    /// <summary>The reason given for the change, when the kind records one.</summary>
+    [StringLength(MAX_VALUE_LENGTH)] public string? Reason { get; set; }
+
     public TaskItem Task { get; set; } = null!;
 
     public Person Actor { get; set; } = null!;

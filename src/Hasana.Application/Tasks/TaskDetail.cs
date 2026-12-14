@@ -40,7 +40,14 @@ public sealed record TaskDetail(
     PersonSummary? BeforeAssignee = null,
     IReadOnlyList<DecisionRequestView>? DecisionRequests = null,
     IReadOnlyList<AttachmentView>? Attachments = null,
-    bool IsToReassign = false)
+    bool IsToReassign = false,
+    DateOnly? RequestedDate = null,
+    DateOnly? DueDate = null,
+    DateOnly? OriginalDueDate = null,
+    int ManualPushCount = 0,
+    bool CanEditRequestedDate = false,
+    bool CanEditDueDate = false,
+    bool IsLate = false)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

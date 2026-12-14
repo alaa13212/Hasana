@@ -56,4 +56,10 @@ public enum NoticeKind
 
     /// <summary>Someone left a team the recipient leads or dispatches, or was deactivated, with open tasks assigned to them there.</summary>
     LeftTeam,
+
+    /// <summary>The Due date on a task the recipient asked for was changed or set to differ from the Requested date.</summary>
+    DueDateChanged,
+
+    /// <summary>The Due date on a task of a team the recipient leads moved past the Requested date.</summary>
+    DueDatePassedRequested,
 }

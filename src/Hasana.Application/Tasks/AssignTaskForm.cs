@@ -10,4 +10,7 @@ public sealed class AssignTaskForm
 
     /// <summary>The id of the team; null to leave it to the person's memberships.</summary>
     public long? TeamId { get; set; }
+
+    /// <summary>The Due date to set when accepting a task; null defaults to the Requested date when accepting from Intake.</summary>
+    public DateOnly? DueDate { get; set; }
 }

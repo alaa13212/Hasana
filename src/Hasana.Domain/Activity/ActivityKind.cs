@@ -107,4 +107,10 @@ public enum ActivityKind
 
     /// <summary>An attachment was taken off a round of a review, with its name as the from value.</summary>
     ReviewAttachmentRemoved,
+
+    /// <summary>The Requested date changed, from and to ISO dates.</summary>
+    RequestedDateChanged,
+
+    /// <summary>The Due date changed, from and to ISO dates, with an optional reason.</summary>
+    DueDateChanged,
 }
