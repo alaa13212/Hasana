@@ -37,15 +37,15 @@ public sealed class ActingComponentBaseTests : BunitContext
     [Fact]
     public async Task Refused_read_marks_missing_and_a_later_successful_reload_clears_it()
     {
-        bool shouldRefuse = true;
+        bool[] shouldRefuse = [true];
         IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
-            .Add(component => component.OnRead, _ => shouldRefuse ? throw new RefusedException(Refusal.UnknownProject) : Task.FromResult("back"))
+            .Add(component => component.OnRead, _ => shouldRefuse[0] ? throw new RefusedException(Refusal.UnknownProject) : Task.FromResult("back"))
             .Add(component => component.ItemsToWatch, [new LiveItem(LiveItemKind.Project, 1)]));
 
         Assert.True(cut.Instance.IsMissingNow);
         Assert.Equal(Refusal.UnknownProject, cut.Instance.CurrentRefusal);
 
-        shouldRefuse = false;
+        shouldRefuse[0] = false;
         await cut.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, 1)));
 
         Assert.False(cut.Instance.IsMissingNow);
@@ -57,7 +57,7 @@ public sealed class ActingComponentBaseTests : BunitContext
     public async Task Change_clears_prior_refusal_runs_in_order_and_keeps_new_refusal_across_reload()
     {
         List<string> events = new();
-        bool shouldRefuse = true;
+        bool[] shouldRefuse = [true];
         IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
             .Add(component => component.OnRead, _ =>
             {
@@ -70,7 +70,7 @@ public sealed class ActingComponentBaseTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.RunChangeAsync(() =>
         {
             events.Add("change");
-            if (shouldRefuse)
+            if (shouldRefuse[0])
                 throw new RefusedException(Refusal.NotWorkspaceAdmin);
 
             return Task.CompletedTask;
@@ -79,7 +79,7 @@ public sealed class ActingComponentBaseTests : BunitContext
         Assert.Equal(["change", "read", "on-changed"], events);
         Assert.Equal(Refusal.NotWorkspaceAdmin, cut.Instance.CurrentRefusal);
 
-        shouldRefuse = false;
+        shouldRefuse[0] = false;
         Refusal? refusalDuringChange = null;
         await cut.InvokeAsync(() => cut.Instance.RunChangeAsync(() =>
         {
@@ -123,22 +123,22 @@ public sealed class ActingComponentBaseTests : BunitContext
     public async Task Close_reloads_coalesce_into_one_read()
     {
         TaskCompletionSource<string> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        bool shouldHold = false;
-        int readCount = 0;
+        bool[] shouldHold = [false];
+        int[] readCount = [0];
         IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
             .Add(component => component.OnRead, async _ =>
             {
-                readCount++;
-                if (shouldHold)
+                readCount[0]++;
+                if (shouldHold[0])
                 {
-                    shouldHold = false;
+                    shouldHold[0] = false;
                     return await first.Task;
                 }
 
                 return "ok";
             }));
-        readCount = 0;
-        shouldHold = true;
+        readCount[0] = 0;
+        shouldHold[0] = true;
 
         await cut.InvokeAsync(async () =>
         {
@@ -149,22 +149,22 @@ public sealed class ActingComponentBaseTests : BunitContext
             await Task.WhenAll(reload1, reload2, reload3);
         });
 
-        Assert.Equal(2, readCount);
+        Assert.Equal(2, readCount[0]);
     }
 
     [Fact]
     public async Task Live_update_during_a_change_coalesces_with_the_change_reload()
     {
-        int readCount = 0;
+        int[] readCount = [0];
         TaskCompletionSource changePending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
             .Add(component => component.OnRead, _ =>
             {
-                readCount++;
+                readCount[0]++;
                 return Task.FromResult("ok");
             })
             .Add(component => component.ItemsToWatch, [new LiveItem(LiveItemKind.Project, 1)]));
-        readCount = 0;
+        readCount[0] = 0;
 
         await cut.InvokeAsync(async () =>
         {
@@ -174,13 +174,13 @@ public sealed class ActingComponentBaseTests : BunitContext
             await Task.WhenAll(acting, live);
         });
 
-        Assert.Equal(1, readCount);
+        Assert.Equal(1, readCount[0]);
     }
 
     [Fact]
     public async Task Disposing_stops_watching()
     {
-        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+        Render<ProbeComponent>(parameters => parameters
             .Add(component => component.OnRead, _ => Task.FromResult("ok"))
             .Add(component => component.ItemsToWatch, [new LiveItem(LiveItemKind.Project, 5)]));
 
