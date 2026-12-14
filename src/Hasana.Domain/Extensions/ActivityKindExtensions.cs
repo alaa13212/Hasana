@@ -1,0 +1,47 @@
+using Hasana.Domain.Activity;
+
+namespace Hasana.Domain.Extensions;
+
+public static class ActivityKindExtensions
+{
+    /// <summary>What item an activity entry of this kind names.</summary>
+    public static ActivityTarget Target(this ActivityKind kind) => kind switch
+    {
+        ActivityKind.Created => ActivityTarget.Task,
+        ActivityKind.Renamed => ActivityTarget.Task,
+        ActivityKind.DescriptionChanged => ActivityTarget.Task,
+        ActivityKind.StatusChanged => ActivityTarget.Task,
+        ActivityKind.Assigned => ActivityTarget.Person,
+        ActivityKind.SubtaskAdded => ActivityTarget.Task,
+        ActivityKind.SubtaskMoved => ActivityTarget.Task,
+        ActivityKind.SubtaskSectionAdded => ActivityTarget.Task,
+        ActivityKind.SubtaskSectionRenamed => ActivityTarget.Task,
+        ActivityKind.SubtaskSectionMoved => ActivityTarget.Task,
+        ActivityKind.SubtaskSectionRemoved => ActivityTarget.Task,
+        ActivityKind.SubtaskSectioned => ActivityTarget.Task,
+        ActivityKind.FieldSet => ActivityTarget.CustomField,
+        ActivityKind.FieldCleared => ActivityTarget.CustomField,
+        ActivityKind.TagAdded => ActivityTarget.Tag,
+        ActivityKind.TagRemoved => ActivityTarget.Tag,
+        ActivityKind.HomeAdded => ActivityTarget.Project,
+        ActivityKind.HomeRemoved => ActivityTarget.Project,
+        ActivityKind.HomeMoved => ActivityTarget.Project,
+        ActivityKind.AssignedToTeam => ActivityTarget.Team,
+        ActivityKind.ReturnedToIntake => ActivityTarget.Team,
+        ActivityKind.ReviewChanged => ActivityTarget.Task,
+        ActivityKind.ReviewCancelled => ActivityTarget.Task,
+        ActivityKind.Forwarded => ActivityTarget.Team,
+        ActivityKind.AskedRequester => ActivityTarget.Task,
+        ActivityKind.Declined => ActivityTarget.Task,
+        ActivityKind.MergedInto => ActivityTarget.RelatedTask,
+        ActivityKind.MergedFrom => ActivityTarget.RelatedTask,
+        ActivityKind.HandedOff => ActivityTarget.Team,
+        ActivityKind.DecisionChanged => ActivityTarget.Task,
+        ActivityKind.DecisionWithdrawn => ActivityTarget.Task,
+        ActivityKind.AttachmentAdded => ActivityTarget.Task,
+        ActivityKind.AttachmentRemoved => ActivityTarget.Task,
+        ActivityKind.ReviewAttachmentAdded => ActivityTarget.Task,
+        ActivityKind.ReviewAttachmentRemoved => ActivityTarget.Task,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
+    };
+}
