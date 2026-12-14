@@ -1205,6 +1205,24 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_slow_earlier_project_switch_does_not_replace_a_newer_project()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        TaskCompletionSource<ProjectDetail> slowOther = Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+        Task firstSwitch = page.InvokeAsync(() => page.Render(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH + 1)));
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Name = "Back to Launch" });
+
+        page.Render(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+        Assert.Equal("Back to Launch", page.Find("h1 bdi[dir=auto]").TextContent);
+
+        slowOther.SetResult(DefaultServerAnswers.LAUNCH_DETAIL with { Id = DefaultServerAnswers.LAUNCH + 1, Name = "Stale project" });
+        await firstSwitch;
+
+        Assert.Equal("Back to Launch", page.Find("h1 bdi[dir=auto]").TextContent);
+    }
+
+    [Fact]
     public void Assigning_a_task_from_the_pane_reloads_the_project_once()
     {
         UseLanguage("en");

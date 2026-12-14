@@ -1,7 +1,7 @@
 @attribute [Route(AgentActivityPage.ROUTE)]
+@inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Activity
-@using Hasana.Application.Refusals
 @using Hasana.Application.Projects
 @inject ITaskActivityService Activity
 @inject IStringLocalizer<Strings> Localizer
@@ -9,9 +9,9 @@
 <div class="flex max-w-2xl flex-col gap-4">
     <PageHeading Text="@Localizer["AgentActivityTitle"]"/>
     <p class="text-muted">@Localizer["AgentActivityNote"]</p>
-    <RefusalAlert Refusal="_refusal"/>
+    <RefusalAlert Refusal="Refusal"/>
 
-    @if (_refusal is null)
+    @if (Refusal is null)
     {
         <ItemList TItem="AgentActionView" Id="agent-activity" Items="_actions" EmptyText="@Localizer["NoAgentActivity"]">
             <ItemTemplate Context="action">
@@ -53,7 +53,6 @@
     private const string SINCE_QUERY = "since";
 
     private IReadOnlyList<AgentActionView>? _actions;
-    private Refusal? _refusal;
 
     /// <summary>The person whose agents are listed; none for the caller's own.</summary>
     [Parameter, SupplyParameterFromQuery(Name = PERSON_QUERY)]
@@ -69,15 +68,13 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        _refusal = null;
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
         DateTimeOffset? since = Since is { } seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
-        try
-        {
-            _actions = await Activity.GetByAgentsAsync(new AgentActivityQuery { PersonId = PersonId, Since = since }, CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
+        _actions = await Activity.GetByAgentsAsync(new AgentActivityQuery { PersonId = PersonId, Since = since }, cancellationToken);
     }
 }
