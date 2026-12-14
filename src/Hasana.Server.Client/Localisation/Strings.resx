@@ -2460,4 +2460,79 @@
   <data name="RefusalDueDateReasonTooLong" xml:space="preserve">
     <value>The Due date reason is too long.</value>
   </data>
+  <data name="RefusalTeamPolicyChangeNotAllowed" xml:space="preserve">
+    <value>Only the team's lead or a lead above can change its policies.</value>
+  </data>
+  <data name="RefusalInvalidTriageTarget" xml:space="preserve">
+    <value>Enter a triage target of at least 1 working day.</value>
+  </data>
+  <data name="TeamPolicies" xml:space="preserve">
+    <value>Team policies</value>
+  </data>
+  <data name="TeamPolicyWhoAssignsInsideTeam" xml:space="preserve">
+    <value>Who assigns inside the team</value>
+  </data>
+  <data name="TeamPolicyMembersMayClaim" xml:space="preserve">
+    <value>Members may claim</value>
+  </data>
+  <data name="TeamPolicyDispatchers" xml:space="preserve">
+    <value>Dispatchers</value>
+  </data>
+  <data name="TeamPolicyTriageTarget" xml:space="preserve">
+    <value>Triage target</value>
+  </data>
+  <data name="PolicyLeadOnlyLabel" xml:space="preserve">
+    <value>Only leads and Dispatchers assign inside the team</value>
+  </data>
+  <data name="PolicyClaimingLabel" xml:space="preserve">
+    <value>Members may claim tasks from Intake</value>
+  </data>
+  <data name="TriageTargetHint" xml:space="preserve">
+    <value>Working days before an item waiting in Intake passes the target (default 2).</value>
+  </data>
+  <data name="WhoAssignsLeadsOnly" xml:space="preserve">
+    <value>Leads and Dispatchers only</value>
+  </data>
+  <data name="WhoAssignsEveryone" xml:space="preserve">
+    <value>Every member</value>
+  </data>
+  <data name="NoDispatchers" xml:space="preserve">
+    <value>No Dispatchers</value>
+  </data>
+  <data name="WorkingDaysCount" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="PolicyPreviewHeading" xml:space="preserve">
+    <value>Preview of effect</value>
+  </data>
+  <data name="PreviewLeadOnlyOn" xml:space="preserve">
+    <value>Only leads and Dispatchers can assign tasks inside this team.</value>
+  </data>
+  <data name="PreviewLeadOnlyOff" xml:space="preserve">
+    <value>Any member of this team can assign tasks inside it.</value>
+  </data>
+  <data name="PreviewClaimingOn" xml:space="preserve">
+    <value>Members can claim open tasks from this team's Intake.</value>
+  </data>
+  <data name="PreviewClaimingOff" xml:space="preserve">
+    <value>Only leads and Dispatchers assign tasks from this team's Intake.</value>
+  </data>
+  <data name="PreviewDispatchersNone" xml:space="preserve">
+    <value>No Dispatchers are set; only leads triage Intake.</value>
+  </data>
+  <data name="PreviewDispatchersSome" xml:space="preserve">
+    <value>Dispatchers who can triage Intake: {0}.</value>
+  </data>
+  <data name="PreviewTriageTarget" xml:space="preserve">
+    <value>Intake items waiting longer than {0} working days are past target.</value>
+  </data>
+  <data name="ReviewTypes" xml:space="preserve">
+    <value>Review types</value>
+  </data>
+  <data name="ReviewTypesSlotNote" xml:space="preserve">
+    <value>Review types for this team will appear here.</value>
+  </data>
+  <data name="NoPolicyChanges" xml:space="preserve">
+    <value>No policy changes recorded yet.</value>
+  </data>
 </root>

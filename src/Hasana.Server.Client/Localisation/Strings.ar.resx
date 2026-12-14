@@ -2460,4 +2460,79 @@
   <data name="RefusalDueDateReasonTooLong" xml:space="preserve">
     <value>سبب تاريخ الاستحقاق أطول من الحد المسموح به.</value>
   </data>
+  <data name="RefusalTeamPolicyChangeNotAllowed" xml:space="preserve">
+    <value>قائد الفريق أو قائد فريق أعلى منه وحدهما يستطيعان تغيير سياساته.</value>
+  </data>
+  <data name="RefusalInvalidTriageTarget" xml:space="preserve">
+    <value>أدخل هدف فرز لا يقل عن يوم عمل واحد.</value>
+  </data>
+  <data name="TeamPolicies" xml:space="preserve">
+    <value>سياسات الفريق</value>
+  </data>
+  <data name="TeamPolicyWhoAssignsInsideTeam" xml:space="preserve">
+    <value>من يُسند داخل الفريق</value>
+  </data>
+  <data name="TeamPolicyMembersMayClaim" xml:space="preserve">
+    <value>سحب الأعضاء للمهام</value>
+  </data>
+  <data name="TeamPolicyDispatchers" xml:space="preserve">
+    <value>الموزّعون</value>
+  </data>
+  <data name="TeamPolicyTriageTarget" xml:space="preserve">
+    <value>هدف الفرز</value>
+  </data>
+  <data name="PolicyLeadOnlyLabel" xml:space="preserve">
+    <value>القادة والموزّعون فقط يُسندون داخل الفريق</value>
+  </data>
+  <data name="PolicyClaimingLabel" xml:space="preserve">
+    <value>يمكن للأعضاء سحب المهام من طلبات الفريق</value>
+  </data>
+  <data name="TriageTargetHint" xml:space="preserve">
+    <value>أيام العمل قبل تجاوز العنصر المنتظر في طلبات الفريق للهدف (الافتراضي 2).</value>
+  </data>
+  <data name="WhoAssignsLeadsOnly" xml:space="preserve">
+    <value>القادة والموزّعون فقط</value>
+  </data>
+  <data name="WhoAssignsEveryone" xml:space="preserve">
+    <value>كل عضو</value>
+  </data>
+  <data name="NoDispatchers" xml:space="preserve">
+    <value>لا يوجد موزّعون</value>
+  </data>
+  <data name="WorkingDaysCount" xml:space="preserve">
+    <value>{0} أيام عمل</value>
+  </data>
+  <data name="PolicyPreviewHeading" xml:space="preserve">
+    <value>معاينة الأثر</value>
+  </data>
+  <data name="PreviewLeadOnlyOn" xml:space="preserve">
+    <value>القادة والموزّعون فقط يستطيعون إسناد المهام داخل هذا الفريق.</value>
+  </data>
+  <data name="PreviewLeadOnlyOff" xml:space="preserve">
+    <value>يمكن لأي عضو في هذا الفريق إسناد المهام داخله.</value>
+  </data>
+  <data name="PreviewClaimingOn" xml:space="preserve">
+    <value>يمكن للأعضاء سحب المهام المفتوحة من طلبات هذا الفريق.</value>
+  </data>
+  <data name="PreviewClaimingOff" xml:space="preserve">
+    <value>القادة والموزّعون فقط يُسندون المهام من طلبات هذا الفريق.</value>
+  </data>
+  <data name="PreviewDispatchersNone" xml:space="preserve">
+    <value>لا يوجد موزّعون؛ القادة وحدهم يفرزون طلبات الفريق.</value>
+  </data>
+  <data name="PreviewDispatchersSome" xml:space="preserve">
+    <value>الموزّعون القادرون على فرز طلبات الفريق: {0}.</value>
+  </data>
+  <data name="PreviewTriageTarget" xml:space="preserve">
+    <value>العناصر المنتظرة في طلبات الفريق لأكثر من {0} أيام عمل تتجاوز الهدف.</value>
+  </data>
+  <data name="ReviewTypes" xml:space="preserve">
+    <value>أنواع المراجعة</value>
+  </data>
+  <data name="ReviewTypesSlotNote" xml:space="preserve">
+    <value>ستظهر أنواع المراجعة لهذا الفريق هنا.</value>
+  </data>
+  <data name="NoPolicyChanges" xml:space="preserve">
+    <value>لا توجد تغييرات مسجلة على السياسات بعد.</value>
+  </data>
 </root>
