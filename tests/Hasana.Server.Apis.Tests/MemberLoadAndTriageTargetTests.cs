@@ -173,37 +173,32 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         workspace.Server.Clock.Advance(TimeSpan.FromDays(5));
         Assert.True(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, completedTask)));
 
-        Stopwatch elapsed = Stopwatch.StartNew();
-        while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
-        {
-            IReadOnlyList<InboxItemView> items = await workspace.Server.Api<IInboxService>(lina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
-            if (items.Count(item => item.TaskId == completedTask && item.Kind == NoticeKind.TriageTargetPassed) == 2)
-                return;
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
-        }
-
-        Assert.Fail($"Expected a second triage-target reminder for reopened task {completedTask}.");
+        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(lina.Browser), new NoticeCheck(completedTask, 2));
     }
 
     private static async Task<bool> IsFlaggedAsync(IIntakeService intake, IntakeTargetCheck target) =>
         Assert.Single(Assert.Single(await intake.GetIntakeAsync(target.TeamId, Ct)).Tasks, row => row.Id == target.TaskId)
             .IsPastTriageTarget;
 
-    private static async Task WaitForNoticeAsync(IInboxService inbox, long taskId)
+    private static async Task WaitForNoticeAsync(IInboxService inbox, long taskId) =>
+        await WaitForNoticeAsync(inbox, new NoticeCheck(taskId));
+
+    private static async Task WaitForNoticeAsync(IInboxService inbox, NoticeCheck target)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
         while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
         {
             IReadOnlyList<InboxItemView> items = await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct);
-            if (items.Any(item => item.TaskId == taskId && item.Kind == NoticeKind.TriageTargetPassed))
+            if (items.Count(item => item.TaskId == target.TaskId && item.Kind == NoticeKind.TriageTargetPassed) >= target.ExpectedCount)
                 return;
 
             await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
         }
 
-        Assert.Fail($"Expected triage-target reminder for task {taskId} in Inbox.");
+        Assert.Fail($"Expected {target.ExpectedCount} triage-target reminder(s) for task {target.TaskId} in Inbox.");
     }
 
     private readonly record struct IntakeTargetCheck(long TeamId, long TaskId);
+
+    private readonly record struct NoticeCheck(long TaskId, int ExpectedCount = 1);
 }
