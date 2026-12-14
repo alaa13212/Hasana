@@ -99,16 +99,17 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public async Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
     {
         (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(teamId, exceptPersonId: null, cancellationToken);
-        long[] leaders = seats.Where(seat => seat.TeamId == teamId).Select(seat => seat.PersonId).ToArray();
-        if (leaders.Length == 0)
-            leaders = FirstAncestorLeads(teams, seats);
+        List<long> leaders = seats.Where(seat => seat.TeamId == teamId).Select(seat => seat.PersonId).ToList();
+        if (!seats.Any(seat => seat.TeamId == teamId && seat.Role == TeamRole.Lead))
+            leaders.AddRange(FirstAncestorLeads(teams, seats));
 
-        if (leaders.Length == 0)
+        long[] recipients = leaders.Distinct().ToArray();
+        if (recipients.Length == 0)
             return;
 
-        long actorId = task.RequesterId ?? leaders[0];
+        long actorId = task.RequesterId ?? recipients[0];
         Notice notice = new() { Kind = NoticeKind.TriageTargetPassed, ActorId = actorId, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
-        await DeliverAsync([new Delivery(notice, leaders, ShouldIncludeActor: true)], cancellationToken);
+        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)

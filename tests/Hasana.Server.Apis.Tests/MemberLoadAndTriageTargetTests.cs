@@ -108,6 +108,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         TestWorkspace.Member parentLead = await workspace.AddPersonToAsync("Rami Saleh", (parent, TeamRole.Lead));
         TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));
         TestWorkspace.Member dana = await workspace.AddPersonToAsync("Dana Omar", (engineering, TeamRole.Dispatcher));
+        TestWorkspace.Member subDispatcher = await workspace.AddPersonToAsync("Tariq Nabil", (subteam, TeamRole.Dispatcher));
 
         long project = await parentLead.CreateProjectAsync("Core", parent);
         long taskWithOwnLeaders = await parentLead.QuickAddAsync(project, "Own leaders task");
@@ -119,6 +120,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
 
         await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(lina.Browser), taskWithOwnLeaders);
         await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(dana.Browser), taskWithOwnLeaders);
+        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(subDispatcher.Browser), taskWithoutOwnLeaders);
         await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(parentLead.Browser), taskWithoutOwnLeaders);
 
         workspace.Server.Clock.Advance(TimeSpan.FromDays(2));

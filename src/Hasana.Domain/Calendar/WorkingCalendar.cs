@@ -74,22 +74,19 @@ public sealed class WorkingCalendar
     /// <summary>The last working day of the current week in the organisation's time zone.</summary>
     public DateOnly LastWorkingDayOfWeek()
     {
-        DateOnly day = Today;
-        if (IsWorkingDay(day))
-        {
-            while (day.DayOfWeek != DayOfWeek.Saturday && IsWorkingDay(day.AddDays(1)))
-                day = day.AddDays(1);
-
-            return day;
-        }
-
+        DateOnly today = Today;
+        int daysToWeekEnd = _workWeek.Contains(DayOfWeek.Sunday)
+            ? 6 - (int)today.DayOfWeek
+            : (7 - (int)today.DayOfWeek) % 7;
+        DateOnly day = today.AddDays(daysToWeekEnd);
         for (int step = 0; step < 7; step++)
         {
-            day = day.AddDays(-1);
             if (IsWorkingDay(day))
                 return day;
+
+            day = day.AddDays(-1);
         }
 
-        return Today;
+        return today;
     }
 }

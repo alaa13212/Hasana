@@ -172,6 +172,20 @@ public sealed class TaskItem : ISectioned, IWorkRecord
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 
+    /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set.</summary>
+    public void EnterIntake(DateTimeOffset now, bool shouldKeepAge = false)
+    {
+        IntakeEnteredAt = shouldKeepAge ? IntakeEnteredAt ?? now : now;
+        TriageTargetRemindedAt = null;
+    }
+
+    /// <summary>Clears Intake ageing and reminder state when the task leaves Intake.</summary>
+    public void LeaveIntake()
+    {
+        IntakeEnteredAt = null;
+        TriageTargetRemindedAt = null;
+    }
+
     /// <summary>Sets the Due date when accepting the task, keeping the first Original due date and leaving the push count untouched.</summary>
     public DueDateChange AcceptDueDate(DateOnly? dueDate)
     {

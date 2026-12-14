@@ -122,8 +122,7 @@ internal sealed class TaskHands(
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
             await notices.ProduceLandedAsync(task, teamId, cancellationToken);
             task.Place(new AssignmentPlacement(teamId));
-            task.IntakeEnteredAt = clock.GetUtcNow();
-            task.TriageTargetRemindedAt = null;
+            task.EnterIntake(clock.GetUtcNow());
         }, cancellationToken);
     }
 
@@ -185,8 +184,7 @@ internal sealed class TaskHands(
 
         await RequireDueDateChangeAllowedAsync(task, assignment, cancellationToken);
         task.Place(placement);
-        task.IntakeEnteredAt = null;
-        task.TriageTargetRemindedAt = null;
+        task.LeaveIntake();
         await ApplyDueDateOnAssignAsync(task, assignment, cancellationToken);
     }
 
@@ -257,8 +255,7 @@ internal sealed class TaskHands(
 
         await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
         task.Place(placement);
-        task.IntakeEnteredAt = isForward ? task.IntakeEnteredAt ?? clock.GetUtcNow() : clock.GetUtcNow();
-        task.TriageTargetRemindedAt = null;
+        task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward);
     }
 
     private async Task<AssignmentPlacement> PlaceAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)

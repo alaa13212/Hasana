@@ -134,9 +134,6 @@ _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that ke
 **Triage**:
 What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
 
-**Triage target**:
-How many Working days an item may wait in a team's Intake before it is flagged there and one reminder goes to the team's own lead and Dispatchers (or the nearest ancestor lead if it has none); a team policy, 2 working days by default.
-
 **Ask requester**:
 Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake.
 
@@ -155,7 +152,7 @@ _Avoid_: Pick up, self-assign
 A person in another team named when assigning that team, or asked for by someone who may not assign them directly; the team's lead or dispatcher decides whether to assign them.
 
 **Triage target**:
-The number of working days a team aims to triage an Intake item within, 2 working days by default; a team's lead sets it in the Team policies panel.
+How many Working days a team aims to triage an Intake item within, 2 working days by default, set by its lead in the Team policies panel; items waiting longer are flagged there and one reminder goes to the team's own lead and Dispatchers (or the nearest ancestor lead if it has none).
 
 ## Tasks
 

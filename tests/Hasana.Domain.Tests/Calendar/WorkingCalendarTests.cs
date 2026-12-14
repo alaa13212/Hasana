@@ -156,6 +156,17 @@ public sealed class WorkingCalendarTests
         Assert.Equal(Day(expected), calendar.LastWorkingDayOfWeek());
     }
 
+    [Fact]
+    public void Last_working_day_of_week_handles_non_contiguous_work_weeks()
+    {
+        WorkingCalendar calendar = new(
+            new CalendarSettings([DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday], "Europe/London"),
+            _clock);
+        _clock.SetUtcNow(new DateTimeOffset(Day("2026-12-14").ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero));
+
+        Assert.Equal(Day("2026-12-18"), calendar.LastWorkingDayOfWeek());
+    }
+
     private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
 
     private static DateOnly Day(string isoDate) => DateOnly.Parse(isoDate, CultureInfo.InvariantCulture);
