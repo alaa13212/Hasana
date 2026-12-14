@@ -4,6 +4,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
@@ -164,6 +165,35 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
 
         IReadOnlyList<InboxItemView> leadInbox = await Inbox(platformLead).GetItemsAsync(InboxQueue.Activity, Ct);
         Assert.Single(leadInbox, item => item.Kind == NoticeKind.DueDatePassedRequested && item.TaskId == task);
+    }
+
+    [Fact]
+    public async Task Direct_assignment_to_another_team_with_due_date_past_requested_notifies_the_new_teams_lead()
+    {
+        long design = await _workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member platformLead = await _workspace.AddPersonToAsync("Tariq Lead", (_platform, TeamRole.Lead));
+        TestWorkspace.Member designLead = await _workspace.AddPersonToAsync("Zayd Lead", (design, TeamRole.Lead));
+        TestWorkspace.Member designMember = await _workspace.AddPersonToAsync("Nadia Member", (design, TeamRole.Member));
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(
+            new MembershipForm { TeamId = design, PersonId = _omar.Id, Role = TeamRole.Dispatcher }, Ct);
+
+        long task = await _mona.QuickAddAsync(_project, "Cross-team assign");
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = task, Date = REQUESTED }, Ct);
+        await _mona.AssignTeamAsync(task, _platform);
+        await platformLead.AssignAsync(task, _omar.Id);
+
+        await _omar.Tasks.AssignTaskAsync(new AssignTaskForm
+        {
+            TaskId = task,
+            PersonId = designMember.Id,
+            TeamId = design,
+            DueDate = LATER,
+        }, Ct);
+
+        Assert.DoesNotContain(await Inbox(platformLead).GetItemsAsync(InboxQueue.Activity, Ct),
+            item => item.Kind == NoticeKind.DueDatePassedRequested && item.TaskId == task);
+        Assert.Single(await Inbox(designLead).GetItemsAsync(InboxQueue.Activity, Ct),
+            item => item.Kind == NoticeKind.DueDatePassedRequested && item.TaskId == task);
     }
 
     [Fact]
