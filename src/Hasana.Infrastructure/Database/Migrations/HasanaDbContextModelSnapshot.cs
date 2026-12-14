@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214154344_AddIntakeTriageTarget";
+    public override string LastMigrationId => "20261214164850_AddReviewerRouting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1147,7 +1147,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("decided_at");
 
-                b.Property<long>("DeciderId")
+                b.Property<long?>("DeciderId")
                     .HasColumnType("bigint")
                     .HasColumnName("decider_id");
 
@@ -1174,6 +1174,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("request_id");
 
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
                 b.HasKey("Id")
                     .HasName("pk_decision_rounds");
 
@@ -1182,6 +1186,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("DeciderId")
                     .HasDatabaseName("ix_decision_rounds_decider_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_decision_rounds_team_id");
 
                 b.HasIndex("RequestId", "Number")
                     .IsUnique()
@@ -1223,11 +1230,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(30)")
                     .HasColumnName("rule");
 
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
                 b.HasKey("Id")
                     .HasName("pk_deliverables");
 
                 b.HasIndex("ReviewId")
                     .HasDatabaseName("ix_deliverables_review_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_deliverables_team_id");
 
                 b.ToTable("deliverables");
             });
@@ -1246,11 +1260,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
 
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
                 b.HasKey("DeliverableId", "PersonId")
                     .HasName("pk_review_reviewers");
 
                 b.HasIndex("PersonId")
                     .HasDatabaseName("ix_review_reviewers_person_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_review_reviewers_team_id");
 
                 b.ToTable("review_reviewers");
             });
@@ -2473,7 +2494,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("DeciderId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_decision_rounds_people_decider_id");
 
                 b.HasOne("Hasana.Domain.Reviews.DecisionRequest", "Request")
@@ -2483,11 +2503,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_decision_rounds_decision_requests_request_id");
 
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_decision_rounds_teams_team_id");
+
                 b.Navigation("Author");
 
                 b.Navigation("Decider");
 
                 b.Navigation("Request");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.Deliverable", b =>
@@ -2499,7 +2527,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_deliverables_work_reviews_review_id");
 
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_deliverables_teams_team_id");
+
                 b.Navigation("Review");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewReviewer", b =>
@@ -2518,9 +2554,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_review_reviewers_people_person_id");
 
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .HasConstraintName("fk_review_reviewers_teams_team_id");
+
                 b.Navigation("Deliverable");
 
                 b.Navigation("Person");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewRound", b =>
