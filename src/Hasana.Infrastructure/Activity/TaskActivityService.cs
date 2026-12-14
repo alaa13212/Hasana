@@ -70,8 +70,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
     private async Task<IReadOnlyList<ActivityView>> ViewsOfAsync(ActivityBatch batch, CancellationToken cancellationToken)
     {
         List<TaskActivity> visible = await FilterVisibleAsync(batch, cancellationToken);
-        long[] targetIds = visible.Where(entry => entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue)
-            .Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+        long[] targetIds = TargetIds(visible.Where(entry => entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue));
         Dictionary<long, Person> targets = targetIds.Length == 0
             ? []
             : await db.People.AsNoTracking().Where(person => targetIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
@@ -130,9 +129,12 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         return visible;
     }
 
+    private static long[] TargetIds(IEnumerable<TaskActivity> entries) =>
+        entries.Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+
     private async Task<HashSet<long>> ReadableProjectIdsAsync(IEnumerable<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
     {
-        long[] projectIds = entries.Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+        long[] projectIds = TargetIds(entries);
         if (projectIds.Length == 0)
             return [];
 
@@ -142,7 +144,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 
     private async Task<HashSet<long>> ReadableFieldIdsAsync(IEnumerable<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
     {
-        long[] fieldIds = entries.Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+        long[] fieldIds = TargetIds(entries);
         if (fieldIds.Length == 0)
             return [];
 
@@ -161,7 +163,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 
     private async Task<HashSet<long>> ReadableTaskIdsAsync(IEnumerable<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
     {
-        long[] taskIds = entries.Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+        long[] taskIds = TargetIds(entries);
         if (taskIds.Length == 0)
             return [];
 
