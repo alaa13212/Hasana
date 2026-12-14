@@ -13,6 +13,7 @@ internal static class ReviewActionDenialExtensions
 
         throw new RefusedException(reason switch
         {
+            ReviewActionDenial.ProjectChangeNotAllowed => Refusal.ProjectChangeNotAllowed,
             ReviewActionDenial.ClosedTaskNotReviewed => Refusal.ClosedTaskNotReviewed,
             ReviewActionDenial.ReviewRoundOver => Refusal.ReviewRoundOver,
             ReviewActionDenial.ReviewStillPending => Refusal.ReviewStillPending,

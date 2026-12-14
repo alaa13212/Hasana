@@ -121,23 +121,24 @@ public sealed class DecisionRequest : ITaskScoped
     public DecisionRights RightsFor(ReviewViewer viewer)
     {
         bool isDecider = CurrentRound.DeciderId == viewer.PersonId;
-        bool canAttach = viewer.CanChange && CheckAttach(viewer, CurrentRound.Number) is null;
         return new DecisionRights(
             isDecider && !viewer.IsTaskClosed && IsWaiting,
-            canAttach,
-            viewer.CanChange && CheckAskAgain(viewer) is null,
-            viewer.CanChange && CheckWithdraw(viewer) is null,
-            canAttach);
+            CheckChange(viewer) is null,
+            CheckAskAgain(viewer) is null,
+            CheckWithdraw(viewer) is null,
+            CheckAttach(viewer, CurrentRound.Number) is null);
     }
 
     /// <summary>Why <paramref name="viewer" /> may not ask this Decision request again, or null when they may.</summary>
     public ReviewActionDenial? CheckAskAgain(ReviewViewer viewer) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         !IsSentBack ? ReviewActionDenial.DecisionNotSentBack :
         null;
 
     /// <summary>Why <paramref name="viewer" /> may not change this Decision request, or null when they may.</summary>
     public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         !IsWaiting ? ReviewActionDenial.DecisionNotWaiting :
         CurrentRound.DeciderId == viewer.PersonId ? ReviewActionDenial.AuthorCannotDecide :
@@ -145,12 +146,14 @@ public sealed class DecisionRequest : ITaskScoped
 
     /// <summary>Why <paramref name="viewer" /> may not withdraw this Decision request, or null when they may.</summary>
     public ReviewActionDenial? CheckWithdraw(ReviewViewer viewer) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         !IsOpen ? ReviewActionDenial.DecisionNotOpen :
         null;
 
     /// <summary>Why <paramref name="viewer" /> may not change attachments on round <paramref name="round" />, or null when they may.</summary>
     public ReviewActionDenial? CheckAttach(ReviewViewer viewer, int? round) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         !IsWaiting || round != CurrentRound.Number ? ReviewActionDenial.DecisionNotWaiting :
         CurrentRound.DeciderId == viewer.PersonId ? ReviewActionDenial.AuthorCannotDecide :

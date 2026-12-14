@@ -122,17 +122,14 @@ public sealed class Deliverable : IWorkRecord
     public bool IsReviewer(long personId) => Reviewers.Any(reviewer => reviewer.PersonId == personId);
 
     /// <summary>What <paramref name="viewer" /> may do on this deliverable.</summary>
-    public DeliverableRights RightsFor(ReviewViewer viewer)
-    {
-        bool isReviewer = IsReviewer(viewer.PersonId);
-        return new DeliverableRights(
-            isReviewer && !viewer.IsTaskClosed && !IsOver && !HasAnswered(viewer.PersonId),
-            viewer.CanChange && CheckResubmit(viewer) is null,
-            viewer.CanChange && CheckAttach(viewer, CurrentRound.Number) is null);
-    }
+    public DeliverableRights RightsFor(ReviewViewer viewer) => new(
+        IsReviewer(viewer.PersonId) && !IsOver && !HasAnswered(viewer.PersonId),
+        CheckResubmit(viewer) is null,
+        CheckAttach(viewer, CurrentRound.Number) is null);
 
     /// <summary>Why <paramref name="viewer" /> may not submit a new round of this deliverable, or null when they may.</summary>
     public ReviewActionDenial? CheckResubmit(ReviewViewer viewer) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         IsPending ? ReviewActionDenial.ReviewStillPending :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
@@ -140,6 +137,7 @@ public sealed class Deliverable : IWorkRecord
 
     /// <summary>Why <paramref name="viewer" /> may not change attachments on round <paramref name="round" />, or null when they may.</summary>
     public ReviewActionDenial? CheckAttach(ReviewViewer viewer, int? round) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
         IsOver || round != CurrentRound.Number ? ReviewActionDenial.ReviewRoundOver :
