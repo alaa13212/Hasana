@@ -56,9 +56,36 @@
                                     {
                                         <span class="intake-requested text-muted text-sm">@Localizer["RequestedDateIs", requested.ToShortDate()]</span>
                                     }
+                                    @if (row.IsPastTriageTarget)
+                                    {
+                                        <span class="badge badge-warning badge-sm intake-past-target">@Localizer["PastTriageTarget"]</span>
+                                    }
                                 </IntakeTaskRow>
                             </ItemTemplate>
                         </ItemList>
+                    }
+                    @if (group.Members is { Count: > 0 } members)
+                    {
+                        <PageSection Id="@($"load-team-{group.TeamId}")" Heading="@Localizer["MemberLoad"]" HeadingLevel="3">
+                            <ItemList TItem="MemberLoad" Id="@($"member-loads-{group.TeamId}")" Items="members" EmptyText="@string.Empty" ItemId="@(member => $"member-load-{group.TeamId}-{member.Member.Id}")">
+                                <ItemTemplate Context="member">
+                                    <PersonAvatar PersonId="member.Member.Id" Name="@member.Member.Name"/>
+                                    <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-medium"><UserText Text="@member.Member.Name"/></span>
+                                            <progress class="@LoadBarClass(member.OpenTasks, group.MemberCapacity)" value="@Math.Min(member.OpenTasks, group.MemberCapacity)"
+                                                      max="@Math.Max(1, group.MemberCapacity)" aria-label="@Localizer["MemberLoadCapacity", member.OpenTasks, group.MemberCapacity]"></progress>
+                                            <span class="member-load-capacity text-sm font-medium">@Localizer["MemberLoadCapacity", member.OpenTasks, group.MemberCapacity]</span>
+                                        </div>
+                                        <p class="text-muted text-sm flex flex-wrap gap-x-3">
+                                            <span class="member-load-due">@Localizer["MemberLoadDueThisWeek", member.DueThisWeek]</span>
+                                            <span class="member-load-review">@Localizer["MemberLoadInReview", member.InReview]</span>
+                                            <span class="member-load-waiting">@Localizer["MemberLoadReviewsWaiting", member.ReviewsWaiting]</span>
+                                        </p>
+                                    </div>
+                                </ItemTemplate>
+                            </ItemList>
+                        </PageSection>
                     }
                 </PageSection>
             }
@@ -119,6 +146,9 @@
         _groups = await Intake.GetIntakeAsync(TeamId, cancellationToken);
 
     private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
+
+    private static string LoadBarClass(int openTasks, int capacity) =>
+        openTasks >= capacity ? "progress progress-warning w-24" : "progress progress-primary w-24";
 
     private void Open(long taskId) => Navigation.NavigateTo(PathOf(TeamId, taskId));
 

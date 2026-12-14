@@ -2535,4 +2535,22 @@
   <data name="NoPolicyChanges" xml:space="preserve">
     <value>لا توجد تغييرات مسجلة على السياسات بعد.</value>
   </data>
+  <data name="MemberLoad" xml:space="preserve">
+    <value>حِمل الأعضاء</value>
+  </data>
+  <data name="MemberLoadCapacity" xml:space="preserve">
+    <value>{0} / {1} مفتوحة</value>
+  </data>
+  <data name="MemberLoadDueThisWeek" xml:space="preserve">
+    <value>{0} مستحقة هذا الأسبوع</value>
+  </data>
+  <data name="MemberLoadInReview" xml:space="preserve">
+    <value>{0} قيد المراجعة</value>
+  </data>
+  <data name="MemberLoadReviewsWaiting" xml:space="preserve">
+    <value>{0} مراجعة منتظرة</value>
+  </data>
+  <data name="PastTriageTarget" xml:space="preserve">
+    <value>تجاوز مهلة الفرز</value>
+  </data>
 </root>

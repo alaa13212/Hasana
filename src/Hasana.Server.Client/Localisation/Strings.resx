@@ -2535,4 +2535,22 @@
   <data name="NoPolicyChanges" xml:space="preserve">
     <value>No policy changes recorded yet.</value>
   </data>
+  <data name="MemberLoad" xml:space="preserve">
+    <value>Member load</value>
+  </data>
+  <data name="MemberLoadCapacity" xml:space="preserve">
+    <value>{0} / {1} open</value>
+  </data>
+  <data name="MemberLoadDueThisWeek" xml:space="preserve">
+    <value>{0} due this week</value>
+  </data>
+  <data name="MemberLoadInReview" xml:space="preserve">
+    <value>{0} in review</value>
+  </data>
+  <data name="MemberLoadReviewsWaiting" xml:space="preserve">
+    <value>{0} waiting review</value>
+  </data>
+  <data name="PastTriageTarget" xml:space="preserve">
+    <value>Past triage target</value>
+  </data>
 </root>

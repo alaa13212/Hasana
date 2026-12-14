@@ -67,6 +67,54 @@ public sealed class IntakePageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Member load", "4 / 6 open", "2 due this week", "1 in review", "3 waiting review")]
+    [InlineData("ar", "حِمل الأعضاء", "4 / 6 مفتوحة", "2 مستحقة هذا الأسبوع", "1 قيد المراجعة", "3 مراجعة منتظرة")]
+    public void Triagers_see_each_members_load_against_capacity_with_waiting_reviews(string code, string heading, string open, string due, string review, string waiting)
+    {
+        UseLanguage(code);
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        [
+            DefaultServerAnswers.INTAKE_GROUPS[0] with
+            {
+                Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)],
+                MemberCapacity = 6,
+            },
+            DefaultServerAnswers.INTAKE_GROUPS[1],
+        ]);
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Equal(heading, page.Find("#load-team-1 h3").TextContent.Trim());
+        Assert.Equal(open, page.Find("#member-load-1-7 .member-load-capacity").TextContent.Trim());
+        Assert.Equal(due, page.Find("#member-load-1-7 .member-load-due").TextContent.Trim());
+        Assert.Equal(review, page.Find("#member-load-1-7 .member-load-review").TextContent.Trim());
+        Assert.Equal(waiting, page.Find("#member-load-1-7 .member-load-waiting").TextContent.Trim());
+        Assert.Empty(page.FindAll("#load-team-2"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Past triage target")]
+    [InlineData("ar", "تجاوز مهلة الفرز")]
+    public void Items_past_triage_target_show_a_flag(string code, string flag)
+    {
+        UseLanguage(code);
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        [
+            DefaultServerAnswers.INTAKE_GROUPS[0] with
+            {
+                Tasks = [DefaultServerAnswers.INTAKE_GROUPS[0].Tasks[0] with { IsPastTriageTarget = true }],
+            },
+            DefaultServerAnswers.INTAKE_GROUPS[1],
+        ]);
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Equal(flag, page.Find("#intake-task-21 .intake-past-target").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void A_task_named_in_the_address_opens_beside_the_Intake()
     {
