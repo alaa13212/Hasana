@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214134522_AddRequestedAndDueDates";
+    public override string LastMigrationId => "20261214144417_AddTeamPolicies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1971,6 +1971,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("parent_id");
 
+                b.Property<int>("TriageTargetWorkingDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("triage_target_working_days");
+
                 b.HasKey("Id")
                     .HasName("pk_teams");
 
@@ -2003,6 +2007,61 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_team_memberships_person_id");
 
                 b.ToTable("team_memberships");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.TeamPolicyChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<long>("ChangedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("changed_by_id");
+
+                b.Property<string>("ChangedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("changed_by_name");
+
+                b.PrimitiveCollection<string[]>("From")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("from");
+
+                b.Property<string>("Policy")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("policy");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.PrimitiveCollection<string[]>("To")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("to");
+
+                b.HasKey("Id")
+                    .HasName("pk_team_policy_changes");
+
+                b.HasIndex("ChangedById")
+                    .HasDatabaseName("ix_team_policy_changes_changed_by_id");
+
+                b.HasIndex("TeamId", "ChangedAt")
+                    .HasDatabaseName("ix_team_policy_changes_team_id_changed_at");
+
+                b.ToTable("team_policy_changes");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -2820,6 +2879,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_team_memberships_teams_team_id");
 
                 b.Navigation("Person");
+
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.TeamPolicyChange", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "ChangedBy")
+                    .WithMany()
+                    .HasForeignKey("ChangedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_team_policy_changes_people_changed_by_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_team_policy_changes_teams_team_id");
+
+                b.Navigation("ChangedBy");
 
                 b.Navigation("Team");
             });

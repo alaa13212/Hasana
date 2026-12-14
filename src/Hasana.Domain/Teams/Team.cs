@@ -6,6 +6,8 @@ namespace Hasana.Domain.Teams;
 /// <summary>A team in the workspace's single-parent team tree.</summary>
 public sealed class Team : INamed
 {
+    public const int DEFAULT_TRIAGE_TARGET_WORKING_DAYS = 2;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -18,6 +20,9 @@ public sealed class Team : INamed
 
     /// <summary>Whether the team's members may claim tasks from its Intake.</summary>
     public bool IsClaimingAllowed { get; set; }
+
+    /// <summary>How many working days an Intake item may wait before it passes the team's triage target.</summary>
+    public int TriageTargetWorkingDays { get; set; } = DEFAULT_TRIAGE_TARGET_WORKING_DAYS;
 
     public DateTimeOffset CreatedAt { get; set; }
 

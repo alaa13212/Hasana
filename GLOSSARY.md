@@ -151,6 +151,9 @@ _Avoid_: Pick up, self-assign
 **Suggested assignee**:
 A person in another team named when assigning that team, or asked for by someone who may not assign them directly; the team's lead or dispatcher decides whether to assign them.
 
+**Triage target**:
+The number of working days a team aims to triage an Intake item within, 2 working days by default; a team's lead sets it in the Team policies panel.
+
 ## Tasks
 
 **Delivery project**:
