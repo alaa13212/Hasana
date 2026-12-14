@@ -172,10 +172,7 @@ internal sealed class TaskHands(
         else if (!isHandOff && task.AssigneeTeamId is { } fromTeamId && fromTeamId != placement.TeamId)
         {
             if (actorId == assigneeId)
-            {
-                Dictionary<long, string> names = await TeamNamesAsync(fromTeamId, placement.TeamId, cancellationToken);
-                activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromTeamId], names[placement.TeamId], placement.TeamId));
-            }
+                await RecordHandedOffActivityAsync(task, placement.TeamId, cancellationToken);
             else
                 activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId));
         }
@@ -274,11 +271,18 @@ internal sealed class TaskHands(
             return false;
 
         long fromId = task.AssigneeTeamId!.Value;
-        Dictionary<long, string> names = await TeamNamesAsync(fromId, placement.TeamId, cancellationToken);
         await FollowAsync(task, personId, cancellationToken);
         task.HandOffs.Add(new HandOff { PersonId = personId, TeamId = fromId });
-        activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromId], names[placement.TeamId], placement.TeamId));
+        await RecordHandedOffActivityAsync(task, placement.TeamId, cancellationToken);
         return true;
+    }
+
+    private async Task RecordHandedOffActivityAsync(TaskItem task, long toTeamId, CancellationToken cancellationToken)
+    {
+        long fromId = task.AssigneeTeamId!.Value;
+        Dictionary<long, string> names = await db.Teams.Where(team => team.Id == fromId || team.Id == toTeamId)
+            .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
+        activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromId], names[toTeamId], toTeamId));
     }
 
     private async Task FollowAsync(TaskItem task, long personId, CancellationToken cancellationToken)
@@ -302,9 +306,6 @@ internal sealed class TaskHands(
 
     private Task<string> TeamNameAsync(long teamId, CancellationToken cancellationToken) =>
         db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleAsync(cancellationToken);
-
-    private Task<Dictionary<long, string>> TeamNamesAsync(long firstId, long secondId, CancellationToken cancellationToken) =>
-        db.Teams.Where(team => team.Id == firstId || team.Id == secondId).ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
 
     /// <summary>The person asked for on a task of a team, and the team of theirs named with them, if any.</summary>
     private readonly record struct Wanted(long TaskTeamId, long PersonId, long? NamedTeamId);
