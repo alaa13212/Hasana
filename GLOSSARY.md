@@ -296,7 +296,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, for questions, Declines, merges and Due date changes on a task they requested, and for Due dates passing the Requested date on a task in a team they lead.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.

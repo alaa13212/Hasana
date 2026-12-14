@@ -6,12 +6,12 @@
 @inject IBrowserKeyboard Keyboard
 @implements IAsyncDisposable
 
-<label class="label" for="@Id">@Label</label>
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
 <div class="flex items-center gap-1">
     <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
         <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
                 @ref="_trigger" @onclick="ToggleAsync">
-            @(Value?.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture) ?? Localizer["PickDate"].Value)
+            @(Value?.ToShortDate() ?? Localizer["PickDate"].Value)
         </button>
     @if (_isOpen)
     {
@@ -70,7 +70,6 @@
 </div>
 
 @code {
-    private const string SHORT_DATE_FORMAT = "d";
     private const string MONTH_FORMAT = "MMMM yyyy";
     private const string DATA_DATE_FORMAT = "yyyy-MM-dd";
     private const string CURRENT_DATE = "date";
@@ -114,6 +113,10 @@
     /// <summary>The words that name the date asked for.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>Whether the label is kept only for screen readers.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
 
     /// <summary>The organisation's working calendar, which says which days to shade.</summary>
     [Parameter, EditorRequired]

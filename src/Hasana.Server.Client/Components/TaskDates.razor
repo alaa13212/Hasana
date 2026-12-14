@@ -18,7 +18,7 @@
     <PageSection Heading="@Localizer["RequestedDate"]" HeadingLevel="3" Class="task-property">
         @if (Detail.CanEditRequestedDate && _calendar is { } calendar)
         {
-            <DatePicker Id="task-requested-date" Label="@Localizer["RequestedDate"]" Calendar="calendar" IsClearable="true"
+            <DatePicker Id="task-requested-date" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true"
                         Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>
         }
         else if (Detail.RequestedDate is { } requested)

@@ -70,7 +70,7 @@
     private bool _isOpen;
     private bool _isCustomPicked;
 
-    /// <summary>The project view whose completion filter and window the menu shows.</summary>
+    /// <summary>The project view whose completion filter, window, Original due date filter, manual push count filter and sort order the menu shows.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
 
@@ -114,9 +114,6 @@
     [Parameter]
     public EventCallback<bool> OnSortDescending { get; set; }
 
-    protected override async Task OnInitializedAsync() =>
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
-
     private bool IsWindowed => Detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
 
     /// <summary>Whether the window is a number of days that is not one of the presets.</summary>
@@ -137,6 +134,9 @@
             return Localizer["FilterSummary", filter, window];
         }
     }
+
+    protected override async Task OnInitializedAsync() =>
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
 
     private static string WindowKey(int? days) => days?.ToString(CultureInfo.InvariantCulture) ?? CUSTOM_KEY;
 

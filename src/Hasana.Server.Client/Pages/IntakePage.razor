@@ -54,7 +54,7 @@
                                     }
                                     @if (row.RequestedDate is { } requested)
                                     {
-                                        <span class="intake-requested text-muted text-sm">@Localizer["RequestedDate"]: @requested.ToShortDate()</span>
+                                        <span class="intake-requested text-muted text-sm">@Localizer["RequestedDateIs", requested.ToShortDate()]</span>
                                     }
                                 </IntakeTaskRow>
                             </ItemTemplate>

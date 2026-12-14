@@ -2355,6 +2355,9 @@
   <data name="RequestedDate" xml:space="preserve">
     <value>Requested date</value>
   </data>
+  <data name="RequestedDateIs" xml:space="preserve">
+    <value>Requested date: {0}</value>
+  </data>
   <data name="DueDate" xml:space="preserve">
     <value>Due date</value>
   </data>
