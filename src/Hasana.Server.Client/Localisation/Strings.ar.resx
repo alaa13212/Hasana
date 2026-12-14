@@ -2352,4 +2352,109 @@
   <data name="AssignedToPerson" xml:space="preserve">
     <value>مسندة إلى {0}</value>
   </data>
+  <data name="RequestedDate" xml:space="preserve">
+    <value>التاريخ المطلوب</value>
+  </data>
+  <data name="DueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="OriginalDueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق الأصلي</value>
+  </data>
+  <data name="ManualPushCount" xml:space="preserve">
+    <value>مرات التأجيل اليدوي</value>
+  </data>
+  <data name="PushedCount" xml:space="preserve">
+    <value>تأجيل {0}</value>
+  </data>
+  <data name="ClearDate" xml:space="preserve">
+    <value>مسح التاريخ</value>
+  </data>
+  <data name="ChangeDueDate" xml:space="preserve">
+    <value>تغيير تاريخ الاستحقاق</value>
+  </data>
+  <data name="DelayReason" xml:space="preserve">
+    <value>السبب</value>
+  </data>
+  <data name="DelayReasonDetails" xml:space="preserve">
+    <value>تفاصيل (اختياري)</value>
+  </data>
+  <data name="NoReason" xml:space="preserve">
+    <value>بدون سبب</value>
+  </data>
+  <data name="Late" xml:space="preserve">
+    <value>متأخرة</value>
+  </data>
+  <data name="AcceptTask" xml:space="preserve">
+    <value>قبول المهمة</value>
+  </data>
+  <data name="NoDueDate" xml:space="preserve">
+    <value>بدون تاريخ استحقاق</value>
+  </data>
+  <data name="SortBy" xml:space="preserve">
+    <value>ترتيب حسب</value>
+  </data>
+  <data name="TaskSortPosition" xml:space="preserve">
+    <value>ترتيب القسم</value>
+  </data>
+  <data name="TaskSortDueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="TaskSortOriginalDueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق الأصلي</value>
+  </data>
+  <data name="TaskSortManualPushCount" xml:space="preserve">
+    <value>مرات التأجيل اليدوي</value>
+  </data>
+  <data name="SortDescending" xml:space="preserve">
+    <value>عكس الترتيب</value>
+  </data>
+  <data name="OriginalDueFrom" xml:space="preserve">
+    <value>تاريخ الاستحقاق الأصلي من</value>
+  </data>
+  <data name="OriginalDueTo" xml:space="preserve">
+    <value>تاريخ الاستحقاق الأصلي إلى</value>
+  </data>
+  <data name="MinManualPushes" xml:space="preserve">
+    <value>مرات التأجيل اليدوي</value>
+  </data>
+  <data name="AnyCount" xml:space="preserve">
+    <value>الكل</value>
+  </data>
+  <data name="AtLeastPushes" xml:space="preserve">
+    <value>{0}+</value>
+  </data>
+  <data name="ActivityRequestedDateSet" xml:space="preserve">
+    <value>عيّن التاريخ المطلوب إلى {0}</value>
+  </data>
+  <data name="ActivityRequestedDateChanged" xml:space="preserve">
+    <value>غيّر التاريخ المطلوب من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityRequestedDateCleared" xml:space="preserve">
+    <value>مسح التاريخ المطلوب من {0}</value>
+  </data>
+  <data name="ActivityDueDateSet" xml:space="preserve">
+    <value>عيّن تاريخ الاستحقاق إلى {0}</value>
+  </data>
+  <data name="ActivityDueDateChanged" xml:space="preserve">
+    <value>غيّر تاريخ الاستحقاق من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityDueDateCleared" xml:space="preserve">
+    <value>مسح تاريخ الاستحقاق من {0}</value>
+  </data>
+  <data name="RefusalClosedTaskDatesNotChanged" xml:space="preserve">
+    <value>لا يمكن تغيير تواريخ مهمة مغلقة.</value>
+  </data>
+  <data name="RefusalRequestedDateNotAllowed" xml:space="preserve">
+    <value>مقدم الطلب وحده يستطيع تغيير التاريخ المطلوب بعد تعيين مقدم الطلب.</value>
+  </data>
+  <data name="RefusalDueDateNotAllowed" xml:space="preserve">
+    <value>المسنَد إليه أو قائد الفريق أو المنسق وحدهم يستطيعون تغيير تاريخ الاستحقاق.</value>
+  </data>
+  <data name="RefusalUnknownDueDateReasonPreset" xml:space="preserve">
+    <value>اختر أحد أسباب تاريخ الاستحقاق في مساحة العمل أو أخرى.</value>
+  </data>
+  <data name="RefusalDueDateReasonTooLong" xml:space="preserve">
+    <value>سبب تاريخ الاستحقاق أطول من الحد المسموح به.</value>
+  </data>
 </root>

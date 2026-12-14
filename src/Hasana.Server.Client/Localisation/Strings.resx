@@ -2352,4 +2352,109 @@
   <data name="AssignedToPerson" xml:space="preserve">
     <value>Assigned to {0}</value>
   </data>
+  <data name="RequestedDate" xml:space="preserve">
+    <value>Requested date</value>
+  </data>
+  <data name="DueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="OriginalDueDate" xml:space="preserve">
+    <value>Original due date</value>
+  </data>
+  <data name="ManualPushCount" xml:space="preserve">
+    <value>Manual pushes</value>
+  </data>
+  <data name="PushedCount" xml:space="preserve">
+    <value>{0} pushed</value>
+  </data>
+  <data name="ClearDate" xml:space="preserve">
+    <value>Clear date</value>
+  </data>
+  <data name="ChangeDueDate" xml:space="preserve">
+    <value>Change due date</value>
+  </data>
+  <data name="DelayReason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="DelayReasonDetails" xml:space="preserve">
+    <value>Details (optional)</value>
+  </data>
+  <data name="NoReason" xml:space="preserve">
+    <value>No reason</value>
+  </data>
+  <data name="Late" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="AcceptTask" xml:space="preserve">
+    <value>Accept task</value>
+  </data>
+  <data name="NoDueDate" xml:space="preserve">
+    <value>No due date</value>
+  </data>
+  <data name="SortBy" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="TaskSortPosition" xml:space="preserve">
+    <value>Section order</value>
+  </data>
+  <data name="TaskSortDueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="TaskSortOriginalDueDate" xml:space="preserve">
+    <value>Original due date</value>
+  </data>
+  <data name="TaskSortManualPushCount" xml:space="preserve">
+    <value>Manual pushes</value>
+  </data>
+  <data name="SortDescending" xml:space="preserve">
+    <value>Reverse order</value>
+  </data>
+  <data name="OriginalDueFrom" xml:space="preserve">
+    <value>Original due from</value>
+  </data>
+  <data name="OriginalDueTo" xml:space="preserve">
+    <value>Original due to</value>
+  </data>
+  <data name="MinManualPushes" xml:space="preserve">
+    <value>Manual pushes</value>
+  </data>
+  <data name="AnyCount" xml:space="preserve">
+    <value>Any</value>
+  </data>
+  <data name="AtLeastPushes" xml:space="preserve">
+    <value>{0}+</value>
+  </data>
+  <data name="ActivityRequestedDateSet" xml:space="preserve">
+    <value>set the Requested date to {0}</value>
+  </data>
+  <data name="ActivityRequestedDateChanged" xml:space="preserve">
+    <value>changed the Requested date from {0} to {1}</value>
+  </data>
+  <data name="ActivityRequestedDateCleared" xml:space="preserve">
+    <value>cleared the Requested date from {0}</value>
+  </data>
+  <data name="ActivityDueDateSet" xml:space="preserve">
+    <value>set the Due date to {0}</value>
+  </data>
+  <data name="ActivityDueDateChanged" xml:space="preserve">
+    <value>changed the Due date from {0} to {1}</value>
+  </data>
+  <data name="ActivityDueDateCleared" xml:space="preserve">
+    <value>cleared the Due date from {0}</value>
+  </data>
+  <data name="RefusalClosedTaskDatesNotChanged" xml:space="preserve">
+    <value>A closed task's dates cannot be changed.</value>
+  </data>
+  <data name="RefusalRequestedDateNotAllowed" xml:space="preserve">
+    <value>Only the Requester can change the Requested date once a Requester is set.</value>
+  </data>
+  <data name="RefusalDueDateNotAllowed" xml:space="preserve">
+    <value>Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.</value>
+  </data>
+  <data name="RefusalUnknownDueDateReasonPreset" xml:space="preserve">
+    <value>Choose one of the workspace's Due date reasons or Other.</value>
+  </data>
+  <data name="RefusalDueDateReasonTooLong" xml:space="preserve">
+    <value>The Due date reason is too long.</value>
+  </data>
 </root>

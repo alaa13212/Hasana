@@ -72,4 +72,10 @@
   <data name="LeftTeam" xml:space="preserve">
     <value>لم يعد {0} في فريق {2}؛ أعد إسناد مهامه المفتوحة</value>
   </data>
+  <data name="DueDateChanged" xml:space="preserve">
+    <value>غيّر {0} تاريخ الاستحقاق في {1}</value>
+  </data>
+  <data name="DueDatePassedRequested" xml:space="preserve">
+    <value>أخّر {0} تاريخ الاستحقاق في {1} إلى ما بعد التاريخ المطلوب</value>
+  </data>
 </root>

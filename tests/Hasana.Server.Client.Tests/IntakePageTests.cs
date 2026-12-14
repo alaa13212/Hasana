@@ -259,16 +259,16 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Triage", "Claim", "Ask requester", "Forward", "Merge as duplicate", "Decline")]
-    [InlineData("ar", "معالجة الطلب", "أتولاها", "اسأل طالب المهمة", "تحويل إلى فريق آخر", "دمج كمهمة مكررة", "رفض الطلب")]
-    public void The_pane_of_an_Intake_item_offers_the_triage_actions(string code, string title, string claim, string ask, string forward, string merge, string decline)
+    [InlineData("en", "Triage", "Claim", "Accept task", "Ask requester", "Forward", "Merge as duplicate", "Decline")]
+    [InlineData("ar", "معالجة الطلب", "أتولاها", "قبول المهمة", "اسأل طالب المهمة", "تحويل إلى فريق آخر", "دمج كمهمة مكررة", "رفض الطلب")]
+    public void The_pane_of_an_Intake_item_offers_the_triage_actions(string code, string title, string claim, string accept, string ask, string forward, string merge, string decline)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
 
         Assert.Equal(title, pane.Find("#task-triage h3").TextContent.Trim());
-        Assert.Equal([claim, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task").Select(button => button.TextContent.Trim()));
+        Assert.Equal([claim, accept, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task").Select(button => button.TextContent.Trim()));
         AssertFitsAPhone(pane);
     }
 

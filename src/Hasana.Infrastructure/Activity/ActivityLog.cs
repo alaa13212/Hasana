@@ -18,5 +18,6 @@ internal sealed class ActivityLog(HasanaDbContext db, ICurrentSession session, T
         From = change.From,
         To = change.To,
         TargetId = change.TargetId,
+        Reason = change.Reason,
     });
 }

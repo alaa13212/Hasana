@@ -7,11 +7,12 @@
 @implements IAsyncDisposable
 
 <label class="label" for="@Id">@Label</label>
-<div class="dropdown @(_isOpen ? "dropdown-open" : null)">
-    <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
-            @ref="_trigger" @onclick="ToggleAsync">
-        @(Value?.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture) ?? Localizer["PickDate"].Value)
-    </button>
+<div class="flex items-center gap-1">
+    <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
+        <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
+                @ref="_trigger" @onclick="ToggleAsync">
+            @(Value?.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture) ?? Localizer["PickDate"].Value)
+        </button>
     @if (_isOpen)
     {
         <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="CloseAsync"></button>
@@ -60,6 +61,11 @@
                 </tbody>
             </table>
         </div>
+    }
+    </div>
+    @if (IsClearable && Value is not null)
+    {
+        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["ClearDate"]" AriaLabel="@Localizer["ClearDate"]" OnClick="ClearAsync"/>
     }
 </div>
 
@@ -116,6 +122,10 @@
     /// <summary>The date picked, or null for none yet.</summary>
     [Parameter]
     public DateOnly? Value { get; set; }
+
+    /// <summary>Whether a button clears the picked date.</summary>
+    [Parameter]
+    public bool IsClearable { get; set; }
 
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
@@ -234,5 +244,12 @@
         Value = day;
         await ValueChanged.InvokeAsync(day);
         await _trigger.FocusAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        await CloseAsync();
+        Value = null;
+        await ValueChanged.InvokeAsync(null);
     }
 }

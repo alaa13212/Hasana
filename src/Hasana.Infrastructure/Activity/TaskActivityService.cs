@@ -80,7 +80,8 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             entry.Kind,
             entry.From,
             entry.To,
-            entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? PersonSummary.From(targets[entry.TargetId.Value]) : null)).ToList();
+            entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? PersonSummary.From(targets[entry.TargetId.Value]) : null,
+            entry.Reason)).ToList();
     }
 
     /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>

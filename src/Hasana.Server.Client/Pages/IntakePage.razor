@@ -1,5 +1,6 @@
 @attribute [Route(IntakePage.ROUTE)]
 @inherits ActingComponentBase
+@using System.Globalization
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
 @using Hasana.Server.Client.Extensions
@@ -51,6 +52,10 @@
                                     @if (row.SuggestedAssignee is { } suggested)
                                     {
                                         <span class="intake-suggested">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>
+                                    }
+                                    @if (row.RequestedDate is { } requested)
+                                    {
+                                        <span class="intake-requested text-muted text-sm">@Localizer["RequestedDate"]: @requested.ToString("d", CultureInfo.CurrentCulture)</span>
                                     }
                                 </IntakeTaskRow>
                             </ItemTemplate>

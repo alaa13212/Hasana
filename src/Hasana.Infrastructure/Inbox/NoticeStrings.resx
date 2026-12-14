@@ -72,4 +72,10 @@
   <data name="LeftTeam" xml:space="preserve">
     <value>{0} left {2}; reassign their open tasks</value>
   </data>
+  <data name="DueDateChanged" xml:space="preserve">
+    <value>{0} changed the Due date on {1}</value>
+  </data>
+  <data name="DueDatePassedRequested" xml:space="preserve">
+    <value>{0} moved the Due date on {1} past the Requested date</value>
+  </data>
 </root>

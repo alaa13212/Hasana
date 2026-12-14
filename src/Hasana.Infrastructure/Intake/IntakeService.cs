@@ -153,5 +153,6 @@ internal sealed class IntakeService(HasanaDbContext db, IWorkChanges changes, IV
     private static IntakeRow RowOf(TaskItem task) =>
         new(task.Id, task.Name, task.Status,
             task.Requester is null ? null : PersonSummary.From(task.Requester),
-            task.SuggestedAssignee is null ? null : PersonSummary.From(task.SuggestedAssignee));
+            task.SuggestedAssignee is null ? null : PersonSummary.From(task.SuggestedAssignee),
+            task.RequestedDate);
 }

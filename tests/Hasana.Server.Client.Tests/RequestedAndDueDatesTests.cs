@@ -1,0 +1,129 @@
+using System.Globalization;
+using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Projects;
+using Hasana.Application.Sections;
+using Hasana.Application.Settings;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class RequestedAndDueDatesTests : LocalisedContextBase
+{
+    private static readonly DateOnly REQUESTED = new(2026, 12, 20);
+    private static readonly DateOnly ORIGINAL = new(2026, 12, 18);
+    private static readonly DateOnly DUE = new(2026, 12, 25);
+
+    public RequestedAndDueDatesTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+    }
+
+    [Theory]
+    [InlineData("en", "Requested date", "Due date", "Original due date", "Manual pushes", "Late")]
+    [InlineData("ar", "التاريخ المطلوب", "تاريخ الاستحقاق", "تاريخ الاستحقاق الأصلي", "مرات التأجيل اليدوي", "متأخرة")]
+    public void Task_pane_shows_dates_and_push_count_in_each_language(
+        string code,
+        string requestedLabel,
+        string dueLabel,
+        string originalLabel,
+        string pushesLabel,
+        string lateLabel)
+    {
+        UseLanguage(code);
+        TaskDetail detail = new(
+            Id: 1,
+            ProjectId: 1,
+            ProjectName: "Release",
+            ParentId: null,
+            Name: "Ship feature",
+            Description: string.Empty,
+            DescriptionHtml: string.Empty,
+            Status: WorkStatus.InProgress,
+            CanEdit: true,
+            SubtaskSections: [new SectionView(null, null, [])],
+            Assignee: null,
+            CanAssign: false,
+            Homes: [],
+            Fields: [],
+            Tags: [],
+            Followers: [],
+            IsFollowing: false,
+            CanAddToProject: false,
+            RequestedDate: REQUESTED,
+            DueDate: DUE,
+            OriginalDueDate: ORIGINAL,
+            ManualPushCount: 2,
+            CanEditRequestedDate: true,
+            CanEditDueDate: true,
+            IsLate: true);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), detail);
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default),
+            new OrganisationSettings { DueDateReasonPresets = ["Waiting on client"] });
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+
+        string text = pane.Markup;
+        Assert.Contains(requestedLabel, text);
+        Assert.Contains(dueLabel, text);
+        Assert.Contains(originalLabel, text);
+        Assert.Contains(pushesLabel, text);
+        Assert.Contains(lateLabel, text);
+        Assert.Contains(ORIGINAL.ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains("2", text);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "2 pushed")]
+    [InlineData("ar", "تأجيل 2")]
+    public void Project_list_shows_due_original_and_push_count(string code, string pushedText)
+    {
+        UseLanguage(code);
+        TaskRow row = new(1, "Task", WorkStatus.InProgress, 0, null, false, false, DUE, ORIGINAL, 2, IsLate: true);
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            new ProjectDetail(1, "Release", ProjectKind.Delivery, ProjectVisibility.Public, 1, "Team", true,
+                TaskFilter.All, 14, null, [new SectionView(null, null, [row])]));
+
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));
+
+        string text = page.Markup;
+        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains(ORIGINAL.ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains(pushedText, text);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Activity_sentence_formats_due_date_change_with_reason(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
+            .Add(component => component.Entry, new ActivityView(
+                new Application.People.PersonSummary(1, "Omar", "omar@example.com"),
+                default,
+                ActivityKind.DueDateChanged,
+                "2026-12-20",
+                "2026-12-25",
+                null,
+                "Waiting on client")));
+
+        string text = sentence.Markup;
+        Assert.Contains(new DateOnly(2026, 12, 20).ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains(new DateOnly(2026, 12, 25).ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains("Waiting on client", text);
+    }
+}

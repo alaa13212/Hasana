@@ -5,6 +5,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Activity;
@@ -73,12 +74,13 @@ internal sealed class TaskHands(
         RefusalRules.Enforce(form);
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
+            bool isInIntake = task.IsInIntake;
             AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await PlaceAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
             if (task.IsClosed && (placement.AssigneeId is null || placement.TeamId != task.AssigningTeamId))
                 throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
 
             if (placement.AssigneeId is not null)
-                await ApplyDirectAssignmentAsync(task, placement, cancellationToken);
+                await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake), cancellationToken);
             else
                 await ApplyIntakeArrivalAsync(task, placement, cancellationToken);
         }, cancellationToken);
@@ -154,12 +156,13 @@ internal sealed class TaskHands(
             if (!await triage.MayClaimAsync(task, cancellationToken))
                 throw new RefusedException(Refusal.ClaimNotAllowed);
 
-            await ApplyDirectAssignmentAsync(task, new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId), cancellationToken);
+            await ApplyDirectAssignmentAsync(task, new DirectAssignment(new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId), null, true), cancellationToken);
         }, cancellationToken);
     }
 
-    private async Task ApplyDirectAssignmentAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
+    private async Task ApplyDirectAssignmentAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
     {
+        AssignmentPlacement placement = assignment.Placement;
         long assigneeId = placement.AssigneeId!.Value;
         long actorId = session.RequirePersonId();
         bool isHandOff = await RecordHandOffAsync(task, placement, cancellationToken);
@@ -178,6 +181,29 @@ internal sealed class TaskHands(
         }
 
         task.Place(placement);
+        await ApplyDueDateOnAssignAsync(task, assignment, cancellationToken);
+    }
+
+    private async Task ApplyDueDateOnAssignAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
+    {
+        DueDateChange? change = null;
+        if (assignment.IsInIntake)
+        {
+            DateOnly? nextDue = assignment.DueDate ?? task.RequestedDate ?? task.DueDate;
+            if (nextDue is not null || task.DueDate is not null)
+                change = task.AcceptDueDate(nextDue);
+        }
+        else if (assignment.DueDate is { } explicitDue && explicitDue != task.DueDate)
+            change = task.ChangeDueDate(explicitDue);
+
+        if (change is not { } applied)
+            return;
+
+        if (applied.From != applied.To)
+            activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, applied.From.ToIsoDate(), applied.To.ToIsoDate()));
+
+        if (applied.ShouldTellRequester || applied.DidPassRequested)
+            await notices.ProduceDueDateChangeAsync(task, applied, cancellationToken);
     }
 
     private async Task ApplyIntakeArrivalAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
@@ -306,6 +332,9 @@ internal sealed class TaskHands(
 
     private Task<string> TeamNameAsync(long teamId, CancellationToken cancellationToken) =>
         db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleAsync(cancellationToken);
+
+    /// <summary>A direct assignment with the optional Due date set when accepting from Intake.</summary>
+    private readonly record struct DirectAssignment(AssignmentPlacement Placement, DateOnly? DueDate, bool IsInIntake);
 
     /// <summary>The person asked for on a task of a team, and the team of theirs named with them, if any.</summary>
     private readonly record struct Wanted(long TaskTeamId, long PersonId, long? NamedTeamId);
