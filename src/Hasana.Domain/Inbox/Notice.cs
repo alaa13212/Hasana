@@ -8,7 +8,7 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, or for a departure the one who left.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, or for a passed triage target the task's requester or first recipient.</summary>
     public required long ActorId { get; init; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -25,6 +25,6 @@ public sealed record Notice
     /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for an assignment or a mention in the task's description.</summary>
     public Comment? Comment { get; init; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
 }
