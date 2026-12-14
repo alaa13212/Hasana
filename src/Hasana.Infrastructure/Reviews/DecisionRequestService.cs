@@ -112,16 +112,9 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             bool canRoute = request.CurrentRound.TeamId is { } teamId && (await rights.GetAsync(callerId, teamId, cancellationToken)).Has(TeamRight.Dispatch);
             request.CheckRoute(new ReviewViewer(callerId, CanChange: false, task.IsClosed, canRoute), targetId).ThrowIfDenied();
 
-            if (!await db.People.AnyAsync(person => person.Id == targetId && person.DeactivatedAt == null, cancellationToken))
-                throw new RefusedException(Refusal.UnknownPerson);
-
-            IReadOnlyList<PersonSummary> candidates = await reviewers.ReadTeamCandidatesAsync(task,
-                new TeamRoutingTarget(request.CurrentRound.TeamId!.Value, request.CurrentRound.AuthorId, []),
+            string teamName = await reviewers.PrepareRoutingAsync(task,
+                new RoutingValidation(request.CurrentRound.TeamId!.Value, request.CurrentRound.AuthorId, targetId, []),
                 cancellationToken);
-            if (candidates.All(person => person.Id != targetId))
-                throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
-
-            string teamName = await db.Teams.Where(team => team.Id == request.CurrentRound.TeamId.Value).Select(team => team.Name).SingleAsync(cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).RouteDecision(request, new ReviewRouting(targetId, teamName, clock.GetUtcNow()));
             activity.Record(task, transition.Activity);
             await notices.ProduceDecisionRequestedAsync(task, targetId, cancellationToken);

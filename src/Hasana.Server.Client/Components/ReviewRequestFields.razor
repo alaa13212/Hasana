@@ -1,4 +1,6 @@
+@using Hasana.Application.People
 @using Hasana.Application.Reviews
+@using Hasana.Application.Teams
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
@@ -12,7 +14,7 @@
             <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
         }
-        <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="Options.Candidates" Value="part.ReviewerIds"
+        <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="PeopleFor(part)" Value="part.ReviewerIds"
                      ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
         <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
         @if (Options.Teams is { Count: > 0 } teams)
@@ -83,9 +85,15 @@
         Request.Deliverables.Add(added);
     }
 
-    private static IReadOnlyList<long?> TeamIds(IReadOnlyList<Hasana.Application.Teams.TeamSummary> teams) =>
+    private static IReadOnlyList<long?> TeamIds(IReadOnlyList<TeamSummary> teams) =>
         [null, .. teams.Select(team => (long?)team.Id)];
 
-    private string TeamText(IReadOnlyList<Hasana.Application.Teams.TeamSummary> teams, long? teamId) =>
+    private IReadOnlyList<PersonSummary> PeopleFor(DeliverableForm part)
+    {
+        IReadOnlyList<PersonSummary> existing = Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.Reviewers.Select(r => r.Person).ToList() ?? [];
+        return existing.Count == 0 ? Options.Candidates : Options.Candidates.Concat(existing).DistinctBy(person => person.Id).ToList();
+    }
+
+    private string TeamText(IReadOnlyList<TeamSummary> teams, long? teamId) =>
         teams.FirstOrDefault(team => team.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
 }

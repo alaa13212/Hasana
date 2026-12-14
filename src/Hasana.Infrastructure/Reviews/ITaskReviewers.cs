@@ -17,8 +17,13 @@ internal interface ITaskReviewers
 
     /// <summary>The eligible active non-Guest teammates who may be handed a deliverable review from <paramref name="target" />.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadHandCandidatesAsync(TaskItem task, HandTarget target, CancellationToken cancellationToken);
+
+    /// <summary>Validates routing to <paramref name="validation" />'s target and returns the team name.</summary>
+    Task<string> PrepareRoutingAsync(TaskItem task, RoutingValidation validation, CancellationToken cancellationToken);
 }
 
 internal readonly record struct TeamRoutingTarget(long TeamId, long AuthorId, IReadOnlyCollection<long> ExcludedIds);
 
 internal readonly record struct HandTarget(long PersonId, long? RoutedTeamId, long AuthorId, IReadOnlyCollection<long> ExcludedIds);
+
+internal readonly record struct RoutingValidation(long TeamId, long AuthorId, long TargetId, IReadOnlyCollection<long> ExcludedIds);

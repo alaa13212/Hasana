@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
@@ -111,6 +112,20 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
                                         && person.Id != target.AuthorId
                                         && !target.ExcludedIds.Contains(person.Id)
                                         && teammates.Contains(person.Id)).ToList();
+    }
+
+    public async Task<string> PrepareRoutingAsync(TaskItem task, RoutingValidation validation, CancellationToken cancellationToken)
+    {
+        if (!await db.People.AnyAsync(person => person.Id == validation.TargetId && person.DeactivatedAt == null, cancellationToken))
+            throw new RefusedException(Refusal.UnknownPerson);
+
+        IReadOnlyList<PersonSummary> candidates = await ReadTeamCandidatesAsync(task,
+            new TeamRoutingTarget(validation.TeamId, validation.AuthorId, validation.ExcludedIds),
+            cancellationToken);
+        if (candidates.All(person => person.Id != validation.TargetId))
+            throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
+
+        return await db.Teams.Where(team => team.Id == validation.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
     }
 
     private async Task<long?> PersonBeforeInChainAsync(TaskItem task, long authorId, CancellationToken cancellationToken)

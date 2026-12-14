@@ -209,7 +209,7 @@
             Id = deliverable.Id,
             Name = deliverable.Name,
             IsOptional = deliverable.IsOptional,
-            ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => _options.Candidates.Any(person => person.Id == id)).ToList(),
+            ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).ToList(),
             TeamId = deliverable.Team?.Id,
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
