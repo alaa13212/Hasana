@@ -1,6 +1,6 @@
+@inherits ActingComponentBase
 @using Hasana.Application.People
 @using Hasana.Application.Projects
-@using Hasana.Application.Refusals
 @using Hasana.Application.Teams
 @inject IProjectService ProjectService
 @inject ITeamService TeamService
@@ -10,14 +10,14 @@
     <Actions>
         @if (CanEdit)
         {
-            <FormDialog Id="add-project-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToProject"]" Model="_form" Send="AddAsync" OnAccepted="LoadAsync">
+            <FormDialog Id="add-project-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToProject"]" Model="_form" Send="AddAsync" OnAccepted="ReloadAsync">
                 <OptionField TValue="long?" Id="new-project-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
                              @bind-Value="_form.PersonId"/>
             </FormDialog>
         }
     </Actions>
     <ChildContent>
-    <RefusalAlert Refusal="_refusal"/>
+    <RefusalAlert Refusal="Refusal"/>
     <ItemList TItem="ProjectMemberSummary" Id="project-members" Items="_members" EmptyText="@Localizer["NoProjectMembers"]">
         <ItemTemplate Context="member">
             <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
@@ -36,7 +36,6 @@
     private readonly ProjectMemberForm _form = new();
     private IReadOnlyList<ProjectMemberSummary> _members = [];
     private IReadOnlyList<PersonSummary> _people = [];
-    private Refusal? _refusal;
 
     /// <summary>The id of the project whose members are shown.</summary>
     [Parameter, EditorRequired]
@@ -50,12 +49,16 @@
     private IReadOnlyList<long?> Candidates =>
         [null, .. _people.Where(person => _members.All(member => member.PersonId != person.Id)).Select(person => (long?)person.Id)];
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
-
-    private async Task LoadAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _members = await ProjectService.GetMembersAsync(ProjectId, CancellationToken.None);
-        _people = CanEdit ? await TeamService.GetPeopleAsync(CancellationToken.None) : [];
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _members = await ProjectService.GetMembersAsync(ProjectId, cancellationToken);
+        _people = CanEdit ? await TeamService.GetPeopleAsync(cancellationToken) : [];
         _form.ProjectId = ProjectId;
         _form.PersonId = null;
     }
@@ -67,18 +70,6 @@
 
     private Task AddAsync(ProjectMemberForm form) => ProjectService.AddMemberAsync(form, CancellationToken.None);
 
-    private async Task RemoveAsync(ProjectMemberSummary member)
-    {
-        _refusal = null;
-        try
-        {
-            await ProjectService.RemoveMemberAsync(new ProjectMemberForm { ProjectId = ProjectId, PersonId = member.PersonId }, CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await LoadAsync();
-    }
+    private Task RemoveAsync(ProjectMemberSummary member) =>
+        ActAsync(() => ProjectService.RemoveMemberAsync(new ProjectMemberForm { ProjectId = ProjectId, PersonId = member.PersonId }, CancellationToken.None));
 }

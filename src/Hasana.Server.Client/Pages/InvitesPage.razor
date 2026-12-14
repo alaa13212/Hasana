@@ -1,4 +1,5 @@
 @attribute [Route(InvitesPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.Invites
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Names
@@ -9,7 +10,7 @@
 
 <PageHeading Text="@Localizer["InvitePeople"]">
     <Actions>
-        @if (_refusal != Refusal.NotWorkspaceAdmin)
+        @if (Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin)
         {
             <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
                 <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
@@ -21,9 +22,9 @@
 </PageHeading>
 
 <div class="flex max-w-xl flex-col gap-6">
-    <RefusalAlert Refusal="_refusal"/>
+    <RefusalAlert Refusal="Refusal"/>
 
-    @if (_refusal != Refusal.NotWorkspaceAdmin)
+    @if (Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin)
     {
         <p>@Localizer["InviteIntro", InviteLink.LIFETIME.Days]</p>
 
@@ -59,9 +60,11 @@
     private IReadOnlyList<WaitingInvite>? _invites;
     private SentInvite? _sent;
     private string _sentTo = string.Empty;
-    private Refusal? _refusal;
 
     protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _invites = await InviteService.ListAsync(cancellationToken);
 
     private async Task InviteAsync(InviteForm form)
     {
@@ -73,36 +76,17 @@
     {
         _form.Name = string.Empty;
         _form.Email = string.Empty;
-        await LoadAsync();
+        await ReloadAsync();
     }
 
     private async Task ResendAsync(WaitingInvite invite)
     {
-        _refusal = null;
-        try
+        _sent = null;
+        await ActAsync(async () =>
         {
             _sent = await InviteService.ResendAsync(invite.Id, CancellationToken.None);
             _sentTo = invite.Name;
-        }
-        catch (RefusedException refused)
-        {
-            _sent = null;
-            _refusal = refused.Reason;
-        }
-
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        try
-        {
-            _invites = await InviteService.ListAsync(CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
+        });
     }
 
     private string LinkOf(SentInvite sent) => Navigation.ToAbsoluteUri(InviteLink.PathOf(sent.Token)).AbsoluteUri;

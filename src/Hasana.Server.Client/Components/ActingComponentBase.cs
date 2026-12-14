@@ -1,22 +1,86 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>A component that changes something on the server, shows what the server refuses it for and tells its page it changed.</summary>
-public abstract class ActingComponentBase : ComponentBase
+/// <summary>A screen or part of one that loads its data, watches live updates, runs changes and shows refusals.</summary>
+public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 {
-    /// <summary>What the last change was refused for; null when it was accepted.</summary>
-    protected Refusal? Refusal { get; private set; }
+    private readonly Dictionary<LiveItem, IAsyncDisposable> _watches = new();
+    private CancellationTokenSource? _loadCancellation;
+    private Task? _inFlightLoad;
+    private Task? _pendingReload;
+    private TaskCompletionSource? _actingFinished;
+    private long _loadVersion;
+    private bool _isLoadRefusal;
+    private bool _isDisposed;
 
     /// <summary>Runs after a change was made, so the page reads what changed again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    /// <summary>Runs <paramref name="change" />, keeps the reason it is refused for, if any, and tells the page.</summary>
-    protected async Task ActAsync(Func<Task> change)
+    /// <summary>What the last load or change was refused for; null when it was accepted.</summary>
+    protected Refusal? Refusal { get; private set; }
+
+    /// <summary>Whether the last load was refused, meaning the item is missing or out of sight.</summary>
+    protected bool IsMissing { get; private set; }
+
+    /// <summary>The live items this component watches while it stays on screen.</summary>
+    protected virtual IEnumerable<LiveItem> Watching => [];
+
+    [Inject]
+    private IChangeFeed Feed { get; set; } = null!;
+
+    public virtual async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        CancelInFlightLoad();
+        await StopWatchesAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    protected override async Task OnParametersSetAsync() => await SyncWatchesAsync();
+
+    /// <summary>Reads the component's data from the server.</summary>
+    protected virtual Task ReadAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Clears any earlier refusal or missing state, cancels any earlier load and reads anew.</summary>
+    protected Task LoadAsync()
     {
         Refusal = null;
+        _isLoadRefusal = false;
+        IsMissing = false;
+        return RunLoadAsync();
+    }
+
+    /// <summary>Reads the component's data again, coalescing reloads that arrive while a change or another load is running.</summary>
+    protected Task ReloadAsync()
+    {
+        if (_isDisposed)
+            return Task.CompletedTask;
+
+        if (_actingFinished is { } acting)
+            return acting.Task;
+
+        if (_inFlightLoad is null)
+            return RunReloadAsync();
+
+        if (_pendingReload is { } pending)
+            return pending;
+
+        _pendingReload = QueueReloadAfterInFlightAsync(_loadVersion);
+        return _pendingReload;
+    }
+
+    /// <summary>Runs <paramref name="change" />, keeps the reason it is refused for, if any, reloads and tells its parent.</summary>
+    protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
+    {
+        Refusal = null;
+        _isLoadRefusal = false;
+        TaskCompletionSource acting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _actingFinished = acting;
         try
         {
             await change();
@@ -25,7 +89,162 @@ public abstract class ActingComponentBase : ComponentBase
         {
             Refusal = refused.Reason;
         }
+        finally
+        {
+            _actingFinished = null;
+        }
 
-        await OnChanged.InvokeAsync();
+        try
+        {
+            if (shouldReload)
+                await RunReloadAsync();
+
+            await OnChanged.InvokeAsync();
+        }
+        finally
+        {
+            acting.TrySetResult();
+        }
     }
+
+    private async Task QueueReloadAfterInFlightAsync(long requestedVersion)
+    {
+        if (_inFlightLoad is { } running)
+        {
+            try
+            {
+                await running;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        _pendingReload = null;
+        if (_isDisposed || requestedVersion != _loadVersion)
+            return;
+
+        await RunReloadAsync();
+    }
+
+    private async Task RunReloadAsync()
+    {
+        await RunLoadAsync();
+        if (!_isDisposed)
+            StateHasChanged();
+    }
+
+    private async Task RunLoadAsync()
+    {
+        if (_isDisposed)
+            return;
+
+        long version = ++_loadVersion;
+        CancelInFlightLoad();
+        CancellationTokenSource cancellation = new();
+        _loadCancellation = cancellation;
+
+        Task load = ExecuteReadAsync(version, cancellation.Token);
+        _inFlightLoad = load;
+        try
+        {
+            await load;
+        }
+        finally
+        {
+            if (_inFlightLoad == load)
+                _inFlightLoad = null;
+
+            if (_loadCancellation == cancellation)
+                _loadCancellation = null;
+
+            cancellation.Dispose();
+        }
+    }
+
+    private async Task ExecuteReadAsync(long version, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ReadAsync(cancellationToken);
+            if (version != _loadVersion || _isDisposed)
+                return;
+
+            IsMissing = false;
+            if (_isLoadRefusal)
+            {
+                Refusal = null;
+                _isLoadRefusal = false;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _isDisposed)
+        {
+            return;
+        }
+        catch (RefusedException refused)
+        {
+            if (version != _loadVersion || _isDisposed)
+                return;
+
+            IsMissing = true;
+            Refusal = refused.Reason;
+            _isLoadRefusal = true;
+        }
+
+        await SyncWatchesAsync();
+    }
+
+    private void CancelInFlightLoad()
+    {
+        if (_loadCancellation is not { } cancellation)
+            return;
+
+        try
+        {
+            cancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task SyncWatchesAsync()
+    {
+        if (_isDisposed)
+            return;
+
+        HashSet<LiveItem> wanted = Watching.ToHashSet();
+        List<LiveItem> stale = _watches.Keys.Where(item => !wanted.Contains(item)).ToList();
+        foreach (LiveItem item in stale)
+        {
+            IAsyncDisposable watch = _watches[item];
+            _watches.Remove(item);
+            await watch.DisposeAsync();
+        }
+
+        foreach (LiveItem item in wanted)
+        {
+            if (_watches.ContainsKey(item))
+                continue;
+
+            IAsyncDisposable watch = await Feed.WatchAsync(item, OnLiveUpdateAsync);
+            if (_isDisposed)
+            {
+                await watch.DisposeAsync();
+                return;
+            }
+
+            _watches[item] = watch;
+        }
+    }
+
+    private async Task StopWatchesAsync()
+    {
+        foreach (IAsyncDisposable watch in _watches.Values)
+            await watch.DisposeAsync();
+
+        _watches.Clear();
+    }
+
+    private Task OnLiveUpdateAsync() => InvokeAsync(ReloadAsync);
 }

@@ -1,5 +1,5 @@
 @attribute [Route(TeamSourcePage.ROUTE)]
-@using Hasana.Application.Refusals
+@inherits ActingComponentBase
 @using Hasana.Application.Teams
 @using Hasana.Application.TeamSources
 @using Hasana.Domain.Teams
@@ -12,7 +12,7 @@
 
 @if (_settings is null || _teams is null)
 {
-    @if (_refusal is { } loadRefusal)
+    @if (Refusal is { } loadRefusal)
     {
         <RefusalAlert Refusal="loadRefusal"/>
     }
@@ -36,7 +36,7 @@ else
             {
                 <p id="switch-team-source-hint" class="label whitespace-normal">@Localizer["ConnectProviderFirstHint"]</p>
             }
-            @if (_refusal is { } refusal)
+            @if (Refusal is { } refusal)
             {
                 <RefusalAlert Refusal="refusal" IsSmall="true"/>
             }
@@ -99,24 +99,18 @@ else
     private readonly GroupMappingForm _form = new();
     private TeamSourceSettings? _settings;
     private TeamList? _teams;
-    private Refusal? _refusal;
 
     private bool IsProviderSource => _settings?.Source == TeamSource.ProviderGroups;
 
     /// <summary>No team yet, then every team.</summary>
     private IReadOnlyList<long?> TeamChoices => [null, .. _teams!.Teams.Select(team => (long?)team.Id)];
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
-            _settings = await TeamSourceService.GetAsync(CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
+        _teams = await TeamService.GetTeamsAsync(cancellationToken);
+        _settings = await TeamSourceService.GetAsync(cancellationToken);
     }
 
     private string TeamText(long? teamId) =>
@@ -142,22 +136,8 @@ else
     {
         TeamSource target = IsProviderSource ? TeamSource.Hasana : TeamSource.ProviderGroups;
         _settings = await TeamSourceService.SwitchAsync(new TeamSourceSwitch { Source = target }, CancellationToken.None);
-    });
+    }, shouldReload: false);
 
     private Task UnmapAsync(MappedGroup mapping) =>
-        ActAsync(async () => _settings = await TeamSourceService.UnmapGroupAsync(mapping.Id, CancellationToken.None));
-
-    /// <summary>Runs a change made outside the form and shows what it was refused for, if anything.</summary>
-    private async Task ActAsync(Func<Task> change)
-    {
-        _refusal = null;
-        try
-        {
-            await change();
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-    }
+        ActAsync(async () => _settings = await TeamSourceService.UnmapGroupAsync(mapping.Id, CancellationToken.None), shouldReload: false);
 }

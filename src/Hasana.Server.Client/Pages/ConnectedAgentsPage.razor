@@ -1,12 +1,12 @@
 @attribute [Route(ConnectedAgentsPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.Agents
-@using Hasana.Application.Refusals
 @inject IAgentConnectionService Connections
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex max-w-2xl flex-col gap-6">
     <PageHeading Text="@Localizer["ConnectedAgents"]"/>
-    <RefusalAlert Refusal="_refusal"/>
+    <RefusalAlert Refusal="Refusal"/>
 
     @if (_agents is { } agents)
     {
@@ -24,24 +24,12 @@
     public const string ROUTE = "/connected-agents";
 
     private OwnAgentConnections? _agents;
-    private Refusal? _refusal;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private async Task RevokeAsync(AgentConnectionView connection)
-    {
-        _refusal = null;
-        try
-        {
-            await Connections.RevokeAsync(connection.Id, CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _agents = await Connections.GetOwnAsync(cancellationToken);
 
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync() => _agents = await Connections.GetOwnAsync(CancellationToken.None);
+    private Task RevokeAsync(AgentConnectionView connection) =>
+        ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None));
 }

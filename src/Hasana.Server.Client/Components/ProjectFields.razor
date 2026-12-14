@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@implements IAsyncDisposable
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Names
@@ -10,8 +9,6 @@
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
-
-<LiveWatch Item="@(new LiveItem(LiveItemKind.ProjectFields, ProjectId))" OnChanged="LoadAsync"/>
 
 <PageSection Id="project-fields-section" Heading="@Localizer["CustomFields"]">
     <Actions>
@@ -107,14 +104,19 @@
     /// <summary>No field yet, then each one offered.</summary>
     private IReadOnlyList<long?> CloneableIds => [null, .. _cloneable.Select(item => (long?)item.Id)];
 
-    public async ValueTask DisposeAsync()
+    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.ProjectFields, ProjectId)];
+
+    public override async ValueTask DisposeAsync()
     {
         if (_dragging is not null)
             await _dragging.DisposeAsync();
+
+        await base.DisposeAsync();
     }
 
     protected override async Task OnParametersSetAsync()
     {
+        await base.OnParametersSetAsync();
         if (_loadedProjectId == ProjectId)
             return;
 
@@ -130,10 +132,10 @@
 
     private static string HandleId(long fieldId) => $"field-handle-{fieldId}";
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _fields = await FieldService.GetProjectFieldsAsync(ProjectId, CancellationToken.None);
-        _cloneable = await FieldService.GetCloneableFieldsAsync(ProjectId, CancellationToken.None);
+        _fields = await FieldService.GetProjectFieldsAsync(ProjectId, cancellationToken);
+        _cloneable = await FieldService.GetCloneableFieldsAsync(ProjectId, cancellationToken);
         foreach (CustomFieldSummary field in Listed)
             ResetIfChanged(field);
     }

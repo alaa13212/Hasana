@@ -1,4 +1,5 @@
 @attribute [Route(AgentConnectionsPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.Agents
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
@@ -11,11 +12,11 @@
 
     @if (!Person.IsWorkspaceAdmin)
     {
-        <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
+        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
     }
     else
     {
-        <RefusalAlert Refusal="_refusal"/>
+        <RefusalAlert Refusal="Refusal"/>
 
         <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
             <Actions Context="connection">
@@ -50,7 +51,6 @@
     public const string ROUTE = "/agent-connections";
 
     private AllAgentConnections? _agents;
-    private Refusal? _refusal;
 
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
@@ -58,22 +58,11 @@
 
     protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
 
-    private Task BlockAsync(long clientId) => ActAsync(() => Connections.BlockClientAsync(clientId, CancellationToken.None));
-
-    private async Task ActAsync(Func<Task> change)
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _refusal = null;
-        try
-        {
-            await change();
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await LoadAsync();
+        if (Person.IsWorkspaceAdmin)
+            _agents = await Connections.GetAllAsync(cancellationToken);
     }
 
-    private async Task LoadAsync() => _agents = await Connections.GetAllAsync(CancellationToken.None);
+    private Task BlockAsync(long clientId) => ActAsync(() => Connections.BlockClientAsync(clientId, CancellationToken.None));
 }

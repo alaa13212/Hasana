@@ -1,6 +1,6 @@
 @attribute [Route(SignInProviderPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Domain.SignIn
-@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @inject ISignInProviderService ProviderService
 @inject IStringLocalizer<Strings> Localizer
@@ -9,7 +9,7 @@
 
 @if (_settings is null)
 {
-    @if (_refusal is { } refusal)
+    @if (Refusal is { } refusal)
     {
         <RefusalAlert Refusal="refusal"/>
     }
@@ -72,7 +72,7 @@ else
                     <p class="label whitespace-normal">@Localizer["TurnPasswordSignInOffHint"]</p>
                 }
             }
-            @if (_refusal is { } switchRefusal)
+            @if (Refusal is { } switchRefusal)
             {
                 <RefusalAlert Refusal="switchRefusal" IsSmall="true"/>
             }
@@ -88,36 +88,18 @@ else
 
     private readonly SignInProviderForm _form = new();
     private SignInProviderSettings? _settings;
-    private Refusal? _refusal;
 
-    protected override async Task OnInitializedAsync()
-    {
-        try
-        {
-            Show(await ProviderService.GetSettingsAsync(CancellationToken.None));
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-    }
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        Show(await ProviderService.GetSettingsAsync(cancellationToken));
 
     private async Task ConnectAsync(SignInProviderForm form) => Show(await ProviderService.ConnectAsync(form, CancellationToken.None));
 
     private void ForgetSecret() => _form.ClientSecret = string.Empty;
 
-    private async Task SwitchPasswordSignInAsync(bool isOn)
-    {
-        _refusal = null;
-        try
-        {
-            _settings = await ProviderService.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-    }
+    private Task SwitchPasswordSignInAsync(bool isOn) =>
+        ActAsync(async () => _settings = await ProviderService.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, CancellationToken.None), shouldReload: false);
 
     /// <summary>Shows <paramref name="settings" /> and fills the form with the connected provider, its secret left out.</summary>
     private void Show(SignInProviderSettings settings)

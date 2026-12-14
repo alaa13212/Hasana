@@ -1,4 +1,5 @@
 @attribute [Route(PeoplePage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
@@ -11,11 +12,11 @@
 
     @if (!Person.IsWorkspaceAdmin)
     {
-        <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
+        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
     }
     else
     {
-        <RefusalAlert Refusal="_refusal"/>
+        <RefusalAlert Refusal="Refusal"/>
         <p>@Localizer["DeactivateIntro"]</p>
 
         <ItemList TItem="ListedPerson" Items="_people" EmptyText="@Localizer["NoPeople"]" ItemId="@(person => $"person-{person.Id}")">
@@ -42,7 +43,6 @@
     public const string ROUTE = "/people";
 
     private IReadOnlyList<ListedPerson>? _people;
-    private Refusal? _refusal;
 
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
@@ -50,20 +50,12 @@
 
     protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
 
-    private async Task DeactivateAsync(ListedPerson person)
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await PersonService.DeactivateAsync(person.Id, CancellationToken.None);
-            _refusal = null;
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await LoadAsync();
+        if (Person.IsWorkspaceAdmin)
+            _people = await PersonService.ListAsync(cancellationToken);
     }
 
-    private async Task LoadAsync() => _people = await PersonService.ListAsync(CancellationToken.None);
+    private Task DeactivateAsync(ListedPerson person) =>
+        ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None));
 }

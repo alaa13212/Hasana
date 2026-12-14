@@ -1,6 +1,6 @@
 @attribute [Route(InboxPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.Inbox
-@using Hasana.Application.Refusals
 @using Hasana.Domain.Inbox
 @inject IInboxService Inbox
 @inject NavigationManager Navigation
@@ -24,7 +24,7 @@
                 }
             </div>
 
-            <RefusalAlert Refusal="_refusal"/>
+            <RefusalAlert Refusal="Refusal"/>
 
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
@@ -68,7 +68,7 @@
     <Pane>
         @if (_openTaskId is { } taskId)
         {
-            <TaskPane @key="taskId" TaskId="taskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="LoadAsync"/>
+            <TaskPane @key="taskId" TaskId="taskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="ReloadAsync"/>
         }
     </Pane>
 </PaneLayout>
@@ -83,7 +83,6 @@
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
     private InboxView? _loaded;
-    private Refusal? _refusal;
     private long? _openItemId;
     private long? _openTaskId;
     private long? _openProjectId;
@@ -125,10 +124,10 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        await base.OnParametersSetAsync();
         if (_loaded != Shown)
         {
             _loaded = Shown;
-            _refusal = null;
             await LoadAsync();
         }
 
@@ -136,20 +135,20 @@
             await OpenAsync();
     }
 
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _queues = await Inbox.GetQueuesAsync(cancellationToken);
+        _items = Shown switch
+        {
+            InboxView.Snoozed => await Inbox.GetSnoozedAsync(cancellationToken),
+            InboxView.Archived => await Inbox.GetArchivedAsync(cancellationToken),
+            _ => await Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
+        };
+    }
+
     private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";
 
     private string RowClass(InboxItemView item) => item.Id == _openItemId ? "row-linked task-row-open" : "row-linked";
-
-    private async Task LoadAsync()
-    {
-        _queues = await Inbox.GetQueuesAsync(CancellationToken.None);
-        _items = Shown switch
-        {
-            InboxView.Snoozed => await Inbox.GetSnoozedAsync(CancellationToken.None),
-            InboxView.Archived => await Inbox.GetArchivedAsync(CancellationToken.None),
-            _ => await Inbox.GetItemsAsync(Queue!.Value, CancellationToken.None),
-        };
-    }
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
     private async Task OpenAsync()
@@ -170,20 +169,4 @@
 
     private Task SnoozeAsync(InboxItemView item, SnoozePeriod period) =>
         ActAsync(() => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));
-
-    /// <summary>Runs <paramref name="change" />, keeps the reason it is refused for, if any, and reads the view again.</summary>
-    private async Task ActAsync(Func<Task> change)
-    {
-        _refusal = null;
-        try
-        {
-            await change();
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await LoadAsync();
-    }
 }

@@ -76,7 +76,7 @@
         {
             <RefusalAlert Refusal="Refusal"/>
 
-            <TaskTriage Detail="task" Teams="_destinations" OnChanged="ReloadAsync"/>
+            <TaskTriage Detail="task" Teams="_destinations" OnChanged="ReloadPaneAsync"/>
 
             <div class="task-properties">
                 <PageSection Heading="@Localizer["Status"]" HeadingLevel="3" Class="task-property">
@@ -135,7 +135,7 @@
                     @if (task.CanReturn && _destinations.Any(team => team.Id != task.AssigneeTeam?.Id))
                     {
                         <SendToTeamDialog Id="hand-off-task" TeamFieldId="hand-off-team" Title="@Localizer["HandOff"]" TeamLabel="@Localizer["HandOffTo"]" ButtonClass="btn-ghost btn-sm self-start"
-                                          Detail="task" Teams="_destinations" Send="HandOffAsync" OnSent="ReloadAsync"/>
+                                          Detail="task" Teams="_destinations" Send="HandOffAsync" OnSent="ReloadPaneAsync"/>
                     }
                     @if (task.CanReturn)
                     {
@@ -158,15 +158,15 @@
                         </div>
                     </PageSection>
                 }
-                <TaskProjects Detail="task" OnChanged="ReloadAsync"/>
-                <TaskFields Detail="task" OnChanged="ReloadAsync"/>
-                <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadAsync"/>
-                <TaskFollowers Detail="task" OnChanged="ReloadAsync"/>
+                <TaskProjects Detail="task" OnChanged="ReloadPaneAsync"/>
+                <TaskFields Detail="task" OnChanged="ReloadPaneAsync"/>
+                <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadPaneAsync"/>
+                <TaskFollowers Detail="task" OnChanged="ReloadPaneAsync"/>
             </div>
 
-            <TaskReview Detail="task" OnChanged="ReloadAsync"/>
-            <TaskDecisions Detail="task" OnChanged="ReloadAsync"/>
-            <RequestApproval Detail="task" OnChanged="ReloadAsync"/>
+            <TaskReview Detail="task" OnChanged="ReloadPaneAsync"/>
+            <TaskDecisions Detail="task" OnChanged="ReloadPaneAsync"/>
+            <RequestApproval Detail="task" OnChanged="ReloadPaneAsync"/>
 
             @if (task.CanEdit)
             {
@@ -180,7 +180,7 @@
                             </div>
                         }
                         <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
-                                       ImagePlace="@(new AttachmentPlace { TaskId = TaskId })" OnImageSent="ReloadAsync" @bind-Value="_description.Description"/>
+                                       ImagePlace="@(new AttachmentPlace { TaskId = TaskId })" OnImageSent="ReloadPaneAsync" @bind-Value="_description.Description"/>
                     </FormSection>
                 </RefusalForm>
             }
@@ -192,16 +192,16 @@
             @if (task.CanEdit || task.Attachments is [_, ..])
             {
                 <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3">
-                    <AttachmentList Id="task-files" Items="task.Attachments ?? []" OnChanged="ReloadAsync"/>
+                    <AttachmentList Id="task-files" Items="task.Attachments ?? []" OnChanged="ReloadPaneAsync"/>
                     @if (task.CanEdit)
                     {
-                        <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" OnChanged="ReloadAsync"/>
+                        <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" OnChanged="ReloadPaneAsync"/>
                     }
                 </PageSection>
             }
 
-            <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadAsync"/>
-            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadAsync"/>
+            <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+            <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
         }
     </div>
     @if (_task is not null)
@@ -336,7 +336,7 @@
     }
 
     /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page; closes the pane when the change took the task out of the person's sight.</summary>
-    private async Task ReloadAsync()
+    private async Task ReloadPaneAsync()
     {
         await RefreshAsync();
         if (_isMissing)
@@ -350,7 +350,7 @@
         await OnChanged.InvokeAsync();
     }
 
-    private Task ReloadFeedAsync() => _feed?.ReloadAsync() ?? Task.CompletedTask;
+    private Task ReloadFeedAsync() => _feed?.RefreshAsync() ?? Task.CompletedTask;
 
     /// <summary>Fetches the task and its parent; false, with the task marked missing, when it is refused.</summary>
     private async Task<bool> FetchAsync()
@@ -414,14 +414,14 @@
     /// <summary>Reloads after the name was saved, so it shows what the server kept.</summary>
     private async Task ReloadNameAsync()
     {
-        await ReloadAsync();
+        await ReloadPaneAsync();
         ResetName();
     }
 
     /// <summary>Reloads after the description was saved, so it shows what the server kept.</summary>
     private async Task ReloadDescriptionAsync()
     {
-        await ReloadAsync();
+        await ReloadPaneAsync();
         ResetDescription();
     }
 
@@ -451,17 +451,10 @@
     private string TeamText(long? teamId) => _destinations.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["NoTeam"];
 
     private Task AssignAsync(AssigneeChoice? choice) =>
-        choice is not { } picked ? Task.CompletedTask : SendAssignmentAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId });
+        choice is not { } picked ? Task.CompletedTask : ChangeAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId }, CancellationToken.None));
 
     private Task AssignTeamAsync(long? teamId) =>
-        teamId is not { } destination ? Task.CompletedTask : SendAssignmentAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination });
-
-    /// <summary>Sends an assignment, reads the task again and tells the page.</summary>
-    private async Task SendAssignmentAsync(AssignTaskForm form)
-    {
-        await ActAsync(() => TaskService.AssignTaskAsync(form, CancellationToken.None));
-        await ReloadAsync();
-    }
+        teamId is not { } destination ? Task.CompletedTask : ChangeAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination }, CancellationToken.None));
 
     private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
 
@@ -470,7 +463,7 @@
     private async Task ReturnedAsync()
     {
         _return.Note = string.Empty;
-        await ReloadAsync();
+        await ReloadPaneAsync();
     }
 
     /// <summary>Runs a change made outside a form and reads the task and its feed again.</summary>

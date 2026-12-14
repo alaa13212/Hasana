@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@implements IAsyncDisposable
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -65,10 +64,12 @@
     /// <summary>The subtasks in no section.</summary>
     private SectionView Loose => Detail.SubtaskSections[0];
 
-    public async ValueTask DisposeAsync()
+    public override async ValueTask DisposeAsync()
     {
         if (_dragging is not null)
             await _dragging.DisposeAsync();
+
+        await base.DisposeAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

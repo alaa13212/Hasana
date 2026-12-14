@@ -7,8 +7,6 @@
 @inject ITagService TagService
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new LiveItem(LiveItemKind.ProjectTags, ProjectId))" OnChanged="LoadAsync"/>
-
 <PageSection Id="project-tags-section" Heading="@Localizer["Tags"]">
     <Actions>
         <FormDialog Id="new-project-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
@@ -48,11 +46,13 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
+    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.ProjectTags, ProjectId)];
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _tags = await TagService.GetProjectTagsAsync(ProjectId, CancellationToken.None);
+        _tags = await TagService.GetProjectTagsAsync(ProjectId, cancellationToken);
         foreach (ProjectTagView tag in _tags)
             ResetIfChanged(tag);
     }

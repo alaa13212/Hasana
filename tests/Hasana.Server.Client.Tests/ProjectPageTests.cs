@@ -1161,6 +1161,62 @@ public sealed class ProjectPageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "This project does not exist.")]
+    [InlineData("ar", "هذا المشروع غير موجود.")]
+    public async Task Regaining_access_to_a_missing_project_shows_it_again_without_reloading(string code, string notFound)
+    {
+        UseLanguage(code);
+        Server.Refuse<IProjectService>(service => service.GetProjectAsync(default!, default), Refusal.UnknownProject);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(notFound, page.Find("h1").TextContent.Trim());
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL);
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.Equal("Launch", page.Find("h1 bdi[dir=auto]").TextContent);
+        Assert.NotEmpty(page.FindAll("#task-list"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task A_slow_earlier_project_answer_does_not_replace_a_newer_one()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = OpenFilter(Show());
+        TaskCompletionSource<ProjectDetail> slowFirst = Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+        page.Find("#task-filter-All").Change("on");
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            Sections = [new SectionView(null, null, [new TaskRow(99, "Newer task", WorkStatus.ToDo, 0)])],
+        });
+
+        page.Find("#task-filter-Incomplete").Change("on");
+        Assert.Equal("Newer task", page.Find("#task-name-99").TextContent.Trim());
+
+        slowFirst.SetResult(DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            Sections = [new SectionView(null, null, [new TaskRow(88, "Stale task", WorkStatus.ToDo, 0)])],
+        });
+        await page.InvokeAsync(Task.Yield);
+
+        Assert.NotEmpty(page.FindAll("#task-name-99"));
+        Assert.Empty(page.FindAll("#task-name-88"));
+    }
+
+    [Fact]
+    public void Assigning_a_task_from_the_pane_reloads_the_project_once()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, DefaultServerAnswers.SETUP_TASK);
+        Server.ClearCalls();
+
+        page.Find("#task-assignee").Change("1");
+
+        Assert.Single(Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)));
+    }
+
     private void AnswerLaunch(ProjectDetail launch) =>
         DefaultServerAnswers.AnswerProject(Server, launch);
 

@@ -63,14 +63,14 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
 
     public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
-        object? result = await DispatchAsync(route, arguments);
+        object? result = await DispatchAsync(route, arguments, cancellationToken);
         return (TResult)result!;
     }
 
     public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        DispatchAsync(route, arguments);
+        DispatchAsync(route, arguments, cancellationToken);
 
-    private async Task<object?> DispatchAsync(string route, JsonElement[] arguments)
+    private async Task<object?> DispatchAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
         Func<JsonElement[], Task<object?>>? handler;
         lock (_gate)
@@ -86,7 +86,8 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
         if (handler is null)
             throw new InvalidOperationException($"No answer was configured for remote call '{route}'.");
 
-        return await handler(arguments);
+        Task<object?> result = handler(arguments);
+        return cancellationToken.CanBeCanceled ? await result.WaitAsync(cancellationToken) : await result;
     }
 
     private static TaskCompletionSource<TResult> Hold<TResult>(string route, Action<string, Func<JsonElement[], Task<object?>>> register)

@@ -1,7 +1,7 @@
 @attribute [Route(TeamPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.People
 @using Hasana.Application.Projects
-@using Hasana.Application.Refusals
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
@@ -34,7 +34,7 @@ else
                             </a>
                             @if (team.Rights.Has(TeamRight.Move))
                             {
-                                <FormDialog Id="move-team" Title="@Localizer["MoveTeam"]" ButtonIcon="IconName.Exchange" Model="_move" Send="MoveAsync" OnAccepted="LoadAsync">
+                                <FormDialog Id="move-team" Title="@Localizer["MoveTeam"]" ButtonIcon="IconName.Exchange" Model="_move" Send="MoveAsync" OnAccepted="ReloadAsync">
                                     <OptionField TValue="long?" Id="place-under" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
                                                  @bind-Value="_move.ParentId"/>
                                 </FormDialog>
@@ -51,7 +51,7 @@ else
                 <Actions>
                     @if (CanManage)
                     {
-                        <FormDialog Id="add-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToTeam"]" Model="_membership" Send="SetMemberAsync" OnAccepted="LoadAsync">
+                        <FormDialog Id="add-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToTeam"]" Model="_membership" Send="SetMemberAsync" OnAccepted="ReloadAsync">
                             <OptionField TValue="long?" Id="new-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
                                          @bind-Value="_membership.PersonId"/>
                             <EnumField TEnum="TeamRole" Id="new-member-role" Label="@Localizer["Role"]" @bind-Value="_membership.Role"/>
@@ -59,7 +59,7 @@ else
                     }
                 </Actions>
                 <ChildContent>
-                    <RefusalAlert Refusal="_refusal"/>
+                    <RefusalAlert Refusal="Refusal"/>
                     <ItemList TItem="TeamMember" Id="members" Items="_members" EmptyText="@Localizer["NoMembers"]">
                         <ItemTemplate Context="member">
                             <PersonAvatar PersonId="member.PersonId" Name="@member.Name"/>
@@ -89,7 +89,7 @@ else
                     <Actions>
                         @if (team.Rights.Has(TeamRight.CreateSubTeam))
                         {
-                            <FormDialog Id="create-sub-team" Title="@Localizer["CreateSubTeam"]" Model="_subTeam" Send="CreateSubTeamAsync" OnAccepted="LoadAsync">
+                            <FormDialog Id="create-sub-team" Title="@Localizer["CreateSubTeam"]" Model="_subTeam" Send="CreateSubTeamAsync" OnAccepted="ReloadAsync">
                                 <TextField Id="sub-team-name" Label="@Localizer["SubTeamName"]" MaxLength="DisplayName.MAX_LENGTH"
                                            @bind-Value="_subTeam.Name"/>
                             </FormDialog>
@@ -127,7 +127,6 @@ else
     private IReadOnlyList<TeamMember> _members = [];
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<ProjectSummary> _projects = [];
-    private Refusal? _refusal;
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -167,17 +166,21 @@ else
     /// <summary>The page of the team with <paramref name="teamId" />.</summary>
     public static string RouteOf(long teamId) => $"{TeamsPage.ROUTE}/{teamId}";
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
-
-    private async Task LoadAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _list = await TeamService.GetTeamsAsync(CancellationToken.None);
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _list = await TeamService.GetTeamsAsync(cancellationToken);
         if (Team is not { } team)
             return;
 
-        _members = await TeamService.GetMembersAsync(TeamId, CancellationToken.None);
-        _projects = (await ProjectService.GetProjectsAsync(CancellationToken.None)).Where(project => project.TeamId == TeamId).ToList();
-        _people = CanManage ? await TeamService.GetPeopleAsync(CancellationToken.None) : [];
+        _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
+        _projects = (await ProjectService.GetProjectsAsync(cancellationToken)).Where(project => project.TeamId == TeamId).ToList();
+        _people = CanManage ? await TeamService.GetPeopleAsync(cancellationToken) : [];
         _subTeam.Name = string.Empty;
         _subTeam.ParentId = TeamId;
         _membership.TeamId = TeamId;
@@ -214,20 +217,4 @@ else
         ActAsync(() => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = member.PersonId, Role = role }, CancellationToken.None));
 
     private Task RemoveAsync(TeamMember member) => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None));
-
-    /// <summary>Runs a change made outside a form, shows what it was refused for, if anything, and reloads the team.</summary>
-    private async Task ActAsync(Func<Task> change)
-    {
-        _refusal = null;
-        try
-        {
-            await change();
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await LoadAsync();
-    }
 }
