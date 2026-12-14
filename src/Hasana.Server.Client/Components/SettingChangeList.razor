@@ -1,38 +1,16 @@
 @using Hasana.Domain.Organisations
 @using Hasana.Domain.Teams
-@using System.Globalization
 @using Hasana.Application.Settings
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
-@using Hasana.Server.Client.Formatting
-@inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Changes.Count == 0)
-{
-    <p>@Localizer["NoSettingChanges"]</p>
-}
-else
-{
-    <ol class="flex flex-col divide-y divide-base-300">
-        @foreach (SettingChange change in Changes)
-        {
-            <li class="flex flex-col gap-1 py-3">
-                <p class="font-medium">@Localizer.Name(change.Setting)</p>
-                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                    <dt class="opacity-70">@Localizer["ChangedFrom"]</dt>
-                    <dd>@Value(change.Setting, change.From)</dd>
-                    <dt class="opacity-70">@Localizer["ChangedTo"]</dt>
-                    <dd>@Value(change.Setting, change.To)</dd>
-                </dl>
-                <p class="text-sm opacity-70">
-                    <UserText Text="@change.ChangedBy"/> @Localizer["DetailSeparator"]
-                    <time datetime="@change.ChangedAt.ToString("O", CultureInfo.InvariantCulture)">@Formatter.BrowserTime(change.ChangedAt)</time>
-                </p>
-            </li>
-        }
-    </ol>
-}
+<ChangeList TItem="SettingChange" Items="Changes" EmptyText="@Localizer["NoSettingChanges"]"
+            ItemTitle="change => Localizer.Name(change.Setting)"
+            FromValue="change => Value(change.Setting, change.From)"
+            ToValue="change => Value(change.Setting, change.To)"
+            ChangedBy="change => change.ChangedBy"
+            ChangedAt="change => change.ChangedAt"/>
 
 @code {
     /// <summary>The change list, newest first.</summary>

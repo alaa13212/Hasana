@@ -160,6 +160,13 @@
 
     private string DispatcherPreview()
     {
+        if (IsProviderSource)
+        {
+            return _policies!.Dispatchers.Count == 0
+                ? Localizer["PreviewDispatchersNone"]
+                : Localizer["PreviewDispatchersSome", string.Join(", ", _policies.Dispatchers.Select(dispatcher => dispatcher.Name))];
+        }
+
         if (_form.DispatcherIds.Count == 0)
             return Localizer["PreviewDispatchersNone"];
 

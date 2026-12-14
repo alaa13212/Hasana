@@ -292,6 +292,14 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
             DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Lead, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers)) with { Source = TeamSource.ProviderGroups });
+        Server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
+            _ => new TeamPolicies(
+                DefaultServerAnswers.CHARACTERS,
+                false,
+                false,
+                2,
+                [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
+                []));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
         page.Find("#team-policies-button").Click();
@@ -301,6 +309,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.NotNull(page.Find("#policy-triage-target"));
         Assert.NotNull(page.Find("#policy-dispatchers-readonly"));
         Assert.NotNull(page.Find("#dispatchers-follow-provider"));
+        Assert.Equal("Dispatchers who can triage Intake: منى السعود.", page.Find("#preview-dispatchers").TextContent);
         Assert.Empty(page.FindAll("#policy-dispatchers"));
     }
 

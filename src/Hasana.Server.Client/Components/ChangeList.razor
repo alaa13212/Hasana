@@ -1,0 +1,61 @@
+@typeparam TItem
+@using System.Globalization
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Items.Count == 0)
+{
+    <p>@EmptyText</p>
+}
+else
+{
+    <ol class="flex flex-col divide-y divide-base-300">
+        @foreach (TItem item in Items)
+        {
+            <li class="flex flex-col gap-1 py-3">
+                <p class="font-medium">@ItemTitle(item)</p>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dt class="opacity-70">@Localizer["ChangedFrom"]</dt>
+                    <dd>@FromValue(item)</dd>
+                    <dt class="opacity-70">@Localizer["ChangedTo"]</dt>
+                    <dd>@ToValue(item)</dd>
+                </dl>
+                <p class="text-sm opacity-70">
+                    <UserText Text="@ChangedBy(item)"/> @Localizer["DetailSeparator"]
+                    <time datetime="@ChangedAt(item).ToString("O", CultureInfo.InvariantCulture)">@Formatter.BrowserTime(ChangedAt(item))</time>
+                </p>
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    /// <summary>The change list, newest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>The words shown when no changes are recorded yet.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The words naming what changed in an entry.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ItemTitle { get; set; } = null!;
+
+    /// <summary>Renders the value before the change.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, RenderFragment> FromValue { get; set; } = null!;
+
+    /// <summary>Renders the value after the change.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, RenderFragment> ToValue { get; set; } = null!;
+
+    /// <summary>The name of the person who made the change.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ChangedBy { get; set; } = null!;
+
+    /// <summary>When the change was made.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, DateTimeOffset> ChangedAt { get; set; } = null!;
+}
