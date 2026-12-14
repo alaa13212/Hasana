@@ -106,7 +106,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
                 .Include(membership => membership.Person)
                 .Where(membership => membership.TeamId == form.TeamId)
                 .ToListAsync(cancellationToken);
-            string[] oldDispatchers = DispatcherNamesAmong(memberships);
+            DispatcherSnapshot previousDispatchers = DispatchersAmong(memberships);
             TeamMembership? existing = memberships.FirstOrDefault(membership => membership.PersonId == personId);
             if (existing is null)
             {
@@ -116,7 +116,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             else
                 existing.Role = form.Role;
 
-            await RecordDispatcherChangeIfChangedAsync(new DispatcherChange(form.TeamId, oldDispatchers, memberships), cancellationToken);
+            await RecordDispatcherChangeIfChangedAsync(new DispatcherChange(form.TeamId, previousDispatchers, memberships), cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
             await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
@@ -138,10 +138,10 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             if (existing is null)
                 return;
 
-            string[] oldDispatchers = DispatcherNamesAmong(memberships);
+            DispatcherSnapshot previousDispatchers = DispatchersAmong(memberships);
             db.TeamMemberships.Remove(existing);
             memberships.Remove(existing);
-            await RecordDispatcherChangeIfChangedAsync(new DispatcherChange(teamId, oldDispatchers, memberships), cancellationToken);
+            await RecordDispatcherChangeIfChangedAsync(new DispatcherChange(teamId, previousDispatchers, memberships), cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
             await reach.RecordTeamAsync(db, teamId, cancellationToken);
@@ -190,11 +190,14 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
                 .Include(membership => membership.Person)
                 .Where(membership => membership.TeamId == form.TeamId)
                 .ToListAsync(cancellationToken);
-            HashSet<long> desiredDispatcherIds = form.DispatcherIds.ToHashSet();
-            HashSet<long> currentDispatcherIds = memberships.Where(membership => membership.Role == TeamRole.Dispatcher)
-                .Select(membership => membership.PersonId).ToHashSet();
-            if (source == TeamSource.ProviderGroups && !currentDispatcherIds.SetEquals(desiredDispatcherIds))
-                throw new RefusedException(Refusal.MembershipsFollowProvider);
+            if (form.DispatcherIds is not null)
+            {
+                HashSet<long> desiredDispatcherIds = form.DispatcherIds.ToHashSet();
+                HashSet<long> currentDispatcherIds = memberships.Where(membership => membership.Role == TeamRole.Dispatcher)
+                    .Select(membership => membership.PersonId).ToHashSet();
+                if (source == TeamSource.ProviderGroups && !currentDispatcherIds.SetEquals(desiredDispatcherIds))
+                    throw new RefusedException(Refusal.MembershipsFollowProvider);
+            }
 
             if (team.IsLeadOnly != form.IsLeadOnly)
             {
@@ -214,8 +217,8 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
                 team.TriageTargetWorkingDays = form.TriageTargetWorkingDays;
             }
 
-            if (source == TeamSource.Hasana)
-                await ApplyDispatchersAsync(new DispatcherUpdate(team.Id, memberships, desiredDispatcherIds), cancellationToken);
+            if (source == TeamSource.Hasana && form.DispatcherIds is not null)
+                await ApplyDispatchersAsync(new DispatcherUpdate(team.Id, memberships, form.DispatcherIds.ToHashSet()), cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
             await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
@@ -224,7 +227,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
 
     private async Task ApplyDispatchersAsync(DispatcherUpdate update, CancellationToken cancellationToken)
     {
-        string[] oldDispatchers = DispatcherNamesAmong(update.Memberships);
+        DispatcherSnapshot previousDispatchers = DispatchersAmong(update.Memberships);
         List<long> missingIds = update.DesiredIds.Where(id => update.Memberships.All(membership => membership.PersonId != id)).ToList();
         Dictionary<long, Person> addedPeople = missingIds.Count == 0
             ? []
@@ -244,7 +247,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
                 existing.Role = TeamRole.Dispatcher;
         }
 
-        await RecordDispatcherChangeIfChangedAsync(new DispatcherChange(update.TeamId, oldDispatchers, update.Memberships), cancellationToken);
+        await RecordDispatcherChangeIfChangedAsync(new DispatcherChange(update.TeamId, previousDispatchers, update.Memberships), cancellationToken);
     }
 
     private void AddMembership(NewMembership addedMembership)
@@ -263,9 +266,9 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
 
     private async Task RecordDispatcherChangeIfChangedAsync(DispatcherChange change, CancellationToken cancellationToken)
     {
-        string[] newDispatchers = DispatcherNamesAmong(change.Memberships);
-        if (!change.OldDispatchers.SequenceEqual(newDispatchers))
-            await AddPolicyChangeAsync(new PolicyEdit(change.TeamId, TeamPolicy.Dispatchers, change.OldDispatchers, newDispatchers), cancellationToken);
+        DispatcherSnapshot current = DispatchersAmong(change.Memberships);
+        if (!change.Previous.Ids.SequenceEqual(current.Ids))
+            await AddPolicyChangeAsync(new PolicyEdit(change.TeamId, TeamPolicy.Dispatchers, change.Previous.Names, current.Names), cancellationToken);
     }
 
     private async Task AddPolicyChangeAsync(PolicyEdit edit, CancellationToken cancellationToken)
@@ -283,12 +286,17 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         });
     }
 
-    private static string[] DispatcherNamesAmong(IEnumerable<TeamMembership> memberships) =>
-        memberships.Where(membership => membership.Role == TeamRole.Dispatcher)
+    private static DispatcherSnapshot DispatchersAmong(IEnumerable<TeamMembership> memberships)
+    {
+        List<TeamMembership> dispatchers = memberships
+            .Where(membership => membership.Role == TeamRole.Dispatcher)
             .OrderBy(membership => membership.Person.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(membership => membership.PersonId)
-            .Select(membership => membership.Person.Name)
-            .ToArray();
+            .ToList();
+        return new DispatcherSnapshot(
+            dispatchers.Select(membership => membership.PersonId).Order().ToArray(),
+            dispatchers.Select(membership => membership.Person.Name).ToArray());
+    }
 
     private static IReadOnlyList<PersonSummary> LeadsAmong(IEnumerable<TeamMembership> memberships) =>
         memberships.Where(membership => membership.Role == TeamRole.Lead).Select(membership => PersonSummary.From(membership.Person))
@@ -311,7 +319,9 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             throw new RefusedException(Refusal.MembershipChangeNotAllowed);
     }
 
-    private readonly record struct DispatcherChange(long TeamId, string[] OldDispatchers, List<TeamMembership> Memberships);
+    private readonly record struct DispatcherChange(long TeamId, DispatcherSnapshot Previous, List<TeamMembership> Memberships);
+
+    private readonly record struct DispatcherSnapshot(long[] Ids, string[] Names);
 
     private readonly record struct DispatcherUpdate(long TeamId, List<TeamMembership> Memberships, HashSet<long> DesiredIds);
 

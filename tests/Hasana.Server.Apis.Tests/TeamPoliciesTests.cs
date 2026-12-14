@@ -175,6 +175,15 @@ public sealed class TeamPoliciesTests(PostgresContainer postgres) : IAsyncLifeti
             IsLeadOnly = true,
             IsClaimingAllowed = true,
             TriageTargetWorkingDays = 4,
+            DispatcherIds = null,
+        }, Ct);
+
+        await lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm
+        {
+            TeamId = art,
+            IsLeadOnly = true,
+            IsClaimingAllowed = true,
+            TriageTargetWorkingDays = 4,
             DispatcherIds = [mona.Id],
         }, Ct);
 
@@ -186,6 +195,25 @@ public sealed class TeamPoliciesTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.True(policies.IsClaimingAllowed);
         Assert.Equal(4, policies.TriageTargetWorkingDays);
         Assert.Equal(["Mona Al-Saud"], policies.Dispatchers.Select(dispatcher => dispatcher.Name));
+    }
+
+    [Fact]
+    public async Task Replacing_a_Dispatcher_with_another_person_sharing_the_same_name_is_logged()
+    {
+        long art = await CreateTeamAsync("Art");
+        TestWorkspace.Member lead = await _workspace.AddPersonAsync("Saad Al-Qahtani");
+        TestWorkspace.Member monaOne = await _workspace.AddPersonAsync("Mona Al-Saud");
+        TestWorkspace.Member monaTwo = await _workspace.AddPersonAsync("Mona Al-Saud");
+        await _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = lead.Id, Role = TeamRole.Lead }, Ct);
+
+        await lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = art, DispatcherIds = [monaOne.Id] }, Ct);
+        await lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = art, DispatcherIds = [monaTwo.Id] }, Ct);
+
+        TeamPolicies policies = await lead.Teams.GetPoliciesAsync(art, Ct);
+        Assert.Equal([monaTwo.Id], policies.Dispatchers.Select(dispatcher => dispatcher.PersonId));
+        Assert.Collection(policies.Changes,
+            change => AssertChange(change, new ExpectedChange(TeamPolicy.Dispatchers, ["Mona Al-Saud"], ["Mona Al-Saud"], "Saad Al-Qahtani", change.ChangedAt)),
+            change => AssertChange(change, new ExpectedChange(TeamPolicy.Dispatchers, [], ["Mona Al-Saud"], "Saad Al-Qahtani", change.ChangedAt)));
     }
 
     [Fact]

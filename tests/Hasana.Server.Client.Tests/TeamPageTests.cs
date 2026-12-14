@@ -272,6 +272,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.Equal(leadOnlyPreview, page.Find("#preview-assignment").TextContent);
         Assert.Equal(claimingPreview, page.Find("#preview-claiming").TextContent);
         Assert.Equal(dispatchersPreview, page.Find("#preview-dispatchers").TextContent);
+        Assert.Equal(DefaultServerAnswers.MONA.Name, page.Find("#preview-dispatchers bdi[dir='auto']").TextContent);
         Assert.Equal(triagePreview, page.Find("#preview-triage-target").TextContent);
         Assert.Empty(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)));
 
@@ -311,6 +312,14 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.NotNull(page.Find("#dispatchers-follow-provider"));
         Assert.Equal("Dispatchers who can triage Intake: منى السعود.", page.Find("#preview-dispatchers").TextContent);
         Assert.Empty(page.FindAll("#policy-dispatchers"));
+
+        page.Find("#policy-lead-only").Change(true);
+        page.Find("#team-policies-form").Submit();
+
+        TeamPoliciesForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)))
+            .Argument<TeamPoliciesForm>();
+        Assert.True(sent.IsLeadOnly);
+        Assert.Null(sent.DispatcherIds);
     }
 
     [Theory]

@@ -44,7 +44,7 @@
                     }
                     else
                     {
-                        <PeopleField Id="policy-dispatchers" Label="@Localizer.Name(TeamPolicy.Dispatchers)" People="DispatcherCandidates" @bind-Value="_form.DispatcherIds"/>
+                        <PeopleField Id="policy-dispatchers" Label="@Localizer.Name(TeamPolicy.Dispatchers)" People="DispatcherCandidates" Value="@(_form.DispatcherIds ?? [])" ValueChanged="ids => _form.DispatcherIds = ids"/>
                     }
                 </RefusalForm>
                 @if (_isSaved)
@@ -114,7 +114,7 @@
     [Parameter]
     public bool IsProviderSource { get; set; }
 
-    /// <summary>Runs after policies are saved so the team page refreshes its members.</summary>
+    /// <summary>Runs after policies are saved.</summary>
     [Parameter]
     public EventCallback OnSaved { get; set; }
 
@@ -138,7 +138,13 @@
     {
         _policies = await TeamService.GetPoliciesAsync(TeamId, cancellationToken);
         _form = _policies.ToForm();
-        if (CanEdit && !IsProviderSource)
+        if (IsProviderSource)
+        {
+            _form.DispatcherIds = null;
+            return;
+        }
+
+        if (CanEdit)
         {
             _people = await TeamService.GetPeopleAsync(cancellationToken);
             _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
@@ -158,23 +164,15 @@
         await OnSaved.InvokeAsync();
     }
 
-    private string DispatcherPreview()
+    private RenderFragment DispatcherPreview()
     {
-        if (IsProviderSource)
-        {
-            return _policies!.Dispatchers.Count == 0
-                ? Localizer["PreviewDispatchersNone"]
-                : Localizer["PreviewDispatchersSome", string.Join(", ", _policies.Dispatchers.Select(dispatcher => dispatcher.Name))];
-        }
-
-        if (_form.DispatcherIds.Count == 0)
-            return Localizer["PreviewDispatchersNone"];
-
-        string names = string.Join(", ", _people
-            .Where(person => _form.DispatcherIds.Contains(person.Id))
-            .Select(person => person.Name));
-        return string.IsNullOrEmpty(names)
-            ? Localizer["PreviewDispatchersNone"]
-            : Localizer["PreviewDispatchersSome", names];
+        IReadOnlyList<string> names = IsProviderSource
+            ? _policies!.Dispatchers.Select(dispatcher => dispatcher.Name).ToList()
+            : _form.DispatcherIds is { Count: > 0 } ids
+                ? _people.Where(person => ids.Contains(person.Id)).Select(person => person.Name).ToList()
+                : [];
+        return names.Count == 0
+            ? @<text>@Localizer["PreviewDispatchersNone"]</text>
+            : Localizer.WithUserText("PreviewDispatchersSome", string.Join(", ", names));
     }
 }

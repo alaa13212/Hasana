@@ -19,6 +19,6 @@ public sealed class TeamPoliciesForm
     [PositiveNumber(Refusal.InvalidTriageTarget)]
     public int TriageTargetWorkingDays { get; set; } = Team.DEFAULT_TRIAGE_TARGET_WORKING_DAYS;
 
-    /// <summary>The ids of the people who act as Dispatchers for the team.</summary>
-    public IReadOnlyList<long> DispatcherIds { get; set; } = [];
+    /// <summary>The ids of the people who act as Dispatchers for the team, or <see langword="null" /> to leave Dispatchers unchanged.</summary>
+    public IReadOnlyList<long>? DispatcherIds { get; set; } = [];
 }
