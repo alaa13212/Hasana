@@ -466,11 +466,17 @@
         await ReloadPaneAsync();
     }
 
-    /// <summary>Runs a change made outside a form and reads the task and its feed again.</summary>
+    /// <summary>Runs a change made outside a form and reads the task and its feed again; closes the pane when the change took the task out of sight.</summary>
     private async Task ChangeAsync(Func<Task> change)
     {
-        await ActAsync(change);
+        await ActAsync(change, shouldReload: false);
         await RefreshAsync();
+        if (_isMissing)
+        {
+            await OnClose.InvokeAsync();
+            return;
+        }
+
         await ReloadFeedAsync();
     }
 

@@ -9,6 +9,7 @@ namespace Hasana.Server.Client.Components;
 public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 {
     private readonly Dictionary<LiveItem, IAsyncDisposable> _watches = new();
+    private readonly SemaphoreSlim _watchLock = new(1, 1);
     private CancellationTokenSource? _loadCancellation;
     private Task? _inFlightLoad;
     private Task? _pendingReload;
@@ -35,9 +36,22 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
     public virtual async ValueTask DisposeAsync()
     {
+        if (_isDisposed)
+            return;
+
         _isDisposed = true;
         CancelInFlightLoad();
-        await StopWatchesAsync();
+        await _watchLock.WaitAsync();
+        try
+        {
+            await StopWatchesAsync();
+        }
+        finally
+        {
+            _watchLock.Release();
+            _watchLock.Dispose();
+        }
+
         GC.SuppressFinalize(this);
     }
 
@@ -83,22 +97,26 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         _actingFinished = acting;
         try
         {
-            await change();
-        }
-        catch (RefusedException refused)
-        {
-            Refusal = refused.Reason;
+            try
+            {
+                await change();
+            }
+            catch (RefusedException refused)
+            {
+                Refusal = refused.Reason;
+            }
+
+            if (shouldReload)
+                await RunReloadAsync();
         }
         finally
         {
-            _actingFinished = null;
+            if (_actingFinished == acting)
+                _actingFinished = null;
         }
 
         try
         {
-            if (shouldReload)
-                await RunReloadAsync();
-
             await OnChanged.InvokeAsync();
         }
         finally
@@ -213,28 +231,47 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         if (_isDisposed)
             return;
 
-        HashSet<LiveItem> wanted = Watching.ToHashSet();
-        List<LiveItem> stale = _watches.Keys.Where(item => !wanted.Contains(item)).ToList();
-        foreach (LiveItem item in stale)
+        try
         {
-            IAsyncDisposable watch = _watches[item];
-            _watches.Remove(item);
-            await watch.DisposeAsync();
+            await _watchLock.WaitAsync();
+        }
+        catch (ObjectDisposedException) when (_isDisposed)
+        {
+            return;
         }
 
-        foreach (LiveItem item in wanted)
+        try
         {
-            if (_watches.ContainsKey(item))
-                continue;
-
-            IAsyncDisposable watch = await Feed.WatchAsync(item, OnLiveUpdateAsync);
             if (_isDisposed)
-            {
-                await watch.DisposeAsync();
                 return;
+
+            HashSet<LiveItem> wanted = Watching.ToHashSet();
+            List<LiveItem> stale = _watches.Keys.Where(item => !wanted.Contains(item)).ToList();
+            foreach (LiveItem item in stale)
+            {
+                IAsyncDisposable watch = _watches[item];
+                _watches.Remove(item);
+                await watch.DisposeAsync();
             }
 
-            _watches[item] = watch;
+            foreach (LiveItem item in wanted)
+            {
+                if (_watches.ContainsKey(item))
+                    continue;
+
+                IAsyncDisposable watch = await Feed.WatchAsync(item, OnLiveUpdateAsync);
+                if (_isDisposed)
+                {
+                    await watch.DisposeAsync();
+                    return;
+                }
+
+                _watches[item] = watch;
+            }
+        }
+        finally
+        {
+            _watchLock.Release();
         }
     }
 

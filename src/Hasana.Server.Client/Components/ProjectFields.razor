@@ -47,7 +47,7 @@
                             <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>
                         </span>
                         <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                    IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="LoadAsync">
+                                    IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="ReloadAsync">
                             <TextField Id="@($"edit-field-{field.Id}-name")" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                             @if (field.Kind == CustomFieldKind.Dropdown)
                             {
@@ -177,7 +177,7 @@
         _new.Name = string.Empty;
         _new.Kind = CustomFieldKind.Text;
         _new.OptionNames = [];
-        return LoadAsync();
+        return ReloadAsync();
     }
 
     private async Task CopyAsync(CloneFieldForm form)
@@ -189,16 +189,13 @@
     private Task CopiedAsync()
     {
         _copy.FieldId = null;
-        return LoadAsync();
+        return ReloadAsync();
     }
 
     private Task EditAsync(EditCustomFieldForm form) => FieldService.EditCustomFieldAsync(form, CancellationToken.None);
 
-    private async Task SetListedAsync(long fieldId, bool isListed)
-    {
-        await ActAsync(() => FieldService.SetFieldListingAsync(new FieldListingForm { FieldId = fieldId, IsListed = isListed }, CancellationToken.None));
-        await LoadAsync();
-    }
+    private Task SetListedAsync(long fieldId, bool isListed) =>
+        ActAsync(() => FieldService.SetFieldListingAsync(new FieldListingForm { FieldId = fieldId, IsListed = isListed }, CancellationToken.None));
 
     private int IndexOf(long fieldId) => Listed.ToList().FindIndex(field => field.Id == fieldId);
 
@@ -219,9 +216,6 @@
         await Elements.FocusAsync(HandleId(fieldId));
     }
 
-    private async Task MoveAsync(long fieldId, int places)
-    {
-        await ActAsync(() => FieldService.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = fieldId, Places = places }, CancellationToken.None));
-        await LoadAsync();
-    }
+    private Task MoveAsync(long fieldId, int places) =>
+        ActAsync(() => FieldService.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = fieldId, Places = places }, CancellationToken.None));
 }

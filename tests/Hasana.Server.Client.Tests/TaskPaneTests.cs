@@ -589,6 +589,21 @@ public sealed class TaskPaneTests : LocalisedContextBase
         AssertFitsAPhone(pane);
     }
 
+    [Fact]
+    public void Assigning_a_task_out_of_sight_closes_the_pane()
+    {
+        UseLanguage("en");
+        bool isClosed = false;
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters
+            .Add(component => component.TaskId, 21)
+            .Add(component => component.OnClose, () => isClosed = true));
+        Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+
+        pane.Find("#task-assignee").Change("1");
+
+        Assert.True(isClosed);
+    }
+
     private Task ChangeElsewhereAsync(IRenderedComponent<TaskPane> pane, long taskId) =>
         pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, taskId)));
 

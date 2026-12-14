@@ -20,7 +20,7 @@
                 @{ EditTagForm edit = EditOf(tag.Id); }
                 <span class="list-col-grow min-w-0"><TagChip Name="@tag.Name" Colour="tag.Colour"/></span>
                 <FormDialog @key="tag.Id" Id="@($"edit-tag-{tag.Id}")" Title="@Localizer["EditNamed", tag.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                            IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="LoadAsync">
+                            IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="ReloadAsync">
                     <TextField Id="@($"edit-tag-{tag.Id}-name")" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                     <EnumField TEnum="TagColour" Id="@($"edit-tag-{tag.Id}-colour")" Label="@Localizer["TagColourLabel"]" @bind-Value="edit.Colour"/>
                     <div><TagChip Name="@edit.Name" Colour="edit.Colour"/></div>
@@ -97,14 +97,11 @@
     private Task CreatedAsync()
     {
         _new.Name = string.Empty;
-        return LoadAsync();
+        return ReloadAsync();
     }
 
     private Task EditAsync(EditTagForm form) => TagService.EditTagAsync(form, CancellationToken.None);
 
-    private async Task TakeOffAsync(long tagId)
-    {
-        await ActAsync(() => TagService.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = ProjectId, TagId = tagId }, CancellationToken.None));
-        await LoadAsync();
-    }
+    private Task TakeOffAsync(long tagId) =>
+        ActAsync(() => TagService.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = ProjectId, TagId = tagId }, CancellationToken.None));
 }

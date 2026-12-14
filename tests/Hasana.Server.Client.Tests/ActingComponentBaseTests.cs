@@ -178,6 +178,63 @@ public sealed class ActingComponentBaseTests : BunitContext
     }
 
     [Fact]
+    public async Task Live_update_during_a_post_change_reload_coalesces_into_one_read()
+    {
+        int[] readCount = [0];
+        bool[] shouldHold = [false];
+        TaskCompletionSource<string> reloadPending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, async _ =>
+            {
+                readCount[0]++;
+                if (shouldHold[0])
+                {
+                    shouldHold[0] = false;
+                    return await reloadPending.Task;
+                }
+
+                return "ok";
+            })
+            .Add(component => component.ItemsToWatch, [new LiveItem(LiveItemKind.Project, 1)]));
+        readCount[0] = 0;
+        shouldHold[0] = true;
+
+        await cut.InvokeAsync(async () =>
+        {
+            Task acting = cut.Instance.RunChangeAsync(() => Task.CompletedTask);
+            Task live = _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, 1));
+            reloadPending.SetResult("reloaded");
+            await Task.WhenAll(acting, live);
+        });
+
+        Assert.Equal(1, readCount[0]);
+    }
+
+    [Fact]
+    public async Task Concurrent_watch_sync_does_not_leak_duplicate_watches()
+    {
+        HoldingWatchFeed holdingFeed = new();
+        Services.AddSingleton<IChangeFeed>(holdingFeed);
+        LiveItem item = new(LiveItemKind.Project, 1);
+
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => Task.FromResult("ok"))
+            .Add(component => component.ItemsToWatch, [item]));
+
+        await cut.InvokeAsync(async () =>
+        {
+            Task firstSync = cut.Instance.TriggerLoadAsync();
+            cut.Render(parameters => parameters.Add(component => component.ItemsToWatch, [item]));
+            holdingFeed.Release();
+            await firstSync;
+        });
+
+        Assert.Equal(1, holdingFeed.WatchCalls);
+        await DisposeComponentsAsync();
+        Assert.Equal(0, holdingFeed.ActiveWatches);
+    }
+
+    [Fact]
     public async Task Disposing_stops_watching()
     {
         Render<ProbeComponent>(parameters => parameters
@@ -189,6 +246,36 @@ public sealed class ActingComponentBaseTests : BunitContext
         await DisposeComponentsAsync();
 
         Assert.Empty(_feed.Watching);
+    }
+
+    private sealed class HoldingWatchFeed : IChangeFeed
+    {
+        private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _watchCalls;
+        private int _activeWatches;
+
+        public int WatchCalls => _watchCalls;
+
+        public int ActiveWatches => _activeWatches;
+
+        public void Release() => _gate.TrySetResult();
+
+        public async Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
+        {
+            Interlocked.Increment(ref _watchCalls);
+            await _gate.Task;
+            Interlocked.Increment(ref _activeWatches);
+            return new WatchHandle(this);
+        }
+
+        private sealed class WatchHandle(HoldingWatchFeed owner) : IAsyncDisposable
+        {
+            public ValueTask DisposeAsync()
+            {
+                Interlocked.Decrement(ref owner._activeWatches);
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     private sealed class ProbeComponent : ActingComponentBase

@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
@@ -171,7 +172,20 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
 
         list.Find("#unlist-field-1").Click();
 
-        Assert.Contains("Another field of this project already has this name.", list.Find("#project-fields-section").TextContent);
+        IElement sectionAlert = Assert.Single(list.FindAll("#project-fields-section [role=alert]"), alert => alert.Closest("form") is null);
+        Assert.Contains("Another field of this project already has this name.", sectionAlert.TextContent);
+    }
+
+    [Fact]
+    public void Unlisting_a_field_reloads_the_list_once()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+        Server.ClearCalls();
+
+        list.Find("#unlist-field-1").Click();
+
+        Assert.Single(Server.CallsTo<ICustomFieldService>(service => service.GetProjectFieldsAsync(0, default)));
     }
 
     [Fact]

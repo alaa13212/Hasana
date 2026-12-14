@@ -1158,6 +1158,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Equal(notFound, page.Find("h1").TextContent.Trim());
         Assert.Empty(page.FindAll("#task-list, #owned-by"));
+        Assert.Equal([LiveItem.ProjectList], _feed.Watching);
         AssertFitsAPhone(page);
     }
 
@@ -1170,12 +1171,14 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Server.Refuse<IProjectService>(service => service.GetProjectAsync(default!, default), Refusal.UnknownProject);
         IRenderedComponent<ProjectPage> page = Show();
         Assert.Equal(notFound, page.Find("h1").TextContent.Trim());
+        Assert.Equal([LiveItem.ProjectList], _feed.Watching);
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL);
 
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
 
         Assert.Equal("Launch", page.Find("h1 bdi[dir=auto]").TextContent);
         Assert.NotEmpty(page.FindAll("#task-list"));
+        Assert.Equal([new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)], _feed.Watching);
         AssertFitsAPhone(page);
     }
 
@@ -1232,6 +1235,21 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#task-assignee").Change("1");
 
+        Assert.Single(Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)));
+    }
+
+    [Fact]
+    public void Assigning_a_task_out_of_sight_closes_its_pane_and_reloads_the_project_once()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, DefaultServerAnswers.SETUP_TASK);
+        Server.ClearCalls();
+        Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+
+        page.Find("#task-assignee").Change("1");
+
+        Assert.Empty(page.FindAll("#task-pane"));
         Assert.Single(Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)));
     }
 

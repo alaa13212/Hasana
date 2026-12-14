@@ -1,3 +1,4 @@
+@inherits ActingComponentBase
 @attribute [Route(ProjectsPage.ROUTE)]
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
@@ -11,7 +12,6 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="LiveItem.ProjectList" OnChanged="LoadAsync"/>
 <PageHeading Text="@Localizer["Projects"]">
     <Actions>
         <FormDialog Id="create-project" Title="@Localizer["CreateProject"]" Model="_newProject" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
@@ -42,7 +42,7 @@
         </div>
         <span class="badge hidden sm:inline-flex">@Localizer.Name(project.Kind)</span>
         <VisibilityBadge Visibility="project.Visibility"/>
-        <PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="LoadAsync"/>
+        <PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="ReloadAsync"/>
     </ItemTemplate>
 </ItemList>
 
@@ -59,6 +59,8 @@
     /// <summary>No team yet, then every team in the workspace.</summary>
     private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];
 
+    protected override IEnumerable<LiveItem> Watching => [LiveItem.ProjectList];
+
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
@@ -66,7 +68,8 @@
         _people = await TeamService.GetPeopleAsync(CancellationToken.None);
     }
 
-    private async Task LoadAsync() => _projects = await ProjectService.GetProjectsAsync(CancellationToken.None);
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _projects = await ProjectService.GetProjectsAsync(cancellationToken);
 
     private async Task CreateAsync(NewProjectForm form)
     {

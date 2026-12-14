@@ -117,17 +117,20 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
     public long? OpenTask { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Project, ProjectId)];
+    protected override IEnumerable<LiveItem> Watching =>
+        IsMissing ? [LiveItem.ProjectList]
+        : _detail is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : [];
 
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
     public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
 
     protected override async Task OnParametersSetAsync()
     {
-        await base.OnParametersSetAsync();
         if (_shownProjectId != ProjectId)
             ShowAfresh();
 
+        await base.OnParametersSetAsync();
         if (OpenTask != _namedTaskId && OpenTask is { } taskId)
             await OpenAsync(taskId, false);
 

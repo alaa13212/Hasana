@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
@@ -101,7 +102,8 @@ public sealed class ProjectTagsTests : LocalisedContextBase
 
         list.Find("#unlist-tag-1").Click();
 
-        Assert.Contains("Another tag already has this name.", list.Find("#project-tags-section").TextContent);
+        IElement sectionAlert = Assert.Single(list.FindAll("#project-tags-section [role=alert]"), alert => alert.Closest("form") is null);
+        Assert.Contains("Another tag already has this name.", sectionAlert.TextContent);
     }
 
     [Fact]
