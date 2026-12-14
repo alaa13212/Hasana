@@ -236,7 +236,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 true,
                 4,
                 [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
-                [new PolicyChange { Policy = TeamPolicy.WhoAssignsInsideTeam, From = ["False"], To = ["True"], ChangedBy = changedBy, ChangedAt = DateTimeOffset.Parse("2026-12-10T10:00:00Z") }]));
+                [new PolicyChange { Policy = TeamPolicy.WhoAssignsInsideTeam, From = ["False"], To = ["True"], ChangedBy = changedBy, ChangedAt = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero) }]));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
         page.Find("#team-policies-button").Click();
@@ -279,7 +279,7 @@ public sealed class TeamPageTests : LocalisedContextBase
 
         Assert.NotNull(page.Find("#policies-saved"));
         TeamPoliciesForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)))
-            .Argument<TeamPoliciesForm>(0);
+            .Argument<TeamPoliciesForm>();
         Assert.True(sent.IsLeadOnly);
         Assert.True(sent.IsClaimingAllowed);
         Assert.Equal(5, sent.TriageTargetWorkingDays);

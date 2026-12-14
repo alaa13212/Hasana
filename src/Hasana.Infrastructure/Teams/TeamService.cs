@@ -114,9 +114,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
                 AddMembership(new NewMembership(form.TeamId, person, form.Role, memberships));
             }
             else
-            {
                 existing.Role = form.Role;
-            }
 
             await RecordDispatcherChangeIfChangedAsync(new DispatcherChange(form.TeamId, oldDispatchers, memberships), cancellationToken);
 
