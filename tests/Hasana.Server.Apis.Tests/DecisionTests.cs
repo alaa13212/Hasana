@@ -129,7 +129,13 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _omar.DecisionRequests.AskAsync(Form(_huda), Ct));
         await StatusAsync(WorkStatus.Done);
 
+        DecisionRequestView closed = await OnlyAsync(_mona);
+        Assert.Equal((false, false, false, false, false), (closed.CanAnswer, closed.CanChange, closed.CanAskAgain, closed.CanWithdraw, closed.CanAttach));
         await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => _mona.DecisionRequests.AskAsync(Form(_omar), Ct));
+        DecisionRequestForm changeForm = Form(_huda);
+        changeForm.DecisionRequestId = closed.Id;
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => _mona.DecisionRequests.ChangeAsync(changeForm, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = closed.Id }, Ct));
     }
 
     [Fact]
