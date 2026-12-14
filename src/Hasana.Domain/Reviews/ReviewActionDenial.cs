@@ -14,4 +14,7 @@ public enum ReviewActionDenial
     AuthorCannotDecide,
     StatusSetByReview,
     RequiredDecisionOpen,
+    NotTeamRouted,
+    RouteNotAllowed,
+    AlreadyReviewer,
 }

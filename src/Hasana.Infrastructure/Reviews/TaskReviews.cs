@@ -2,8 +2,10 @@ using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
+using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -37,20 +39,27 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTrackingWithIdentityResolution()
             .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Author)
             .Include(decision => decision.Rounds).ThenInclude(round => round.Decider)
+            .Include(decision => decision.Rounds).ThenInclude(round => round.Team)
             .Include(decision => decision.Rounds).ThenInclude(round => round.Options.OrderBy(option => option.Position))
             .Include(decision => decision.Rounds).ThenInclude(round => round.Attachments).ThenInclude(attachment => attachment.AddedBy)
             .Where(decision => decision.TaskId == task.Id)
             .OrderBy(decision => decision.Id)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
-        ReviewViewer viewer = new(session.RequirePersonId(), canChange, task.IsClosed);
-        return decisions.Select(decision => ViewOf(decision, viewer)).ToList();
+        long viewerId = session.RequirePersonId();
+        (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, decisions.Any(d => d.CurrentRound.TeamId is not null), cancellationToken);
+        return decisions.Select(decision =>
+        {
+            bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
+            return ViewOf(decision, new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute));
+        }).ToList();
     }
 
     public async Task<WorkReviewView?> ReadAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
         WorkReview? review = await db.WorkReviews.AsNoTrackingWithIdentityResolution()
-            .Include(item => item.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Reviewers).ThenInclude(reviewer => reviewer.Person)
+            .Include(item => item.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Team)
+            .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Reviewers).ThenInclude(reviewer => reviewer.Person)
             .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Author)
             .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Verdicts.OrderBy(verdict => verdict.Id)).ThenInclude(verdict => verdict.Reviewer)
             .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Attachments).ThenInclude(attachment => attachment.AddedBy)
@@ -59,9 +68,15 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         if (review is null)
             return null;
 
-        ReviewViewer viewer = new(session.RequirePersonId(), canChange, task.IsClosed);
+        long viewerId = session.RequirePersonId();
+        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed);
         WorkReviewRights rights = review.RightsFor(viewer);
-        List<DeliverableView> deliverables = review.Deliverables.Select(deliverable => ViewOf(deliverable, viewer)).ToList();
+        (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, review.Deliverables.Any(d => d.TeamId is not null), cancellationToken);
+        List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
+        {
+            bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
+            return ViewOf(deliverable, viewer with { CanRoute = canRoute });
+        }).ToList();
         return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, rights.CanChange, rights.CanCancel);
     }
 
@@ -74,13 +89,16 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
             rights.CanChange,
             rights.CanAskAgain,
             rights.CanWithdraw,
-            rights.CanAttach);
+            rights.CanAttach,
+            rights.CanRoute);
     }
 
     private static DecisionRoundView ViewOf(DecisionRound round, bool canRemove) =>
-        new(round.Number, PersonSummary.From(round.Author), PersonSummary.From(round.Decider), round.Question, round.Context, round.AnswerBy,
+        new(round.Number, PersonSummary.From(round.Author), round.Decider is null ? null : PersonSummary.From(round.Decider),
+            round.Question, round.Context, round.AnswerBy,
             round.Options.Select(option => new DecisionOptionView(option.Id, option.Name, option.TradeOff, option.IsChosen)).ToList(),
-            round.AskedAt, round.Outcome, round.Answer, round.DecidedAt, round.Attachments.ToViews(_ => canRemove));
+            round.AskedAt, round.Outcome, round.Answer, round.DecidedAt, round.Attachments.ToViews(_ => canRemove),
+            round.Team is null ? null : TeamSummary.From(round.Team));
 
     private static DeliverableView ViewOf(Deliverable deliverable, ReviewViewer viewer)
     {
@@ -94,11 +112,13 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
             deliverable.Approvals, deliverable.ApprovalsNeeded,
             reviewers.Select(reviewer => new ReviewerView(PersonSummary.From(reviewer.Person), deliverable.StandingOf(reviewer.PersonId),
-                deliverable.IsFromEarlierRound(reviewer.PersonId), reviewer.IsRequired, deliverable.IsApprovedBeforeChange(reviewer.PersonId))).ToList(),
+                deliverable.IsFromEarlierRound(reviewer.PersonId), reviewer.IsRequired, deliverable.IsApprovedBeforeChange(reviewer.PersonId), reviewer.TeamId)).ToList(),
             reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
             deliverable.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == current)).ToList(),
             rights.CanAnswer,
-            rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach);
+            rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
+            deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
+            rights.CanDecline, rights.CanHand, rights.CanRoute);
     }
 
     private static ReviewRoundView ViewOf(ReviewRound round, bool canRemove) =>
@@ -106,4 +126,12 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
             round.Verdicts.Select(verdict => new VerdictView(PersonSummary.From(verdict.Reviewer), verdict.Kind, verdict.Comment, verdict.At,
                 verdict.Kind == Verdict.Approve && verdict.Revision < round.Revision)).ToList(),
             round.Attachments.ToViews(_ => canRemove), round.Revision);
+
+    private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)
+    {
+        if (!hasUnrouted)
+            return (new TeamTree([]), new WorkspaceStanding(false, new Dictionary<long, TeamRole>()));
+
+        return (await db.ReadTeamTreeAsync(cancellationToken), await db.ReadStandingAsync(personId, cancellationToken));
+    }
 }

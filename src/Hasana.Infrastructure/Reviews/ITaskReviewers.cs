@@ -8,4 +8,17 @@ internal interface ITaskReviewers
 {
     /// <summary>The active people who may review or decide on <paramref name="task" />, which needs its project loaded, by name.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(TaskItem task, CancellationToken cancellationToken);
+
+    /// <summary>The eligible people <paramref name="authorId" /> may name directly on <paramref name="task" /> without routing through a team.</summary>
+    Task<IReadOnlyList<PersonSummary>> ReadDirectCandidatesAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
+
+    /// <summary>The eligible active non-Guest members of <paramref name="target" />'s team who may be routed a review or decision.</summary>
+    Task<IReadOnlyList<PersonSummary>> ReadTeamCandidatesAsync(TaskItem task, TeamRoutingTarget target, CancellationToken cancellationToken);
+
+    /// <summary>The eligible active non-Guest teammates who may be handed a deliverable review from <paramref name="target" />.</summary>
+    Task<IReadOnlyList<PersonSummary>> ReadHandCandidatesAsync(TaskItem task, HandTarget target, CancellationToken cancellationToken);
 }
+
+internal readonly record struct TeamRoutingTarget(long TeamId, long AuthorId, IReadOnlyCollection<long> ExcludedIds);
+
+internal readonly record struct HandTarget(long PersonId, long? RoutedTeamId, long AuthorId, IReadOnlyCollection<long> ExcludedIds);

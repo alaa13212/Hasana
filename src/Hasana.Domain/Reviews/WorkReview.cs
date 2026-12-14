@@ -111,6 +111,27 @@ public sealed class WorkReview : ITaskScoped
         Version++;
     }
 
+    /// <summary>Routes an unrouted team deliverable to <paramref name="targetId" />.</summary>
+    public void Route(Deliverable deliverable, long targetId)
+    {
+        deliverable.Route(targetId);
+        Version++;
+    }
+
+    /// <summary>Removes <paramref name="personId" /> from <paramref name="deliverable" />'s reviewers.</summary>
+    public void Decline(Deliverable deliverable, long personId)
+    {
+        deliverable.Decline(personId);
+        Version++;
+    }
+
+    /// <summary>Replaces a reviewer on <paramref name="deliverable" /> with a teammate.</summary>
+    public void Hand(Deliverable deliverable, ReviewHandOff handOff)
+    {
+        deliverable.Hand(handOff.FromPersonId, handOff.ToPersonId);
+        Version++;
+    }
+
     /// <summary>Ends every pending round at <paramref name="now" />.</summary>
     public void Cancel(DateTimeOffset now) => End(Deliverables.Where(deliverable => deliverable.IsPending).ToList(), now);
 

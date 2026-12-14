@@ -13,4 +13,13 @@ public enum VerdictDenial
 
     /// <summary>An Approve of a round whose attachments changed after the reviewer read them.</summary>
     AttachmentsChanged,
+
+    /// <summary>A project rule requires this reviewer, so they cannot decline.</summary>
+    RequiredReviewerCannotDecline,
+
+    /// <summary>The person handed to is already reviewing this deliverable.</summary>
+    AlreadyReviewer,
+
+    /// <summary>The Author of the round cannot be handed the review.</summary>
+    AuthorCannotReview,
 }

@@ -65,4 +65,16 @@ public enum NoticeKind
 
     /// <summary>An item in the Intake of a team the recipient leads or dispatches passed the team's triage target.</summary>
     TriageTargetPassed,
+
+    /// <summary>A team the recipient leads or dispatches is asked to review a task.</summary>
+    TeamReviewRequested,
+
+    /// <summary>A team the recipient leads or dispatches is asked to decide on a task.</summary>
+    TeamDecisionRequested,
+
+    /// <summary>A reviewer handed a review on the recipient's submission to a teammate.</summary>
+    ReviewHanded,
+
+    /// <summary>A reviewer declined to review the recipient's submission.</summary>
+    ReviewDeclined,
 }

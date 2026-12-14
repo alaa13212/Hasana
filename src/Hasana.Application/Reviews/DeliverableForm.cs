@@ -17,8 +17,11 @@ public sealed class DeliverableForm
     public bool IsOptional { get; set; }
 
     /// <summary>The people named; those a project rule requires are added to them unless the deliverable is optional.</summary>
-    [NotEmpty(Refusal.MissingReviewer)]
+    [NotEmpty(Refusal.MissingReviewer, When = nameof(HasNoTeam))]
     public IReadOnlyList<long> ReviewerIds { get; set; } = [];
+
+    /// <summary>The team asked to route this deliverable to a teammate; null when naming people directly.</summary>
+    public long? TeamId { get; set; }
 
     [DefinedValue(Refusal.UnknownApprovalRule)]
     public ApprovalRule Rule { get; set; }
@@ -30,4 +33,7 @@ public sealed class DeliverableForm
 
     /// <summary>Whether the rule takes a number of Approves.</summary>
     public bool IsCounted => Rule == ApprovalRule.AtLeast;
+
+    /// <summary>Whether no team is named to route the deliverable.</summary>
+    public bool HasNoTeam => TeamId is null;
 }

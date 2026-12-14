@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.People;
+using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Decisions;
@@ -8,7 +9,7 @@ namespace Hasana.Application.Decisions;
 public sealed record DecisionRoundView(
     int Number,
     PersonSummary Author,
-    PersonSummary Decider,
+    PersonSummary? Decider,
     string Question,
     string Context,
     DateOnly AnswerBy,
@@ -17,4 +18,5 @@ public sealed record DecisionRoundView(
     DecisionOutcome? Outcome = null,
     string Answer = "",
     DateTimeOffset? DecidedAt = null,
-    IReadOnlyList<AttachmentView>? Attachments = null);
+    IReadOnlyList<AttachmentView>? Attachments = null,
+    TeamSummary? Team = null);

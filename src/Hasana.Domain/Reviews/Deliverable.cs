@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Reviews;
@@ -24,12 +25,17 @@ public sealed class Deliverable : IWorkRecord
     /// <summary>The number of Approves the Author named, for <see cref="ApprovalRule.AtLeast" />.</summary>
     public int? ApprovalsAsked { get; set; }
 
+    /// <summary>The team asked to route this deliverable to a teammate; null when no team waits to route.</summary>
+    public long? TeamId { get; set; }
+
     public List<ReviewReviewer> Reviewers { get; set; } = new();
 
     /// <summary>The rounds, the first one first.</summary>
     public List<ReviewRound> Rounds { get; set; } = new();
 
     public WorkReview Review { get; set; } = null!;
+
+    public Team? Team { get; set; }
 
     public ReviewRound CurrentRound => Rounds.MaxBy(round => round.Number) ?? throw new InvalidOperationException("A deliverable has a round once submitted.");
 
@@ -43,10 +49,19 @@ public sealed class Deliverable : IWorkRecord
     public int Approvals => Reviewers.Count(reviewer => HasApproved(reviewer.PersonId));
 
     /// <summary>What the verdicts decide: the Approves that count, and every objection of the current round, also of those taken off the review.</summary>
-    public ReviewOutcome Outcome => VerdictRule.Decide(
-        CurrentRound.Verdicts.Select(verdict => verdict.Kind).Where(kind => kind is Verdict.RequestChanges or Verdict.Reject)
-            .Concat(Enumerable.Repeat(Verdict.Approve, Approvals)).ToList(),
-        ApprovalsNeeded);
+    public ReviewOutcome Outcome
+    {
+        get
+        {
+            List<Verdict> verdicts = CurrentRound.Verdicts.Select(verdict => verdict.Kind).Where(kind => kind is Verdict.RequestChanges or Verdict.Reject)
+                .Concat(Enumerable.Repeat(Verdict.Approve, Approvals)).ToList();
+            ReviewOutcome outcome = VerdictRule.Decide(verdicts, ApprovalsNeeded);
+            if (outcome == ReviewOutcome.Approved && (TeamId is not null || Reviewers.Count == 0 || (Rule == ApprovalRule.AtLeast && ApprovalsAsked > Reviewers.Count)))
+                return ReviewOutcome.Pending;
+
+            return outcome;
+        }
+    }
 
     /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for.</summary>
     public IEnumerable<long> WaitingOn
@@ -73,7 +88,10 @@ public sealed class Deliverable : IWorkRecord
     /// <summary>Whether anyone gave a verdict or a comment on any round.</summary>
     public bool HasVerdicts => Rounds.Any(round => round.Verdicts.Count > 0);
 
-    private int RuleNeeds => VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count, ApprovalsAsked));
+    private int RuleNeeds =>
+        Rule == ApprovalRule.AtLeast && TeamId is null && ApprovalsAsked is { } asked && asked > Reviewers.Count
+            ? asked
+            : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
 
     /// <summary>
     ///     The Approve or objection of a person that counts now: theirs in the current round, else a stale Approve they last gave while the
@@ -105,13 +123,14 @@ public sealed class Deliverable : IWorkRecord
         return attempt.Verdict == Verdict.Approve && attempt.Revision != CurrentRound.Revision ? VerdictDenial.AttachmentsChanged : null;
     }
 
-    /// <summary>Takes the name, whether it is optional, the reviewers and approval rule of <paramref name="terms" />.</summary>
+    /// <summary>Takes the name, whether it is optional, the reviewers, approval rule and unrouted team of <paramref name="terms" />.</summary>
     public void Apply(DeliverableTerms terms)
     {
         Name = terms.Name;
         IsOptional = terms.IsOptional;
         Rule = terms.Rule;
         ApprovalsAsked = terms.Rule == ApprovalRule.AtLeast ? terms.ApprovalsAsked : null;
+        TeamId = terms.TeamId;
         Reviewers.RemoveAll(reviewer => !terms.ReviewerIds.Contains(reviewer.PersonId));
         Reviewers.AddRange(terms.ReviewerIds.Where(id => Reviewers.All(reviewer => reviewer.PersonId != id)).Select(id => new ReviewReviewer { PersonId = id }).ToList());
         foreach (ReviewReviewer reviewer in Reviewers)
@@ -122,10 +141,80 @@ public sealed class Deliverable : IWorkRecord
     public bool IsReviewer(long personId) => Reviewers.Any(reviewer => reviewer.PersonId == personId);
 
     /// <summary>What <paramref name="viewer" /> may do on this deliverable.</summary>
-    public DeliverableRights RightsFor(ReviewViewer viewer) => new(
-        IsReviewer(viewer.PersonId) && !IsOver && !HasAnswered(viewer.PersonId),
-        CheckResubmit(viewer) is null,
-        CheckAttach(viewer, CurrentRound.Number) is null);
+    public DeliverableRights RightsFor(ReviewViewer viewer)
+    {
+        bool canAnswer = IsReviewer(viewer.PersonId) && !IsOver && !HasAnswered(viewer.PersonId);
+        bool isRequired = Reviewers.FirstOrDefault(reviewer => reviewer.PersonId == viewer.PersonId)?.IsRequired ?? false;
+        return new DeliverableRights(
+            canAnswer,
+            CheckResubmit(viewer) is null,
+            CheckAttach(viewer, CurrentRound.Number) is null,
+            canAnswer && !isRequired,
+            canAnswer,
+            TeamId is not null && !IsOver && viewer.CanRoute);
+    }
+
+    /// <summary>Why <paramref name="personId" /> may not decline to review, or null when they may.</summary>
+    public VerdictDenial? CheckDecline(long personId)
+    {
+        if (Reviewers.SingleOrDefault(reviewer => reviewer.PersonId == personId) is not { } seat)
+            return VerdictDenial.NotAReviewer;
+
+        if (IsOver)
+            return VerdictDenial.RoundOver;
+
+        if (HasAnswered(personId))
+            return VerdictDenial.AlreadyAnswered;
+
+        return seat.IsRequired ? VerdictDenial.RequiredReviewerCannotDecline : null;
+    }
+
+    /// <summary>Removes <paramref name="personId" /> from this deliverable's reviewers.</summary>
+    public void Decline(long personId) => Reviewers.RemoveAll(reviewer => reviewer.PersonId == personId);
+
+    /// <summary>Why <paramref name="personId" /> may not hand this review to <paramref name="targetId" />, or null when they may.</summary>
+    public VerdictDenial? CheckHand(long personId, long targetId)
+    {
+        if (!IsReviewer(personId))
+            return VerdictDenial.NotAReviewer;
+
+        if (IsOver)
+            return VerdictDenial.RoundOver;
+
+        if (HasAnswered(personId))
+            return VerdictDenial.AlreadyAnswered;
+
+        if (targetId == CurrentRound.AuthorId)
+            return VerdictDenial.AuthorCannotReview;
+
+        return IsReviewer(targetId) ? VerdictDenial.AlreadyReviewer : null;
+    }
+
+    /// <summary>Replaces <paramref name="personId" /> with <paramref name="targetId" />, keeping any required slot and routed team.</summary>
+    public void Hand(long personId, long targetId)
+    {
+        ReviewReviewer current = Reviewers.Single(reviewer => reviewer.PersonId == personId);
+        Reviewers.Remove(current);
+        Reviewers.Add(new ReviewReviewer { PersonId = targetId, IsRequired = current.IsRequired, TeamId = current.TeamId });
+    }
+
+    /// <summary>Why <paramref name="viewer" /> may not route this team review to <paramref name="targetId" />, or null when they may.</summary>
+    public ReviewActionDenial? CheckRoute(ReviewViewer viewer, long targetId) =>
+        TeamId is null ? ReviewActionDenial.NotTeamRouted :
+        IsOver ? ReviewActionDenial.ReviewRoundOver :
+        !viewer.CanRoute ? ReviewActionDenial.RouteNotAllowed :
+        targetId == CurrentRound.AuthorId ? ReviewActionDenial.AuthorCannotReview :
+        IsReviewer(targetId) ? ReviewActionDenial.AlreadyReviewer :
+        null;
+
+    /// <summary>Routes the unrouted team review to <paramref name="targetId" /> and returns the team id.</summary>
+    public long Route(long targetId)
+    {
+        long teamId = TeamId!.Value;
+        TeamId = null;
+        Reviewers.Add(new ReviewReviewer { PersonId = targetId, TeamId = teamId });
+        return teamId;
+    }
 
     /// <summary>Why <paramref name="viewer" /> may not submit a new round of this deliverable, or null when they may.</summary>
     public ReviewActionDenial? CheckResubmit(ReviewViewer viewer) =>

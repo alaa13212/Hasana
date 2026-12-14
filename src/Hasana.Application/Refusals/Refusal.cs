@@ -551,4 +551,19 @@ public enum Refusal
 
     /// <summary>The triage target is not a whole number of working days, at least 1.</summary>
     InvalidTriageTarget,
+
+    /// <summary>The reviewer or decider named is outside the Author's teams and not an allowed exception, or not a valid teammate.</summary>
+    ReviewReviewerNotAllowed,
+
+    /// <summary>A project rule requires this reviewer, so they cannot decline.</summary>
+    RequiredReviewerCannotDecline,
+
+    /// <summary>Only a lead or Dispatcher of the team, or of a team above it, routes its team reviews.</summary>
+    ReviewRouteNotAllowed,
+
+    /// <summary>The review or Decision request is not waiting on a team to route.</summary>
+    NotTeamRouted,
+
+    /// <summary>The person is already reviewing this deliverable.</summary>
+    AlreadyReviewer,
 }

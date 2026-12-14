@@ -1,21 +1,25 @@
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskReviews reviews, ITaskReviewers reviewers, IWorkingCalendarService calendars, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
+internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IWorkingCalendarService calendars, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
 {
     public async Task AskAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
@@ -31,7 +35,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (sentBack is not null)
                 sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
-            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(cancellationToken)), form, cancellationToken);
+            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(cancellationToken), sentBack?.CurrentRound.DeciderId), form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
             if (sentBack is null)
                 task.DecisionRequests.Add(request);
@@ -39,7 +43,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             ReviewTransition transition = new ReviewedTask(task, state).AskDecisionRequest(request, new DecisionAsking(terms, new DecisionStart(authorId, clock.GetUtcNow()), form.IsRequired));
             activity.Record(task, transition.Activity);
 
-            await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
+            await TellAskedAsync(task, terms, cancellationToken);
         }, cancellationToken);
     }
 
@@ -54,15 +58,18 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             request.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
             DecisionRound round = request.CurrentRound;
-            long previousDeciderId = round.DeciderId;
+            long? previousDeciderId = round.DeciderId;
+            long? previousTeamId = round.TeamId;
             if (personId == form.DeciderId)
                 throw new RefusedException(Refusal.AuthorCannotDecide);
 
-            DecisionTerms terms = await TermsOfAsync(new Asking(task, round.AuthorId, round.AnswerBy), form, cancellationToken);
+            DecisionTerms terms = await TermsOfAsync(new Asking(task, personId, round.AnswerBy, previousDeciderId), form, cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).ChangeDecisionRequest(request, new DecisionChange(terms, form.IsRequired, clock.GetUtcNow()));
             activity.Record(task, transition.Activity);
-            if (terms.DeciderId != previousDeciderId)
-                await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
+            if (terms.DeciderId is { } deciderId && deciderId != previousDeciderId)
+                await notices.ProduceDecisionRequestedAsync(task, deciderId, cancellationToken);
+            else if (terms.TeamId is { } teamId && teamId != previousTeamId)
+                await notices.ProduceTeamDecisionRequestedAsync(task, teamId, cancellationToken);
         }, cancellationToken);
     }
 
@@ -93,6 +100,48 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         activity.Record(task, transition.Activity);
     }, cancellationToken);
 
+    public async Task RouteAsync(RouteDecisionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        {
+            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+            DecisionRequest request = Require(state, form.DecisionRequestId);
+            long callerId = session.RequirePersonId();
+            long targetId = form.TargetId!.Value;
+            bool canRoute = request.CurrentRound.TeamId is { } teamId && (await rights.GetAsync(callerId, teamId, cancellationToken)).Has(TeamRight.Dispatch);
+            request.CheckRoute(new ReviewViewer(callerId, CanChange: false, task.IsClosed, canRoute), targetId).ThrowIfDenied();
+
+            if (!await db.People.AnyAsync(person => person.Id == targetId && person.DeactivatedAt == null, cancellationToken))
+                throw new RefusedException(Refusal.UnknownPerson);
+
+            IReadOnlyList<PersonSummary> candidates = await reviewers.ReadTeamCandidatesAsync(task,
+                new TeamRoutingTarget(request.CurrentRound.TeamId!.Value, request.CurrentRound.AuthorId, []),
+                cancellationToken);
+            if (candidates.All(person => person.Id != targetId))
+                throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
+
+            string teamName = await db.Teams.Where(team => team.Id == request.CurrentRound.TeamId.Value).Select(team => team.Name).SingleAsync(cancellationToken);
+            ReviewTransition transition = new ReviewedTask(task, state).RouteDecision(request, new ReviewRouting(targetId, teamName, clock.GetUtcNow()));
+            activity.Record(task, transition.Activity);
+            await notices.ProduceDecisionRequestedAsync(task, targetId, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long decisionRequestId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+        DecisionRequest request = Require(state, decisionRequestId);
+        if (request.CurrentRound.TeamId is not { } teamId || !request.IsWaiting)
+            return [];
+
+        if (!(await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(TeamRight.Dispatch))
+            return [];
+
+        return await reviewers.ReadTeamCandidatesAsync(task, new TeamRoutingTarget(teamId, request.CurrentRound.AuthorId, []), cancellationToken);
+    }
+
     private static DecisionRequest Require(TaskReviewState state, long decisionId) =>
         state.DecisionRequests.SingleOrDefault(decision => decision.Id == decisionId) ?? throw new RefusedException(Refusal.UnknownDecision);
 
@@ -111,26 +160,51 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         return calendar.AddWorkingDays(calendar.Today, DecisionRound.DEFAULT_ANSWER_WORKING_DAYS);
     }
 
-    /// <summary>What the form asks, refused unless the decider may decide on the task and no two options share a name.</summary>
+    private async Task TellAskedAsync(TaskItem task, DecisionTerms terms, CancellationToken cancellationToken)
+    {
+        if (terms.DeciderId is { } deciderId)
+            await notices.ProduceDecisionRequestedAsync(task, deciderId, cancellationToken);
+        else if (terms.TeamId is { } teamId)
+            await notices.ProduceTeamDecisionRequestedAsync(task, teamId, cancellationToken);
+    }
+
+    /// <summary>What the form asks, refused unless the decider or team may decide on the task and no two options share a name.</summary>
     private async Task<DecisionTerms> TermsOfAsync(Asking asking, DecisionRequestForm form, CancellationToken cancellationToken)
     {
-        long deciderId = form.DeciderId!.Value;
-        if (deciderId == asking.AuthorId)
-            throw new RefusedException(Refusal.AuthorCannotDecide);
+        if (form.DeciderId is null && form.TeamId is null)
+            throw new RefusedException(Refusal.MissingDecider);
 
-        if (!await db.People.AnyAsync(person => person.Id == deciderId && person.DeactivatedAt == null, cancellationToken))
-            throw new RefusedException(Refusal.UnknownPerson);
+        if (form.DeciderId is not null && form.TeamId is not null)
+            throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
-        if ((await reviewers.ReadEligibleAsync(asking.Task, cancellationToken)).All(person => person.Id != deciderId))
-            throw new RefusedException(Refusal.GuestCannotDecide);
+        if (form.TeamId is { } teamId)
+        {
+            if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
+                throw new RefusedException(Refusal.UnknownTeam);
+        }
+        else
+        {
+            long deciderId = form.DeciderId!.Value;
+            if (deciderId == asking.AuthorId)
+                throw new RefusedException(Refusal.AuthorCannotDecide);
+
+            if (!await db.People.AnyAsync(person => person.Id == deciderId && person.DeactivatedAt == null, cancellationToken))
+                throw new RefusedException(Refusal.UnknownPerson);
+
+            if ((await reviewers.ReadEligibleAsync(asking.Task, cancellationToken)).All(person => person.Id != deciderId))
+                throw new RefusedException(Refusal.GuestCannotDecide);
+
+            if (deciderId != asking.KeptDeciderId && (await reviewers.ReadDirectCandidatesAsync(asking.Task, asking.AuthorId, cancellationToken)).All(person => person.Id != deciderId))
+                throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
+        }
 
         List<DecisionOptionTerms> options = form.Options.Select(option => new DecisionOptionTerms(option.Name.Trim(), option.TradeOff.Trim())).ToList();
         if (options.Select(option => option.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Count)
             throw new RefusedException(Refusal.DuplicateOption);
 
-        return new DecisionTerms(form.Question.Trim(), form.Context.Trim(), options, deciderId, form.AnswerBy ?? asking.AnswerBy);
+        return new DecisionTerms(form.Question.Trim(), form.Context.Trim(), options, form.DeciderId, form.AnswerBy ?? asking.AnswerBy, form.TeamId);
     }
 
-    /// <summary>The task asked about, who asks for the round, and the date it is wanted by when the form names none.</summary>
-    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy);
+    /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, and any kept decider.</summary>
+    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, long? KeptDeciderId = null);
 }

@@ -81,4 +81,16 @@
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>{1} in {2}'s Intake has passed the triage target</value>
   </data>
+  <data name="TeamReviewRequested" xml:space="preserve">
+    <value>{0} asked {2} to review {1}</value>
+  </data>
+  <data name="TeamDecisionRequested" xml:space="preserve">
+    <value>{0} asked {2} to decide on {1}</value>
+  </data>
+  <data name="ReviewHanded" xml:space="preserve">
+    <value>{0} handed the review of {1} to a teammate</value>
+  </data>
+  <data name="ReviewDeclined" xml:space="preserve">
+    <value>{0} declined to review {1}</value>
+  </data>
 </root>

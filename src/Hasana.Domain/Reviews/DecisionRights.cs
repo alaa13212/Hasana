@@ -6,4 +6,5 @@ public readonly record struct DecisionRights(
     bool CanChange,
     bool CanAskAgain,
     bool CanWithdraw,
-    bool CanAttach);
+    bool CanAttach,
+    bool CanRoute = false);

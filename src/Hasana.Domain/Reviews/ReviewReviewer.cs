@@ -1,4 +1,5 @@
 using Hasana.Domain.People;
+using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Reviews;
@@ -15,7 +16,12 @@ public sealed class ReviewReviewer : IWorkRecord
     /// <summary>Whether a rule of the project requires their Approve whatever the approval rule asks.</summary>
     public bool IsRequired { get; set; }
 
+    /// <summary>The team that routed this reviewer; null when named directly.</summary>
+    public long? TeamId { get; set; }
+
     public Deliverable Deliverable { get; set; } = null!;
 
     public Person Person { get; set; } = null!;
+
+    public Team? Team { get; set; }
 }

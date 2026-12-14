@@ -53,6 +53,7 @@ public sealed class DecisionRequest : ITaskScoped
         round.Question = terms.Question;
         round.Context = terms.Context;
         round.DeciderId = terms.DeciderId;
+        round.TeamId = terms.TeamId;
         round.AnswerBy = terms.AnswerBy;
         List<DecisionOption> before = round.Options.ToList();
         round.Options.Clear();
@@ -126,7 +127,27 @@ public sealed class DecisionRequest : ITaskScoped
             CheckChange(viewer) is null,
             CheckAskAgain(viewer) is null,
             CheckWithdraw(viewer) is null,
-            CheckAttach(viewer, CurrentRound.Number) is null);
+            CheckAttach(viewer, CurrentRound.Number) is null,
+            CurrentRound.TeamId is not null && !viewer.IsTaskClosed && IsWaiting && viewer.CanRoute);
+    }
+
+    /// <summary>Why <paramref name="viewer" /> may not route this team Decision request to <paramref name="targetId" />, or null when they may.</summary>
+    public ReviewActionDenial? CheckRoute(ReviewViewer viewer, long targetId) =>
+        CurrentRound.TeamId is null ? ReviewActionDenial.NotTeamRouted :
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        !IsWaiting ? ReviewActionDenial.DecisionNotWaiting :
+        !viewer.CanRoute ? ReviewActionDenial.RouteNotAllowed :
+        targetId == CurrentRound.AuthorId ? ReviewActionDenial.AuthorCannotDecide :
+        null;
+
+    /// <summary>Routes the unrouted team Decision request to <paramref name="targetId" /> and returns the team id.</summary>
+    public long Route(long targetId)
+    {
+        long teamId = CurrentRound.TeamId!.Value;
+        CurrentRound.TeamId = null;
+        CurrentRound.DeciderId = targetId;
+        Version++;
+        return teamId;
     }
 
     /// <summary>Why <paramref name="viewer" /> may not ask this Decision request again, or null when they may.</summary>
