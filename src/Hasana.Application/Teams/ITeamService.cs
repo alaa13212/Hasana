@@ -36,4 +36,13 @@ public interface ITeamService
 
     /// <summary>Removes a person from a team, under the same rule as <see cref="SetMemberAsync" />; their open tasks there stay assigned, to be reassigned.</summary>
     Task RemoveMemberAsync(long teamId, long personId, CancellationToken cancellationToken);
+
+    /// <summary>The team's current policies and policy change list; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    Task<TeamPolicies> GetPoliciesAsync(long teamId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Applies <paramref name="form" /> and lists each policy it changes in the team's policy change list; only the
+    ///     team's lead or a lead above may (<see cref="Refusal.TeamPolicyChangeNotAllowed" />).
+    /// </summary>
+    Task ChangePoliciesAsync(TeamPoliciesForm form, CancellationToken cancellationToken);
 }

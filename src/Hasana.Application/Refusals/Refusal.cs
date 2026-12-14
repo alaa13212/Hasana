@@ -545,4 +545,10 @@ public enum Refusal
 
     /// <summary>The Due date reason text is longer than the limit.</summary>
     DueDateReasonTooLong,
+
+    /// <summary>Only the team's lead or a lead of a team above may change its policies.</summary>
+    TeamPolicyChangeNotAllowed,
+
+    /// <summary>The triage target is not a whole number of working days, at least 1.</summary>
+    InvalidTriageTarget,
 }

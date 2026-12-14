@@ -49,6 +49,14 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingPersonAsync(this DbContext db, long personId, Func<Task> change) =>
         db.ChangeHoldingAsync(PersonHold(personId), change);
 
+    /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the team with <paramref name="teamId" />.</summary>
+    public static Task ChangeHoldingTeamAsync(this DbContext db, long teamId, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT 1 FROM teams WHERE id = {teamId} FOR NO KEY UPDATE", change);
+
+    /// <summary>Holds the row of the team with <paramref name="teamId" /> until the open transaction ends.</summary>
+    public static Task HoldTeamAsync(this DbContext db, long teamId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM teams WHERE id = {teamId} FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>Holds the row of the person with <paramref name="personId" /> until the open transaction ends, as <see cref="ChangeHoldingPersonAsync" /> does.</summary>
     public static Task HoldPersonAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync(PersonHold(personId), cancellationToken);
