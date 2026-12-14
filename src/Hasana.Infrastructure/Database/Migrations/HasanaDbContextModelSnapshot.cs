@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214144417_AddTeamPolicies";
+    public override string LastMigrationId => "20261214154344_AddIntakeTriageTarget";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1790,6 +1790,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("due_date");
 
+                b.Property<DateTimeOffset?>("IntakeEnteredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("intake_entered_at");
+
                 b.Property<int>("ManualPushCount")
                     .HasColumnType("integer")
                     .HasColumnName("manual_push_count");
@@ -1837,6 +1841,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("SuggestedAssigneeId")
                     .HasColumnType("bigint")
                     .HasColumnName("suggested_assignee_id");
+
+                b.Property<DateTimeOffset?>("TriageTargetRemindedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("triage_target_reminded_at");
 
                 b.HasKey("Id")
                     .HasName("pk_tasks");
