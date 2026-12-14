@@ -95,5 +95,5 @@
     }
 
     private string TeamText(IReadOnlyList<TeamSummary> teams, long? teamId) =>
-        teams.FirstOrDefault(team => team.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
+        teams.FirstOrDefault(candidate => candidate.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
 }

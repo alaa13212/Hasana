@@ -115,7 +115,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             string teamName = await reviewers.PrepareRoutingAsync(task,
                 new RoutingValidation(request.CurrentRound.TeamId!.Value, request.CurrentRound.AuthorId, targetId, []),
                 cancellationToken);
-            ReviewTransition transition = new ReviewedTask(task, state).RouteDecision(request, new ReviewRouting(targetId, teamName, clock.GetUtcNow()));
+            ReviewTransition transition = new ReviewedTask(task, state).RouteDecision(request, new ReviewRouting(targetId, teamName));
             activity.Record(task, transition.Activity);
             await notices.ProduceDecisionRequestedAsync(task, targetId, cancellationToken);
         }, cancellationToken);

@@ -112,7 +112,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session) :
         return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
             deliverable.Approvals, deliverable.ApprovalsNeeded,
             reviewers.Select(reviewer => new ReviewerView(PersonSummary.From(reviewer.Person), deliverable.StandingOf(reviewer.PersonId),
-                deliverable.IsFromEarlierRound(reviewer.PersonId), reviewer.IsRequired, deliverable.IsApprovedBeforeChange(reviewer.PersonId), reviewer.TeamId)).ToList(),
+                deliverable.IsFromEarlierRound(reviewer.PersonId), reviewer.IsRequired, deliverable.IsApprovedBeforeChange(reviewer.PersonId))).ToList(),
             reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
             deliverable.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == current)).ToList(),
             rights.CanAnswer,

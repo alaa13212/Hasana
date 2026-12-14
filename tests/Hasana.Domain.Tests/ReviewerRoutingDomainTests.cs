@@ -7,7 +7,6 @@ public sealed class ReviewerRoutingDomainTests
     private const long MONA = 1;
     private const long SARA = 2;
     private const long OMAR = 3;
-    private const long HUDA = 4;
     private const long TEAM = 10;
 
     private static readonly DateTimeOffset NOW = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
@@ -64,12 +63,12 @@ public sealed class ReviewerRoutingDomainTests
         DecisionRequest request = new();
         request.Ask(new DecisionTerms("Which way?", string.Empty, [], null, new DateOnly(2026, 12, 5), TEAM), new DecisionStart(MONA, NOW));
 
-        Assert.Equal(ReviewActionDenial.RouteNotAllowed, request.CheckRoute(new ReviewViewer(SARA, false, false, false), OMAR));
+        Assert.Equal(ReviewActionDenial.RouteNotAllowed, request.CheckRoute(new ReviewViewer(SARA, false, false), OMAR));
         Assert.Equal(ReviewActionDenial.AuthorCannotDecide, request.CheckRoute(new ReviewViewer(SARA, false, false, true), MONA));
         Assert.Null(request.CheckRoute(new ReviewViewer(SARA, false, false, true), OMAR));
 
         request.Route(OMAR);
-        Assert.Equal((OMAR, (long?)null), (request.CurrentRound.DeciderId, request.CurrentRound.TeamId));
+        Assert.Equal((OMAR, null), (request.CurrentRound.DeciderId, request.CurrentRound.TeamId));
     }
 
     private static Deliverable DeliverableWith(DeliverableTerms terms)

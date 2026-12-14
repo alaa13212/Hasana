@@ -195,7 +195,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             string teamName = await reviewers.PrepareRoutingAsync(task,
                 new RoutingValidation(deliverable.TeamId!.Value, deliverable.CurrentRound.AuthorId, targetId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
                 cancellationToken);
-            ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName, clock.GetUtcNow()));
+            ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName));
             activity.Record(task, transition.Activity);
             await notices.ProduceReviewRequestedAsync(task, [targetId], cancellationToken);
         }, cancellationToken);
@@ -224,7 +224,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (candidates.All(person => person.Id != targetId))
                 throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
-            ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId, clock.GetUtcNow()));
+            ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId));
             activity.Record(task, transition.Activity);
             await notices.ProduceReviewHandedAsync(task, new ReviewHandOffNotice(deliverable.CurrentRound.AuthorId, targetId), cancellationToken);
         }, cancellationToken);

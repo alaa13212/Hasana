@@ -76,7 +76,7 @@
         Deciders.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickDecider"];
 
     private string TeamText(long? teamId) =>
-        Teams.FirstOrDefault(team => team.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
+        Teams.FirstOrDefault(candidate => candidate.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
 
     private void SetDecider(long? deciderId)
     {
