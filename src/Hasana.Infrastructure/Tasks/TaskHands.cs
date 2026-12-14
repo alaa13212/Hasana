@@ -209,9 +209,7 @@ internal sealed class TaskHands(
                 change = task.AcceptDueDate(nextDue);
         }
         else if (assignment.DueDate is { } explicitDue && explicitDue != task.DueDate)
-        {
             change = task.ChangeDueDate(explicitDue);
-        }
 
         if (change is not { } applied)
             return;
