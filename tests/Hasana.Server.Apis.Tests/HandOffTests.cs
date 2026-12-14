@@ -262,6 +262,23 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
         TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal(("Design", "Omar Salem"), (detail.AssigneeTeam!.Name, detail.Assignee!.Name));
         Assert.Null(detail.RequestChain);
+        ActivityView entry = Assert.Single(await ActivityAsync(_task), item => item.Kind == ActivityKind.HandedOff);
+        Assert.Equal(("Engineering", "Design", "Omar Salem"), (entry.From, entry.To, entry.Actor.Name));
+    }
+
+    [Fact]
+    public async Task Another_assigner_moving_the_same_assignee_to_another_team_records_AssignedToTeam()
+    {
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _omar.Id, Role = TeamRole.Member }, Ct);
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _lina.Id, Role = TeamRole.Lead }, Ct);
+
+        await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, TeamId = _design }, Ct);
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal(("Design", "Omar Salem"), (detail.AssigneeTeam!.Name, detail.Assignee!.Name));
+        Assert.Null(detail.RequestChain);
+        ActivityView entry = (await ActivityAsync(_task))[0];
+        Assert.Equal((ActivityKind.AssignedToTeam, "Design", "Lina Haddad"), (entry.Kind, entry.To, entry.Actor.Name));
     }
 
     [Fact]
