@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Hasana.Analyzers.Extensions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -117,13 +118,7 @@ public sealed class ServiceAnalyzer : DiagnosticAnalyzer
         if (type.TypeKind != TypeKind.Class || type.IsAbstract || type.SpecialType == SpecialType.System_String)
             return false;
 
-        for (INamedTypeSymbol? current = type.BaseType; current is not null && dbContext is not null; current = current.BaseType)
-        {
-            if (SymbolEqualityComparer.Default.Equals(current, dbContext))
-                return false;
-        }
-
-        return true;
+        return dbContext is null || !type.DerivesFrom(dbContext);
     }
 
     /// <summary>The classes this compilation registers: services by type, and values registered as an instance, such as settings read from configuration.</summary>

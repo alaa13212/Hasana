@@ -2,7 +2,7 @@ using Hasana.Application.LiveUpdates;
 
 namespace Hasana.Server.Client.LiveUpdates;
 
-/// <summary>The live updates this browser receives, as the changes other people make to items it shows.</summary>
+/// <summary>The live updates this browser receives when items it shows change.</summary>
 public interface IChangeFeed
 {
     /// <summary>

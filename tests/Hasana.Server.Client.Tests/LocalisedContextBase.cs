@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Bunit;
+using Hasana.Application.DependencyInjection;
 using Hasana.Domain.Localisation;
+using Hasana.RemoteService;
 using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,15 +20,17 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary>The code of every listed language, for theories that render a screen in each.</summary>
     public static readonly TheoryData<string> LANGUAGES = new(Language.LISTED.Select(language => language.Code));
 
+    /// <summary>The fake remote server backing every generated service proxy in this test.</summary>
+    protected FakeRemoteServer Server { get; } = new();
+
     protected LocalisedContextBase()
     {
         Services.AddServerClient();
+        Services.AddSingleton(Server);
+        Services.AddSingleton<IRemoteServiceInvoker>(Server);
+        Services.AddApplicationClient();
         Services.AddSingleton<IChangeFeed, StubChangeFeed>();
-        Services.AddSingleton<Application.Reviews.IReviewService, StubReviewService>();
-        Services.AddSingleton<Application.Decisions.IDecisionRequestService, StubDecisionRequestService>();
-        Services.AddSingleton<Application.Calendar.IWorkingCalendarService, StubWorkingCalendarService>();
-        Services.AddSingleton<Application.Tasks.ISubtaskSectionService, StubSubtaskSectionService>();
-        Services.AddSingleton<Application.Attachments.IAttachmentService, StubAttachmentService>();
+        DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

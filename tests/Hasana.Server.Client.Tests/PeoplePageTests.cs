@@ -3,7 +3,6 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Pages;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -11,15 +10,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
 {
     private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
 
-    private readonly StubPersonService _people = new();
-
-    public PeoplePageTests()
-    {
-        Services.AddSingleton<IPersonService>(_people);
-        _people.People.Add(new ListedPerson(StubSignInService.ADMIN.Id, StubSignInService.ADMIN.Name, "huda@alnoor.example", true, false));
-        _people.People.Add(new ListedPerson(7, "سارة", "sara@alnoor.example", false, false));
-        _people.People.Add(new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true));
-    }
+    public PeoplePageTests() => AnswerPeople(isSaraDeactivated: false);
 
     [Theory]
     [InlineData("en", "People", "Deactivate", "Deactivated")]
@@ -28,7 +19,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<PeoplePage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Equal(deactivate, page.Find("#person-7 button").TextContent);
@@ -39,13 +30,14 @@ public sealed class PeoplePageTests : LocalisedContextBase
     public void An_active_person_other_than_the_admin_can_be_deactivated()
     {
         UseLanguage("en");
-        IRenderedComponent<PeoplePage> page = RenderAs(StubSignInService.ADMIN);
-        Assert.Empty(page.FindAll($"#person-{StubSignInService.ADMIN.Id} button"));
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Assert.Empty(page.FindAll($"#person-{DefaultServerAnswers.ADMIN.Id} button"));
         Assert.Empty(page.FindAll("#person-8 button"));
 
+        AnswerPeople(isSaraDeactivated: true);
         page.Find("#person-7 button").Click();
 
-        Assert.Equal([7L], _people.Deactivations);
+        Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
         Assert.Empty(page.FindAll("#person-7 button"));
         Assert.Equal("Deactivated", page.Find("#person-7 .badge").TextContent);
     }
@@ -54,9 +46,10 @@ public sealed class PeoplePageTests : LocalisedContextBase
     public void A_refused_deactivation_says_why()
     {
         UseLanguage("en");
-        _people.DeactivateRefusal = Refusal.UnknownPerson;
-        IRenderedComponent<PeoplePage> page = RenderAs(StubSignInService.ADMIN);
+        Server.Refuse<IPersonService>(service => service.DeactivateAsync(0, default), Refusal.UnknownPerson);
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
+        AnswerPeople(isSaraDeactivated: true);
         page.Find("#person-7 button").Click();
 
         Assert.Equal("Choose a person from the list.", page.Find("[role=alert]").TextContent);
@@ -79,8 +72,16 @@ public sealed class PeoplePageTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        AssertFitsAPhone(RenderAs(StubSignInService.ADMIN));
+        AssertFitsAPhone(RenderAs(DefaultServerAnswers.ADMIN));
     }
+
+    private void AnswerPeople(bool isSaraDeactivated) =>
+        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
+        [
+            new ListedPerson(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, "huda@alnoor.example", true, false),
+            new ListedPerson(7, "سارة", "sara@alnoor.example", false, isSaraDeactivated),
+            new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true),
+        ]);
 
     private IRenderedComponent<PeoplePage> RenderAs(SignedInPerson person) =>
         Render<PeoplePage>(parameters => parameters.AddCascadingValue(person));

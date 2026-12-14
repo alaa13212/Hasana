@@ -5,7 +5,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A person whose Approve every Work review of the project's tasks takes.</summary>
 [PrimaryKey(nameof(ProjectId), nameof(PersonId))]
-public sealed class ProjectRequiredReviewer
+public sealed class ProjectRequiredReviewer : IWorkRecord
 {
     public long ProjectId { get; set; }
 

@@ -19,22 +19,11 @@ public sealed class AgentScreenTests : LocalisedContextBase
 
     private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
 
-    private readonly StubSignInService _signIn = new();
-    private readonly StubAgentConsentService _consent = new();
-    private readonly StubAgentConnectionService _connections = new();
-    private readonly StubTaskActivityService _activity = new();
     private readonly StubBrowserStorage _storage = new();
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
-    public AgentScreenTests()
-    {
-        Services.AddSingleton<ISignInService>(_signIn);
-        Services.AddSingleton<IAgentConsentService>(_consent);
-        Services.AddSingleton<IAgentConnectionService>(_connections);
-        Services.AddSingleton<ITaskActivityService>(_activity);
-        Services.AddSingleton<IBrowserStorage>(_storage);
-    }
+    public AgentScreenTests() => Services.AddSingleton<IBrowserStorage>(_storage);
 
     [Theory]
     [InlineData("en", "Connect an agent", "Read only", "Read and change", "Allow", "Cancel")]
@@ -55,7 +44,8 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void The_consent_page_names_the_client_the_organisation_and_the_return_address_and_starts_at_read_only()
     {
         UseLanguage("en");
-        _consent.View = _consent.View with { ClientName = "<b>Desk</b>", ClientHost = "desk.example" };
+        Server.Answer<IAgentConsentService, ConsentView>(service => service.DescribeAsync(default!, default),
+            DefaultServerAnswers.CONSENT with { ClientName = "<b>Desk</b>", ClientHost = "desk.example" });
 
         IRenderedComponent<ConsentPage> page = OpenConsent();
 
@@ -65,7 +55,8 @@ public sealed class AgentScreenTests : LocalisedContextBase
         Assert.Equal("http://127.0.0.1:5000/callback", page.Find("#consent-return-address").TextContent);
         Assert.NotEmpty(page.FindAll("#consent-local"));
         Assert.True(page.Find("#access-ReadOnly").HasAttribute("checked"));
-        Assert.Equal(("abc", "xyz"), (_consent.Described[0].ClientId, _consent.Described[0].State));
+        AuthorizationQuery described = Assert.Single(Server.Sent<IAgentConsentService, AuthorizationQuery>(service => service.DescribeAsync(default!, default)));
+        Assert.Equal(("abc", "xyz"), (described.ClientId, described.State));
     }
 
     [Fact]
@@ -77,7 +68,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
         page.Find("#access-ReadAndChange").Change("on");
         page.Find("#consent-allow").Click();
 
-        ApproveAgentForm approved = Assert.Single(_consent.Approved);
+        ApproveAgentForm approved = Assert.Single(Server.Sent<IAgentConsentService, ApproveAgentForm>(service => service.ApproveAsync(default!, default)));
         Assert.Equal((AgentAccess.ReadAndChange, "abc"), (approved.Access, approved.Request.ClientId));
         Assert.Equal("http://127.0.0.1:5000/callback?code=the-code", Navigation.History.First().Uri);
         Assert.True(Navigation.History.First().Options.ForceLoad);
@@ -91,7 +82,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
 
         page.Find("#consent-cancel").Click();
 
-        Assert.Single(_consent.Denied);
+        Assert.Single(Server.CallsTo<IAgentConsentService>(service => service.DenyAsync(default!, default)));
         Assert.Equal("http://127.0.0.1:5000/callback?error=access_denied", Navigation.History.First().Uri);
     }
 
@@ -101,7 +92,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void A_request_that_cannot_be_trusted_offers_nothing_to_allow(string code, string refusal)
     {
         UseLanguage(code);
-        _consent.Refusal = Refusal.UnknownAgentClient;
+        Server.Refuse<IAgentConsentService>(service => service.DescribeAsync(default!, default), Refusal.UnknownAgentClient);
 
         IRenderedComponent<ConsentPage> page = OpenConsent();
 
@@ -114,7 +105,8 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void A_faulty_request_leaves_only_by_a_link_the_person_follows()
     {
         UseLanguage("en");
-        _consent.View = _consent.View with { FaultyRequestAddress = "http://127.0.0.1:5000/callback?error=invalid_request" };
+        Server.Answer<IAgentConsentService, ConsentView>(service => service.DescribeAsync(default!, default),
+            DefaultServerAnswers.CONSENT with { FaultyRequestAddress = "http://127.0.0.1:5000/callback?error=invalid_request" });
 
         IRenderedComponent<ConsentPage> page = OpenConsent();
 
@@ -127,12 +119,12 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void A_person_not_signed_in_signs_in_first_and_is_brought_back_to_the_request()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
 
         OpenConsent();
 
         Assert.Equal(SignInPage.ROUTE, Navigation.History.First().Uri);
-        Assert.Empty(_consent.Described);
+        Assert.Empty(Server.CallsTo<IAgentConsentService>(service => service.DescribeAsync(default!, default)));
         Navigation.NavigateTo(Home.ROUTE);
         Render<PendingAgentResume>();
         Assert.Equal(ConsentPage.ROUTE + REQUEST, Navigation.History.First().Uri);
@@ -142,12 +134,13 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void A_person_who_must_add_an_authenticator_code_adds_it_first()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, StubSignInService.ADMIN, false, ShouldAddAuthenticatorCode: true);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
 
         OpenConsent();
 
         Assert.Equal(AuthenticatorCodePage.ROUTE, Navigation.History.First().Uri);
-        Assert.Empty(_consent.Described);
+        Assert.Empty(Server.CallsTo<IAgentConsentService>(service => service.DescribeAsync(default!, default)));
     }
 
     [Fact]
@@ -166,12 +159,14 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void A_provider_sign_in_that_allowed_an_agent_goes_back_to_its_client()
     {
         UseLanguage("en");
-        _signIn.AgentReturnAddress = "http://127.0.0.1:5000/callback?code=the-code";
+        string returnAddress = "http://127.0.0.1:5000/callback?code=the-code";
+        Server.Answer<ISignInService, FinishedProviderSignIn>(service => service.FinishProviderSignInAsync(default!, default),
+            new FinishedProviderSignIn(returnAddress));
         Navigation.NavigateTo(ProviderCallbackPage.ROUTE + "?code=a&state=b");
 
         Render<ProviderCallbackPage>();
 
-        Assert.Equal(_signIn.AgentReturnAddress, Navigation.History.First().Uri);
+        Assert.Equal(returnAddress, Navigation.History.First().Uri);
         Assert.True(Navigation.History.First().Options.ForceLoad);
     }
 
@@ -186,7 +181,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
 
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Equal(address, page.Find("label[for=mcp-address]").TextContent);
-        Assert.Equal(StubAgentConnectionService.MCP_ADDRESS, page.Find("#mcp-address").GetAttribute("value"));
+        Assert.Equal(DefaultServerAnswers.MCP_ADDRESS, page.Find("#mcp-address").GetAttribute("value"));
         string row = page.Find("#agent-connection-4").TextContent;
         Assert.Contains("Desk helper", row, StringComparison.Ordinal);
         Assert.Contains("https://desk.example/callback", row, StringComparison.Ordinal);
@@ -202,9 +197,11 @@ public sealed class AgentScreenTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ConnectedAgentsPage> page = Render<ConnectedAgentsPage>();
 
+        Server.Answer<IAgentConnectionService, OwnAgentConnections>(service => service.GetOwnAsync(default),
+            new OwnAgentConnections(DefaultServerAnswers.MCP_ADDRESS, []));
         page.Find("#revoke-4").Click();
 
-        Assert.Equal([4L], _connections.Revoked);
+        Assert.Equal([4L], Server.Sent<IAgentConnectionService, long>(service => service.RevokeAsync(0, default)));
         Assert.Empty(page.FindAll("#agent-connection-4"));
         Assert.Contains("No agent is connected.", page.Markup, StringComparison.Ordinal);
     }
@@ -215,20 +212,24 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void An_admin_blocks_and_unblocks_a_client_in_their_language(string code, string title, string block, string blocked, string unblock)
     {
         UseLanguage(code);
-        IRenderedComponent<AgentConnectionsPage> page = RenderAdminPage(StubSignInService.ADMIN);
+        IRenderedComponent<AgentConnectionsPage> page = RenderAdminPage(DefaultServerAnswers.ADMIN);
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Contains("سارة", page.Find("#agent-connection-4").TextContent, StringComparison.Ordinal);
         Assert.Equal(blocked, page.Find("#blocked-clients h2").TextContent);
 
         page.Find("#block-4").Click();
-        Assert.Empty(_connections.BlockedClients);
+        Assert.Empty(Server.CallsTo<IAgentConnectionService>(service => service.BlockClientAsync(0, default)));
         Assert.Equal(block, page.Find("#block-4-confirm").TextContent);
+        Server.Answer<IAgentConnectionService, AllAgentConnections>(service => service.GetAllAsync(default),
+            new AllAgentConnections([], [], [new AgentClientView(9, "Desk helper", ["https://desk.example/callback"], DefaultServerAnswers.CONNECTED.AddHours(2))]));
         page.Find("#block-4-confirm").Click();
 
-        Assert.Equal([9L], _connections.BlockedClients);
+        Assert.Equal([9L], Server.Sent<IAgentConnectionService, long>(service => service.BlockClientAsync(0, default)));
         Assert.Equal(unblock, page.Find("#unblock-9").TextContent.Trim());
+        Server.Answer<IAgentConnectionService, AllAgentConnections>(service => service.GetAllAsync(default),
+            new AllAgentConnections([], [], []));
         page.Find("#unblock-9").Click();
-        Assert.Equal([9L], _connections.Unblocked);
+        Assert.Equal([9L], Server.Sent<IAgentConnectionService, long>(service => service.UnblockClientAsync(0, default)));
         Assert.Empty(page.FindAll("#agent-client-9"));
     }
 
@@ -238,13 +239,16 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void An_admin_blocks_a_client_whose_connections_all_ended(string code, string heading)
     {
         UseLanguage(code);
-        _connections.Former.Add(new AgentClientView(12, "Desk helper", ["https://desk.example/callback"]));
-        IRenderedComponent<AgentConnectionsPage> page = RenderAdminPage(StubSignInService.ADMIN);
+        Server.Answer<IAgentConnectionService, AllAgentConnections>(service => service.GetAllAsync(default),
+            new AllAgentConnections([DefaultServerAnswers.CONNECTION], [new AgentClientView(12, "Desk helper", ["https://desk.example/callback"])], []));
+        IRenderedComponent<AgentConnectionsPage> page = RenderAdminPage(DefaultServerAnswers.ADMIN);
         Assert.Equal(heading, page.Find("#former-clients h2").TextContent);
 
+        Server.Answer<IAgentConnectionService, AllAgentConnections>(service => service.GetAllAsync(default),
+            new AllAgentConnections([DefaultServerAnswers.CONNECTION], [], [new AgentClientView(12, "Desk helper", ["https://desk.example/callback"], DefaultServerAnswers.CONNECTED.AddHours(2))]));
         page.Find("#block-client-12-confirm").Click();
 
-        Assert.Equal([12L], _connections.BlockedClients);
+        Assert.Equal([12L], Server.Sent<IAgentConnectionService, long>(service => service.BlockClientAsync(0, default)));
         Assert.Empty(page.FindAll("#former-clients"));
         Assert.NotEmpty(page.FindAll("#unblock-12"));
     }
@@ -266,15 +270,17 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void The_activity_page_lists_what_agents_did_and_where(string code, string title, string commented)
     {
         UseLanguage(code);
-        _activity.ByAgents.Add(new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example"), StubAgentConnectionService.CONNECTED));
-        Navigation.NavigateTo(AgentActivityPage.PathOf(7, StubAgentConnectionService.CONNECTED));
+        Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
+            [new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example"), DefaultServerAnswers.CONNECTED)]);
+        Navigation.NavigateTo(AgentActivityPage.PathOf(7, DefaultServerAnswers.CONNECTED));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
 
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Contains($"Sara[bot] {commented}", page.Find("#agent-activity li").TextContent, StringComparison.Ordinal);
         Assert.Equal("/projects/3?task=21", page.Find("#agent-activity a").GetAttribute("href"));
-        Assert.Equal(new AgentActivityQuery { PersonId = 7, Since = StubAgentConnectionService.CONNECTED }, Assert.Single(_activity.AgentQueries));
+        Assert.Equal(new AgentActivityQuery { PersonId = 7, Since = DefaultServerAnswers.CONNECTED },
+            Assert.Single(Server.Sent<ITaskActivityService, AgentActivityQuery>(service => service.GetByAgentsAsync(default!, default))));
     }
 
     [Theory]
@@ -285,7 +291,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
 
         AssertFitsAPhone(OpenConsent());
         AssertFitsAPhone(Render<ConnectedAgentsPage>());
-        AssertFitsAPhone(RenderAdminPage(StubSignInService.ADMIN));
+        AssertFitsAPhone(RenderAdminPage(DefaultServerAnswers.ADMIN));
         AssertFitsAPhone(Render<AgentActivityPage>());
     }
 

@@ -9,9 +9,6 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class AuthenticatorCodePageTests : LocalisedContextBase
 {
-    private readonly StubAuthenticatorCodeService _codes = new();
-
-    public AuthenticatorCodePageTests() => Services.AddSingleton<IAuthenticatorCodeService>(_codes);
 
     [Theory]
     [InlineData("en", "Authenticator code", "You have no authenticator code.", "Set up an authenticator code")]
@@ -34,20 +31,20 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
 
         page.Find("#start-setup").Click();
-        Assert.Equal(StubAuthenticatorCodeService.SETUP.Secret, page.Find("#setup-secret").TextContent);
-        Assert.Equal(StubAuthenticatorCodeService.SETUP.Address, page.Find("#setup-address").GetAttribute("href"));
+        Assert.Equal(DefaultServerAnswers.AUTHENTICATOR_SETUP.Secret, page.Find("#setup-secret").TextContent);
+        Assert.Equal(DefaultServerAnswers.AUTHENTICATOR_SETUP.Address, page.Find("#setup-address").GetAttribute("href"));
         page.Find("#add-code").Change(" 123456 ");
         page.Find("form").Submit();
 
-        AddAuthenticatorCodeForm sent = Assert.Single(_codes.Adds);
-        Assert.Equal((StubAuthenticatorCodeService.SETUP.Secret, "123456"), (sent.Secret, sent.Code.Trim()));
+        AddAuthenticatorCodeForm sent = Assert.Single(Server.Sent<IAuthenticatorCodeService, AddAuthenticatorCodeForm>(service => service.AddAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.AUTHENTICATOR_SETUP.Secret, "123456"), (sent.Secret, sent.Code.Trim()));
     }
 
     [Fact]
     public void A_code_the_server_refuses_is_said_and_nothing_changes()
     {
         UseLanguage("en");
-        _codes.Refusal = Refusal.WrongAuthenticatorCode;
+        Server.Refuse<IAuthenticatorCodeService>(service => service.AddAsync(default!, default), Refusal.WrongAuthenticatorCode);
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
         page.Find("#start-setup").Click();
 
@@ -62,7 +59,8 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
     public void A_member_with_a_code_removes_it_with_a_current_one()
     {
         UseLanguage("en");
-        _codes.Status = new AuthenticatorCodeStatus(true, true, false);
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
+            new AuthenticatorCodeStatus(true, true, false));
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
 
         Assert.Equal("Sign-in asks for a code from your authenticator app.", page.Find("#authenticator-status").TextContent);
@@ -70,14 +68,15 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
         page.Find("#remove-code").Change("654321");
         page.Find("form").Submit();
 
-        Assert.Equal("654321", Assert.Single(_codes.Removes));
+        Assert.Equal("654321", Assert.Single(Server.Sent<IAuthenticatorCodeService, RemoveAuthenticatorCodeForm>(service => service.RemoveAsync(default!, default))).Code);
     }
 
     [Fact]
     public void A_required_code_says_the_member_must_add_one_and_adding_it_goes_home()
     {
         UseLanguage("en");
-        _codes.Status = new AuthenticatorCodeStatus(true, false, true);
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
+            new AuthenticatorCodeStatus(true, false, true));
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
 
         Assert.Equal("Your workspace admin requires an authenticator code. Add one to continue.", page.Find("#authenticator-required").TextContent);
@@ -93,7 +92,8 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
     public void Without_a_password_account_there_is_nothing_to_set_up()
     {
         UseLanguage("en");
-        _codes.Status = new AuthenticatorCodeStatus(false, false, false);
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
+            new AuthenticatorCodeStatus(false, false, false));
 
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
 

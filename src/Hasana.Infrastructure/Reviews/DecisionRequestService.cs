@@ -8,22 +8,21 @@ using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
-using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class DecisionRequestService(HasanaDbContext db, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IWorkingCalendarService calendars, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
+internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskReviews reviews, ITaskReviewers reviewers, IWorkingCalendarService calendars, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
 {
     public async Task AskAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             if (task.IsClosed)
                 throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
@@ -45,16 +44,14 @@ internal sealed class DecisionRequestService(HasanaDbContext db, ITaskAccess tas
                 activity.MoveStatus(task, new StatusMove(WorkStatus.AwaitingDecision, now));
 
             await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task ChangeAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest request = Require(state, form.DecisionRequestId ?? 0);
             if (!request.IsWaiting)
@@ -74,17 +71,14 @@ internal sealed class DecisionRequestService(HasanaDbContext db, ITaskAccess tas
             activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
             if (terms.DeciderId != previousDeciderId)
                 await notices.ProduceDecisionRequestedAsync(task, terms.DeciderId, cancellationToken);
-
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public async Task DecideAsync(DecideForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest request = Require(state, form.DecisionRequestId);
             DecisionAttempt attempt = new(session.RequirePersonId(), form.Outcome, form.OptionId, form.Version, form.Answer.Trim());
@@ -95,13 +89,11 @@ internal sealed class DecisionRequestService(HasanaDbContext db, ITaskAccess tas
             request.Decide(attempt, before.At);
             activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
             await notices.ProduceDecisionAsync(task, request.CurrentRound, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
-    public Task WithdrawAsync(WithdrawDecisionRequestForm form, CancellationToken cancellationToken) => db.ChangeHoldingTasksAsync([form.TaskId], async () =>
+    public Task WithdrawAsync(WithdrawDecisionRequestForm form, CancellationToken cancellationToken) => changes.ChangeTaskAsync(form.TaskId, async task =>
     {
-        TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         DecisionRequest request = Require(state, form.DecisionRequestId);
         if (!request.IsOpen)
@@ -110,8 +102,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, ITaskAccess tas
         StatusMove before = new(state.Status, clock.GetUtcNow());
         activity.Withdraw(task, new Withdrawal([request], before.At));
         activity.FollowReviewsFrom(new ReviewedTask(task, state), before);
-        await db.SaveChangesAsync(cancellationToken);
-    });
+    }, cancellationToken);
 
     private static DecisionRequest Require(TaskReviewState state, long decisionId) =>
         state.DecisionRequests.SingleOrDefault(decision => decision.Id == decisionId) ?? throw new RefusedException(Refusal.UnknownDecision);

@@ -4,15 +4,15 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>What editing a task asks: its name and its description.</summary>
-public sealed class TaskEditForm
+/// <summary>What changing a task's description asks: the task, the new description and the one it replaces.</summary>
+public sealed class TaskDescriptionForm
 {
     public long TaskId { get; set; }
-
-    [RequiredText(Refusal.MissingTaskName, TaskItem.MAX_NAME_LENGTH)]
-    public string Name { get; set; } = string.Empty;
 
     /// <summary>The description as Markdown; the server keeps it as written.</summary>
     [MaxTextLength(Refusal.DescriptionTooLong, TaskItem.MAX_DESCRIPTION_LENGTH)]
     public string Description { get; set; } = string.Empty;
+
+    /// <summary>The description as the person last saw it.</summary>
+    public string PreviousDescription { get; set; } = string.Empty;
 }

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Hasana.Analyzers.Extensions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -46,7 +47,7 @@ public sealed class LayeringAnalyzer : DiagnosticAnalyzer
         if (isConfiguration && !layer.IsInfrastructure)
             context.ReportDiagnostic(Diagnostic.Create(Descriptors.CONFIGURATION_LAYER, type.Locations[0], type.Name));
 
-        if (layer.IsDomain || types.DbContext is null || types.DbSet is null || !DerivesFrom(type, types.DbContext))
+        if (layer.IsDomain || types.DbContext is null || types.DbSet is null || !type.DerivesFrom(types.DbContext))
             return;
 
         foreach (IPropertySymbol property in type.GetMembers().OfType<IPropertySymbol>())
@@ -58,17 +59,6 @@ public sealed class LayeringAnalyzer : DiagnosticAnalyzer
             if (SymbolEqualityComparer.Default.Equals(entity.ContainingAssembly, context.Compilation.Assembly))
                 context.ReportDiagnostic(Diagnostic.Create(Descriptors.ENTITY_LAYER, property.Locations[0], entity.Name));
         }
-    }
-
-    private static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol baseType)
-    {
-        for (INamedTypeSymbol? current = type.BaseType; current is not null; current = current.BaseType)
-        {
-            if (SymbolEqualityComparer.Default.Equals(current, baseType))
-                return true;
-        }
-
-        return false;
     }
 
     /// <summary>The EF Core types the layer rules look for; null when the compilation does not reference them.</summary>

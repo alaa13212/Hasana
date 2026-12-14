@@ -25,7 +25,7 @@ internal static class DbContextExtensions
                 await change();
                 return;
             }
-            catch (DbUpdateException exception) when (attempt < MAX_ATTEMPTS && IsLostRace(exception))
+            catch (Exception exception) when (attempt < MAX_ATTEMPTS && IsLostRace(exception))
             {
                 db.ChangeTracker.Clear();
             }
@@ -33,14 +33,19 @@ internal static class DbContextExtensions
     }
 
     /// <summary>
-    ///     Runs <paramref name="change" /> in one transaction that holds the rows of the tasks in <paramref name="taskIds" />; it
-    ///     reads what it changes and saves it, and is run again as in
-    ///     <see cref="ChangeResolvingConflictsAsync" />.
+    ///     Runs <paramref name="change" /> in one transaction that holds the rows <paramref name="hold" /> locks; it reads what it
+    ///     changes and saves it, and is run again as in <see cref="ChangeResolvingConflictsAsync" />.
     /// </summary>
-    public static Task ChangeHoldingTasksAsync(this DbContext db, long[] taskIds, Func<Task> change) =>
-        db.ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", change);
+    public static Task ChangeHoldingAsync(this DbContext db, FormattableString hold, Func<Task> change) =>
+        db.ChangeResolvingConflictsAsync(async () =>
+        {
+            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync(hold);
+            await change();
+            await transaction.CommitAsync();
+        });
 
-    /// <summary>As <see cref="ChangeHoldingTasksAsync" />, holding the row of the person with <paramref name="personId" />.</summary>
+    /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the person with <paramref name="personId" />.</summary>
     public static Task ChangeHoldingPersonAsync(this DbContext db, long personId, Func<Task> change) =>
         db.ChangeHoldingAsync(PersonHold(personId), change);
 
@@ -55,22 +60,18 @@ internal static class DbContextExtensions
     public static Task HoldPersonSharedAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {personId} FOR SHARE", cancellationToken);
 
-    /// <summary>As <see cref="ChangeHoldingTasksAsync" />, holding the row of the project with <paramref name="projectId" />.</summary>
-    public static Task ChangeHoldingProjectAsync(this DbContext db, long projectId, Func<Task> change) =>
-        db.ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = {projectId} FOR NO KEY UPDATE", change);
-
     /// <summary>
-    ///     As <see cref="ChangeHoldingTasksAsync" />, holding the row of the authorization code with <paramref name="hash" />
+    ///     As <see cref="ChangeHoldingAsync" />, holding the row of the authorization code with <paramref name="hash" />
     ///     while no client is being blocked and nobody deactivated.
     /// </summary>
     public static Task ChangeHoldingCodeAsync(this DbContext db, string hash, Func<Task> change) => db.ChangeHoldingAsync(
         $"SELECT pg_advisory_xact_lock_shared({CLIENT_BLOCK_LOCK_KEY}); SELECT 1 FROM agent_authorization_codes WHERE hash = {hash} FOR UPDATE", change);
 
-    /// <summary>As <see cref="ChangeHoldingTasksAsync" />, holding the row of the agent connection with <paramref name="connectionId" />.</summary>
+    /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the agent connection with <paramref name="connectionId" />.</summary>
     public static Task ChangeHoldingConnectionAsync(this DbContext db, long connectionId, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM agent_connections WHERE id = {connectionId} FOR NO KEY UPDATE", change);
 
-    /// <summary>As <see cref="ChangeHoldingTasksAsync" />, while no connection is being made from a code.</summary>
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while no connection is being made from a code.</summary>
     public static Task ChangeWhileNobodyConnectsAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})", change);
 
@@ -80,17 +81,18 @@ internal static class DbContextExtensions
 
     private static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
 
-    private static Task ChangeHoldingAsync(this DbContext db, FormattableString hold, Func<Task> change) =>
-        db.ChangeResolvingConflictsAsync(async () =>
-        {
-            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync();
-            await db.Database.ExecuteSqlAsync(hold);
-            await change();
-            await transaction.CommitAsync();
-        });
-
     /// <summary>Whether another save changed a row first, added the one this save adds, removed or newly referred to a row this save refers to or removes, or locked rows this save waits for while waiting for its own.</summary>
-    private static bool IsLostRace(DbUpdateException exception) =>
-        exception is DbUpdateConcurrencyException || exception.IsDuplicate()
-                                                  || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.DeadlockDetected };
+    private static bool IsLostRace(Exception exception)
+    {
+        if (exception is DbUpdateConcurrencyException)
+            return true;
+
+        for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.DeadlockDetected })
+                return true;
+        }
+
+        return false;
+    }
 }

@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
@@ -13,22 +14,22 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectFieldsTests : LocalisedContextBase
 {
-    private readonly StubCustomFieldService _fields = new();
+    private readonly List<CustomFieldSummary> _fields =
+    [
+        new CustomFieldSummary(1, "Notes", CustomFieldKind.Text, []),
+        new CustomFieldSummary(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")]),
+        new CustomFieldSummary(4, "Retired", CustomFieldKind.Number, [], false),
+    ];
+
     private readonly StubBrowserDragging _dragging = new();
     private readonly StubChangeFeed _changes = new();
 
     public ProjectFieldsTests()
     {
-        Services.AddSingleton<ICustomFieldService>(_fields);
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IChangeFeed>(_changes);
-        _fields.Fields.AddRange(
-        [
-            new CustomFieldSummary(1, "Notes", CustomFieldKind.Text, []),
-            new CustomFieldSummary(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")]),
-            new CustomFieldSummary(4, "Retired", CustomFieldKind.Number, [], false),
-        ]);
+        Server.Answer<ICustomFieldService, IReadOnlyList<CustomFieldSummary>>(service => service.GetProjectFieldsAsync(0, default), _fields);
     }
 
     [Theory]
@@ -37,7 +38,8 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
     public void The_list_speaks_its_language_and_fits_a_phone(string code, string heading, string create, string copy, string offList, string putBack, string kind)
     {
         UseLanguage(code);
-        _fields.Cloneable.Add(new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas"));
+        Server.Answer<ICustomFieldService, IReadOnlyList<CloneableField>>(service => service.GetCloneableFieldsAsync(0, default),
+            [new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas")]);
 
         IRenderedComponent<ProjectFields> list = Show();
 
@@ -62,7 +64,9 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         list.Find("#field-handle-1").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
         await list.InvokeAsync(() => _dragging.DropOnFirstAsync(new ItemDrop(3, null, 1)));
 
-        Assert.Equal([(1L, 1), (3L, -1)], _fields.Moves.Select(move => (move.FieldId, move.Places)));
+        Assert.Equal([(1L, 1), (3L, -1)],
+            Server.Sent<ICustomFieldService, MoveCustomFieldForm>(service => service.MoveCustomFieldAsync(default!, default))
+                .Select(move => (move.FieldId, move.Places)));
     }
 
     [Fact]
@@ -75,7 +79,9 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         list.Find("#unlist-field-1").Click();
         list.Find("#relist-field-4").Click();
 
-        Assert.Equal([(1L, false), (4L, true)], _fields.Listings.Select(listing => (listing.FieldId, listing.IsListed)));
+        Assert.Equal([(1L, false), (4L, true)],
+            Server.Sent<ICustomFieldService, FieldListingForm>(service => service.SetFieldListingAsync(default!, default))
+                .Select(listing => (listing.FieldId, listing.IsListed)));
     }
 
     [Fact]
@@ -94,7 +100,7 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         list.Find("#new-field-options-1-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
         list.Find("#new-field-form").Submit();
 
-        NewCustomFieldForm sent = Assert.Single(_fields.Created);
+        NewCustomFieldForm sent = Assert.Single(Server.Sent<ICustomFieldService, NewCustomFieldForm>(service => service.CreateCustomFieldAsync(default!, default)));
         Assert.Equal((5L, "Risk", CustomFieldKind.Dropdown), (sent.ProjectId, sent.Name, sent.Kind));
         Assert.Equal(["Low", "High"], sent.OptionNames);
     }
@@ -107,7 +113,7 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
 
         list.Find("#new-field-form").Submit();
 
-        Assert.Empty(_fields.Created);
+        Assert.Empty(Server.CallsTo<ICustomFieldService>(service => service.CreateCustomFieldAsync(default!, default)));
     }
 
     [Fact]
@@ -127,7 +133,7 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         Assert.NotEmpty(list.FindAll("#edit-field-3-options-2-remove"));
         list.Find("#edit-field-3-form").Submit();
 
-        EditCustomFieldForm sent = Assert.Single(_fields.Edits);
+        EditCustomFieldForm sent = Assert.Single(Server.Sent<ICustomFieldService, EditCustomFieldForm>(service => service.EditCustomFieldAsync(default!, default)));
         Assert.Equal((3L, "T-shirt size"), (sent.FieldId, sent.Name));
         Assert.Equal([new FieldOptionAnswer(11, "Big"), new FieldOptionAnswer(10, "Small"), new FieldOptionAnswer(null, "Huge")], sent.Options);
         Assert.Empty(list.FindAll("#edit-field-1-options-add"));
@@ -139,14 +145,15 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         UseLanguage("en");
 
         Assert.Empty(Show().FindAll("#copy-field-open"));
-        _fields.Cloneable.Add(new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas"));
+        Server.Answer<ICustomFieldService, IReadOnlyList<CloneableField>>(service => service.GetCloneableFieldsAsync(0, default),
+            [new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas")]);
         IRenderedComponent<ProjectFields> list = Show();
 
         Assert.Contains("Risk · Ideas", list.Find("#copy-field-source").TextContent);
         list.Find("#copy-field-source").Change("1");
         list.Find("#copy-field-form").Submit();
 
-        CloneFieldForm sent = Assert.Single(_fields.Cloned);
+        CloneFieldForm sent = Assert.Single(Server.Sent<ICustomFieldService, CloneFieldForm>(service => service.CloneCustomFieldAsync(default!, default)));
         Assert.Equal((5L, (long?)9L), (sent.ProjectId, sent.FieldId));
     }
 
@@ -154,7 +161,8 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
     public void What_the_server_refuses_is_shown()
     {
         UseLanguage("en");
-        _fields.Refusal = Refusal.DuplicateFieldName;
+        Server.Refuse<ICustomFieldService>(service => service.CreateCustomFieldAsync(default!, default), Refusal.DuplicateFieldName);
+        Server.Refuse<ICustomFieldService>(service => service.SetFieldListingAsync(default!, default), Refusal.DuplicateFieldName);
         IRenderedComponent<ProjectFields> list = Show();
 
         list.Find("#new-field-name").Change("Notes");
@@ -164,7 +172,20 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
 
         list.Find("#unlist-field-1").Click();
 
-        Assert.Contains("Another field of this project already has this name.", list.Find("#project-fields-section").TextContent);
+        IElement sectionAlert = Assert.Single(list.FindAll("#project-fields-section [role=alert]"), alert => alert.Closest("form") is null);
+        Assert.Contains("Another field of this project already has this name.", sectionAlert.TextContent);
+    }
+
+    [Fact]
+    public void Unlisting_a_field_reloads_the_list_once()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectFields> list = Show();
+        Server.ClearCalls();
+
+        list.Find("#unlist-field-1").Click();
+
+        Assert.Single(Server.CallsTo<ICustomFieldService>(service => service.GetProjectFieldsAsync(0, default)));
     }
 
     [Fact]
@@ -172,7 +193,8 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectFields> list = Show();
-        _fields.Fields.Add(new CustomFieldSummary(8, "Theme", CustomFieldKind.Text, []));
+        Server.Answer<ICustomFieldService, IReadOnlyList<CustomFieldSummary>>(service => service.GetProjectFieldsAsync(0, default),
+            [.. _fields, new CustomFieldSummary(8, "Theme", CustomFieldKind.Text, [])]);
 
         await list.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.ProjectFields, 5)));
 

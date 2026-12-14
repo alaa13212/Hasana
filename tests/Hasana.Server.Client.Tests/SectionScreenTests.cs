@@ -1,15 +1,11 @@
 using Bunit;
 using Hasana.Application.Activity;
-using Hasana.Application.Intake;
-using Hasana.Application.Calendar;
-using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -27,43 +23,31 @@ public sealed class SectionScreenTests : LocalisedContextBase
     private const long CHECKS = 52;
     private const long SHIP = 32;
 
-    private readonly StubProjectService _projects = new();
-    private readonly StubTaskService _tasks = new();
-    private readonly StubSubtaskSectionService _sections = new();
-    private readonly StubTaskHomeService _homes = new();
-    private readonly StubTaskActivityService _activity = new();
     private readonly StubBrowserDragging _dragging = new();
     private readonly StubChangeFeed _feed = new();
+    private ProjectDetail _launch = DefaultServerAnswers.LAUNCH_DETAIL with
+    {
+        Sections = [.. DefaultServerAnswers.LAUNCH_DETAIL.Sections, new SectionView(SHIP, "Ship", [])],
+    };
 
     public SectionScreenTests()
     {
-        Services.AddSingleton<IProjectService>(_projects);
-        Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<ISubtaskSectionService>(_sections);
-        Services.AddSingleton<ITaskHomeService>(_homes);
-        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
-        Services.AddSingleton<ITagService>(new StubTagService());
-        Services.AddSingleton<IFollowerService>(new StubFollowerService());
-        Services.AddSingleton<IIntakeService>(new StubIntakeService());
-        Services.AddSingleton<ICommentService>(new StubCommentService());
-        Services.AddSingleton<ITaskActivityService>(_activity);
-        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(_feed);
-        Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
-        _projects.Launch = _projects.Launch with { Sections = [.. _projects.Launch.Sections, new SectionView(SHIP, "Ship", [])] };
-        _tasks.Tasks[21] = _tasks.Tasks[21] with
-        {
-            SubtaskSections =
-            [
-                new SectionView(null, null, [new TaskRow(41, "Skeleton", WorkStatus.Done, 0)]),
-                new SectionView(RIGGING, "Rigging", [new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)]),
-                new SectionView(CHECKS, "Checks", []),
-            ],
-        };
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), _launch);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with
+            {
+                SubtaskSections =
+                [
+                    new SectionView(null, null, [new TaskRow(41, "Skeleton", WorkStatus.Done, 0)]),
+                    new SectionView(RIGGING, "Rigging", [new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)]),
+                    new SectionView(CHECKS, "Checks", []),
+                ],
+            });
     }
 
     [Theory]
@@ -90,9 +74,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
 
         foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements())
         {
-            _projects.Renames.Clear();
-            _projects.Moves.Clear();
-            _projects.Removals.Clear();
+            Server.ClearCalls();
 
             view.Find("#section-edit-31-name").Change("Finish");
             view.Find("#section-edit-31-form").Submit();
@@ -101,11 +83,15 @@ public sealed class SectionScreenTests : LocalisedContextBase
             await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(SHIP, null, 1, true)));
             view.Find("#section-remove-31").Click();
 
-            RenameSectionForm renamed = Assert.Single(_projects.Renames);
-            Assert.Equal((StubProjectService.LAUNCH, 31L, "Finish"), (renamed.OwnerId, renamed.SectionId, renamed.Name));
-            Assert.Equal([(31L, 1), (SHIP, -1)], _projects.Moves.Select(sent => (sent.SectionId, sent.Places)));
-            Assert.Equal((StubProjectService.LAUNCH, 31L), _projects.Removals.Select(sent => (sent.OwnerId, sent.SectionId)).Single());
-            Assert.Empty(_homes.Moves);
+            RenameSectionForm renamed = Assert.Single(Server.Sent<IProjectService, RenameSectionForm>(service => service.RenameSectionAsync(default!, default)));
+            Assert.Equal((DefaultServerAnswers.LAUNCH, 31L, "Finish"), (renamed.OwnerId, renamed.SectionId, renamed.Name));
+            Assert.Equal([(31L, 1), (SHIP, -1)],
+                Server.Sent<IProjectService, MoveSectionForm>(service => service.MoveSectionAsync(default!, default))
+                    .Select(sent => (sent.SectionId, sent.Places)));
+            Assert.Equal((DefaultServerAnswers.LAUNCH, 31L),
+                Server.Sent<IProjectService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default))
+                    .Select(sent => (sent.OwnerId, sent.SectionId)).Single());
+            Assert.Empty(Server.CallsTo<ITaskHomeService>(service => service.MoveTaskAsync(default!, default)));
         }
     }
 
@@ -113,7 +99,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
     public void Someone_who_may_not_change_a_project_gets_no_section_controls()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { CanEdit = false };
+        _launch = _launch with { CanEdit = false };
 
         foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements())
         {
@@ -126,7 +112,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
     public void A_refused_section_change_is_shown()
     {
         UseLanguage("en");
-        _projects.Refusal = Refusal.UnknownSection;
+        Server.Refuse<IProjectService>(service => service.RemoveSectionAsync(default!, default), Refusal.UnknownSection);
 
         foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements())
         {
@@ -140,7 +126,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
     public void A_refused_subtask_section_change_is_shown()
     {
         UseLanguage("en");
-        _sections.Refusal = Refusal.UnknownSection;
+        Server.Refuse<ISubtaskSectionService>(service => service.RemoveSectionAsync(default!, default), Refusal.UnknownSection);
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find($"#subtask-section-remove-{CHECKS}").Click();
@@ -152,14 +138,14 @@ public sealed class SectionScreenTests : LocalisedContextBase
     public void A_section_s_new_name_being_typed_is_kept_when_the_project_is_read_again_and_one_given_by_someone_else_replaces_it()
     {
         UseLanguage("en");
-        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, _projects.Launch));
+        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, _launch));
         list.Find("#section-edit-31-name").Change("Finis");
 
-        list.Render(parameters => parameters.Add(view => view.Detail, _projects.Launch with { IsPinned = true }));
+        list.Render(parameters => parameters.Add(view => view.Detail, _launch with { IsPinned = true }));
         Assert.Equal("Finis", list.Find("#section-edit-31-name").GetAttribute("value"));
 
-        SectionView renamed = _projects.Launch.Sections[1] with { Name = "Buff" };
-        list.Render(parameters => parameters.Add(view => view.Detail, _projects.Launch with { Sections = [_projects.Launch.Sections[0], renamed] }));
+        SectionView renamed = _launch.Sections[1] with { Name = "Buff" };
+        list.Render(parameters => parameters.Add(view => view.Detail, _launch with { Sections = [_launch.Sections[0], renamed] }));
         Assert.Equal("Buff", list.Find("#section-edit-31-name").GetAttribute("value"));
     }
 
@@ -167,11 +153,11 @@ public sealed class SectionScreenTests : LocalisedContextBase
     public void Dragging_is_switched_on_again_when_a_section_appears_or_goes()
     {
         UseLanguage("en");
-        ProjectDetail bare = _projects.Launch with { Sections = [_projects.Launch.Sections[0]] };
+        ProjectDetail bare = _launch with { Sections = [_launch.Sections[0]] };
         IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, bare));
         int enabled = _dragging.Enabled;
 
-        list.Render(parameters => parameters.Add(view => view.Detail, _projects.Launch));
+        list.Render(parameters => parameters.Add(view => view.Detail, _launch));
         Assert.Equal(enabled + 1, _dragging.Enabled);
 
         list.Render(parameters => parameters.Add(view => view.Detail, bare));
@@ -214,11 +200,21 @@ public sealed class SectionScreenTests : LocalisedContextBase
         pane.Find($"#subtask-name-{CHECKS}").Change("Weight test");
         pane.Find($"#subtask-form-{CHECKS}").Submit();
 
-        Assert.Equal((21L, "Polish"), _sections.Added.Select(sent => (sent.TaskId, sent.Name)).Single());
-        Assert.Equal((21L, RIGGING, "Rig"), _sections.Renames.Select(sent => (sent.OwnerId, sent.SectionId, sent.Name)).Single());
-        Assert.Equal([(RIGGING, 1), (CHECKS, -1)], _sections.Moves.Select(sent => (sent.SectionId, sent.Places)));
-        Assert.Equal((21L, CHECKS), _sections.Removals.Select(sent => (sent.OwnerId, sent.SectionId)).Single());
-        Assert.Equal((21L, (long?)CHECKS, "Weight test"), _tasks.Subtasks.Select(sent => (sent.ParentId, sent.SectionId, sent.Name)).Single());
+        Assert.Equal((21L, "Polish"),
+            Server.Sent<ISubtaskSectionService, NewSubtaskSectionForm>(service => service.AddSectionAsync(default!, default))
+                .Select(sent => (sent.TaskId, sent.Name)).Single());
+        Assert.Equal((21L, RIGGING, "Rig"),
+            Server.Sent<ISubtaskSectionService, RenameSectionForm>(service => service.RenameSectionAsync(default!, default))
+                .Select(sent => (sent.OwnerId, sent.SectionId, sent.Name)).Single());
+        Assert.Equal([(RIGGING, 1), (CHECKS, -1)],
+            Server.Sent<ISubtaskSectionService, MoveSectionForm>(service => service.MoveSectionAsync(default!, default))
+                .Select(sent => (sent.SectionId, sent.Places)));
+        Assert.Equal((21L, CHECKS),
+            Server.Sent<ISubtaskSectionService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default))
+                .Select(sent => (sent.OwnerId, sent.SectionId)).Single());
+        Assert.Equal((21L, (long?)CHECKS, "Weight test"),
+            Server.Sent<ITaskService, NewSubtaskForm>(service => service.AddSubtaskAsync(default!, default))
+                .Select(sent => (sent.ParentId, sent.SectionId, sent.Name)).Single());
     }
 
     [Fact]
@@ -235,14 +231,25 @@ public sealed class SectionScreenTests : LocalisedContextBase
 
         Assert.Equal(
             [(41L, (long?)CHECKS, (long?)null, false), (41L, RIGGING, 42L, false), (42L, null, 41L, true), (42L, CHECKS, null, false)],
-            _tasks.Moves.Select(sent => (sent.SubtaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour)));
+            Server.Sent<ITaskService, MoveSubtaskForm>(service => service.MoveSubtaskAsync(default!, default))
+                .Select(sent => (sent.SubtaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour)));
     }
 
     [Fact]
     public void Someone_who_may_not_change_a_task_reads_its_subtask_sections_without_controls()
     {
         UseLanguage("en");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanEdit = false };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with
+            {
+                CanEdit = false,
+                SubtaskSections =
+                [
+                    new SectionView(null, null, [new TaskRow(41, "Skeleton", WorkStatus.Done, 0)]),
+                    new SectionView(RIGGING, "Rigging", [new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)]),
+                    new SectionView(CHECKS, "Checks", []),
+                ],
+            });
 
         IRenderedComponent<TaskPane> pane = Show();
 
@@ -255,7 +262,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
     public void An_unfolded_row_lists_subtasks_in_section_order_without_headings()
     {
         UseLanguage("en");
-        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, _projects.Launch));
+        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, _launch));
 
         list.Find("#task-expand-21").Click();
 
@@ -268,9 +275,10 @@ public sealed class SectionScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Homes = [new TaskHomeView(StubProjectService.IDEAS, "أفكار", 9, "Later", true)] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Homes = [new TaskHomeView(DefaultServerAnswers.IDEAS, "أفكار", 9, "Later", true)] });
 
-        await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, StubProjectService.IDEAS)));
+        await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.IDEAS)));
 
         Assert.Contains("in Later", pane.Find("#task-homes").TextContent);
     }
@@ -298,15 +306,14 @@ public sealed class SectionScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
-        _activity.History.Clear();
-        _activity.History.AddRange(
+        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
         [
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.SubtaskSectionRemoved, "Inking", null, null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.SubtaskSectioned, "Outline", null, null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.SubtaskSectioned, "Outline", "Inking", null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.SubtaskSectionMoved, null, "Inking", null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.SubtaskSectionRenamed, "Ink", "Inking", null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.SubtaskSectionAdded, null, "Ink", null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionRemoved, "Inking", null, null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", null, null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", "Inking", null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionMoved, null, "Inking", null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionRenamed, "Ink", "Inking", null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionAdded, null, "Ink", null),
         ]);
 
         IRenderedComponent<TaskPane> pane = Show();
@@ -320,7 +327,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
     /// <summary>The Launch project as a List, then as a Board, each rendered when the one before it has been checked.</summary>
     private IEnumerable<IRenderedComponent<TaskArrangementBase>> Arrangements()
     {
-        yield return Render<ListView>(parameters => parameters.Add(view => view.Detail, _projects.Launch));
-        yield return Render<Board>(parameters => parameters.Add(view => view.Detail, _projects.Launch));
+        yield return Render<ListView>(parameters => parameters.Add(view => view.Detail, _launch));
+        yield return Render<Board>(parameters => parameters.Add(view => view.Detail, _launch));
     }
 }

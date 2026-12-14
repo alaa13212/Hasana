@@ -1,14 +1,9 @@
 using Bunit;
 using Hasana.Application.Sections;
-using Hasana.Application.Intake;
-using Hasana.Application.Activity;
-using Hasana.Application.Calendar;
-using Hasana.Application.Comments;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -20,29 +15,15 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class BoardTests : LocalisedContextBase
 {
-    private readonly StubProjectService _projects = new();
-    private readonly StubTaskService _tasks = new();
-    private readonly StubTaskHomeService _homes = new();
     private readonly StubBrowserDragging _board = new();
     private readonly StubBrowserElements _elements = new();
 
     public BoardTests()
     {
         ComponentFactories.AddStub<ProjectFields>();
-        Services.AddSingleton<IProjectService>(_projects);
-        Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<ITaskHomeService>(_homes);
-        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
-        Services.AddSingleton<ITagService>(new StubTagService());
-        Services.AddSingleton<IFollowerService>(new StubFollowerService());
-        Services.AddSingleton<IIntakeService>(new StubIntakeService());
-        Services.AddSingleton<ICommentService>(new StubCommentService());
-        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
-        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(_board);
-        Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
         Services.AddSingleton(TimeProvider.System);
     }
 
@@ -83,7 +64,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         page.Find("#board-task-21 .check-circle").Click();
 
-        TaskStatusForm sent = Assert.Single(_tasks.Statuses);
+        TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
         Assert.Equal((21L, WorkStatus.Done), (sent.TaskId, sent.Status));
         Assert.Empty(page.FindAll("#task-pane"));
     }
@@ -93,7 +74,8 @@ public sealed class BoardTests : LocalisedContextBase
     {
         UseLanguage("en");
         TaskRow task = new(21, "Set up the rig", WorkStatus.ToDo, 0, new PersonSummary(4, "Huda Karim", "huda@example.com"));
-        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [task])] };
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [task])] });
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -104,7 +86,8 @@ public sealed class BoardTests : LocalisedContextBase
     public void Closed_cards_are_dimmed()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.LaunchWithClosedTasks;
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_WITH_CLOSED_TASKS);
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -115,7 +98,8 @@ public sealed class BoardTests : LocalisedContextBase
     public void Grouping_under_Done_gives_the_board_a_last_column_of_the_closed_cards_that_nothing_drops_into()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.LaunchWithClosedTasks;
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_WITH_CLOSED_TASKS);
         IRenderedComponent<ProjectPage> page = Show();
 
         OpenFilter(page).Find("#group-done").Change(true);
@@ -157,12 +141,12 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Assert.True(_board.IsDragging);
 
-        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, DefaultServerAnswers.SECTION, 1)));
 
-        MoveTaskForm sent = Assert.Single(_homes.Moves);
-        Assert.Equal((21L, StubProjectService.LAUNCH, (long?)StubProjectService.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
+        MoveTaskForm sent = Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default)));
+        Assert.Equal((21L, DefaultServerAnswers.LAUNCH, (long?)DefaultServerAnswers.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
         Assert.Equal(((long?)22, false), (sent.NeighbourId, sent.IsAfterNeighbour));
-        Assert.Equal(2, _projects.Queries.Count);
+        Assert.Equal(2, Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)).Count);
     }
 
     [Fact]
@@ -171,24 +155,29 @@ public sealed class BoardTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
-        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, DefaultServerAnswers.SECTION, 2)));
         await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, null, 1)));
 
-        Assert.Equal([((long?)22, true), (null, false)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
+        Assert.Equal([((long?)22, true), (null, false)],
+            Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default))
+                .Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
     }
 
     [Fact]
     public async Task A_drop_on_a_grouped_board_names_a_neighbour_among_the_open_cards_it_shows()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.LaunchWithClosedTasks;
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_WITH_CLOSED_TASKS);
         IRenderedComponent<ProjectPage> page = Show();
         OpenFilter(page).Find("#group-done").Change(true);
 
-        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(StubProjectService.REVIEW_TASK, null, 1)));
-        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(StubProjectService.REVIEW_TASK, null, 2)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(DefaultServerAnswers.REVIEW_TASK, null, 1)));
+        await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(DefaultServerAnswers.REVIEW_TASK, null, 2)));
 
-        Assert.Equal([((long?)StubProjectService.SETUP_TASK, false), (StubProjectService.SETUP_TASK, true)], _homes.Moves.Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
+        Assert.Equal([((long?)DefaultServerAnswers.SETUP_TASK, false), (DefaultServerAnswers.SETUP_TASK, true)],
+            Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default))
+                .Select(move => (move.NeighbourId, move.IsAfterNeighbour)));
     }
 
     [Fact]
@@ -196,7 +185,7 @@ public sealed class BoardTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
-        _homes.Refusal = Refusal.ProjectChangeNotAllowed;
+        Server.Refuse<ITaskHomeService>(service => service.MoveTaskAsync(default!, default), Refusal.ProjectChangeNotAllowed);
 
         await page.InvokeAsync(() => _board.DropAsync(new ItemDrop(21, null, 2)));
 
@@ -207,7 +196,8 @@ public sealed class BoardTests : LocalisedContextBase
     public void Someone_who_may_not_change_the_project_gets_no_dragging_and_no_quick_add()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { CanEdit = false };
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -230,7 +220,7 @@ public sealed class BoardTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
         Assert.Empty(page.FindAll("#board"));
         Assert.Equal(["/projects/1", "/projects/1?view=board"], page.FindAll("#view-tabs a").Select(tab => tab.GetAttribute("href")));
@@ -245,7 +235,7 @@ public sealed class BoardTests : LocalisedContextBase
 
     private IRenderedComponent<ProjectPage> Show()
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.BoardPathOf(StubProjectService.LAUNCH));
-        return Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH));
+        return Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
     }
 }

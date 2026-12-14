@@ -18,24 +18,20 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
 
     private static readonly DateTimeOffset NINE_UTC = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly StubOrganisationSettingsService _settings = new()
-    {
-        Settings = new OrganisationSettings
-        {
-            MemberCapacity = 6,
-            BacklogCompletionWindowDays = 14,
-            DueDateReasonPresets = ["Scope changed", "Waiting on another team"],
-            AttachmentSizeLimitMegabytes = 25,
-            UploadCeilingMegabytes = 40,
-        },
-    };
-
     public OrganisationSettingsPageTests()
     {
         FakeTimeProvider browserClock = new();
         browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Asia/Riyadh"));
         Services.AddSingleton<TimeProvider>(browserClock);
-        Services.AddSingleton<IOrganisationSettingsService>(_settings);
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default),
+            new OrganisationSettings
+            {
+                MemberCapacity = 6,
+                BacklogCompletionWindowDays = 14,
+                DueDateReasonPresets = ["Scope changed", "Waiting on another team"],
+                AttachmentSizeLimitMegabytes = 25,
+                UploadCeilingMegabytes = 40,
+            });
     }
 
     [Theory]
@@ -45,7 +41,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Equal(capacity, page.Find("label[for=member-capacity]").TextContent);
@@ -59,7 +55,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         Assert.Equal("6", page.Find("#member-capacity").GetAttribute("value"));
         Assert.Equal("14", page.Find("#backlog-completion-window").GetAttribute("value"));
@@ -71,15 +67,16 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void Saving_sends_the_settings_and_shows_the_change_list_again()
     {
         UseLanguage("en");
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
-        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.MemberCapacity, From = ["6"], To = ["8"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+            [new SettingChange { Setting = OrganisationSetting.MemberCapacity, From = ["6"], To = ["8"], ChangedBy = "Huda", ChangedAt = NINE_UTC }]);
 
         page.Find("#member-capacity").Change("8");
         page.Find("#backlog-completion-window").Change("30");
         page.Find("#attachment-size-limit").Change("40");
         page.Find("form").Submit();
 
-        OrganisationSettingsForm sent = Assert.Single(_settings.Forms);
+        OrganisationSettingsForm sent = Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default)));
         Assert.Equal((8, 30, 40), (sent.MemberCapacity, sent.BacklogCompletionWindowDays, sent.AttachmentSizeLimitMegabytes));
         Assert.Equal("Changes saved.", page.Find("[role=status]").TextContent);
         Assert.Single(page.FindAll("#change-list ol > li"));
@@ -89,14 +86,14 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void Requiring_authenticator_codes_is_a_switch_the_form_sends()
     {
         UseLanguage("en");
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
         Assert.False(page.Find("#authenticator-code-required").HasAttribute("checked"));
         Assert.Equal("Require authenticator codes", page.Find("label[for=authenticator-code-required]").TextContent.Trim());
 
         page.Find("#authenticator-code-required").Change(true);
         page.Find("form").Submit();
 
-        Assert.True(Assert.Single(_settings.Forms).IsAuthenticatorCodeRequired);
+        Assert.True(Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default))).IsAuthenticatorCodeRequired);
     }
 
     [Theory]
@@ -105,16 +102,19 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void The_change_list_says_whether_authenticator_codes_went_from_off_to_on(string code, string setting, string before, string after)
     {
         UseLanguage(code);
-        _settings.Changes.Add(new SettingChange
-        {
-            Setting = OrganisationSetting.AuthenticatorCodeRequirement,
-            From = ["False"],
-            To = ["True"],
-            ChangedBy = "Huda",
-            ChangedAt = NINE_UTC,
-        });
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange
+            {
+                Setting = OrganisationSetting.AuthenticatorCodeRequirement,
+                From = ["False"],
+                To = ["True"],
+                ChangedBy = "Huda",
+                ChangedAt = NINE_UTC,
+            },
+        ]);
 
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         IElement change = page.Find("#change-list ol > li");
         Assert.Equal(setting, change.QuerySelector("p")!.TextContent);
@@ -125,7 +125,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void Presets_are_added_renamed_reordered_and_removed_while_Other_stays_last()
     {
         UseLanguage("en");
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         page.Find("#due-date-reasons-add").Click();
         page.Find("#due-date-reasons-2").Change("Priorities changed");
@@ -139,7 +139,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
         Assert.Equal("due-date-reasons-fixed", last.Id);
         Assert.Empty(last.QuerySelectorAll("input, button"));
         page.Find("form").Submit();
-        Assert.Equal(["Waiting on another team", "Scope grew"], Assert.Single(_settings.Forms).DueDateReasonPresets);
+        Assert.Equal(["Waiting on another team", "Scope grew"], Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default))).DueDateReasonPresets);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
         UseLanguage("en");
         StubBrowserDragging dragging = new();
         Services.AddSingleton<IBrowserDragging>(dragging);
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
         string?[] before = Presets(page).ToArray();
 
         await page.InvokeAsync(() => dragging.DropAsync(new ItemDrop(1, null, 1)));
@@ -160,7 +160,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void Presets_move_by_their_handles_and_no_further_than_the_ends_of_the_list()
     {
         UseLanguage("en");
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
         string?[] before = Presets(page).ToArray();
 
         page.Find("#due-date-reasons-0-handle").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
@@ -176,12 +176,12 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void A_member_capacity_under_1_is_refused_before_anything_is_sent(string code, string refusal)
     {
         UseLanguage(code);
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         page.Find("#member-capacity").Change("0");
         page.Find("form").Submit();
 
-        Assert.Empty(_settings.Forms);
+        Assert.Empty(Server.CallsTo<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default)));
         Assert.Equal(refusal, page.Find("#member-capacity-refusal").TextContent);
     }
 
@@ -189,12 +189,12 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void Two_presets_named_alike_are_refused_before_anything_is_sent()
     {
         UseLanguage("en");
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         page.Find("#due-date-reasons-1").Change("scope changed");
         page.Find("form").Submit();
 
-        Assert.Empty(_settings.Forms);
+        Assert.Empty(Server.CallsTo<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default)));
         Assert.Equal("Give each reason a different name.", page.Find("#due-date-reasons-refusal").TextContent);
     }
 
@@ -202,8 +202,8 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void A_limit_over_the_upload_ceiling_refused_by_the_server_shows_beside_its_answer()
     {
         UseLanguage("en");
-        _settings.Refusal = Refusal.InvalidAttachmentSizeLimit;
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        Server.Refuse<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default), Refusal.InvalidAttachmentSizeLimit);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         page.Find("#attachment-size-limit").Change("41");
         page.Find("form").Submit();
@@ -232,9 +232,10 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
         string code, string setting, string from, string before, string after, string date)
     {
         UseLanguage(code);
-        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.MemberCapacity, From = ["6"], To = ["8"], ChangedBy = "هدى الحربي", ChangedAt = NINE_UTC });
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+            [new SettingChange { Setting = OrganisationSetting.MemberCapacity, From = ["6"], To = ["8"], ChangedBy = "هدى الحربي", ChangedAt = NINE_UTC }]);
 
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         IElement change = page.Find("#change-list ol > li");
         Assert.Equal(setting, change.QuerySelector("p")!.TextContent);
@@ -251,16 +252,19 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void Preset_changes_list_each_name_as_it_was_typed()
     {
         UseLanguage("en");
-        _settings.Changes.Add(new SettingChange
-        {
-            Setting = OrganisationSetting.DueDateReasonPresets,
-            From = [],
-            To = ["تغير النطاق", "Waiting"],
-            ChangedBy = "Huda",
-            ChangedAt = NINE_UTC,
-        });
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange
+            {
+                Setting = OrganisationSetting.DueDateReasonPresets,
+                From = [],
+                To = ["تغير النطاق", "Waiting"],
+                ChangedBy = "Huda",
+                ChangedAt = NINE_UTC,
+            },
+        ]);
 
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         IElement[] values = page.FindAll("#change-list ol dd").ToArray();
         Assert.Equal("None", values[0].TextContent.Trim());
@@ -271,11 +275,14 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void Team_source_and_group_mapping_changes_are_written_in_words()
     {
         UseLanguage("en");
-        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.TeamSource, From = ["Hasana"], To = ["ProviderGroups"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
-        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.GroupMapping, From = [], To = ["art-staff", "Member", "Art"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
-        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.GroupMapping, From = ["admins", "WorkspaceAdmin"], To = [], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange { Setting = OrganisationSetting.TeamSource, From = ["Hasana"], To = ["ProviderGroups"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.GroupMapping, From = [], To = ["art-staff", "Member", "Art"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.GroupMapping, From = ["admins", "WorkspaceAdmin"], To = [], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+        ]);
 
-        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(StubSignInService.ADMIN);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         Assert.Equal(
             ["Team source", "Group mapping", "Group mapping"],
@@ -290,9 +297,10 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     public void The_page_fits_a_phone(string code)
     {
         UseLanguage(code);
-        _settings.Changes.Add(new SettingChange { Setting = OrganisationSetting.AttachmentSizeLimit, From = ["25"], To = ["40"], ChangedBy = "Huda", ChangedAt = NINE_UTC });
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+            [new SettingChange { Setting = OrganisationSetting.AttachmentSizeLimit, From = ["25"], To = ["40"], ChangedBy = "Huda", ChangedAt = NINE_UTC }]);
 
-        AssertFitsAPhone(RenderAs(StubSignInService.ADMIN));
+        AssertFitsAPhone(RenderAs(DefaultServerAnswers.ADMIN));
     }
 
     private IRenderedComponent<OrganisationSettingsPage> RenderAs(SignedInPerson person) =>

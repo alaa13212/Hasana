@@ -4,7 +4,7 @@ using Hasana.Domain.Names;
 namespace Hasana.Domain.Tasks;
 
 /// <summary>A short label of the workspace that projects list and their tasks carry; no two share a name, ignoring case.</summary>
-public sealed class Tag
+public sealed class Tag : IWorkRecord
 {
     public long Id { get; set; }
 

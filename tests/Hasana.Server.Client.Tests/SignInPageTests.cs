@@ -11,9 +11,8 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class SignInPageTests : LocalisedContextBase
 {
-    private readonly StubSignInService _signIn = new() { State = new SignInState(true, null, false) };
-
-    public SignInPageTests() => Services.AddSingleton<ISignInService>(_signIn);
+    public SignInPageTests() =>
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
 
     [Theory]
     [InlineData("en", "Sign in", "Email", "Password")]
@@ -40,7 +39,9 @@ public sealed class SignInPageTests : LocalisedContextBase
         page.Find("#password").Change("correct horse battery staple");
         page.Find("form").Submit();
 
-        Assert.Equal(new PasswordSignIn { Email = "huda@alnoor.example", Password = "correct horse battery staple" }, Assert.Single(_signIn.SignIns));
+        Assert.Equal(
+            new PasswordSignIn { Email = "huda@alnoor.example", Password = "correct horse battery staple" },
+            Assert.Single(Server.Sent<ISignInService, PasswordSignIn>(service => service.SignInAsync(default!, default))));
         Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
     }
 
@@ -50,7 +51,7 @@ public sealed class SignInPageTests : LocalisedContextBase
     public void A_wrong_email_or_password_is_said_in_its_language(string code, string refusal)
     {
         UseLanguage(code);
-        _signIn.Refusal = Refusal.WrongEmailOrPassword;
+        Server.Refuse<ISignInService>(service => service.SignInAsync(default!, default), Refusal.WrongEmailOrPassword);
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
 
         page.Find("form").Submit();
@@ -63,7 +64,7 @@ public sealed class SignInPageTests : LocalisedContextBase
     public void An_account_with_a_code_is_asked_for_it_and_signs_in_once_it_is_sent()
     {
         UseLanguage("en");
-        _signIn.Refusal = Refusal.AuthenticatorCodeRequired;
+        Server.Refuse<ISignInService>(service => service.SignInAsync(default!, default), Refusal.AuthenticatorCodeRequired);
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
         Assert.Empty(page.FindAll("#code"));
         page.Find("#email").Change("omar@alnoor.example");
@@ -73,10 +74,10 @@ public sealed class SignInPageTests : LocalisedContextBase
 
         Assert.Equal("Authenticator code", page.Find("label[for=code]").TextContent);
         Assert.Equal("Enter the code your authenticator app shows.", page.Find("[role=alert]").TextContent);
-        _signIn.Refusal = null;
+        Server.Answer<ISignInService>(service => service.SignInAsync(default!, default));
         page.Find("#code").Change("123456");
         page.Find("form").Submit();
-        Assert.Equal("123456", _signIn.SignIns.Last().Code);
+        Assert.Equal("123456", Server.Sent<ISignInService, PasswordSignIn>(service => service.SignInAsync(default!, default)).Last().Code);
         Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
     }
 
@@ -84,7 +85,7 @@ public sealed class SignInPageTests : LocalisedContextBase
     public void On_a_fresh_install_sign_in_goes_to_the_Setup_page()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(false, null, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(false, null, false));
 
         Render<SignInPage>();
 
@@ -95,7 +96,7 @@ public sealed class SignInPageTests : LocalisedContextBase
     public void With_a_session_sign_in_goes_home()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, StubSignInService.ADMIN, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, false));
 
         Render<SignInPage>();
 

@@ -1,7 +1,7 @@
 @attribute [Route(IntakePage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Extensions
 @inject IIntakeService Intake
 @inject NavigationManager Navigation
@@ -9,7 +9,7 @@
 
 <PaneLayout>
     <ChildContent>
-        @if (_isMissing)
+        @if (IsMissing)
         {
             <PageHeading Text="@Localizer["TeamNotFound"]"/>
         }
@@ -24,7 +24,6 @@
 
             @foreach (IntakeGroup group in _groups)
             {
-                <LiveWatch @key="@($"watch-{group.TeamId}")" Item="@(new LiveItem(LiveItemKind.Intake, group.TeamId))" OnChanged="LoadAsync"/>
                 <PageSection @key="group.TeamId" Id="@($"intake-team-{group.TeamId}")" Heading="@group.TeamName">
                     @if (group.ToReassign.Count > 0)
                     {
@@ -64,7 +63,7 @@
     <Pane>
         @if (TaskId is { } taskId)
         {
-            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="LoadAsync"/>
+            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
         }
     </Pane>
 </PaneLayout>
@@ -77,7 +76,6 @@
 
     private IReadOnlyList<IntakeGroup>? _groups;
     private long _loaded;
-    private bool _isMissing;
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -93,6 +91,9 @@
         new(TeamPage.RouteOf(TeamId), _groups![0].TeamName, IsTyped: true),
     ];
 
+    protected override IEnumerable<LiveItem> Watching =>
+        _groups?.Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId)) ?? [];
+
     /// <summary>The address of a team's Intake.</summary>
     public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/intake";
 
@@ -101,6 +102,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        await base.OnParametersSetAsync();
         if (_loaded == TeamId)
             return;
 
@@ -109,20 +111,10 @@
         await LoadAsync();
     }
 
-    private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _groups = await Intake.GetIntakeAsync(TeamId, cancellationToken);
 
-    private async Task LoadAsync()
-    {
-        _isMissing = false;
-        try
-        {
-            _groups = await Intake.GetIntakeAsync(TeamId, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _isMissing = true;
-        }
-    }
+    private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
 
     private void Open(long taskId) => Navigation.NavigateTo(PathOf(TeamId, taskId));
 

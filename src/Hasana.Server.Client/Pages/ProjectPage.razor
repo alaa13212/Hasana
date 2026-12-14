@@ -1,7 +1,7 @@
 @attribute [Route(ProjectPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
-@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
@@ -11,9 +11,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new LiveItem(LiveItemKind.Project, ProjectId))" OnChanged="ReloadAsync"/>
-
-@if (_isMissing)
+@if (IsMissing)
 {
     <PageHeading Text="@Localizer["ProjectNotFound"]"/>
 }
@@ -46,7 +44,7 @@ else
                 }
             </div>
 
-            <RefusalAlert Refusal="_refusal"/>
+            <RefusalAlert Refusal="Refusal"/>
 
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
@@ -101,8 +99,6 @@ else
     private int? _windowDays;
     private DateOnly? _since;
     private bool _isDoneGrouped;
-    private bool _isMissing;
-    private Refusal? _refusal;
     private long? _openTaskId;
     private long? _namedTaskId;
     private bool _isNameSelected;
@@ -121,6 +117,11 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
     public long? OpenTask { get; set; }
 
+    protected override IEnumerable<LiveItem> Watching =>
+        IsMissing ? [LiveItem.ProjectList]
+        : _detail is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : [];
+
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
     public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
 
@@ -129,20 +130,22 @@ else
         if (_shownProjectId != ProjectId)
             ShowAfresh();
 
+        await base.OnParametersSetAsync();
         if (OpenTask != _namedTaskId && OpenTask is { } taskId)
             await OpenAsync(taskId, false);
 
         _namedTaskId = OpenTask;
-        await ReloadAsync();
+        await LoadAsync();
     }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _detail = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = ProjectId, Filter = _filter, WindowDays = _windowDays, Since = _since }, cancellationToken);
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
     private void ShowAfresh()
     {
         _shownProjectId = ProjectId;
         _detail = null;
-        _isMissing = false;
-        _refusal = null;
         _openTaskId = null;
         _namedTaskId = null;
         _filter = null;
@@ -156,68 +159,32 @@ else
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
-    private async Task SetStatusAsync(TaskRow task, WorkStatus status)
-    {
-        _refusal = null;
-        try
-        {
-            await TaskService.SetStatusAsync(new TaskStatusForm { TaskId = task.Id, Status = status }, CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await ReloadAsync();
-    }
-
-    private async Task ReloadAsync()
-    {
-        try
-        {
-            _detail = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = ProjectId, Filter = _filter, WindowDays = _windowDays, Since = _since }, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _isMissing = true;
-        }
-    }
+    private Task SetStatusAsync(TaskRow task, WorkStatus status) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = task.Id, Status = status }, CancellationToken.None));
 
     private Task FilterAsync(TaskFilter filter)
     {
         _filter = filter;
-        return ReloadAsync();
+        return LoadAsync();
     }
 
     private Task WindowDaysAsync(int days)
     {
         _windowDays = days;
         _since = null;
-        return ReloadAsync();
+        return LoadAsync();
     }
 
     private Task SinceAsync(DateOnly? since)
     {
         _since = since;
-        return ReloadAsync();
+        return LoadAsync();
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
 
-    private async Task VisibilityAsync(ProjectVisibility visibility)
-    {
-        _refusal = null;
-        try
-        {
-            await ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await ReloadAsync();
-    }
+    private Task VisibilityAsync(ProjectVisibility visibility) =>
+        ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
 
     private Task OpenAsync(long taskId, bool isNameSelected)
     {

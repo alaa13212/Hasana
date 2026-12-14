@@ -303,7 +303,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
             () => _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
-            () => _omar.Tasks.EditTaskAsync(new TaskEditForm { TaskId = _task, Name = "Mine", Description = string.Empty }, Ct));
+            () => _omar.RenameAsync(_task, "Mine"));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
             () => _omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = subtask, Name = "Mine" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => _omar.AssignAsync(_task, _omar.Id));

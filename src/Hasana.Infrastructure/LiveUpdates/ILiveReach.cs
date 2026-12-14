@@ -1,0 +1,32 @@
+using Hasana.Application.LiveUpdates;
+using Hasana.Infrastructure.Database;
+
+namespace Hasana.Infrastructure.LiveUpdates;
+
+/// <summary>Finds which live-update items a change reaches and publishes them once its transaction commits.</summary>
+internal interface ILiveReach
+{
+    /// <summary>Captures the pending entity changes in <paramref name="db" /> before a save.</summary>
+    IReadOnlyList<PendingChange> CaptureSave(HasanaDbContext db);
+
+    /// <summary>Resolves the live-update items reached by <paramref name="changes" /> once the save has populated database-generated keys.</summary>
+    Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken);
+
+    /// <summary>The items reached when access to <paramref name="projectId" /> changes.</summary>
+    IReadOnlyList<LiveItem> ProjectAccess(long projectId);
+
+    /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>
+    IReadOnlyList<LiveItem> HandOver(HandOverReach handOver);
+
+    /// <summary>Records the project list and private project items that a membership or tree change on <paramref name="teamId" /> reaches.</summary>
+    Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Records <paramref name="items" /> for the open transaction on <paramref name="db" />, or publishes them now when none is open.</summary>
+    void Record(HasanaDbContext db, IEnumerable<LiveItem> items);
+
+    /// <summary>Drops any items buffered for an uncommitted transaction.</summary>
+    void Clear();
+
+    /// <summary>Publishes the items buffered for the transaction that just committed, and clears the buffer.</summary>
+    void PublishCommitted();
+}

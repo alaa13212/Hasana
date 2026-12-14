@@ -8,7 +8,7 @@ namespace Hasana.Domain.Reviews;
 /// <summary>One asking of a Decision request: what was asked, of whom, and what they answered.</summary>
 [Index(nameof(RequestId), nameof(Number), IsUnique = true)]
 [Index(nameof(DeciderId))]
-public sealed class DecisionRound
+public sealed class DecisionRound : IWorkRecord
 {
     /// <summary>How many working days ahead a decision is wanted by when no date is named.</summary>
     public const int DEFAULT_ANSWER_WORKING_DAYS = 2;

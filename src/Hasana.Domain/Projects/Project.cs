@@ -7,7 +7,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A project owned by one team, holding sections and tasks.</summary>
 [Index(nameof(TeamId))]
-public sealed class Project : INamed
+public sealed class Project : INamed, IWorkRecord
 {
     public long Id { get; set; }
 

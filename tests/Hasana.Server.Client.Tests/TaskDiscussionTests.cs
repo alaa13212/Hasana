@@ -4,10 +4,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
-using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -19,21 +16,13 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class TaskDiscussionTests : LocalisedContextBase
 {
-    private const long TASK = StubProjectService.SETUP_TASK;
+    private const long TASK = DefaultServerAnswers.SETUP_TASK;
 
-    private readonly StubCommentService _comments = new();
-    private readonly StubTaskActivityService _activity = new();
-    private readonly StubTaskService _tasks = new();
     private readonly StubChangeFeed _feed = new();
-    private readonly FakeTimeProvider _clock = new(StubCommentService.POSTED.AddHours(3));
+    private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED.AddHours(3));
 
     public TaskDiscussionTests()
     {
-        Services.AddSingleton<ICommentService>(_comments);
-        Services.AddSingleton<ITaskActivityService>(_activity);
-        Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<ITeamService>(new StubTeamService());
-        Services.AddSingleton<IProjectService>(new StubProjectService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(_clock);
@@ -75,11 +64,11 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public void A_comment_with_no_comments_yet_says_so()
     {
         UseLanguage("en");
-        _comments.Comments.Clear();
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), Array.Empty<CommentView>());
 
         IRenderedComponent<TaskFeed> list = ShowComments();
 
-        _activity.History.Clear();
+        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ActivityView>());
         list.Render(parameters => parameters.Add(component => component.TaskId, TASK + 1));
 
         Assert.Equal("No comments yet.", list.Find("p.text-muted").TextContent);
@@ -94,7 +83,9 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         list.Find("#comment-body").Input("Great work @team");
         list.Find("#comment-form").Submit();
 
-        Assert.Equal([(TASK, "Great work @team")], _comments.Added.Select(form => (form.TaskId, form.Body)));
+        Assert.Equal([(TASK, "Great work @team")],
+            Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))
+                .Select(form => (form.TaskId, form.Body)));
         Assert.Equal(string.Empty, list.Find("#comment-body").GetAttribute("value"));
     }
 
@@ -106,7 +97,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         list.Find("#comment-form").Submit();
 
-        Assert.Empty(_comments.Added);
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
         Assert.Contains("Write a comment", list.Markup);
     }
 
@@ -117,12 +108,15 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         IRenderedComponent<TaskFeed> list = ShowComments();
         Assert.Empty(list.FindAll("#delete-comment-1"));
 
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
+            [DefaultServerAnswers.COMMENTS[0], DefaultServerAnswers.COMMENTS[1] with { IsDeleted = true }]);
         list.Find("#delete-comment-2").Click();
 
-        Assert.Equal([2L], _comments.Deleted);
+        Assert.Equal([2L], Server.Sent<ICommentService, long>(service => service.DeleteCommentAsync(0, default)));
         Assert.Equal("This comment was deleted.", list.Find("#comment-deleted-2").TextContent);
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), DefaultServerAnswers.COMMENTS);
         list.Find("#restore-comment-2").Click();
-        Assert.Equal([2L], _comments.Restored);
+        Assert.Equal([2L], Server.Sent<ICommentService, long>(service => service.RestoreCommentAsync(0, default)));
         Assert.Empty(list.FindAll("#restore-comment-2"));
     }
 
@@ -130,7 +124,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public void A_refused_delete_says_why_and_leaves_the_comment()
     {
         UseLanguage("en");
-        _comments.Refusal = Refusal.CommentChangeNotAllowed;
+        Server.Refuse<ICommentService>(service => service.DeleteCommentAsync(0, default), Refusal.CommentChangeNotAllowed);
         IRenderedComponent<TaskFeed> list = ShowComments();
 
         list.Find("#delete-comment-2").Click();
@@ -145,7 +139,8 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskFeed> list = ShowComments();
 
-        _comments.Comments.Add(_comments.Comments[0] with { Id = 3, BodyHtml = "<p>Added elsewhere</p>" });
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
+            [.. DefaultServerAnswers.COMMENTS, DefaultServerAnswers.COMMENTS[0] with { Id = 3, BodyHtml = "<p>Added elsewhere</p>" }]);
         await list.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
 
         Assert.Contains("Added elsewhere", list.Markup);
@@ -175,7 +170,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<CommentComposer> list = Render<CommentComposer>(parameters => parameters
             .Add(component => component.TaskId, TASK)
-            .Add(component => component.ProjectId, StubProjectService.LAUNCH + 1));
+            .Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH + 1));
 
         list.Find("#mention-open").Click();
 
@@ -201,7 +196,8 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     public void A_private_mention_the_server_leaves_empty_shows_its_kind_in_the_interface_language(string code, string kind, string expected)
     {
         UseLanguage(code);
-        _comments.Comments.Add(_comments.Comments[0] with { Id = 3, BodyHtml = $"<p>See <span class=\"mention mention-private\" data-kind=\"{kind}\"></span></p>" });
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
+            [.. DefaultServerAnswers.COMMENTS, DefaultServerAnswers.COMMENTS[0] with { Id = 3, BodyHtml = $"<p>See <span class=\"mention mention-private\" data-kind=\"{kind}\"></span></p>" }]);
 
         IRenderedComponent<TaskFeed> list = ShowComments();
 
@@ -270,20 +266,17 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
-        _activity.History.Clear();
-        _activity.History.AddRange(
+        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
         [
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.FieldSet, "Size", "Large", null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.FieldCleared, "Notes", null, null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.TagAdded, null, "Urgent", null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.TagRemoved, "Urgent", null, null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeAdded, null, "Ideas", null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
-            new ActivityView(mona, StubCommentService.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeAdded, null, "Ideas", null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.TagRemoved, "Urgent", null, null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.TagAdded, null, "Urgent", null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.FieldCleared, "Notes", null, null),
+            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.FieldSet, "Size", "Large", null),
         ]);
-
-        _activity.History.Reverse();
 
         IRenderedComponent<TaskFeed> list = ShowActivity();
 
@@ -344,7 +337,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
     private IRenderedComponent<CommentComposer> ShowComposer() => Render<CommentComposer>(parameters => parameters
         .Add(component => component.TaskId, TASK)
-        .Add(component => component.ProjectId, StubProjectService.LAUNCH));
+        .Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH));
 
     /// <summary>The feed of a task with every change in it.</summary>
     private IRenderedComponent<TaskFeed> ShowActivity()

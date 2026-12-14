@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
+@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Reviews
@@ -119,7 +120,16 @@
         if (Detail.Review is not { CanChange: true } review)
             return;
 
-        _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
+        try
+        {
+            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            _options = new([], []);
+            return;
+        }
+
         Fill(review);
     }
 

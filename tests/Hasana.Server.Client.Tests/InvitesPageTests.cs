@@ -11,14 +11,11 @@ public sealed class InvitesPageTests : LocalisedContextBase
 {
     private static readonly DateTimeOffset EXPIRES = new(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly StubInviteService _invites = new();
-
     public InvitesPageTests()
     {
         FakeTimeProvider browserClock = new();
         browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Asia/Riyadh"));
         Services.AddSingleton<TimeProvider>(browserClock);
-        Services.AddSingleton<IInviteService>(_invites);
     }
 
     [Theory]
@@ -27,7 +24,8 @@ public sealed class InvitesPageTests : LocalisedContextBase
     public void Invites_speak_their_language(string code, string title, string name, string send, string expires, string resend)
     {
         UseLanguage(code);
-        _invites.Waiting.Add(new WaitingInvite(7, "سارة", "sara@alnoor.example", EXPIRES, false));
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
+            [new WaitingInvite(7, "سارة", "sara@alnoor.example", EXPIRES, false)]);
 
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
@@ -57,18 +55,18 @@ public sealed class InvitesPageTests : LocalisedContextBase
         page.Find("#invite-email").Change("omar@alnoor.example");
         page.Find("form").Submit();
 
-        InviteForm sent = Assert.Single(_invites.Invites);
+        InviteForm sent = Assert.Single(Server.Sent<IInviteService, InviteForm>(service => service.InviteAsync(default!, default)));
         Assert.Equal(("Omar Haddad", "omar@alnoor.example"), (sent.Name, sent.Email));
         Assert.Contains("not emailed", page.Find("#sent-invite").TextContent);
         Assert.Equal("Omar Haddad", page.Find("#sent-invite bdi").TextContent);
-        Assert.Equal($"http://localhost/invite/{StubInviteService.TOKEN}", page.Find("#invite-link").GetAttribute("value"));
+        Assert.Equal($"http://localhost/invite/{DefaultServerAnswers.TOKEN}", page.Find("#invite-link").GetAttribute("value"));
     }
 
     [Fact]
     public void With_email_the_admin_is_told_it_was_emailed_and_can_still_copy_the_link()
     {
         UseLanguage("en");
-        _invites.IsEmailed = true;
+        Server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, DefaultServerAnswers.TOKEN, true));
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
         page.Find("#invite-name").Change("Omar Haddad");
@@ -84,13 +82,14 @@ public sealed class InvitesPageTests : LocalisedContextBase
     public void An_expired_invite_says_so_and_can_be_resent()
     {
         UseLanguage("en");
-        _invites.Waiting.Add(new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, true));
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, true)]);
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
         Assert.Contains("Expired 15 Dec 2026", page.Find("#invite-7").TextContent);
 
         page.Find("#invite-7 button").Click();
 
-        Assert.Equal([7L], _invites.Resends);
+        Assert.Equal([7L], Server.Sent<IInviteService, long>(service => service.ResendAsync(0, default)));
         Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent);
     }
 
@@ -98,14 +97,16 @@ public sealed class InvitesPageTests : LocalisedContextBase
     public void A_refused_resend_is_explained_until_one_succeeds()
     {
         UseLanguage("en");
-        _invites.Waiting.Add(new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false));
-        _invites.ResendRefusal = Refusal.UnknownInvite;
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false)]);
+        Server.Refuse<IInviteService>(service => service.ResendAsync(0, default), Refusal.UnknownInvite);
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
         page.Find("#invite-7 button").Click();
         Assert.Single(page.FindAll("[role=alert]"));
 
-        _invites.ResendRefusal = null;
+        Server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default),
+            inviteId => new SentInvite(inviteId, DefaultServerAnswers.TOKEN, false));
         page.Find("#invite-7 button").Click();
         Assert.Empty(page.FindAll("[role=alert]"));
         Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent);
@@ -115,7 +116,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
     public void A_member_who_is_not_a_workspace_admin_is_told_so_and_sees_no_form()
     {
         UseLanguage("en");
-        _invites.ListRefusal = Refusal.NotWorkspaceAdmin;
+        Server.Refuse<IInviteService>(service => service.ListAsync(default), Refusal.NotWorkspaceAdmin);
 
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
@@ -128,7 +129,8 @@ public sealed class InvitesPageTests : LocalisedContextBase
     public void Invites_fit_a_phone(string code)
     {
         UseLanguage(code);
-        _invites.Waiting.Add(new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false));
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false)]);
 
         AssertFitsAPhone(Render<InvitesPage>());
     }

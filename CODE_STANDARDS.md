@@ -5,7 +5,7 @@
 The build and the git hooks (the same checks CI runs) enforce whatever a tool can check, and fail on any breach:
 
 - [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
-- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, and services that take concrete classes.
+- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, services that take concrete classes, and saves and bulk changes of tasks and projects outside the changes module.
 - [`BannedSymbols.txt`](BannedSymbols.txt) bans reading the system clock.
 - [`scripts/no-ponytail.sh`](scripts/no-ponytail.sh) rejects `ponytail:` comments in files the analyzers don't read.
 
@@ -67,6 +67,7 @@ Each layer depends only on the layers below it: Domain, then Application, then I
 | `Hasana.Server`, `Hasana.Server.Apis` | The host and HTTP glue, implementing interfaces from the layers below such as `ICurrentSession` | Entities |
 | `Hasana.Server.Client` | Pages, components and the browser seams it implements itself | Entities' persistence and server work |
 
+- Change an existing task or project only through `IWorkChanges` in `Hasana.Infrastructure/Changes`: it holds the row, reads it fresh, saves and tries again after a lost race. `ChangeTaskAsync`, `ChangeTaskUnderParentsAsync` and `ChangeProjectAsync` also check that the caller may make the change. The `AsReader` methods and `ChangeTaskHomeAsync` check only that the caller may read, and `ChangeTasksAsync` checks nothing, so their decision checks the right. A service gives it the decision and saves nothing itself (HSN0021). Change rows in bulk through it too (HSN0022). Every entity that is a task or project, or part of one, implements `IWorkRecord`.
 - Register each service behind an interface from a layer the table below allows (HSN0019). Its constructor takes interfaces, not concrete classes (HSN0020).
 
   | Service declared in | Implements an interface from |
@@ -214,7 +215,7 @@ Review treats these smells (Fowler, _Refactoring_, ch. 3) as judgement calls. A 
 Reviews keep finding these, and no tool catches them. Check each against the change:
 
 - **Near copies.** A second dialog, form or predicate beside one that exists. Extend the existing one.
-- **Read, decide, save.** A write that reads a task, decides and then saves lets a concurrent change slip between. Use `ChangeHoldingTasksAsync` or its siblings in `DbContextExtensions`, and test the race.
+- **Read, decide, save.** A write that reads, decides and then saves lets a concurrent change slip between. A change to a task or project goes through `IWorkChanges` (HSN0021, HSN0022); another write that decides on what it read uses `ChangeHoldingAsync` or `ChangeResolvingConflictsAsync` in `DbContextExtensions`. Test the race.
 - **Text left untrue.** A new kind or state makes glossary entries, XML comments and lists of kinds elsewhere false. Update them all.
 - **Default settings only.** Test a rule with project settings off and on, statuses set by hand, optional and Required items, and later rounds.
 - **Words to avoid.** Types, members and form fields named with a word `GLOSSARY.md` lists under _Avoid_.

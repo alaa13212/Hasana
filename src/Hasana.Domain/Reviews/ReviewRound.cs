@@ -6,7 +6,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>One submission of a deliverable for review, with the verdicts given on it.</summary>
 [Index(nameof(DeliverableId), nameof(Number), IsUnique = true)]
-public sealed class ReviewRound
+public sealed class ReviewRound : IWorkRecord
 {
     public long Id { get; set; }
 

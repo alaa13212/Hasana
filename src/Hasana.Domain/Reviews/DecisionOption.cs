@@ -5,7 +5,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>One way to go that a round of a Decision request offers, with what it costs.</summary>
 [Index(nameof(RoundId))]
-public sealed class DecisionOption
+public sealed class DecisionOption : IWorkRecord
 {
     public const int MAX_NAME_LENGTH = 200;
 

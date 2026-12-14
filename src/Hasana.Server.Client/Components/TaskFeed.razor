@@ -1,22 +1,21 @@
+@inherits ActingComponentBase
 @using Hasana.Application.Activity
 @using Hasana.Application.Comments
 @using Hasana.Application.Decisions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
-@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
 @inject ITaskActivityService History
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
 <PageSection Id="task-feed-section" Heading="@Localizer["Activity"]" HeadingLevel="3">
     <Actions>
         <ChoiceChips TValue="FeedMode" Id="feed-mode" Label="@Localizer["Activity"]" Items="MODES" ItemText="Localizer.Name" IsPicked="mode => mode == _mode" ValueChanged="mode => _mode = mode"/>
     </Actions>
     <ChildContent>
-        <RefusalAlert Refusal="_refusal"/>
+        <RefusalAlert Refusal="Refusal"/>
         @if (Review is { } review)
         {
             <div id="review-pinned" class="review-pinned">
@@ -128,11 +127,11 @@
                     </div>
                     @if (comment.IsOwn && comment.IsDeleted)
                     {
-                        <ActionButton Id="@($"restore-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => ChangeAsync(() => Comments.RestoreCommentAsync(comment.Id, CancellationToken.None))"/>
+                        <ActionButton Id="@($"restore-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => ActAsync(() => Comments.RestoreCommentAsync(comment.Id, CancellationToken.None))"/>
                     }
                     else if (comment.IsOwn)
                     {
-                        <ActionButton Id="@($"delete-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => ChangeAsync(() => Comments.DeleteCommentAsync(comment.Id, CancellationToken.None))"/>
+                        <ActionButton Id="@($"delete-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => ActAsync(() => Comments.DeleteCommentAsync(comment.Id, CancellationToken.None))"/>
                     }
                 }
             </ItemTemplate>
@@ -146,7 +145,6 @@
     private long _loaded;
     private FeedMode _mode = FeedMode.Comments;
     private IReadOnlyList<FeedEntry>? _entries;
-    private Refusal? _refusal;
 
     /// <summary>The id of the task whose comments and changes show.</summary>
     [Parameter, EditorRequired]
@@ -160,31 +158,28 @@
     [Parameter]
     public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
 
-    /// <summary>Runs once a comment's file was taken off.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
+    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Task, TaskId)];
 
-    private IReadOnlyList<FeedEntry>? Shown => _entries?
-        .Concat(Review is null ? [] : FeedEntry.Of(Review))
-        .Concat(FeedEntry.Of(DecisionRequests))
-        .Where(entry => _mode switch
-        {
-            FeedMode.All => true,
-            FeedMode.Reviews => entry.IsOfReview,
-            _ => entry.IsMain,
-        })
-        .OrderBy(entry => entry.At)
-        .ToList();
+    private IReadOnlyList<FeedEntry>? Shown => IsMissing
+        ? []
+        : _entries?
+            .Concat(Review is null ? [] : FeedEntry.Of(Review))
+            .Concat(FeedEntry.Of(DecisionRequests))
+            .Where(entry => _mode switch
+            {
+                FeedMode.All => true,
+                FeedMode.Reviews => entry.IsOfReview,
+                _ => entry.IsMain,
+            })
+            .OrderBy(entry => entry.At)
+            .ToList();
 
     /// <summary>Reads the comments and the changes again, the oldest first.</summary>
-    public async Task ReloadAsync()
-    {
-        await LoadAsync();
-        StateHasChanged();
-    }
+    public Task RefreshAsync() => ReloadAsync();
 
     protected override async Task OnParametersSetAsync()
     {
+        await base.OnParametersSetAsync();
         if (_loaded == TaskId)
             return;
 
@@ -192,39 +187,16 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            IReadOnlyList<CommentView> comments = await Comments.GetCommentsAsync(TaskId, CancellationToken.None);
-            IReadOnlyList<ActivityView> changes = await History.GetActivityAsync(TaskId, CancellationToken.None);
-            _entries = changes.Reverse().Select(FeedEntry.Of).Concat(comments.Select(FeedEntry.Of)).ToList();
-        }
-        catch (RefusedException)
-        {
-            _entries = [];
-        }
+        IReadOnlyList<CommentView> comments = await Comments.GetCommentsAsync(TaskId, cancellationToken);
+        IReadOnlyList<ActivityView> changes = await History.GetActivityAsync(TaskId, cancellationToken);
+        _entries = changes.Reverse().Select(FeedEntry.Of).Concat(comments.Select(FeedEntry.Of)).ToList();
     }
 
     private async Task ChangedAsync()
     {
-        await LoadAsync();
+        await ReloadAsync();
         await OnChanged.InvokeAsync();
-    }
-
-    /// <summary>Runs a change to a comment, shows what it was refused for, if anything, and reads the feed again.</summary>
-    private async Task ChangeAsync(Func<Task> change)
-    {
-        _refusal = null;
-        try
-        {
-            await change();
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
-
-        await LoadAsync();
     }
 }

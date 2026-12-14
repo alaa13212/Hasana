@@ -19,17 +19,6 @@ public sealed class ShellTests : LocalisedContextBase
 {
     private const string SET_ROOT_ATTRIBUTE = "document.documentElement.setAttribute";
 
-    private readonly StubSignInService _signIn = new();
-    private readonly StubPersonLanguageService _personLanguage = new();
-    private readonly StubProjectService _projects = new();
-
-    public ShellTests()
-    {
-        Services.AddSingleton<ISignInService>(_signIn);
-        Services.AddSingleton<IPersonLanguageService>(_personLanguage);
-        Services.AddSingleton<IProjectService>(_projects);
-    }
-
     [Theory]
     [InlineData("en", "Settings", "Home", "Language", "Sign out")]
     [InlineData("ar", "الإعدادات", "الرئيسية", "اللغة", "تسجيل الخروج")]
@@ -52,11 +41,14 @@ public sealed class ShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         Assert.Empty(shell.FindAll("#pinned-projects"));
 
-        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(StubProjectService.LAUNCH, true));
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsPinned = true }]);
+        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, true));
 
         Assert.Equal("Pinned projects", shell.Find("#pinned-projects .menu-title").TextContent);
         Assert.Equal("projects/1", Assert.Single(shell.FindAll("#pinned-projects a")).GetAttribute("href"));
-        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(StubProjectService.LAUNCH, false));
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), DefaultServerAnswers.PROJECTS);
+        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, false));
         Assert.Empty(shell.FindAll("#pinned-projects"));
     }
 
@@ -121,7 +113,7 @@ public sealed class ShellTests : LocalisedContextBase
     public void The_first_visit_to_a_fresh_install_goes_to_the_Setup_page()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(false, null, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(false, null, false));
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -133,7 +125,7 @@ public sealed class ShellTests : LocalisedContextBase
     public void Without_a_session_the_shell_goes_to_sign_in()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, null, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -149,7 +141,7 @@ public sealed class ShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         IElement name = shell.Find(".dropdown-content bdi[dir=auto]");
-        Assert.Equal(StubSignInService.ADMIN.Name, name.TextContent);
+        Assert.Equal(DefaultServerAnswers.ADMIN.Name, name.TextContent);
     }
 
     [Theory]
@@ -158,7 +150,8 @@ public sealed class ShellTests : LocalisedContextBase
     public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, StubSignInService.ADMIN with { IsWorkspaceAdmin = isWorkspaceAdmin }, false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN with { IsWorkspaceAdmin = isWorkspaceAdmin }, false));
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -195,7 +188,8 @@ public sealed class ShellTests : LocalisedContextBase
     public void A_person_who_must_add_an_authenticator_code_is_sent_to_add_it_before_anything_else()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, StubSignInService.ADMIN, false, ShouldAddAuthenticatorCode: true);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
 
         Render<MainLayout>();
 
@@ -206,7 +200,8 @@ public sealed class ShellTests : LocalisedContextBase
     public void On_the_authenticator_code_page_a_person_who_must_add_one_stays()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, StubSignInService.ADMIN, false, ShouldAddAuthenticatorCode: true);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
         Services.GetRequiredService<NavigationManager>().NavigateTo(AuthenticatorCodePage.ROUTE);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
@@ -223,7 +218,7 @@ public sealed class ShellTests : LocalisedContextBase
 
         shell.Find("#sign-out").Click();
 
-        Assert.Equal(1, _signIn.SignOutCount);
+        Assert.Single(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
         Assert.EndsWith("/sign-in", navigation.Uri);
         Assert.True(navigation.History.First().Options.ForceLoad);
@@ -245,7 +240,8 @@ public sealed class ShellTests : LocalisedContextBase
     public void A_person_who_is_not_a_workspace_admin_has_no_invites_in_the_menu()
     {
         UseLanguage("en");
-        _signIn.State = new SignInState(true, new SignedInPerson(2, "Omar Haddad", false), false);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, new SignedInPerson(2, "Omar Haddad", false), false));
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -260,6 +256,6 @@ public sealed class ShellTests : LocalisedContextBase
 
         shell.Find("dialog select").Change(Language.LISTED.ToList().IndexOf(Language.ARABIC).ToString(CultureInfo.InvariantCulture));
 
-        Assert.Equal([Language.ARABIC], _personLanguage.Saved);
+        Assert.Equal([Language.ARABIC], Server.Sent<IPersonLanguageService, Language?>(service => service.SaveAsync(default, default)));
     }
 }

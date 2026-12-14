@@ -7,7 +7,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A named group of a project's tasks, in the order the project lists its sections.</summary>
 [Index(nameof(ProjectId), nameof(Position))]
-public sealed class Section : ISection
+public sealed class Section : ISection, IWorkRecord
 {
     public long Id { get; set; }
 

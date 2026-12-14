@@ -6,7 +6,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>A tag on a project's list.</summary>
 [PrimaryKey(nameof(ProjectId), nameof(TagId))]
 [Index(nameof(TagId))]
-public sealed class ProjectTag
+public sealed class ProjectTag : IWorkRecord
 {
     public long ProjectId { get; set; }
 

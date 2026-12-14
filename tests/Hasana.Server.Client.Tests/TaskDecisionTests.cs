@@ -1,13 +1,8 @@
 using Bunit;
 using Hasana.Application.Activity;
-using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
-using Hasana.Application.Intake;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
-using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
@@ -24,25 +19,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
     private static readonly DateTimeOffset ASKED = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly StubTaskService _tasks = new();
-    private readonly StubReviewService _reviews = new();
-    private readonly StubDecisionRequestService _decisions = new();
-    private readonly StubTaskActivityService _history = new();
-
     public TaskDecisionTests()
     {
-        Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<IReviewService>(_reviews);
-        Services.AddSingleton<IDecisionRequestService>(_decisions);
-        Services.AddSingleton<IProjectService>(new StubProjectService());
-        Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
-        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
-        Services.AddSingleton<ITagService>(new StubTagService());
-        Services.AddSingleton<IFollowerService>(new StubFollowerService());
-        Services.AddSingleton<IIntakeService>(new StubIntakeService());
-        Services.AddSingleton<ICommentService>(new StubCommentService());
-        Services.AddSingleton<ITaskActivityService>(_history);
-        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
     }
@@ -84,8 +62,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find("#decision-decider").Change("1");
         pane.Find("#request-approval-form").Submit();
 
-        DecisionRequestForm sent = Assert.Single(_decisions.Asked);
-        Assert.Equal((TASK, QUESTION, "Two quotes came in.", StubReviewService.OMAR.Id), (sent.TaskId, sent.Question, sent.Context, sent.DeciderId));
+        DecisionRequestForm sent = Assert.Single(Server.Sent<IDecisionRequestService, DecisionRequestForm>(service => service.AskAsync(default!, default)));
+        Assert.Equal((TASK, QUESTION, "Two quotes came in.", DefaultServerAnswers.OMAR.Id), (sent.TaskId, sent.Question, sent.Context, sent.DeciderId));
         DecisionOptionForm option = Assert.Single(sent.Options);
         Assert.Equal(("Vendor A", "Cheaper, slower."), (option.Name, option.TradeOff));
         Assert.NotNull(sent.AnswerBy);
@@ -102,7 +80,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
         Assert.Contains("Write your question.", pane.Find("#request-approval-form").TextContent, StringComparison.Ordinal);
         Assert.Contains("Pick who decides.", pane.Find("#request-approval-form").TextContent, StringComparison.Ordinal);
-        Assert.Empty(_decisions.Asked);
+        Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.AskAsync(default!, default)));
     }
 
     [Theory]
@@ -151,7 +129,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find($"#decide-option-{DECISION}-32").Change(true);
         pane.Find($"#decide-form-{DECISION}").Submit();
 
-        DecideForm sent = Assert.Single(_decisions.Decisions);
+        DecideForm sent = Assert.Single(Server.Sent<IDecisionRequestService, DecideForm>(service => service.DecideAsync(default!, default)));
         Assert.Equal((TASK, DECISION, 3, DecisionOutcome.OptionPicked, (long?)32), (sent.TaskId, sent.DecisionRequestId, sent.Version, sent.Outcome, sent.OptionId));
     }
 
@@ -166,7 +144,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find($"#decide-form-{DECISION}").Submit();
 
         Assert.Contains("Write your answer or comment.", pane.Find($"#decide-form-{DECISION}").TextContent, StringComparison.Ordinal);
-        Assert.Empty(_decisions.Decisions);
+        Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.DecideAsync(default!, default)));
     }
 
     [Fact]
@@ -180,8 +158,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Equal(QUESTION, pane.Find($"#again-{DECISION}-question").GetAttribute("value"));
         pane.Find($"#ask-again-{DECISION}-form").Submit();
 
-        DecisionRequestForm sent = Assert.Single(_decisions.Asked);
-        Assert.Equal((TASK, DECISION, StubReviewService.SARA.Id), (sent.TaskId, sent.DecisionRequestId, sent.DeciderId));
+        DecisionRequestForm sent = Assert.Single(Server.Sent<IDecisionRequestService, DecisionRequestForm>(service => service.AskAsync(default!, default)));
+        Assert.Equal((TASK, DECISION, DefaultServerAnswers.SARA.Id), (sent.TaskId, sent.DecisionRequestId, sent.DeciderId));
         Assert.NotEqual(new DateOnly(2026, 12, 3), sent.AnswerBy);
     }
 
@@ -195,7 +173,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find($"#change-{DECISION}-question").Change("Which vendor, and when?");
         pane.Find($"#change-decision-{DECISION}-form").Submit();
 
-        DecisionRequestForm sent = Assert.Single(_decisions.Changes);
+        DecisionRequestForm sent = Assert.Single(Server.Sent<IDecisionRequestService, DecisionRequestForm>(service => service.ChangeAsync(default!, default)));
         Assert.Equal((DECISION, "Which vendor, and when?", new DateOnly(2026, 12, 3)), (sent.DecisionRequestId, sent.Question, sent.AnswerBy));
         Assert.Equal(["Vendor A", "Vendor B"], sent.Options.Select(option => option.Name));
     }
@@ -209,7 +187,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
         pane.Find($"#withdraw-decision-{DECISION}").Click();
 
-        WithdrawDecisionRequestForm sent = Assert.Single(_decisions.Withdrawals);
+        WithdrawDecisionRequestForm sent = Assert.Single(Server.Sent<IDecisionRequestService, WithdrawDecisionRequestForm>(service => service.WithdrawAsync(default!, default)));
         Assert.Equal((TASK, DECISION), (sent.TaskId, sent.DecisionRequestId));
     }
 
@@ -242,8 +220,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     public void The_history_says_who_changed_and_withdrew_a_request(string code, string changed, string withdrawn)
     {
         UseLanguage(code);
-        _history.History.Add(Entry(ActivityKind.DecisionWithdrawn));
-        _history.History.Add(Entry(ActivityKind.DecisionChanged));
+        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
+            [.. DefaultServerAnswers.ACTIVITY, Entry(ActivityKind.DecisionWithdrawn), Entry(ActivityKind.DecisionChanged)]);
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#feed-mode-Reviews").Change(true);
@@ -258,7 +236,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     {
         UseLanguage("en");
         Asked(Open());
-        _decisions.Refusal = Refusal.DecisionChanged;
+        Server.Refuse<IDecisionRequestService>(service => service.DecideAsync(default!, default), Refusal.DecisionChanged);
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find($"#decide-outcome-{DECISION}-OptionPicked").Change(true);
@@ -271,7 +249,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     private static ActivityView Entry(ActivityKind kind) => new(new(8, "Mona Al-Saud", "mona@alnoor.example"), ASKED, kind, null, QUESTION, null);
 
     private static DecisionRoundView Round(DecisionOutcome? outcome, string answer) =>
-        new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), StubReviewService.SARA, QUESTION, "Two quotes came in.", new DateOnly(2026, 12, 3),
+        new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), DefaultServerAnswers.SARA, QUESTION, "Two quotes came in.", new DateOnly(2026, 12, 3),
             [new(31, "Vendor A", "Cheaper, slower."), new(32, "Vendor B", string.Empty, outcome == DecisionOutcome.OptionPicked)],
             ASKED, outcome, answer, outcome is null ? null : ASKED.AddDays(1));
 
@@ -280,7 +258,9 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     private static DecisionRequestView Answered(DecisionOutcome outcome, string answer) =>
         new(DECISION, 4, true, false, false, true, [Round(outcome, answer)]);
 
-    private void Asked(DecisionRequestView decision) => _tasks.Tasks[TASK] = _tasks.Tasks[TASK] with { DecisionRequests = [decision] };
+    private void Asked(DecisionRequestView decision) =>
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = [decision] });
 
     private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
 }

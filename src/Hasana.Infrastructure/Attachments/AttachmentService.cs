@@ -11,6 +11,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -21,7 +22,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, INoticeProducer notices, IVisibility visibility, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, INoticeProducer notices, IVisibility visibility, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
     private const string KEY_FORMAT = "N";
@@ -79,19 +80,19 @@ internal sealed class AttachmentService(HasanaDbContext db, ITaskAccess tasks, I
 
     public async Task RemoveAsync(long attachmentId, CancellationToken cancellationToken)
     {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long taskId = await db.ReadableAttachments(scope).Where(attachment => attachment.Id == attachmentId).Select(attachment => (long?)attachment.TaskId)
+        ReadScope readable = await visibility.GetScopeAsync(cancellationToken);
+        long taskId = await db.ReadableAttachments(readable).Where(attachment => attachment.Id == attachmentId).Select(attachment => (long?)attachment.TaskId)
                           .SingleOrDefaultAsync(cancellationToken)
                       ?? throw new RefusedException(Refusal.UnknownAttachment);
-        await db.ChangeHoldingTasksAsync([taskId], async () =>
+        await changes.ChangeTasksAsync([taskId], async () =>
         {
+            ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
             Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownAttachment);
             await RemoveHeldAsync(attachment, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
             if (attachment.StorageKey is { } key)
                 await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     /// <summary>Takes <paramref name="attachment" /> off the place it is on, once the caller may; its task's row is held.</summary>
@@ -145,8 +146,8 @@ internal sealed class AttachmentService(HasanaDbContext db, ITaskAccess tasks, I
     /// <summary>Saves <paramref name="attachment" /> in <paramref name="place" /> once the caller may still add to it.</summary>
     private async Task<long> AttachAsync(AttachmentPlace place, Attachment attachment, CancellationToken cancellationToken)
     {
-        long addedId = 0;
-        await db.ChangeHoldingTasksAsync([place.TaskId], async () =>
+        Attachment? saved = null;
+        await changes.ChangeTasksAsync([place.TaskId], async () =>
         {
             Spot spot = await RequirePlaceAsync(place, cancellationToken);
             Attachment added = new()
@@ -175,11 +176,9 @@ internal sealed class AttachmentService(HasanaDbContext db, ITaskAccess tasks, I
             }
             else if (!place.IsForComment)
                 activity.Record(spot.Task, new ActivityChange(ActivityKind.AttachmentAdded, To: added.Name));
-
-            await db.SaveChangesAsync(cancellationToken);
-            addedId = added.Id;
-        });
-        return addedId;
+            saved = added;
+        }, cancellationToken);
+        return saved!.Id;
     }
 
     /// <summary>What <paramref name="place" /> names, refused unless the caller may add to it.</summary>

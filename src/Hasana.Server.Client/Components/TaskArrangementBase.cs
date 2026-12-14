@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Components;
 namespace Hasana.Server.Client.Components;
 
 /// <summary>A project's tasks laid out by section, as a list or a board, whose editors drag a task to another place.</summary>
-public abstract class TaskArrangementBase : ActingComponentBase, IAsyncDisposable
+public abstract class TaskArrangementBase : ActingComponentBase
 {
     protected const string DONE_KEY = "done";
 
@@ -64,12 +64,12 @@ public abstract class TaskArrangementBase : ActingComponentBase, IAsyncDisposabl
     [Inject]
     private IBrowserDragging Dragging { get; set; } = null!;
 
-    public async ValueTask DisposeAsync()
+    public override async ValueTask DisposeAsync()
     {
         if (_dragging is not null)
             await _dragging.DisposeAsync();
 
-        GC.SuppressFinalize(this);
+        await base.DisposeAsync();
     }
 
     /// <summary>What names the group of a section in element ids.</summary>

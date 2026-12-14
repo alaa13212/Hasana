@@ -19,8 +19,12 @@ public interface ITaskService
     /// <summary>Adds a subtask after the task's last one and answers its id, for whoever may change the task: those <see cref="QuickAddAsync" /> accepts, its assignee, and its assignee team's lead and Dispatchers.</summary>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a task and sets its description as Markdown, kept as written, under the same rule as <see cref="AddSubtaskAsync" />; those the description newly mentions are told.</summary>
-    Task EditTaskAsync(TaskEditForm form, CancellationToken cancellationToken);
+    /// <summary>Renames a task, under the same rule as <see cref="AddSubtaskAsync" />; the last name saved stays.</summary>
+    Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken);
+
+    /// <summary>Sets a task's description as Markdown, kept as written, under the same rule as <see cref="AddSubtaskAsync" />; those it newly mentions are told.</summary>
+    /// <remarks>Refuses with <see cref="Refusal.DescriptionChanged" /> when the description is no longer the one the caller last saw.</remarks>
+    Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The HTML a description written as <paramref name="markdown" /> would show, without saving it; refuses with

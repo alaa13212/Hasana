@@ -1,3 +1,4 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -7,62 +8,59 @@ using Hasana.Domain.Positions;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access, IActivityLog activity, IVisibility visibility) : ITaskHomeService
+internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IActivityLog activity, IVisibility visibility, ILiveReach reach) : ITaskHomeService
 {
     public async Task AddHomeAsync(AddHomeForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        if (!await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == task.Id, cancellationToken))
-            throw new RefusedException(Refusal.ProjectChangeNotAllowed);
-
         long projectId = form.ProjectId!.Value;
-        await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
-        await db.ChangeResolvingConflictsAsync(async () =>
+        await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, projectId), async task =>
         {
+            ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+            if (!await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == task.Id, cancellationToken))
+                throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+
+            await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
             await RequireSectionAsync(projectId, form.SectionId, cancellationToken);
-            if (await db.HomesOf(form.TaskId).AnyAsync(home => home.ProjectId == projectId, cancellationToken))
+            if (await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == projectId, cancellationToken))
                 return;
 
-            TaskItem joining = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(projectId, form.SectionId), cancellationToken);
-            db.TaskHomes.Add(new TaskHome { TaskId = joining.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
-            activity.Record(joining, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
-            await db.SaveChangesAsync(cancellationToken);
-        });
+            db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
+            activity.Record(task, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
+        }, cancellationToken);
     }
 
-    public async Task RemoveHomeAsync(RemoveHomeForm form, CancellationToken cancellationToken)
-    {
-        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        List<TaskHome> homes = await db.TaskHomes.Where(home => home.TaskId == task.Id).OrderBy(home => home.ProjectId).ToListAsync(cancellationToken);
-        TaskHome leaving = homes.SingleOrDefault(home => home.ProjectId == form.ProjectId) ?? throw new RefusedException(Refusal.TaskNotInProject);
-        if (task.ParentId is null && homes.Count == 1)
-            throw new RefusedException(Refusal.TaskNeedsAHome);
+    public async Task RemoveHomeAsync(RemoveHomeForm form, CancellationToken cancellationToken) =>
+        await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, form.ProjectId), async task =>
+        {
+            await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
+            List<TaskHome> homes = await db.TaskHomes.Where(home => home.TaskId == task.Id).OrderBy(home => home.ProjectId).ToListAsync(cancellationToken);
+            TaskHome leaving = homes.SingleOrDefault(home => home.ProjectId == form.ProjectId) ?? throw new RefusedException(Refusal.TaskNotInProject);
+            if (task.ParentId is null && homes.Count == 1)
+                throw new RefusedException(Refusal.TaskNeedsAHome);
 
-        homes.Remove(leaving);
-        db.TaskHomes.Remove(leaving);
-        activity.Record(task, new ActivityChange(ActivityKind.HomeRemoved, From: await ProjectNameAsync(form.ProjectId, cancellationToken), TargetId: form.ProjectId));
-        if (task.ParentId is null && task.ProjectId == leaving.ProjectId)
-            await HandOverAsync(task, homes[0].ProjectId, cancellationToken);
+            homes.Remove(leaving);
+            db.TaskHomes.Remove(leaving);
+            activity.Record(task, new ActivityChange(ActivityKind.HomeRemoved, From: await ProjectNameAsync(form.ProjectId, cancellationToken), TargetId: form.ProjectId));
+            if (task.ParentId is null && task.ProjectId == leaving.ProjectId)
+                await HandOverAsync(task, homes[0].ProjectId, cancellationToken);
 
-        await NumberSectionAsync(new SectionKey(leaving.ProjectId, leaving.SectionId), leaving, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-    }
+            await NumberSectionAsync(new SectionKey(leaving.ProjectId, leaving.SectionId), leaving, cancellationToken);
+        }, cancellationToken);
 
     public async Task MoveTaskAsync(MoveTaskForm form, CancellationToken cancellationToken) =>
-        await db.ChangeResolvingConflictsAsync(async () =>
+        await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, form.ProjectId), async task =>
         {
-            TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
             await RequireSectionAsync(form.ProjectId, form.SectionId, cancellationToken);
             TaskHome home = await db.TaskHomes.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.ProjectId == form.ProjectId, cancellationToken)
@@ -79,9 +77,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
 
             if (from != form.SectionId || fromPosition != home.Position)
                 await RecordMoveAsync(task, home, cancellationToken);
-
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        }, cancellationToken);
 
     private async Task RecordMoveAsync(TaskItem task, TaskHome home, CancellationToken cancellationToken)
     {
@@ -98,8 +94,10 @@ internal sealed class TaskHomeService(HasanaDbContext db, ITaskAccess tasks, IPr
     /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth.</summary>
     private async Task HandOverAsync(TaskItem task, long projectId, CancellationToken cancellationToken)
     {
-        await db.Tasks.Where(item => item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id))
-            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ProjectId, projectId), cancellationToken);
+        IQueryable<TaskItem> affected = db.Tasks.Where(item => item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id));
+        long[] affectedIds = await affected.Select(item => item.Id).ToArrayAsync(cancellationToken);
+        IReadOnlyList<LiveItem> items = reach.HandOver(new HandOverReach(task.ProjectId, projectId, affectedIds));
+        await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected, setters => setters.SetProperty(item => item.ProjectId, projectId), items), cancellationToken);
         task.ProjectId = projectId;
     }
 

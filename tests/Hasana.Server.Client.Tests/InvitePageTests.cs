@@ -10,9 +10,6 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class InvitePageTests : LocalisedContextBase
 {
-    private readonly StubInviteService _invites = new();
-
-    public InvitePageTests() => Services.AddSingleton<IInviteService>(_invites);
 
     [Theory]
     [InlineData("en", "Join your workspace", "At least 14 characters.", "Set password and sign in")]
@@ -24,9 +21,9 @@ public sealed class InvitePageTests : LocalisedContextBase
         IRenderedComponent<InvitePage> page = Open();
 
         Assert.Equal(title, page.Find("h1").TextContent);
-        Assert.Equal(StubInviteService.DETAILS.OrganisationName, page.Find("#invite-organisation bdi").TextContent);
-        Assert.Equal(StubInviteService.DETAILS.Name, page.Find("#invite-name bdi").TextContent);
-        Assert.Equal(StubInviteService.DETAILS.Email, page.Find("#invite-email bdi").TextContent);
+        Assert.Equal(DefaultServerAnswers.INVITE_DETAILS.OrganisationName, page.Find("#invite-organisation bdi").TextContent);
+        Assert.Equal(DefaultServerAnswers.INVITE_DETAILS.Name, page.Find("#invite-name bdi").TextContent);
+        Assert.Equal(DefaultServerAnswers.INVITE_DETAILS.Email, page.Find("#invite-email bdi").TextContent);
         Assert.Equal(hint, page.Find("#password-hint").TextContent);
         Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
     }
@@ -40,8 +37,8 @@ public sealed class InvitePageTests : LocalisedContextBase
         page.Find("#password").Change("a long and memorable passphrase");
         page.Find("form").Submit();
 
-        AcceptInviteForm sent = Assert.Single(_invites.Accepts);
-        Assert.Equal(StubInviteService.TOKEN, sent.Token);
+        AcceptInviteForm sent = Assert.Single(Server.Sent<IInviteService, AcceptInviteForm>(service => service.AcceptAsync(default!, default)));
+        Assert.Equal(DefaultServerAnswers.TOKEN, sent.Token);
         Assert.Equal("a long and memorable passphrase", sent.Password);
         Assert.Same(Language.ARABIC, sent.Language);
         Assert.Equal(Home.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
@@ -56,7 +53,7 @@ public sealed class InvitePageTests : LocalisedContextBase
         page.Find("#password").Change("13 characters");
         page.Find("form").Submit();
 
-        Assert.Empty(_invites.Accepts);
+        Assert.Empty(Server.CallsTo<IInviteService>(service => service.AcceptAsync(default!, default)));
         Assert.Equal("Use at least 14 characters.", page.Find("#password-refusal").TextContent);
     }
 
@@ -66,7 +63,8 @@ public sealed class InvitePageTests : LocalisedContextBase
     public void An_unusable_link_says_why_and_shows_no_form(Refusal refusal, string expected)
     {
         UseLanguage("en");
-        _invites.LinkRefusal = refusal;
+        Server.Refuse<IInviteService>(service => service.OpenAsync(default!, default), refusal);
+        Server.Refuse<IInviteService>(service => service.AcceptAsync(default!, default), refusal);
 
         IRenderedComponent<InvitePage> page = Open();
 
@@ -84,5 +82,5 @@ public sealed class InvitePageTests : LocalisedContextBase
     }
 
     private IRenderedComponent<InvitePage> Open() =>
-        Render<InvitePage>(parameters => parameters.Add(page => page.Token, StubInviteService.TOKEN));
+        Render<InvitePage>(parameters => parameters.Add(page => page.Token, DefaultServerAnswers.TOKEN));
 }

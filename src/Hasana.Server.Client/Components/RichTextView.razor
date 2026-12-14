@@ -1,0 +1,24 @@
+<div dir="auto" @attributes="Attributes">
+    @if (Html.Length == 0)
+    {
+        <p>@EmptyText</p>
+    }
+    else
+    {
+        <RichHtml Html="@Html"/>
+    }
+</div>
+
+@code {
+    /// <summary>The text as the server renders it.</summary>
+    [Parameter, EditorRequired]
+    public string Html { get; set; } = string.Empty;
+
+    /// <summary>What is shown when there is no text.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The id and classes of the block.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

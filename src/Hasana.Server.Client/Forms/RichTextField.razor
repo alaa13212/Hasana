@@ -33,16 +33,7 @@
         <RefusalAlert Refusal="_refusal"/>
         @if (_refusal is null)
         {
-            <div id="@RenderedId" class="rich-text min-h-32 w-full rounded-field border border-base-300 p-3" dir="auto">
-                @if (_html.Length == 0)
-                {
-                    <p>@Localizer["NoDescription"]</p>
-                }
-                else
-                {
-                    <RichHtml Html="@_html"/>
-                }
-            </div>
+            <RichTextView Html="@_html" EmptyText="@Localizer["NoDescription"]" id="@RenderedId" class="rich-text min-h-32 w-full rounded-field border border-base-300 p-3"/>
         }
     }
     else

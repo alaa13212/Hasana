@@ -1,12 +1,9 @@
 using Bunit;
 using Hasana.Application.Activity;
-using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Intake;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -20,23 +17,11 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class IntakePageTests : LocalisedContextBase
 {
-    private readonly StubIntakeService _intake = new();
-    private readonly StubTaskService _tasks = new();
     private readonly StubChangeFeed _feed = new();
 
     public IntakePageTests()
     {
-        Services.AddSingleton<IIntakeService>(_intake);
-        Services.AddSingleton<ITaskService>(_tasks);
         Services.AddSingleton<IChangeFeed>(_feed);
-        Services.AddSingleton<IProjectService>(new StubProjectService());
-        Services.AddSingleton<ITaskHomeService>(new StubTaskHomeService());
-        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
-        Services.AddSingleton<ITagService>(new StubTagService());
-        Services.AddSingleton<IFollowerService>(new StubFollowerService());
-        Services.AddSingleton<ICommentService>(new StubCommentService());
-        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
-        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
     }
@@ -66,7 +51,11 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void Tasks_to_reassign_are_listed_apart_under_their_team(string code, string heading, string assigned)
     {
         UseLanguage(code);
-        _intake.Groups[1] = _intake.Groups[1] with { ToReassign = [new ReassignmentRow(21, "Ink the hero", WorkStatus.InProgress, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"))] };
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        [
+            DefaultServerAnswers.INTAKE_GROUPS[0],
+            DefaultServerAnswers.INTAKE_GROUPS[1] with { ToReassign = [new ReassignmentRow(21, "Ink the hero", WorkStatus.InProgress, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"))] },
+        ]);
 
         IRenderedComponent<IntakePage> page = Show();
 
@@ -94,7 +83,11 @@ public sealed class IntakePageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<IntakePage> page = Show();
-        _intake.Groups[1] = _intake.Groups[1] with { Tasks = [new IntakeRow(22, "Review shots", default, null, null)] };
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        [
+            DefaultServerAnswers.INTAKE_GROUPS[0],
+            DefaultServerAnswers.INTAKE_GROUPS[1] with { Tasks = [new IntakeRow(22, "Review shots", default, null, null)] },
+        ]);
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Intake, 2)));
 
@@ -118,8 +111,10 @@ public sealed class IntakePageTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary omar = new(9, "Omar Salem", "omar@alnoor.example");
-        _tasks.Destinations.AddRange([new TeamChoice(5, "Engineering", [new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), new PersonSummary(7, "Huda Karim", "huda@alnoor.example")]), new TeamChoice(6, "Design", [omar])]);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { AssigneeTeam = new AssigneeTeam(5, "Engineering"), Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), SuggestedAssignee = omar };
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
+            [new TeamChoice(5, "Engineering", [new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), new PersonSummary(7, "Huda Karim", "huda@alnoor.example")]), new TeamChoice(6, "Design", [omar])]);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { AssigneeTeam = new AssigneeTeam(5, "Engineering"), Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), SuggestedAssignee = omar });
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
@@ -134,13 +129,16 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void Picking_a_person_of_another_team_or_a_team_sends_it()
     {
         UseLanguage("en");
-        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", [new PersonSummary(9, "Omar Salem", "omar@alnoor.example")]));
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
+            [new TeamChoice(5, "Engineering", [new PersonSummary(9, "Omar Salem", "omar@alnoor.example")])]);
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
         pane.Find("#task-assignee").Change("3");
         pane.Find("#task-team").Change("1");
 
-        Assert.Equal([(9, 5), (null, 5)], _tasks.Assignments.Select(sent => (sent.PersonId, sent.TeamId)));
+        Assert.Equal([(9, 5), (null, 5)],
+            Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))
+                .Select(sent => (sent.PersonId, sent.TeamId)));
     }
 
     [Theory]
@@ -149,7 +147,8 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void The_assignee_returns_their_task_with_a_note(string code, string title, string question)
     {
         UseLanguage(code);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanReturn = true };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanReturn = true });
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
         Assert.Equal(title, pane.Find("#return-task-open").TextContent.Trim());
@@ -157,7 +156,7 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#return-note").Change("Away next week");
         pane.Find("#return-task-form").Submit();
 
-        ReturnTaskForm sent = Assert.Single(_tasks.Returns);
+        ReturnTaskForm sent = Assert.Single(Server.Sent<ITaskService, ReturnTaskForm>(service => service.ReturnTaskAsync(default!, default)));
         Assert.Equal((21L, "Away next week"), (sent.TaskId, sent.Note));
     }
 
@@ -167,8 +166,10 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void The_assignee_hands_their_task_off_to_another_team(string code, string title, string question)
     {
         UseLanguage(code);
-        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanReturn = true };
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
+            [new TeamChoice(5, "Engineering", [])]);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanReturn = true });
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
         Assert.Equal(title, pane.Find("#hand-off-task-open").TextContent.Trim());
@@ -176,7 +177,7 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#hand-off-team").Change("1");
         pane.Find("#hand-off-task-form").Submit();
 
-        SendToTeamForm sent = Assert.Single(_tasks.HandOffs);
+        SendToTeamForm sent = Assert.Single(Server.Sent<ITaskService, SendToTeamForm>(service => service.HandOffAsync(default!, default)));
         Assert.Equal((21L, 5L), (sent.TaskId, sent.TeamId));
     }
 
@@ -186,8 +187,10 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void Only_the_assignee_is_offered_a_hand_off(bool canReturn, bool canAssign)
     {
         UseLanguage("en");
-        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { CanReturn = canReturn, CanAssign = canAssign };
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
+            [new TeamChoice(5, "Engineering", [])]);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanReturn = canReturn, CanAssign = canAssign });
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(open => open.TaskId, 21));
 
@@ -201,7 +204,8 @@ public sealed class IntakePageTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { RequestChain = [mona, new PersonSummary(9, "Omar Salem", "omar@alnoor.example")] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { RequestChain = [mona, new PersonSummary(9, "Omar Salem", "omar@alnoor.example")] });
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
         IRenderedComponent<ActivitySentence> entry = Render<ActivitySentence>(parameters => parameters
@@ -227,7 +231,8 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void A_subtask_whose_parent_the_person_may_not_read_still_shows()
     {
         UseLanguage("en");
-        _tasks.Tasks[41] = _tasks.Tasks[41] with { ParentId = 999 };
+        Server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default),
+            taskId => taskId == 41 ? DefaultServerAnswers.SKELETON_TASK_DETAIL with { ParentId = 999 } : throw new RefusedException(Refusal.UnknownTask));
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 41));
 
@@ -283,11 +288,11 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#decline-reason").Change("Out of scope");
         pane.Find("#decline-task-form").Submit();
 
-        Assert.Equal(21, Assert.Single(_intake.Claims));
-        AskRequesterForm question = Assert.Single(_intake.Questions);
-        SendToTeamForm forwarded = Assert.Single(_intake.Forwards);
-        MergeDuplicateForm merged = Assert.Single(_intake.Merges);
-        DeclineForm declined = Assert.Single(_intake.Declines);
+        Assert.Equal(21, Assert.Single(Server.Sent<IIntakeService, long>(service => service.ClaimAsync(0, default))));
+        AskRequesterForm question = Assert.Single(Server.Sent<IIntakeService, AskRequesterForm>(service => service.AskRequesterAsync(default!, default)));
+        SendToTeamForm forwarded = Assert.Single(Server.Sent<IIntakeService, SendToTeamForm>(service => service.ForwardAsync(default!, default)));
+        MergeDuplicateForm merged = Assert.Single(Server.Sent<IIntakeService, MergeDuplicateForm>(service => service.MergeAsync(default!, default)));
+        DeclineForm declined = Assert.Single(Server.Sent<IIntakeService, DeclineForm>(service => service.DeclineAsync(default!, default)));
         Assert.Equal((21L, "Which hero?"), (question.TaskId, question.Question));
         Assert.Equal((21L, 5L), (forwarded.TaskId, forwarded.TeamId));
         Assert.Equal((21L, 31L), (merged.TaskId, merged.OriginalId));
@@ -298,7 +303,7 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void A_refused_claim_says_why()
     {
         UseLanguage("en");
-        _intake.ClaimRefusal = Refusal.NotInIntake;
+        Server.Refuse<IIntakeService>(service => service.ClaimAsync(0, default), Refusal.NotInIntake);
         IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: false, CanClaim: true));
 
         pane.Find("#claim-task").Click();
@@ -328,8 +333,10 @@ public sealed class IntakePageTests : LocalisedContextBase
 
     private IRenderedComponent<TaskPane> ShowTriaged(TriageRights rights)
     {
-        _tasks.Destinations.Add(new TeamChoice(5, "Engineering", []));
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Triage = rights, Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") };
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
+            [new TeamChoice(5, "Engineering", [])]);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Triage = rights, Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") });
         return Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
     }
 

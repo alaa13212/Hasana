@@ -1,0 +1,384 @@
+using Hasana.Application.About;
+using Hasana.Application.Activity;
+using Hasana.Application.Agents;
+using Hasana.Application.Attachments;
+using Hasana.Application.AuthenticatorCodes;
+using Hasana.Application.Calendar;
+using Hasana.Application.Comments;
+using Hasana.Application.Decisions;
+using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
+using Hasana.Application.Invites;
+using Hasana.Application.Localisation;
+using Hasana.Application.PasswordResets;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
+using Hasana.Application.Sections;
+using Hasana.Application.Settings;
+using Hasana.Application.Setup;
+using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
+using Hasana.Application.TeamSources;
+using Hasana.Application.Teams;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Agents;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>The shared sample data and default server answers used by every screen test.</summary>
+internal static class DefaultServerAnswers
+{
+    public const long LAUNCH = 1;
+    public const long IDEAS = 2;
+    public const long SETUP_TASK = 21;
+    public const long REVIEW_TASK = 22;
+    private const long SHIPPED_TASK = 23;
+    private const long DROPPED_TASK = 24;
+    public const long SECTION = 31;
+    private const long SKELETON_TASK = 41;
+
+    public const long ART = 1;
+    public const long CHARACTERS = 2;
+    public const long RIGGING = 3;
+    public const long ENGINEERING = 4;
+
+    public const long SIZE_LIMIT = 10 * 1024 * 1024;
+    public const string MCP_ADDRESS = "https://hasana.alnoor.example/mcp";
+    public const string TOKEN = "secret-token";
+    public const string PROVIDER_ADDRESS = "https://login.alnoor.example/authorize?state=abc";
+
+    public static readonly DateTimeOffset POSTED = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
+    public static readonly DateTimeOffset CONNECTED = POSTED;
+
+    public static readonly SignedInPerson ADMIN = new(1, "هدى الحربي", true);
+    private static readonly TeamRights ADMIN_RIGHTS = new(null, TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move);
+
+    public static readonly PersonSummary HUDA = new(10, "هدى الحربي", "huda@alnoor.example");
+    public static readonly PersonSummary SAAD = new(11, "Saad Al-Qahtani", "saad@alnoor.example");
+    public static readonly PersonSummary MONA = new(12, "منى السعود", "mona@alnoor.example");
+    public static readonly PersonSummary SARA = new(11, "Sara Nasser", "sara@alnoor.example");
+    public static readonly PersonSummary OMAR = new(12, "Omar Salem", "omar@alnoor.example");
+
+    private static readonly PersonSummary HUDA_AL_HARBI = new(7, "هدى الحربي", "huda@alnoor.example");
+    private static readonly PersonSummary HUDA_KARIM = new(7, "Huda Karim", "huda@alnoor.example");
+    private static readonly PersonSummary MONA_AL_SAUD = new(8, "Mona Al-Saud", "mona@alnoor.example");
+
+    public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example");
+    public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", "هدى الحربي");
+
+    public static readonly AgentConnectionView CONNECTION = new(
+        4, 9, "Desk helper", "https://desk.example/callback", CONNECTED, CONNECTED.AddHours(1),
+        AgentAccess.ReadOnly, new PersonSummary(7, "سارة", "sara@alnoor.example"));
+
+    public static readonly IReadOnlyList<ProjectSummary> PROJECTS =
+    [
+        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ProjectVisibility.Public, ART, "Art"),
+        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, CHARACTERS, "الشخصيات"),
+    ];
+
+    public static readonly ProjectDetail LAUNCH_DETAIL = new(
+        LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, CHARACTERS, "الشخصيات", true, TaskFilter.All, 14, null,
+        [
+            new SectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
+            new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
+        ]);
+
+    public static readonly ProjectDetail LAUNCH_WITH_CLOSED_TASKS = LAUNCH_DETAIL with
+    {
+        Sections =
+        [
+            new SectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2), new TaskRow(SHIPPED_TASK, "Ship the rig", WorkStatus.Done, 0)]),
+            new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0), new TaskRow(DROPPED_TASK, "Drop the cape", WorkStatus.Rejected, 0)]),
+        ],
+    };
+
+    public static readonly TeamList TEAM_LIST = new(true,
+    [
+        new TeamSummary(ART, "Art", null, ADMIN_RIGHTS),
+        new TeamSummary(CHARACTERS, "الشخصيات", ART, ADMIN_RIGHTS),
+        new TeamSummary(ENGINEERING, "Engineering", null, ADMIN_RIGHTS),
+        new TeamSummary(RIGGING, "Rigging", CHARACTERS, ADMIN_RIGHTS),
+    ]);
+
+    private static readonly IReadOnlyList<TeamMember> CHARACTERS_MEMBERS =
+    [
+        new TeamMember(SAAD.Id, SAAD.Name, TeamRole.Lead),
+        new TeamMember(MONA.Id, MONA.Name, TeamRole.Member),
+    ];
+
+    public static readonly TaskDetail SETUP_TASK_DETAIL = new(
+        SETUP_TASK, LAUNCH, "Launch", null, "Set up the rig",
+        "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,
+        [new SectionView(null, null, [new TaskRow(SKELETON_TASK, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)])], null, true,
+        [new TaskHomeView(IDEAS, "أفكار", null, null, true)],
+        [
+            new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null),
+            new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null),
+            new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11),
+        ],
+        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true);
+
+    private static readonly TaskDetail REVIEW_TASK_DETAIL = new(
+        REVIEW_TASK, LAUNCH, "Launch", null, "Review shots",
+        string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
+
+    public static readonly TaskDetail SKELETON_TASK_DETAIL = new(
+        SKELETON_TASK, LAUNCH, "Launch", SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true,
+        [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
+
+    public static readonly IReadOnlyList<CommentView> COMMENTS =
+    [
+        new CommentView(1, HUDA_AL_HARBI, "Looks **good**", "<p>Looks <strong>good</strong></p>", POSTED, false, false),
+        new CommentView(2, MONA_AL_SAUD, "Mine", "<p>Mine</p>", POSTED.AddHours(1), false, true),
+    ];
+
+    public static readonly IReadOnlyList<InboxItemView> INBOX_ITEMS =
+    [
+        new InboxItemView(1, NoticeKind.Assigned, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", POSTED.AddHours(2), true),
+        new InboxItemView(2, NoticeKind.Assigned, MONA_AL_SAUD, 22, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Review shots\u2069", POSTED.AddHours(1), false),
+        new InboxItemView(3, NoticeKind.MentionedYou, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 mentioned you in a comment on \u2068Set up the rig\u2069", POSTED, true),
+    ];
+
+    public static readonly IReadOnlyList<IntakeGroup> INTAKE_GROUPS =
+    [
+        new IntakeGroup(ART, "Art",
+        [
+            new IntakeRow(21, "Set up the rig", WorkStatus.ToDo, MONA_AL_SAUD, HUDA_KARIM),
+        ], []),
+        new IntakeGroup(CHARACTERS, "Characters", [], []),
+    ];
+
+    public static readonly TaskTagChoices TAG_CHOICES = new(
+        [new TagSummary(2, "Hero art", TagColour.Red), new TagSummary(1, "Urgent", TagColour.Blue)], new TagProject(9, "Ideas"));
+
+    public static readonly IReadOnlyList<ActivityView> ACTIVITY =
+    [
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
+        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(5), ActivityKind.Assigned, null, null, MONA_AL_SAUD),
+        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null),
+        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(1), ActivityKind.Renamed, "Sketch", "Sketch the hero", null),
+        new ActivityView(MONA_AL_SAUD, POSTED, ActivityKind.Created, null, null, null),
+    ];
+
+    /// <summary>Configures <paramref name="server" /> with default answers for the shared remote services.</summary>
+    public static void Configure(FakeRemoteServer server)
+    {
+        ConfigureIdentityAndAdmin(server);
+        ConfigureTeamsAndProjects(server);
+        ConfigureTasksAndCollaboration(server);
+    }
+
+    public static void AnswerProject(FakeRemoteServer server, ProjectDetail launch) =>
+        server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query =>
+        {
+            if (query.ProjectId != launch.Id)
+                throw new RefusedException(Refusal.UnknownProject);
+
+            ProjectDetail shown = query.Filter is { } filter ? launch with { Filter = filter } : launch;
+            return shown with { WindowDays = query.WindowDays ?? shown.WindowDays, Since = query.Since };
+        });
+
+    public static void AnswerInbox(FakeRemoteServer server, IReadOnlyList<InboxItemView> items)
+    {
+        server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default),
+            Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, items.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToArray());
+        server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
+            queue => items.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToArray());
+    }
+
+    public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
+        new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList());
+
+    private static void ConfigureIdentityAndAdmin(FakeRemoteServer server)
+    {
+        server.Answer<IAboutService, AboutInfo>(service => service.GetAboutAsync(default), new AboutInfo("1.2.3", "Initial"));
+
+        server.Answer<ISetupService, SetupOutcome>(service => service.SetUpAsync(default!, default), new SetupOutcome(false));
+
+        server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, ADMIN, false));
+        server.Answer<ISignInService>(service => service.SignInAsync(default!, default));
+        server.Answer<ISignInService>(service => service.SignOutAsync(default));
+        server.Answer<ISignInService, string>(service => service.StartProviderSignInAsync(default!, default), PROVIDER_ADDRESS);
+        server.Answer<ISignInService, FinishedProviderSignIn>(service => service.FinishProviderSignInAsync(default!, default), new FinishedProviderSignIn(null));
+        server.Answer<ISignInService>(service => service.SignInWithAdminSignInLinkAsync(default!, default));
+
+        server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
+        server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));
+        server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.SwitchPasswordSignInAsync(default!, default), new SignInProviderSettings(null, true, false));
+
+        server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
+        server.Answer<IPasswordResetService>(service => service.ResetAsync(default!, default));
+
+        server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, false));
+        server.Answer<IAuthenticatorCodeService, AuthenticatorSetup>(service => service.StartSetupAsync(default), AUTHENTICATOR_SETUP);
+        server.Answer<IAuthenticatorCodeService>(service => service.AddAsync(default!, default));
+        server.Answer<IAuthenticatorCodeService>(service => service.RemoveAsync(default!, default));
+
+        server.Answer<IPersonLanguageService>(service => service.SaveAsync(default, default));
+
+        server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default), Array.Empty<ListedPerson>());
+        server.Answer<IPersonService>(service => service.DeactivateAsync(0, default));
+
+        server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), Array.Empty<WaitingInvite>());
+        server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, TOKEN, false));
+        server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, TOKEN, false));
+        server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
+        server.Answer<IInviteService>(service => service.AcceptAsync(default!, default));
+
+        server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { UploadCeilingMegabytes = 100 });
+        server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
+        server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default), Array.Empty<SettingChange>());
+
+        server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));
+
+        server.Answer<IAgentConnectionService, OwnAgentConnections>(service => service.GetOwnAsync(default), new OwnAgentConnections(MCP_ADDRESS, [CONNECTION]));
+        server.Answer<IAgentConnectionService, AllAgentConnections>(service => service.GetAllAsync(default), new AllAgentConnections([CONNECTION], [], []));
+        server.Answer<IAgentConnectionService>(service => service.RevokeAsync(0, default));
+        server.Answer<IAgentConnectionService>(service => service.BlockClientAsync(0, default));
+        server.Answer<IAgentConnectionService>(service => service.UnblockClientAsync(0, default));
+
+        server.Answer<IAgentConsentService, ConsentView>(service => service.DescribeAsync(default!, default), CONSENT);
+        server.Answer<IAgentConsentService, string>(service => service.ApproveAsync(default!, default), CONSENT.ReturnAddress + "?code=the-code");
+        server.Answer<IAgentConsentService, string>(service => service.DenyAsync(default!, default), CONSENT.ReturnAddress + "?error=access_denied");
+    }
+
+    private static void ConfigureTeamsAndProjects(FakeRemoteServer server)
+    {
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.SwitchAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.MapGroupAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.UnmapGroupAsync(0, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
+
+        server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), TEAM_LIST);
+        server.Answer<ITeamService, long, IReadOnlyList<TeamMember>>(service => service.GetMembersAsync(0, default),
+            teamId => teamId == CHARACTERS ? CHARACTERS_MEMBERS : Array.Empty<TeamMember>());
+        server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SAAD, MONA]);
+        server.Answer<ITeamService, long>(service => service.CreateTeamAsync(default!, default), 101L);
+        server.Answer<ITeamService>(service => service.MoveTeamAsync(default!, default));
+        server.Answer<ITeamService>(service => service.SetMemberAsync(default!, default));
+        server.Answer<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
+
+        server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
+        AnswerProject(server, LAUNCH_DETAIL);
+        server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], true));
+        server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default), Array.Empty<ProjectMemberSummary>());
+        server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
+        server.Answer<IProjectService, long>(service => service.AddSectionAsync(default!, default), 201L);
+        server.Answer<IProjectService>(service => service.SetReviewRulesAsync(default!, default));
+        server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
+        server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
+        server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));
+        server.Answer<IProjectService>(service => service.AddMemberAsync(default!, default));
+        server.Answer<IProjectService>(service => service.RemoveMemberAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetVisibilityAsync(default!, default));
+        server.Answer<IProjectService>(service => service.PinProjectAsync(0, default));
+        server.Answer<IProjectService>(service => service.UnpinProjectAsync(0, default));
+    }
+
+    private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
+    {
+        server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch
+        {
+            SETUP_TASK => SETUP_TASK_DETAIL,
+            REVIEW_TASK => REVIEW_TASK_DETAIL,
+            SKELETON_TASK => SKELETON_TASK_DETAIL,
+            _ => throw new RefusedException(Refusal.UnknownTask),
+        });
+        server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 301L);
+        server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default),
+            [HUDA_KARIM, MONA_AL_SAUD]);
+        server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), Array.Empty<TeamChoice>());
+        server.Answer<ITaskService, string, string>(service => service.PreviewDescriptionAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");
+        server.Answer<ITaskService, long>(service => service.AddSubtaskAsync(default!, default), 401L);
+        server.Answer<ITaskService>(service => service.AssignTaskAsync(default!, default));
+        server.Answer<ITaskService>(service => service.ReturnTaskAsync(default!, default));
+        server.Answer<ITaskService>(service => service.HandOffAsync(default!, default));
+        server.Answer<ITaskService>(service => service.RenameTaskAsync(default!, default));
+        server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
+        server.Answer<ITaskService>(service => service.SetStatusAsync(default!, default));
+        server.Answer<ITaskService>(service => service.MoveSubtaskAsync(default!, default));
+
+        server.Answer<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
+        server.Answer<ITaskHomeService>(service => service.RemoveHomeAsync(default!, default));
+        server.Answer<ITaskHomeService>(service => service.MoveTaskAsync(default!, default));
+
+        server.Answer<ISubtaskSectionService, long>(service => service.AddSectionAsync(default!, default), 501L);
+        server.Answer<ISubtaskSectionService>(service => service.RenameSectionAsync(default!, default));
+        server.Answer<ISubtaskSectionService>(service => service.MoveSectionAsync(default!, default));
+        server.Answer<ISubtaskSectionService>(service => service.RemoveSectionAsync(default!, default));
+
+        server.Answer<ICustomFieldService, IReadOnlyList<CustomFieldSummary>>(service => service.GetProjectFieldsAsync(0, default), Array.Empty<CustomFieldSummary>());
+        server.Answer<ICustomFieldService, IReadOnlyList<CloneableField>>(service => service.GetCloneableFieldsAsync(0, default), Array.Empty<CloneableField>());
+        server.Answer<ICustomFieldService, long>(service => service.CreateCustomFieldAsync(default!, default), 1L);
+        server.Answer<ICustomFieldService, long>(service => service.CloneCustomFieldAsync(default!, default), 2L);
+        server.Answer<ICustomFieldService>(service => service.EditCustomFieldAsync(default!, default));
+        server.Answer<ICustomFieldService>(service => service.MoveCustomFieldAsync(default!, default));
+        server.Answer<ICustomFieldService>(service => service.SetFieldListingAsync(default!, default));
+        server.Answer<ICustomFieldService>(service => service.SetFieldValueAsync(default!, default));
+
+        server.Answer<ITagService, IReadOnlyList<ProjectTagView>>(service => service.GetProjectTagsAsync(0, default), Array.Empty<ProjectTagView>());
+        server.Answer<ITagService, TaskTagChoices>(service => service.GetTaskTagChoicesAsync(default!, default), TAG_CHOICES);
+        server.Answer<ITagService>(service => service.CreateTagAsync(default!, default));
+        server.Answer<ITagService>(service => service.EditTagAsync(default!, default));
+        server.Answer<ITagService>(service => service.RemoveProjectTagAsync(default!, default));
+        server.Answer<ITagService>(service => service.AddTagAsync(default!, default));
+        server.Answer<ITagService>(service => service.AddNewTagAsync(default!, default));
+        server.Answer<ITagService>(service => service.RemoveTagAsync(default!, default));
+
+        server.Answer<IFollowerService>(service => service.FollowTaskAsync(0, default));
+        server.Answer<IFollowerService>(service => service.UnfollowTaskAsync(0, default));
+
+        server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), COMMENTS);
+        server.Answer<ICommentService, long>(service => service.AddCommentAsync(default!, default), 101L);
+        server.Answer<ICommentService, string, string>(service => service.PreviewCommentAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");
+        server.Answer<ICommentService>(service => service.DeleteCommentAsync(0, default));
+        server.Answer<ICommentService>(service => service.RestoreCommentAsync(0, default));
+
+        server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
+        server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());
+
+        server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), SIZE_LIMIT);
+        server.Answer<IAttachmentService, long>(service => service.AddLinkAsync(default!, default), 1L);
+        server.Answer<IAttachmentService>(service => service.RemoveAsync(0, default));
+
+        server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), new ReviewRequestOptions([OMAR, SARA], []));
+        server.Answer<IReviewService>(service => service.RequestApprovalAsync(default!, default));
+        server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
+        server.Answer<IReviewService>(service => service.CancelRequestAsync(0, default));
+        server.Answer<IReviewService>(service => service.ResubmitAsync(default!, default));
+        server.Answer<IReviewService>(service => service.GiveVerdictAsync(default!, default));
+
+        server.Answer<IDecisionRequestService>(service => service.AskAsync(default!, default));
+        server.Answer<IDecisionRequestService>(service => service.ChangeAsync(default!, default));
+        server.Answer<IDecisionRequestService>(service => service.DecideAsync(default!, default));
+        server.Answer<IDecisionRequestService>(service => service.WithdrawAsync(default!, default));
+
+        server.Answer<IIntakeService, long, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+            teamId => teamId == ART ? INTAKE_GROUPS : throw new RefusedException(Refusal.UnknownTeam));
+        server.Answer<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default), [new OriginalChoice(31, "Rig the hero")]);
+        server.Answer<IIntakeService>(service => service.AskRequesterAsync(default!, default));
+        server.Answer<IIntakeService>(service => service.DeclineAsync(default!, default));
+        server.Answer<IIntakeService>(service => service.MergeAsync(default!, default));
+        server.Answer<IIntakeService>(service => service.ForwardAsync(default!, default));
+        server.Answer<IIntakeService>(service => service.ClaimAsync(0, default));
+
+        AnswerInbox(server, INBOX_ITEMS);
+        server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), Array.Empty<InboxItemView>());
+        server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetArchivedAsync(default), Array.Empty<InboxItemView>());
+        server.Answer<IInboxService>(service => service.MarkQueueSeenAsync(default, default));
+        server.Answer<IInboxService>(service => service.SnoozeAsync(default!, default));
+        server.Answer<IInboxService>(service => service.ArchiveAsync(0, default));
+        server.Answer<IInboxService>(service => service.MarkSeenAsync(0, default));
+        server.Answer<IInboxService>(service => service.RestoreAsync(0, default));
+    }
+}

@@ -2,15 +2,11 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Sections;
-using Hasana.Application.Intake;
-using Hasana.Application.Activity;
-using Hasana.Application.Calendar;
-using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -25,33 +21,19 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectPageTests : LocalisedContextBase
 {
-    private readonly StubProjectService _projects = new();
-    private readonly StubTaskService _tasks = new();
     private readonly StubBrowserTextArea _textArea = new();
     private readonly StubBrowserElements _elements = new();
     private readonly StubChangeFeed _feed = new();
     private readonly StubBrowserDragging _dragging = new();
-    private readonly StubTaskHomeService _homes = new();
 
     public ProjectPageTests()
     {
         ComponentFactories.AddStub<ProjectFields>();
         ComponentFactories.AddStub<ProjectTags>();
-        Services.AddSingleton<IProjectService>(_projects);
-        Services.AddSingleton<ITaskService>(_tasks);
-        Services.AddSingleton<ITaskHomeService>(_homes);
-        Services.AddSingleton<ICustomFieldService>(new StubCustomFieldService());
-        Services.AddSingleton<ITagService>(new StubTagService());
-        Services.AddSingleton<IFollowerService>(new StubFollowerService());
-        Services.AddSingleton<IIntakeService>(new StubIntakeService());
         Services.AddSingleton<IBrowserDragging>(_dragging);
-        Services.AddSingleton<ICommentService>(new StubCommentService());
-        Services.AddSingleton<ITaskActivityService>(new StubTaskActivityService());
-        Services.AddSingleton<ITeamService>(new StubTeamService());
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_feed);
-        Services.AddSingleton<IWorkingCalendarService>(new StubWorkingCalendarService());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
     }
 
@@ -60,11 +42,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TaskPathOf(DefaultServerAnswers.LAUNCH, DefaultServerAnswers.REVIEW_TASK));
 
-        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
-        Assert.Contains("task-row-open", page.Find($"#task-{StubProjectService.REVIEW_TASK}").ClassName);
+        Assert.Contains("task-row-open", page.Find($"#task-{DefaultServerAnswers.REVIEW_TASK}").ClassName);
         Assert.Single(page.FindAll("#task-pane"));
     }
 
@@ -73,14 +55,14 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
-        navigation.NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
-        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+        navigation.NavigateTo(ProjectLink.TaskPathOf(DefaultServerAnswers.LAUNCH, DefaultServerAnswers.REVIEW_TASK));
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
         page.Find("#close-task").Click();
 
         Assert.Empty(page.FindAll("#task-pane"));
         Assert.DoesNotContain($"{ProjectLink.TASK_QUERY}=", navigation.Uri);
-        navigation.NavigateTo(ProjectLink.TaskPathOf(StubProjectService.LAUNCH, StubProjectService.REVIEW_TASK));
+        navigation.NavigateTo(ProjectLink.TaskPathOf(DefaultServerAnswers.LAUNCH, DefaultServerAnswers.REVIEW_TASK));
         Assert.Single(page.FindAll("#task-pane"));
     }
 
@@ -118,7 +100,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void An_empty_group_says_it_has_no_tasks()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [])] };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [])] });
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -129,10 +111,10 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void An_empty_group_of_tasks_in_no_section_is_left_out_beside_named_sections()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with
         {
-            Sections = [new SectionView(null, null, []), _projects.Launch.Sections[1]],
-        };
+            Sections = [new SectionView(null, null, []), DefaultServerAnswers.LAUNCH_DETAIL.Sections[1]],
+        });
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -144,7 +126,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void A_new_project_with_no_sections_offers_its_add_task_row_without_a_section_heading()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [])] };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [])] });
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -169,7 +151,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         check.Click();
 
-        Assert.Equal((StubProjectService.SETUP_TASK, next), (Assert.Single(_tasks.Statuses).TaskId, _tasks.Statuses[0].Status));
+        TaskStatusForm statusSent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, next), (statusSent.TaskId, statusSent.Status));
         Assert.Empty(page.FindAll("#status-menu-21, #task-pane"));
     }
 
@@ -194,7 +177,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal("true", page.Find("#task-21 .check-circle").GetAttribute("aria-expanded"));
         Assert.Equal(Enum.GetValues<WorkStatus>().Length, page.FindAll("#status-menu-21 button").Count);
         Assert.Equal($"status-21-{status}", Assert.Single(page.FindAll("#status-menu-21 [aria-current=true]")).Id);
-        Assert.Empty(_tasks.Statuses);
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
         Assert.Empty(page.FindAll("#task-pane"));
     }
 
@@ -212,7 +195,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#status-21-Approved").Click();
 
-        Assert.Equal((StubProjectService.SETUP_TASK, WorkStatus.Approved), (Assert.Single(_tasks.Statuses).TaskId, _tasks.Statuses[0].Status));
+        TaskStatusForm statusSent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, WorkStatus.Approved), (statusSent.TaskId, statusSent.Status));
         Assert.Empty(page.FindAll("#status-menu-21, #task-pane"));
     }
 
@@ -227,7 +211,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#status-menu-21").KeyDown(Key.Escape);
 
         Assert.Empty(page.FindAll("#status-menu-21"));
-        Assert.Empty(_tasks.Statuses);
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
     }
 
     [Theory]
@@ -237,7 +221,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         ShowSetupAs(status);
-        _projects.Launch = _projects.Launch with { CanEdit = false };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false, Sections = [new SectionView(null, null, [new TaskRow(DefaultServerAnswers.SETUP_TASK, "Set up the rig", status, 0)])] });
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -250,8 +234,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        Assert.Equal(StubProjectService.LAUNCH, Show().FindComponent<Stub<ProjectFields>>().Instance.Parameters.Get(fields => fields.ProjectId));
-        _projects.Launch = _projects.Launch with { CanEdit = false };
+        Assert.Equal(DefaultServerAnswers.LAUNCH, Show().FindComponent<Stub<ProjectFields>>().Instance.Parameters.Get(fields => fields.ProjectId));
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
 
         Assert.Empty(Show().FindComponents<Stub<ProjectFields>>());
     }
@@ -261,8 +245,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        Assert.Equal(StubProjectService.LAUNCH, Show().FindComponent<Stub<ProjectTags>>().Instance.Parameters.Get(tags => tags.ProjectId));
-        _projects.Launch = _projects.Launch with { CanEdit = false };
+        Assert.Equal(DefaultServerAnswers.LAUNCH, Show().FindComponent<Stub<ProjectTags>>().Instance.Parameters.Get(tags => tags.ProjectId));
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
 
         Assert.Empty(Show().FindComponents<Stub<ProjectTags>>());
     }
@@ -300,7 +284,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         {
             page.Find($"#task-filter-{filter}").Change("on");
 
-            Assert.Equal(filter, _projects.Queries[^1].Filter);
+            Assert.Equal(filter, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].Filter);
         }
     }
 
@@ -314,14 +298,15 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-filter-OpenAndRecentlyClosed").Change("on");
         Assert.Equal(["7 days", "14 days", "30 days", "90 days", "Custom"], page.FindAll("#completion-window-days input").Select(option => option.GetAttribute("aria-label")));
         page.Find("#completion-window-days-30").Change("on");
-        Assert.Equal((TaskFilter.OpenAndRecentlyClosed, 30, null), (_projects.Queries[^1].Filter, _projects.Queries[^1].WindowDays, _projects.Queries[^1].Since));
+        ProjectQuery lastQuery = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1];
+        Assert.Equal((TaskFilter.OpenAndRecentlyClosed, 30, null), (lastQuery.Filter, lastQuery.WindowDays, lastQuery.Since));
 
         page.Find("#completion-since").Click();
         page.Find("[data-date='2026-12-02']").Click();
-        Assert.Equal(new DateOnly(2026, 12, 2), _projects.Queries[^1].Since);
+        Assert.Equal(new DateOnly(2026, 12, 2), Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].Since);
 
         page.Find("#completion-since-clear").Click();
-        Assert.Null(_projects.Queries[^1].Since);
+        Assert.Null(Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].Since);
 
         page.Find("#task-filter-All").Change("on");
         Assert.Empty(page.FindAll("#completion-window-days"));
@@ -334,22 +319,22 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void A_custom_window_asks_for_its_days_and_reads_the_project_again_with_them(string code, string custom, string label)
     {
         UseLanguage(code);
-        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Filter = TaskFilter.OpenAndRecentlyClosed });
         IRenderedComponent<ProjectPage> page = OpenFilter(Show());
         Assert.Empty(page.FindAll("#completion-window-custom"));
         Assert.Equal(custom, page.FindAll("#completion-window-days input")[^1].GetAttribute("aria-label"));
-        int reads = _projects.Queries.Count;
+        int reads = Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)).Count;
 
         page.Find("#completion-window-days-custom").Change("on");
-        Assert.Equal(reads, _projects.Queries.Count);
+        Assert.Equal(reads, Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)).Count);
         Assert.Equal(label, page.Find("label[for=completion-window-custom]").TextContent);
         page.Find("#completion-window-custom").Change("45");
         page.Find("#completion-window-form").Submit();
 
-        Assert.Equal(45, _projects.Queries[^1].WindowDays);
+        Assert.Equal(45, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].WindowDays);
         Assert.True(page.Find("#completion-window-days-custom").HasAttribute("checked"));
         page.Find("#completion-window-days-7").Change("on");
-        Assert.Equal(7, _projects.Queries[^1].WindowDays);
+        Assert.Equal(7, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].WindowDays);
         Assert.Empty(page.FindAll("#completion-window-custom"));
     }
 
@@ -362,16 +347,16 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void A_custom_window_that_is_not_a_whole_number_of_days_is_refused_and_leaves_the_page_as_it_was(string typed)
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Filter = TaskFilter.OpenAndRecentlyClosed });
         IRenderedComponent<ProjectPage> page = OpenFilter(Show());
         page.Find("#completion-window-days-custom").Change("on");
-        int reads = _projects.Queries.Count;
+        int reads = Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)).Count;
 
         page.Find("#completion-window-custom").Change(typed);
         page.Find("#completion-window-form").Submit();
 
         Assert.Contains("Use a whole number of days, at least 1.", page.Find("#completion-window-form").TextContent);
-        Assert.Equal(reads, _projects.Queries.Count);
+        Assert.Equal(reads, Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)).Count);
         Assert.Equal("Set up the rig", page.Find("#task-name-21").TextContent.Trim());
     }
 
@@ -379,7 +364,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void A_window_that_is_not_a_preset_shows_as_a_custom_one_with_its_days()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Filter = TaskFilter.OpenAndRecentlyClosed, WindowDays = 21 };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Filter = TaskFilter.OpenAndRecentlyClosed, WindowDays = 21 });
 
         IRenderedComponent<ProjectPage> page = OpenFilter(Show());
 
@@ -391,7 +376,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Closed_tasks_are_dimmed_in_the_list()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.LaunchWithClosedTasks;
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_WITH_CLOSED_TASKS);
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -402,7 +387,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Grouping_under_Done_moves_the_closed_tasks_of_every_section_into_one_Done_group()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.LaunchWithClosedTasks;
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_WITH_CLOSED_TASKS);
         IRenderedComponent<ProjectPage> page = Show();
         Assert.Equal(["No section", "Polish"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
 
@@ -411,7 +396,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(["No section", "Polish", "Done"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(["task-23", "task-24"], page.FindAll("#tasks-done li").Select(row => row.Id));
         Assert.Equal(["task-21"], page.FindAll("#tasks-none li").Select(row => row.Id));
-        Assert.Equal(["task-22"], page.FindAll($"#tasks-{StubProjectService.SECTION} li").Select(row => row.Id));
+        Assert.Equal(["task-22"], page.FindAll($"#tasks-{DefaultServerAnswers.SECTION} li").Select(row => row.Id));
         Assert.Empty(page.FindAll("#quick-add-done"));
 
         page.Find("#group-done").Change(false);
@@ -449,8 +434,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#quick-add-31").Change("Grade the reel");
         page.Find("#quick-add-form-31").Submit();
 
-        QuickAddForm sent = Assert.Single(_tasks.QuickAdds);
-        Assert.Equal((StubProjectService.LAUNCH, (long?)StubProjectService.SECTION, "Grade the reel"), (sent.ProjectId, sent.SectionId, sent.Name));
+        QuickAddForm sent = Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, (long?)DefaultServerAnswers.SECTION, "Grade the reel"), (sent.ProjectId, sent.SectionId, sent.Name));
         Assert.Equal(string.Empty, page.Find("#quick-add-31").GetAttribute("value"));
     }
 
@@ -463,7 +448,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#quick-add-none").Change("Grade the reel");
         page.Find("#quick-add-form-none").Submit();
 
-        Assert.Null(Assert.Single(_tasks.QuickAdds).SectionId);
+        Assert.Null(Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default))).SectionId);
     }
 
     [Theory]
@@ -476,7 +461,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#quick-add-form-none").Submit();
 
-        Assert.Empty(_tasks.QuickAdds);
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.QuickAddAsync(default!, default)));
         Assert.Equal(refusal, page.Find("#quick-add-none-refusal").TextContent);
     }
 
@@ -489,17 +474,19 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#section-name").Change("Later");
         page.Find("#add-section-form").Submit();
 
-        NewSectionForm sent = Assert.Single(_projects.Sections);
-        Assert.Equal((StubProjectService.LAUNCH, "Later"), (sent.ProjectId, sent.Name));
+        NewSectionForm sent = Assert.Single(Server.Sent<IProjectService, NewSectionForm>(service => service.AddSectionAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, "Later"), (sent.ProjectId, sent.Name));
     }
 
     [Fact]
     public void Someone_who_may_not_change_the_project_sees_tasks_and_only_a_comment_form()
     {
         UseLanguage("en");
-        _projects.Rules = _projects.Rules with { CanEdit = false };
-        _projects.Launch = _projects.Launch with { CanEdit = false };
-        _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanEdit = false, CanAddToProject = false };
+        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
+            new ProjectReviewRules(true, false, [], false));
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false });
         IRenderedComponent<ProjectPage> page = Show();
 
         page.Find("#task-name-21").Click();
@@ -609,7 +596,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal("Rig the *hero*", page.Find("#task-description").GetAttribute("value"));
         page.Find("#task-form").Submit();
         Assert.Equal([EditorFormat.Italic], _textArea.Formats);
-        Assert.Equal("Rig the *hero*", Assert.Single(_tasks.Edits).Description);
+        Assert.Equal("Rig the *hero*", Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default))).Description);
     }
 
     [Fact]
@@ -622,7 +609,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.FindAll("#task-description-toolbar button")[0].Click();
         page.Find("#task-form").Submit();
 
-        Assert.Equal("Rig the **hero**", Assert.Single(_tasks.Edits).Description);
+        Assert.Equal("Rig the **hero**", Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default))).Description);
     }
 
     [Fact]
@@ -637,9 +624,10 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name-form").Submit();
         page.Find("#task-form").Submit();
 
-        Assert.Equal(
-            [(StubProjectService.SETUP_TASK, "Rig the hero", "Rig the **hero**"), (StubProjectService.SETUP_TASK, "Set up the rig", "New _words_ and <script>x</script>")],
-            _tasks.Edits.Select(sent => (sent.TaskId, sent.Name, sent.Description)));
+        TaskRenameForm renamed = Assert.Single(Server.Sent<ITaskService, TaskRenameForm>(service => service.RenameTaskAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, "Rig the hero"), (renamed.TaskId, renamed.Name));
+        TaskDescriptionForm described = Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, "New _words_ and <script>x</script>"), (described.TaskId, described.Description));
     }
 
     [Fact]
@@ -652,7 +640,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#task-description-preview").Click();
 
-        Assert.Equal(["Typed **now**"], _tasks.Previews);
+        Assert.Equal(["Typed **now**"], Server.Sent<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default)));
         Assert.Equal("<p>preview of Typed **now**</p>", page.Find("#task-description-rendered").InnerHtml);
         Assert.Empty(page.FindAll("textarea#task-description"));
         Assert.All(page.FindAll("#task-description-toolbar button"), button => Assert.True(button.HasAttribute("disabled")));
@@ -669,7 +657,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        _tasks.Refusal = Refusal.DescriptionTooLong;
+        Server.Refuse<ITaskService>(service => service.PreviewDescriptionAsync(default!, default), Refusal.DescriptionTooLong);
 
         page.Find("#task-description-preview").Click();
 
@@ -703,7 +691,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name").Change(string.Empty);
         page.Find("#task-name-form").Submit();
 
-        Assert.Empty(_tasks.Edits);
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.RenameTaskAsync(default!, default)));
         Assert.Equal("Enter the task's name, up to 500 characters.", page.Find("#task-name-refusal").TextContent);
     }
 
@@ -717,8 +705,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-status").Click();
         page.Find("#picker-status-21-Done").Click();
 
-        TaskStatusForm sent = Assert.Single(_tasks.Statuses);
-        Assert.Equal((StubProjectService.SETUP_TASK, WorkStatus.Done), (sent.TaskId, sent.Status));
+        TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, WorkStatus.Done), (sent.TaskId, sent.Status));
     }
 
     [Fact]
@@ -727,7 +715,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        _tasks.Refusal = Refusal.ProjectChangeNotAllowed;
+        Server.Refuse<ITaskService>(service => service.SetStatusAsync(default!, default), Refusal.ProjectChangeNotAllowed);
 
         page.Find("#task-status").Click();
         page.Find("#picker-status-21-Done").Click();
@@ -743,10 +731,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         Assert.Equal(["Unassigned", "Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example") });
         page.Find("#task-assignee").Change("1");
 
-        AssignTaskForm sent = Assert.Single(_tasks.Assignments);
-        Assert.Equal((StubProjectService.SETUP_TASK, 7L), (sent.TaskId, sent.PersonId));
+        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, 7L), (sent.TaskId, sent.PersonId));
         Assert.Equal(["Huda Karim", "Mona Al-Saud"], page.FindAll("#task-assignee option").Select(option => option.TextContent));
     }
 
@@ -756,7 +746,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        _tasks.Refusal = Refusal.AssignmentNotAllowed;
+        Server.Refuse<ITaskService>(service => service.AssignTaskAsync(default!, default), Refusal.AssignmentNotAllowed);
 
         page.Find("#task-assignee").Change("1");
 
@@ -769,7 +759,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Someone_who_may_not_assign_sees_the_assignee_without_a_picker(string code, string label, string nobody)
     {
         UseLanguage(code);
-        _tasks.Tasks[StubProjectService.SETUP_TASK] = _tasks.Tasks[StubProjectService.SETUP_TASK] with { CanAssign = false };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanAssign = false });
         IRenderedComponent<ProjectPage> page = Show();
 
         Open(page, 21);
@@ -805,7 +796,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#subtask-handle-42").KeyDown(Key.Up);
         page.Find("#subtask-handle-41").KeyDown(Key.Up);
 
-        Assert.Equal([(41L, (long?)42L, true), (41L, 42L, true), (42L, 41L, false)], _tasks.Moves.Select(move => (move.SubtaskId, move.NeighbourId, move.IsAfterNeighbour)));
+        Assert.Equal([(41L, (long?)42L, true), (41L, 42L, true), (42L, 41L, false)],
+            Server.Sent<ITaskService, MoveSubtaskForm>(service => service.MoveSubtaskAsync(default!, default))
+                .Select(move => (move.SubtaskId, move.NeighbourId, move.IsAfterNeighbour)));
     }
 
     [Fact]
@@ -816,10 +809,10 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(["", "31"], page.FindAll("#task-list [data-drop-list]").Select(list => list.GetAttribute("data-section-id") ?? string.Empty));
         Assert.Equal(2, page.FindAll("#task-list .task-item [data-drag-handle]").Count);
 
-        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(21, StubProjectService.SECTION, 2)));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(21, DefaultServerAnswers.SECTION, 2)));
 
-        MoveTaskForm sent = Assert.Single(_homes.Moves);
-        Assert.Equal((21L, (long?)StubProjectService.SECTION, (long?)22, true), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
+        MoveTaskForm sent = Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default)));
+        Assert.Equal((21L, (long?)DefaultServerAnswers.SECTION, (long?)22, true), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
     }
 
     [Fact]
@@ -829,11 +822,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         page.Find("#task-handle-21").KeyDown(Key.Up);
-        Assert.Empty(_homes.Moves);
+        Assert.Empty(Server.CallsTo<ITaskHomeService>(service => service.MoveTaskAsync(default!, default)));
         page.Find("#task-handle-21").KeyDown(Key.Down);
 
-        MoveTaskForm sent = Assert.Single(_homes.Moves);
-        Assert.Equal((21L, (long?)StubProjectService.SECTION, (long?)22, false), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
+        MoveTaskForm sent = Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default)));
+        Assert.Equal((21L, (long?)DefaultServerAnswers.SECTION, (long?)22, false), (sent.TaskId, sent.SectionId, sent.NeighbourId, sent.IsAfterNeighbour));
     }
 
     [Theory]
@@ -879,7 +872,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#subtask-check-42").Click();
 
-        TaskStatusForm sent = Assert.Single(_tasks.Statuses);
+        TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
         Assert.Equal((42L, WorkStatus.Done), (sent.TaskId, sent.Status));
     }
 
@@ -887,7 +880,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Clicking_outside_an_open_status_menu_closes_it()
     {
         UseLanguage("en");
-        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0)])] };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0)])] });
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#task-21 .check-circle").Click();
 
@@ -918,8 +911,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#subtask-name").Change("Facial rig");
         page.Find("#subtask-form").Submit();
 
-        NewSubtaskForm sent = Assert.Single(_tasks.Subtasks);
-        Assert.Equal((StubProjectService.SETUP_TASK, "Facial rig"), (sent.ParentId, sent.Name));
+        NewSubtaskForm sent = Assert.Single(Server.Sent<ITaskService, NewSubtaskForm>(service => service.AddSubtaskAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, "Facial rig"), (sent.ParentId, sent.Name));
     }
 
     [Fact]
@@ -943,7 +936,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
         page.Find("#subtask-open-41").Click();
         Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig" };
+        Server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch
+        {
+            DefaultServerAnswers.SETUP_TASK => DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig" },
+            41 => DefaultServerAnswers.SKELETON_TASK_DETAIL,
+            _ => throw new RefusedException(Refusal.UnknownTask),
+        });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
@@ -982,15 +980,16 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         MakeLaunchPrivate();
-        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+        Server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default),
+            [new ProjectMemberSummary(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name)]);
 
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(heading, page.Find("#project-members-section h2").TextContent.Trim());
-        Assert.Equal([StubTeamService.SAAD.Name], page.FindAll("#project-members li bdi").Select(name => name.TextContent));
+        Assert.Equal([DefaultServerAnswers.SAAD.Name], page.FindAll("#project-members li bdi").Select(name => name.TextContent));
         Assert.Equal(add, page.Find("#add-project-member-form button[type=submit]").TextContent);
         Assert.Equal(2, page.Find("#new-project-member").QuerySelectorAll("option").Length - 1);
-        Assert.DoesNotContain(StubTeamService.SAAD.Email, page.Find("#new-project-member").InnerHtml);
+        Assert.DoesNotContain(DefaultServerAnswers.SAAD.Email, page.Find("#new-project-member").InnerHtml);
     }
 
     [Theory]
@@ -1005,7 +1004,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         page.Find("#project-visibility").Change("1");
 
-        Assert.Equal((StubProjectService.LAUNCH, ProjectVisibility.Private), (_projects.VisibilityChanges.Single().ProjectId, _projects.VisibilityChanges.Single().Visibility));
+        ProjectVisibilityForm change = Assert.Single(Server.Sent<IProjectService, ProjectVisibilityForm>(service => service.SetVisibilityAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, ProjectVisibility.Private), (change.ProjectId, change.Visibility));
     }
 
     [Fact]
@@ -1024,16 +1024,19 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         MakeLaunchPrivate();
-        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+        Server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default),
+            [new ProjectMemberSummary(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name)]);
         IRenderedComponent<ProjectPage> page = Show();
 
         page.Find("#new-project-member").Change("1");
         page.Find("#add-project-member-form").Submit();
-        page.Find($"#remove-project-member-{StubTeamService.SAAD.Id}").Click();
+        page.Find($"#remove-project-member-{DefaultServerAnswers.SAAD.Id}").Click();
 
-        Assert.Equal((StubProjectService.LAUNCH, StubTeamService.HUDA.Id), (_projects.Added.Single().ProjectId, _projects.Added.Single().PersonId));
-        Assert.Equal([StubTeamService.SAAD.Id], _projects.Removed);
-        Assert.Equal("Remove Saad Al-Qahtani", page.Find($"#remove-project-member-{StubTeamService.SAAD.Id}").GetAttribute("aria-label"));
+        ProjectMemberForm added = Assert.Single(Server.Sent<IProjectService, ProjectMemberForm>(service => service.AddMemberAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, DefaultServerAnswers.HUDA.Id), (added.ProjectId, added.PersonId));
+        ProjectMemberForm removed = Assert.Single(Server.Sent<IProjectService, ProjectMemberForm>(service => service.RemoveMemberAsync(default!, default)));
+        Assert.Equal(DefaultServerAnswers.SAAD.Id, removed.PersonId);
+        Assert.Equal("Remove Saad Al-Qahtani", page.Find($"#remove-project-member-{DefaultServerAnswers.SAAD.Id}").GetAttribute("aria-label"));
     }
 
     [Fact]
@@ -1041,7 +1044,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         MakeLaunchPrivate(canEdit: false);
-        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+        Server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default),
+            [new ProjectMemberSummary(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name)]);
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -1056,7 +1060,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         MakeLaunchPrivate();
-        _projects.Members.Add(new ProjectMemberSummary(StubTeamService.SAAD.Id, StubTeamService.SAAD.Name));
+        Server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default),
+            [new ProjectMemberSummary(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name)]);
 
         AssertFitsAPhone(Show());
     }
@@ -1066,13 +1071,13 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal([new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)], _feed.Watching);
-        _projects.Launch = _projects.Launch with
+        Assert.Equal([new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)], _feed.Watching);
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with
         {
-            Sections = [new SectionView(null, null, [.. _projects.Launch.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), _projects.Launch.Sections[1]],
-        };
+            Sections = [new SectionView(null, null, [.. DefaultServerAnswers.LAUNCH_DETAIL.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), DefaultServerAnswers.LAUNCH_DETAIL.Sections[1]],
+        });
 
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, StubProjectService.LAUNCH)));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
         Assert.Equal("Grade the reel", page.Find("#task-name-23").TextContent.Trim());
     }
@@ -1084,7 +1089,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
         Assert.Contains(new LiveItem(LiveItemKind.Task, 21), _feed.Watching);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { SubtaskSections = [new SectionView(null, null, [.. _tasks.Tasks[21].Subtasks, new TaskRow(43, "Weight the paint", WorkStatus.ToDo, 0)])] };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { SubtaskSections = [new SectionView(null, null, [.. DefaultServerAnswers.SETUP_TASK_DETAIL.Subtasks, new TaskRow(43, "Weight the paint", WorkStatus.ToDo, 0)])] });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
@@ -1099,13 +1105,15 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Set up the new rig", Description = "Rig it" };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig", Description = "Rig it" });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
         Assert.Equal(("Set up the new rig", "Rig it"), (page.Find("#task-name").GetAttribute("value"), page.Find("#task-description").GetAttribute("value")));
         page.Find("#task-name").Change("My own name");
-        _tasks.Tasks[21] = _tasks.Tasks[21] with { Name = "Theirs again" };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Theirs again", Description = "Rig it" });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
@@ -1129,7 +1137,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void A_row_of_a_task_to_reassign_says_so(string code, string flag)
     {
         UseLanguage(code);
-        _projects.Launch = _projects.Launch with { Sections = [new SectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.ToDo, 0, IsToReassign: true)])] };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [new TaskRow(21, "Set up the rig", WorkStatus.ToDo, 0, IsToReassign: true)])] });
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -1137,14 +1145,125 @@ public sealed class ProjectPageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
-    private void ShowSetupAs(WorkStatus status) =>
-        _projects.Launch = _projects.Launch with
+    [Theory]
+    [InlineData("en", "This project does not exist.")]
+    [InlineData("ar", "هذا المشروع غير موجود.")]
+    public async Task Losing_sight_of_a_project_shows_not_found(string code, string notFound)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        Server.Refuse<IProjectService>(service => service.GetProjectAsync(default!, default), Refusal.UnknownProject);
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.Equal(notFound, page.Find("h1").TextContent.Trim());
+        Assert.Empty(page.FindAll("#task-list, #owned-by"));
+        Assert.Equal([LiveItem.ProjectList], _feed.Watching);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "This project does not exist.")]
+    [InlineData("ar", "هذا المشروع غير موجود.")]
+    public async Task Regaining_access_to_a_missing_project_shows_it_again_without_reloading(string code, string notFound)
+    {
+        UseLanguage(code);
+        Server.Refuse<IProjectService>(service => service.GetProjectAsync(default!, default), Refusal.UnknownProject);
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(notFound, page.Find("h1").TextContent.Trim());
+        Assert.Equal([LiveItem.ProjectList], _feed.Watching);
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL);
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
+
+        Assert.Equal("Launch", page.Find("h1 bdi[dir=auto]").TextContent);
+        Assert.NotEmpty(page.FindAll("#task-list"));
+        Assert.Equal([new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)], _feed.Watching);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task A_slow_earlier_project_answer_does_not_replace_a_newer_one()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = OpenFilter(Show());
+        TaskCompletionSource<ProjectDetail> slowFirst = Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+        page.Find("#task-filter-All").Change("on");
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with
         {
-            Sections = [new SectionView(null, null, [new TaskRow(StubProjectService.SETUP_TASK, "Set up the rig", status, 0)])],
-        };
+            Sections = [new SectionView(null, null, [new TaskRow(99, "Newer task", WorkStatus.ToDo, 0)])],
+        });
+
+        page.Find("#task-filter-Incomplete").Change("on");
+        Assert.Equal("Newer task", page.Find("#task-name-99").TextContent.Trim());
+
+        slowFirst.SetResult(DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            Sections = [new SectionView(null, null, [new TaskRow(88, "Stale task", WorkStatus.ToDo, 0)])],
+        });
+        await page.InvokeAsync(Task.Yield);
+
+        Assert.NotEmpty(page.FindAll("#task-name-99"));
+        Assert.Empty(page.FindAll("#task-name-88"));
+    }
+
+    [Fact]
+    public async Task A_slow_earlier_project_switch_does_not_replace_a_newer_project()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        TaskCompletionSource<ProjectDetail> slowOther = Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+        Task firstSwitch = page.InvokeAsync(() => page.Render(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH + 1)));
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Name = "Back to Launch" });
+
+        page.Render(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+        Assert.Equal("Back to Launch", page.Find("h1 bdi[dir=auto]").TextContent);
+
+        slowOther.SetResult(DefaultServerAnswers.LAUNCH_DETAIL with { Id = DefaultServerAnswers.LAUNCH + 1, Name = "Stale project" });
+        await firstSwitch;
+
+        Assert.Equal("Back to Launch", page.Find("h1 bdi[dir=auto]").TextContent);
+    }
+
+    [Fact]
+    public void Assigning_a_task_from_the_pane_reloads_the_project_once()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, DefaultServerAnswers.SETUP_TASK);
+        Server.ClearCalls();
+
+        page.Find("#task-assignee").Change("1");
+
+        Assert.Single(Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)));
+    }
+
+    [Fact]
+    public void Assigning_a_task_out_of_sight_closes_its_pane_and_reloads_the_project_once()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Open(page, DefaultServerAnswers.SETUP_TASK);
+        Server.ClearCalls();
+        Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+
+        page.Find("#task-assignee").Change("1");
+
+        Assert.Empty(page.FindAll("#task-pane"));
+        Assert.Single(Server.CallsTo<IProjectService>(service => service.GetProjectAsync(default!, default)));
+    }
+
+    private void AnswerLaunch(ProjectDetail launch) =>
+        DefaultServerAnswers.AnswerProject(Server, launch);
+
+    private void ShowSetupAs(WorkStatus status) =>
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            Sections = [new SectionView(null, null, [new TaskRow(DefaultServerAnswers.SETUP_TASK, "Set up the rig", status, 0)])],
+        });
 
     private void MakeLaunchPrivate(bool canEdit = true) =>
-        _projects.Launch = _projects.Launch with { Visibility = ProjectVisibility.Private, CanEdit = canEdit };
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Visibility = ProjectVisibility.Private, CanEdit = canEdit });
 
     private static void Open(IRenderedComponent<ProjectPage> page, long taskId) => page.Find($"#task-{taskId}").Click();
 
@@ -1155,5 +1274,5 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     private IRenderedComponent<ProjectPage> Show() =>
-        Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, StubProjectService.LAUNCH));
+        Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 }

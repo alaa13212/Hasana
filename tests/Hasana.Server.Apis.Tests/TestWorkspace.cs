@@ -210,6 +210,18 @@ internal sealed class TestWorkspace : IAsyncDisposable
         public Task HandOffAsync(long taskId, long teamId) =>
             Tasks.HandOffAsync(new SendToTeamForm { TaskId = taskId, TeamId = teamId }, Ct);
 
+        public Task RenameAsync(long taskId, string name) =>
+            Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = taskId, Name = name }, Ct);
+
+        /// <summary>Saves a description over the one the task has now.</summary>
+        public async Task DescribeAsync(long taskId, string description) =>
+            await Tasks.DescribeTaskAsync(new TaskDescriptionForm
+            {
+                TaskId = taskId,
+                Description = description,
+                PreviousDescription = (await Tasks.GetTaskAsync(taskId, Ct)).Description,
+            }, Ct);
+
         public Task ReturnAsync(long taskId, string note) =>
             Tasks.ReturnTaskAsync(new ReturnTaskForm { TaskId = taskId, Note = note }, Ct);
     }

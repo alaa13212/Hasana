@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
@@ -12,21 +13,21 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectTagsTests : LocalisedContextBase
 {
-    private readonly StubTagService _tags = new();
+    private readonly List<ProjectTagView> _tags =
+    [
+        new ProjectTagView(1, "Urgent", TagColour.Red, [], false),
+        new ProjectTagView(2, "Theme", TagColour.Blue, ["Ideas", "Quiet"], false),
+        new ProjectTagView(3, "Release", TagColour.Green, ["Tools"], true),
+        new ProjectTagView(4, "Art", TagColour.Cyan, [], true),
+    ];
+
     private readonly StubChangeFeed _changes = new();
 
     public ProjectTagsTests()
     {
-        Services.AddSingleton<ITagService>(_tags);
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(_changes);
-        _tags.ProjectTags.AddRange(
-        [
-            new ProjectTagView(1, "Urgent", TagColour.Red, [], false),
-            new ProjectTagView(2, "Theme", TagColour.Blue, ["Ideas", "Quiet"], false),
-            new ProjectTagView(3, "Release", TagColour.Green, ["Tools"], true),
-            new ProjectTagView(4, "Art", TagColour.Cyan, [], true),
-        ]);
+        Server.Answer<ITagService, IReadOnlyList<ProjectTagView>>(service => service.GetProjectTagsAsync(0, default), _tags);
     }
 
     [Theory]
@@ -78,11 +79,11 @@ public sealed class ProjectTagsTests : LocalisedContextBase
         list.Find("#edit-tag-1-form").Submit();
         list.Find("#unlist-tag-2").Click();
 
-        NewProjectTagForm created = Assert.Single(_tags.Created);
+        NewProjectTagForm created = Assert.Single(Server.Sent<ITagService, NewProjectTagForm>(service => service.CreateTagAsync(default!, default)));
         Assert.Equal((5L, "Villain"), (created.ProjectId, created.Name));
-        EditTagForm edited = Assert.Single(_tags.Edits);
+        EditTagForm edited = Assert.Single(Server.Sent<ITagService, EditTagForm>(service => service.EditTagAsync(default!, default)));
         Assert.Equal((1L, "Now", TagColour.Purple), (edited.TagId, edited.Name, edited.Colour));
-        ProjectTagForm unlisted = Assert.Single(_tags.Unlisted);
+        ProjectTagForm unlisted = Assert.Single(Server.Sent<ITagService, ProjectTagForm>(service => service.RemoveProjectTagAsync(default!, default)));
         Assert.Equal((5L, 2L), (unlisted.ProjectId, unlisted.TagId));
     }
 
@@ -90,7 +91,8 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     public void What_the_server_refuses_is_shown()
     {
         UseLanguage("en");
-        _tags.Refusal = Refusal.DuplicateTagName;
+        Server.Refuse<ITagService>(service => service.EditTagAsync(default!, default), Refusal.DuplicateTagName);
+        Server.Refuse<ITagService>(service => service.RemoveProjectTagAsync(default!, default), Refusal.DuplicateTagName);
         IRenderedComponent<ProjectTags> list = Show();
 
         list.Find("#edit-tag-1-name").Change("Theme");
@@ -100,7 +102,8 @@ public sealed class ProjectTagsTests : LocalisedContextBase
 
         list.Find("#unlist-tag-1").Click();
 
-        Assert.Contains("Another tag already has this name.", list.Find("#project-tags-section").TextContent);
+        IElement sectionAlert = Assert.Single(list.FindAll("#project-tags-section [role=alert]"), alert => alert.Closest("form") is null);
+        Assert.Contains("Another tag already has this name.", sectionAlert.TextContent);
     }
 
     [Fact]
@@ -108,7 +111,8 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectTags> list = Show();
-        _tags.ProjectTags.Add(new ProjectTagView(8, "Villain", TagColour.Teal, [], false));
+        Server.Answer<ITagService, IReadOnlyList<ProjectTagView>>(service => service.GetProjectTagsAsync(0, default),
+            [.. _tags, new ProjectTagView(8, "Villain", TagColour.Teal, [], false)]);
 
         await list.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.ProjectTags, 5)));
 

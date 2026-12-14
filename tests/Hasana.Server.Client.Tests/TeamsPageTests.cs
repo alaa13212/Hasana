@@ -10,14 +10,9 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class TeamsPageTests : LocalisedContextBase
 {
-    private readonly StubTeamService _teams = new();
     private readonly StubBrowserElements _elements = new();
 
-    public TeamsPageTests()
-    {
-        Services.AddSingleton<ITeamService>(_teams);
-        Services.AddSingleton<IBrowserElements>(_elements);
-    }
+    public TeamsPageTests() => Services.AddSingleton<IBrowserElements>(_elements);
 
     [Theory]
     [InlineData("en", "Teams", "Team name", "Create team")]
@@ -52,7 +47,8 @@ public sealed class TeamsPageTests : LocalisedContextBase
     public void Each_team_says_who_leads_it_and_how_many_belong_to_it(string code, string leads, string members)
     {
         UseLanguage(code);
-        _teams.List = _teams.List with { Teams = [_teams.List.Teams[0] with { MemberCount = 4, Leads = [StubTeamService.HUDA] }] };
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TEAM_LIST with { Teams = [DefaultServerAnswers.TEAM_LIST.Teams[0] with { MemberCount = 4, Leads = [DefaultServerAnswers.HUDA] }] });
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
@@ -65,7 +61,8 @@ public sealed class TeamsPageTests : LocalisedContextBase
     public void Each_team_shows_the_role_the_person_holds_in_it(string code, string lead)
     {
         UseLanguage(code);
-        _teams.GiveRights(team => team == StubTeamService.CHARACTERS ? new TeamRights(TeamRole.Lead, TeamRight.Lead) : TeamRights.NONE);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.CHARACTERS ? new TeamRights(TeamRole.Lead, TeamRight.Lead) : TeamRights.NONE));
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
@@ -76,7 +73,8 @@ public sealed class TeamsPageTests : LocalisedContextBase
     public void Only_a_workspace_admin_is_offered_a_new_team_at_the_top()
     {
         UseLanguage("en");
-        _teams.GiveRights(_ => TeamRights.NONE);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
@@ -92,7 +90,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
         page.Find("#team-name").Change("Animation");
         page.Find("#create-team-form").Submit();
 
-        NewTeamForm sent = Assert.Single(_teams.Created);
+        NewTeamForm sent = Assert.Single(Server.Sent<ITeamService, NewTeamForm>(service => service.CreateTeamAsync(default!, default)));
         Assert.Equal(("Animation", (long?)null), (sent.Name, sent.ParentId));
         Assert.Equal(["create-team"], _elements.ClosedDialogs);
         Assert.Equal(string.Empty, page.Find("#team-name").GetAttribute("value"));
@@ -108,7 +106,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         page.Find("#create-team-form").Submit();
 
-        Assert.Empty(_teams.Created);
+        Assert.Empty(Server.CallsTo<ITeamService>(service => service.CreateTeamAsync(default!, default)));
         Assert.Equal(refusal, page.Find("#team-name-refusal").TextContent);
     }
 
@@ -116,7 +114,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
     public void A_refusal_from_the_server_shows_on_the_form()
     {
         UseLanguage("en");
-        _teams.Refusal = Refusal.TeamCreationNotAllowed;
+        Server.Refuse<ITeamService>(service => service.CreateTeamAsync(default!, default), Refusal.TeamCreationNotAllowed);
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
         page.Find("#team-name").Change("Animation");
@@ -132,7 +130,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
     public void An_empty_workspace_says_it_has_no_teams(string code, string message)
     {
         UseLanguage(code);
-        _teams.List = new TeamList(false, []);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), new TeamList(false, []));
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 

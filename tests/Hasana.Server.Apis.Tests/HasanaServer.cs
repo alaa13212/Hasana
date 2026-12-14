@@ -209,6 +209,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services => services.AddSingleton<INoticeChannel>(channel));
     };
 
+    /// <summary>Configuration for a server whose live updates go through <paramref name="publisher" />.</summary>
+    internal static Action<IWebHostBuilder> Changes(RecordingChangePublisher publisher) => builder =>
+    {
+        WebOnly(builder);
+        builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher>(publisher));
+    };
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureLogging(logging => logging.ClearProviders());

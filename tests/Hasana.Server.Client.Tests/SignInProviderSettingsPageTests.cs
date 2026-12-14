@@ -2,21 +2,12 @@ using Bunit;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Pages;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
 {
     private static readonly ConnectedProvider PROVIDER = new("https://login.alnoor.example", "hasana", ["alnoor.example", "alnoor.sa"], true);
-
-    private readonly StubSignInProviderService _provider = new();
-
-    public SignInProviderSettingsPageTests()
-    {
-        Services.AddSingleton<ISignInProviderService>(_provider);
-        Services.AddSingleton<ISignInService>(new StubSignInService());
-    }
 
     [Theory]
     [InlineData("en", "Sign-in provider", "Issuer address", "No sign-in provider is connected.")]
@@ -45,7 +36,7 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
         page.Find("#allowed-domains").Change("alnoor.example");
         page.Find("form").Submit();
 
-        SignInProviderForm sent = Assert.Single(_provider.Connections);
+        SignInProviderForm sent = Assert.Single(Server.Sent<ISignInProviderService, SignInProviderForm>(service => service.ConnectAsync(default!, default)));
         Assert.Equal(("https://login.alnoor.example", "hasana", "s3cret", "alnoor.example"), (sent.Issuer, sent.ClientId, sent.ClientSecret, sent.AllowedDomains));
     }
 
@@ -53,7 +44,8 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
     public void A_connected_provider_fills_the_form_but_never_the_secret()
     {
         UseLanguage("en");
-        _provider.Settings = new SignInProviderSettings(PROVIDER, true, false);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
+            new SignInProviderSettings(PROVIDER, true, false));
 
         IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
 
@@ -67,7 +59,8 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
     public void A_provider_without_refresh_tokens_shows_that_deactivation_is_the_fast_path_for_leavers()
     {
         UseLanguage("en");
-        _provider.Settings = new SignInProviderSettings(PROVIDER with { HasRefreshTokens = false }, true, false);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
+            new SignInProviderSettings(PROVIDER with { HasRefreshTokens = false }, true, false));
 
         IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
 
@@ -78,16 +71,19 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
     public void Password_sign_in_turns_off_only_once_the_admin_has_signed_in_through_the_provider()
     {
         UseLanguage("en");
-        _provider.Settings = new SignInProviderSettings(PROVIDER, true, false);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
+            new SignInProviderSettings(PROVIDER, true, false));
         IRenderedComponent<SignInProviderPage> untried = Render<SignInProviderPage>();
         Assert.True(untried.Find("#turn-password-sign-in-off").HasAttribute("disabled"));
 
-        _provider.Settings = new SignInProviderSettings(PROVIDER, true, true);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
+            new SignInProviderSettings(PROVIDER, true, true));
         IRenderedComponent<SignInProviderPage> tried = Render<SignInProviderPage>();
-        _provider.Settings = new SignInProviderSettings(PROVIDER, false, true);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.SwitchPasswordSignInAsync(default!, default),
+            new SignInProviderSettings(PROVIDER, false, true));
         tried.Find("#turn-password-sign-in-off").Click();
 
-        Assert.False(Assert.Single(_provider.Switches).IsOn);
+        Assert.False(Assert.Single(Server.Sent<ISignInProviderService, PasswordSignInSwitch>(service => service.SwitchPasswordSignInAsync(default!, default))).IsOn);
         Assert.Equal("Password sign-in is off: everyone signs in through the provider.", tried.Find("#password-sign-in-status").TextContent);
         Assert.NotEmpty(tried.FindAll("#turn-password-sign-in-on"));
     }
@@ -96,7 +92,7 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
     public void Anyone_but_a_workspace_admin_is_told_only_admins_may_look()
     {
         UseLanguage("en");
-        _provider.Refusal = Refusal.WorkspaceAdminsOnly;
+        Server.Refuse<ISignInProviderService>(service => service.GetSettingsAsync(default), Refusal.WorkspaceAdminsOnly);
 
         IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
 
@@ -109,7 +105,8 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
     public void The_page_fits_a_phone(string code)
     {
         UseLanguage(code);
-        _provider.Settings = new SignInProviderSettings(PROVIDER with { HasRefreshTokens = false }, true, false);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
+            new SignInProviderSettings(PROVIDER with { HasRefreshTokens = false }, true, false));
 
         AssertFitsAPhone(Render<SignInProviderPage>());
     }

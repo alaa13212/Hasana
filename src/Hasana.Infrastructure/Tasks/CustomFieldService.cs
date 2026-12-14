@@ -7,6 +7,7 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, IProjectAccess access, IVisibility visibility, IActivityLog activity) : ICustomFieldService
+internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IActivityLog activity) : ICustomFieldService
 {
     public async Task<IReadOnlyList<CustomFieldSummary>> GetProjectFieldsAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -42,116 +43,119 @@ internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, 
     public async Task<long> CreateCustomFieldAsync(NewCustomFieldForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        if ((form.Kind == CustomFieldKind.Dropdown) != (form.OptionNames.Count > 0))
-            throw new RefusedException(Refusal.InvalidFieldOptions);
+        CustomField? field = null;
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            if ((form.Kind == CustomFieldKind.Dropdown) != (form.OptionNames.Count > 0))
+                throw new RefusedException(Refusal.InvalidFieldOptions);
 
-        CustomField field = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Kind = form.Kind };
-        for (int index = 0; index < form.OptionNames.Count; index++)
-            field.Options.Add(new CustomFieldOption { Name = form.OptionNames[index].Trim(), Position = index + 1 });
+            field = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Kind = form.Kind };
+            for (int index = 0; index < form.OptionNames.Count; index++)
+                field.Options.Add(new CustomFieldOption { Name = form.OptionNames[index].Trim(), Position = index + 1 });
 
-        return await AddToListAsync(field, cancellationToken);
+            await AddToListAsync(field, cancellationToken);
+        }, cancellationToken);
+        return field!.Id;
     }
 
     public async Task<long> CloneCustomFieldAsync(CloneFieldForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        CustomField source = await WithOptions(await ReadableListedAsync(cancellationToken)).AsNoTracking()
-                                 .SingleOrDefaultAsync(field => field.Id == form.FieldId, cancellationToken)
-                             ?? throw new RefusedException(Refusal.UnknownField);
-        CustomField copy = new() { ProjectId = form.ProjectId, Name = source.Name, Kind = source.Kind };
-        copy.Options.AddRange(source.Options.Select(option => new CustomFieldOption { Name = option.Name, Position = option.Position }));
-        return await AddToListAsync(copy, cancellationToken);
-    }
-
-    public async Task EditCustomFieldAsync(EditCustomFieldForm form, CancellationToken cancellationToken)
-    {
-        CustomField field = await FindForChangeAsync(form.FieldId, cancellationToken);
-        RefusalRules.Enforce(form);
-        if ((field.Kind == CustomFieldKind.Dropdown) != (form.Options.Count > 0))
-            throw new RefusedException(Refusal.InvalidFieldOptions);
-
-        List<long> keptIds = form.Options.Where(answer => answer.Id is not null).Select(answer => answer.Id!.Value).ToList();
-        if (keptIds.Count != field.Options.Count || field.Options.Any(option => !keptIds.Contains(option.Id)))
-            throw new RefusedException(Refusal.FieldOptionRemoved);
-
-        string name = form.Name.Trim();
-        if (name != field.Name)
+        CustomField? copy = null;
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            await RequireFreeNameAsync(field, name, cancellationToken);
-            field.Name = name;
-        }
+            CustomField source = await WithOptions(await ReadableListedAsync(cancellationToken)).AsNoTracking()
+                                     .SingleOrDefaultAsync(field => field.Id == form.FieldId, cancellationToken)
+                                 ?? throw new RefusedException(Refusal.UnknownField);
+            copy = new() { ProjectId = form.ProjectId, Name = source.Name, Kind = source.Kind };
+            copy.Options.AddRange(source.Options.Select(option => new CustomFieldOption { Name = option.Name, Position = option.Position }));
+            await AddToListAsync(copy, cancellationToken);
+        }, cancellationToken);
+        return copy!.Id;
+    }
 
-        for (int index = 0; index < form.Options.Count; index++)
+    public async Task EditCustomFieldAsync(EditCustomFieldForm form, CancellationToken cancellationToken) =>
+        await ChangeFieldAsync(form.FieldId, async field =>
         {
-            FieldOptionAnswer answer = form.Options[index];
-            CustomFieldOption? option = field.Options.SingleOrDefault(item => item.Id != 0 && item.Id == answer.Id);
-            if (option is null)
-                field.Options.Add(option = new CustomFieldOption { CustomField = field });
+            RefusalRules.Enforce(form);
+            if ((field.Kind == CustomFieldKind.Dropdown) != (form.Options.Count > 0))
+                throw new RefusedException(Refusal.InvalidFieldOptions);
 
-            option.Name = answer.Name.Trim();
-            option.Position = index + 1;
-        }
+            List<long> keptIds = form.Options.Where(answer => answer.Id is not null).Select(answer => answer.Id!.Value).ToList();
+            if (keptIds.Count != field.Options.Count || field.Options.Any(option => !keptIds.Contains(option.Id)))
+                throw new RefusedException(Refusal.FieldOptionRemoved);
 
-        await SaveNamedAsync(cancellationToken);
-    }
+            string name = form.Name.Trim();
+            if (name != field.Name)
+            {
+                await RequireFreeNameAsync(field, name, cancellationToken);
+                field.Name = name;
+            }
 
-    public async Task MoveCustomFieldAsync(MoveCustomFieldForm form, CancellationToken cancellationToken)
-    {
-        CustomField field = await FindForChangeAsync(form.FieldId, cancellationToken);
-        if (field.IsOffList)
-            return;
+            for (int index = 0; index < form.Options.Count; index++)
+            {
+                FieldOptionAnswer answer = form.Options[index];
+                CustomFieldOption? option = field.Options.SingleOrDefault(item => item.Id != 0 && item.Id == answer.Id);
+                if (option is null)
+                    field.Options.Add(option = new CustomFieldOption { CustomField = field });
 
-        List<CustomField> listed = await db.CustomFields.Where(item => item.ProjectId == field.ProjectId && !item.IsOffList)
-            .OrderBy(item => item.Position).ThenBy(item => item.Id).ToListAsync(cancellationToken);
-        int from = listed.FindIndex(item => item.Id == field.Id);
-        int to = (int)Math.Clamp((long)from + form.Places, 0, listed.Count - 1);
-        listed.RemoveAt(from);
-        listed.Insert(to, field);
-        for (int index = 0; index < listed.Count; index++)
-            listed[index].Position = index + 1;
+                option.Name = answer.Name.Trim();
+                option.Position = index + 1;
+            }
+        }, cancellationToken);
 
-        await db.SaveChangesAsync(cancellationToken);
-    }
+    public async Task MoveCustomFieldAsync(MoveCustomFieldForm form, CancellationToken cancellationToken) =>
+        await ChangeFieldAsync(form.FieldId, async field =>
+        {
+            if (field.IsOffList)
+                return;
 
-    public async Task SetFieldListingAsync(FieldListingForm form, CancellationToken cancellationToken)
-    {
-        CustomField field = await FindForChangeAsync(form.FieldId, cancellationToken);
-        if (field.IsOffList != form.IsListed)
-            return;
+            List<CustomField> listed = await db.CustomFields.Where(item => item.ProjectId == field.ProjectId && !item.IsOffList)
+                .OrderBy(item => item.Position).ThenBy(item => item.Id).ToListAsync(cancellationToken);
+            int from = listed.FindIndex(item => item.Id == field.Id);
+            int to = (int)Math.Clamp((long)from + form.Places, 0, listed.Count - 1);
+            listed.RemoveAt(from);
+            listed.Insert(to, field);
+            for (int index = 0; index < listed.Count; index++)
+                listed[index].Position = index + 1;
+        }, cancellationToken);
 
-        if (form.IsListed)
-            field.Position = await EndOfListAsync(field.ProjectId, cancellationToken);
+    public async Task SetFieldListingAsync(FieldListingForm form, CancellationToken cancellationToken) =>
+        await ChangeFieldAsync(form.FieldId, async field =>
+        {
+            if (field.IsOffList != form.IsListed)
+                return;
 
-        field.IsOffList = !form.IsListed;
-        await db.SaveChangesAsync(cancellationToken);
-    }
+            if (form.IsListed)
+                field.Position = await EndOfListAsync(field.ProjectId, cancellationToken);
+
+            field.IsOffList = !form.IsListed;
+        }, cancellationToken);
 
     public async Task SetFieldValueAsync(SetFieldValueForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-        CustomField field = await FindReadableAsync(form.FieldId, cancellationToken);
-        if (field.IsOffList || !await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == field.ProjectId, cancellationToken))
-            throw new RefusedException(Refusal.FieldNotOnTask);
-
-        TaskFieldValue value = ValueOf(field, form);
-        TaskFieldValue? existing = await db.TaskFieldValues.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.CustomFieldId == field.Id, cancellationToken);
-        if (existing is not null)
-            db.TaskFieldValues.Remove(existing);
-
-        if (value.Text is not null || value.Number is not null || value.OptionId is not null)
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            value.TaskId = task.Id;
-            value.CustomFieldId = field.Id;
-            db.TaskFieldValues.Add(value);
-        }
+            CustomField field = await FindReadableAsync(form.FieldId, cancellationToken);
+            if (field.IsOffList || !await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == field.ProjectId, cancellationToken))
+                throw new RefusedException(Refusal.FieldNotOnTask);
 
-        if (ChangeOf(new FieldEdit(field, existing, value)) is { } change)
-            activity.Record(task, change);
+            TaskFieldValue value = ValueOf(field, form);
+            TaskFieldValue? existing = await db.TaskFieldValues.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.CustomFieldId == field.Id, cancellationToken);
+            if (existing is not null)
+                db.TaskFieldValues.Remove(existing);
 
-        await db.SaveChangesAsync(cancellationToken);
+            if (value.Text is not null || value.Number is not null || value.OptionId is not null)
+            {
+                value.TaskId = task.Id;
+                value.CustomFieldId = field.Id;
+                db.TaskFieldValues.Add(value);
+            }
+
+            if (ChangeOf(new FieldEdit(field, existing, value)) is { } change)
+                activity.Record(task, change);
+        }, cancellationToken);
     }
 
     /// <summary>What <paramref name="value" /> reads as for <paramref name="field" />: its text, its number or its option's name; null when it holds none.</summary>
@@ -187,25 +191,22 @@ internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, 
     private static IQueryable<CustomField> WithOptions(IQueryable<CustomField> fields) =>
         fields.Include(field => field.Options.OrderBy(option => option.Position).ThenBy(option => option.Id));
 
-    /// <summary>Saves a new field at the end of its project's list and answers its id.</summary>
-    private async Task<long> AddToListAsync(CustomField field, CancellationToken cancellationToken)
+    /// <summary>Adds a new field at the end of its project's list.</summary>
+    private async Task AddToListAsync(CustomField field, CancellationToken cancellationToken)
     {
         await RequireFreeNameAsync(field, field.Name, cancellationToken);
         field.Position = await EndOfListAsync(field.ProjectId, cancellationToken);
         db.CustomFields.Add(field);
-        await SaveNamedAsync(cancellationToken);
-        return field.Id;
     }
 
     private async Task<int> EndOfListAsync(long projectId, CancellationToken cancellationToken) =>
         (await db.CustomFields.Where(field => field.ProjectId == projectId && !field.IsOffList).MaxAsync(field => (int?)field.Position, cancellationToken) ?? 0) + 1;
 
-    /// <summary>As <see cref="FindReadableAsync" />, then refuses unless the caller may change the field's project.</summary>
-    private async Task<CustomField> FindForChangeAsync(long fieldId, CancellationToken cancellationToken)
+    /// <summary>Changes a field of a project the caller works on; refuses as <see cref="FindReadableAsync" /> does.</summary>
+    private async Task ChangeFieldAsync(long fieldId, Func<CustomField, Task> decide, CancellationToken cancellationToken)
     {
-        CustomField field = await FindReadableAsync(fieldId, cancellationToken);
-        await access.RequireWorkOnProjectAsync(field.ProjectId, cancellationToken);
-        return field;
+        long projectId = (await FindReadableAsync(fieldId, cancellationToken)).ProjectId;
+        await changes.ChangeProjectAsync(projectId, async () => await decide(await FindReadableAsync(fieldId, cancellationToken)), cancellationToken);
     }
 
     /// <summary>The field with <paramref name="fieldId" /> and its options, tracked; refuses with <see cref="Refusal.UnknownField" /> unless the caller may read its project.</summary>
@@ -230,19 +231,6 @@ internal sealed class CustomFieldService(HasanaDbContext db, ITaskAccess tasks, 
     {
         if (await db.CustomFields.Where(other => other.ProjectId == field.ProjectId && other.Id != field.Id).WhereNameIs(other => other.Name, name).AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.DuplicateFieldName);
-    }
-
-    /// <summary>Saves a change to field names, refusing with <see cref="Refusal.DuplicateFieldName" /> when another request took the name first.</summary>
-    private async Task SaveNamedAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception.IsDuplicate())
-        {
-            throw new RefusedException(Refusal.DuplicateFieldName);
-        }
     }
 
     /// <summary>A change of a field's value on one task, from the value it had, if any, to the one it gets.</summary>

@@ -2,7 +2,6 @@ using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
-using Hasana.Application.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,16 +10,9 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ReviewRulesSectionTests : LocalisedContextBase
 {
-    private static readonly PersonSummary SARA = StubReviewService.SARA;
+    private static readonly PersonSummary SARA = DefaultServerAnswers.SARA;
 
-    private readonly StubProjectService _projects = new();
-
-    public ReviewRulesSectionTests()
-    {
-        Services.AddSingleton<IProjectService>(_projects);
-        Services.AddSingleton<ITeamService>(new StubTeamService());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
-    }
+    public ReviewRulesSectionTests() => Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
 
     [Theory]
     [InlineData("en", "Review rules", "Edit review rules", "Approval completes the task", "Approvals are asked again after the work is submitted again", "No required reviewers")]
@@ -42,7 +34,8 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
     public void The_rules_are_edited_from_how_they_stand()
     {
         UseLanguage("en");
-        _projects.Rules = new ProjectReviewRules(true, true, [SARA], true);
+        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
+            new ProjectReviewRules(true, true, [SARA], true));
         IRenderedComponent<ReviewRulesSection> section = Show();
 
         Assert.Contains(SARA.Name, section.Find("#review-rules").TextContent);
@@ -50,8 +43,8 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
         section.Find($"#required-reviewers-remove-{SARA.Id}").Click();
         section.Find("#edit-review-rules-form").Submit();
 
-        ReviewRulesForm sent = Assert.Single(_projects.RuleChanges);
-        Assert.Equal((StubProjectService.LAUNCH, false, true), (sent.ProjectId, sent.ShouldCompleteOnApproval, sent.ShouldCountStaleApprovals));
+        ReviewRulesForm sent = Assert.Single(Server.Sent<IProjectService, ReviewRulesForm>(service => service.SetReviewRulesAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, false, true), (sent.ProjectId, sent.ShouldCompleteOnApproval, sent.ShouldCountStaleApprovals));
         Assert.Empty(sent.RequiredReviewerIds);
     }
 
@@ -59,7 +52,8 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
     public void Someone_who_may_not_change_the_rules_only_reads_them()
     {
         UseLanguage("en");
-        _projects.Rules = _projects.Rules with { CanEdit = false };
+        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
+            new ProjectReviewRules(true, false, [], false));
 
         IRenderedComponent<ReviewRulesSection> section = Show();
 
@@ -72,14 +66,14 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ReviewRulesSection> section = Show();
-        _projects.Refusal = Refusal.ReviewRulesNotAllowed;
+        Server.Refuse<IProjectService>(service => service.SetReviewRulesAsync(default!, default), Refusal.ReviewRulesNotAllowed);
 
         section.Find("#edit-review-rules-form").Submit();
 
+        Assert.Single(Server.CallsTo<IProjectService>(service => service.SetReviewRulesAsync(default!, default)));
         Assert.NotEmpty(section.Find("#edit-review-rules-form [role=alert]").TextContent);
-        Assert.Empty(_projects.RuleChanges);
     }
 
     private IRenderedComponent<ReviewRulesSection> Show() =>
-        Render<ReviewRulesSection>(parameters => parameters.Add(section => section.ProjectId, StubProjectService.LAUNCH));
+        Render<ReviewRulesSection>(parameters => parameters.Add(section => section.ProjectId, DefaultServerAnswers.LAUNCH));
 }
