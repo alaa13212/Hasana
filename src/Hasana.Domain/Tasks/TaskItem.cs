@@ -7,6 +7,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +17,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(ProjectId))]
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
-public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord
+public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -83,6 +84,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord
 
     /// <summary>The id of the project whose deletion took this task and its subtasks with it; null for a task deleted on its own.</summary>
     public long? DeletedWithProjectId { get; set; }
+
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
+
+    /// <summary>The folded name of the task, which search ranks by.</summary>
+    public string NameSearchText { get; set; } = string.Empty;
 
     public Project Project { get; set; } = null!;
 
@@ -233,6 +240,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord
 
         DueDate = dueDate;
         return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null);
+    }
+
+    /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
+    public void UpdateSearchText()
+    {
+        SearchText = SearchFolding.Index(Name, Description);
+        NameSearchText = SearchFolding.Index(Name);
     }
 
     private bool DidPassRequested(DateOnly? from, DateOnly? to) =>

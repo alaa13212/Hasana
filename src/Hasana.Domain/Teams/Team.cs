@@ -1,10 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Names;
+using Hasana.Domain.Search;
 
 namespace Hasana.Domain.Teams;
 
 /// <summary>A team in the workspace's single-parent team tree.</summary>
-public sealed class Team : INamed
+public sealed class Team : INamed, ISearchable
 {
     public const int DEFAULT_TRIAGE_TARGET_WORKING_DAYS = 2;
 
@@ -26,7 +27,13 @@ public sealed class Team : INamed
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
+
     public Team? Parent { get; set; }
 
     public TeamNode ToNode() => new(Id, ParentId);
+
+    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name);
 }

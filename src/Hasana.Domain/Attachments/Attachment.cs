@@ -3,6 +3,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,7 @@ namespace Hasana.Domain.Attachments;
 /// <summary>A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews.</summary>
 [Index(nameof(TaskId))]
 [Index(nameof(StorageKey))]
-public sealed class Attachment : DeletableBase, ITaskScoped
+public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
 {
     public const int MAX_NAME_LENGTH = 255;
 
@@ -52,6 +53,9 @@ public sealed class Attachment : DeletableBase, ITaskScoped
 
     public DateTimeOffset AddedAt { get; set; }
 
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
+
     public TaskItem Task { get; set; } = null!;
 
     public Comment? Comment { get; set; }
@@ -64,4 +68,7 @@ public sealed class Attachment : DeletableBase, ITaskScoped
 
     /// <summary>Whether it is on a round of a review or of a Decision request.</summary>
     public bool IsOnRound => ReviewRoundId is not null || DecisionRoundId is not null;
+
+    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name);
 }

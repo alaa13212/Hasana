@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.People;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +10,7 @@ namespace Hasana.Domain.Comments;
 
 /// <summary>A comment on a task, written as Rich text, which its author can delete and restore and a workspace admin can restore.</summary>
 [Index(nameof(TaskId), nameof(CreatedAt))]
-public sealed class Comment : DeletableBase, ITaskScoped
+public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
 {
     public const int MAX_BODY_LENGTH = 20_000;
 
@@ -27,6 +28,9 @@ public sealed class Comment : DeletableBase, ITaskScoped
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
+
     public TaskItem Task { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
@@ -34,4 +38,7 @@ public sealed class Comment : DeletableBase, ITaskScoped
     public List<Mention> Mentions { get; set; } = [];
 
     public List<Attachment> Attachments { get; set; } = [];
+
+    /// <summary>Folds the body into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText() => SearchText = SearchFolding.Index(Body);
 }

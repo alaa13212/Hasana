@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
+using Hasana.Domain.Search;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.People;
@@ -8,7 +9,7 @@ namespace Hasana.Domain.People;
 /// <summary>A person who works in the workspace.</summary>
 [Index(nameof(Email), IsUnique = true)]
 [Index(nameof(ProviderSubject), IsUnique = true)]
-public sealed class Person : INamed
+public sealed class Person : INamed, ISearchable
 {
     /// <summary>The longest subject OpenID Connect allows.</summary>
     private const int MAX_PROVIDER_SUBJECT_LENGTH = 255;
@@ -57,6 +58,9 @@ public sealed class Person : INamed
 
     public bool HasAuthenticatorCode => EncryptedAuthenticatorSecret is not null;
 
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
+
     /// <summary>The person's name on what they did, marked "[bot]" when their agent did it.</summary>
     public string NameAs(bool isByAgent) => isByAgent ? $"{Name}[bot]" : Name;
 
@@ -66,4 +70,7 @@ public sealed class Person : INamed
     /// </summary>
     public bool MustAddAuthenticatorCode(bool isRequired, bool isPasswordSignInOn) =>
         isRequired && isPasswordSignInOn && HasPasswordAccount && !HasAuthenticatorCode;
+
+    /// <summary>Folds the name and email into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name, Email);
 }

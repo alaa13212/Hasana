@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +7,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>One part of the work under review, with its own reviewers, approval rule and numbered rounds.</summary>
 [Index(nameof(ReviewId))]
-public sealed class Deliverable : IWorkRecord
+public sealed class Deliverable : IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 100;
 
@@ -27,6 +28,9 @@ public sealed class Deliverable : IWorkRecord
 
     /// <summary>The team asked to route this deliverable to a teammate; null when no team waits to route.</summary>
     public long? TeamId { get; set; }
+
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
 
     public List<ReviewReviewer> Reviewers { get; set; } = new();
 
@@ -231,6 +235,9 @@ public sealed class Deliverable : IWorkRecord
         IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
         IsOver || round != CurrentRound.Number ? ReviewActionDenial.ReviewRoundOver :
         null;
+
+    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name);
 
     /// <summary>The last Approve or objection the person gave on the round, stale or not.</summary>
     private static ReviewVerdict? LastGivenIn(ReviewRound round, long personId) =>
