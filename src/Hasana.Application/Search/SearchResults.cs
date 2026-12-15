@@ -1,0 +1,15 @@
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Teams;
+
+namespace Hasana.Application.Search;
+
+/// <summary>What a search found, by kind.</summary>
+public sealed record SearchResults(SearchGroup<TaskHit> Tasks, SearchGroup<ProjectSummary> Projects, SearchGroup<TeamSummary> Teams, SearchGroup<PersonSummary> People)
+{
+    /// <summary>Results with nothing found.</summary>
+    public static SearchResults Empty { get; } = new(SearchGroup<TaskHit>.Empty, SearchGroup<ProjectSummary>.Empty, SearchGroup<TeamSummary>.Empty, SearchGroup<PersonSummary>.Empty);
+
+    /// <summary>Whether nothing of any kind was found.</summary>
+    public bool IsEmpty => Tasks.Total + Projects.Total + Teams.Total + People.Total == 0;
+}

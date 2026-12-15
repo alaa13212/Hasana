@@ -2712,4 +2712,7 @@
   <data name="ActivityReviewAttachmentRestored" xml:space="preserve">
     <value>restored {0} to the review</value>
   </data>
+  <data name="RefusalSearchTooLong" xml:space="preserve">
+    <value>Search for at most 200 characters.</value>
+  </data>
 </root>

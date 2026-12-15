@@ -1,0 +1,23 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+
+namespace Hasana.Application.Search;
+
+/// <summary>What a search asks: the words to find and, to see every result of one kind, which kind.</summary>
+public sealed class SearchForm
+{
+    /// <summary>The longest search text a search takes.</summary>
+    public const int MAX_TEXT_LENGTH = 200;
+
+    /// <summary>How many results of each kind a search shows without a kind named.</summary>
+    public const int PREVIEW_COUNT = 5;
+
+    /// <summary>How many results of one kind a search shows when its kind is named.</summary>
+    public const int MAX_COUNT = 100;
+
+    [MaxTextLength(Refusal.SearchTooLong, MAX_TEXT_LENGTH)]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The kind to show every result of; null to show the first few of each kind.</summary>
+    public SearchKind? Kind { get; set; }
+}

@@ -578,4 +578,7 @@ public enum Refusal
 
     /// <summary>The comment, task or project the item belongs to is deleted too and has to be restored first.</summary>
     DeletedWithin,
+
+    /// <summary>The search text is longer than a search takes.</summary>
+    SearchTooLong,
 }

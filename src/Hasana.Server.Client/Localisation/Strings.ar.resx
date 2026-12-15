@@ -2712,4 +2712,7 @@
   <data name="ActivityReviewAttachmentRestored" xml:space="preserve">
     <value>أعاد {0} إلى المراجعة</value>
   </data>
+  <data name="RefusalSearchTooLong" xml:space="preserve">
+    <value>ابحث بما لا يزيد على 200 حرف.</value>
+  </data>
 </root>
