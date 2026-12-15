@@ -128,6 +128,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkChanges, WorkChanges>();
         services.AddScoped<ICommentWriter, CommentWriter>();
         services.AddScoped<ITaskFacets, TaskFacets>();
+        services.AddScoped<ITaskRows, TaskRows>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();

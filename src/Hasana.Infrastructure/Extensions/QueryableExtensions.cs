@@ -16,4 +16,11 @@ internal static class QueryableExtensions
         Expression same = Expression.Equal(Expression.Call(name.Body, TO_LOWER), loweredValue.Body);
         return source.Where(Expression.Lambda<Func<T, bool>>(same, name.Parameters));
     }
+
+    /// <summary>The items whose part picked by <paramref name="part" /> satisfies <paramref name="predicate" />.</summary>
+    public static IQueryable<T> WherePart<T, TPart>(this IQueryable<T> source, Expression<Func<T, TPart>> part, Expression<Func<TPart, bool>> predicate)
+    {
+        Expression satisfied = Expression.Invoke(predicate, part.Body);
+        return source.Where(Expression.Lambda<Func<T, bool>>(satisfied, part.Parameters));
+    }
 }
