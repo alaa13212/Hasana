@@ -110,8 +110,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         Section? added = null;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            int last = await db.Sections.Where(section => section.ProjectId == form.ProjectId).MaxAsync(section => (int?)section.Position, cancellationToken) ?? 0;
-            added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = last + 1 };
+            int place = await db.Sections.Where(section => section.ProjectId == form.ProjectId).NextPlaceAsync(cancellationToken);
+            added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = place };
             db.Sections.Add(added);
         }, cancellationToken);
         return added!.Id;
@@ -121,7 +121,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
-            (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId).Name = form.Name.Trim(), cancellationToken);
+            (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId).Rename(form.Name), cancellationToken);
     }
 
     public async Task MoveSectionAsync(MoveSectionForm form, CancellationToken cancellationToken) =>
@@ -134,11 +134,12 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
         {
-            Section section = (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId);
+            List<Section> sections = await ReadSectionsAsync(form.OwnerId, cancellationToken);
+            Section section = sections.Require(form.SectionId);
             List<TaskHome> homes = await db.TaskHomes.Where(home => home.ProjectId == form.OwnerId && (home.SectionId == section.Id || home.SectionId == null))
                 .OrderBy(home => home.Position).ThenBy(home => home.TaskId).ToListAsync(cancellationToken);
             List<TaskHome> loose = homes.Where(home => home.SectionId is null).ToList();
-            homes.Where(home => home.SectionId is not null).ToList().MoveToNoSection(loose);
+            sections.RemoveSection(section, new SectionContents<TaskHome>(homes.Where(home => home.SectionId is not null).ToList(), loose));
             db.Sections.Remove(section);
         }, cancellationToken);
 

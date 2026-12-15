@@ -66,16 +66,12 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
             TaskHome home = await db.TaskHomes.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.ProjectId == form.ProjectId, cancellationToken)
                             ?? throw new RefusedException(Refusal.TaskNotInProject);
             long? from = home.SectionId;
-            int fromPosition = home.Position;
             List<TaskHome> target = await SectionHomesAsync(new SectionKey(form.ProjectId, form.SectionId), home, cancellationToken);
-            int unnamedPlace = from == form.SectionId ? target.Count(other => other.Position < fromPosition) : target.Count;
-            target.Insert(target.PlaceFor(form, new NeighbourLookup<TaskHome>(other => other.TaskId, unnamedPlace)), home);
-            home.SectionId = form.SectionId;
-            PositionedList.Number(target);
+            bool isMoved = target.PlaceBeside(home, new SectionPlace<TaskHome>(form.SectionId, form, other => other.TaskId));
             if (from != form.SectionId)
                 await NumberSectionAsync(new SectionKey(form.ProjectId, from), home, cancellationToken);
 
-            if (from != form.SectionId || fromPosition != home.Position)
+            if (isMoved)
                 await RecordMoveAsync(task, home, cancellationToken);
         }, cancellationToken);
 

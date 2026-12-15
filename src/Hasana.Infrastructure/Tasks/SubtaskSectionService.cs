@@ -19,8 +19,8 @@ internal sealed class SubtaskSectionService(HasanaDbContext db, IWorkChanges cha
         SubtaskSection? added = null;
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            int last = await db.SubtaskSections.Where(section => section.TaskId == task.Id).MaxAsync(section => (int?)section.Position, cancellationToken) ?? 0;
-            added = new() { TaskId = task.Id, Name = form.Name.Trim(), Position = last + 1 };
+            int place = await db.SubtaskSections.Where(section => section.TaskId == task.Id).NextPlaceAsync(cancellationToken);
+            added = new() { TaskId = task.Id, Name = form.Name.Trim(), Position = place };
             db.SubtaskSections.Add(added);
             activity.Record(task, new ActivityChange(ActivityKind.SubtaskSectionAdded, To: added.Name));
         }, cancellationToken);
@@ -33,12 +33,9 @@ internal sealed class SubtaskSectionService(HasanaDbContext db, IWorkChanges cha
         await changes.ChangeTaskAsync(form.OwnerId, async task =>
         {
             SubtaskSection section = (await ReadSectionsAsync(task.Id, cancellationToken)).Require(form.SectionId);
-            string name = form.Name.Trim();
-            if (name == section.Name)
-                return;
-
-            activity.Record(task, new ActivityChange(ActivityKind.SubtaskSectionRenamed, section.Name, name));
-            section.Name = name;
+            string previous = section.Name;
+            if (section.Rename(form.Name))
+                activity.Record(task, new ActivityChange(ActivityKind.SubtaskSectionRenamed, previous, section.Name));
         }, cancellationToken);
     }
 
@@ -54,11 +51,12 @@ internal sealed class SubtaskSectionService(HasanaDbContext db, IWorkChanges cha
     public async Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
         await changes.ChangeTaskAsync(form.OwnerId, async task =>
         {
-            SubtaskSection section = (await ReadSectionsAsync(task.Id, cancellationToken)).Require(form.SectionId);
+            List<SubtaskSection> sections = await ReadSectionsAsync(task.Id, cancellationToken);
+            SubtaskSection section = sections.Require(form.SectionId);
             List<TaskItem> subtasks = await db.Tasks.Where(item => item.ParentId == task.Id && (item.SectionId == section.Id || item.SectionId == null))
                 .OrderBy(item => item.Position).ThenBy(item => item.Id).ToListAsync(cancellationToken);
             List<TaskItem> loose = subtasks.Where(item => item.SectionId is null).ToList();
-            subtasks.Where(item => item.SectionId is not null).ToList().MoveToNoSection(loose);
+            sections.RemoveSection(section, new SectionContents<TaskItem>(subtasks.Where(item => item.SectionId is not null).ToList(), loose));
             db.SubtaskSections.Remove(section);
             activity.Record(task, new ActivityChange(ActivityKind.SubtaskSectionRemoved, From: section.Name));
         }, cancellationToken);

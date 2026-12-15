@@ -223,16 +223,12 @@ internal sealed class TaskService(
 
             await RequireSubtaskSectionAsync(new SubtaskSectionKey(parentId, form.SectionId), cancellationToken);
             long? from = subtask.SectionId;
-            int fromPosition = subtask.Position;
             List<TaskItem> target = await SubtasksOfAsync(new SubtaskSectionKey(parentId, form.SectionId), subtask, cancellationToken);
-            int unnamedPlace = from == form.SectionId ? target.Count(other => other.Position < fromPosition) : target.Count;
-            target.Insert(target.PlaceFor(form, new NeighbourLookup<TaskItem>(other => other.Id, unnamedPlace)), subtask);
-            subtask.SectionId = form.SectionId;
-            PositionedList.Number(target);
+            bool isMoved = target.PlaceBeside(subtask, new SectionPlace<TaskItem>(form.SectionId, form, other => other.Id));
             if (from != form.SectionId)
                 PositionedList.Number(await SubtasksOfAsync(new SubtaskSectionKey(parentId, from), subtask, cancellationToken));
 
-            if (from != form.SectionId || fromPosition != subtask.Position)
+            if (isMoved)
                 await RecordMoveAsync(subtask, from, cancellationToken);
         }, cancellationToken);
 

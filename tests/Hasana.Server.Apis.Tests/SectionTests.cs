@@ -6,7 +6,11 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Teams;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -198,6 +202,51 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
                 (ActivityKind.SubtaskSectionRemoved, "Colour", null),
             ],
             history.Reverse().Where(entry => entry.Kind is not (ActivityKind.Created or ActivityKind.SubtaskAdded)).Select(entry => (entry.Kind, entry.From, entry.To)));
+    }
+
+    [Fact]
+    public async Task Removing_a_subtask_section_closes_the_gap_in_the_positions_of_the_sections_left()
+    {
+        long ink = await AddSubtaskSectionAsync("Ink");
+        await AddSubtaskSectionAsync("Colour");
+        await AddSubtaskSectionAsync("Review");
+
+        await _mona.SubtaskSections.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _task, SectionId = ink }, Ct);
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Equal([1, 2], await db.SubtaskSections.Where(section => section.TaskId == _task).OrderBy(section => section.Position).Select(section => section.Position).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Removing_a_project_s_section_closes_the_gap_in_the_positions_of_the_sections_left()
+    {
+        long ink = await AddProjectSectionAsync("Ink");
+        await AddProjectSectionAsync("Colour");
+        await AddProjectSectionAsync("Ship");
+
+        await _mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = ink }, Ct);
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Equal([1, 2], await db.Sections.Where(section => section.ProjectId == _project).OrderBy(section => section.Position).Select(section => section.Position).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Renaming_a_section_to_its_current_trimmed_name_reaches_nobody()
+    {
+        long projectSection = await AddProjectSectionAsync("Ink");
+        long subtaskSection = await AddSubtaskSectionAsync("Colour");
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));
+        ChangeSignal onProject = new();
+        ChangeSignal onTask = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(omar.Browser);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
+        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, _task), onTask.SignalAsync);
+
+        await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = projectSection, Name = " Ink " }, Ct);
+        await _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = subtaskSection, Name = " Colour " }, Ct);
+
+        await onProject.AssertNoneAsync();
+        await onTask.AssertNoneAsync();
     }
 
     [Fact]
