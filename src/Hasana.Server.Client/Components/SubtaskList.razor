@@ -1,4 +1,4 @@
-@inherits ActingComponentBase
+@inherits SectionArrangementBase
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -8,13 +8,11 @@
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
 @inject ISubtaskSectionService SectionService
-@inject IBrowserDragging Dragging
-@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="subtasks-section" Heading="@Localizer["Subtasks"]" HeadingLevel="3" Actions="Detail.CanEdit ? AddSection : null">
     <RefusalAlert Refusal="Refusal"/>
-    <div id="subtask-drag" @ref="_root" data-drag-by-handle>
+    <div id="subtask-drag" @ref="Root" data-drag-by-handle>
         @Subtasks("subtasks", Loose)
         @if (Detail.CanEdit && (Loose.Tasks.Count > 0 || Detail.SubtaskSections.Count == 1))
         {
@@ -50,8 +48,6 @@
     private const string SECTION_PREFIX = "subtask-section-";
 
     private readonly NewSubtaskSectionForm _section = new();
-    private ElementReference _root;
-    private ListDragging? _dragging;
 
     /// <summary>The task whose subtasks are listed.</summary>
     [Parameter, EditorRequired]
@@ -64,21 +60,26 @@
     /// <summary>The subtasks in no section.</summary>
     private SectionView Loose => Detail.SubtaskSections[0];
 
-    public override async ValueTask DisposeAsync()
-    {
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
+    protected override IReadOnlyList<SectionView> Sections => Detail.SubtaskSections;
 
-        await base.DisposeAsync();
+    protected override IReadOnlyList<SectionView> ShownSectionList => Detail.SubtaskSections;
+
+    protected override bool CanArrange => Detail.CanEdit;
+
+    protected override string SectionIdPrefix => SECTION_PREFIX;
+
+    protected override string DropListName(SectionView section) => (section.Id ?? 0).ToString();
+
+    protected override Task MoveSectionAsync(long sectionId, int places) =>
+        ActAsync(() => SectionService.MoveSectionAsync(new MoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId, Places = places }, CancellationToken.None));
+
+    protected override Task MoveItemAsync(ItemDrop drop, Neighbour neighbour)
+    {
+        MoveSubtaskForm form = new() { SubtaskId = drop.ItemId, SectionId = drop.SectionId, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
+        return ActAsync(() => TaskService.MoveSubtaskAsync(form, CancellationToken.None));
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        _dragging ??= new ListDragging(Dragging, DropAsync);
-        await _dragging.FollowAsync(_root, Detail.CanEdit ? string.Join(',', Detail.SubtaskSections.Select(section => section.Id ?? 0)) : string.Empty);
-    }
-
-    private static string HandleId(TaskRow subtask) => $"subtask-handle-{subtask.Id}";
+    protected override string ItemHandlePrefix => "subtask-handle-";
 
     private RenderFragment AddSection => __builder =>
     {
@@ -96,8 +97,8 @@
                 <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-drag-id="@subtask.Id">
                     @if (Detail.CanEdit)
                     {
-                        <button id="@HandleId(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", subtask.Name]" title="@Localizer["DragToMove"]"
-                                @onkeydown="args => NudgeAsync(subtask, args)">
+                        <button id="@HandleIdOf(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", subtask.Name]" title="@Localizer["DragToMove"]"
+                                @onkeydown="args => NudgeItemAsync(subtask, args)">
                             <Icon Name="IconName.GripVertical" Class="size-4"/>
                         </button>
                     }
@@ -116,39 +117,6 @@
             }
         </ul>
     };
-
-    private Task DropAsync(ItemDrop drop) =>
-        InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Detail.SubtaskSections.PlacesMoved(drop)) : MoveAsync(drop));
-
-    /// <summary>Moves a subtask one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
-    private async Task NudgeAsync(TaskRow subtask, KeyboardEventArgs args)
-    {
-        if (args.Key is not ("ArrowUp" or "ArrowDown") || Detail.SubtaskSections.PlaceBeside(subtask.Id, args.Key == "ArrowUp") is not { } place)
-            return;
-
-        await MoveAsync(place);
-        await Elements.FocusAsync(HandleId(subtask));
-    }
-
-    private Task MoveAsync(ItemDrop drop)
-    {
-        Neighbour neighbour = Detail.SubtaskSections.NeighbourOf(drop);
-        MoveSubtaskForm form = new() { SubtaskId = drop.ItemId, SectionId = drop.SectionId, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
-        return ActAsync(() => TaskService.MoveSubtaskAsync(form, CancellationToken.None));
-    }
-
-    /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>
-    private async Task NudgeSectionAsync(long sectionId, int places)
-    {
-        if (!Detail.SubtaskSections.CanMove(sectionId, places))
-            return;
-
-        await MoveSectionAsync(sectionId, places);
-        await Elements.FocusAsync(SectionHeading.HandleIdOf(SECTION_PREFIX, sectionId));
-    }
-
-    private Task MoveSectionAsync(long sectionId, int places) =>
-        ActAsync(() => SectionService.MoveSectionAsync(new MoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId, Places = places }, CancellationToken.None));
 
     private Task RenameSectionAsync(RenameSectionForm form) => SectionService.RenameSectionAsync(form, CancellationToken.None);
 
