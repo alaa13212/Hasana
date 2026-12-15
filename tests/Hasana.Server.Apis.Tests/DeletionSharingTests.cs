@@ -355,6 +355,74 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         Assert.Contains(logger.Messages, message => message.Contains("Task") && message.Contains(poison.ToString()));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_subtask_listed_in_another_project_comes_back_with_its_parent_and_never_with_the_other_project(bool isParentDeletedFirst, bool isBetaRestoredFirst)
+    {
+        (long parent, long sub) = await SubtaskListedInBetaAsync();
+        if (isParentDeletedFirst)
+            await _monaDeletion.DeleteTaskAsync(parent, Ct);
+
+        await _linaDeletion.DeleteProjectAsync(_a, Ct);
+        await _linaDeletion.DeleteProjectAsync(_b, Ct);
+        await RestoreAsync(DeletedKind.Project, isBetaRestoredFirst ? _b : _a);
+        await AssertSubtasksFollowTheirParentsAsync();
+        if (isBetaRestoredFirst)
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Tasks.GetTaskAsync(sub, Ct));
+
+        await RestoreAsync(DeletedKind.Project, isBetaRestoredFirst ? _a : _b);
+        if (isParentDeletedFirst)
+            await RestoreAsync(DeletedKind.Task, parent);
+
+        await AssertSubtasksFollowTheirParentsAsync();
+        Assert.Equal(_a, (await _mona.Tasks.GetTaskAsync(sub, Ct)).ProjectId);
+        Assert.Equal(_a, (await _mona.Tasks.GetTaskAsync(parent, Ct)).ProjectId);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.True(await db.TaskHomes.AnyAsync(home => home.TaskId == sub && home.ProjectId == _b, Ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_subtask_listed_in_another_project_does_not_stop_its_parents_project_from_being_purged(bool isNightly)
+    {
+        (long parent, long sub) = await SubtaskListedInBetaAsync();
+        await _linaDeletion.DeleteProjectAsync(_a, Ct);
+        await _linaDeletion.DeleteProjectAsync(_b, Ct);
+        await RestoreAsync(DeletedKind.Project, _b);
+
+        if (isNightly)
+        {
+            _workspace.Server.Clock.Advance(TimeSpan.FromDays(31));
+            await PurgeExpiredAsync();
+        }
+        else
+        {
+            await PurgeAsync(DeletedKind.Project, _a);
+        }
+
+        Assert.False(await ExistsAsync(parent));
+        Assert.False(await ExistsAsync(sub));
+        await AssertSubtasksFollowTheirParentsAsync();
+    }
+
+    private async Task<(long Parent, long Sub)> SubtaskListedInBetaAsync()
+    {
+        long parent = await _mona.QuickAddAsync(_a, "Parent");
+        long sub = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Sub" }, Ct);
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = sub, ProjectId = _b }, Ct);
+        return (parent, sub);
+    }
+
+    private async Task AssertSubtasksFollowTheirParentsAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.False(await db.Tasks.IgnoreQueryFilters().AnyAsync(task => task.Parent != null && task.Parent.ProjectId != task.ProjectId, Ct));
+    }
+
     private async Task<long> SharedTaskAsync()
     {
         long task = await _mona.QuickAddAsync(_a, "Shared");

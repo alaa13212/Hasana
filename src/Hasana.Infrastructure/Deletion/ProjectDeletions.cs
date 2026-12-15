@@ -38,7 +38,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.IgnoreQueryFilters().Where(project => project.Id == id),
                 setters => setters.SetProperty(project => project.DeletedAt, (DateTimeOffset?)null).SetProperty(project => project.DeletedById, (long?)null), reach.ProjectAccess(id)), cancellationToken);
             IQueryable<TaskHome> homes = db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == id);
-            long[] listedIds = await homes.Select(home => home.TaskId).ToArrayAsync(cancellationToken);
+            long[] listedIds = await homes.Where(home => home.Task.ParentId == null).Select(home => home.TaskId).ToArrayAsync(cancellationToken);
             await BringBackAsync(id, listedIds, cancellationToken);
             await TakeBackOwnershipAsync(id, listedIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<TaskHome>(homes.Where(home => home.DidOwnTaskWhenProjectDeleted), setters => setters.SetProperty(home => home.DidOwnTaskWhenProjectDeleted, false), []), cancellationToken);
@@ -69,7 +69,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
     public async Task<IReadOnlyList<long>> ExpiredAsync(DateTimeOffset cutOff, CancellationToken cancellationToken) =>
         await db.Projects.IgnoreQueryFilters().Where(project => project.DeletedAt <= cutOff).Select(project => project.Id).ToListAsync(cancellationToken);
 
-    /// <summary>Brings back the listed tasks, and their subtasks, that went with a project, now that a project that lists them is back.</summary>
+    /// <summary>Brings back the listed top-level tasks that went with a project, and their subtasks, now that a project that lists them is back. A subtask follows its parent and is never brought back by a home of its own.</summary>
     private async Task BringBackAsync(long projectId, long[] listedIds, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> gone = db.Tasks.IgnoreQueryFilters().Where(task => task.DeletedWithProjectId != null
@@ -79,7 +79,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
         activity.RecordAll(goneIds, new ActivityChange(ActivityKind.TaskRestored));
     }
 
-    /// <summary>Makes the restored project the owner of the listed tasks it owned before, and of those a deleted project owns.</summary>
+    /// <summary>Makes the restored project the owner of the listed top-level tasks it owned before, and of those a deleted project owns; their subtasks go along.</summary>
     private async Task TakeBackOwnershipAsync(long projectId, long[] listedIds, CancellationToken cancellationToken)
     {
         long[] ownedBeforeIds = await db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == projectId && home.DidOwnTaskWhenProjectDeleted).Select(home => home.TaskId).ToArrayAsync(cancellationToken);
