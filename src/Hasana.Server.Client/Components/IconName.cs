@@ -75,6 +75,8 @@ public enum IconName
 
     Trash,
 
+    Dots,
+
     Paperclip,
 
     File,

@@ -138,6 +138,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
+        services.AddScoped<ITaskOwnership, TaskOwnership>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();
         services.AddScoped<ITagService, TagService>();
@@ -155,8 +156,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAttachmentContentService, AttachmentService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddScoped<IDeletionRights, DeletionRights>();
-        services.AddScoped<IDeletedList, DeletedList>();
-        services.AddScoped<IRestores, Restores>();
+        services.AddScoped<IDeletedContainers, DeletedContainers>();
+        services.AddScoped<ITaskRemoval, TaskRemoval>();
+        services.AddScoped<IDeletedKindHandler, ProjectDeletions>();
+        services.AddScoped<IDeletedKindHandler, TaskDeletions>();
+        services.AddScoped<IDeletedKindHandler, AttachmentDeletions>();
+        services.AddScoped<IDeletedKindHandler, CommentDeletions>();
+        services.AddScoped<IDeletedKinds, DeletedKinds>();
         services.AddScoped<IPurges, Purges>();
         services.AddScoped<IDeletionService, DeletionService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();

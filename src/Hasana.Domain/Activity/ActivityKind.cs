@@ -137,4 +137,10 @@ public enum ActivityKind
 
     /// <summary>A subtask was restored, with its name as the to value and its id as the target id.</summary>
     SubtaskRestored,
+
+    /// <summary>A deleted attachment of the task was restored, with its name as the to value.</summary>
+    AttachmentRestored,
+
+    /// <summary>A deleted attachment of a round of a review was restored, with its name as the to value.</summary>
+    ReviewAttachmentRestored,
 }

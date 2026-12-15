@@ -2,6 +2,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Deletion
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Deletion
 @using Hasana.Server.Client.Extensions
 @inject IDeletionService Deletion
 @inject IStringLocalizer<Strings> Localizer
@@ -15,7 +16,7 @@
     }
     else
     {
-        <p>@Localizer["DeletedIntro"]</p>
+        <p>@Localizer["DeletedIntro", DeletionRetention.DAYS]</p>
         <RefusalAlert Refusal="Refusal"/>
 
         <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items" EmptyText="@Localizer["NoDeletedItems"]" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
@@ -23,13 +24,13 @@
                 <div class="list-col-grow min-w-0">
                     <p class="flex flex-wrap items-center gap-2">
                         <span class="badge badge-ghost badge-sm">@Localizer.Name(item.Kind)</span>
-                        <span dir="auto">@NameOf(item)</span>
+                        <UserText Text="@NameOf(item)"/>
                     </p>
                     <p class="text-muted text-sm">@Localizer.WithUserText("DeletedIn", item.WithinName)</p>
-                    <p class="text-muted text-sm">@Localizer["DeletedOnBy", item.DeletedAt.LocalDateTime, item.DeletedBy.Name, item.PurgeAt.LocalDateTime]</p>
-                    @if (item.IsWithinDeleted)
+                    <p class="text-muted text-sm">@Localizer.WithUserText("DeletedOnBy", item.DeletedAt.LocalDateTime, item.DeletedBy.Name, item.PurgeAt.LocalDateTime)</p>
+                    @if (item.DeletedWithin is { } container)
                     {
-                        <p class="text-sm">@Localizer["DeletedWithinNote"]</p>
+                        <p class="text-sm">@WithinNote(item, container)</p>
                     }
                 </div>
                 <ActionButton Id="@($"restore-{item.Kind}-{item.Id}")" Class="btn-sm" Text="@Localizer["Restore"]" IsDisabled="item.IsWithinDeleted" OnClick="() => RestoreAsync(item)"/>
@@ -57,6 +58,19 @@
     {
         if (Person.IsWorkspaceAdmin)
             _items = await Deletion.GetDeletedAsync(cancellationToken);
+    }
+
+    /// <summary>Which deleted item has to come back first, named in the words that fit what <paramref name="item" /> is and what it is in.</summary>
+    private RenderFragment WithinNote(DeletedItem item, DeletedContainer container)
+    {
+        string key = (item.Kind, container.Kind) switch
+        {
+            (_, DeletedKind.Project) => "DeletedWithinProject",
+            (_, DeletedKind.Comment) => "DeletedWithinComment",
+            (DeletedKind.Task, _) => "DeletedWithinParentTask",
+            _ => "DeletedWithinTask",
+        };
+        return Localizer.WithUserText(key, container.Name.Length > 0 ? container.Name : Localizer["NoCommentWords"].Value);
     }
 
     /// <summary>The name, or a note for a comment of files alone.</summary>

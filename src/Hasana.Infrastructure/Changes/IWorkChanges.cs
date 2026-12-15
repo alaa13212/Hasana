@@ -29,7 +29,7 @@ internal interface IWorkChanges
     /// <summary>Changes what belongs to several tasks, holding all of them, for a decision that reads them and checks the caller's rights.</summary>
     Task ChangeTasksAsync(long[] taskIds, Func<Task> decide, CancellationToken cancellationToken);
 
-    /// <summary>Changes what belongs to several projects, holding them and every task they own, for a decision that reads them and checks the caller's rights.</summary>
+    /// <summary>Changes what belongs to several projects, holding them and every task they own or list, for a decision that reads them and checks the caller's rights.</summary>
     Task ChangeProjectsAsync(long[] projectIds, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>Changes a project the caller works on; refuses with <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>

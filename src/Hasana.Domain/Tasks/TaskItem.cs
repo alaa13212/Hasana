@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
@@ -15,7 +16,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(ProjectId))]
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
-public sealed class TaskItem : ISectioned, IWorkRecord
+public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -77,12 +78,6 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>The id of the person named when the task was sent to their team, for its lead or Dispatchers to decide on.</summary>
     public long? SuggestedAssigneeId { get; set; }
 
-    /// <summary>When the task was deleted; null while it stands.</summary>
-    public DateTimeOffset? DeletedAt { get; set; }
-
-    /// <summary>The id of the person who deleted the task; null while it stands.</summary>
-    public long? DeletedById { get; set; }
-
     /// <summary>The id of the task whose deletion took this subtask with it; null for a task deleted on its own.</summary>
     public long? DeletedWithTaskId { get; set; }
 
@@ -90,8 +85,6 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     public long? DeletedWithProjectId { get; set; }
 
     public Project Project { get; set; } = null!;
-
-    public Person? DeletedBy { get; set; }
 
     public Person? Assignee { get; set; }
 
@@ -123,9 +116,6 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>The task's Decision requests.</summary>
     public List<DecisionRequest> DecisionRequests { get; set; } = new();
 
-    /// <summary>Whether the task is deleted.</summary>
-    public bool IsDeleted => DeletedAt is not null;
-
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();
 
@@ -139,18 +129,12 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
         IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
 
-    /// <summary>Deletes the task as the person with <paramref name="personId" /> at <paramref name="now" />.</summary>
-    public void Delete(long personId, DateTimeOffset now)
+    /// <summary>Brings a deleted task back, no longer marked as gone with a task or project.</summary>
+    public override void Restore()
     {
-        DeletedAt = now;
-        DeletedById = personId;
-    }
-
-    /// <summary>Brings a deleted task back.</summary>
-    public void Restore()
-    {
-        DeletedAt = null;
-        DeletedById = null;
+        base.Restore();
+        DeletedWithTaskId = null;
+        DeletedWithProjectId = null;
     }
 
     /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen.</summary>

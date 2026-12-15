@@ -14,7 +14,4 @@ internal interface IDeletionRights
 
     /// <summary>Whether the caller may delete <paramref name="project" />: the lead of its owning team or of a team above, or a workspace admin.</summary>
     Task<bool> MayDeleteProjectAsync(Project project, CancellationToken cancellationToken);
-
-    /// <summary>Whether the caller is a workspace admin.</summary>
-    Task<bool> IsAdminAsync(CancellationToken cancellationToken);
 }

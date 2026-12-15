@@ -25,7 +25,7 @@ public interface IDeletionService
 
     /// <summary>
     ///     Brings a deleted item back exactly as it was, with what went with it; workspace admins only. Refuses with <see cref="Refusal.UnknownDeletedItem" />
-    ///     and, while the project or task it belongs to is deleted, <see cref="Refusal.DeletedWithin" />.
+    ///     and, while the comment, task or project it belongs to is deleted, <see cref="Refusal.DeletedWithin" />.
     /// </summary>
     Task RestoreAsync(DeletedItemForm form, CancellationToken cancellationToken);
 

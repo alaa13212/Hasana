@@ -6,6 +6,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
@@ -39,7 +40,17 @@
             {
                 <h2 class="text-muted text-sm font-medium">@Localizer["TaskPane"]</h2>
             }
-            <ActionButton Id="close-task" Class="btn-ghost btn-sm btn-square" Text="@Localizer["CloseTask"]" Icon="IconName.Close" AriaLabel="@Localizer["CloseTask"]" OnClick="OnClose"/>
+            <div class="flex items-center gap-1">
+                @if (_task is { CanDelete: true })
+                {
+                    <MoreActionsMenu Id="task-actions" @bind-IsOpen="_isMenuOpen">
+                        <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
+                            <Message>@Localizer.WithUserText("DeleteTaskIntro", _task.Name, DeletionRetention.DAYS)</Message>
+                        </ConfirmButton>
+                    </MoreActionsMenu>
+                }
+                <ActionButton Id="close-task" Class="btn-ghost btn-sm btn-square" Text="@Localizer["CloseTask"]" Icon="IconName.Close" AriaLabel="@Localizer["CloseTask"]" OnClick="OnClose"/>
+            </div>
         </div>
         @if (_task is { } titled)
         {
@@ -204,12 +215,6 @@
             }
 
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
-            @if (task.CanDelete)
-            {
-                <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm self-start" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
-                    <Message>@Localizer.WithUserText("DeleteTaskIntro", task.Name)</Message>
-                </ConfirmButton>
-            }
             <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
         }
     </div>
@@ -237,6 +242,7 @@
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TeamChoice> _destinations = [];
     private bool _isMissing;
+    private bool _isMenuOpen;
     private bool _isDescriptionOvertaken;
     private bool _isNamePending;
     private bool _isEnterSubmitting;
@@ -326,8 +332,16 @@
     private async Task RefreshAsync()
     {
         string? name = _task?.Name;
+        bool wasMissing = _isMissing;
         if (!await FetchAsync())
             return;
+
+        if (wasMissing)
+        {
+            ResetName();
+            ResetDescription();
+            return;
+        }
 
         if (_name.Name == name)
             ResetName();
@@ -387,6 +401,7 @@
         }
 
         _return.TaskId = TaskId;
+        _isMissing = false;
         return true;
     }
 
@@ -443,7 +458,11 @@
     /// <summary>Reads the task again when a save was refused for a description the person has not seen.</summary>
     private Task RefreshRefusedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.DescriptionChanged ? RefreshAsync() : Task.CompletedTask;
 
-    private Task DeleteAsync() => ChangeAsync(() => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
+    private Task DeleteAsync()
+    {
+        _isMenuOpen = false;
+        return ChangeAsync(() => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
+    }
 
     private Task SetStatusAsync(WorkStatus status) =>
         ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));

@@ -1,5 +1,6 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Tasks;
 
 namespace Hasana.Infrastructure.LiveUpdates;
 
@@ -16,7 +17,7 @@ internal interface ILiveReach
     IReadOnlyList<LiveItem> ProjectAccess(long projectId);
 
     /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>
-    IReadOnlyList<LiveItem> HandOver(HandOverReach handOver);
+    IReadOnlyList<LiveItem> HandOver(HandOver handOver);
 
     /// <summary>Records the project list and private project items that a membership or tree change on <paramref name="teamId" /> reaches.</summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
@@ -24,7 +25,7 @@ internal interface ILiveReach
     /// <summary>Records <paramref name="items" /> for the open transaction on <paramref name="db" />, or publishes them now when none is open.</summary>
     void Record(HasanaDbContext db, IEnumerable<LiveItem> items);
 
-    /// <summary>The tasks, and every project that lists or owns them, as live-update items, deleted ones included.</summary>
+    /// <summary>The tasks, every project that lists or owns them and the Intake of every team they are assigned to, as live-update items, deleted ones included.</summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 
     /// <summary>Drops any items buffered for an uncommitted transaction.</summary>

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -10,7 +11,7 @@ namespace Hasana.Domain.Attachments;
 /// <summary>A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews.</summary>
 [Index(nameof(TaskId))]
 [Index(nameof(StorageKey))]
-public sealed class Attachment : ITaskScoped
+public sealed class Attachment : DeletableBase, ITaskScoped
 {
     public const int MAX_NAME_LENGTH = 255;
 
@@ -59,30 +60,8 @@ public sealed class Attachment : ITaskScoped
 
     public DecisionRound? DecisionRound { get; set; }
 
-    /// <summary>When the attachment was taken off; null while it stands.</summary>
-    public DateTimeOffset? DeletedAt { get; set; }
-
-    /// <summary>The id of the person who took the attachment off; null while it stands.</summary>
-    public long? DeletedById { get; set; }
-
     public Person AddedBy { get; set; } = null!;
 
-    public Person? DeletedBy { get; set; }
-
-    /// <summary>Whether the attachment was taken off.</summary>
-    public bool IsDeleted => DeletedAt is not null;
-
-    /// <summary>Takes the attachment off as the person with <paramref name="personId" /> at <paramref name="now" />.</summary>
-    public void Delete(long personId, DateTimeOffset now)
-    {
-        DeletedAt = now;
-        DeletedById = personId;
-    }
-
-    /// <summary>Puts a deleted attachment back.</summary>
-    public void Restore()
-    {
-        DeletedAt = null;
-        DeletedById = null;
-    }
+    /// <summary>Whether it is on a round of a review or of a Decision request.</summary>
+    public bool IsOnRound => ReviewRoundId is not null || DecisionRoundId is not null;
 }

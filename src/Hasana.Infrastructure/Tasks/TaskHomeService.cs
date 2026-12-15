@@ -1,4 +1,3 @@
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -10,14 +9,13 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Sections;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IActivityLog activity, IVisibility visibility, ILiveReach reach) : ITaskHomeService
+internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IActivityLog activity, IVisibility visibility, ITaskOwnership ownership) : ITaskHomeService
 {
     public async Task AddHomeAsync(AddHomeForm form, CancellationToken cancellationToken)
     {
@@ -81,13 +79,10 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
     private async Task<string> ProjectNameAsync(long projectId, CancellationToken cancellationToken) =>
         await db.Projects.Where(project => project.Id == projectId).Select(project => project.Name).SingleAsync(cancellationToken);
 
-    /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth.</summary>
+    /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth, deleted ones too.</summary>
     private async Task HandOverAsync(TaskItem task, long projectId, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> affected = db.Tasks.Where(item => item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id));
-        long[] affectedIds = await affected.Select(item => item.Id).ToArrayAsync(cancellationToken);
-        IReadOnlyList<LiveItem> items = reach.HandOver(new HandOverReach(task.ProjectId, projectId, affectedIds));
-        await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected, setters => setters.SetProperty(item => item.ProjectId, projectId), items), cancellationToken);
+        await ownership.HandOverAsync(new HandOver(task.ProjectId, projectId, [task.Id]), cancellationToken);
         task.ProjectId = projectId;
     }
 }

@@ -13,6 +13,7 @@ using Hasana.Domain.Deletion;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Deletion;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -269,7 +270,7 @@ public sealed class DeletionTests(PostgresContainer postgres) : IAsyncLifetime
         _adminDeletion = DeletionOf(_workspace.Server.CreateSessionBrowser(_admin.Id));
 
         await using (AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope())
-            await scope.ServiceProvider.GetRequiredService<Infrastructure.Deletion.IPurges>().PurgeExpiredAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<IPurges>().PurgeExpiredAsync(Ct);
 
         Assert.Equal(["Recent"], (await _adminDeletion.GetDeletedAsync(Ct)).Select(item => item.Name));
     }

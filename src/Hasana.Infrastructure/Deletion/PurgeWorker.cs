@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Deletion;
 
-/// <summary>Purges what was deleted more than 30 days ago, every night.</summary>
+/// <summary>Purges what was deleted more than <see cref="DeletionRetention.DAYS" /> days ago, every night.</summary>
 internal sealed class PurgeWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<PurgeWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan NIGHT_START = TimeSpan.FromHours(2);
@@ -18,7 +18,9 @@ internal sealed class PurgeWorker(IServiceScopeFactory scopes, TimeProvider cloc
             try
             {
                 await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IPurges>().PurgeExpiredAsync(stoppingToken);
+                IReadOnlyList<PurgeFailure> failures = await scope.ServiceProvider.GetRequiredService<IPurges>().PurgeExpiredAsync(stoppingToken);
+                foreach (PurgeFailure failure in failures)
+                    logger.LogError(failure.Reason, "Purge worker could not remove the expired {Kind} with Id={Id}; it is tried again tomorrow.", failure.Kind, failure.Id);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

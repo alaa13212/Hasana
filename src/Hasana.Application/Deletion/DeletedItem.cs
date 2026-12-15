@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.People;
+using Hasana.Domain.Deletion;
 
 namespace Hasana.Application.Deletion;
 
-/// <summary>One row of the deleted list, with the place it is in, which has to be restored first when it is deleted too.</summary>
+/// <summary>One row of the deleted list, with the place it is in, and the deleted item to restore first while that is deleted too.</summary>
 public sealed record DeletedItem(
     DeletedKind Kind,
     long Id,
@@ -11,4 +13,13 @@ public sealed record DeletedItem(
     PersonSummary DeletedBy,
     DateTimeOffset DeletedAt,
     DateTimeOffset PurgeAt,
-    bool IsWithinDeleted);
+    DeletedContainer? DeletedWithin)
+{
+    /// <summary>Whether something this item belongs to is deleted too, so that it cannot be restored yet.</summary>
+    [JsonIgnore]
+    public bool IsWithinDeleted => DeletedWithin is not null;
+
+    /// <summary>The row of a deleted item of the kind <paramref name="kind" />.</summary>
+    public static DeletedItem From(DeletedKind kind, DeletedRow row) =>
+        new(kind, row.Id, row.Name, row.WithinName, PersonSummary.From(row.DeletedBy), row.DeletedAt, DeletionRetention.PurgeAt(row.DeletedAt), row.DeletedWithin);
+}

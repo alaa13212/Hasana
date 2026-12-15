@@ -18,7 +18,7 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
                                   or ActivityKind.ReviewRouted or ActivityKind.DecisionRouted
                                   or ActivityKind.ReviewHanded or ActivityKind.ReviewDeclined
                                   or ActivityKind.DecisionChanged or ActivityKind.DecisionWithdrawn
-                                  or ActivityKind.ReviewAttachmentAdded or ActivityKind.ReviewAttachmentRemoved;
+                                  or ActivityKind.ReviewAttachmentAdded or ActivityKind.ReviewAttachmentRemoved or ActivityKind.ReviewAttachmentRestored;
 
     public static FeedEntry Of(CommentView comment) => new(comment.CreatedAt, comment, null);
 

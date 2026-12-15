@@ -4,6 +4,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
@@ -85,11 +86,13 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     public async Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken)
     {
         List<long> projectIds = await db.TaskHomes.IgnoreQueryFilters().Where(home => tasks.TaskIds.Contains(home.TaskId)).Select(home => home.ProjectId).Distinct().ToListAsync(cancellationToken);
+        List<long> teamIds = await db.Tasks.IgnoreQueryFilters().Where(task => tasks.TaskIds.Contains(task.Id) && task.AssigneeTeamId != null).Select(task => task.AssigneeTeamId!.Value).Distinct().ToListAsync(cancellationToken);
         return
         [
             LiveItem.ProjectList,
             new LiveItem(LiveItemKind.Project, tasks.ProjectId),
             .. projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)),
+            .. teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)),
             .. tasks.TaskIds.Select(id => new LiveItem(LiveItemKind.Task, id)),
         ];
     }
@@ -97,7 +100,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     public IReadOnlyList<LiveItem> ProjectAccess(long projectId) =>
         [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, projectId)];
 
-    public IReadOnlyList<LiveItem> HandOver(HandOverReach handOver) =>
+    public IReadOnlyList<LiveItem> HandOver(HandOver handOver) =>
         [
             new LiveItem(LiveItemKind.Project, handOver.FromProjectId),
             new LiveItem(LiveItemKind.Project, handOver.ToProjectId),

@@ -185,7 +185,7 @@ public enum Refusal
     /// <summary>No comment the caller may see has this id.</summary>
     UnknownComment,
 
-    /// <summary>Only a comment's author deletes or restores it.</summary>
+    /// <summary>Only a comment's author deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
     CommentChangeNotAllowed,
 
     /// <summary>The status is not one of the task statuses.</summary>
@@ -576,6 +576,6 @@ public enum Refusal
     /// <summary>No deleted item has this kind and id.</summary>
     UnknownDeletedItem,
 
-    /// <summary>The project or task the item belongs to is deleted too and has to be restored first.</summary>
+    /// <summary>The comment, task or project the item belongs to is deleted too and has to be restored first.</summary>
     DeletedWithin,
 }

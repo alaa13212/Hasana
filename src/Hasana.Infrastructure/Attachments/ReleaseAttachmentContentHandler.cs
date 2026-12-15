@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Drops the file of an upload nobody posted, and of an attachment taken off.</summary>
+/// <summary>Drops the file of an upload nobody posted, and of a purged attachment once no attachment row refers to it.</summary>
 internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage) : IJobHandler<ReleaseAttachmentContent>
 {
     public async Task HandleAsync(ReleaseAttachmentContent job, CancellationToken cancellationToken)

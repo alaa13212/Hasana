@@ -4,6 +4,7 @@
 @using Hasana.Application.Deletion
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -44,6 +45,15 @@ else
                     <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
                                   Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
                 }
+
+                @if (detail.CanDelete)
+                {
+                    <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
+                        <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
+                            <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name, DeletionRetention.DAYS)</Message>
+                        </ConfirmButton>
+                    </MoreActionsMenu>
+                }
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
@@ -80,13 +90,6 @@ else
             {
                 <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
             }
-
-            @if (detail.CanDelete)
-            {
-                <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm self-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
-                    <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name)</Message>
-                </ConfirmButton>
-            }
         </ChildContent>
         <Pane>
             @if (_openTaskId is { } taskId)
@@ -105,6 +108,7 @@ else
     private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
 
     private ProjectDetail? _detail;
+    private bool _isMenuOpen;
     private TaskFilter? _filter;
     private int? _windowDays;
     private DateOnly? _since;
@@ -246,6 +250,7 @@ else
 
     private async Task DeleteAsync()
     {
+        _isMenuOpen = false;
         await ActAsync(() => Deletion.DeleteProjectAsync(ProjectId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             Navigation.NavigateTo(ProjectsPage.ROUTE);

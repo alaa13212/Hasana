@@ -2638,25 +2638,25 @@
     <value>That item is not on the deleted list.</value>
   </data>
   <data name="RefusalDeletedWithin" xml:space="preserve">
-    <value>The project or task it belongs to is deleted too. Restore that first.</value>
+    <value>A comment, task or project it belongs to is deleted too. Restore that first.</value>
   </data>
   <data name="DeleteTask" xml:space="preserve">
     <value>Delete task</value>
   </data>
   <data name="DeleteTaskIntro" xml:space="preserve">
-    <value>{0} and its subtasks leave every project. A workspace admin can restore them for 30 days; nobody is told.</value>
+    <value>{0} and its subtasks leave every project. A workspace admin can restore them for {1} days; nobody is told.</value>
   </data>
   <data name="DeleteProject" xml:space="preserve">
     <value>Delete project</value>
   </data>
   <data name="DeleteProjectIntro" xml:space="preserve">
-    <value>{0} and the tasks that live only in it are deleted. A task another project lists moves to that project. A workspace admin can restore it for 30 days.</value>
+    <value>The project {0} and the tasks that live only in it are deleted. A task another project lists moves to that project. A workspace admin can restore it for {1} days.</value>
   </data>
   <data name="DeletedItems" xml:space="preserve">
     <value>Deleted items</value>
   </data>
   <data name="DeletedIntro" xml:space="preserve">
-    <value>Deleted items are kept for 30 days, then purged for good. Restoring one brings it back exactly as it was.</value>
+    <value>Deleted items are kept for {0} days, then purged for good. Restoring one brings it back exactly as it was.</value>
   </data>
   <data name="NoDeletedItems" xml:space="preserve">
     <value>Nothing is deleted.</value>
@@ -2676,9 +2676,6 @@
   <data name="DeletedIn" xml:space="preserve">
     <value>In {0}</value>
   </data>
-  <data name="DeletedWithinNote" xml:space="preserve">
-    <value>What it is in is deleted too. Restore that first.</value>
-  </data>
   <data name="DeletedKindTask" xml:space="preserve">
     <value>Task</value>
   </data>
@@ -2693,5 +2690,26 @@
   </data>
   <data name="NoCommentWords" xml:space="preserve">
     <value>Comment with files only</value>
+  </data>
+  <data name="DeletedWithinComment" xml:space="preserve">
+    <value>Its comment {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinTask" xml:space="preserve">
+    <value>Its task {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinParentTask" xml:space="preserve">
+    <value>Its parent task {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinProject" xml:space="preserve">
+    <value>Its project {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="ActivityAttachmentRestored" xml:space="preserve">
+    <value>restored the attachment {0}</value>
+  </data>
+  <data name="ActivityReviewAttachmentRestored" xml:space="preserve">
+    <value>restored {0} to the review</value>
   </data>
 </root>
