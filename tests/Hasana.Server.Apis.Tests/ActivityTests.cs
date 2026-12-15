@@ -6,6 +6,8 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.RemoteService;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -230,6 +232,48 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await _mona.QuickAddAsync(secret, "Merge teams");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(id, Ct));
+    }
+
+    [Fact]
+    public async Task A_reader_of_a_private_parent_task_sees_its_subtask_activity()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long parent = await _mona.QuickAddAsync(secret, "Sketch");
+        long section = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = parent, Name = "Inking" }, Ct);
+        long first = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Outline" }, Ct);
+        long second = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Draft" }, Ct);
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = second, NeighbourId = first }, Ct);
+        await _mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = second, SectionId = section }, Ct);
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
+        await _mona.AssignTeamAsync(parent, engineering);
+        await omar.AssignAsync(parent, omar.Id);
+
+        IReadOnlyList<ActivityKind> seen = (await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(parent, Ct))
+            .Select(entry => entry.Kind).ToList();
+
+        Assert.Contains(ActivityKind.SubtaskAdded, seen);
+        Assert.Contains(ActivityKind.SubtaskMoved, seen);
+        Assert.Contains(ActivityKind.SubtaskSectioned, seen);
+    }
+
+    [Fact]
+    public async Task An_unmapped_activity_kind_fails_rather_than_passing_through()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            db.TaskActivities.Add(new TaskActivity
+            {
+                TaskId = id,
+                ActorId = _mona.Id,
+                At = HasanaServer.START,
+                Kind = (ActivityKind)999,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await Assert.ThrowsAsync<RemoteServiceException>(() => _activity.GetActivityAsync(id, Ct));
     }
 
     private async Task<IReadOnlyList<ActivityKind>> KindsAsync(long taskId) =>

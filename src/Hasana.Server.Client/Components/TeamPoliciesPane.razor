@@ -1,0 +1,178 @@
+@inherits ActingComponentBase
+@using Hasana.Application.People
+@using Hasana.Application.Teams
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<aside id="team-policies-pane" class="task-pane fixed inset-0 z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0" aria-label="@Localizer["TeamPolicies"]">
+    <header class="task-pane-head">
+        <div class="task-pane-bar">
+            <h2 class="text-muted text-sm font-medium">@Localizer["TeamPolicies"]</h2>
+            <ActionButton Id="close-team-policies" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Close"]" Icon="IconName.Close" AriaLabel="@Localizer["Close"]" OnClick="OnClose"/>
+        </div>
+    </header>
+    <div class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_policies is null)
+        {
+            <p>@Localizer["Loading"]</p>
+        }
+        else
+        {
+            @if (CanEdit)
+            {
+                <RefusalForm Id="team-policies-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer["SaveChanges"]" OnAccepted="SavedAsync">
+                    <ToggleField Id="policy-lead-only" Label="@Localizer["PolicyLeadOnlyLabel"]" @bind-Value="_form.IsLeadOnly"/>
+                    <ToggleField Id="policy-claiming" Label="@Localizer["PolicyClaimingLabel"]" @bind-Value="_form.IsClaimingAllowed"/>
+                    <NumberField Id="policy-triage-target" Label="@Localizer.Name(TeamPolicy.TriageTarget)" Hint="@Localizer["TriageTargetHint"]" @bind-Value="_form.TriageTargetWorkingDays"/>
+                    @if (IsProviderSource)
+                    {
+                        <div id="policy-dispatchers-readonly" class="flex flex-col gap-1">
+                            <p class="label">@Localizer.Name(TeamPolicy.Dispatchers)</p>
+                            @if (_policies.Dispatchers.Count == 0)
+                            {
+                                <p>@Localizer["NoDispatchers"]</p>
+                            }
+                            else
+                            {
+                                <NameList People="DispatcherPeople"/>
+                            }
+                            <p id="dispatchers-follow-provider" class="label whitespace-normal">@Localizer["MembershipsFollowProvider"]</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <PeopleField Id="policy-dispatchers" Label="@Localizer.Name(TeamPolicy.Dispatchers)" People="DispatcherCandidates" Value="@(_form.DispatcherIds ?? [])" ValueChanged="ids => _form.DispatcherIds = ids"/>
+                    }
+                </RefusalForm>
+                @if (_isSaved)
+                {
+                    <p id="policies-saved" class="text-success" role="status">@Localizer["ChangesSaved"]</p>
+                }
+
+                <section id="team-policies-preview" class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-200/40 p-4">
+                    <h3 class="font-semibold">@Localizer["PolicyPreviewHeading"]</h3>
+                    <p id="preview-assignment">@(_form.IsLeadOnly ? Localizer["PreviewLeadOnlyOn"] : Localizer["PreviewLeadOnlyOff"])</p>
+                    <p id="preview-claiming">@(_form.IsClaimingAllowed ? Localizer["PreviewClaimingOn"] : Localizer["PreviewClaimingOff"])</p>
+                    <p id="preview-dispatchers">@DispatcherPreview()</p>
+                    <p id="preview-triage-target">@Localizer["PreviewTriageTarget", Math.Max(1, _form.TriageTargetWorkingDays)]</p>
+                </section>
+            }
+            else
+            {
+                <dl id="team-policies-readonly" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                    <dt class="opacity-70">@Localizer.Name(TeamPolicy.WhoAssignsInsideTeam)</dt>
+                    <dd>@(_policies.IsLeadOnly ? Localizer["WhoAssignsLeadsOnly"] : Localizer["WhoAssignsEveryone"])</dd>
+                    <dt class="opacity-70">@Localizer.Name(TeamPolicy.MembersMayClaim)</dt>
+                    <dd>@Localizer[_policies.IsClaimingAllowed ? "SettingOn" : "SettingOff"]</dd>
+                    <dt class="opacity-70">@Localizer.Name(TeamPolicy.TriageTarget)</dt>
+                    <dd>@Localizer["WorkingDaysCount", _policies.TriageTargetWorkingDays]</dd>
+                    <dt class="opacity-70">@Localizer.Name(TeamPolicy.Dispatchers)</dt>
+                    <dd>
+                        @if (_policies.Dispatchers.Count == 0)
+                        {
+                            @Localizer["NoDispatchers"]
+                        }
+                        else
+                        {
+                            <NameList People="DispatcherPeople"/>
+                        }
+                    </dd>
+                </dl>
+            }
+
+            <section id="team-review-types-slot" class="flex flex-col gap-1 rounded-box border border-dashed border-base-300 p-4">
+                <h3 class="font-semibold">@Localizer["ReviewTypes"]</h3>
+                <p class="text-muted text-sm">@Localizer["ReviewTypesSlotNote"]</p>
+            </section>
+
+            <PageSection Id="team-policy-changes" Heading="@Localizer["ChangeList"]">
+                <TeamPolicyChangeList Changes="_policies.Changes"/>
+            </PageSection>
+        }
+    </div>
+</aside>
+
+@code {
+    private TeamPolicies? _policies;
+    private TeamPoliciesForm _form = new();
+    private IReadOnlyList<PersonSummary> _people = [];
+    private IReadOnlyList<TeamMember> _members = [];
+    private bool _isSaved;
+
+    /// <summary>The id of the team whose policies are shown.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>Whether the caller leads this team or a team above it.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Whether memberships follow the sign-in provider's groups.</summary>
+    [Parameter]
+    public bool IsProviderSource { get; set; }
+
+    /// <summary>Runs after policies are saved.</summary>
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    /// <summary>Runs when the person closes the panel.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<PersonSummary> DispatcherPeople =>
+        _policies!.Dispatchers.Select(dispatcher => new PersonSummary(dispatcher.PersonId, dispatcher.Name, string.Empty)).ToList();
+
+    private IReadOnlyList<PersonSummary> DispatcherCandidates =>
+        _people.Where(person => _members.All(member => member.PersonId != person.Id || member.Role != TeamRole.Lead)).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _policies = await TeamService.GetPoliciesAsync(TeamId, cancellationToken);
+        _form = _policies.ToForm();
+        if (IsProviderSource)
+        {
+            _form.DispatcherIds = null;
+            return;
+        }
+
+        if (CanEdit)
+        {
+            _people = await TeamService.GetPeopleAsync(cancellationToken);
+            _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
+        }
+    }
+
+    private Task SaveAsync(TeamPoliciesForm form)
+    {
+        _isSaved = false;
+        return TeamService.ChangePoliciesAsync(form, CancellationToken.None);
+    }
+
+    private async Task SavedAsync()
+    {
+        await LoadAsync();
+        _isSaved = true;
+        await OnSaved.InvokeAsync();
+    }
+
+    private RenderFragment DispatcherPreview()
+    {
+        IReadOnlyList<string> names = IsProviderSource
+            ? _policies!.Dispatchers.Select(dispatcher => dispatcher.Name).ToList()
+            : _form.DispatcherIds is { Count: > 0 } ids
+                ? _people.Where(person => ids.Contains(person.Id)).Select(person => person.Name).ToList()
+                : [];
+        return names.Count == 0
+            ? @<text>@Localizer["PreviewDispatchersNone"]</text>
+            : Localizer.WithUserText("PreviewDispatchersSome", string.Join(", ", names));
+    }
+}

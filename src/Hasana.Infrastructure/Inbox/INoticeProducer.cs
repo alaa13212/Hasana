@@ -55,4 +55,10 @@ internal interface INoticeProducer
 
     /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller or <paramref name="question" /> mentions them, that it asks them something; the task has a Requester.</summary>
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Requester of a Due date change and the assignee team's leads once the Due date passes the Requested date.</summary>
+    Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken);
+
+    /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that <paramref name="task" /> passed the triage target.</summary>
+    Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 }

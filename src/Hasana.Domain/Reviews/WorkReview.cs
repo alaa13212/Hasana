@@ -125,6 +125,25 @@ public sealed class WorkReview : ITaskScoped
         End(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
     }
 
+    /// <summary>What <paramref name="viewer" /> may do on this review.</summary>
+    public WorkReviewRights RightsFor(ReviewViewer viewer) => new(
+        CheckChange(viewer) is null,
+        CheckCancel(viewer) is null);
+
+    /// <summary>Why <paramref name="viewer" /> may not change this review, or null when they may.</summary>
+    public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId)) ? ReviewActionDenial.AuthorCannotReview :
+        null;
+
+    /// <summary>Why <paramref name="viewer" /> may not cancel this review, or null when they may.</summary>
+    public ReviewActionDenial? CheckCancel(ReviewViewer viewer) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        !IsPending ? ReviewActionDenial.ReviewRoundOver :
+        null;
+
     private void End(List<Deliverable> deliverables, DateTimeOffset now)
     {
         foreach (Deliverable deliverable in deliverables)

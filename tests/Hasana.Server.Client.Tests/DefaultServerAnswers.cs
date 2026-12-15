@@ -267,6 +267,9 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamService>(service => service.MoveTeamAsync(default!, default));
         server.Answer<ITeamService>(service => service.SetMemberAsync(default!, default));
         server.Answer<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
+        server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
+            teamId => new TeamPolicies(teamId, false, false, Team.DEFAULT_TRIAGE_TARGET_WORKING_DAYS, [], []));
+        server.Answer<ITeamService>(service => service.ChangePoliciesAsync(default!, default));
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);

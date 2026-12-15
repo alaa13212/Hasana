@@ -1,3 +1,4 @@
+using Hasana.Application.Calendar;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -20,7 +21,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -69,12 +70,36 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             _ => homes,
         };
 
-        List<TaskRowEntry> rows = await homes
-            .OrderBy(home => home.Position)
-            .ThenBy(home => home.TaskId)
+        if (query.OriginalDueFrom is { } from)
+            homes = homes.Where(home => home.Task.OriginalDueDate != null && home.Task.OriginalDueDate >= from);
+
+        if (query.OriginalDueTo is { } to)
+            homes = homes.Where(home => home.Task.OriginalDueDate != null && home.Task.OriginalDueDate <= to);
+
+        if (query.MinManualPushCount is { } minPushes)
+            homes = homes.Where(home => home.Task.ManualPushCount >= minPushes);
+
+        CalendarSettings calendarSettings = await calendar.GetCalendarSettingsAsync(cancellationToken);
+        DateOnly today = new WorkingCalendar(calendarSettings, clock).Today;
+
+        IOrderedQueryable<TaskHome> ordered = (query.Sort, query.IsSortDescending) switch
+        {
+            (TaskSort.DueDate, false) => homes.OrderBy(home => home.Task.DueDate == null).ThenBy(home => home.Task.DueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
+            (TaskSort.DueDate, true) => homes.OrderBy(home => home.Task.DueDate == null).ThenByDescending(home => home.Task.DueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
+            (TaskSort.OriginalDueDate, false) => homes.OrderBy(home => home.Task.OriginalDueDate == null).ThenBy(home => home.Task.OriginalDueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
+            (TaskSort.OriginalDueDate, true) => homes.OrderBy(home => home.Task.OriginalDueDate == null).ThenByDescending(home => home.Task.OriginalDueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
+            (TaskSort.ManualPushCount, false) => homes.OrderByDescending(home => home.Task.ManualPushCount).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
+            (TaskSort.ManualPushCount, true) => homes.OrderBy(home => home.Task.ManualPushCount).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
+            (_, true) => homes.OrderByDescending(home => home.Position).ThenByDescending(home => home.TaskId),
+            _ => homes.OrderBy(home => home.Position).ThenBy(home => home.TaskId),
+        };
+
+        List<TaskRowEntry> rows = await ordered
             .Select(home => new TaskRowEntry(home.SectionId, new TaskRow(home.TaskId, home.Task.Name, home.Task.Status, db.Tasks.Count(subtask => subtask.ParentId == home.TaskId),
                 home.Task.Assignee == null ? null : new PersonSummary(home.Task.Assignee.Id, home.Task.Assignee.Name, home.Task.Assignee.Email), home.Task.Review != null,
-                db.TasksToReassign.Any(left => left.Id == home.TaskId))))
+                db.TasksToReassign.Any(left => left.Id == home.TaskId),
+                home.Task.DueDate, home.Task.OriginalDueDate, home.Task.ManualPushCount,
+                home.Task.ClosedAt == null && home.Task.DueDate != null && home.Task.DueDate < today)))
             .ToListAsync(cancellationToken);
         List<Section> sections = await db.Sections.AsNoTracking()
             .Where(section => section.ProjectId == project.Id)
@@ -88,7 +113,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         ];
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
             await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views,
-            await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken));
+            await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken),
+            query.OriginalDueFrom, query.OriginalDueTo, query.MinManualPushCount, query.Sort, query.IsSortDescending);
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
@@ -225,13 +251,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await db.Sections.Where(section => section.ProjectId == projectId)
             .OrderBy(section => section.Position).ThenBy(section => section.Id).ToListAsync(cancellationToken);
 
-    private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken)
-    {
-        CalendarSettings settings = await db.Organisations.AsNoTracking()
-            .Select(organisation => new CalendarSettings(organisation.WorkWeek, organisation.TimeZone))
-            .SingleAsync(cancellationToken);
-        return new WorkingCalendar(settings, clock).StartOf(day);
-    }
+    private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken) =>
+        new WorkingCalendar(await calendar.GetCalendarSettingsAsync(cancellationToken), clock).StartOf(day);
 
     private async Task<int> ReadBacklogWindowDaysAsync(CancellationToken cancellationToken) =>
         await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)

@@ -1,0 +1,121 @@
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Domain.Tests;
+
+public sealed class DateRuleTests
+{
+    private static readonly DateOnly REQUESTED = new(2026, 12, 20);
+    private static readonly DateOnly EARLIER = new(2026, 12, 18);
+    private static readonly DateOnly LATER = new(2026, 12, 25);
+
+    [Fact]
+    public void Anyone_who_can_change_open_task_may_set_requested_date_when_there_is_no_requester()
+    {
+        TaskItem task = new() { Status = WorkStatus.ToDo, RequesterId = null };
+
+        Assert.True(task.MayChangeRequestedDate(personId: 5, canChangeTask: true));
+        Assert.False(task.MayChangeRequestedDate(personId: 5, canChangeTask: false));
+    }
+
+    [Fact]
+    public void Only_the_requester_may_change_or_clear_requested_date_once_set()
+    {
+        TaskItem task = new() { Status = WorkStatus.ToDo, RequesterId = 1 };
+
+        Assert.True(task.MayChangeRequestedDate(personId: 1, canChangeTask: false));
+        Assert.False(task.MayChangeRequestedDate(personId: 2, canChangeTask: true));
+    }
+
+    [Fact]
+    public void Closed_tasks_forbid_date_changes()
+    {
+        TaskItem task = new() { Status = WorkStatus.Done, RequesterId = 1, AssigneeId = 2 };
+
+        Assert.False(task.MayChangeRequestedDate(personId: 1, canChangeTask: true));
+        Assert.False(task.MayChangeDueDate(personId: 2, new TeamRights(TeamRole.Lead, TeamRight.Dispatch)));
+    }
+
+    [Fact]
+    public void Assignee_lead_and_dispatcher_may_change_due_date_on_open_task()
+    {
+        TaskItem task = new() { Status = WorkStatus.InProgress, AssigneeId = 2 };
+
+        Assert.True(task.MayChangeDueDate(personId: 2, TeamRights.NONE));
+        Assert.True(task.MayChangeDueDate(personId: 3, new TeamRights(TeamRole.Lead, TeamRight.Dispatch)));
+        Assert.True(task.MayChangeDueDate(personId: 4, new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch)));
+        Assert.False(task.MayChangeDueDate(personId: 5, new TeamRights(TeamRole.Member, TeamRight.None)));
+    }
+
+    [Fact]
+    public void Accepting_sets_due_and_original_due_without_pushing_and_tells_requester_only_when_different()
+    {
+        TaskItem task = new() { RequesterId = 1, RequestedDate = REQUESTED };
+
+        DueDateChange same = task.AcceptDueDate(REQUESTED);
+        Assert.Equal(REQUESTED, task.DueDate);
+        Assert.Equal(REQUESTED, task.OriginalDueDate);
+        Assert.Equal(0, task.ManualPushCount);
+        Assert.False(same.ShouldTellRequester);
+        Assert.False(same.DidPassRequested);
+
+        TaskItem differed = new() { RequesterId = 1, RequestedDate = REQUESTED };
+        DueDateChange pushed = differed.AcceptDueDate(LATER);
+        Assert.Equal(LATER, differed.DueDate);
+        Assert.Equal(LATER, differed.OriginalDueDate);
+        Assert.Equal(0, differed.ManualPushCount);
+        Assert.True(pushed.ShouldTellRequester);
+        Assert.True(pushed.DidPassRequested);
+    }
+
+    [Fact]
+    public void Accepting_after_hand_off_keeps_first_original_due_date_and_does_not_increment_push_count()
+    {
+        TaskItem task = new()
+        {
+            RequesterId = 1,
+            RequestedDate = REQUESTED,
+            DueDate = EARLIER,
+            OriginalDueDate = EARLIER,
+            ManualPushCount = 1,
+        };
+
+        DueDateChange change = task.AcceptDueDate(LATER);
+
+        Assert.Equal(LATER, task.DueDate);
+        Assert.Equal(EARLIER, task.OriginalDueDate);
+        Assert.Equal(1, task.ManualPushCount);
+        Assert.True(change.ShouldTellRequester);
+        Assert.True(change.DidPassRequested);
+    }
+
+    [Fact]
+    public void Moving_due_date_later_increments_push_count_while_earlier_or_clearing_does_not()
+    {
+        TaskItem task = new() { RequesterId = 1, RequestedDate = REQUESTED };
+
+        DueDateChange initial = task.ChangeDueDate(EARLIER);
+        Assert.Equal(0, task.ManualPushCount);
+        Assert.Equal(EARLIER, task.OriginalDueDate);
+        Assert.True(initial.ShouldTellRequester);
+        Assert.False(initial.DidPassRequested);
+
+        DueDateChange push = task.ChangeDueDate(LATER);
+        Assert.Equal(1, task.ManualPushCount);
+        Assert.Equal(EARLIER, task.OriginalDueDate);
+        Assert.True(push.ShouldTellRequester);
+        Assert.True(push.DidPassRequested);
+
+        DueDateChange earlier = task.ChangeDueDate(REQUESTED);
+        Assert.Equal(1, task.ManualPushCount);
+        Assert.True(earlier.ShouldTellRequester);
+        Assert.False(earlier.DidPassRequested);
+
+        DueDateChange cleared = task.ChangeDueDate(null);
+        Assert.Null(task.DueDate);
+        Assert.Equal(1, task.ManualPushCount);
+        Assert.Equal(EARLIER, task.OriginalDueDate);
+        Assert.True(cleared.ShouldTellRequester);
+        Assert.False(cleared.DidPassRequested);
+    }
+}

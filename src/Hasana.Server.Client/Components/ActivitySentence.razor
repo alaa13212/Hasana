@@ -1,5 +1,6 @@
 @using Hasana.Application.Activity
 @using Hasana.Domain.Activity
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -53,8 +54,35 @@
         ActivityKind.HomeRemoved => Localizer.WithUserText("ActivityHomeRemoved", Entry.From!),
         ActivityKind.HomeMoved when Entry.To is null => Localizer.WithUserText("ActivityHomeMovedOut", Entry.From!),
         ActivityKind.HomeMoved => Localizer.WithUserText("ActivityHomeMoved", Entry.From!, Entry.To),
+        ActivityKind.RequestedDateChanged => DateChange("RequestedDate"),
+        ActivityKind.DueDateChanged => DueDateChangeSentence(),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
+
+    private RenderFragment DateChange(string prefix)
+    {
+        if (Entry.From is null)
+            return Words(Localizer[$"Activity{prefix}Set", FormatDate(Entry.To!)]);
+
+        if (Entry.To is null)
+            return Words(Localizer[$"Activity{prefix}Cleared", FormatDate(Entry.From)]);
+
+        return Words(Localizer[$"Activity{prefix}Changed", FormatDate(Entry.From), FormatDate(Entry.To)]);
+    }
+
+    private RenderFragment DueDateChangeSentence() => builder =>
+    {
+        DateChange("DueDate")(builder);
+        if (!string.IsNullOrEmpty(Entry.Reason))
+        {
+            builder.AddContent(1, " — ");
+            builder.OpenComponent<UserText>(2);
+            builder.AddAttribute(3, nameof(UserText.Text), Entry.Reason);
+            builder.CloseComponent();
+        }
+    };
+
+    private static string FormatDate(string iso) => iso.ParseIsoDate().ToShortDate();
 
     private static RenderFragment Words(string words) => builder => builder.AddContent(0, words);
 }

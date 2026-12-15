@@ -1,3 +1,4 @@
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Reviews;
@@ -33,4 +34,10 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
             return work is null or WorkStatus.Approved ? WorkStatus.InProgress : work.Value;
         }
     }
+
+    /// <summary>Why a person may not set <paramref name="status" /> by hand, or null when they may.</summary>
+    public ReviewActionDenial? CheckManualStatus(WorkStatus status) =>
+        Work is not null && status.IsSetByReview() ? ReviewActionDenial.StatusSetByReview :
+        status is WorkStatus.Done or WorkStatus.Approved && IsHeldByDecision ? ReviewActionDenial.RequiredDecisionOpen :
+        null;
 }

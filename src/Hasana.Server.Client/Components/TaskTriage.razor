@@ -1,8 +1,14 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Calendar
 @using Hasana.Application.Intake
+@using Hasana.Application.People
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
 @inject IIntakeService Intake
+@inject ITaskService TaskService
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
@@ -16,6 +22,15 @@
             }
             @if (Detail.Triage.CanTriage)
             {
+                @if (_calendar is { } calendar && _assignable.Count > 0)
+                {
+                    <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary" Model="_accept"
+                                Send="form => TaskService.AssignTaskAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                        <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
+                                     @bind-Value="_accept.PersonId"/>
+                        <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" @bind-Value="_accept.DueDate"/>
+                    </FormDialog>
+                }
                 @if (Detail.Requester is not null)
                 {
                     <FormDialog Id="ask-requester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft" Model="_question"
@@ -39,10 +54,13 @@
 }
 
 @code {
+    private readonly AssignTaskForm _accept = new();
     private readonly AskRequesterForm _question = new();
     private readonly MergeDuplicateForm _merge = new();
     private readonly DeclineForm _decline = new();
+    private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
+    private WorkingCalendar? _calendar;
     private TaskDetail? _shown;
 
     /// <summary>The task as the pane shows it.</summary>
@@ -55,15 +73,27 @@
 
     private IReadOnlyList<long?> OriginalIds => [null, .. _originals.Select(original => (long?)original.Id)];
 
+    private IReadOnlyList<long?> AssignableIds => _assignable.Select(person => (long?)person.Id).ToList();
+
+    protected override async Task OnInitializedAsync() =>
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+
     protected override async Task OnParametersSetAsync()
     {
         if (ReferenceEquals(_shown, Detail))
             return;
 
         _shown = Detail;
-        _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
+        _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
+        _accept.DueDate = Detail.RequestedDate ?? Detail.DueDate;
         _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
+        _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, CancellationToken.None) : [];
+        _accept.PersonId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)
+            ? suggested.Id
+            : _assignable.FirstOrDefault()?.Id;
     }
+
+    private string AssignableText(long? personId) => _assignable.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["Unassigned"];
 
     private string OriginalText(long? taskId) => _originals.FirstOrDefault(original => original.Id == taskId)?.Name ?? Localizer["PickTask"];
 

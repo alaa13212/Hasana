@@ -438,7 +438,9 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         await ChangeAsync((ApprovalRule.All, null), _sara);
 
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+        Assert.False((await DetailAsync()).Review!.CanCancel);
         await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => ChangeAsync((ApprovalRule.All, null), _omar));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => _mona.Reviews.CancelRequestAsync(_task, Ct));
     }
 
     [Fact]
@@ -455,7 +457,10 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidApprovalCount, () => ChangeAsync((ApprovalRule.AtLeast, 2), _sara));
         WorkReviewView review = (await DetailAsync()).Review!;
         Assert.Equal((true, true, 2), (review.CanChange, review.CanCancel, Only(await DetailAsync()).Reviewers.Count));
-        Assert.False((await _sara.Tasks.GetTaskAsync(_task, Ct)).Review!.CanChange);
+        WorkReviewView saraView = (await _sara.Tasks.GetTaskAsync(_task, Ct)).Review!;
+        Assert.Equal((false, true), (saraView.CanChange, saraView.CanCancel));
+        await _sara.Reviews.CancelRequestAsync(_task, Ct);
+        Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
     }
 
     [Fact]

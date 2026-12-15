@@ -129,6 +129,44 @@ public sealed class WorkingCalendarTests
         Assert.Equal(friday, calendar.AddWorkingDays(friday, 0));
     }
 
+    [Theory]
+    [InlineData("2026-12-08", "2026-12-10")]
+    [InlineData("2026-12-10", "2026-12-10")]
+    [InlineData("2026-12-11", "2026-12-10")]
+    [InlineData("2026-12-12", "2026-12-10")]
+    public void Last_working_day_of_week_returns_the_last_working_day_of_the_current_work_week(string now, string expected)
+    {
+        WorkingCalendar calendar = Riyadh();
+        _clock.SetUtcNow(new DateTimeOffset(Day(now).ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero));
+
+        Assert.Equal(Day(expected), calendar.LastWorkingDayOfWeek());
+    }
+
+    [Theory]
+    [InlineData("2026-12-09", "2026-12-11")]
+    [InlineData("2026-12-12", "2026-12-11")]
+    [InlineData("2026-12-13", "2026-12-11")]
+    public void Last_working_day_of_week_follows_monday_to_friday_work_weeks(string now, string expected)
+    {
+        WorkingCalendar calendar = new(
+            new CalendarSettings([DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday], "Europe/London"),
+            _clock);
+        _clock.SetUtcNow(new DateTimeOffset(Day(now).ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero));
+
+        Assert.Equal(Day(expected), calendar.LastWorkingDayOfWeek());
+    }
+
+    [Fact]
+    public void Last_working_day_of_week_handles_non_contiguous_work_weeks()
+    {
+        WorkingCalendar calendar = new(
+            new CalendarSettings([DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday], "Europe/London"),
+            _clock);
+        _clock.SetUtcNow(new DateTimeOffset(Day("2026-12-14").ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero));
+
+        Assert.Equal(Day("2026-12-18"), calendar.LastWorkingDayOfWeek());
+    }
+
     private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
 
     private static DateOnly Day(string isoDate) => DateOnly.Parse(isoDate, CultureInfo.InvariantCulture);

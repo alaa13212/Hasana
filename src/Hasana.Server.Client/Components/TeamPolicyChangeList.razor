@@ -1,0 +1,42 @@
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ChangeList TItem="PolicyChange" Items="Changes" EmptyText="@Localizer["NoPolicyChanges"]"
+            ItemTitle="change => Localizer.Name(change.Policy)"
+            FromValue="change => Value(change.Policy, change.From)"
+            ToValue="change => Value(change.Policy, change.To)"
+            ChangedBy="change => change.ChangedBy"
+            ChangedAt="change => change.ChangedAt"/>
+
+@code {
+    /// <summary>The team policy change list, newest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PolicyChange> Changes { get; set; } = [];
+
+    /// <summary>A recorded value, written for the policy it belongs to.</summary>
+    private RenderFragment Value(TeamPolicy policy, IReadOnlyList<string> value) => policy switch
+    {
+        TeamPolicy.WhoAssignsInsideTeam => Words(Localizer[bool.Parse(value[0]) ? "WhoAssignsLeadsOnly" : "WhoAssignsEveryone"]),
+        TeamPolicy.MembersMayClaim => Words(Localizer[bool.Parse(value[0]) ? "SettingOn" : "SettingOff"]),
+        TeamPolicy.TriageTarget => Words(Localizer["WorkingDaysCount", value[0].ParseInvariant<int>()]),
+        TeamPolicy.Dispatchers => Dispatchers(value),
+        _ => throw new ArgumentOutOfRangeException(nameof(policy), policy, "No words write this policy's value."),
+    };
+
+    private RenderFragment Words(string text) => @<span dir="auto">@text</span>;
+
+    private RenderFragment Dispatchers(IReadOnlyList<string> names) =>
+        @<span class="flex flex-wrap gap-1">
+            @if (names.Count == 0)
+            {
+                @Localizer["NoDispatchers"]
+            }
+            @foreach (string name in names)
+            {
+                <span class="badge badge-ghost"><UserText Text="@name"/></span>
+            }
+        </span>;
+}

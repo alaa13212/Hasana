@@ -6,10 +6,11 @@
         <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
     }
 </span>
+<TaskDateFacts Task="Task"/>
 <StatusBadge Status="Task.Status"/>
 
 @code {
-    /// <summary>The task whose assignee and status end its row.</summary>
+    /// <summary>The task whose assignee, dates and status end its row.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
 }

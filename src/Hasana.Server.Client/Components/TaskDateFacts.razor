@@ -1,0 +1,29 @@
+@using System.Globalization
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Task.DueDate is { } due)
+{
+    <span class="text-sm whitespace-nowrap @(Task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer["DueDate"]">
+        @due.ToShortDate()
+    </span>
+}
+@if (Task.OriginalDueDate is { } original && original != Task.DueDate)
+{
+    <span class="text-muted text-xs whitespace-nowrap" title="@Localizer["OriginalDueDate"]">
+        (@original.ToShortDate())
+    </span>
+}
+@if (Task.ManualPushCount > 0)
+{
+    <span class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["ManualPushCount"]">
+        @Localizer["PushedCount", Task.ManualPushCount.ToString(CultureInfo.CurrentCulture)]
+    </span>
+}
+
+@code {
+    /// <summary>The task whose Due date, Original due date and manual push count are shown.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+}

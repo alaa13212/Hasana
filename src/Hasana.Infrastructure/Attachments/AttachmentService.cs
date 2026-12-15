@@ -120,9 +120,9 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         ActivityChange onReview = new(ActivityKind.ReviewAttachmentRemoved, From: attachment.Name);
         if (attachment.ReviewRoundId is { } roundId)
         {
-            TaskReviewState state = await ReadOpenReviewsAsync(task, cancellationToken);
+            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             Deliverable deliverable = state.Work!.Deliverables.Single(item => item.Rounds.Any(round => round.Id == roundId));
-            RequireOpenRound(deliverable, deliverable.Rounds.Single(round => round.Id == roundId).Number);
+            deliverable.CheckAttach(ViewerOf(task), deliverable.Rounds.Single(round => round.Id == roundId).Number).ThrowIfDenied();
             db.Attachments.Remove(attachment);
             await ChangeReviewRoundAsync(new RoundChange(new ReviewedTask(task, state), deliverable, onReview), cancellationToken);
             return;
@@ -130,9 +130,9 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
         if (attachment.DecisionRoundId is { } decisionRoundId)
         {
-            TaskReviewState state = await ReadOpenReviewsAsync(task, cancellationToken);
+            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest decision = state.DecisionRequests.Single(item => item.Rounds.Any(round => round.Id == decisionRoundId));
-            RequireWaitingRound(decision, decision.Rounds.Single(round => round.Id == decisionRoundId).Number);
+            decision.CheckAttach(ViewerOf(task), decision.Rounds.Single(round => round.Id == decisionRoundId).Number).ThrowIfDenied();
             db.Attachments.Remove(attachment);
             decision.ChangeAttachments();
             activity.Record(task, onReview);
@@ -191,53 +191,21 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         if (place.DeliverableId is null && place.DecisionRequestId is null)
             return new Spot(task);
 
-        TaskReviewState state = await ReadOpenReviewsAsync(task, cancellationToken);
+        TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         if (place.DeliverableId is { } deliverableId)
         {
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = review.Deliverables.SingleOrDefault(item => item.Id == deliverableId) ?? throw new RefusedException(Refusal.UnknownDeliverable);
-            RequireOpenRound(deliverable, place.Round);
+            deliverable.CheckAttach(ViewerOf(task), place.Round).ThrowIfDenied();
             return new Spot(task, state, deliverable);
         }
 
         DecisionRequest decision = state.DecisionRequests.SingleOrDefault(item => item.Id == place.DecisionRequestId) ?? throw new RefusedException(Refusal.UnknownDecision);
-        RequireWaitingRound(decision, place.Round);
+        decision.CheckAttach(ViewerOf(task), place.Round).ThrowIfDenied();
         return new Spot(task, state, Decision: decision);
     }
 
-    /// <summary>The reviews of an open task; a closed task's rounds keep what they hold.</summary>
-    private async Task<TaskReviewState> ReadOpenReviewsAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        if (task.IsClosed)
-            throw new RefusedException(Refusal.ClosedTaskNotReviewed);
-
-        return await reviews.FindStateAsync(task, cancellationToken);
-    }
-
-    /// <summary>Refuses unless the caller may change what the deliverable's round with <paramref name="number" /> holds.</summary>
-    private void RequireOpenRound(Deliverable deliverable, int? number)
-    {
-        long personId = session.RequirePersonId();
-        if (deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId))
-            throw new RefusedException(Refusal.AuthorCannotReview);
-
-        if (deliverable.IsOver || number != deliverable.CurrentRound.Number)
-            throw new RefusedException(Refusal.ReviewRoundOver);
-    }
-
-    /// <summary>Refuses unless the caller may change what the request's waiting round with <paramref name="number" /> holds.</summary>
-    private void RequireWaitingRound(DecisionRequest decision, int? number)
-    {
-        DecisionRound current = decision.CurrentRound;
-        Refusal? refusal = (decision.IsWaiting && number == current.Number, current.DeciderId == session.RequirePersonId()) switch
-        {
-            (false, _) => Refusal.DecisionNotWaiting,
-            (true, true) => Refusal.AuthorCannotDecide,
-            (true, false) => null,
-        };
-        if (refusal is { } reason)
-            throw new RefusedException(reason);
-    }
+    private ReviewViewer ViewerOf(TaskItem task) => new(session.RequirePersonId(), CanChange: true, task.IsClosed);
 
     /// <summary>
     ///     Records the change to the attachments of the deliverable's current round: the Approves given on it become stale, the task takes
@@ -246,14 +214,11 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     private async Task ChangeReviewRoundAsync(RoundChange change, CancellationToken cancellationToken)
     {
         (ReviewedTask reviewed, Deliverable deliverable, ActivityChange entry) = change;
-        (TaskItem task, TaskReviewState state) = reviewed;
-        StatusMove before = new(state.Status, clock.GetUtcNow());
         HashSet<long> waited = deliverable.IsPending ? deliverable.WaitingOn.ToHashSet() : [];
-        state.Work!.ChangeAttachments(deliverable);
-        activity.Record(task, entry);
-        activity.FollowReviewsFrom(reviewed, before);
+        ReviewTransition transition = reviewed.ChangeRoundAttachments(deliverable, new RoundAttachmentChange(entry, clock.GetUtcNow()));
+        activity.Record(reviewed.Task, transition.Activity);
         if (deliverable.IsPending)
-            await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.Where(id => !waited.Contains(id)).ToList(), cancellationToken);
+            await notices.ProduceReviewRequestedAsync(reviewed.Task, deliverable.WaitingOn.Where(id => !waited.Contains(id)).ToList(), cancellationToken);
     }
 
     /// <summary>A change to the attachments of a deliverable's current round, and the history entry that records it.</summary>

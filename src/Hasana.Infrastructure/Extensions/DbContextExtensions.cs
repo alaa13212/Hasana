@@ -49,6 +49,10 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingPersonAsync(this DbContext db, long personId, Func<Task> change) =>
         db.ChangeHoldingAsync(PersonHold(personId), change);
 
+    /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the team with <paramref name="teamId" />.</summary>
+    public static Task ChangeHoldingTeamAsync(this DbContext db, long teamId, Func<Task> change) =>
+        db.ChangeHoldingAsync(TeamHold(teamId), change);
+
     /// <summary>Holds the row of the person with <paramref name="personId" /> until the open transaction ends, as <see cref="ChangeHoldingPersonAsync" /> does.</summary>
     public static Task HoldPersonAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync(PersonHold(personId), cancellationToken);
@@ -80,6 +84,8 @@ internal static class DbContextExtensions
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     private static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
+
+    private static FormattableString TeamHold(long teamId) => $"SELECT 1 FROM teams WHERE id = {teamId} FOR NO KEY UPDATE";
 
     /// <summary>Whether another save changed a row first, added the one this save adds, removed or newly referred to a row this save refers to or removes, or locked rows this save waits for while waiting for its own.</summary>
     private static bool IsLostRace(Exception exception)

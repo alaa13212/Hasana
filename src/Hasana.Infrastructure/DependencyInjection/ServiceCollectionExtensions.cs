@@ -119,10 +119,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITeamService, TeamService>();
-        services.AddScoped<IAssignmentGate, AssignmentGate>();
-        services.AddScoped<IAutomaticFollowing, AutomaticFollowing>();
-        services.AddScoped<IHandOffs, HandOffs>();
-        services.AddScoped<IIntakeArrivals, IntakeArrivals>();
+        services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
@@ -162,6 +159,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
+        services.AddHostedService<TriageReminderWorker>();
         return services;
     }
 

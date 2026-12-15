@@ -54,7 +54,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             return;
 
         Notice notice = new() { Kind = NoticeKind.LeftTeam, ActorId = departure.PersonId, TeamId = departure.TeamId, At = clock.GetUtcNow() };
-        long[] told = (await LeadersForAsync(departure, cancellationToken)).Where(personId => personId != session.PersonId).ToArray();
+        long[] told = (await TeamLeadersOrAncestorLeadsAsync(departure.TeamId, departure.PersonId, cancellationToken)).Where(personId => personId != session.PersonId).ToArray();
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
@@ -74,6 +74,37 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
         Notice notice = new() { Kind = NoticeKind.QuestionAsked, ActorId = question.AuthorId, TaskId = task.Id, At = question.CreatedAt, Comment = question };
         await DeliverAsync([new Delivery(notice, [task.RequesterId!.Value])], cancellationToken);
+    }
+
+    public async Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken)
+    {
+        long actorId = session.RequirePersonId();
+        DateTimeOffset now = clock.GetUtcNow();
+        List<Delivery> deliveries = [];
+        if (change.ShouldTellRequester && task.RequesterId is { } requesterId)
+            deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDateChanged, ActorId = actorId, TaskId = task.Id, At = now }, [requesterId]));
+
+        if (change.DidPassRequested)
+        {
+            long[] leads = (await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken))
+                .Where(personId => !change.ShouldTellRequester || personId != task.RequesterId)
+                .ToArray();
+            if (leads.Length > 0)
+                deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDatePassedRequested, ActorId = actorId, TaskId = task.Id, At = now }, leads));
+        }
+
+        await DeliverAsync(deliveries, cancellationToken);
+    }
+
+    public async Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
+    {
+        long[] recipients = await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken);
+        if (recipients.Length == 0)
+            return;
+
+        long actorId = task.RequesterId ?? recipients[0];
+        Notice notice = new() { Kind = NoticeKind.TriageTargetPassed, ActorId = actorId, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
+        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
@@ -147,27 +178,46 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync(deliveries, cancellationToken);
     }
 
-    /// <summary>The leads and Dispatchers of the team left and, while none of them is a lead, the leads of the nearest team above that has one.</summary>
-    private async Task<IReadOnlyList<long>> LeadersForAsync(Departure departure, CancellationToken cancellationToken)
+    /// <summary>The leads and Dispatchers of <paramref name="teamId" /> and, while none of them is a lead, the leads of the nearest team above that has one.</summary>
+    private async Task<long[]> TeamLeadersOrAncestorLeadsAsync(long teamId, long? exceptPersonId, CancellationToken cancellationToken)
+    {
+        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(teamId, exceptPersonId, cancellationToken);
+        List<long> leaders = seats.Where(seat => seat.TeamId == teamId).Select(seat => seat.PersonId).ToList();
+        if (!seats.Any(seat => seat.TeamId == teamId && seat.Role == TeamRole.Lead))
+            leaders.AddRange(FirstAncestorLeads(teams, seats));
+
+        return leaders.Distinct().ToArray();
+    }
+
+    /// <summary>The leads of <paramref name="teamId" />, or of the nearest team above it that has one.</summary>
+    private async Task<long[]> TeamLeadsForAsync(long teamId, CancellationToken cancellationToken)
+    {
+        (long[] teams, List<TeamMembership> seats) = await ReadTeamLeadersAsync(teamId, exceptPersonId: null, cancellationToken);
+        return FirstAncestorLeads(teams, seats);
+    }
+
+    private async Task<(long[] Teams, List<TeamMembership> Seats)> ReadTeamLeadersAsync(long teamId, long? exceptPersonId, CancellationToken cancellationToken)
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        long[] teams = tree.AncestorsOf(departure.TeamId).Prepend(departure.TeamId).ToArray();
+        long[] teams = tree.AncestorsOf(teamId).Prepend(teamId).ToArray();
         List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking()
             .Where(membership => teams.Contains(membership.TeamId) && ADDRESSED_ROLES.Contains(membership.Role)
-                                                                   && membership.PersonId != departure.PersonId && membership.Person.DeactivatedAt == null)
+                                                                   && (exceptPersonId == null || membership.PersonId != exceptPersonId.Value)
+                                                                   && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
-        List<long> leaders = seats.Where(seat => seat.TeamId == departure.TeamId).Select(seat => seat.PersonId).ToList();
-        foreach (long teamId in teams)
-        {
-            long[] leads = seats.Where(seat => seat.TeamId == teamId && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray();
-            if (leads.Length == 0)
-                continue;
+        return (teams, seats);
+    }
 
-            leaders.AddRange(leads);
-            break;
+    private static long[] FirstAncestorLeads(long[] teams, List<TeamMembership> seats)
+    {
+        foreach (long candidate in teams)
+        {
+            long[] leads = seats.Where(seat => seat.TeamId == candidate && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray();
+            if (leads.Length > 0)
+                return leads;
         }
 
-        return leaders;
+        return [];
     }
 
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
@@ -179,16 +229,17 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         List<Person> active = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Id) && person.DeactivatedAt == null).ToListAsync(cancellationToken);
         foreach (Delivery delivery in deliveries)
         {
-            List<Person> recipients = active.Where(person => person.Id != delivery.Notice.ActorId && delivery.PersonIds.Contains(person.Id)).ToList();
+            List<Person> recipients = active.Where(person => (delivery.ShouldIncludeActor || person.Id != delivery.Notice.ActorId) && delivery.PersonIds.Contains(person.Id)).ToList();
             if (recipients.Count == 0)
                 continue;
 
+            bool isByAgent = !delivery.ShouldIncludeActor && session.IsAgent && delivery.Notice.ActorId == session.PersonId;
             foreach (INoticeChannel channel in channels)
-                await channel.DeliverAsync(delivery.Notice with { IsByAgent = session.IsAgent && delivery.Notice.ActorId == session.PersonId }, recipients, cancellationToken);
+                await channel.DeliverAsync(delivery.Notice with { IsByAgent = isByAgent }, recipients, cancellationToken);
         }
     }
 
     private sealed record Addressed(long TeamId, long PersonId);
 
-    private sealed record Delivery(Notice Notice, long[] PersonIds);
+    private sealed record Delivery(Notice Notice, long[] PersonIds, bool ShouldIncludeActor = false);
 }

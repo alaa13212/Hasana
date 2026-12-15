@@ -19,7 +19,7 @@ A workspace-wide rule with a default that only workspace admins change, such as 
 _Avoid_: Preference, config
 
 **Change list**:
-The record of every organisation setting change: who changed which setting, from what, to what and when; each entry keeps the values it recorded.
+The record of every organisation setting change or team policy change: who changed which setting or policy, from what, to what and when; each entry keeps the values it recorded.
 
 **Member capacity**:
 The number of open tasks a member carries before triage shows them as full; an organisation setting, 6 by default.
@@ -151,6 +151,9 @@ _Avoid_: Pick up, self-assign
 **Suggested assignee**:
 A person in another team named when assigning that team, or asked for by someone who may not assign them directly; the team's lead or dispatcher decides whether to assign them.
 
+**Triage target**:
+How many Working days a team aims to triage an Intake item within, 2 working days by default, set by its lead in the Team policies panel; items waiting longer are flagged there and one reminder goes to the team's own lead and Dispatchers (or the nearest ancestor lead if it has none).
+
 ## Tasks
 
 **Delivery project**:
@@ -236,7 +239,7 @@ _Avoid_: Reply, Note
 
 **Activity history**:
 A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
-_Avoid_: Audit log, Change list (that is the organisation setting record)
+_Avoid_: Audit log, Change list (that is the organisation setting and team policy record)
 
 **Requester**:
 The person who asked for a task's work, set when they assign a team; reads the task whatever its projects' visibility, follows it and is told when it closes.
@@ -296,7 +299,7 @@ _Avoid_: Notification, alert
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, and for questions, Declines and merges of a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, for items past the Triage target, and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision, and Activity for new agent connections of their own, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, for questions, Declines, merges and Due date changes on a task they requested, and for Due dates passing the Requested date on a task in a team they lead.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.

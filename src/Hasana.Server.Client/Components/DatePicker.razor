@@ -6,12 +6,13 @@
 @inject IBrowserKeyboard Keyboard
 @implements IAsyncDisposable
 
-<label class="label" for="@Id">@Label</label>
-<div class="dropdown @(_isOpen ? "dropdown-open" : null)">
-    <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
-            @ref="_trigger" @onclick="ToggleAsync">
-        @(Value?.ToString(SHORT_DATE_FORMAT, CultureInfo.CurrentCulture) ?? Localizer["PickDate"].Value)
-    </button>
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
+<div class="flex items-center gap-1">
+    <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
+        <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
+                @ref="_trigger" @onclick="ToggleAsync">
+            @(Value?.ToShortDate() ?? Localizer["PickDate"].Value)
+        </button>
     @if (_isOpen)
     {
         <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="CloseAsync"></button>
@@ -61,10 +62,14 @@
             </table>
         </div>
     }
+    </div>
+    @if (IsClearable && Value is not null)
+    {
+        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["ClearDate"]" AriaLabel="@Localizer["ClearDate"]" OnClick="ClearAsync"/>
+    }
 </div>
 
 @code {
-    private const string SHORT_DATE_FORMAT = "d";
     private const string MONTH_FORMAT = "MMMM yyyy";
     private const string DATA_DATE_FORMAT = "yyyy-MM-dd";
     private const string CURRENT_DATE = "date";
@@ -109,6 +114,10 @@
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
+    /// <summary>Whether the label is kept only for screen readers.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
+
     /// <summary>The organisation's working calendar, which says which days to shade.</summary>
     [Parameter, EditorRequired]
     public WorkingCalendar Calendar { get; set; } = null!;
@@ -116,6 +125,10 @@
     /// <summary>The date picked, or null for none yet.</summary>
     [Parameter]
     public DateOnly? Value { get; set; }
+
+    /// <summary>Whether a button clears the picked date.</summary>
+    [Parameter]
+    public bool IsClearable { get; set; }
 
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
@@ -234,5 +247,12 @@
         Value = day;
         await ValueChanged.InvokeAsync(day);
         await _trigger.FocusAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        await CloseAsync();
+        Value = null;
+        await ValueChanged.InvokeAsync(null);
     }
 }

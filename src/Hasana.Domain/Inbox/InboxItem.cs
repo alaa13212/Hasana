@@ -24,7 +24,7 @@ public sealed class InboxItem
 
     public NoticeKind Kind { get; set; }
 
-    /// <summary>The id of the person whose change produced the notice, or for a departure the one who left.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, or for a passed triage target the task's requester or first recipient.</summary>
     public long ActorId { get; set; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -39,7 +39,7 @@ public sealed class InboxItem
     /// <summary>The id of the comment that mentions the recipient or their team, or asks the recipient a question; null when no comment does.</summary>
     public long? CommentId { get; set; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -75,7 +75,7 @@ public sealed class InboxItem
     public static InboxQueue QueueOf(NoticeKind kind) => kind switch
     {
         NoticeKind.Assigned => InboxQueue.AssignedToMe,
-        NoticeKind.LandedInIntake or NoticeKind.LeftTeam => InboxQueue.TeamIntake,
+        NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed => InboxQueue.TeamIntake,
         NoticeKind.ReviewRequested or NoticeKind.DecisionRequested => InboxQueue.ReviewsForMe,
         _ => InboxQueue.Activity,
     };

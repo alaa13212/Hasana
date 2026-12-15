@@ -5,6 +5,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -18,11 +19,6 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 {
     private const int MAX_AGENT_ACTIONS = 100;
 
-    private static readonly ActivityKind[] PROJECT_KINDS = [ActivityKind.HomeAdded, ActivityKind.HomeRemoved, ActivityKind.HomeMoved];
-    private static readonly ActivityKind[] FIELD_KINDS = [ActivityKind.FieldSet, ActivityKind.FieldCleared];
-    private static readonly ActivityKind[] TAG_KINDS = [ActivityKind.TagAdded, ActivityKind.TagRemoved];
-    private static readonly ActivityKind[] MERGE_KINDS = [ActivityKind.MergedInto, ActivityKind.MergedFrom];
-
     public async Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken)
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
@@ -30,7 +26,11 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             .Where(activity => activity.TaskId == taskId)
             .OrderByDescending(activity => activity.At).ThenByDescending(activity => activity.Id)
             .ToListAsync(cancellationToken);
-        return await ViewsOfAsync(taskId, entries, cancellationToken);
+        if (entries.Count == 0)
+            return [];
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await ViewsOfAsync(new ActivityBatch(taskId, entries, scope), cancellationToken);
     }
 
     public async Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken)
@@ -59,7 +59,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         foreach (IGrouping<long, TaskActivity> onTask in entries.GroupBy(entry => entry.TaskId))
         {
             TaskPage page = pages[onTask.Key];
-            IReadOnlyList<ActivityView> views = await ViewsOfAsync(onTask.Key, onTask.ToList(), cancellationToken);
+            IReadOnlyList<ActivityView> views = await ViewsOfAsync(new ActivityBatch(onTask.Key, onTask.ToList(), scope), cancellationToken);
             actions.AddRange(views.Select(view => new AgentActionView(onTask.Key, page.Name, page.PageProjectId, view.Actor, view.At, view)));
         }
 
@@ -67,67 +67,110 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
     }
 
     /// <summary>The entries of one task as the caller may see them.</summary>
-    private async Task<IReadOnlyList<ActivityView>> ViewsOfAsync(long taskId, List<TaskActivity> entries, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ActivityView>> ViewsOfAsync(ActivityBatch batch, CancellationToken cancellationToken)
     {
-        entries = await WithoutUnreadableProjectsAsync(entries, cancellationToken);
-        entries = await WithoutUnreadableFieldsAsync(entries, cancellationToken);
-        entries = await WithoutHiddenTagsAsync(taskId, entries, cancellationToken);
-        await HideUnreadableDuplicatesAsync(entries, cancellationToken);
-        long[] targetIds = entries.Where(entry => entry.Kind == ActivityKind.Assigned).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
-        Dictionary<long, Person> targets = await db.People.AsNoTracking().Where(person => targetIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
-        return entries.Select(entry => new ActivityView(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.From, entry.To,
-            entry.Kind == ActivityKind.Assigned ? PersonSummary.From(targets[entry.TargetId!.Value]) : null)).ToList();
+        List<TaskActivity> visible = await FilterVisibleAsync(batch, cancellationToken);
+        long[] targetIds = TargetIds(visible.Where(entry => entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue));
+        Dictionary<long, Person> targets = targetIds.Length == 0
+            ? []
+            : await db.People.AsNoTracking().Where(person => targetIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
+        return visible.Select(entry => new ActivityView(
+            PersonSummary.Of(entry.Actor, entry.IsByAgent),
+            entry.At,
+            entry.Kind,
+            entry.From,
+            entry.To,
+            entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? PersonSummary.From(targets[entry.TargetId.Value]) : null,
+            entry.Reason)).ToList();
     }
 
-    /// <summary>Takes the name of a merged task the caller may not read out of the merges that name it.</summary>
-    private async Task HideUnreadableDuplicatesAsync(List<TaskActivity> entries, CancellationToken cancellationToken)
+    /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>
+    private async Task<List<TaskActivity>> FilterVisibleAsync(ActivityBatch batch, CancellationToken cancellationToken)
     {
-        long[] otherIds = entries.Where(entry => MERGE_KINDS.Contains(entry.Kind)).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
-        if (otherIds.Length == 0)
-            return;
+        ILookup<ActivityTarget, TaskActivity> byTarget = batch.Entries.ToLookup(entry => entry.Kind.Target());
+        HashSet<long> readableProjects = await ReadableProjectIdsAsync(byTarget[ActivityTarget.Project], batch.Scope, cancellationToken);
+        HashSet<long> readableFields = await ReadableFieldIdsAsync(byTarget[ActivityTarget.CustomField], batch.Scope, cancellationToken);
+        HashSet<long> shownTags = byTarget[ActivityTarget.Tag].Any()
+            ? await ShownTagIdsAsync(batch.TaskId, batch.Scope, cancellationToken)
+            : [];
+        HashSet<long> readableTasks = await ReadableTaskIdsAsync(byTarget[ActivityTarget.RelatedTask], batch.Scope, cancellationToken);
 
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        HashSet<long> readable = (await db.Tasks.Where(scope.Tasks).Where(task => otherIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        foreach (TaskActivity entry in entries.Where(entry => MERGE_KINDS.Contains(entry.Kind) && !readable.Contains(entry.TargetId!.Value)))
-            entry.To = null;
+        List<TaskActivity> visible = new(batch.Entries.Count);
+        foreach (TaskActivity entry in batch.Entries)
+        {
+            switch (entry.Kind.Target())
+            {
+                case ActivityTarget.Task:
+                case ActivityTarget.Person:
+                case ActivityTarget.Team:
+                    visible.Add(entry);
+                    break;
+                case ActivityTarget.Project:
+                    if (readableProjects.Contains(entry.TargetId!.Value))
+                        visible.Add(entry);
+                    break;
+                case ActivityTarget.CustomField:
+                    if (readableFields.Contains(entry.TargetId!.Value))
+                        visible.Add(entry);
+                    break;
+                case ActivityTarget.Tag:
+                    if (shownTags.Contains(entry.TargetId!.Value))
+                        visible.Add(entry);
+                    break;
+                case ActivityTarget.RelatedTask:
+                    if (!readableTasks.Contains(entry.TargetId!.Value))
+                        entry.To = null;
+                    visible.Add(entry);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(entry.Kind), entry.Kind, $"Unsupported activity target for {entry.Kind}.");
+            }
+        }
+
+        return visible;
     }
 
-    /// <summary>Leaves out the changes of fields whose project the caller may not read.</summary>
-    private async Task<List<TaskActivity>> WithoutUnreadableFieldsAsync(List<TaskActivity> entries, CancellationToken cancellationToken)
+    private static long[] TargetIds(IEnumerable<TaskActivity> entries) =>
+        entries.Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+
+    private async Task<HashSet<long>> ReadableProjectIdsAsync(IEnumerable<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
     {
-        long[] fieldIds = entries.Where(entry => FIELD_KINDS.Contains(entry.Kind)).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
+        long[] projectIds = TargetIds(entries);
+        if (projectIds.Length == 0)
+            return [];
+
+        return (await db.Projects.AsNoTracking().Where(scope.Projects).Where(project => projectIds.Contains(project.Id))
+            .Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
+    private async Task<HashSet<long>> ReadableFieldIdsAsync(IEnumerable<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
+    {
+        long[] fieldIds = TargetIds(entries);
         if (fieldIds.Length == 0)
-            return entries;
+            return [];
 
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        HashSet<long> readableFields = (await db.CustomFields.Where(field => fieldIds.Contains(field.Id) && readableProjects.Contains(field.ProjectId))
+        return (await db.CustomFields.Where(field => fieldIds.Contains(field.Id) && readableProjects.Contains(field.ProjectId))
             .Select(field => field.Id).ToListAsync(cancellationToken)).ToHashSet();
-        return entries.Where(entry => !FIELD_KINDS.Contains(entry.Kind) || readableFields.Contains(entry.TargetId!.Value)).ToList();
     }
 
-    /// <summary>Leaves out the changes of tags that no home of the task the caller may read lists.</summary>
-    private async Task<List<TaskActivity>> WithoutHiddenTagsAsync(long taskId, List<TaskActivity> entries, CancellationToken cancellationToken)
+    private async Task<HashSet<long>> ShownTagIdsAsync(long taskId, ReadScope scope, CancellationToken cancellationToken)
     {
-        if (!entries.Any(entry => TAG_KINDS.Contains(entry.Kind)))
-            return entries;
-
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
         List<long> homes = await db.HomesOf(taskId).Where(home => readableProjects.Contains(home.ProjectId))
             .Select(home => home.ProjectId).ToListAsync(cancellationToken);
-        HashSet<long> shown = (await db.TagsListedBy(homes).Select(tag => tag.Id).ToListAsync(cancellationToken)).ToHashSet();
-        return entries.Where(entry => !TAG_KINDS.Contains(entry.Kind) || shown.Contains(entry.TargetId!.Value)).ToList();
+        return (await db.TagsListedBy(homes).Select(tag => tag.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
-    private async Task<List<TaskActivity>> WithoutUnreadableProjectsAsync(List<TaskActivity> entries, CancellationToken cancellationToken)
+    private async Task<HashSet<long>> ReadableTaskIdsAsync(IEnumerable<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
     {
-        long[] projectIds = entries.Where(entry => PROJECT_KINDS.Contains(entry.Kind)).Select(entry => entry.TargetId!.Value).Distinct().ToArray();
-        if (projectIds.Length == 0)
-            return entries;
+        long[] taskIds = TargetIds(entries);
+        if (taskIds.Length == 0)
+            return [];
 
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        HashSet<long> readable = (await db.Projects.AsNoTracking().Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
-        return entries.Where(entry => !PROJECT_KINDS.Contains(entry.Kind) || readable.Contains(entry.TargetId!.Value)).ToList();
+        return (await db.Tasks.Where(scope.Tasks).Where(task => taskIds.Contains(task.Id))
+            .Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
+
+    private readonly record struct ActivityBatch(long TaskId, List<TaskActivity> Entries, ReadScope Scope);
 }

@@ -118,6 +118,31 @@ public sealed class Deliverable : IWorkRecord
             reviewer.IsRequired = terms.RequiredIds.Contains(reviewer.PersonId);
     }
 
+    /// <summary>Whether <paramref name="personId" /> is one of this deliverable's reviewers.</summary>
+    public bool IsReviewer(long personId) => Reviewers.Any(reviewer => reviewer.PersonId == personId);
+
+    /// <summary>What <paramref name="viewer" /> may do on this deliverable.</summary>
+    public DeliverableRights RightsFor(ReviewViewer viewer) => new(
+        IsReviewer(viewer.PersonId) && !IsOver && !HasAnswered(viewer.PersonId),
+        CheckResubmit(viewer) is null,
+        CheckAttach(viewer, CurrentRound.Number) is null);
+
+    /// <summary>Why <paramref name="viewer" /> may not submit a new round of this deliverable, or null when they may.</summary>
+    public ReviewActionDenial? CheckResubmit(ReviewViewer viewer) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
+        IsPending ? ReviewActionDenial.ReviewStillPending :
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
+        null;
+
+    /// <summary>Why <paramref name="viewer" /> may not change attachments on round <paramref name="round" />, or null when they may.</summary>
+    public ReviewActionDenial? CheckAttach(ReviewViewer viewer, int? round) =>
+        !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
+        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
+        IsOver || round != CurrentRound.Number ? ReviewActionDenial.ReviewRoundOver :
+        null;
+
     /// <summary>The last Approve or objection the person gave on the round, stale or not.</summary>
     private static ReviewVerdict? LastGivenIn(ReviewRound round, long personId) =>
         round.Verdicts.Where(verdict => verdict.ReviewerId == personId && verdict.Kind != Verdict.Comment).MaxBy(verdict => verdict.Revision);

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
@@ -45,6 +46,24 @@ public sealed class TaskItem : ISectioned, IWorkRecord
 
     /// <summary>When the task last went from an open status to a closed one; null while it is open.</summary>
     public DateTimeOffset? ClosedAt { get; set; }
+
+    /// <summary>When the task entered its current spell in Intake, kept across Forwards; null when not in Intake.</summary>
+    public DateTimeOffset? IntakeEnteredAt { get; set; }
+
+    /// <summary>When a triage-target reminder was sent for the task's current team in Intake; null until one is sent.</summary>
+    public DateTimeOffset? TriageTargetRemindedAt { get; set; }
+
+    /// <summary>The date the Requester needs the task delivered; null when none was asked for.</summary>
+    public DateOnly? RequestedDate { get; set; }
+
+    /// <summary>The date the team committed to deliver the task; null when none is set.</summary>
+    public DateOnly? DueDate { get; set; }
+
+    /// <summary>The first Due date the team committed to, kept across manual pushes and hand-offs; null while no Due date was ever set.</summary>
+    public DateOnly? OriginalDueDate { get; set; }
+
+    /// <summary>How many times the Due date was manually moved later.</summary>
+    public int ManualPushCount { get; set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
@@ -99,15 +118,26 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
 
-    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and clearing it when it reopens.</summary>
+    /// <summary>Whether the task has waited in Intake longer than <paramref name="targetWorkingDays" /> working days in <paramref name="calendar" />.</summary>
+    public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
+        IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
+
+    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)
     {
         bool isAlreadyClosed = IsClosed;
         Status = status;
         if (!IsClosed)
+        {
             ClosedAt = null;
+            if (isAlreadyClosed && IsInIntake)
+                EnterIntake(now);
+        }
         else if (!isAlreadyClosed)
+        {
             ClosedAt = now;
+            LeaveIntake();
+        }
     }
 
     /// <summary>Whether the person with <paramref name="personId" /> moving the task to <paramref name="placement" /> hands it off: it is open, theirs and leaves them for another team.</summary>
@@ -133,6 +163,14 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>The one just before the assignee in <see cref="RequestChain" />; null while the task has no assignee or the chain starts with them.</summary>
     public Person? PersonBeforeAssignee() => Assignee is null ? null : RequestChain().SkipLast(1).LastOrDefault();
 
+    /// <summary>Whether <paramref name="personId" /> may set, change or clear the Requested date: on an open task, only the Requester once one exists, else anyone who may change the task.</summary>
+    public bool MayChangeRequestedDate(long personId, bool canChangeTask) =>
+        !IsClosed && (RequesterId is { } requesterId ? requesterId == personId : canChangeTask);
+
+    /// <summary>Whether <paramref name="personId" /> with <paramref name="teamRights" /> in the task's team may change or clear the Due date: on an open task, its assignee or a lead or Dispatcher.</summary>
+    public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
+        !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
+
     /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
     public void Place(AssignmentPlacement placement)
     {
@@ -140,4 +178,48 @@ public sealed class TaskItem : ISectioned, IWorkRecord
         AssigneeId = placement.AssigneeId;
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
+
+    /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set.</summary>
+    public void EnterIntake(DateTimeOffset now, bool shouldKeepAge = false)
+    {
+        IntakeEnteredAt = shouldKeepAge ? IntakeEnteredAt ?? now : now;
+        TriageTargetRemindedAt = null;
+    }
+
+    /// <summary>Clears Intake ageing and reminder state when the task leaves Intake.</summary>
+    public void LeaveIntake()
+    {
+        IntakeEnteredAt = null;
+        TriageTargetRemindedAt = null;
+    }
+
+    /// <summary>Sets the Due date when accepting the task, keeping the first Original due date and leaving the push count untouched.</summary>
+    public DueDateChange AcceptDueDate(DateOnly? dueDate)
+    {
+        DateOnly? from = DueDate;
+        DueDate = dueDate;
+        if (dueDate is { } chosen)
+            OriginalDueDate ??= chosen;
+
+        bool didPassRequested = DidPassRequested(from, dueDate);
+        bool shouldTellRequester = RequesterId is not null && dueDate != RequestedDate && (dueDate != from || from is null);
+        return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester);
+    }
+
+    /// <summary>Changes or clears the Due date by hand, incrementing <see cref="ManualPushCount" /> when moved later.</summary>
+    public DueDateChange ChangeDueDate(DateOnly? dueDate)
+    {
+        DateOnly? from = DueDate;
+        if (from is not null && dueDate is { } next && next > from)
+            ManualPushCount++;
+
+        if (dueDate is { } chosen)
+            OriginalDueDate ??= chosen;
+
+        DueDate = dueDate;
+        return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null);
+    }
+
+    private bool DidPassRequested(DateOnly? from, DateOnly? to) =>
+        RequestedDate is { } requested && to is { } due && due > requested && (from is null || from <= requested);
 }

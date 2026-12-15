@@ -357,6 +357,20 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((ActivityKind.AssignedToTeam, "Engineering"), (entry.Kind, entry.To));
     }
 
+    [Fact]
+    public async Task Clearing_the_Suggested_assignee_in_the_same_Intake_logs_no_duplicate_arrival_or_notice()
+    {
+        await _mona.AssignAsync(_task, _omar.Id);
+        Assert.Equal(_omar.Id, (await _mona.Tasks.GetTaskAsync(_task, Ct)).SuggestedAssignee!.Id);
+
+        await _lina.AssignTeamAsync(_task, _engineering);
+        Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).SuggestedAssignee);
+
+        IReadOnlyList<ActivityView> activity = await _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
+        Assert.Single(activity, entry => entry.Kind == ActivityKind.AssignedToTeam);
+        Assert.Single(await Inbox(_lina).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.TaskId == _task && item.Kind == NoticeKind.LandedInIntake);
+    }
+
     private IInboxService Inbox(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);
 
     private Task<IReadOnlyList<IntakeGroup>> IntakeAsync(TestWorkspace.Member reader, long teamId) =>

@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
@@ -218,6 +219,118 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage(code);
 
         AssertFitsAPhone(Show(DefaultServerAnswers.CHARACTERS));
+    }
+
+    [Theory]
+    [InlineData("en", "Team policies", "Review types", "Who assigns inside the team", "Saad Al-Qahtani")]
+    [InlineData("ar", "سياسات الفريق", "أنواع المراجعة", "من يُسند داخل الفريق", "Saad Al-Qahtani")]
+    public void Anyone_opens_team_policies_read_only_and_sees_review_types_slot_and_changes(string code, string heading, string reviewTypes, string policyLabel, string changedBy)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        Server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
+            _ => new TeamPolicies(
+                DefaultServerAnswers.CHARACTERS,
+                true,
+                true,
+                4,
+                [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
+                [new PolicyChange { Policy = TeamPolicy.WhoAssignsInsideTeam, From = ["False"], To = ["True"], ChangedBy = changedBy, ChangedAt = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero) }]));
+
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-policies-button").Click();
+
+        Assert.Equal(heading, page.Find("#team-policies-pane h2").TextContent);
+        Assert.NotNull(page.Find("#team-policies-readonly"));
+        Assert.Equal(reviewTypes, page.Find("#team-review-types-slot h3").TextContent);
+        Assert.Contains(policyLabel, page.Find("#team-policy-changes").TextContent);
+        Assert.Contains(changedBy, page.Find("#team-policy-changes").TextContent);
+        Assert.Empty(page.FindAll("#team-policies-form"));
+        Assert.Empty(page.FindAll("#team-policies-preview"));
+    }
+
+    [Theory]
+    [InlineData("en", "Only leads and Dispatchers can assign tasks inside this team.", "Members can claim open tasks from this team's Intake.", "Dispatchers who can triage Intake: منى السعود.", "Intake items waiting longer than 5 working days are past target.")]
+    [InlineData("ar", "القادة والموزّعون فقط يستطيعون إسناد المهام داخل هذا الفريق.", "يمكن للأعضاء سحب المهام المفتوحة من طلبات هذا الفريق.", "الموزّعون القادرون على فرز طلبات الفريق: منى السعود.", "العناصر المنتظرة في طلبات الفريق لأكثر من 5 أيام عمل تتجاوز الهدف.")]
+    public void A_lead_previews_policy_effects_before_saving_and_saves_changes(string code, string leadOnlyPreview, string claimingPreview, string dispatchersPreview, string triagePreview)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Lead, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers)));
+        Server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default),
+            [DefaultServerAnswers.HUDA, DefaultServerAnswers.SAAD, DefaultServerAnswers.MONA]);
+
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-policies-button").Click();
+
+        page.Find("#policy-lead-only").Change(true);
+        page.Find("#policy-claiming").Change(true);
+        page.Find("#policy-triage-target").Change("5");
+        page.Find("#policy-dispatchers").Change("2");
+
+        Assert.Equal(leadOnlyPreview, page.Find("#preview-assignment").TextContent);
+        Assert.Equal(claimingPreview, page.Find("#preview-claiming").TextContent);
+        Assert.Equal(dispatchersPreview, page.Find("#preview-dispatchers").TextContent);
+        Assert.Equal(DefaultServerAnswers.MONA.Name, page.Find("#preview-dispatchers bdi[dir='auto']").TextContent);
+        Assert.Equal(triagePreview, page.Find("#preview-triage-target").TextContent);
+        Assert.Empty(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)));
+
+        page.Find("#team-policies-form").Submit();
+
+        Assert.NotNull(page.Find("#policies-saved"));
+        TeamPoliciesForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)))
+            .Argument<TeamPoliciesForm>();
+        Assert.True(sent.IsLeadOnly);
+        Assert.True(sent.IsClaimingAllowed);
+        Assert.Equal(5, sent.TriageTargetWorkingDays);
+        Assert.Equal([DefaultServerAnswers.MONA.Id], sent.DispatcherIds);
+    }
+
+    [Fact]
+    public void Under_group_mapping_a_lead_sees_dispatchers_read_only_and_edits_other_policies()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Lead, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers)) with { Source = TeamSource.ProviderGroups });
+        Server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
+            _ => new TeamPolicies(
+                DefaultServerAnswers.CHARACTERS,
+                false,
+                false,
+                2,
+                [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
+                []));
+
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-policies-button").Click();
+
+        Assert.NotNull(page.Find("#policy-lead-only"));
+        Assert.NotNull(page.Find("#policy-claiming"));
+        Assert.NotNull(page.Find("#policy-triage-target"));
+        Assert.NotNull(page.Find("#policy-dispatchers-readonly"));
+        Assert.NotNull(page.Find("#dispatchers-follow-provider"));
+        Assert.Equal("Dispatchers who can triage Intake: منى السعود.", page.Find("#preview-dispatchers").TextContent);
+        Assert.Empty(page.FindAll("#policy-dispatchers"));
+
+        page.Find("#policy-lead-only").Change(true);
+        page.Find("#team-policies-form").Submit();
+
+        TeamPoliciesForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)))
+            .Argument<TeamPoliciesForm>();
+        Assert.True(sent.IsLeadOnly);
+        Assert.Null(sent.DispatcherIds);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Team_policies_pane_fits_a_phone(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-policies-button").Click();
+
+        AssertFitsAPhone(page);
     }
 
     private IRenderedComponent<TeamPage> Show(long teamId) =>

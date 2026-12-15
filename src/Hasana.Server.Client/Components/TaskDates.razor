@@ -1,0 +1,107 @@
+@inherits ActingComponentBase
+@using System.Globalization
+@using Hasana.Application.Calendar
+@using Hasana.Application.Settings
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+@inject ITaskService TaskService
+@inject IWorkingCalendarService CalendarService
+@inject IOrganisationSettingsService SettingsService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+
+@if (Detail.CanEditRequestedDate || Detail.RequestedDate is not null)
+{
+    <PageSection Heading="@Localizer["RequestedDate"]" HeadingLevel="3" Class="task-property">
+        @if (Detail.CanEditRequestedDate && _calendar is { } calendar)
+        {
+            <DatePicker Id="task-requested-date" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true"
+                        Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>
+        }
+        else if (Detail.RequestedDate is { } requested)
+        {
+            <p id="task-requested-date" class="text-sm">@requested.ToShortDate()</p>
+        }
+    </PageSection>
+}
+
+@if (Detail.CanEditDueDate || Detail.DueDate is not null)
+{
+    <PageSection Heading="@Localizer["DueDate"]" HeadingLevel="3" Class="task-property">
+        <div class="flex flex-wrap items-center gap-2">
+            <span id="task-due-date" class="text-sm @(Detail.IsLate ? "text-error font-medium" : null)">
+                @(Detail.DueDate is { } due ? due.ToShortDate() : Localizer["NoDueDate"].Value)
+            </span>
+            @if (Detail.IsLate)
+            {
+                <span id="task-late-badge" class="badge badge-error badge-sm">@Localizer["Late"]</span>
+            }
+            @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
+            {
+                <FormDialog Id="change-due-date" Title="@Localizer["ChangeDueDate"]" ButtonClass="btn-ghost btn-xs" Model="_dueForm"
+                            Send="form => TaskService.ChangeDueDateAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                    <DatePicker Id="due-date-pick" Label="@Localizer["DueDate"]" Calendar="dueCalendar" IsClearable="true" @bind-Value="_dueForm.DueDate"/>
+                    <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
+                                 @bind-Value="_dueForm.ReasonPreset"/>
+                    <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDueDateForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
+                               @bind-Value="_dueForm.ReasonText"/>
+                </FormDialog>
+            }
+        </div>
+    </PageSection>
+}
+
+@if (Detail.OriginalDueDate is { } original)
+{
+    <PageSection Heading="@Localizer["OriginalDueDate"]" HeadingLevel="3" Class="task-property">
+        <p id="task-original-due-date" class="text-sm">@original.ToShortDate()</p>
+    </PageSection>
+}
+
+@if (Detail.ManualPushCount > 0 || Detail.OriginalDueDate is not null)
+{
+    <PageSection Heading="@Localizer["ManualPushCount"]" HeadingLevel="3" Class="task-property">
+        <p id="task-push-count" class="text-sm">@Detail.ManualPushCount.ToString(CultureInfo.CurrentCulture)</p>
+    </PageSection>
+}
+
+@code {
+    private readonly ChangeDueDateForm _dueForm = new();
+    private WorkingCalendar? _calendar;
+    private IReadOnlyList<string> _presets = [];
+    private TaskDetail? _shown;
+
+    /// <summary>The task whose dates this section shows and changes.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    private IReadOnlyList<string> ReasonChoices => [string.Empty, .. _presets, Localizer["OtherReason"].Value];
+
+    protected override async Task OnInitializedAsync()
+    {
+        CalendarSettings calendarSettings = await CalendarService.GetCalendarSettingsAsync(CancellationToken.None);
+        _calendar = new WorkingCalendar(calendarSettings, Clock);
+        OrganisationSettings settings = await SettingsService.GetAsync(CancellationToken.None);
+        _presets = settings.DueDateReasonPresets;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_shown, Detail))
+            return;
+
+        _shown = Detail;
+        _dueForm.TaskId = Detail.Id;
+        _dueForm.DueDate = Detail.DueDate;
+        _dueForm.ReasonPreset = null;
+        _dueForm.ReasonText = string.Empty;
+    }
+
+    private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
+
+    private Task SetRequestedDateAsync(DateOnly? date) =>
+        ActAsync(() => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
+}

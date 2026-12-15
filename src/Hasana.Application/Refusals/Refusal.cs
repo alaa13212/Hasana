@@ -530,4 +530,25 @@ public enum Refusal
 
     /// <summary>The access level chosen for an agent is not one Hasana offers.</summary>
     UnknownAgentAccess,
+
+    /// <summary>A closed task's dates are not changed.</summary>
+    ClosedTaskDatesNotChanged,
+
+    /// <summary>Only the Requester sets, changes or clears the Requested date once a Requester exists.</summary>
+    RequestedDateNotAllowed,
+
+    /// <summary>Only the assignee, or a lead or Dispatcher of the task's team or a team above, changes the Due date.</summary>
+    DueDateNotAllowed,
+
+    /// <summary>The Due date reason is not one of the organisation's presets.</summary>
+    UnknownDueDateReasonPreset,
+
+    /// <summary>The Due date reason text is longer than the limit.</summary>
+    DueDateReasonTooLong,
+
+    /// <summary>Only the team's lead or a lead of a team above may change its policies.</summary>
+    TeamPolicyChangeNotAllowed,
+
+    /// <summary>The triage target is not a whole number of working days, at least 1.</summary>
+    InvalidTriageTarget,
 }
