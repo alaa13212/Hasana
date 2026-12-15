@@ -40,7 +40,7 @@ internal sealed class TaskRows(HasanaDbContext db, IVisibility visibility, IWork
         ParameterExpression item = source.Task.Parameters[0];
         Expression section = Expression.Invoke(source.SectionId, item);
         Expression row = Expression.Invoke(rowOf, source.Task.Body);
-        return Expression.Lambda<Func<TItem, SectionedRow>>(Expression.New(typeof(SectionedRow).GetConstructors()[0], section, row), item);
+        return Expression.Lambda<Func<TItem, SectionedRow>>(Expression.New(typeof(SectionedRow).GetConstructor([typeof(long?), typeof(TaskRow)])!, section, row), item);
     }
 
     /// <summary>A task row and the id of the section it sits in.</summary>
