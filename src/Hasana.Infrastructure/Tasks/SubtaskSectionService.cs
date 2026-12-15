@@ -58,5 +58,4 @@ internal sealed class SubtaskSectionService(HasanaDbContext db, IWorkChanges cha
             db.SubtaskSections.Remove(section);
             activity.Record(task, new ActivityChange(ActivityKind.SubtaskSectionRemoved, From: section.Name));
         }, cancellationToken);
-
 }

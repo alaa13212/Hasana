@@ -90,5 +90,4 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
         await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected, setters => setters.SetProperty(item => item.ProjectId, projectId), items), cancellationToken);
         task.ProjectId = projectId;
     }
-
 }

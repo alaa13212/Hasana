@@ -4,7 +4,7 @@ namespace Hasana.Server.Client.Extensions;
 public static class SectionKeys
 {
     /// <summary>What names the group of items in no section.</summary>
-    public const string NO_SECTION = "none";
+    private const string NO_SECTION = "none";
 
     /// <summary>The name of the section <paramref name="sectionId" />, or of the group in no section.</summary>
     public static string Of(long? sectionId) => sectionId?.ToString() ?? NO_SECTION;

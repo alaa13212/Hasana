@@ -14,6 +14,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -94,10 +95,9 @@ internal sealed class TaskService(
         TaskItem? added = null;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            if (form.SectionId is { } sectionId && !await db.Sections.AnyAsync(section => section.Id == sectionId && section.ProjectId == form.ProjectId, cancellationToken))
-                throw new RefusedException(Refusal.UnknownSection);
-
-            int position = await db.SectionsOfProject(form.ProjectId).NextPlaceAsync(form.SectionId, cancellationToken);
+            OrderedSections<Section, TaskHome> sections = db.SectionsOfProject(form.ProjectId);
+            await sections.RequireAsync(form.SectionId, cancellationToken);
+            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
             added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
             added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = position });
             db.Tasks.Add(added);
@@ -332,5 +332,4 @@ internal sealed class TaskService(
             : null;
         activity.Record(parent, new ActivityChange(ActivityKind.SubtaskSectioned, From: subtask.Name, To: section, TargetId: subtask.Id));
     }
-
 }

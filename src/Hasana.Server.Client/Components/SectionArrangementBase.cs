@@ -21,7 +21,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>The sections as they show, which arrow keys move items between.</summary>
     protected abstract IReadOnlyList<SectionView> ShownSections { get; }
 
-    /// <summary>Every section a drop can land in, including a group that has just been hidden by a live update.</summary>
+    /// <summary>Every section a drop can land in, shown or not.</summary>
     protected virtual IReadOnlyList<SectionView> DropSections => ShownSections;
 
     /// <summary>Whether the person moves sections and items.</summary>

@@ -230,7 +230,6 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
     }
 
-
     private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken) =>
         new WorkingCalendar(await calendar.GetCalendarSettingsAsync(cancellationToken), clock).StartOf(day);
 

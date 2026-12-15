@@ -14,7 +14,7 @@
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Runs with the key the person presses on the handle, to move what it holds with the arrow keys.</summary>
+    /// <summary>Runs with the key the person presses on the handle.</summary>
     [Parameter]
     public EventCallback<KeyboardEventArgs> OnKeyDown { get; set; }
 }
