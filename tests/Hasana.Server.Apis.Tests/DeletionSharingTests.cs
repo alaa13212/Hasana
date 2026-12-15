@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
@@ -277,6 +278,21 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
             db => db.Database.ExecuteSqlAsync($"UPDATE comments SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {comment}", Ct)));
 
         Assert.Contains(await comments.GetCommentsAsync(task, Ct), view => view.Id == comment && !view.IsDeleted);
+    }
+
+    [Fact]
+    public async Task An_attachment_restored_while_it_is_being_purged_is_never_purged()
+    {
+        long task = await _mona.QuickAddAsync(_a, "Sketch");
+        IAttachmentService attachments = _workspace.Server.Api<IAttachmentService>(_mona.Browser);
+        long attachment = await attachments.AddLinkAsync(new NewLinkForm { Place = new AttachmentPlace { TaskId = task }, Url = "https://drive.example/hero" }, Ct);
+        await attachments.RemoveAsync(attachment, Ct);
+
+        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = attachment }, db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR UPDATE", Ct),
+            db => db.Database.ExecuteSqlAsync($"UPDATE attachments SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {attachment}", Ct)));
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.True(await db.Attachments.AnyAsync(row => row.Id == attachment && row.DeletedAt == null, Ct));
     }
 
     [Fact]

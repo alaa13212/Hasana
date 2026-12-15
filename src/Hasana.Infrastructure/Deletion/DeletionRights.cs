@@ -6,26 +6,24 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Deletion;
 
-internal sealed class DeletionRights(HasanaDbContext db, ITeamRights teams, ICurrentSession session) : IDeletionRights
+internal sealed class DeletionRights(HasanaDbContext db, ITeamRights teams, ICurrentSession session, ICurrentPerson currentPerson) : IDeletionRights
 {
     public async Task<bool> MayDeleteTaskAsync(TaskItem task, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
-        if (await IsAdminAsync(me, cancellationToken) || await IsRequesterOrCreatorAsync(task, me, cancellationToken))
+        if (await currentPerson.IsWorkspaceAdminAsync(cancellationToken) || await IsRequesterOrCreatorAsync(task, me, cancellationToken))
             return true;
 
         return (await teams.GetAsync(me, task.AssigningTeamId, cancellationToken)).Has(TeamRight.Dispatch);
     }
 
     public async Task<bool> MayDeleteProjectAsync(Project project, CancellationToken cancellationToken) =>
-        await IsAdminAsync(session.RequirePersonId(), cancellationToken) || (await teams.GetAsync(session.RequirePersonId(), project.TeamId, cancellationToken)).Has(TeamRight.Lead);
-
-    private async Task<bool> IsAdminAsync(long personId, CancellationToken cancellationToken) =>
-        await db.People.AnyAsync(person => person.Id == personId && person.IsWorkspaceAdmin, cancellationToken);
+        await currentPerson.IsWorkspaceAdminAsync(cancellationToken) || (await teams.GetAsync(session.RequirePersonId(), project.TeamId, cancellationToken)).Has(TeamRight.Lead);
 
     private async Task<bool> IsRequesterOrCreatorAsync(TaskItem task, long personId, CancellationToken cancellationToken)
     {

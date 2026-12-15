@@ -15,7 +15,7 @@ public sealed record DeletedItem(
     DateTimeOffset PurgeAt,
     DeletedContainer? DeletedWithin)
 {
-    /// <summary>Whether something this item belongs to is deleted too, so that it cannot be restored yet.</summary>
+    /// <summary>Whether something this item belongs to is deleted too.</summary>
     [JsonIgnore]
     public bool IsWithinDeleted => DeletedWithin is not null;
 
