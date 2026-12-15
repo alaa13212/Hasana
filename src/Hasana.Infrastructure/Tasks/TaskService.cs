@@ -22,6 +22,7 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
@@ -48,6 +49,7 @@ internal sealed class TaskService(
     ITeamRights rights,
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
+    IDeletionRights deletionRights,
     TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
@@ -86,7 +88,8 @@ internal sealed class TaskService(
             task.RequestedDate, task.DueDate, task.OriginalDueDate, task.ManualPushCount,
             task.MayChangeRequestedDate(callerId, canChange),
             task.MayChangeDueDate(callerId, teamRights),
-            !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due));
+            !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
+            await deletionRights.MayDeleteTaskAsync(task, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)

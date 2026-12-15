@@ -1150,7 +1150,7 @@
     <value>This comment is no longer there. Reload the page.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>Only a comment's author can delete or restore it.</value>
+    <value>Only a comment's author can delete it, and only its author or a workspace admin can restore it.</value>
   </data>
   <data name="NoComments" xml:space="preserve">
     <value>No comments yet.</value>
@@ -2615,5 +2615,83 @@
   </data>
   <data name="PickTeammate" xml:space="preserve">
     <value>Pick a teammate</value>
+  </data>
+  <data name="ActivityTaskDeleted" xml:space="preserve">
+    <value>deleted the task</value>
+  </data>
+  <data name="ActivityTaskRestored" xml:space="preserve">
+    <value>restored the task</value>
+  </data>
+  <data name="ActivitySubtaskDeleted" xml:space="preserve">
+    <value>deleted the subtask “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskRestored" xml:space="preserve">
+    <value>restored the subtask “{0}”</value>
+  </data>
+  <data name="RefusalTaskDeleteNotAllowed" xml:space="preserve">
+    <value>Only the task’s Requester, or whoever created it when it has none, a lead or Dispatcher of its team or a team above, or a workspace admin can delete it.</value>
+  </data>
+  <data name="RefusalProjectDeleteNotAllowed" xml:space="preserve">
+    <value>Only the lead of the project’s team or of a team above, or a workspace admin, can delete a project.</value>
+  </data>
+  <data name="RefusalUnknownDeletedItem" xml:space="preserve">
+    <value>That item is not on the deleted list.</value>
+  </data>
+  <data name="RefusalDeletedWithin" xml:space="preserve">
+    <value>The project or task it belongs to is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeleteTask" xml:space="preserve">
+    <value>Delete task</value>
+  </data>
+  <data name="DeleteTaskIntro" xml:space="preserve">
+    <value>{0} and its subtasks leave every project. A workspace admin can restore them for 30 days; nobody is told.</value>
+  </data>
+  <data name="DeleteProject" xml:space="preserve">
+    <value>Delete project</value>
+  </data>
+  <data name="DeleteProjectIntro" xml:space="preserve">
+    <value>{0} and the tasks that live only in it are deleted. A task another project lists moves to that project. A workspace admin can restore it for 30 days.</value>
+  </data>
+  <data name="DeletedItems" xml:space="preserve">
+    <value>Deleted items</value>
+  </data>
+  <data name="DeletedIntro" xml:space="preserve">
+    <value>Deleted items are kept for 30 days, then purged for good. Restoring one brings it back exactly as it was.</value>
+  </data>
+  <data name="NoDeletedItems" xml:space="preserve">
+    <value>Nothing is deleted.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Purge" xml:space="preserve">
+    <value>Purge</value>
+  </data>
+  <data name="PurgeIntro" xml:space="preserve">
+    <value>{0} and what goes with it are removed for good. This cannot be undone.</value>
+  </data>
+  <data name="DeletedOnBy" xml:space="preserve">
+    <value>Deleted {0:d} by {1}, purged {2:d}</value>
+  </data>
+  <data name="DeletedIn" xml:space="preserve">
+    <value>In {0}</value>
+  </data>
+  <data name="DeletedWithinNote" xml:space="preserve">
+    <value>What it is in is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedKindTask" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="DeletedKindProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="DeletedKindAttachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="DeletedKindComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="NoCommentWords" xml:space="preserve">
+    <value>Comment with files only</value>
   </data>
 </root>

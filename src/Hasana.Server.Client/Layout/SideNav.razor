@@ -36,6 +36,7 @@
                             <SideNavLink Href="@InvitesPage.ROUTE" Text="@Localizer["InvitePeople"]" Icon="IconName.Invite"/>
                             <SideNavLink Id="nav-sign-in-provider" Href="@SignInProviderPage.ROUTE.TrimStart('/')" Text="@Localizer["SignInProvider"]" Icon="IconName.Key"/>
                             <SideNavLink Id="nav-team-source" Href="@TeamSourcePage.ROUTE.TrimStart('/')" Text="@Localizer["TeamSource"]" Icon="IconName.Exchange"/>
+                            <SideNavLink Id="nav-deleted" Href="@DeletedPage.ROUTE.TrimStart('/')" Text="@Localizer["DeletedItems"]" Icon="IconName.Trash"/>
                             <SideNavLink Id="nav-agent-connections" Href="@AgentConnectionsPage.ROUTE.TrimStart('/')" Text="@Localizer["AgentConnections"]" Icon="IconName.Key"/>
                         </ul>
                     </details>
@@ -47,7 +48,7 @@
 
 @code {
     private static readonly string[] ADMIN_ROUTES =
-        [OrganisationSettingsPage.ROUTE, PeoplePage.ROUTE, InvitesPage.ROUTE, SignInProviderPage.ROUTE, TeamSourcePage.ROUTE, AgentConnectionsPage.ROUTE];
+        [OrganisationSettingsPage.ROUTE, PeoplePage.ROUTE, InvitesPage.ROUTE, SignInProviderPage.ROUTE, TeamSourcePage.ROUTE, AgentConnectionsPage.ROUTE, DeletedPage.ROUTE];
 
     /// <summary>The person signed in, whose rights decide which places are listed.</summary>
     [CascadingParameter]

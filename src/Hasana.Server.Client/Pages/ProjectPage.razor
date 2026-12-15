@@ -1,6 +1,7 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Deletion
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Projects
@@ -8,6 +9,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
+@inject IDeletionService Deletion
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -77,6 +79,13 @@ else
             @if (detail.Visibility == ProjectVisibility.Private)
             {
                 <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
+            }
+
+            @if (detail.CanDelete)
+            {
+                <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm self-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
+                    <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name)</Message>
+                </ConfirmButton>
             }
         </ChildContent>
         <Pane>
@@ -233,6 +242,13 @@ else
     {
         _isSortDescending = isDescending;
         return LoadAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        await ActAsync(() => Deletion.DeleteProjectAsync(ProjectId, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            Navigation.NavigateTo(ProjectsPage.ROUTE);
     }
 
     private Task VisibilityAsync(ProjectVisibility visibility) =>

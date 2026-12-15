@@ -2,6 +2,7 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Decisions
+@using Hasana.Application.Deletion
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
@@ -10,6 +11,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
+@inject IDeletionService Deletion
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
@@ -202,6 +204,12 @@
             }
 
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+            @if (task.CanDelete)
+            {
+                <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm self-start" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
+                    <Message>@Localizer.WithUserText("DeleteTaskIntro", task.Name)</Message>
+                </ConfirmButton>
+            }
             <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
         }
     </div>
@@ -434,6 +442,8 @@
 
     /// <summary>Reads the task again when a save was refused for a description the person has not seen.</summary>
     private Task RefreshRefusedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.DescriptionChanged ? RefreshAsync() : Task.CompletedTask;
+
+    private Task DeleteAsync() => ChangeAsync(() => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
 
     private Task SetStatusAsync(WorkStatus status) =>
         ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));

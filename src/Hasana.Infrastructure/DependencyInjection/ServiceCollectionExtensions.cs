@@ -1,4 +1,5 @@
 using Hasana.Application.Decisions;
+using Hasana.Application.Deletion;
 using Hasana.Application.About;
 using Hasana.Application.Attachments;
 using Hasana.Application.Activity;
@@ -34,6 +35,7 @@ using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Email;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
@@ -152,6 +154,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddScoped<IAttachmentContentService, AttachmentService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
+        services.AddScoped<IDeletionRights, DeletionRights>();
+        services.AddScoped<IDeletedList, DeletedList>();
+        services.AddScoped<IRestores, Restores>();
+        services.AddScoped<IPurges, Purges>();
+        services.AddScoped<IDeletionService, DeletionService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
         AddAgents(services);
@@ -161,6 +168,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
         services.AddHostedService<TriageReminderWorker>();
+        services.AddHostedService<PurgeWorker>();
         return services;
     }
 

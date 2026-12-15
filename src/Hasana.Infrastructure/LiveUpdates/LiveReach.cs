@@ -55,7 +55,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 .Distinct()
                 .ToListAsync(cancellationToken);
             long[] allTaskIds = distinctTaskIds.Concat(ancestorIds).Distinct().ToArray();
-            List<long> projectIds = await db.TaskHomes.AsNoTracking()
+            List<long> projectIds = await db.TaskHomes.AsNoTracking().IgnoreQueryFilters()
                 .Where(home => allTaskIds.Contains(home.TaskId))
                 .Select(home => home.ProjectId)
                 .Distinct()
@@ -80,6 +80,18 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
 
         return reach.Items.ToList();
+    }
+
+    public async Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken)
+    {
+        List<long> projectIds = await db.TaskHomes.IgnoreQueryFilters().Where(home => tasks.TaskIds.Contains(home.TaskId)).Select(home => home.ProjectId).Distinct().ToListAsync(cancellationToken);
+        return
+        [
+            LiveItem.ProjectList,
+            new LiveItem(LiveItemKind.Project, tasks.ProjectId),
+            .. projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)),
+            .. tasks.TaskIds.Select(id => new LiveItem(LiveItemKind.Task, id)),
+        ];
     }
 
     public IReadOnlyList<LiveItem> ProjectAccess(long projectId) =>

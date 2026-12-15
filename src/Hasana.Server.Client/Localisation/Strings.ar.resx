@@ -1150,7 +1150,7 @@
     <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>لا يحذف التعليق أو يستعيده إلا كاتبه.</value>
+    <value>لا يحذف التعليق إلا كاتبه، ولا يستعيده إلا كاتبه أو مدير مساحة العمل.</value>
   </data>
   <data name="NoComments" xml:space="preserve">
     <value>لا توجد تعليقات بعد.</value>
@@ -2615,5 +2615,83 @@
   </data>
   <data name="PickTeammate" xml:space="preserve">
     <value>اختر زميلًا</value>
+  </data>
+  <data name="ActivityTaskDeleted" xml:space="preserve">
+    <value>حذف المهمة</value>
+  </data>
+  <data name="ActivityTaskRestored" xml:space="preserve">
+    <value>استعاد المهمة</value>
+  </data>
+  <data name="ActivitySubtaskDeleted" xml:space="preserve">
+    <value>حذف المهمة الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskRestored" xml:space="preserve">
+    <value>استعاد المهمة الفرعية «{0}»</value>
+  </data>
+  <data name="RefusalTaskDeleteNotAllowed" xml:space="preserve">
+    <value>لا يحذف المهمة إلا صاحب الطلب، أو من أنشأها إن لم يكن لها صاحب طلب، أو قائد فريقها أو موزّع فيه أو في فريق أعلى منه، أو مدير مساحة العمل.</value>
+  </data>
+  <data name="RefusalProjectDeleteNotAllowed" xml:space="preserve">
+    <value>لا يحذف المشروع إلا قائد فريقه أو قائد فريق أعلى منه، أو مدير مساحة العمل.</value>
+  </data>
+  <data name="RefusalUnknownDeletedItem" xml:space="preserve">
+    <value>هذا العنصر ليس في قائمة المحذوفات.</value>
+  </data>
+  <data name="RefusalDeletedWithin" xml:space="preserve">
+    <value>المشروع أو المهمة التي ينتمي إليها محذوفان أيضًا. استعدهما أولًا.</value>
+  </data>
+  <data name="DeleteTask" xml:space="preserve">
+    <value>حذف المهمة</value>
+  </data>
+  <data name="DeleteTaskIntro" xml:space="preserve">
+    <value>تخرج {0} ومهامها الفرعية من كل المشاريع. يستطيع مدير مساحة العمل استعادتها خلال 30 يومًا، ولا يُبلَّغ أحد.</value>
+  </data>
+  <data name="DeleteProject" xml:space="preserve">
+    <value>حذف المشروع</value>
+  </data>
+  <data name="DeleteProjectIntro" xml:space="preserve">
+    <value>تُحذف {0} والمهام التي لا توجد إلا فيه. وتنتقل المهمة التي يدرجها مشروع آخر إلى ذلك المشروع. يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.</value>
+  </data>
+  <data name="DeletedItems" xml:space="preserve">
+    <value>العناصر المحذوفة</value>
+  </data>
+  <data name="DeletedIntro" xml:space="preserve">
+    <value>تبقى العناصر المحذوفة 30 يومًا ثم تُمحى نهائيًا. واستعادة أي عنصر تعيده كما كان تمامًا.</value>
+  </data>
+  <data name="NoDeletedItems" xml:space="preserve">
+    <value>لا شيء محذوف.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>استعادة</value>
+  </data>
+  <data name="Purge" xml:space="preserve">
+    <value>محو نهائي</value>
+  </data>
+  <data name="PurgeIntro" xml:space="preserve">
+    <value>يُمحى {0} وما يتبعه نهائيًا. لا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="DeletedOnBy" xml:space="preserve">
+    <value>حُذف في {0:d} بواسطة {1}، ويُمحى في {2:d}</value>
+  </data>
+  <data name="DeletedIn" xml:space="preserve">
+    <value>في {0}</value>
+  </data>
+  <data name="DeletedWithinNote" xml:space="preserve">
+    <value>ما يوجد فيه محذوف أيضًا. استعده أولًا.</value>
+  </data>
+  <data name="DeletedKindTask" xml:space="preserve">
+    <value>مهمة</value>
+  </data>
+  <data name="DeletedKindProject" xml:space="preserve">
+    <value>مشروع</value>
+  </data>
+  <data name="DeletedKindAttachment" xml:space="preserve">
+    <value>مرفق</value>
+  </data>
+  <data name="DeletedKindComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="NoCommentWords" xml:space="preserve">
+    <value>تعليق بملفات فقط</value>
   </data>
 </root>

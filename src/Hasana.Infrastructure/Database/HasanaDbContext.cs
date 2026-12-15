@@ -134,13 +134,13 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return TaskHomes.Where(home => lineage.Contains(home.TaskId));
     }
 
-    /// <summary>The sections of a project and the homes of its tasks in them.</summary>
+    /// <summary>The sections of a project and the homes of its tasks in them, those of deleted tasks too.</summary>
     public OrderedSections<Section, TaskHome> SectionsOfProject(long projectId) =>
-        new(Sections.Where(section => section.ProjectId == projectId), TaskHomes.Where(home => home.ProjectId == projectId), home => home.TaskId);
+        new(Sections.Where(section => section.ProjectId == projectId), TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == projectId), home => home.TaskId);
 
-    /// <summary>The subtask sections of a task and its subtasks in them.</summary>
+    /// <summary>The subtask sections of a task and its subtasks in them, deleted ones too.</summary>
     public OrderedSections<SubtaskSection, TaskItem> SectionsOfTask(long taskId) =>
-        new(SubtaskSections.Where(section => section.TaskId == taskId), Tasks.Where(task => task.ParentId == taskId), task => task.Id);
+        new(SubtaskSections.Where(section => section.TaskId == taskId), Tasks.IgnoreQueryFilters().Where(task => task.ParentId == taskId), task => task.Id);
 
     /// <summary>The tags that any of <paramref name="projectIds" /> lists.</summary>
     public IQueryable<Tag> TagsListedBy(IReadOnlyCollection<long> projectIds) =>

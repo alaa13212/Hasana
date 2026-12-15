@@ -17,7 +17,7 @@ internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkC
         if (taskIds.Length > 0)
             await changes.ChangeTasksAsync(taskIds, () => changes.DeleteInBulkAsync(drafts, [], cancellationToken), cancellationToken);
 
-        if (!await db.Attachments.AnyAsync(attachment => attachment.StorageKey == job.Key, cancellationToken))
+        if (!await db.Attachments.IgnoreQueryFilters().AnyAsync(attachment => attachment.StorageKey == job.Key, cancellationToken))
             await storage.DeleteAsync(job.Key, cancellationToken);
     }
 }

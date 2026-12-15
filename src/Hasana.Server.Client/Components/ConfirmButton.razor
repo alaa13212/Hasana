@@ -1,0 +1,37 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal">@Text</button>
+<Modal Id="@DialogId" Title="@Title">
+    <div class="flex flex-col gap-3">
+        <p>@Message</p>
+        <button id="@($"{Id}-confirm")" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="OnConfirm">@Text</button>
+    </div>
+</Modal>
+
+@code {
+    /// <summary>The element id of the button, which the ids in its dialog start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words on the button and on the confirming button in its dialog.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The dialog's heading.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>What the dialog says about what is about to happen.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Message { get; set; } = null!;
+
+    /// <summary>The daisyUI button classes beside <c>btn</c>, such as <c>btn-ghost</c>.</summary>
+    [Parameter]
+    public string Class { get; set; } = string.Empty;
+
+    /// <summary>Runs once the person confirms.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnConfirm { get; set; }
+
+    private string DialogId => $"{Id}-dialog";
+}
