@@ -14,6 +14,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Sections;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -132,6 +133,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
             .Concat(Tasks.Where(task => task.Id == taskId).Select(task => task.Id));
         return TaskHomes.Where(home => lineage.Contains(home.TaskId));
     }
+
+    /// <summary>The sections of a project and the homes of its tasks in them.</summary>
+    public OrderedSections<Section, TaskHome> SectionsOfProject(long projectId) =>
+        new(Sections.Where(section => section.ProjectId == projectId), TaskHomes.Where(home => home.ProjectId == projectId), home => home.TaskId);
+
+    /// <summary>The subtask sections of a task and its subtasks in them.</summary>
+    public OrderedSections<SubtaskSection, TaskItem> SectionsOfTask(long taskId) =>
+        new(SubtaskSections.Where(section => section.TaskId == taskId), Tasks.Where(task => task.ParentId == taskId), task => task.Id);
 
     /// <summary>The tags that any of <paramref name="projectIds" /> lists.</summary>
     public IQueryable<Tag> TagsListedBy(IReadOnlyCollection<long> projectIds) =>

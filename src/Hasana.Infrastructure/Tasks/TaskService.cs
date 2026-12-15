@@ -14,7 +14,6 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
-using Hasana.Domain.Positions;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -27,6 +26,7 @@ using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Sections;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
@@ -97,7 +97,7 @@ internal sealed class TaskService(
             if (form.SectionId is { } sectionId && !await db.Sections.AnyAsync(section => section.Id == sectionId && section.ProjectId == form.ProjectId, cancellationToken))
                 throw new RefusedException(Refusal.UnknownSection);
 
-            int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(form.ProjectId, form.SectionId), cancellationToken);
+            int position = await db.SectionsOfProject(form.ProjectId).NextPlaceAsync(form.SectionId, cancellationToken);
             added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
             added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = position });
             db.Tasks.Add(added);
@@ -112,9 +112,9 @@ internal sealed class TaskService(
         TaskItem? added = null;
         await changes.ChangeTaskUnderParentsAsync(form.ParentId, async parent =>
         {
-            SubtaskSectionKey section = new(parent.Id, form.SectionId);
-            await RequireSubtaskSectionAsync(section, cancellationToken);
-            int position = await TaskPositions.NextSubtaskAsync(db.Tasks, section, cancellationToken);
+            OrderedSections<SubtaskSection, TaskItem> sections = db.SectionsOfTask(parent.Id);
+            await sections.RequireAsync(form.SectionId, cancellationToken);
+            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
             List<long> above = await db.TaskAncestors.Where(item => item.TaskId == parent.Id).Select(item => item.AncestorId).ToListAsync(cancellationToken);
             added = new()
             {
@@ -221,14 +221,8 @@ internal sealed class TaskService(
             if (subtask.ParentId is not { } parentId)
                 throw new RefusedException(Refusal.UnknownTask);
 
-            await RequireSubtaskSectionAsync(new SubtaskSectionKey(parentId, form.SectionId), cancellationToken);
             long? from = subtask.SectionId;
-            List<TaskItem> target = await SubtasksOfAsync(new SubtaskSectionKey(parentId, form.SectionId), subtask, cancellationToken);
-            bool isMoved = target.MoveInto(subtask, new SectionPlace<TaskItem>(form.SectionId, form, other => other.Id));
-            if (from != form.SectionId)
-                PositionedList.Number(await SubtasksOfAsync(new SubtaskSectionKey(parentId, from), subtask, cancellationToken));
-
-            if (isMoved)
+            if (await db.SectionsOfTask(parentId).MoveAsync(subtask, form, cancellationToken))
                 await RecordMoveAsync(subtask, from, cancellationToken);
         }, cancellationToken);
 
@@ -339,14 +333,4 @@ internal sealed class TaskService(
         activity.Record(parent, new ActivityChange(ActivityKind.SubtaskSectioned, From: subtask.Name, To: section, TargetId: subtask.Id));
     }
 
-    private async Task RequireSubtaskSectionAsync(SubtaskSectionKey key, CancellationToken cancellationToken)
-    {
-        if (key.SectionId is { } id && !await db.SubtaskSections.AnyAsync(section => section.Id == id && section.TaskId == key.ParentId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownSection);
-    }
-
-    /// <summary>The subtasks of a section other than <paramref name="except" />, in order.</summary>
-    private async Task<List<TaskItem>> SubtasksOfAsync(SubtaskSectionKey key, TaskItem except, CancellationToken cancellationToken) =>
-        await db.Tasks.Where(task => task.ParentId == key.ParentId && task.SectionId == key.SectionId && task.Id != except.Id)
-            .OrderBy(task => task.Position).ThenBy(task => task.Id).ToListAsync(cancellationToken);
 }

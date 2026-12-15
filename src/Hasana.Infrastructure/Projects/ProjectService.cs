@@ -16,6 +16,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.Sections;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -121,25 +122,23 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
-            (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId).Rename(form.Name), cancellationToken);
+            (await db.SectionsOfProject(form.OwnerId).ReadAsync(cancellationToken)).Require(form.SectionId).Rename(form.Name), cancellationToken);
     }
 
     public async Task MoveSectionAsync(MoveSectionForm form, CancellationToken cancellationToken) =>
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
         {
-            List<Section> sections = await ReadSectionsAsync(form.OwnerId, cancellationToken);
+            List<Section> sections = await db.SectionsOfProject(form.OwnerId).ReadAsync(cancellationToken);
             sections.Move(sections.Require(form.SectionId), form.Places);
         }, cancellationToken);
 
     public async Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
         {
-            List<Section> sections = await ReadSectionsAsync(form.OwnerId, cancellationToken);
+            OrderedSections<Section, TaskHome> ordered = db.SectionsOfProject(form.OwnerId);
+            List<Section> sections = await ordered.ReadAsync(cancellationToken);
             Section section = sections.Require(form.SectionId);
-            List<TaskHome> homes = await db.TaskHomes.Where(home => home.ProjectId == form.OwnerId && (home.SectionId == section.Id || home.SectionId == null))
-                .OrderBy(home => home.Position).ThenBy(home => home.TaskId).ToListAsync(cancellationToken);
-            List<TaskHome> loose = homes.Where(home => home.SectionId is null).ToList();
-            sections.RemoveSection(section, new SectionContents<TaskHome>(homes.Where(home => home.SectionId is not null).ToList(), loose));
+            await ordered.RemoveAsync(sections, section, cancellationToken);
             db.Sections.Remove(section);
         }, cancellationToken);
 
@@ -231,10 +230,6 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
     }
 
-    /// <summary>A project's sections in order, tracked.</summary>
-    private async Task<List<Section>> ReadSectionsAsync(long projectId, CancellationToken cancellationToken) =>
-        await db.Sections.Where(section => section.ProjectId == projectId)
-            .OrderBy(section => section.Position).ThenBy(section => section.Id).ToListAsync(cancellationToken);
 
     private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken) =>
         new WorkingCalendar(await calendar.GetCalendarSettingsAsync(cancellationToken), clock).StartOf(day);

@@ -12,7 +12,6 @@ public sealed class MoveTaskForm : INeighbourMove
 
     public long ProjectId { get; set; }
 
-    /// <summary>The id of the section the task goes to; null for no section.</summary>
     public long? SectionId { get; set; }
 
     public long? NeighbourId { get; set; }

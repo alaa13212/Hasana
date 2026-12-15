@@ -1,5 +1,4 @@
 using Hasana.Application.Refusals;
-using Hasana.Application.Sections;
 using Hasana.Domain.Positions;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,9 +11,9 @@ internal static class SectionListExtensions
     public static T Require<T>(this IReadOnlyList<T> sections, long sectionId) where T : class, ISection =>
         sections.SingleOrDefault(section => section.Id == sectionId) ?? throw new RefusedException(Refusal.UnknownSection);
 
-    /// <summary>The place after the last of <paramref name="sections" />, counting from 1.</summary>
-    public static async Task<int> NextPlaceAsync<T>(this IQueryable<T> sections, CancellationToken cancellationToken) where T : class, ISection =>
-        (await sections.MaxAsync(section => (int?)section.Position, cancellationToken) ?? 0) + 1;
+    /// <summary>The place after the last of <paramref name="items" />, counting from 1.</summary>
+    public static async Task<int> NextPlaceAsync<T>(this IQueryable<T> items, CancellationToken cancellationToken) where T : class, IPositioned =>
+        (await items.MaxAsync(item => (int?)item.Position, cancellationToken) ?? 0) + 1;
 
     /// <summary>Renames <paramref name="section" /> to <paramref name="name" /> trimmed; false when that is its name already.</summary>
     public static bool Rename<T>(this T section, string name) where T : class, ISection
@@ -38,14 +37,18 @@ internal static class SectionListExtensions
         return to != from;
     }
 
-    /// <summary>Takes <paramref name="section" /> out of <paramref name="sections" />, closes its gap and moves what it holds to no section.</summary>
-    public static void RemoveSection<TSection, TItem>(this List<TSection> sections, TSection section, SectionContents<TItem> contents)
+    /// <summary>
+    ///     Takes <paramref name="section" /> out of <paramref name="sections" />, closes its gap and moves what it held to no section, after
+    ///     what already sat there. <paramref name="ordered" /> is the items of that section and of no section, in order.
+    /// </summary>
+    public static void RemoveSection<TSection, TItem>(this List<TSection> sections, TSection section, IReadOnlyList<TItem> ordered)
         where TSection : class, ISection
         where TItem : class, ISectioned
     {
         sections.Remove(section);
         PositionedList.Number(sections);
-        contents.Held.MoveToNoSection(contents.Loose);
+        List<TItem> held = ordered.Where(item => item.SectionId is not null).ToList();
+        held.MoveToNoSection(ordered.Where(item => item.SectionId is null).ToList());
     }
 
     /// <summary>
@@ -56,15 +59,14 @@ internal static class SectionListExtensions
     {
         long? from = item.SectionId;
         int fromPosition = item.Position;
-        int unnamedPlace = from == place.SectionId ? others.Count(other => other.Position < fromPosition) : others.Count;
-        others.Insert(others.PlaceFor(place.Move, new NeighbourLookup<T>(place.IdOf, unnamedPlace)), item);
-        item.SectionId = place.SectionId;
+        int unnamedPlace = from == place.Move.SectionId ? others.Count(other => other.Position < fromPosition) : others.Count;
+        others.Insert(others.PlaceBeside(place) ?? unnamedPlace, item);
+        item.SectionId = place.Move.SectionId;
         PositionedList.Number(others);
-        return from != place.SectionId || fromPosition != item.Position;
+        return from != place.Move.SectionId || fromPosition != item.Position;
     }
 
-    /// <summary>Moves what a removed section holds to no section, after what is already there, in the same order.</summary>
-    public static void MoveToNoSection<T>(this IReadOnlyList<T> held, IReadOnlyList<T> loose) where T : class, ISectioned
+    private static void MoveToNoSection<T>(this IReadOnlyList<T> held, IReadOnlyList<T> loose) where T : class, ISectioned
     {
         foreach (T item in held)
             item.SectionId = null;
@@ -72,19 +74,16 @@ internal static class SectionListExtensions
         PositionedList.Number(loose.Concat(held));
     }
 
-    /// <summary>
-    ///     The index <paramref name="move" /> takes among <paramref name="others" />, every other item of the section in order:
-    ///     beside its neighbour, else the lookup's unnamed place. Refuses with <see cref="Refusal.NeighbourNotInSection" />.
-    /// </summary>
-    public static int PlaceFor<T>(this List<T> others, INeighbourMove move, NeighbourLookup<T> lookup)
+    /// <summary>The index <paramref name="place" /> takes beside its neighbour among <paramref name="others" />; null when it names none.</summary>
+    private static int? PlaceBeside<T>(this List<T> others, SectionPlace<T> place)
     {
-        if (move.NeighbourId is not { } neighbourId)
-            return lookup.UnnamedPlace;
+        if (place.Move.NeighbourId is not { } neighbourId)
+            return null;
 
-        int neighbour = others.FindIndex(other => lookup.IdOf(other) == neighbourId);
+        int neighbour = others.FindIndex(other => place.IdOf(other) == neighbourId);
         if (neighbour < 0)
             throw new RefusedException(Refusal.NeighbourNotInSection);
 
-        return move.IsAfterNeighbour ? neighbour + 1 : neighbour;
+        return place.Move.IsAfterNeighbour ? neighbour + 1 : neighbour;
     }
 }
