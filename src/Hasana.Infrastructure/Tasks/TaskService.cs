@@ -59,9 +59,9 @@ internal sealed class TaskService(
         await db.HandOffs.Include(handOff => handOff.Person).Where(handOff => handOff.TaskId == taskId).LoadAsync(cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         bool isReadThroughProject = await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == taskId, cancellationToken);
-        List<SectionView> subtasks = await ReadSubtasksAsync(taskId, cancellationToken);
         CalendarSettings calendarSettings = await calendar.GetCalendarSettingsAsync(cancellationToken);
         WorkingCalendar workingCalendar = new(calendarSettings, clock);
+        List<SectionView> subtasks = await ReadSubtasksAsync(taskId, new TaskRowsReader(scope, workingCalendar.Today), cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
@@ -290,19 +290,19 @@ internal sealed class TaskService(
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
 
     /// <summary>The readable subtasks of a task by its sections, those in no section first.</summary>
-    private async Task<List<SectionView>> ReadSubtasksAsync(long taskId, CancellationToken cancellationToken)
+    private async Task<List<SectionView>> ReadSubtasksAsync(long taskId, TaskRowsReader reader, CancellationToken cancellationToken)
     {
-        List<SectionHeading> headings = await db.SubtaskSections.AsNoTracking()
+        List<TaskRowsSection> sections = await db.SubtaskSections.AsNoTracking()
             .Where(section => section.TaskId == taskId)
             .OrderBy(section => section.Position)
             .ThenBy(section => section.Id)
-            .Select(section => new SectionHeading(section.Id, section.Name))
+            .Select(section => new TaskRowsSection(section.Id, section.Name))
             .ToListAsync(cancellationToken);
         IOrderedQueryable<TaskItem> subtasks = db.Tasks.AsNoTracking()
             .Where(subtask => subtask.ParentId == taskId)
             .OrderBy(subtask => subtask.Position)
             .ThenBy(subtask => subtask.Id);
-        return await taskRows.ReadAsync(new TaskRowsSource<TaskItem>(subtasks, subtask => subtask, subtask => subtask.SectionId), headings, cancellationToken);
+        return await taskRows.ReadAsync(new TaskRowsSource<TaskItem>(reader, subtasks, subtask => subtask, subtask => subtask.SectionId), sections, cancellationToken);
     }
 
     private async Task<string?> FormatReasonAsync(ChangeDueDateForm form, CancellationToken cancellationToken)
@@ -353,5 +353,4 @@ internal sealed class TaskService(
     private async Task<List<TaskItem>> SubtasksOfAsync(SubtaskSectionKey key, TaskItem except, CancellationToken cancellationToken) =>
         await db.Tasks.Where(task => task.ParentId == key.ParentId && task.SectionId == key.SectionId && task.Id != except.Id)
             .OrderBy(task => task.Position).ThenBy(task => task.Id).ToListAsync(cancellationToken);
-
 }

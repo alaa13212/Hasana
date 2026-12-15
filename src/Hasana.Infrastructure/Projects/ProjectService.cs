@@ -91,13 +91,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             _ => homes.OrderBy(home => home.Position).ThenBy(home => home.TaskId),
         };
 
-        List<SectionHeading> headings = await db.Sections.AsNoTracking()
+        List<TaskRowsSection> sections = await db.Sections.AsNoTracking()
             .Where(section => section.ProjectId == project.Id)
             .OrderBy(section => section.Position)
             .ThenBy(section => section.Id)
-            .Select(section => new SectionHeading(section.Id, section.Name))
+            .Select(section => new TaskRowsSection(section.Id, section.Name))
             .ToListAsync(cancellationToken);
-        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(ordered, home => home.Task, home => home.SectionId), headings, cancellationToken);
+        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(await visibility.GetScopeAsync(cancellationToken), new WorkingCalendar(await calendar.GetCalendarSettingsAsync(cancellationToken), clock).Today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
             await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views,
             await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken),

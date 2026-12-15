@@ -6,5 +6,5 @@ namespace Hasana.Infrastructure.Tasks;
 internal interface ITaskRows
 {
     /// <summary>The tasks of <paramref name="source" /> the caller may read, in their order, as rows grouped by <paramref name="sections" />, those in no section first.</summary>
-    Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<SectionHeading> sections, CancellationToken cancellationToken);
+    Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<TaskRowsSection> sections, CancellationToken cancellationToken);
 }
