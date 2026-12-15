@@ -31,7 +31,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     protected virtual string ItemHandlePrefix => "task-handle-";
 
     [Inject]
-    protected IBrowserElements Elements { get; set; } = null!;
+    private IBrowserElements Elements { get; set; } = null!;
 
     [Inject]
     private IBrowserDragging Dragging { get; set; } = null!;
@@ -56,7 +56,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>Moves an item to the place it was dropped in, beside <paramref name="neighbour" />.</summary>
     protected abstract Task MoveItemAsync(ItemDrop drop, Neighbour neighbour);
 
-    /// <summary>What names a section's drop list, which is drawn anew as the items in no section come and go.</summary>
+    /// <summary>What names a section's drop list; the list is drawn anew when the name changes.</summary>
     protected virtual string DropListName(SectionView section) => section.Id?.ToString() ?? "none";
 
     /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>

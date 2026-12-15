@@ -68,8 +68,6 @@
 
     protected override string SectionIdPrefix => SECTION_PREFIX;
 
-    protected override string DropListName(SectionView section) => (section.Id ?? 0).ToString();
-
     protected override Task MoveSectionAsync(long sectionId, int places) =>
         ActAsync(() => SectionService.MoveSectionAsync(new MoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId, Places = places }, CancellationToken.None));
 

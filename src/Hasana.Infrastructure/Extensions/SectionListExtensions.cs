@@ -52,7 +52,7 @@ internal static class SectionListExtensions
     ///     Puts <paramref name="item" /> where <paramref name="place" /> says among <paramref name="others" />, every other item there in order,
     ///     and numbers them; false when it stays where it was.
     /// </summary>
-    public static bool PlaceBeside<T>(this List<T> others, T item, SectionPlace<T> place) where T : class, ISectioned
+    public static bool MoveInto<T>(this List<T> others, T item, SectionPlace<T> place) where T : class, ISectioned
     {
         long? from = item.SectionId;
         int fromPosition = item.Position;

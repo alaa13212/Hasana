@@ -67,7 +67,7 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
                             ?? throw new RefusedException(Refusal.TaskNotInProject);
             long? from = home.SectionId;
             List<TaskHome> target = await SectionHomesAsync(new SectionKey(form.ProjectId, form.SectionId), home, cancellationToken);
-            bool isMoved = target.PlaceBeside(home, new SectionPlace<TaskHome>(form.SectionId, form, other => other.TaskId));
+            bool isMoved = target.MoveInto(home, new SectionPlace<TaskHome>(form.SectionId, form, other => other.TaskId));
             if (from != form.SectionId)
                 await NumberSectionAsync(new SectionKey(form.ProjectId, from), home, cancellationToken);
 

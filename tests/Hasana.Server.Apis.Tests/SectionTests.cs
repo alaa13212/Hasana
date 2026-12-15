@@ -247,6 +247,11 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
 
         await onProject.AssertNoneAsync();
         await onTask.AssertNoneAsync();
+
+        await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = projectSection, Name = "Inking" }, Ct);
+        await _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = subtaskSection, Name = "Colouring" }, Ct);
+        await onProject.WaitAsync();
+        await onTask.WaitAsync();
     }
 
     [Fact]

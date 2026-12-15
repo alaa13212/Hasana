@@ -224,7 +224,7 @@ internal sealed class TaskService(
             await RequireSubtaskSectionAsync(new SubtaskSectionKey(parentId, form.SectionId), cancellationToken);
             long? from = subtask.SectionId;
             List<TaskItem> target = await SubtasksOfAsync(new SubtaskSectionKey(parentId, form.SectionId), subtask, cancellationToken);
-            bool isMoved = target.PlaceBeside(subtask, new SectionPlace<TaskItem>(form.SectionId, form, other => other.Id));
+            bool isMoved = target.MoveInto(subtask, new SectionPlace<TaskItem>(form.SectionId, form, other => other.Id));
             if (from != form.SectionId)
                 PositionedList.Number(await SubtasksOfAsync(new SubtaskSectionKey(parentId, from), subtask, cancellationToken));
 
