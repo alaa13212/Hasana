@@ -400,9 +400,7 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
             await PurgeExpiredAsync();
         }
         else
-        {
             await PurgeAsync(DeletedKind.Project, _a);
-        }
 
         Assert.False(await ExistsAsync(parent));
         Assert.False(await ExistsAsync(sub));
