@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215143757_AddDeletion";
+    public override string LastMigrationId => "20261215203056_AddSearch";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -25,6 +25,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("Hasana.Domain.Activity.TaskActivity", b =>
@@ -355,6 +357,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("review_round_id");
 
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
                 b.Property<long>("Size")
                     .HasColumnType("bigint")
                     .HasColumnName("size");
@@ -434,6 +441,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
                     .HasColumnName("is_by_agent");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
 
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")
@@ -893,6 +905,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(255)")
                     .HasColumnName("provider_subject");
 
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
                 b.HasKey("Id")
                     .HasName("pk_people");
 
@@ -939,6 +956,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
 
                 b.Property<bool>("ShouldCompleteOnApproval")
                     .HasColumnType("boolean")
@@ -1086,6 +1108,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("round_id");
 
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
                 b.Property<string>("TradeOff")
                     .IsRequired()
                     .HasMaxLength(1000)
@@ -1196,6 +1223,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("request_id");
 
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
@@ -1251,6 +1283,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("rule");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
 
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
@@ -1384,6 +1421,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("RoundId")
                     .HasColumnType("bigint")
                     .HasColumnName("round_id");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
 
                 b.HasKey("Id")
                     .HasName("pk_review_verdicts");
@@ -1732,6 +1774,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("option_id");
 
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
                 b.Property<string>("Text")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)")
@@ -1867,6 +1914,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("name");
 
+                b.Property<string>("NameSearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("name_search_text");
+
                 b.Property<DateOnly?>("OriginalDueDate")
                     .HasColumnType("date")
                     .HasColumnName("original_due_date");
@@ -1890,6 +1942,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("RequesterId")
                     .HasColumnType("bigint")
                     .HasColumnName("requester_id");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
 
                 b.Property<long?>("SectionId")
                     .HasColumnType("bigint")
@@ -2044,6 +2101,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ParentId")
                     .HasColumnType("bigint")
                     .HasColumnName("parent_id");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
 
                 b.Property<int>("TriageTargetWorkingDays")
                     .HasColumnType("integer")
