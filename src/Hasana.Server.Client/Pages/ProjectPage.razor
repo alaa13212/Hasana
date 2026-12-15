@@ -40,20 +40,22 @@ else
                         <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
                     </div>
                 </div>
-                @if (detail.CanEdit)
-                {
-                    <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
-                                  Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
-                }
+                <div class="flex shrink-0 items-center gap-3">
+                    @if (detail.CanEdit)
+                    {
+                        <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
+                                      Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
+                    }
 
-                @if (detail.CanDelete)
-                {
-                    <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
-                        <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
-                            <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name, DeletionRetention.DAYS)</Message>
-                        </ConfirmButton>
-                    </MoreActionsMenu>
-                }
+                    @if (detail.CanDelete)
+                    {
+                        <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
+                            <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
+                                <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name, DeletionRetention.DAYS)</Message>
+                            </ConfirmButton>
+                        </MoreActionsMenu>
+                    }
+                </div>
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
