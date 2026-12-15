@@ -124,7 +124,11 @@
     public static string PathOf(string? text, SearchKind kind) => $"{PathOf(text)}&{KIND_QUERY}={kind.ToString().ToLowerInvariant()}";
 
     /// <summary>The address of a search for <paramref name="text" /> with the task <paramref name="taskId" /> open beside the results.</summary>
-    public static string PathOf(string? text, SearchKind? kind, long taskId) => $"{(kind is { } shown ? PathOf(text, shown) : PathOf(text))}&{TASK_QUERY}={taskId}";
+    public static string PathOf(string? text, SearchKind? kind, long taskId)
+    {
+        string path = kind.HasValue ? PathOf(text, kind.Value) : PathOf(text);
+        return $"{path}&{TASK_QUERY}={taskId}";
+    }
 
     /// <summary>Whether the page open in <paramref name="navigation" /> is the search page.</summary>
     public static bool IsSearching(NavigationManager navigation) =>

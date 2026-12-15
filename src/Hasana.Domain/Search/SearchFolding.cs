@@ -48,8 +48,8 @@ public static class SearchFolding
 
     private static char FoldDigit(char character) => character switch
     {
-        >= '\u0660' and <= '\u0669' => (char)('0' + (character - ARABIC_INDIC_ZERO)),
-        >= '\u06F0' and <= '\u06F9' => (char)('0' + (character - EASTERN_ARABIC_INDIC_ZERO)),
+        >= (char)ARABIC_INDIC_ZERO and < (char)(ARABIC_INDIC_ZERO + DIGIT_COUNT) => (char)('0' + (character - ARABIC_INDIC_ZERO)),
+        >= (char)EASTERN_ARABIC_INDIC_ZERO and < (char)(EASTERN_ARABIC_INDIC_ZERO + DIGIT_COUNT) => (char)('0' + (character - EASTERN_ARABIC_INDIC_ZERO)),
         _ => character,
     };
 
