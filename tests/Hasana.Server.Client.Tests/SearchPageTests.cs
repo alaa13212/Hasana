@@ -18,7 +18,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class SearchPageTests : LocalisedContextBase
 {
     private static readonly SearchResults FOUND = new(
-        new SearchGroup<TaskHit>([new TaskHit(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release"), new TaskHit(22, "Review shots", WorkStatus.Done, null, null)], 7),
+        new SearchGroup<TaskResult>([new TaskResult(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release"), new TaskResult(22, "Review shots", WorkStatus.Done, null, null)], 7),
         new SearchGroup<ProjectSummary>([new ProjectSummary(1, "Spring release", ProjectKind.Delivery, ProjectVisibility.Public, 3, "Art")], 1),
         new SearchGroup<TeamSummary>([new TeamSummary(3, "Art", null, TeamRights.NONE)], 1),
         new SearchGroup<PersonSummary>([new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example")], 1));

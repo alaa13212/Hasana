@@ -15,13 +15,13 @@
 @code {
     private string _text = string.Empty;
 
+    public void Dispose() => Navigation.LocationChanged -= ReadLocation;
+
     protected override void OnInitialized()
     {
         Navigation.LocationChanged += ReadLocation;
         ReadLocation(this, new LocationChangedEventArgs(Navigation.Uri, false));
     }
-
-    public void Dispose() => Navigation.LocationChanged -= ReadLocation;
 
     /// <summary>Shows the words the address searches for, and nothing once another page is open.</summary>
     private void ReadLocation(object? sender, LocationChangedEventArgs args)

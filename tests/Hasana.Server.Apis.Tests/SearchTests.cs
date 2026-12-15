@@ -241,7 +241,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         await _workspace.Server.Api<IDeletionService>(_lina.Browser).DeleteProjectAsync(_public, Ct);
 
         SearchResults found = await SearchAsync(_omar, "kite");
-        TaskHit hit = Assert.Single(found.Tasks.Items);
+        TaskResult hit = Assert.Single(found.Tasks.Items);
         Assert.Equal((task, other, "Ideas"), (hit.Id, hit.ProjectId, hit.ProjectName));
     }
 
@@ -301,7 +301,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _mona.QuickAddAsync(_private, "Private errand");
         await AssignToOmarAsync(task);
 
-        TaskHit hit = Assert.Single((await SearchAsync(_omar, "errand")).Tasks.Items);
+        TaskResult hit = Assert.Single((await SearchAsync(_omar, "errand")).Tasks.Items);
 
         Assert.Equal((task, null, null), (hit.Id, hit.ProjectId, hit.ProjectName));
     }

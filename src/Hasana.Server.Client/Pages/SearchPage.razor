@@ -37,16 +37,16 @@
                 <p id="search-empty" class="text-muted">@Localizer.WithUserText("NoSearchResults", Text)</p>
             }
 
-            <SearchSection TItem="TaskHit" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@SeeAllOf(SearchKind.Task)" ItemId="@(hit => $"search-task-{hit.Id}")" ItemClass="TaskRowClass">
-                <ItemTemplate Context="hit">
+            <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@SeeAllOf(SearchKind.Task)" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
+                <ItemTemplate Context="task">
                     <div class="list-col-grow flex min-w-0 flex-col">
-                        <a class="row-link link-hover font-medium" href="@SearchPage.PathOf(Text, ShownKind, hit.Id)" aria-current="@(hit.Id == _openTaskId ? "true" : null)"><UserText Text="@hit.Name"/></a>
-                        @if (hit.ProjectName is not null)
+                        <a class="row-link link-hover font-medium" href="@SearchPage.PathOf(Text, ShownKind, task.Id)" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
+                        @if (task.ProjectName is not null)
                         {
-                            <span class="text-muted text-sm"><UserText Text="@hit.ProjectName"/></span>
+                            <span class="text-muted text-sm"><UserText Text="@task.ProjectName"/></span>
                         }
                     </div>
-                    <StatusBadge Status="hit.Status"/>
+                    <StatusBadge Status="task.Status"/>
                 </ItemTemplate>
             </SearchSection>
 
@@ -115,7 +115,7 @@
 
     private SearchKind? ShownKind => Enum.TryParse(Kind, true, out SearchKind kind) && Enum.IsDefined(kind) ? kind : null;
 
-    private long? OpenProjectId => _results?.Tasks.Items.FirstOrDefault(hit => hit.Id == _openTaskId)?.ProjectId;
+    private long? OpenProjectId => _results?.Tasks.Items.FirstOrDefault(task => task.Id == _openTaskId)?.ProjectId;
 
     /// <summary>The address of a search for <paramref name="text" />.</summary>
     public static string PathOf(string? text) => $"{ROUTE}?{TEXT_QUERY}={Uri.EscapeDataString(text ?? string.Empty)}";
@@ -152,7 +152,7 @@
 
     private string? SeeAllOf(SearchKind kind) => ShownKind is null ? SearchPage.PathOf(Text, kind) : null;
 
-    private static string TaskRowClass(TaskHit hit) => hit.Status.IsClosed() ? "row-linked task-done" : "row-linked";
+    private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
 
     private void Close() => Navigation.NavigateTo(ShownKind is { } kind ? PathOf(Text, kind) : PathOf(Text));
 }
