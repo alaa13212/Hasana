@@ -2200,7 +2200,7 @@
     <value>The title is too long.</value>
   </data>
   <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
-    <value>A deliverable with files or links cannot be removed.</value>
+    <value>A deliverable with files or links, including removed ones that can still be restored, cannot be removed.</value>
   </data>
   <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
     <value>The attachments changed. Look at them again before approving.</value>

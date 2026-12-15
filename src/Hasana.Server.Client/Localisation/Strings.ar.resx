@@ -2200,7 +2200,7 @@
     <value>العنوان طويل جدًا.</value>
   </data>
   <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
-    <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط.</value>
+    <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط، حتى لو كانت محذوفة ويمكن استعادتها.</value>
   </data>
   <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
     <value>تغيّرت المرفقات. اطّلع عليها من جديد قبل الموافقة.</value>

@@ -302,6 +302,29 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task A_deliverable_whose_file_was_taken_off_stays_on_the_request_until_the_file_is_purged_and_the_file_can_be_restored()
+    {
+        DeliverableForm code = Asked(_sara);
+        code.Name = "Code";
+        DeliverableForm video = Asked(_omar);
+        video.Name = "Video";
+        await RequestAsync(code, video);
+        DeliverableView held = (await DetailAsync()).Review!.Deliverables[1];
+        long file = await Files(_mona).UploadAsync(new AttachmentPlace { TaskId = _task, DeliverableId = held.Id, Round = 1 }, "take.mp4");
+        await Files(_mona).Service.RemoveAsync(file, Ct);
+        code.Id = (await DetailAsync()).Review!.Deliverables[0].Id;
+        RequestApprovalForm withoutVideo = new() { TaskId = _task, Deliverables = [code] };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableHasAttachments, () => _mona.Reviews.ChangeRequestAsync(withoutVideo, Ct));
+
+        TestWorkspace.Member admin = await _workspace.AddAdminAsync("Amal Admin");
+        IDeletionService deletion = _workspace.Server.Api<IDeletionService>(admin.Browser);
+        Assert.Contains(await deletion.GetDeletedAsync(Ct), item => item.Kind == DeletedKind.Attachment && item.Id == file);
+        await deletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = file }, Ct);
+        Assert.Equal("take.mp4", Assert.Single((await DetailAsync()).Review!.Deliverables[1].Rounds[^1].Attachments!).Name);
+    }
+
+    [Fact]
     public async Task An_approval_given_while_a_file_is_added_never_counts_for_the_new_files()
     {
         await RequestAsync(Asked(_sara, _omar));
