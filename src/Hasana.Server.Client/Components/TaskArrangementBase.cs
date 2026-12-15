@@ -43,10 +43,6 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The sections with the tasks they show, and the Done group's.</summary>
     protected DoneSplit Shown => DoneSplit.Of(Detail.Sections, IsDoneGrouped);
 
-    /// <summary>The sections shown: all of them but the one for tasks in no section when it is empty beside named ones.</summary>
-    protected IEnumerable<SectionView> ShownSections =>
-        Shown.Sections.Where(section => section.Id is not null || section.Tasks.Count > 0 || Detail.Sections.Count == 1);
-
     [Inject]
     private ITaskHomeService HomeService { get; set; } = null!;
 
@@ -55,24 +51,22 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     protected override IReadOnlyList<SectionView> Sections => Detail.Sections;
 
-    protected override IReadOnlyList<SectionView> ShownSectionList => ShownSections.ToList();
+    protected override IReadOnlyList<SectionView> ShownSections =>
+        Shown.Sections.Where(section => section.Id is not null || section.Tasks.Count > 0 || Detail.Sections.Count == 1).ToList();
+
+    protected override IReadOnlyList<SectionView> DropSections => Shown.Sections;
 
     protected override bool CanArrange => Detail.CanEdit;
 
     protected override string SectionIdPrefix => SECTION_PREFIX;
 
-    /// <summary>What names the group of a section in element ids.</summary>
-    protected static string KeyOf(long? sectionId) => sectionId?.ToString() ?? "none";
+    protected override string ItemHandlePrefix => "task-handle-";
 
-    protected Task RenameSectionAsync(RenameSectionForm form) => ProjectService.RenameSectionAsync(form, CancellationToken.None);
+    protected override long OwnerId => Detail.Id;
 
-    protected Task RemoveSectionAsync(long sectionId) =>
-        ActAsync(() => ProjectService.RemoveSectionAsync(new RemoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId }, CancellationToken.None));
+    protected override SectionCalls Calls => new(ProjectService.RenameSectionAsync, ProjectService.MoveSectionAsync, ProjectService.RemoveSectionAsync);
 
-    protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : KeyOf(section.Id);
-
-    protected override Task MoveSectionAsync(long sectionId, int places) =>
-        ActAsync(() => ProjectService.MoveSectionAsync(new MoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId, Places = places }, CancellationToken.None));
+    protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
 
     protected override Task MoveItemAsync(ItemDrop drop, Neighbour neighbour)
     {

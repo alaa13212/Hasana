@@ -5,10 +5,7 @@
 <div class="section-heading">
     @if (CanEdit)
     {
-        <button id="@HandleIdOf(IdPrefix, SectionId)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", Name]" title="@Localizer["DragToMove"]"
-                @onkeydown="NudgeAsync">
-            <Icon Name="IconName.GripVertical" Class="size-4"/>
-        </button>
+        <DragHandle Id="@HandleIdOf(IdPrefix, SectionId)" Name="@Name" OnKeyDown="NudgeAsync"/>
     }
     @if (Level == 4)
     {

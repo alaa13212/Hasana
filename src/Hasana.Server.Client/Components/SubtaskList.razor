@@ -62,22 +62,23 @@
 
     protected override IReadOnlyList<SectionView> Sections => Detail.SubtaskSections;
 
-    protected override IReadOnlyList<SectionView> ShownSectionList => Detail.SubtaskSections;
+    protected override IReadOnlyList<SectionView> ShownSections => Detail.SubtaskSections;
 
     protected override bool CanArrange => Detail.CanEdit;
 
     protected override string SectionIdPrefix => SECTION_PREFIX;
 
-    protected override Task MoveSectionAsync(long sectionId, int places) =>
-        ActAsync(() => SectionService.MoveSectionAsync(new MoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId, Places = places }, CancellationToken.None));
+    protected override long OwnerId => Detail.Id;
+
+    protected override string ItemHandlePrefix => "subtask-handle-";
+
+    protected override SectionCalls Calls => new(SectionService.RenameSectionAsync, SectionService.MoveSectionAsync, SectionService.RemoveSectionAsync);
 
     protected override Task MoveItemAsync(ItemDrop drop, Neighbour neighbour)
     {
         MoveSubtaskForm form = new() { SubtaskId = drop.ItemId, SectionId = drop.SectionId, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
         return ActAsync(() => TaskService.MoveSubtaskAsync(form, CancellationToken.None));
     }
-
-    protected override string ItemHandlePrefix => "subtask-handle-";
 
     private RenderFragment AddSection => __builder =>
     {
@@ -95,10 +96,7 @@
                 <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-drag-id="@subtask.Id">
                     @if (Detail.CanEdit)
                     {
-                        <button id="@HandleIdOf(subtask)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", subtask.Name]" title="@Localizer["DragToMove"]"
-                                @onkeydown="args => NudgeItemAsync(subtask, args)">
-                            <Icon Name="IconName.GripVertical" Class="size-4"/>
-                        </button>
+                        <DragHandle Id="@HandleIdOf(subtask)" Name="@subtask.Name" OnKeyDown="args => NudgeItemAsync(subtask, args)"/>
                     }
                     <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnStatus="status => SetStatusAsync(subtask, status)"/>
                     <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
@@ -115,11 +113,6 @@
             }
         </ul>
     };
-
-    private Task RenameSectionAsync(RenameSectionForm form) => SectionService.RenameSectionAsync(form, CancellationToken.None);
-
-    private Task RemoveSectionAsync(long sectionId) =>
-        ActAsync(() => SectionService.RemoveSectionAsync(new RemoveSectionForm { OwnerId = Detail.Id, SectionId = sectionId }, CancellationToken.None));
 
     private async Task AddSectionAsync(NewSubtaskSectionForm form)
     {

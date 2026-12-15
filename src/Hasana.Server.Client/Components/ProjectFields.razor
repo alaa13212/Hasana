@@ -38,10 +38,7 @@
                 {
                     EditCustomFieldForm edit = EditOf(field.Id);
                     <li @key="field.Id" class="list-row items-center" data-drag-id="@field.Id">
-                        <button id="@HandleId(field.Id)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", field.Name]" title="@Localizer["DragToMove"]"
-                                @onkeydown="args => NudgeAsync(field.Id, args)">
-                            <Icon Name="IconName.GripVertical" Class="size-4"/>
-                        </button>
+                        <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnKeyDown="args => NudgeAsync(field.Id, args)"/>
                         <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
                             <UserText Text="@field.Name"/>
                             <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>

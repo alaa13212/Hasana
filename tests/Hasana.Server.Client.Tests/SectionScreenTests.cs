@@ -96,6 +96,27 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_task_dropped_into_the_group_in_no_section_just_after_a_live_update_hid_it_is_still_sent()
+    {
+        UseLanguage("en");
+        ProjectDetail hidden = _launch with { Sections = [_launch.Sections[0] with { Tasks = [] }, _launch.Sections[1]] };
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in new IRenderedComponent<TaskArrangementBase>[]
+                 {
+                     Render<ListView>(parameters => parameters.Add(page => page.Detail, hidden)),
+                     Render<Board>(parameters => parameters.Add(page => page.Detail, hidden)),
+                 })
+        {
+            Server.ClearCalls();
+
+            await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(DefaultServerAnswers.REVIEW_TASK, null, 1)));
+
+            MoveTaskForm sent = Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default)));
+            Assert.Equal((DefaultServerAnswers.REVIEW_TASK, (long?)null, (long?)null), (sent.TaskId, sent.SectionId, sent.NeighbourId));
+        }
+    }
+
+    [Fact]
     public void Someone_who_may_not_change_a_project_gets_no_section_controls()
     {
         UseLanguage("en");

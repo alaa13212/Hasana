@@ -1,5 +1,6 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -25,7 +26,7 @@
     [Parameter]
     public EventCallback OnAdded { get; set; }
 
-    private string Key => SectionId?.ToString() ?? "none";
+    private string Key => SectionKeys.Of(SectionId);
 
     private async Task AddAsync(QuickAddForm form)
     {

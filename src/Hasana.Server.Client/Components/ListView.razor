@@ -1,6 +1,7 @@
 @inherits TaskArrangementBase
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -14,7 +15,7 @@
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
     {
-        string key = KeyOf(section.Id);
+        string key = SectionKeys.Of(section.Id);
         @if (section.Tasks.Count == 0)
         {
             <section @key="key" class="task-section flex flex-col">
@@ -67,7 +68,7 @@
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>
     {
-        <ul id="@($"tasks-{KeyOf(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
+        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
             @Rows(section.Tasks, Detail.CanEdit)
         </ul>
         @if (section.Tasks.Count == 0)
@@ -89,10 +90,7 @@
                     <span class="task-tools" @onclick:stopPropagation>
                         @if (canDrag)
                         {
-                            <button id="@HandleIdOf(task)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", task.Name]" title="@Localizer["DragToMove"]"
-                                    @onkeydown="args => NudgeItemAsync(task, args)">
-                                <Icon Name="IconName.GripVertical" Class="size-4"/>
-                            </button>
+                            <DragHandle Id="@HandleIdOf(task)" Name="@task.Name" OnKeyDown="args => NudgeItemAsync(task, args)"/>
                         }
                         @if (task.SubtaskCount > 0)
                         {

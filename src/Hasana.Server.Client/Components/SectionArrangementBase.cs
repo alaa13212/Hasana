@@ -18,8 +18,11 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>Every section in order, the one for items in no section first.</summary>
     protected abstract IReadOnlyList<SectionView> Sections { get; }
 
-    /// <summary>The sections as they show, which items move between.</summary>
-    protected abstract IReadOnlyList<SectionView> ShownSectionList { get; }
+    /// <summary>The sections as they show, which arrow keys move items between.</summary>
+    protected abstract IReadOnlyList<SectionView> ShownSections { get; }
+
+    /// <summary>Every section a drop can land in, including a group that has just been hidden by a live update.</summary>
+    protected virtual IReadOnlyList<SectionView> DropSections => ShownSections;
 
     /// <summary>Whether the person moves sections and items.</summary>
     protected abstract bool CanArrange { get; }
@@ -28,7 +31,13 @@ public abstract class SectionArrangementBase : ActingComponentBase
     protected abstract string SectionIdPrefix { get; }
 
     /// <summary>What starts the element id of the handle that drags an item, which ends with the item's id.</summary>
-    protected virtual string ItemHandlePrefix => "task-handle-";
+    protected abstract string ItemHandlePrefix { get; }
+
+    /// <summary>The id of the project or task that owns the sections.</summary>
+    protected abstract long OwnerId { get; }
+
+    /// <summary>The calls that rename, move and remove the owner's sections.</summary>
+    protected abstract SectionCalls Calls { get; }
 
     [Inject]
     private IBrowserElements Elements { get; set; } = null!;
@@ -47,17 +56,23 @@ public abstract class SectionArrangementBase : ActingComponentBase
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _dragging ??= new ListDragging(Dragging, DropAsync);
-        await _dragging.FollowAsync(Root, CanArrange ? string.Join(',', ShownSectionList.Select(DropListName)) : string.Empty);
+        await _dragging.FollowAsync(Root, CanArrange ? string.Join(',', ShownSections.Select(DropListName)) : string.Empty);
     }
-
-    /// <summary>Moves a section by <paramref name="places" /> among the named ones.</summary>
-    protected abstract Task MoveSectionAsync(long sectionId, int places);
 
     /// <summary>Moves an item to the place it was dropped in, beside <paramref name="neighbour" />.</summary>
     protected abstract Task MoveItemAsync(ItemDrop drop, Neighbour neighbour);
 
     /// <summary>What names a section's drop list; the list is drawn anew when the name changes.</summary>
-    protected virtual string DropListName(SectionView section) => section.Id?.ToString() ?? "none";
+    protected virtual string DropListName(SectionView section) => SectionKeys.Of(section.Id);
+
+    /// <summary>Moves a section by <paramref name="places" /> among the named ones.</summary>
+    protected Task MoveSectionAsync(long sectionId, int places) =>
+        ActAsync(() => Calls.Move(new MoveSectionForm { OwnerId = OwnerId, SectionId = sectionId, Places = places }, CancellationToken.None));
+
+    protected Task RenameSectionAsync(RenameSectionForm form) => Calls.Rename(form, CancellationToken.None);
+
+    protected Task RemoveSectionAsync(long sectionId) =>
+        ActAsync(() => Calls.Remove(new RemoveSectionForm { OwnerId = OwnerId, SectionId = sectionId }, CancellationToken.None));
 
     /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>
     protected async Task NudgeSectionAsync(long sectionId, int places)
@@ -72,7 +87,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>Moves an item one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
     protected async Task NudgeItemAsync(TaskRow item, KeyboardEventArgs args)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown") || ShownSectionList.PlaceBeside(item.Id, args.Key == "ArrowUp") is not { } place)
+        if (args.Key is not ("ArrowUp" or "ArrowDown") || ShownSections.PlaceBeside(item.Id, args.Key == "ArrowUp") is not { } place)
             return;
 
         await DropItemAsync(place);
@@ -84,5 +99,5 @@ public abstract class SectionArrangementBase : ActingComponentBase
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Sections.PlacesMoved(drop)) : DropItemAsync(drop));
 
-    private Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, ShownSectionList.NeighbourOf(drop));
+    private Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop));
 }
