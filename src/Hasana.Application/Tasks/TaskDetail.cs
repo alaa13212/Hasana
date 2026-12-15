@@ -47,7 +47,8 @@ public sealed record TaskDetail(
     int ManualPushCount = 0,
     bool CanEditRequestedDate = false,
     bool CanEditDueDate = false,
-    bool IsLate = false)
+    bool IsLate = false,
+    bool CanDelete = false)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

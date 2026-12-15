@@ -77,7 +77,21 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>The id of the person named when the task was sent to their team, for its lead or Dispatchers to decide on.</summary>
     public long? SuggestedAssigneeId { get; set; }
 
+    /// <summary>When the task was deleted; null while it stands.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    /// <summary>The id of the person who deleted the task; null while it stands.</summary>
+    public long? DeletedById { get; set; }
+
+    /// <summary>The id of the task whose deletion took this subtask with it; null for a task deleted on its own.</summary>
+    public long? DeletedWithTaskId { get; set; }
+
+    /// <summary>The id of the project whose deletion took this task and its subtasks with it; null for a task deleted on its own.</summary>
+    public long? DeletedWithProjectId { get; set; }
+
     public Project Project { get; set; } = null!;
+
+    public Person? DeletedBy { get; set; }
 
     public Person? Assignee { get; set; }
 
@@ -109,6 +123,9 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>The task's Decision requests.</summary>
     public List<DecisionRequest> DecisionRequests { get; set; } = new();
 
+    /// <summary>Whether the task is deleted.</summary>
+    public bool IsDeleted => DeletedAt is not null;
+
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();
 
@@ -121,6 +138,20 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>Whether the task has waited in Intake longer than <paramref name="targetWorkingDays" /> working days in <paramref name="calendar" />.</summary>
     public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
         IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
+
+    /// <summary>Deletes the task as the person with <paramref name="personId" /> at <paramref name="now" />.</summary>
+    public void Delete(long personId, DateTimeOffset now)
+    {
+        DeletedAt = now;
+        DeletedById = personId;
+    }
+
+    /// <summary>Brings a deleted task back.</summary>
+    public void Restore()
+    {
+        DeletedAt = null;
+        DeletedById = null;
+    }
 
     /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)

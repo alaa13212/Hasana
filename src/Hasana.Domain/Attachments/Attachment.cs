@@ -59,5 +59,30 @@ public sealed class Attachment : ITaskScoped
 
     public DecisionRound? DecisionRound { get; set; }
 
+    /// <summary>When the attachment was taken off; null while it stands.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    /// <summary>The id of the person who took the attachment off; null while it stands.</summary>
+    public long? DeletedById { get; set; }
+
     public Person AddedBy { get; set; } = null!;
+
+    public Person? DeletedBy { get; set; }
+
+    /// <summary>Whether the attachment was taken off.</summary>
+    public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>Takes the attachment off as the person with <paramref name="personId" /> at <paramref name="now" />.</summary>
+    public void Delete(long personId, DateTimeOffset now)
+    {
+        DeletedAt = now;
+        DeletedById = personId;
+    }
+
+    /// <summary>Puts a deleted attachment back.</summary>
+    public void Restore()
+    {
+        DeletedAt = null;
+        DeletedById = null;
+    }
 }

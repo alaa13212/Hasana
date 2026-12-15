@@ -48,6 +48,10 @@ public static class ActivityKindExtensions
         ActivityKind.DecisionRouted => ActivityTarget.Person,
         ActivityKind.ReviewHanded => ActivityTarget.Person,
         ActivityKind.ReviewDeclined => ActivityTarget.Task,
+        ActivityKind.TaskDeleted => ActivityTarget.Task,
+        ActivityKind.TaskRestored => ActivityTarget.Task,
+        ActivityKind.SubtaskDeleted => ActivityTarget.Task,
+        ActivityKind.SubtaskRestored => ActivityTarget.Task,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }

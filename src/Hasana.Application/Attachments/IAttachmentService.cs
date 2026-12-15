@@ -13,7 +13,7 @@ public interface IAttachmentService
     /// <exception cref="RefusedException">The address is not http or https, or the place does not take it from the caller.</exception>
     Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken);
 
-    /// <summary>Takes an attachment off and forgets its file, for whoever may add one to the same place; for a comment's, its author.</summary>
+    /// <summary>Takes an attachment off, for whoever may add one to the same place, or for a comment's its author; a workspace admin restores it within 30 days.</summary>
     /// <exception cref="RefusedException">The caller reads no such attachment, or may not take it off.</exception>
     Task RemoveAsync(long attachmentId, CancellationToken cancellationToken);
 }

@@ -566,4 +566,16 @@ public enum Refusal
 
     /// <summary>The person is already reviewing this deliverable.</summary>
     AlreadyReviewer,
+
+    /// <summary>Only the task's Requester or creator, a lead or Dispatcher of its team or above, or a workspace admin deletes it.</summary>
+    TaskDeleteNotAllowed,
+
+    /// <summary>Only the lead of the owning team or above, or a workspace admin, deletes a project.</summary>
+    ProjectDeleteNotAllowed,
+
+    /// <summary>No deleted item has this kind and id.</summary>
+    UnknownDeletedItem,
+
+    /// <summary>The project or task the item belongs to is deleted too and has to be restored first.</summary>
+    DeletedWithin,
 }
