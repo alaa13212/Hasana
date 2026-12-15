@@ -1,3 +1,4 @@
+using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
@@ -101,6 +102,28 @@ public sealed class ProjectTagTests(PostgresContainer postgres) : IAsyncLifetime
         ProjectTagView asLina = Assert.Single(await TagsOf(_lina, _tools));
         Assert.Equal(["Spring release"], asLina.OtherProjectNames);
         Assert.True(asLina.IsInUnreadableProjects);
+    }
+
+    [Fact]
+    public async Task A_deleted_project_that_lists_a_tag_is_not_reported_as_one_the_reader_cannot_read_and_is_named_again_once_restored()
+    {
+        long gone = await _mona.CreateProjectAsync("Gone", (_art, ProjectVisibility.Public));
+        string urgent = Tag("Urgent");
+        await CreateAsync(_lina, (_tools, urgent));
+        await CreateAsync(_mona, (gone, urgent));
+        TestWorkspace.Member admin = await _workspace.AddAdminAsync("Amal Admin");
+        IDeletionService deletion = _workspace.Server.Api<IDeletionService>(admin.Browser);
+        Assert.Equal(["Gone"], Assert.Single(await TagsOf(_lina, _tools)).OtherProjectNames);
+
+        await deletion.DeleteProjectAsync(gone, Ct);
+
+        ProjectTagView whileDeleted = Assert.Single(await TagsOf(_lina, _tools));
+        Assert.Empty(whileDeleted.OtherProjectNames);
+        Assert.False(whileDeleted.IsInUnreadableProjects);
+        await deletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = gone }, Ct);
+        ProjectTagView restored = Assert.Single(await TagsOf(_lina, _tools));
+        Assert.Equal(["Gone"], restored.OtherProjectNames);
+        Assert.False(restored.IsInUnreadableProjects);
     }
 
     [Fact]

@@ -22,6 +22,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Tag> tags = await InNameOrder(db.TagsListedBy([projectId]).AsNoTracking().Include(tag => tag.Listings)).ToListAsync(cancellationToken);
         List<long> otherIds = tags.SelectMany(tag => tag.Listings).Select(listing => listing.ProjectId).Where(id => id != projectId).Distinct().ToList();
+        List<long> liveIds = await db.Projects.Where(project => otherIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken);
         List<TagProject> readable = await db.Projects.Where(scope.Projects)
             .Where(project => otherIds.Contains(project.Id))
             .OrderBy(project => project.Name).ThenBy(project => project.Id)
@@ -29,7 +30,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
             .ToListAsync(cancellationToken);
         return tags.Select(tag =>
         {
-            HashSet<long> others = tag.Listings.Select(listing => listing.ProjectId).Where(id => id != projectId).ToHashSet();
+            HashSet<long> others = tag.Listings.Select(listing => listing.ProjectId).Where(id => id != projectId && liveIds.Contains(id)).ToHashSet();
             List<string> names = readable.Where(project => others.Contains(project.Id)).Select(project => project.Name).ToList();
             return new ProjectTagView(tag.Id, tag.Name, tag.Colour, names, names.Count < others.Count);
         }).ToList();
