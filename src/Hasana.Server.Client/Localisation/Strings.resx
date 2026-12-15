@@ -2715,4 +2715,37 @@
   <data name="RefusalSearchTooLong" xml:space="preserve">
     <value>Search for at most 200 characters.</value>
   </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>Search tasks, projects, teams and people.</value>
+  </data>
+  <data name="NoSearchResults" xml:space="preserve">
+    <value>Nothing matches “{0}”.</value>
+  </data>
+  <data name="SearchKindTask" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="SearchKindProject" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="SearchKindTeam" xml:space="preserve">
+    <value>Teams</value>
+  </data>
+  <data name="SearchKindPerson" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="SeeAll" xml:space="preserve">
+    <value>See all</value>
+  </data>
+  <data name="AllResults" xml:space="preserve">
+    <value>All results</value>
+  </data>
+  <data name="SearchShowingFirst" xml:space="preserve">
+    <value>Showing the first {0} of {1}.</value>
+  </data>
 </root>

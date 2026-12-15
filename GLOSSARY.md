@@ -365,6 +365,24 @@ _Avoid_: Review requester, submitter
 **Review due date**:
 The date a reviewer should give a verdict by; a late review is the reviewer's lateness.
 
+## Search
+
+**Search**:
+Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts, and tasks with the words in their name come first. Matches the searcher cannot open are left out, counts included.
+_Avoid_: Lookup, find box
+
+**Searched text**:
+What search reads of a task: its name, description, comments, verdict comments, deliverable names, Decision questions, contexts, answers, options and trade-offs, text custom field values the searcher may see, and the names of its attachments. Names inside Mentions and inline attachments are not searched.
+_Avoid_: Index text
+
+**Search result**:
+A task, subtask, project, team or person that search found, shown grouped by kind with its total. Comments, attachments and tags are never results of their own.
+_Avoid_: Hit, match
+
+**See all**:
+The link under a group with more results than the preview shows, opening that one kind with up to 100 results.
+_Avoid_: Show more, view all
+
 ## Migration
 
 **Bulk import**:

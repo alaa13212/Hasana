@@ -30,6 +30,7 @@ public static class TablerIcons
         [IconName.Exchange] = ["M7 10h14l-4 -4", "M17 14h-14l4 4"],
         [IconName.Check] = ["M5 12l5 5l10 -10"],
         [IconName.Menu] = ["M4 6l16 0", "M4 12l16 0", "M4 18l16 0"],
+        [IconName.Search] = ["M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "M21 21l-6 -6"],
         [IconName.ChevronUp] = ["M6 15l6 -6l6 6"],
         [IconName.ChevronDown] = ["M6 9l6 6l6 -6"],
         [IconName.ChevronLeft] = ["M15 6l-6 6l6 6"],

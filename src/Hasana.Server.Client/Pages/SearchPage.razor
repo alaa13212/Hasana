@@ -1,0 +1,158 @@
+@attribute [Route(SearchPage.ROUTE)]
+@inherits ActingComponentBase
+@using System.Web
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.Search
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject ISearchService Search
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PaneLayout>
+    <ChildContent>
+        <PageHeading Text="@Localizer["Search"]"/>
+
+        @if (string.IsNullOrWhiteSpace(Text))
+        {
+            <p id="search-hint" class="text-muted">@Localizer["SearchHint"]</p>
+        }
+        else if (_results is null)
+        {
+            <p>@Localizer["Loading"]</p>
+        }
+        else
+        {
+            <RefusalAlert Refusal="Refusal"/>
+
+            @if (ShownKind is not null)
+            {
+                <a id="search-all-results" class="link text-sm" href="@SearchPage.PathOf(Text)">@Localizer["AllResults"]</a>
+            }
+
+            @if (_results.IsEmpty)
+            {
+                <p id="search-empty" class="text-muted">@Localizer.WithUserText("NoSearchResults", Text)</p>
+            }
+
+            <SearchSection TItem="TaskHit" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@SeeAllOf(SearchKind.Task)" ItemId="@(hit => $"search-task-{hit.Id}")" ItemClass="TaskRowClass">
+                <ItemTemplate Context="hit">
+                    <div class="list-col-grow flex min-w-0 flex-col">
+                        <a class="row-link link-hover font-medium" href="@SearchPage.PathOf(Text, ShownKind, hit.Id)" aria-current="@(hit.Id == _openTaskId ? "true" : null)"><UserText Text="@hit.Name"/></a>
+                        @if (hit.ProjectName is not null)
+                        {
+                            <span class="text-muted text-sm"><UserText Text="@hit.ProjectName"/></span>
+                        }
+                    </div>
+                    <StatusBadge Status="hit.Status"/>
+                </ItemTemplate>
+            </SearchSection>
+
+            <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@SeeAllOf(SearchKind.Project)" ItemId="@(project => $"search-project-{project.Id}")" ItemClass="@(_ => "row-linked")">
+                <ItemTemplate Context="project">
+                    <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                    <div class="list-col-grow flex min-w-0 flex-col">
+                        <a class="row-link font-medium" href="@ProjectLink.PathOf(project.Id)"><UserText Text="@project.Name"/></a>
+                        <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
+                    </div>
+                </ItemTemplate>
+            </SearchSection>
+
+            <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" ItemId="@(team => $"search-team-{team.Id}")" ItemClass="@(_ => "row-linked")">
+                <ItemTemplate Context="team">
+                    <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
+                    <div class="list-col-grow flex min-w-0 flex-col">
+                        <a class="row-link font-medium" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a>
+                    </div>
+                </ItemTemplate>
+            </SearchSection>
+
+            <SearchSection TItem="PersonSummary" Kind="SearchKind.Person" Group="_results.People" SeeAllHref="@SeeAllOf(SearchKind.Person)" ItemId="@(person => $"search-person-{person.Id}")">
+                <ItemTemplate Context="person">
+                    <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                    <div class="list-col-grow flex min-w-0 flex-col">
+                        <span class="font-medium"><UserText Text="@person.Name"/></span>
+                        <span class="text-muted text-sm"><UserText Text="@person.Email"/></span>
+                    </div>
+                </ItemTemplate>
+            </SearchSection>
+        }
+    </ChildContent>
+    <Pane>
+        @if (_openTaskId is { } taskId)
+        {
+            <TaskPane @key="taskId" TaskId="taskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="ReloadAsync"/>
+        }
+    </Pane>
+</PaneLayout>
+
+@code {
+    /// <summary>Where search results are shown.</summary>
+    public const string ROUTE = "/search";
+
+    private const string TEXT_QUERY = "q";
+    private const string KIND_QUERY = "kind";
+    private const string TASK_QUERY = "task";
+
+    private SearchResults? _results;
+    private string? _loadedText;
+    private SearchKind? _loadedKind;
+    private long? _openTaskId;
+
+    /// <summary>The words the address searches for.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TEXT_QUERY)]
+    public string? Text { get; set; }
+
+    /// <summary>The kind whose every result the address shows; none for the first few of each kind.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = KIND_QUERY)]
+    public string? Kind { get; set; }
+
+    /// <summary>The id of the task the address opens beside the results; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
+    public long? OpenTask { get; set; }
+
+    private SearchKind? ShownKind => Enum.TryParse(Kind, true, out SearchKind kind) && Enum.IsDefined(kind) ? kind : null;
+
+    private long? OpenProjectId => _results?.Tasks.Items.FirstOrDefault(hit => hit.Id == _openTaskId)?.ProjectId;
+
+    /// <summary>The address of a search for <paramref name="text" />.</summary>
+    public static string PathOf(string? text) => $"{ROUTE}?{TEXT_QUERY}={Uri.EscapeDataString(text ?? string.Empty)}";
+
+    /// <summary>The address of a search for <paramref name="text" /> that shows every result of <paramref name="kind" />.</summary>
+    public static string PathOf(string? text, SearchKind kind) => $"{PathOf(text)}&{KIND_QUERY}={kind.ToString().ToLowerInvariant()}";
+
+    /// <summary>The address of a search for <paramref name="text" /> with the task <paramref name="taskId" /> open beside the results.</summary>
+    public static string PathOf(string? text, SearchKind? kind, long taskId) => $"{(kind is { } shown ? PathOf(text, shown) : PathOf(text))}&{TASK_QUERY}={taskId}";
+
+    /// <summary>Whether the page open in <paramref name="navigation" /> is the search page.</summary>
+    public static bool IsSearching(NavigationManager navigation) =>
+        navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0].TrimEnd('/') == ROUTE.TrimStart('/');
+
+    /// <summary>The words the page open in <paramref name="navigation" /> searches for.</summary>
+    public static string TextOf(NavigationManager navigation) => HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[TEXT_QUERY] ?? string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        _openTaskId = OpenTask;
+        if (_loadedText == Text && _loadedKind == ShownKind)
+            return;
+
+        _loadedText = Text;
+        _loadedKind = ShownKind;
+        _results = null;
+        if (!string.IsNullOrWhiteSpace(Text))
+            await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _results = await Search.SearchAsync(new SearchForm { Text = Text ?? string.Empty, Kind = ShownKind }, cancellationToken);
+
+    private string? SeeAllOf(SearchKind kind) => ShownKind is null ? SearchPage.PathOf(Text, kind) : null;
+
+    private static string TaskRowClass(TaskHit hit) => hit.Status.IsClosed() ? "row-linked task-done" : "row-linked";
+
+    private void Close() => Navigation.NavigateTo(ShownKind is { } kind ? PathOf(Text, kind) : PathOf(Text));
+}

@@ -1,0 +1,184 @@
+using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Search;
+using Hasana.Application.Teams;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class SearchPageTests : LocalisedContextBase
+{
+    private static readonly SearchResults FOUND = new(
+        new SearchGroup<TaskHit>([new TaskHit(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release"), new TaskHit(22, "Review shots", WorkStatus.Done, null, null)], 7),
+        new SearchGroup<ProjectSummary>([new ProjectSummary(1, "Spring release", ProjectKind.Delivery, ProjectVisibility.Public, 3, "Art")], 1),
+        new SearchGroup<TeamSummary>([new TeamSummary(3, "Art", null, TeamRights.NONE)], 1),
+        new SearchGroup<PersonSummary>([new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example")], 1));
+
+    public SearchPageTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), FOUND);
+    }
+
+    [Theory]
+    [InlineData("en", "Search", "Search tasks, projects, teams and people.")]
+    [InlineData("ar", "البحث", "ابحث عن المهام والمشاريع والفرق والأشخاص.")]
+    public void Without_words_the_page_says_what_can_be_searched_for_and_asks_the_server_nothing(string code, string title, string hint)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.ROUTE);
+
+        Assert.Equal(title, page.Find("h1").TextContent.Trim());
+        Assert.Equal(hint, page.Find("#search-hint").TextContent);
+        Assert.Empty(page.FindAll("#search-empty"));
+        Assert.Empty(Server.CallsTo<ISearchService>(service => service.SearchAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Tasks", "Projects", "Teams", "People", "See all")]
+    [InlineData("ar", "المهام", "المشاريع", "الفرق", "الأشخاص", "عرض الكل")]
+    public void Results_are_grouped_by_kind_with_their_whole_count_and_a_way_to_see_all_of_a_kind(string code, string tasks, string projects, string teams, string people, string seeAll)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+
+        Assert.Equal([tasks, projects, teams, people], page.FindAll("section h2").Select(heading => heading.TextContent));
+        Assert.Equal(["7", "1", "1", "1"], page.FindAll("section .badge-ghost").Select(badge => badge.TextContent));
+        Assert.Equal(seeAll, page.Find("#search-task-all").TextContent);
+        Assert.EndsWith("/search?q=rig&kind=task", page.Find("#search-task-all").GetAttribute("href"));
+        Assert.Empty(page.FindAll("#search-project-all"));
+        Assert.Equal(["Set up the rig", "Review shots"], page.FindAll("#search-task-items a").Select(link => link.TextContent));
+        Assert.Equal("Spring release", page.Find("#search-task-21 .text-muted").TextContent);
+        Assert.Equal("Mona Al-Saud", page.Find("#search-person-8 .font-medium").TextContent);
+        Assert.Equal("mona@alnoor.example", page.Find("#search-person-8 .text-muted").TextContent);
+        Assert.Empty(page.FindAll("#search-person-8 a"));
+        Assert.Equal(ProjectLink.PathOf(1), page.Find("#search-project-1 a").GetAttribute("href"));
+        Assert.Equal(TeamLink.PathOf(3), page.Find("#search-team-3 a").GetAttribute("href"));
+        Assert.Empty(page.FindAll("#search-empty"));
+        Assert.Equal("rig", Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default))).Text);
+    }
+
+    [Fact]
+    public void A_completed_task_is_dimmed_and_a_result_with_no_text_that_matched_shows_only_the_task()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+
+        Assert.Contains("task-done", page.Find("#search-task-22").ClassList);
+        Assert.DoesNotContain("task-done", page.Find("#search-task-21").ClassList);
+        Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .text-muted, .badge").Select(part => part.TextContent));
+    }
+
+    [Fact]
+    public void Showing_one_kind_lists_its_results_with_a_way_back_and_says_when_only_the_first_are_shown()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig", SearchKind.Task));
+
+        Assert.Equal(SearchKind.Task, Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default))).Kind);
+        Assert.Empty(page.FindAll("#search-task-all"));
+        Assert.Equal("Showing the first 2 of 7.", page.Find("#search-task p.text-muted").TextContent);
+        Assert.EndsWith("/search?q=rig", page.Find("#search-all-results").GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing matches “zzz”.")]
+    [InlineData("ar", "لا شيء يطابق «zzz».")]
+    public void Nothing_found_is_said_only_when_nothing_of_any_kind_was_found(string code, string message)
+    {
+        UseLanguage(code);
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("zzz"));
+
+        Assert.Equal(message, page.Find("#search-empty").TextContent);
+        Assert.Empty(page.FindAll("section"));
+    }
+
+    [Fact]
+    public void Opening_a_task_shows_it_beside_the_results_and_closing_it_keeps_the_search()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig", null, 21));
+
+        Assert.Equal("Set up the rig", page.Find("#task-pane #task-name").GetAttribute("value"));
+        Assert.Equal("true", page.Find("#search-task-21 a").GetAttribute("aria-current"));
+        Assert.EndsWith("/search?q=rig&task=21", page.Find("#search-task-21 a").GetAttribute("href"));
+        page.Find("#close-task").Click();
+        Assert.Empty(page.FindAll("#task-pane"));
+        Assert.EndsWith("/search?q=rig", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public void The_screen_fits_a_phone()
+    {
+        UseLanguage("en");
+
+        AssertFitsAPhone(Show(SearchPage.PathOf("rig")));
+    }
+
+    [Theory]
+    [InlineData("en", "Search")]
+    [InlineData("ar", "ابحث")]
+    public void The_search_box_is_labelled_in_the_language_of_the_screen(string code, string placeholder)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        Assert.Equal(placeholder, box.Find("#search-box").GetAttribute("placeholder"));
+        Assert.Equal("search", box.Find("form").GetAttribute("role"));
+        Assert.Equal("auto", box.Find("#search-box").GetAttribute("dir"));
+    }
+
+    [Fact]
+    public void Typing_in_the_search_box_opens_the_search_and_goes_on_searching_in_place()
+    {
+        UseLanguage("en");
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("ri");
+        box.Find("#search-box").Input("rig & ٣");
+
+        Assert.EndsWith("/search?q=rig%20%26%20%D9%A3", navigation.Uri);
+        Assert.True(navigation.History.First().Options.ReplaceHistoryEntry);
+        Assert.Equal("rig & ٣", box.Find("#search-box").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void The_search_box_shows_the_words_of_the_address_and_empties_when_another_page_opens()
+    {
+        UseLanguage("en");
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo(SearchPage.PathOf("hero banner"));
+
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        Assert.Equal("hero banner", box.Find("#search-box").GetAttribute("value"));
+        navigation.NavigateTo(ProjectLink.PathOf(1));
+        Assert.Equal(string.Empty, box.Find("#search-box").GetAttribute("value") ?? string.Empty);
+    }
+
+    private IRenderedComponent<SearchPage> Show(string path)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+        return Render<SearchPage>();
+    }
+}

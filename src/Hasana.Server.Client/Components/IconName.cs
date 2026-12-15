@@ -43,6 +43,8 @@ public enum IconName
 
     Menu,
 
+    Search,
+
     ChevronUp,
 
     ChevronDown,

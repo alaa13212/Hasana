@@ -10,9 +10,10 @@
             <Icon Name="IconName.Menu" Class="size-6"/>
         </label>
     </div>
-    <span class="flex-1 px-2">
-        <span class="lg:hidden"><span class="brand text-lg">Hasana</span></span>
-    </span>
+    <span class="hidden px-2 sm:inline lg:hidden"><span class="brand text-lg">Hasana</span></span>
+    <div class="flex min-w-0 flex-1 justify-center px-2">
+        <SearchBox/>
+    </div>
     <details @key="_menuKey" class="dropdown dropdown-end flex-none">
         <summary class="btn btn-circle btn-ghost" aria-label="@Localizer["Settings"]">
             <PersonAvatar PersonId="Person.Id" Name="@Person.Name"/>
