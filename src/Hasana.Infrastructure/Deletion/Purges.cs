@@ -3,6 +3,7 @@ using Hasana.Application.Deletion;
 using Hasana.Application.Jobs;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Deletion;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -80,7 +81,7 @@ internal sealed class Purges(HasanaDbContext db, IWorkChanges changes, IJobQueue
 
         await changes.ChangeTasksAsync([taskId.Value], async () =>
         {
-            IQueryable<Domain.Attachments.Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == attachmentId);
+            IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == attachmentId);
             string[] keys = await rows.Where(attachment => attachment.StorageKey != null).Select(attachment => attachment.StorageKey!).ToArrayAsync(cancellationToken);
             await changes.DeleteInBulkAsync(rows, [new LiveItem(LiveItemKind.Task, taskId.Value)], cancellationToken);
             await ReleaseAsync(keys, cancellationToken);

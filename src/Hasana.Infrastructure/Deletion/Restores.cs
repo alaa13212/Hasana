@@ -10,6 +10,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace Hasana.Infrastructure.Deletion;
 
@@ -129,7 +130,7 @@ internal sealed class Restores(HasanaDbContext db, IWorkChanges changes, IActivi
         return task.ParentId is { } parentId && await db.Tasks.IgnoreQueryFilters().AnyAsync(parent => parent.Id == parentId && parent.DeletedAt != null, cancellationToken);
     }
 
-    private static void ClearTaskDeletion(Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder<TaskItem> setters) =>
+    private static void ClearTaskDeletion(UpdateSettersBuilder<TaskItem> setters) =>
         setters.SetProperty(task => task.DeletedAt, (DateTimeOffset?)null).SetProperty(task => task.DeletedById, (long?)null)
             .SetProperty(task => task.DeletedWithTaskId, (long?)null).SetProperty(task => task.DeletedWithProjectId, (long?)null);
 }

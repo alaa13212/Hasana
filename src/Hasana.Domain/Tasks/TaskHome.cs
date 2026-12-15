@@ -19,7 +19,7 @@ public sealed class TaskHome : ITaskScoped, ISectioned
     /// <summary>Where the task stands among the tasks of its section in this project, counting from 1.</summary>
     public int Position { get; set; }
 
-    /// <summary>Whether the project owned the task when it was deleted, so restoring the project makes it the owner again.</summary>
+    /// <summary>Whether the project owned the task when it was deleted.</summary>
     public bool DidOwnTaskWhenProjectDeleted { get; set; }
 
     public TaskItem Task { get; set; } = null!;

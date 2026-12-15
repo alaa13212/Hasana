@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Deletion;
 internal interface IDeletionRights
 {
     /// <summary>
-    ///     Whether the caller may delete <paramref name="task" />, which needs its <see cref="TaskItem.Project" /> loaded: its Requester, or whoever
+    ///     Whether the caller may delete <paramref name="task" />: its Requester, or whoever
     ///     created it when it has none, a lead or Dispatcher of the team that assigns it or of a team above, or a workspace admin.
     /// </summary>
     Task<bool> MayDeleteTaskAsync(TaskItem task, CancellationToken cancellationToken);
