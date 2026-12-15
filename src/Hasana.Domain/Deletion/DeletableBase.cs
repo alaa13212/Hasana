@@ -11,6 +11,7 @@ public abstract class DeletableBase
     /// <summary>The id of the person who deleted it; null while it stands.</summary>
     public long? DeletedById { get; set; }
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public Person? DeletedBy { get; set; }
 
     /// <summary>Whether it is deleted.</summary>
