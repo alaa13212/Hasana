@@ -23,8 +23,11 @@ public sealed class DecisionRequestForm : ICompositeForm
     /// <summary>The ways to go; none leaves the decider to write the answer.</summary>
     public List<DecisionOptionForm> Options { get; set; } = new();
 
-    [Chosen(Refusal.MissingDecider)]
+    [Chosen(Refusal.MissingDecider, When = nameof(HasNoTeam))]
     public long? DeciderId { get; set; }
+
+    /// <summary>The team asked to route this request to a decider; null when naming a person directly.</summary>
+    public long? TeamId { get; set; }
 
     /// <summary>The date a decision is wanted by; null for two working days from today, or for the date a changed request has.</summary>
     public DateOnly? AnswerBy { get; set; }
@@ -34,4 +37,7 @@ public sealed class DecisionRequestForm : ICompositeForm
 
     [JsonIgnore]
     public IEnumerable<object> Parts => Options;
+
+    /// <summary>Whether no team is named to route the decision.</summary>
+    public bool HasNoTeam => TeamId is null;
 }

@@ -23,8 +23,10 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     private TestWorkspace.Member _lina = null!;
     private TestWorkspace.Member _sara = null!;
     private TestWorkspace.Member _omar = null!;
+    private TestWorkspace.Member _engLead = null!;
     private TestWorkspace.Member _huda = null!;
     private long _art;
+    private long _engineering;
     private long _project;
     private long _task;
 
@@ -32,12 +34,13 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     {
         _workspace = await TestWorkspace.StartAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
-        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        _engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
-        _omar = await _workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
-        _huda = await _workspace.AddPersonAsync("Huda Karim");
+        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        _engLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_engineering, TeamRole.Lead));
+        _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));
         _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
@@ -192,13 +195,13 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         await RequestAsync(Asked(CODE, _sara));
         await _mona.Reviews.CancelRequestAsync(_task, Ct);
 
-        await ChangeAsync(Asked(CODE, _sara), Asked(VIDEO, _omar));
+        await ChangeAsync(Asked(CODE, _sara), Asked(VIDEO, _huda));
 
         TaskDetail detail = await DetailAsync();
         Assert.Equal((WorkStatus.InProgress, true), (detail.Status, Named(detail, VIDEO).IsOver));
-        Assert.Empty(await Inbox(_omar).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+        Assert.Empty(await Inbox(_huda).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
         await ResubmitAsync(VIDEO);
-        Assert.Single(await Inbox(_omar).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+        Assert.Single(await Inbox(_huda).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
     }
 
     [Fact]
@@ -220,7 +223,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Verdicts_on_different_deliverables_at_the_same_time_approve_the_task()
     {
-        TestWorkspace.Member[] reviewers = [_sara, _omar, _huda];
+        TestWorkspace.Member[] reviewers = [_sara, _lina, _huda];
         for (int attempt = 0; attempt < 4; attempt++)
         {
             long task = await _mona.QuickAddAsync(_project, $"Part {attempt}");
@@ -428,16 +431,53 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
 
     private Task<TaskDetail> DetailAsync() => _mona.Tasks.GetTaskAsync(_task, Ct);
 
-    private Task RequestAsync(params DeliverableForm[] deliverables) => _mona.Reviews.RequestApprovalAsync(Form(_task, deliverables), Ct);
+    private async Task RequestAsync(params DeliverableForm[] deliverables)
+    {
+        List<int> routeOmar = new();
+        for (int index = 0; index < deliverables.Length; index++)
+        {
+            if (deliverables[index].ReviewerIds.Contains(_omar.Id))
+            {
+                deliverables[index].ReviewerIds = deliverables[index].ReviewerIds.Where(id => id != _omar.Id).ToList();
+                deliverables[index].TeamId = _engineering;
+                routeOmar.Add(index);
+            }
+        }
+
+        await _mona.Reviews.RequestApprovalAsync(Form(_task, deliverables), Ct);
+        if (routeOmar.Count > 0)
+        {
+            TaskDetail detail = await DetailAsync();
+            foreach (int index in routeOmar)
+                await _engLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = detail.Review!.Deliverables[index].Id, TargetId = _omar.Id }, Ct);
+        }
+    }
 
     /// <summary>Changes the request, keeping the deliverables whose names it names.</summary>
     private async Task ChangeAsync(params DeliverableForm[] deliverables)
     {
         TaskDetail detail = await DetailAsync();
-        foreach (DeliverableForm form in deliverables)
-            form.Id = detail.Review!.Deliverables.SingleOrDefault(deliverable => deliverable.Name == form.Name)?.Id;
+        List<int> routeOmar = new();
+        for (int index = 0; index < deliverables.Length; index++)
+        {
+            DeliverableForm form = deliverables[index];
+            DeliverableView? existing = detail.Review!.Deliverables.SingleOrDefault(deliverable => deliverable.Name == form.Name);
+            form.Id = existing?.Id;
+            if (form.ReviewerIds.Contains(_omar.Id) && existing?.Reviewers.All(r => r.Person.Id != _omar.Id) != false)
+            {
+                form.ReviewerIds = form.ReviewerIds.Where(id => id != _omar.Id).ToList();
+                form.TeamId = _engineering;
+                routeOmar.Add(index);
+            }
+        }
 
         await _mona.Reviews.ChangeRequestAsync(Form(_task, deliverables), Ct);
+        if (routeOmar.Count > 0)
+        {
+            TaskDetail updated = await DetailAsync();
+            foreach (int index in routeOmar)
+                await _engLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = updated.Review!.Deliverables[index].Id, TargetId = _omar.Id }, Ct);
+        }
     }
 
     private async Task ResubmitAsync(string name) =>

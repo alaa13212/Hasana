@@ -81,4 +81,16 @@
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>تجاوزت المهمة {1} في طلبات فريق {2} مهلة الفرز</value>
   </data>
+  <data name="TeamReviewRequested" xml:space="preserve">
+    <value>طلب {0} من فريق {2} مراجعة {1}</value>
+  </data>
+  <data name="TeamDecisionRequested" xml:space="preserve">
+    <value>طلب {0} من فريق {2} اتخاذ قرار بشأن {1}</value>
+  </data>
+  <data name="ReviewHanded" xml:space="preserve">
+    <value>حوّل {0} مراجعة {1} إلى زميل</value>
+  </data>
+  <data name="ReviewDeclined" xml:space="preserve">
+    <value>اعتذر {0} عن مراجعة {1}</value>
+  </data>
 </root>

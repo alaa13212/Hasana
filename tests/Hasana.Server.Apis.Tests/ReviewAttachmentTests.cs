@@ -26,7 +26,9 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
     private TestWorkspace.Member _lina = null!;
     private TestWorkspace.Member _sara = null!;
     private TestWorkspace.Member _omar = null!;
+    private TestWorkspace.Member _engLead = null!;
     private TestWorkspace.Member _huda = null!;
+    private long _engineering;
     private long _project;
     private long _task;
 
@@ -34,10 +36,12 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
     {
         _workspace = await TestWorkspace.StartAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
+        _engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         _lina = await _workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
-        _omar = await _workspace.AddPersonAsync("Omar Salem");
+        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        _engLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_engineering, TeamRole.Lead));
         _huda = await _workspace.AddPersonAsync("Huda Karim");
         _project = await _mona.CreateProjectAsync("Reorganisation", (art, ProjectVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
@@ -88,7 +92,7 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
     public async Task A_file_added_after_approval_makes_it_stale_and_the_project_says_whether_it_still_counts(ApprovalRule rule, bool isKept)
     {
         await SetRulesAsync(isKept);
-        TestWorkspace.Member[] reviewers = [_sara, _omar, _huda];
+        TestWorkspace.Member[] reviewers = [_sara, _omar, _lina];
         DeliverableForm form = Asked(reviewers);
         form.Rule = rule;
         form.ApprovalsAsked = rule == ApprovalRule.AtLeast ? 2 : null;
@@ -351,11 +355,38 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
 
     private async Task<DecisionRequestView> DecisionAsync(TestWorkspace.Member member) => Assert.Single((await member.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!);
 
-    private Task RequestAsync(params DeliverableForm[] deliverables) =>
-        _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = deliverables.ToList() }, Ct);
+    private async Task RequestAsync(params DeliverableForm[] deliverables)
+    {
+        List<int> routeOmar = new();
+        for (int index = 0; index < deliverables.Length; index++)
+        {
+            if (deliverables[index].ReviewerIds.Contains(_omar.Id))
+            {
+                deliverables[index].ReviewerIds = deliverables[index].ReviewerIds.Where(id => id != _omar.Id).ToList();
+                deliverables[index].TeamId = _engineering;
+                routeOmar.Add(index);
+            }
+        }
 
-    private Task AskAsync(TestWorkspace.Member decider) =>
-        _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Which style?", DeciderId = decider.Id }, Ct);
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = deliverables.ToList() }, Ct);
+        if (routeOmar.Count > 0)
+        {
+            TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+            foreach (int index in routeOmar)
+                await _engLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = detail.Review!.Deliverables[index].Id, TargetId = _omar.Id }, Ct);
+        }
+    }
+
+    private async Task AskAsync(TestWorkspace.Member decider)
+    {
+        bool isOmar = decider.Id == _omar.Id;
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Which style?", DeciderId = isOmar ? null : decider.Id, TeamId = isOmar ? _engineering : null }, Ct);
+        if (isOmar)
+        {
+            long decisionId = (await DecisionAsync()).Id;
+            await _engLead.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = _task, DecisionRequestId = decisionId, TargetId = _omar.Id }, Ct);
+        }
+    }
 
     /// <summary>The place of the current round of the only deliverable.</summary>
     private async Task<AttachmentPlace> RoundAsync()

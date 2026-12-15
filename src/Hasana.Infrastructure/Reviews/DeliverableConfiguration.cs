@@ -9,5 +9,9 @@ internal sealed class DeliverableConfiguration : IEntityTypeConfiguration<Delive
 {
     private const int MAX_NAME_LENGTH = 30;
 
-    public void Configure(EntityTypeBuilder<Deliverable> builder) => builder.Property(deliverable => deliverable.Rule).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
+    public void Configure(EntityTypeBuilder<Deliverable> builder)
+    {
+        builder.Property(deliverable => deliverable.Rule).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
+        builder.HasOne(deliverable => deliverable.Team).WithMany().OnDelete(DeleteBehavior.Restrict);
+    }
 }

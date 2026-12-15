@@ -64,6 +64,35 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         return FollowReviewsFrom(before, new TransitionLog(change.At, [change.Entry]));
     }
 
+    /// <summary>Routes an unrouted team deliverable to a teammate and records the activity entry.</summary>
+    public ReviewTransition RouteWork(Deliverable deliverable, ReviewRouting routing)
+    {
+        Reviews.Work!.Route(deliverable, routing.TargetId);
+        return new ReviewTransition(Task.Status, Task.Status, [new(ActivityKind.ReviewRouted, From: routing.TeamName, To: deliverable.Name, TargetId: routing.TargetId)], []);
+    }
+
+    /// <summary>Removes a declining reviewer from a deliverable and follows any resulting change in review status.</summary>
+    public ReviewTransition DeclineWork(Deliverable deliverable, ReviewDeclining declining)
+    {
+        WorkStatus before = Reviews.Status;
+        Reviews.Work!.Decline(deliverable, declining.PersonId);
+        return FollowReviewsFrom(before, new TransitionLog(declining.At, [new(ActivityKind.ReviewDeclined, From: deliverable.Name, To: declining.Comment)]));
+    }
+
+    /// <summary>Hands a deliverable review from one teammate to another and records the activity entry.</summary>
+    public ReviewTransition HandWork(Deliverable deliverable, ReviewHandOff handOff)
+    {
+        Reviews.Work!.Hand(deliverable, handOff);
+        return new ReviewTransition(Task.Status, Task.Status, [new(ActivityKind.ReviewHanded, To: deliverable.Name, TargetId: handOff.ToPersonId)], []);
+    }
+
+    /// <summary>Routes an unrouted team Decision request to a teammate and records the activity entry.</summary>
+    public ReviewTransition RouteDecision(DecisionRequest request, ReviewRouting routing)
+    {
+        request.Route(routing.TargetId);
+        return new ReviewTransition(Task.Status, Task.Status, [new(ActivityKind.DecisionRouted, From: routing.TeamName, To: request.CurrentRound.Question, TargetId: routing.TargetId)], []);
+    }
+
     /// <summary>Asks a Decision request and moves the task to Awaiting decision unless a Work review holds it sent back.</summary>
     public ReviewTransition AskDecisionRequest(DecisionRequest request, DecisionAsking asking)
     {

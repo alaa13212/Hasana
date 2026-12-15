@@ -24,6 +24,9 @@ internal static class ReviewActionDenialExtensions
             ReviewActionDenial.AuthorCannotDecide => Refusal.AuthorCannotDecide,
             ReviewActionDenial.StatusSetByReview => Refusal.StatusSetByReview,
             ReviewActionDenial.RequiredDecisionOpen => Refusal.RequiredDecisionOpen,
+            ReviewActionDenial.NotTeamRouted => Refusal.NotTeamRouted,
+            ReviewActionDenial.RouteNotAllowed => Refusal.ReviewRouteNotAllowed,
+            ReviewActionDenial.AlreadyReviewer => Refusal.AlreadyReviewer,
             _ => throw new ArgumentOutOfRangeException(nameof(denial)),
         });
     }

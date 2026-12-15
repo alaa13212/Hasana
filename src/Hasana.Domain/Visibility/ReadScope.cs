@@ -44,10 +44,12 @@ public sealed class ReadScope
                                                                         || task.Followers.Any(follower => follower.PersonId == personId)
                                                                         || (task.Review != null
                                                                             && task.Review.Deliverables.Any(deliverable =>
-                                                                                deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId)
+                                                                                (deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId)
+                                                                                 || (deliverable.TeamId != null && dispatchedTeamIds.Contains(deliverable.TeamId.Value)))
                                                                                 && !deliverable.Rounds.Any(round => round.EndedAt != null && round.Number == deliverable.Rounds.Count)))
                                                                         || task.DecisionRequests.Any(decision => decision.Rounds.Any(round =>
-                                                                            round.DeciderId == personId && round.EndedAt == null && round.Number == decision.Rounds.Count)));
+                                                                            (round.DeciderId == personId || (round.TeamId != null && dispatchedTeamIds.Contains(round.TeamId.Value)))
+                                                                            && round.EndedAt == null && round.Number == decision.Rounds.Count)));
         Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
     }
 

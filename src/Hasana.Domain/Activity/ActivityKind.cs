@@ -113,4 +113,16 @@ public enum ActivityKind
 
     /// <summary>The Due date changed, from and to ISO dates, with an optional reason.</summary>
     DueDateChanged,
+
+    /// <summary>A team review was routed to a reviewer, from the team's name, to the deliverable's name, with the reviewer's id as the target id.</summary>
+    ReviewRouted,
+
+    /// <summary>A team Decision request was routed to a decider, from the team's name, to the question, with the decider's id as the target id.</summary>
+    DecisionRouted,
+
+    /// <summary>A reviewer handed a deliverable review to a teammate, to the deliverable's name, with the new reviewer's id as the target id.</summary>
+    ReviewHanded,
+
+    /// <summary>A reviewer declined to review a deliverable, from the deliverable's name, with their reason as the to value.</summary>
+    ReviewDeclined,
 }

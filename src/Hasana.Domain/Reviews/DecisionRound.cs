@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
+using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Reviews;
@@ -29,8 +30,11 @@ public sealed class DecisionRound : IWorkRecord
     /// <summary>The id of the person who asked for the round.</summary>
     public long AuthorId { get; set; }
 
-    /// <summary>The id of the person asked to decide.</summary>
-    public long DeciderId { get; set; }
+    /// <summary>The id of the person asked to decide; null while a team waits to route it.</summary>
+    public long? DeciderId { get; set; }
+
+    /// <summary>The id of the team asked to route this round to a decider; null when named directly or once routed.</summary>
+    public long? TeamId { get; set; }
 
     [StringLength(MAX_QUESTION_LENGTH)] public string Question { get; set; } = string.Empty;
 
@@ -61,5 +65,7 @@ public sealed class DecisionRound : IWorkRecord
 
     public Person Author { get; set; } = null!;
 
-    public Person Decider { get; set; } = null!;
+    public Person? Decider { get; set; }
+
+    public Team? Team { get; set; }
 }

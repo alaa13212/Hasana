@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 
@@ -24,4 +25,10 @@ public interface IDecisionRequestService
     /// <summary>Withdraws an open request, for whoever may change the task; its rounds are kept.</summary>
     /// <exception cref="RefusedException">The task has no such request, or it is decided or withdrawn already.</exception>
     Task WithdrawAsync(WithdrawDecisionRequestForm form, CancellationToken cancellationToken);
+
+    /// <summary>Routes an unrouted team Decision request to a teammate, for a lead or Dispatcher of that team or a team above it.</summary>
+    Task RouteAsync(RouteDecisionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Teammates a lead or Dispatcher may route an unrouted team Decision request to.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long decisionRequestId, CancellationToken cancellationToken);
 }

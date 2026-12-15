@@ -3,6 +3,7 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
+@using Hasana.Application.Teams
 @using Hasana.Server.Client.Extensions
 @inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
@@ -15,7 +16,7 @@
             <span class="badge badge-outline badge-sm">@Localizer["DecisionRequired"]</span>
         }
         <span>@Localizer.WithUserText("AskedBy", Round.Author.Name)</span>
-        <span>@Localizer.WithUserText("DeciderIs", Round.Decider.Name)</span>
+        <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
         <span>@Localizer["AnswerByDate", Round.AnswerBy.ToString("d", CultureInfo.CurrentCulture)]</span>
     </p>
     <DecisionDetails Round="Round"/>
@@ -35,22 +36,29 @@
     }
     else
     {
-        <p class="text-sm font-medium">@Localizer.WithUserText("WaitingForDecisionOf", Round.Decider.Name)</p>
+        <p class="text-sm font-medium">@Localizer.WithUserText(Round.Team is not null ? "WaitingForTeamToRoute" : "WaitingForDecisionOf", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</p>
     }
     <RefusalAlert Refusal="Refusal"/>
     <div class="flex flex-wrap items-center gap-2">
+        @if (Decision.CanRoute)
+        {
+            <FormDialog Id="@($"route-decision-{Decision.Id}")" Title="@Localizer["RouteDecision"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="btn-primary btn-sm"
+                        Model="_routeForm" Send="RouteAsync" OnAccepted="OnChanged">
+                <OptionField TValue="long?" Id="@($"route-decision-target-{Decision.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds" ItemText="RouteCandidateText" @bind-Value="_routeForm.TargetId"/>
+            </FormDialog>
+        }
         @if (Decision.CanChange)
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil"
                         Model="_form" Send="ChangeAsync" OnAccepted="OnChanged">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders"/>
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
             </FormDialog>
         }
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
                         Model="_form" Send="AskAgainAsync" OnAccepted="OnChanged">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders"/>
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)
@@ -62,6 +70,8 @@
 
 @code {
     private DecisionRequestForm _form = new();
+    private RouteDecisionForm _routeForm = new();
+    private IReadOnlyList<PersonSummary> _routeCandidates = [];
     private (int Version, bool IsDeciderOffered)? _filled;
 
     /// <summary>The id of the task asked about.</summary>
@@ -76,27 +86,47 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<PersonSummary> Deciders { get; set; } = [];
 
+    /// <summary>The teams that can be asked to route the decision.</summary>
+    [Parameter]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
     private DecisionRoundView Round => Decision.Rounds[^1];
 
-    /// <summary>Puts the request as it stands in the form, unless it stands as it did when the form was last filled.</summary>
-    protected override void OnParametersSet()
-    {
-        bool isDeciderOffered = Deciders.Any(person => person.Id == Round.Decider.Id);
-        if (_filled == (Decision.Version, isDeciderOffered))
-            return;
+    private IReadOnlyList<long?> RouteCandidateIds => [null, .. _routeCandidates.Select(person => (long?)person.Id)];
 
-        _filled = (Decision.Version, isDeciderOffered);
-        _form = new DecisionRequestForm
+    /// <summary>Puts the request as it stands in the form, unless it stands as it did when the form was last filled.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        bool isDeciderOffered = Round.Decider is { } decider && Deciders.Any(person => person.Id == decider.Id);
+        if (_filled != (Decision.Version, isDeciderOffered))
         {
-            TaskId = TaskId,
-            DecisionRequestId = Decision.Id,
-            Question = Round.Question,
-            Context = Round.Context,
-            Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
-            DeciderId = isDeciderOffered ? Round.Decider.Id : null,
-            AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
-            IsRequired = Decision.IsRequired,
-        };
+            _filled = (Decision.Version, isDeciderOffered);
+            _form = new DecisionRequestForm
+            {
+                TaskId = TaskId,
+                DecisionRequestId = Decision.Id,
+                Question = Round.Question,
+                Context = Round.Context,
+                Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
+                DeciderId = isDeciderOffered ? Round.Decider!.Id : null,
+                TeamId = Round.Team?.Id,
+                AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
+                IsRequired = Decision.IsRequired,
+            };
+        }
+
+        if (Decision.CanRoute)
+            _routeCandidates = await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, CancellationToken.None);
+    }
+
+    private string RouteCandidateText(long? personId) =>
+        _routeCandidates.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickTeammate"];
+
+    private Task RouteAsync(RouteDecisionForm form)
+    {
+        form.TaskId = TaskId;
+        form.DecisionRequestId = Decision.Id;
+        return DecisionRequests.RouteAsync(form, CancellationToken.None);
     }
 
     private Task ChangeAsync(DecisionRequestForm form) => DecisionRequests.ChangeAsync(form, CancellationToken.None);

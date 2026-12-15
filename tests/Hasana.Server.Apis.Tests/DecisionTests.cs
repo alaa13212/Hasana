@@ -25,6 +25,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _sara = null!;
     private TestWorkspace.Member _omar = null!;
+    private TestWorkspace.Member _engLead = null!;
     private TestWorkspace.Member _huda = null!;
     private long _art;
     private long _engineering;
@@ -39,6 +40,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        _engLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_engineering, TeamRole.Lead));
         _huda = await _workspace.AddPersonAsync("Huda Karim");
         _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
@@ -49,20 +51,21 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_Decision_request_carries_its_question_options_context_decider_answer_by_date_and_Required()
     {
-        DecisionRequestForm form = Form(_omar);
+        DecisionRequestForm form = new() { TaskId = _task, Question = "Which style?", TeamId = _engineering };
         form.Context = "The store ships with the season.";
         form.Options = [new DecisionOptionForm { Name = "Flat", TradeOff = "Ships sooner" }, new DecisionOptionForm { Name = "Painted" }];
         form.AnswerBy = new DateOnly(2027, 3, 4);
         form.IsRequired = true;
 
         await _mona.DecisionRequests.AskAsync(form, Ct);
+        await _engLead.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = _task, DecisionRequestId = (await OnlyAsync(_mona)).Id, TargetId = _omar.Id }, Ct);
 
         TaskDetail detail = await DetailAsync();
         DecisionRequestView decision = Assert.Single(detail.DecisionRequests!);
         DecisionRoundView round = Assert.Single(decision.Rounds);
         Assert.Equal((WorkStatus.AwaitingDecision, true, true, true, false), (detail.Status, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided));
         Assert.Equal(("Which style?", "The store ships with the season.", "Mona Al-Saud", "Omar Salem", new DateOnly(2027, 3, 4)),
-            (round.Question, round.Context, round.Author.Name, round.Decider.Name, round.AnswerBy));
+            (round.Question, round.Context, round.Author.Name, round.Decider!.Name, round.AnswerBy));
         Assert.Equal([("Flat", "Ships sooner"), ("Painted", "")], round.Options.Select(option => (option.Name, option.TradeOff)));
         Assert.Equal((false, true, true), (decision.CanAnswer, decision.CanChange, decision.CanWithdraw));
         Assert.True((await OnlyAsync(_omar)).CanAnswer);
@@ -71,12 +74,12 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_answer_by_date_is_two_working_days_from_today_unless_named_and_can_be_changed()
     {
-        await _mona.DecisionRequests.AskAsync(Form(_omar), Ct);
+        await AskAsync(_sara);
         DecisionRequestView asked = await OnlyAsync(_mona);
         DateOnly today = DateOnly.FromDateTime(HasanaServer.START.UtcDateTime);
         Assert.InRange(asked.Rounds[0].AnswerBy, today.AddDays(2), today.AddDays(4));
 
-        DecisionRequestForm change = Form(_omar);
+        DecisionRequestForm change = Form(_sara);
         change.DecisionRequestId = asked.Id;
         change.AnswerBy = today.AddDays(30);
         await _mona.DecisionRequests.ChangeAsync(change, Ct);
@@ -112,7 +115,8 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
 
         List<long> offered = (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Candidates.Select(person => person.Id).ToList();
 
-        Assert.Contains(_omar.Id, offered);
+        Assert.Contains(_sara.Id, offered);
+        Assert.DoesNotContain(_omar.Id, offered);
         Assert.DoesNotContain(_mona.Id, offered);
         Assert.DoesNotContain(guest.Id, offered);
         Assert.DoesNotContain(gone.Id, offered);
@@ -239,7 +243,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         DecisionRequestView decision = Assert.Single(detail.DecisionRequests!);
         Assert.Equal(WorkStatus.AwaitingDecision, detail.Status);
         Assert.Equal([(1, "Which style?", "Omar Salem", (DecisionOutcome?)DecisionOutcome.RevisionAsked), (2, "Which style, with a third option?", "Sara Nasser", null)],
-            decision.Rounds.Select(round => (round.Number, round.Question, round.Decider.Name, round.Outcome)));
+            decision.Rounds.Select(round => (round.Number, round.Question, round.Decider!.Name, round.Outcome)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_task, Ct));
     }
 
@@ -247,14 +251,17 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_waiting_request_is_changed_by_whoever_may_change_the_task_and_does_not_decide_it()
     {
         await AskAsync(_sara);
-        DecisionRequestForm change = Form(_omar);
+        DecisionRequestForm change = new() { TaskId = _task, Question = "Which style?", TeamId = _engineering };
         change.DecisionRequestId = (await OnlyAsync(_mona)).Id;
+        DecisionRequestForm saraChange = Form(_sara);
+        saraChange.DecisionRequestId = change.DecisionRequestId;
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotDecide, () => _sara.DecisionRequests.ChangeAsync(change, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotDecide, () => _sara.DecisionRequests.ChangeAsync(saraChange, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.DecisionRequests.ChangeAsync(change, Ct));
         await _mona.DecisionRequests.ChangeAsync(change, Ct);
+        await _engLead.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = _task, DecisionRequestId = change.DecisionRequestId!.Value, TargetId = _omar.Id }, Ct);
 
-        Assert.Equal("Omar Salem", (await OnlyAsync(_mona)).Rounds[0].Decider.Name);
+        Assert.Equal("Omar Salem", (await OnlyAsync(_mona)).Rounds[0].Decider!.Name);
         Assert.Single(await ItemsAsync(_omar, InboxQueue.ReviewsForMe));
         Assert.Contains(await ActivityAsync(), entry => entry.Kind == ActivityKind.DecisionChanged && entry.To == "Which style?");
     }
@@ -263,13 +270,13 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_task_has_several_requests_at_once_and_over_time_and_waits_until_none_does()
     {
         await AskAsync(_omar);
-        DecisionRequestForm second = Form(_huda);
+        DecisionRequestForm second = Form(_sara);
         second.Question = "Which engine?";
         await _mona.DecisionRequests.AskAsync(second, Ct);
 
         await DecideAsync(_omar, DecisionOutcome.Answered);
         Assert.Equal(WorkStatus.AwaitingDecision, (await DetailAsync()).Status);
-        await DecideAsync(_huda, DecisionOutcome.Answered);
+        await DecideAsync(_sara, DecisionOutcome.Answered);
         Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
         await AskAsync(_omar);
 
@@ -495,7 +502,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         await AskAsync(_omar);
 
         InboxItemView asked = Assert.Single(await ItemsAsync(_omar, InboxQueue.ReviewsForMe));
-        Assert.Equal((NoticeKind.DecisionRequested, "Mona Al-Saud"), (asked.Kind, asked.Actor.Name));
+        Assert.Equal((NoticeKind.DecisionRequested, "Tariq Mansour"), (asked.Kind, asked.Actor.Name));
         Assert.Contains("Sketch the hero", asked.Text);
 
         await DecideAsync(_omar, DecisionOutcome.Declined);
@@ -565,23 +572,41 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
 
     private async Task RefusedAsync(Refusal refusal, Action<DecisionRequestForm> spoil)
     {
-        DecisionRequestForm form = Form(_omar);
+        DecisionRequestForm form = Form(_sara);
         spoil(form);
         await TestWorkspace.AssertRefusedAsync(refusal, () => _mona.DecisionRequests.AskAsync(form, Ct));
     }
 
-    private Task AskAsync(TestWorkspace.Member decider, bool isRequired = false)
+    private async Task AskAsync(TestWorkspace.Member decider, bool isRequired = false)
     {
+        if (decider.Id == _omar.Id)
+        {
+            await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Which style?", TeamId = _engineering, IsRequired = isRequired }, Ct);
+            long id = (await DetailAsync()).DecisionRequests![^1].Id;
+            await _engLead.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = _task, DecisionRequestId = id, TargetId = _omar.Id }, Ct);
+            return;
+        }
+
         DecisionRequestForm form = Form(decider);
         form.IsRequired = isRequired;
-        return _mona.DecisionRequests.AskAsync(form, Ct);
+        await _mona.DecisionRequests.AskAsync(form, Ct);
     }
 
-    private Task AskWithOptionsAsync(TestWorkspace.Member decider)
+    private async Task AskWithOptionsAsync(TestWorkspace.Member decider)
     {
+        if (decider.Id == _omar.Id)
+        {
+            DecisionRequestForm teamForm = new() { TaskId = _task, Question = "Which style?", TeamId = _engineering };
+            teamForm.Options = [new DecisionOptionForm { Name = "Flat" }, new DecisionOptionForm { Name = "Painted" }];
+            await _mona.DecisionRequests.AskAsync(teamForm, Ct);
+            long id = (await DetailAsync()).DecisionRequests![^1].Id;
+            await _engLead.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = _task, DecisionRequestId = id, TargetId = _omar.Id }, Ct);
+            return;
+        }
+
         DecisionRequestForm form = Form(decider);
         form.Options = [new DecisionOptionForm { Name = "Flat" }, new DecisionOptionForm { Name = "Painted" }];
-        return _mona.DecisionRequests.AskAsync(form, Ct);
+        await _mona.DecisionRequests.AskAsync(form, Ct);
     }
 
     private Task<TaskDetail> DetailAsync() => _mona.Tasks.GetTaskAsync(_task, Ct);
@@ -591,7 +616,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>The form the screen of <paramref name="decider" /> would send for the first request waiting on them.</summary>
     private async Task<DecideForm> DecideFormAsync(TestWorkspace.Member decider, DecisionOutcome outcome)
     {
-        DecisionRequestView decision = (await DetailAsync()).DecisionRequests!.First(item => item.IsWaiting && item.Rounds[^1].Decider.Id == decider.Id);
+        DecisionRequestView decision = (await DetailAsync()).DecisionRequests!.First(item => item.IsWaiting && item.Rounds[^1].Decider!.Id == decider.Id);
         return new DecideForm
         {
             TaskId = _task,
@@ -610,8 +635,18 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task StatusAsync(WorkStatus status) => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = status }, Ct);
 
-    private Task RequestReviewAsync(TestWorkspace.Member reviewer) =>
-        _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [reviewer.Id] }] }, Ct);
+    private async Task RequestReviewAsync(TestWorkspace.Member reviewer)
+    {
+        if (reviewer.Id == _omar.Id)
+        {
+            await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { TeamId = _engineering }] }, Ct);
+            long deliverableId = (await DetailAsync()).Review!.Deliverables[0].Id;
+            await _omar.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = deliverableId, TargetId = _omar.Id }, Ct);
+            return;
+        }
+
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [reviewer.Id] }] }, Ct);
+    }
 
     /// <summary>Sets whether approval completes the tasks of the project, as a lead of the owning team.</summary>
     private async Task SetCompletesOnApprovalAsync(bool isCompleting)

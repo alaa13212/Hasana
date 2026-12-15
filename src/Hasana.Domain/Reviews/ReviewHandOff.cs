@@ -1,0 +1,4 @@
+namespace Hasana.Domain.Reviews;
+
+/// <summary>A reviewer's handing of a deliverable review to a teammate.</summary>
+public readonly record struct ReviewHandOff(long FromPersonId, long ToPersonId);

@@ -61,4 +61,18 @@ internal interface INoticeProducer
 
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that <paramref name="task" /> passed the triage target.</summary>
     Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Work review awaits routing.</summary>
+    Task ProduceTeamReviewRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Decision request awaits routing.</summary>
+    Task ProduceTeamDecisionRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the new reviewer and the deliverable's Author that a reviewer handed the review to a teammate.</summary>
+    Task ProduceReviewHandedAsync(TaskItem task, ReviewHandOffNotice handOff, CancellationToken cancellationToken);
+
+    /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
+    Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 }
+
+internal readonly record struct ReviewHandOffNotice(long AuthorId, long NewReviewerId);

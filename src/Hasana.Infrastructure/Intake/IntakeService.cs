@@ -240,11 +240,12 @@ internal sealed class IntakeService(
         List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTracking()
             .Include(decision => decision.Rounds)
             .Where(decision => decision.Task.ClosedAt == null
-                               && decision.Rounds.Any(round => round.EndedAt == null && round.Outcome == null && memberIds.Contains(round.DeciderId)))
+                               && decision.Rounds.Any(round => round.EndedAt == null && round.Outcome == null
+                                                               && round.DeciderId != null && memberIds.Contains(round.DeciderId.Value)))
             .ToListAsync(cancellationToken);
         foreach (DecisionRequest decision in decisions.Where(item => item.IsWaiting))
         {
-            long deciderId = decision.CurrentRound.DeciderId;
+            long deciderId = decision.CurrentRound.DeciderId!.Value;
             waiting[deciderId] = waiting.GetValueOrDefault(deciderId) + 1;
         }
 

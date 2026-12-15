@@ -10,7 +10,7 @@
     <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3">
         @foreach (DecisionRequestView decision in open)
         {
-            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Deciders="_options.Candidates" OnChanged="OnChanged"/>
+            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Deciders="_options.Candidates" Teams="_options.Teams ?? []" OnChanged="OnChanged"/>
         }
     </PageSection>
 }

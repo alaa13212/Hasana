@@ -2553,4 +2553,67 @@
   <data name="PastTriageTarget" xml:space="preserve">
     <value>تجاوز مهلة الفرز</value>
   </data>
+  <data name="RefusalReviewReviewerNotAllowed" xml:space="preserve">
+    <value>المراجعات خارج فرقك يجب أن تمر عبر فريق المراجع</value>
+  </data>
+  <data name="RefusalRequiredReviewerCannotDecline" xml:space="preserve">
+    <value>لا يمكن للمراجع الإلزامي الاعتذار عن المراجعة</value>
+  </data>
+  <data name="RefusalReviewRouteNotAllowed" xml:space="preserve">
+    <value>قائد الفريق أو موزّعه أو قائد فريق أعلى فقط يوجّه هذه المراجعة</value>
+  </data>
+  <data name="RefusalNotTeamRouted" xml:space="preserve">
+    <value>هذه المراجعة لا تنتظر توجيهًا من فريق</value>
+  </data>
+  <data name="RefusalAlreadyReviewer" xml:space="preserve">
+    <value>هذا الشخص يراجع هذا المُخرج بالفعل</value>
+  </data>
+  <data name="ActivityReviewRouted" xml:space="preserve">
+    <value>وجّه مراجعة {0} إلى {1}</value>
+  </data>
+  <data name="ActivityDecisionRouted" xml:space="preserve">
+    <value>وجّه قرار {0} إلى {1}</value>
+  </data>
+  <data name="ActivityReviewHanded" xml:space="preserve">
+    <value>حوّل المراجعة إلى {0}</value>
+  </data>
+  <data name="ActivityReviewDeclined" xml:space="preserve">
+    <value>اعتذر عن المراجعة: {0}</value>
+  </data>
+  <data name="ReviewerTeam" xml:space="preserve">
+    <value>الفريق</value>
+  </data>
+  <data name="WaitingForTeamToRoute" xml:space="preserve">
+    <value>بانتظار توجيه {0}</value>
+  </data>
+  <data name="RouteReview" xml:space="preserve">
+    <value>توجيه إلى مراجع</value>
+  </data>
+  <data name="RouteDecision" xml:space="preserve">
+    <value>توجيه إلى صاحب القرار</value>
+  </data>
+  <data name="RouteAction" xml:space="preserve">
+    <value>توجيه</value>
+  </data>
+  <data name="RouteTo" xml:space="preserve">
+    <value>الزميل</value>
+  </data>
+  <data name="HandReview" xml:space="preserve">
+    <value>تحويل إلى زميل</value>
+  </data>
+  <data name="HandAction" xml:space="preserve">
+    <value>تحويل</value>
+  </data>
+  <data name="HandTo" xml:space="preserve">
+    <value>الزميل</value>
+  </data>
+  <data name="DeclineReview" xml:space="preserve">
+    <value>الاعتذار عن المراجعة</value>
+  </data>
+  <data name="DeclineAction" xml:space="preserve">
+    <value>اعتذار</value>
+  </data>
+  <data name="PickTeammate" xml:space="preserve">
+    <value>اختر زميلًا</value>
+  </data>
 </root>

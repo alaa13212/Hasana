@@ -40,7 +40,8 @@ public static class VerdictRule
     /// <summary>Why the request cannot be made, or null when it can.</summary>
     public static ReviewRequestDenial? Check(ReviewRequest request)
     {
-        if (request.ReviewerIds.Count == 0)
+        int slotCount = request.ReviewerIds.Count + (request.TeamId is not null ? 1 : 0);
+        if (slotCount == 0)
             return ReviewRequestDenial.NoReviewers;
 
         if (request.ReviewerIds.Distinct().Count() != request.ReviewerIds.Count)
@@ -49,7 +50,7 @@ public static class VerdictRule
         if (request.ReviewerIds.Contains(request.AuthorId))
             return ReviewRequestDenial.AuthorReviews;
 
-        bool isCountWrong = request.Rule == ApprovalRule.AtLeast && !(request.ApprovalsAsked >= 1 && request.ApprovalsAsked <= request.ReviewerIds.Count);
+        bool isCountWrong = request.Rule == ApprovalRule.AtLeast && !(request.ApprovalsAsked >= 1 && request.ApprovalsAsked <= slotCount);
         return isCountWrong ? ReviewRequestDenial.ApprovalCount : null;
     }
 

@@ -8,5 +8,7 @@ namespace Hasana.Application.Teams;
 /// <param name="Rights">What the person asking may do to the team.</param>
 public sealed record TeamSummary(long Id, string Name, long? ParentId, TeamRights Rights, int MemberCount = 0, IReadOnlyList<PersonSummary>? Leads = null)
 {
+    public static TeamSummary From(Team team) => new(team.Id, team.Name, team.ParentId, TeamRights.NONE);
+
     public TeamNode ToNode() => new(Id, ParentId);
 }

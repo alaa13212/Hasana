@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -19,4 +20,8 @@ public sealed record DeliverableView(
     bool CanAnswer = false,
     bool CanResubmit = false,
     int? ApprovalsAsked = null,
-    bool CanAttach = false);
+    bool CanAttach = false,
+    TeamSummary? Team = null,
+    bool CanDecline = false,
+    bool CanHand = false,
+    bool CanRoute = false);

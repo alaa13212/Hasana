@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 
@@ -26,6 +27,21 @@ public interface IReviewService
     /// <exception cref="RefusedException">The caller is not a reviewer the round still hears, or the comment is missing.</exception>
     Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken);
 
-    /// <summary>Who the caller may name to review or decide on a task, by name, and who its project requires; nobody when they may not change it.</summary>
+    /// <summary>Routes an unrouted team deliverable to a teammate, for a lead or Dispatcher of that team or a team above it.</summary>
+    Task RouteDeliverableAsync(RouteDeliverableForm form, CancellationToken cancellationToken);
+
+    /// <summary>Hands the caller's review of a deliverable to an eligible teammate, telling the new reviewer and the Author.</summary>
+    Task HandAsync(HandReviewForm form, CancellationToken cancellationToken);
+
+    /// <summary>Declines to review a deliverable with a reason, removing the caller and telling the Author.</summary>
+    Task DeclineAsync(DeclineReviewForm form, CancellationToken cancellationToken);
+
+    /// <summary>Who the caller may name to review or decide on a task, by name, who its project requires, and the teams they may route through.</summary>
     Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>Teammates a lead or Dispatcher may route an unrouted team deliverable to.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken);
+
+    /// <summary>Teammates the caller may hand their deliverable review to.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetHandCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken);
 }

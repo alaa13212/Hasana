@@ -5,7 +5,9 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -426,6 +428,40 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
             pane.FindAll($"#pane-status-menu-{TASK} button").Select(button => button.TextContent.Trim()));
         pane.Find("#task-status").Click();
         Assert.Equal(5, pane.FindAll($"#picker-status-menu-{TASK} button").Count);
+    }
+
+    [Theory]
+    [InlineData("en", "Waiting for", "Route", "Hand", "Decline")]
+    [InlineData("ar", "بانتظار توجيه", "توجيه", "تحويل", "اعتذار")]
+    public void Route_hand_and_decline_actions_render_for_their_actors_in_both_languages(
+        string language,
+        string waitingText,
+        string routeText,
+        string handText,
+        string declineText)
+    {
+        UseLanguage(language);
+        TeamSummary design = new(3, "Design", null, TeamRights.NONE);
+        Server.Answer<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), [DefaultServerAnswers.OMAR]);
+        Server.Answer<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetHandCandidatesAsync(0, 0, default), [DefaultServerAnswers.SARA]);
+        Reviewed(Deliverable(ReviewOutcome.Pending) with
+        {
+            Team = design,
+            CanRoute = true,
+            CanHand = true,
+            CanDecline = true,
+        });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Contains(waitingText, pane.Find($"#deliverable-team-{DELIVERABLE}").TextContent, StringComparison.Ordinal);
+        Assert.Contains(routeText, pane.Find($"#route-review-{DELIVERABLE}-open").TextContent, StringComparison.Ordinal);
+        Assert.Contains(handText, pane.Find($"#hand-review-{DELIVERABLE}-open").TextContent, StringComparison.Ordinal);
+        Assert.Contains(declineText, pane.Find($"#decline-review-{DELIVERABLE}-open").TextContent, StringComparison.Ordinal);
+
+        pane.Find($"#route-review-target-{DELIVERABLE}").Change("1");
+        pane.Find($"#route-review-{DELIVERABLE}-form").Submit();
+        Assert.Single(Server.Sent<IReviewService, RouteDeliverableForm>(service => service.RouteDeliverableAsync(default!, default)));
     }
 
     [GeneratedRegex(@"\s+")]

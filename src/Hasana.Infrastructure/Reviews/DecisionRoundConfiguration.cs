@@ -14,5 +14,6 @@ internal sealed class DecisionRoundConfiguration : IEntityTypeConfiguration<Deci
         builder.Property(round => round.Outcome).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
         builder.HasOne(round => round.Author).WithMany().OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(round => round.Decider).WithMany().OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(round => round.Team).WithMany().OnDelete(DeleteBehavior.Restrict);
     }
 }
