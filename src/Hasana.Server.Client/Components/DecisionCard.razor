@@ -51,14 +51,14 @@
         @if (Decision.CanChange)
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil"
-                        Model="_form" Send="ChangeAsync" OnAccepted="OnChanged">
+                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync">
                 <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
             </FormDialog>
         }
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
-                        Model="_form" Send="AskAgainAsync" OnAccepted="OnChanged">
+                        Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync">
                 <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
             </FormDialog>
         }
@@ -133,6 +133,12 @@
     private Task ChangeAsync(DecisionRequestForm form) => DecisionRequests.ChangeAsync(form, CancellationToken.None);
 
     private Task AskAgainAsync(DecisionRequestForm form) => DecisionRequests.AskAsync(form, CancellationToken.None);
+
+    private Task ChangedAsync()
+    {
+        _guard.Forget();
+        return OnChanged.InvokeAsync();
+    }
 
     private Task WithdrawAsync() =>
         ActAsync(() => DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = TaskId, DecisionRequestId = Decision.Id }, CancellationToken.None));

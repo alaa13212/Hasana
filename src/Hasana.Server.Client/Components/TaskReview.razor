@@ -132,7 +132,7 @@
             @if (review.CanChange)
             {
                 <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" Model="_request"
-                            Send="ChangeAsync" OnAccepted="OnChanged">
+                            Send="ChangeAsync" OnAccepted="ChangedAsync">
                     <ReviewRequestFields Request="_request" Options="_options" Review="review"/>
                 </FormDialog>
             }
@@ -254,6 +254,12 @@
     {
         request.TaskId = Detail.Id;
         return Reviews.ChangeRequestAsync(request, CancellationToken.None);
+    }
+
+    private Task ChangedAsync()
+    {
+        _guard.Forget();
+        return OnChanged.InvokeAsync();
     }
 
     private Task CancelAsync() => ActAsync(() => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));

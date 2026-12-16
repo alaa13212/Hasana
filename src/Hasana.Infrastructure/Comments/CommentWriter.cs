@@ -29,17 +29,17 @@ internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices,
     private async Task AttachAsync(Comment comment, NewCommentForm form, CancellationToken cancellationToken)
     {
         List<long> ids = form.AttachmentIds.Distinct().ToList();
-        List<Attachment> drafts = await db.Attachments
-            .Where(draft => ids.Contains(draft.Id) && draft.IsDraft && draft.TaskId == comment.TaskId && draft.AddedById == comment.AuthorId)
+        List<Attachment> uploads = await db.Attachments
+            .Where(upload => ids.Contains(upload.Id) && upload.IsDraft && upload.TaskId == comment.TaskId && upload.AddedById == comment.AuthorId)
             .ToListAsync(cancellationToken);
-        if (drafts.Count != ids.Count)
+        if (uploads.Count != ids.Count)
             throw new RefusedException(Refusal.UnknownAttachment);
 
-        foreach (Attachment draft in drafts)
+        foreach (Attachment upload in uploads)
         {
-            draft.IsDraft = false;
-            draft.DraftId = null;
-            comment.Attachments.Add(draft);
+            upload.IsDraft = false;
+            upload.DraftId = null;
+            comment.Attachments.Add(upload);
         }
 
         foreach (NewLinkForm link in form.Links)

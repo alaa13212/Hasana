@@ -21,6 +21,10 @@
 {
     <LiveWatch Item="@(new LiveItem(LiveItemKind.Drafts, Me.Id))" OnChanged="DraftChangedAsync"/>
 }
+@if (_isClosedSinceDraft)
+{
+    <p id="comment-draft-closed" class="alert alert-warning alert-soft text-sm" role="status">@Localizer["DraftTaskClosedNote"]</p>
+}
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
     <FormSection>
         <RichTextField Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
@@ -61,6 +65,7 @@
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
     private DraftKeeper _keeper = null!;
+    private bool _isClosedSinceDraft;
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -97,19 +102,7 @@
 
     protected override void OnParametersSet() => _form.TaskId = TaskId;
 
-    private async Task AddAsync(NewCommentForm form)
-    {
-        await _keeper.HoldAsync();
-        try
-        {
-            await Comments.AddCommentAsync(form, CancellationToken.None);
-        }
-        catch
-        {
-            _keeper.Resume();
-            throw;
-        }
-    }
+    private Task AddAsync(NewCommentForm form) => _keeper.PostAsync(() => Comments.AddCommentAsync(form, CancellationToken.None));
 
     private Task<string> PreviewAsync(string markdown) => Comments.PreviewCommentAsync(markdown, CancellationToken.None);
 
@@ -127,6 +120,7 @@
         _form.AttachmentIds.Clear();
         _form.Links.Clear();
         _files.Clear();
+        _isClosedSinceDraft = false;
     }
 
     /// <summary>Fills the composer with the draft as the server keeps it.</summary>
@@ -138,6 +132,7 @@
             Keep(new SentFile(file.Name, file.Size, file.Id));
 
         _form.Links.AddRange(draft.Links.Select(link => new NewLinkForm { Place = Place, Url = link.Url, Name = link.Name }));
+        _isClosedSinceDraft = draft.IsTaskClosedSince;
         _keeper.Start(draft.Version);
     }
 
@@ -150,35 +145,23 @@
         Links = [.. _form.Links],
     };
 
-    /// <summary>Shows what another tab or device did to the draft, unless something is being typed here.</summary>
-    private async Task DraftChangedAsync()
+    /// <summary>Shows what another tab or device did to the draft.</summary>
+    private Task DraftChangedAsync() => _keeper.FollowAsync(Query, Follow);
+
+    private void Follow(DraftView? draft)
     {
-        await _keeper.WaitAsync();
-        if (_keeper.IsHeld || _keeper.IsChanged)
-            return;
-
-        FoundDraft found = await Drafts.GetDraftAsync(Query, CancellationToken.None);
-        if (_keeper.IsHeld || _keeper.IsChanged)
-            return;
-
-        if (found.Draft is { } draft)
+        if (draft is null)
+            Empty();
+        else
             Show(draft);
-        else if (_keeper.Version > 0)
-        {
-            Clear();
-            _keeper.Start(0);
-        }
     }
 
-    private async Task DiscardAsync()
+    private Task DiscardAsync() => _keeper.DiscardAsync(Query, Empty);
+
+    private void Empty()
     {
-        // Saving first ties every uploaded file to the draft, so discarding releases them all.
-        await _keeper.SaveAsync();
-        await _keeper.HoldAsync();
-        await Drafts.DiscardDraftAsync(Query, CancellationToken.None);
         Clear();
         _keeper.Start(0);
-        _keeper.Resume();
     }
 
     private void RemoveLink(NewLinkForm link) => _form.Links.Remove(link);

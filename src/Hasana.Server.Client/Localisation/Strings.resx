@@ -2808,4 +2808,10 @@
   <data name="DraftDescriptionChangedNote" xml:space="preserve">
     <value>The description changed after you started this draft. This is how it reads now; your draft is kept below.</value>
   </data>
+  <data name="DraftKindDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="DraftKindComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
 </root>

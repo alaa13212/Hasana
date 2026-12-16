@@ -263,6 +263,16 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_comment_draft_says_the_task_closed_since_it_was_started()
+    {
+        await SaveAsync(_mona, (DraftKind.Comment, "Nearly"));
+
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+
+        Assert.True((await ReadAsync(_mona, DraftKind.Comment))!.IsTaskClosedSince);
+    }
+
+    [Fact]
     public async Task A_draft_started_on_a_closed_task_does_not_say_it_closed()
     {
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);

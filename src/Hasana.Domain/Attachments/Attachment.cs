@@ -38,7 +38,7 @@ public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
     /// <summary>Whether it was uploaded for a comment that is not posted yet, which only whoever uploaded it reads.</summary>
     public bool IsDraft { get; set; }
 
-    /// <summary>The draft of the comment it was uploaded for, which keeps it from the clean-up of uploads nobody posted; null while no draft holds it.</summary>
+    /// <summary>The comment draft holding the upload, safe from the clean-up of unposted ones; null while no draft holds it.</summary>
     public long? DraftId { get; set; }
 
     /// <summary>The file's name or the link's title.</summary>

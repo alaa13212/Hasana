@@ -1,4 +1,5 @@
 using Hasana.Application.Attachments;
+using Hasana.Application.Drafts;
 using Hasana.Application.Jobs;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Attachments;
@@ -17,7 +18,7 @@ internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, ICurrent
             return;
 
         long me = session.RequirePersonId();
-        Draft? draft = await db.Drafts.SingleOrDefaultAsync(item => item.AuthorId == me && item.TaskId == taskId && item.Kind == kind, cancellationToken);
+        Draft? draft = await db.Drafts.Of(me, new DraftQuery { TaskId = taskId, Kind = kind }).SingleOrDefaultAsync(cancellationToken);
         if (draft is not null)
             await RemoveAsync(draft, cancellationToken);
     }

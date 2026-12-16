@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Hasana.Domain.Agents;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -6,6 +7,11 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Helpers for plain text.</summary>
 internal static class TextExtensions
 {
+    private static readonly Regex MARKDOWN_LINK = new(@"!?\[([^\[\]]*)\]\([^()\s]*\)", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+    /// <summary>Markdown with each link and picture reduced to its words.</summary>
+    public static string WithoutLinkAddresses(this string markdown) => MARKDOWN_LINK.Replace(markdown, "$1");
+
     /// <summary><paramref name="text" />, cut to its first <paramref name="maxLength" /> characters and trimmed when longer.</summary>
     public static string CutTo(this string text, int maxLength) => text.Length > maxLength ? text[..maxLength].Trim() : text;
 

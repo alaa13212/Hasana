@@ -195,6 +195,36 @@ public sealed class DraftScreenTests : LocalisedContextBase
         AssertFitsAPhone(composer);
     }
 
+    [Theory]
+    [InlineData("en", "This task was closed after you started this draft.")]
+    [InlineData("ar", "أُغلقت هذه المهمة بعد أن بدأت هذه المسودة.")]
+    public void A_comment_draft_on_a_task_that_closed_says_so(string code, string closed)
+    {
+        UseLanguage(code);
+        Keep(Comment("Nearly") with { IsTaskClosedSince = true });
+
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+
+        Assert.Equal(closed, composer.Find("#comment-draft-closed").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_late_answer_about_another_tab_does_not_replace_what_was_typed_and_saved_meanwhile()
+    {
+        UseLanguage("en");
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        TaskCompletionSource<FoundDraft> late = Server.HoldNext<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default));
+        Task update = composer.InvokeAsync(() => _changes.RaiseAsync(MyDrafts));
+
+        composer.Find(COMMENT).Input("Newer");
+        _clock.Advance(PAUSE);
+        composer.WaitForAssertion(() => Assert.Single(Saves));
+        late.SetResult(new FoundDraft(Comment("Older")));
+        await update;
+
+        Assert.Equal("Newer", ValueOf(composer, COMMENT));
+    }
+
     [Fact]
     public void Posting_a_comment_leaves_no_autosave_behind()
     {

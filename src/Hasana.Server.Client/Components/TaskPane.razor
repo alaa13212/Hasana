@@ -255,6 +255,7 @@
     private readonly TaskDescriptionForm _description = new();
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
+    private readonly LiveGuard<string> _descriptionGuard = new();
     private DraftKeeper _keeper = null!;
     private bool _isClosedSinceDraft;
     private bool _isDraftOutdated;
@@ -396,7 +397,7 @@
         if (_task.Description == _description.PreviousDescription)
             return;
 
-        if (_description.Description == _description.PreviousDescription || _description.Description == _task.Description)
+        if (_descriptionGuard.ShouldFill(_task.Description, _description.Description))
         {
             ResetDescription();
             if (_task.CanEdit)
@@ -486,6 +487,7 @@
         _description.TaskId = _task!.Id;
         _description.Description = _task.Description;
         _description.PreviousDescription = _task.Description;
+        _descriptionGuard.Filled(_task.Description);
         _isDescriptionOvertaken = false;
     }
 
@@ -541,52 +543,30 @@
 
     private SaveDraftForm Snapshot() => new() { TaskId = TaskId, Kind = DraftKind.Description, Text = _description.Description };
 
-    /// <summary>Shows what another tab or device did to the draft, unless something is being typed here.</summary>
-    private async Task DraftChangedAsync()
+    /// <summary>Shows what another tab or device did to the draft.</summary>
+    private Task DraftChangedAsync() => _task is { CanEdit: true } ? _keeper.FollowAsync(DescriptionDraft, FollowDraft) : Task.CompletedTask;
+
+    private void FollowDraft(DraftView? draft)
     {
-        await _keeper.WaitAsync();
-        if (_task is not { CanEdit: true } || _keeper.IsHeld || _keeper.IsChanged)
-            return;
-
-        FoundDraft found = await Drafts.GetDraftAsync(DescriptionDraft, CancellationToken.None);
-        if (_keeper.IsHeld || _keeper.IsChanged)
-            return;
-
-        if (found.Draft is { } draft)
+        if (draft is null)
+            EmptyDraft();
+        else
             ShowDraft(draft);
-        else if (_keeper.Version > 0)
-        {
-            ResetDescription();
-            StartDraft(0);
-        }
     }
 
-    private async Task DiscardDescriptionDraftAsync()
+    private Task DiscardDescriptionDraftAsync() => _keeper.DiscardAsync(DescriptionDraft, EmptyDraft);
+
+    private void EmptyDraft()
     {
-        await _keeper.HoldAsync();
-        await Drafts.DiscardDraftAsync(DescriptionDraft, CancellationToken.None);
         ResetDescription();
         StartDraft(0);
-        _keeper.Resume();
     }
 
     private Task<string> PreviewAsync(string markdown) => TaskService.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
     private Task SaveNameAsync(TaskRenameForm form) => TaskService.RenameTaskAsync(form, CancellationToken.None);
 
-    private async Task SaveDescriptionAsync(TaskDescriptionForm form)
-    {
-        await _keeper.HoldAsync();
-        try
-        {
-            await TaskService.DescribeTaskAsync(form, CancellationToken.None);
-        }
-        catch
-        {
-            _keeper.Resume();
-            throw;
-        }
-    }
+    private Task SaveDescriptionAsync(TaskDescriptionForm form) => _keeper.PostAsync(() => TaskService.DescribeTaskAsync(form, CancellationToken.None));
 
     /// <summary>Reads the task again when a save was refused for a description the person has not seen.</summary>
     private Task RefreshRefusedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.DescriptionChanged ? RefreshAsync() : Task.CompletedTask;

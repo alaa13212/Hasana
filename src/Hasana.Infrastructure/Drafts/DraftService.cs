@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Hasana.Application.Drafts;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -21,8 +20,6 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
 {
     private const int EXCERPT_LENGTH = 160;
 
-    private static readonly Regex MARKDOWN_LINK = new(@"!?\[([^\[\]]*)\]\([^()\s]*\)", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
-
     public async Task<FoundDraft> GetDraftAsync(DraftQuery query, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(query);
@@ -31,8 +28,8 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
 
         long me = session.RequirePersonId();
         Draft? draft = await db.Drafts.AsNoTracking().Include(item => item.Attachments)
-            .SingleOrDefaultAsync(item => item.AuthorId == me && item.TaskId == query.TaskId && item.Kind == query.Kind, cancellationToken);
-        return new FoundDraft(draft is null || IsHidden(draft, task) ? null : ViewOf(draft, task));
+            .Of(me, query).SingleOrDefaultAsync(cancellationToken);
+        return new FoundDraft(draft is null || IsHidden(draft, task) ? null : DraftView.From(draft, task));
     }
 
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)
@@ -59,7 +56,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         {
             long me = session.RequirePersonId();
             await db.HoldPersonAsync(me, cancellationToken);
-            Draft? draft = await db.Drafts.SingleOrDefaultAsync(item => item.AuthorId == me && item.TaskId == query.TaskId && item.Kind == query.Kind, cancellationToken);
+            Draft? draft = await db.Drafts.Of(me, query).SingleOrDefaultAsync(cancellationToken);
             if (draft is not null)
                 await clearing.RemoveAsync(draft, cancellationToken);
         }, cancellationToken);
@@ -81,7 +78,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
             if (!readable.TryGetValue(draft.TaskId, out TaskItem? task) || IsHidden(draft, task) || (draft.Kind == DraftKind.Description && !await tasks.CanChangeAsync(task, cancellationToken)))
                 continue;
 
-            summaries.Add(new DraftSummary(task.Id, task.Name, draft.Kind, ExcerptOf(draft.Text), draft.Attachments.Count + draft.Links.Count, draft.UpdatedAt));
+            summaries.Add(DraftSummary.From(draft, task) with { Excerpt = draft.Text.WithoutLinkAddresses().Trim().CutTo(EXCERPT_LENGTH) });
         }
 
         return summaries;
@@ -107,28 +104,13 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         || !draft.Attachments.Select(file => file.Id).Order().SequenceEqual(save.Files.Select(file => file.Id).Order())
         || !draft.Links.Select(link => (link.Url, link.Name)).SequenceEqual(save.Links.Select(link => (link.Url, link.Name)));
 
-    private static string ExcerptOf(string text)
-    {
-        string trimmed = MARKDOWN_LINK.Replace(text, "$1").Trim();
-        return trimmed.Length <= EXCERPT_LENGTH ? trimmed : trimmed[..EXCERPT_LENGTH];
-    }
-
-    private static DraftView ViewOf(Draft draft, TaskItem task) => new(
-        draft.Kind,
-        draft.Text,
-        draft.Version,
-        draft.Kind == DraftKind.Description && draft.BasedOn != task.Description,
-        draft.Kind == DraftKind.Description && task.IsClosed && !draft.IsTaskClosedAtStart,
-        draft.Attachments.OrderBy(file => file.Id).Select(file => new DraftFileView(file.Id, file.Name, file.Size)).ToList(),
-        draft.Links.Select(link => new DraftLinkView(link.Url, link.Name)).ToList());
-
     /// <summary>Keeps or removes the caller's draft, with the task rows held; answers the version it stands at, or 0.</summary>
     private async Task<long> KeepAsync(SaveDraftForm form, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
         await db.HoldPersonAsync(me, cancellationToken);
         TaskItem task = form.Kind == DraftKind.Description ? await tasks.FindForChangeAsync(form.TaskId, cancellationToken) : await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        Draft? draft = await db.Drafts.Include(item => item.Attachments).SingleOrDefaultAsync(item => item.AuthorId == me && item.TaskId == form.TaskId && item.Kind == form.Kind, cancellationToken);
+        Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, new DraftQuery { TaskId = form.TaskId, Kind = form.Kind }).SingleOrDefaultAsync(cancellationToken);
         bool isComment = form.Kind == DraftKind.Comment;
         Save save = new(form, task, isComment ? await FindFilesAsync(form, draft?.Id, cancellationToken) : [],
             isComment ? form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList() : []);

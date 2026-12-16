@@ -3,6 +3,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Drafts
+@using Hasana.Server.Client.Extensions
 @inject IDraftService Drafts
 @inject IStringLocalizer<Strings> Localizer
 
@@ -17,7 +18,7 @@
                     <p class="line-clamp-2 text-sm" dir="auto">@draft.Excerpt</p>
                 }
                 <p class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                    <span>@Localizer[draft.Kind == DraftKind.Description ? "Description" : "Comment"]</span>
+                    <span>@Localizer.Name(draft.Kind)</span>
                     @if (draft.AttachmentCount > 0)
                     {
                         <span aria-hidden="true">·</span>

@@ -1,6 +1,6 @@
 namespace Hasana.Server.Client.Forms;
 
-/// <summary>Remembers what a form was last filled with from the server, so that a live update never replaces what is being typed.</summary>
+/// <summary>Remembers what a form was last filled with from the server, which keeps a live update from replacing what is being typed.</summary>
 public sealed class LiveGuard<TValue>
 {
     private TValue? _filled;

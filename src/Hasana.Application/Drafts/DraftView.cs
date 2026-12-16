@@ -1,4 +1,5 @@
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Drafts;
 
@@ -12,4 +13,15 @@ public sealed record DraftView(
     bool IsDescriptionChanged,
     bool IsTaskClosedSince,
     IReadOnlyList<DraftFileView> Files,
-    IReadOnlyList<DraftLinkView> Links);
+    IReadOnlyList<DraftLinkView> Links)
+{
+    /// <summary>The draft as it compares with its task now.</summary>
+    public static DraftView From(Draft draft, TaskItem task) => new(
+        draft.Kind,
+        draft.Text,
+        draft.Version,
+        draft.Kind == DraftKind.Description && draft.BasedOn != task.Description,
+        task.IsClosed && !draft.IsTaskClosedAtStart,
+        draft.Attachments.OrderBy(file => file.Id).Select(DraftFileView.From).ToList(),
+        draft.Links.Select(DraftLinkView.From).ToList());
+}

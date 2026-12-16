@@ -2808,4 +2808,10 @@
   <data name="DraftDescriptionChangedNote" xml:space="preserve">
     <value>تغيّر الوصف بعد أن بدأت هذه المسودة. هذا نصه الآن، ومسودتك محفوظة أدناه.</value>
   </data>
+  <data name="DraftKindDescription" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="DraftKindComment" xml:space="preserve">
+    <value>التعليق</value>
+  </data>
 </root>

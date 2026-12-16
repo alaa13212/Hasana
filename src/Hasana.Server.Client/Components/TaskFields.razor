@@ -26,7 +26,7 @@
             {
                 SetFieldValueForm answer = FormOf(field);
                 <RefusalForm @key="field.FieldId" Id="@($"field-form-{field.FieldId}")" Model="answer" Send="SendAsync" SubmitText="@Localizer["Save"]"
-                             OnAccepted="OnChanged" IsInline="true">
+                             OnAccepted="() => SentAsync(field.FieldId)" IsInline="true">
                     <FormSection>
                         @if (field.Kind == CustomFieldKind.Number)
                         {
@@ -93,6 +93,12 @@
     };
 
     private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
+
+    private Task SentAsync(long fieldId)
+    {
+        GuardOf(fieldId).Forget();
+        return OnChanged.InvokeAsync();
+    }
 
     private Task SetAsync(SetFieldValueForm form) => ActAsync(() => FieldService.SetFieldValueAsync(form, CancellationToken.None));
 }
