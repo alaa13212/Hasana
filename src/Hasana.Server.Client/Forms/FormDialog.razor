@@ -8,7 +8,7 @@
     <Icon Name="ButtonIcon" Class="size-4"/>
     <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
 </button>
-<dialog id="@Id" class="modal" aria-labelledby="@TitleId">
+<dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="OnClosed">
     <div class="modal-box dialog-box">
         <div class="dialog-bar">
             <h2 id="@TitleId" class="dialog-title">@Title</h2>
@@ -64,6 +64,10 @@
     /// <summary>Runs once the server accepted the answers and the dialog closed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    /// <summary>Runs whenever the dialog closes, whether or not its answers were sent.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
 
     /// <summary>What stands between the heading and the form, such as a choice of which form it is; null for nothing.</summary>
     [Parameter]

@@ -29,6 +29,12 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
     public Task ChangeTasksAsync(long[] taskIds, Func<Task> decide, CancellationToken cancellationToken) =>
         ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", decide, cancellationToken);
 
+    public Task ChangeProjectsAsync(long[] projectIds, Func<Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync($"""
+                SELECT 1 FROM projects WHERE id = ANY({projectIds}) ORDER BY id FOR NO KEY UPDATE;
+                SELECT 1 FROM tasks WHERE project_id = ANY({projectIds}) OR id IN (SELECT task_id FROM task_homes WHERE project_id = ANY({projectIds})) ORDER BY id FOR NO KEY UPDATE
+                """, decide, cancellationToken);
+
     public Task ChangeProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken) =>
         ChangeHoldingAsync(ProjectHold(projectId), async () =>
         {

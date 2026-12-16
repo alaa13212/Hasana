@@ -62,6 +62,14 @@ public sealed class MarkdownRenderingTests
     public void A_link_with_a_scheme_that_is_not_allowed_is_its_text(string markdown, string expected) => Assert.Equal(expected, Render(markdown));
 
     [Fact]
+    public void An_autolink_of_a_Hasana_address_is_its_text_and_no_mention()
+    {
+        string html = Render("See <hasana:task/5> now");
+
+        Assert.Equal("<p>See hasana:task/5 now</p>\n", html);
+    }
+
+    [Fact]
     public void An_autolink_with_javascript_is_text()
     {
         string html = Render("<javascript:alert(1)>");

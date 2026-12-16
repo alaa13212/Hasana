@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Text.Json
 @using System.Globalization
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
@@ -50,15 +51,15 @@
         @if (Decision.CanChange)
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil"
-                        Model="_form" Send="ChangeAsync" OnAccepted="OnChanged">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
+                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
-                        Model="_form" Send="AskAgainAsync" OnAccepted="OnChanged">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
+                        Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)
@@ -72,7 +73,7 @@
     private DecisionRequestForm _form = new();
     private RouteDecisionForm _routeForm = new();
     private IReadOnlyList<PersonSummary> _routeCandidates = [];
-    private (int Version, bool IsDeciderOffered)? _filled;
+    private readonly LiveGuard<string> _guard = new();
 
     /// <summary>The id of the task asked about.</summary>
     [Parameter, EditorRequired]
@@ -94,29 +95,43 @@
 
     private IReadOnlyList<long?> RouteCandidateIds => [null, .. _routeCandidates.Select(person => (long?)person.Id)];
 
-    /// <summary>Puts the request as it stands in the form, unless it stands as it did when the form was last filled.</summary>
     protected override async Task OnParametersSetAsync()
     {
-        bool isDeciderOffered = Round.Decider is { } decider && Deciders.Any(person => person.Id == decider.Id);
-        if (_filled != (Decision.Version, isDeciderOffered))
-        {
-            _filled = (Decision.Version, isDeciderOffered);
-            _form = new DecisionRequestForm
-            {
-                TaskId = TaskId,
-                DecisionRequestId = Decision.Id,
-                Question = Round.Question,
-                Context = Round.Context,
-                Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
-                DeciderId = isDeciderOffered ? Round.Decider!.Id : null,
-                TeamId = Round.Team?.Id,
-                AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
-                IsRequired = Decision.IsRequired,
-            };
-        }
-
+        Fill();
         if (Decision.CanRoute)
             _routeCandidates = await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, CancellationToken.None);
+    }
+
+    private static string Print(DecisionRequestForm form) => JsonSerializer.Serialize(form);
+
+    /// <summary>Puts the request as it stands in the form, leaving what is being changed there.</summary>
+    private void Fill()
+    {
+        bool isDeciderOffered = Round.Decider is { } decider && Deciders.Any(person => person.Id == decider.Id);
+        DecisionRequestForm standing = new()
+        {
+            TaskId = TaskId,
+            DecisionRequestId = Decision.Id,
+            Question = Round.Question,
+            Context = Round.Context,
+            Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
+            DeciderId = isDeciderOffered ? Round.Decider!.Id : null,
+            TeamId = Round.Team?.Id,
+            AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
+            IsRequired = Decision.IsRequired,
+        };
+        string print = Print(standing);
+        string typed = Print(_form);
+        if (_guard.ShouldFill(print, typed) && print != typed)
+            _form = standing;
+    }
+
+    private void Prefill(Action write) => _guard.Prefill(() => Print(_form), write);
+
+    private void Abandon()
+    {
+        _guard.Forget();
+        Fill();
     }
 
     private string RouteCandidateText(long? personId) =>
@@ -132,6 +147,12 @@
     private Task ChangeAsync(DecisionRequestForm form) => DecisionRequests.ChangeAsync(form, CancellationToken.None);
 
     private Task AskAgainAsync(DecisionRequestForm form) => DecisionRequests.AskAsync(form, CancellationToken.None);
+
+    private Task ChangedAsync()
+    {
+        _guard.Forget();
+        return OnChanged.InvokeAsync();
+    }
 
     private Task WithdrawAsync() =>
         ActAsync(() => DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = TaskId, DecisionRequestId = Decision.Id }, CancellationToken.None));

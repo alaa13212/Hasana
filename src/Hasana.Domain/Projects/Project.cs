@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
+using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,7 +9,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A project owned by one team, holding sections and tasks.</summary>
 [Index(nameof(TeamId))]
-public sealed class Project : INamed, IWorkRecord
+public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable
 {
     public long Id { get; set; }
 
@@ -29,6 +31,9 @@ public sealed class Project : INamed, IWorkRecord
     /// <summary>Whether an Approve still counts once its deliverable is submitted again.</summary>
     public bool ShouldCountStaleApprovals { get; set; }
 
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
+
     public Team Team { get; set; } = null!;
 
     /// <summary>The people added to the project.</summary>
@@ -39,4 +44,7 @@ public sealed class Project : INamed, IWorkRecord
 
     /// <summary>The filter the project's List view starts with.</summary>
     public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
+
+    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 }

@@ -43,6 +43,8 @@ public enum IconName
 
     Menu,
 
+    Search,
+
     ChevronUp,
 
     ChevronDown,
@@ -74,6 +76,8 @@ public enum IconName
     Pencil,
 
     Trash,
+
+    Dots,
 
     Paperclip,
 

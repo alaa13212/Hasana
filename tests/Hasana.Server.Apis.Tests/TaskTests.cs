@@ -178,6 +178,19 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_subtasks_row_counts_its_own_subtasks()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long subtask = await AddSubtaskAsync(id, "Outline");
+        await AddSubtaskAsync(subtask, "Pencil");
+        await AddSubtaskAsync(subtask, "Ink");
+
+        TaskRow row = Assert.Single((await _mona.Tasks.GetTaskAsync(id, Ct)).Subtasks);
+
+        Assert.Equal((subtask, 2), (row.Id, row.SubtaskCount));
+    }
+
+    [Fact]
     public async Task Subtasks_refuse_a_blank_name_an_unknown_parent_and_moves_of_a_task_that_is_not_one()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");

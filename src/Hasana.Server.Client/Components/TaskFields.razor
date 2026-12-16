@@ -26,7 +26,7 @@
             {
                 SetFieldValueForm answer = FormOf(field);
                 <RefusalForm @key="field.FieldId" Id="@($"field-form-{field.FieldId}")" Model="answer" Send="SendAsync" SubmitText="@Localizer["Save"]"
-                             OnAccepted="OnChanged" IsInline="true">
+                             OnAccepted="() => SentAsync(field.FieldId)" IsInline="true">
                     <FormSection>
                         @if (field.Kind == CustomFieldKind.Number)
                         {
@@ -45,7 +45,7 @@
 
 @code {
     private readonly Dictionary<long, SetFieldValueForm> _values = new();
-    private readonly Dictionary<long, (string? Text, decimal? Number)> _shown = new();
+    private readonly LiveGuards<(string, decimal?)> _guards = new();
 
     /// <summary>The task whose custom fields are shown.</summary>
     [Parameter, EditorRequired]
@@ -59,12 +59,11 @@
         {
             SetFieldValueForm form = FormOf(field);
             form.TaskId = Detail.Id;
-            if (_shown.TryGetValue(field.FieldId, out (string? Text, decimal? Number) shown) && shown == (field.Text, field.Number))
+            if (!_guards[field.FieldId].ShouldFill((field.Text ?? string.Empty, field.Number), (form.Text, form.Number)))
                 continue;
 
             form.Text = field.Text ?? string.Empty;
             form.Number = field.Number;
-            _shown[field.FieldId] = (field.Text, field.Number);
         }
     }
 
@@ -91,6 +90,12 @@
     };
 
     private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
+
+    private Task SentAsync(long fieldId)
+    {
+        _guards[fieldId].Forget();
+        return OnChanged.InvokeAsync();
+    }
 
     private Task SetAsync(SetFieldValueForm form) => ActAsync(() => FieldService.SetFieldValueAsync(form, CancellationToken.None));
 }

@@ -1,7 +1,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <dialog id="@Id" class="modal">
-    <div class="modal-box">
+    <div class="modal-box @BoxClass">
         <h2 class="text-lg font-bold">@Title</h2>
         <div class="py-4">
             @ChildContent
@@ -25,6 +25,10 @@
     /// <summary>The dialog's heading.</summary>
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
+
+    /// <summary>Tailwind classes that set the dialog's box apart, such as a wider one; none for the default.</summary>
+    [Parameter]
+    public string BoxClass { get; set; } = string.Empty;
 
     /// <summary>The dialog's body.</summary>
     [Parameter, EditorRequired]

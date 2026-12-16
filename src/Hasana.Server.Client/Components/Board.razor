@@ -1,6 +1,7 @@
 @inherits TaskArrangementBase
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -41,7 +42,7 @@
         {
             DoneSplit split = Shown;
             IEnumerable<BoardColumn> sections = ShownSections
-                .Select(section => new BoardColumn(KeyOf(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true));
+                .Select(section => new BoardColumn(SectionKeys.Of(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true));
             return split.Done.Count == 0 ? sections : sections.Append(new BoardColumn(DONE_KEY, null, Localizer["DoneGroup"], split.Done, null, false));
         }
     }

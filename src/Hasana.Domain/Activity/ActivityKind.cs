@@ -125,4 +125,22 @@ public enum ActivityKind
 
     /// <summary>A reviewer declined to review a deliverable, from the deliverable's name, with their reason as the to value.</summary>
     ReviewDeclined,
+
+    /// <summary>The task was deleted.</summary>
+    TaskDeleted,
+
+    /// <summary>The task was restored.</summary>
+    TaskRestored,
+
+    /// <summary>A subtask was deleted, with its name as the from value and its id as the target id.</summary>
+    SubtaskDeleted,
+
+    /// <summary>A subtask was restored, with its name as the to value and its id as the target id.</summary>
+    SubtaskRestored,
+
+    /// <summary>A deleted attachment of the task was restored, with its name as the to value.</summary>
+    AttachmentRestored,
+
+    /// <summary>A deleted attachment of a round of a review was restored, with its name as the to value.</summary>
+    ReviewAttachmentRestored,
 }

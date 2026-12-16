@@ -145,7 +145,7 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(true, new[] { "Home", "Inbox", "Projects", "Teams", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source", "Agent connections" })]
+    [InlineData(true, new[] { "Home", "Inbox", "Projects", "Teams", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source", "Deleted items", "Agent connections" })]
     [InlineData(false, new[] { "Home", "Inbox", "Projects", "Teams" })]
     public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {

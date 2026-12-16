@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Settings;
@@ -251,6 +252,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         await Files(_sara).Service.RemoveAsync(id, Ct);
 
         Assert.Empty((await DetailAsync()).Attachments!);
+        await PurgeAsync(id);
         await ReleasedAsync(0);
     }
 
@@ -306,7 +308,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Taking_a_file_off_records_it_and_forgets_the_file()
+    public async Task Taking_a_file_off_records_it_and_keeps_the_file_until_an_admin_purges_it()
     {
         await UseIsolatedAsync(shouldRunJobs: true);
         long id = await UploadAsync(_mona, "hero.png");
@@ -316,6 +318,8 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty((await DetailAsync()).Attachments!);
         Assert.Equal(HttpStatusCode.NotFound, await Files(_mona).DownloadStatusAsync(id));
         Assert.Contains((ActivityKind.AttachmentRemoved, "hero.png", null), await HistoryAsync());
+        Assert.Single(_workspace.Server.Files.Keys);
+        await PurgeAsync(id);
         await ReleasedAsync(0);
     }
 
@@ -467,6 +471,10 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         form.AttachmentSizeLimitMegabytes = megabytes;
         await settings.ChangeAsync(form, Ct);
     }
+
+    /// <summary>Purges the attachment from the deleted list as a workspace admin.</summary>
+    private Task PurgeAsync(long attachmentId) =>
+        _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = attachmentId }, Ct);
 
     /// <summary>Lets the job worker run until only <paramref name="files" /> files are kept.</summary>
     private async Task ReleasedAsync(int files)

@@ -1,0 +1,84 @@
+@attribute [Route(DeletedPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Deletion
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Deletion
+@using Hasana.Server.Client.Extensions
+@inject IDeletionService Deletion
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex max-w-3xl flex-col gap-6">
+    <PageHeading Text="@Localizer["DeletedItems"]"/>
+
+    @if (!Person.IsWorkspaceAdmin)
+    {
+        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
+    }
+    else
+    {
+        <p>@Localizer["DeletedIntro", DeletionRetention.DAYS]</p>
+        <RefusalAlert Refusal="Refusal"/>
+
+        <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items" EmptyText="@Localizer["NoDeletedItems"]" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
+            <ItemTemplate Context="item">
+                <div class="list-col-grow min-w-0">
+                    <p class="flex flex-wrap items-center gap-2">
+                        <span class="badge badge-ghost badge-sm">@Localizer.Name(item.Kind)</span>
+                        <UserText Text="@NameOf(item)"/>
+                    </p>
+                    <p class="text-muted text-sm">@Localizer.WithUserText("DeletedIn", item.WithinName)</p>
+                    <p class="text-muted text-sm">@Localizer.WithUserText("DeletedOnBy", item.DeletedAt.LocalDateTime, item.DeletedBy.Name, item.PurgeAt.LocalDateTime)</p>
+                    @if (item.DeletedWithin is { } container)
+                    {
+                        <p class="text-sm">@WithinNote(item, container)</p>
+                    }
+                </div>
+                <ActionButton Id="@($"restore-{item.Kind}-{item.Id}")" Class="btn-sm" Text="@Localizer["Restore"]" IsDisabled="item.IsWithinDeleted" OnClick="() => RestoreAsync(item)"/>
+                <ConfirmButton Id="@($"purge-{item.Kind}-{item.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Purge"]" Title="@Localizer["Purge"]" OnConfirm="() => PurgeAsync(item)">
+                    <Message>@Localizer.WithUserText("PurgeIntro", NameOf(item))</Message>
+                </ConfirmButton>
+            </ItemTemplate>
+        </ItemList>
+    }
+</div>
+
+@code {
+    /// <summary>Where workspace admins restore or purge what was deleted.</summary>
+    public const string ROUTE = "/deleted";
+
+    private IReadOnlyList<DeletedItem>? _items;
+
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (Person.IsWorkspaceAdmin)
+            _items = await Deletion.GetDeletedAsync(cancellationToken);
+    }
+
+    /// <summary>Which deleted item has to come back first, named in the words that fit what <paramref name="item" /> is and what it is in.</summary>
+    private RenderFragment WithinNote(DeletedItem item, DeletedContainer container)
+    {
+        string key = (item.Kind, container.Kind) switch
+        {
+            (_, DeletedKind.Project) => "DeletedWithinProject",
+            (_, DeletedKind.Comment) => "DeletedWithinComment",
+            (DeletedKind.Task, _) => "DeletedWithinParentTask",
+            _ => "DeletedWithinTask",
+        };
+        return Localizer.WithUserText(key, container.Name.Length > 0 ? container.Name : Localizer["NoCommentWords"].Value);
+    }
+
+    /// <summary>The name, or a note for a comment of files alone.</summary>
+    private string NameOf(DeletedItem item) => item.Name.Length > 0 ? item.Name : Localizer["NoCommentWords"];
+
+    private Task RestoreAsync(DeletedItem item) =>
+        ActAsync(() => Deletion.RestoreAsync(new DeletedItemForm { Kind = item.Kind, Id = item.Id }, CancellationToken.None));
+
+    private Task PurgeAsync(DeletedItem item) =>
+        ActAsync(() => Deletion.PurgeAsync(new DeletedItemForm { Kind = item.Kind, Id = item.Id }, CancellationToken.None));
+}

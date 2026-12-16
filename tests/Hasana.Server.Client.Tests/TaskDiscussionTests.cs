@@ -129,7 +129,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         list.Find("#delete-comment-2").Click();
 
-        Assert.Contains("Only a comment's author can delete or restore it.", list.Find("[role=alert]").TextContent);
+        Assert.Contains("Only a comment's author can delete it, and only its author or a workspace admin can restore it.", list.Find("[role=alert]").TextContent);
         Assert.Empty(list.FindAll("#comment-deleted-2"));
     }
 

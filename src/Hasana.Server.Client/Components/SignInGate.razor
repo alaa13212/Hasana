@@ -1,4 +1,5 @@
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -55,5 +56,5 @@ else
     }
 
     private bool IsOnAuthenticatorCodePage =>
-        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] == AuthenticatorCodePage.ROUTE.TrimStart('/');
+        Navigation.PagePath() == AuthenticatorCodePage.ROUTE.TrimStart('/');
 }

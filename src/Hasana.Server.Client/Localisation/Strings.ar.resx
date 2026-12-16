@@ -1150,7 +1150,7 @@
     <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>لا يحذف التعليق أو يستعيده إلا كاتبه.</value>
+    <value>لا يحذف التعليق إلا كاتبه، ولا يستعيده إلا كاتبه أو مدير مساحة العمل.</value>
   </data>
   <data name="NoComments" xml:space="preserve">
     <value>لا توجد تعليقات بعد.</value>
@@ -1208,6 +1208,36 @@
   </data>
   <data name="ActivityRenamed" xml:space="preserve">
     <value>غيّر اسم المهمة من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="ViewChanges" xml:space="preserve">
+    <value>عرض التغييرات</value>
+  </data>
+  <data name="DescriptionChanges" xml:space="preserve">
+    <value>تغييرات الوصف</value>
+  </data>
+  <data name="DiffUnchangedLines" xml:space="preserve">
+    <value>أسطر دون تغيير: {0}</value>
+  </data>
+  <data name="CopyEarlierText" xml:space="preserve">
+    <value>نسخ النص السابق</value>
+  </data>
+  <data name="RefusalUnknownDescriptionChange" xml:space="preserve">
+    <value>لم يعد هذا التغيير في السجل.</value>
+  </data>
+  <data name="DiffNothingVisible" xml:space="preserve">
+    <value>لم يتغيّر في الوصف شيء يمكنك رؤيته.</value>
+  </data>
+  <data name="DiffAddedBlankLine" xml:space="preserve">
+    <value>سطر فارغ مضاف</value>
+  </data>
+  <data name="DiffRemovedBlankLine" xml:space="preserve">
+    <value>سطر فارغ محذوف</value>
+  </data>
+  <data name="DiffAddedLineBreak" xml:space="preserve">
+    <value>فاصل سطر مضاف</value>
+  </data>
+  <data name="DiffRemovedLineBreak" xml:space="preserve">
+    <value>فاصل سطر محذوف</value>
   </data>
   <data name="ActivityDescriptionChanged" xml:space="preserve">
     <value>غيّر الوصف</value>
@@ -2200,7 +2230,7 @@
     <value>العنوان طويل جدًا.</value>
   </data>
   <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
-    <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط.</value>
+    <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط، حتى لو كانت محذوفة ويمكن استعادتها.</value>
   </data>
   <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
     <value>تغيّرت المرفقات. اطّلع عليها من جديد قبل الموافقة.</value>
@@ -2615,5 +2645,185 @@
   </data>
   <data name="PickTeammate" xml:space="preserve">
     <value>اختر زميلًا</value>
+  </data>
+  <data name="ActivityTaskDeleted" xml:space="preserve">
+    <value>حذف المهمة</value>
+  </data>
+  <data name="ActivityTaskRestored" xml:space="preserve">
+    <value>استعاد المهمة</value>
+  </data>
+  <data name="ActivitySubtaskDeleted" xml:space="preserve">
+    <value>حذف المهمة الفرعية «{0}»</value>
+  </data>
+  <data name="ActivitySubtaskRestored" xml:space="preserve">
+    <value>استعاد المهمة الفرعية «{0}»</value>
+  </data>
+  <data name="RefusalTaskDeleteNotAllowed" xml:space="preserve">
+    <value>لا يحذف المهمة إلا صاحب الطلب، أو من أنشأها إن لم يكن لها صاحب طلب، أو قائد فريقها أو موزّع فيه أو في فريق أعلى منه، أو مدير مساحة العمل.</value>
+  </data>
+  <data name="RefusalProjectDeleteNotAllowed" xml:space="preserve">
+    <value>لا يحذف المشروع إلا قائد فريقه أو قائد فريق أعلى منه، أو مدير مساحة العمل.</value>
+  </data>
+  <data name="RefusalUnknownDeletedItem" xml:space="preserve">
+    <value>هذا العنصر ليس في قائمة المحذوفات.</value>
+  </data>
+  <data name="RefusalDeletedWithin" xml:space="preserve">
+    <value>تعليقه أو مهمته أو مشروعه محذوف أيضًا. استعده أولًا.</value>
+  </data>
+  <data name="DeleteTask" xml:space="preserve">
+    <value>حذف المهمة</value>
+  </data>
+  <data name="DeleteTaskIntro" xml:space="preserve">
+    <value>تخرج المهمة {0} ومهامها الفرعية من كل المشاريع. يستطيع مدير مساحة العمل استعادتها خلال {1} يومًا، ولا يُبلَّغ أحد.</value>
+  </data>
+  <data name="DeleteProject" xml:space="preserve">
+    <value>حذف المشروع</value>
+  </data>
+  <data name="DeleteProjectIntro" xml:space="preserve">
+    <value>يُحذف المشروع {0} والمهام التي لا توجد إلا فيه. وتنتقل المهمة التي يدرجها مشروع آخر إلى ذلك المشروع. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا.</value>
+  </data>
+  <data name="DeletedItems" xml:space="preserve">
+    <value>العناصر المحذوفة</value>
+  </data>
+  <data name="DeletedIntro" xml:space="preserve">
+    <value>تبقى العناصر المحذوفة {0} يومًا ثم تُمحى نهائيًا. واستعادة أي عنصر تعيده كما كان تمامًا.</value>
+  </data>
+  <data name="NoDeletedItems" xml:space="preserve">
+    <value>لا شيء محذوف.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>استعادة</value>
+  </data>
+  <data name="Purge" xml:space="preserve">
+    <value>محو نهائي</value>
+  </data>
+  <data name="PurgeIntro" xml:space="preserve">
+    <value>يُمحى {0} وما يتبعه نهائيًا. لا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="DeletedOnBy" xml:space="preserve">
+    <value>حُذف في {0:d} بواسطة {1}، ويُمحى في {2:d}</value>
+  </data>
+  <data name="DeletedIn" xml:space="preserve">
+    <value>في {0}</value>
+  </data>
+  <data name="DeletedKindTask" xml:space="preserve">
+    <value>مهمة</value>
+  </data>
+  <data name="DeletedKindProject" xml:space="preserve">
+    <value>مشروع</value>
+  </data>
+  <data name="DeletedKindAttachment" xml:space="preserve">
+    <value>مرفق</value>
+  </data>
+  <data name="DeletedKindComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="NoCommentWords" xml:space="preserve">
+    <value>تعليق بملفات فقط</value>
+  </data>
+  <data name="DeletedWithinComment" xml:space="preserve">
+    <value>تعليقه {0} محذوف أيضًا. استعده أولًا.</value>
+  </data>
+  <data name="DeletedWithinTask" xml:space="preserve">
+    <value>مهمته {0} محذوفة أيضًا. استعدها أولًا.</value>
+  </data>
+  <data name="DeletedWithinParentTask" xml:space="preserve">
+    <value>المهمة {0} التي هي فرعية منها محذوفة أيضًا. استعدها أولًا.</value>
+  </data>
+  <data name="DeletedWithinProject" xml:space="preserve">
+    <value>مشروعه {0} محذوف أيضًا. استعده أولًا.</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>مزيد من الإجراءات</value>
+  </data>
+  <data name="ActivityAttachmentRestored" xml:space="preserve">
+    <value>استعاد المرفق {0}</value>
+  </data>
+  <data name="ActivityReviewAttachmentRestored" xml:space="preserve">
+    <value>أعاد {0} إلى المراجعة</value>
+  </data>
+  <data name="RefusalSearchTooLong" xml:space="preserve">
+    <value>ابحث بما لا يزيد على 200 حرف.</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>البحث</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>ابحث</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>ابحث عن المهام والمشاريع والفرق والأشخاص.</value>
+  </data>
+  <data name="NoSearchResults" xml:space="preserve">
+    <value>لا شيء يطابق «{0}».</value>
+  </data>
+  <data name="SearchKindTask" xml:space="preserve">
+    <value>المهام</value>
+  </data>
+  <data name="SearchKindProject" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="SearchKindTeam" xml:space="preserve">
+    <value>الفرق</value>
+  </data>
+  <data name="SearchKindPerson" xml:space="preserve">
+    <value>الأشخاص</value>
+  </data>
+  <data name="SeeAll" xml:space="preserve">
+    <value>عرض الكل</value>
+  </data>
+  <data name="AllResults" xml:space="preserve">
+    <value>كل النتائج</value>
+  </data>
+  <data name="SearchShowingFirst" xml:space="preserve">
+    <value>يظهر أول {0} من {1}.</value>
+  </data>
+  <data name="RefusalUnknownDraftKind" xml:space="preserve">
+    <value>هذا النوع من المسودات غير محفوظ.</value>
+  </data>
+  <data name="RefusalDraftGone" xml:space="preserve">
+    <value>تم تجاهل هذه المسودة أو نشرها في مكان آخر.</value>
+  </data>
+  <data name="DraftKept" xml:space="preserve">
+    <value>حُفظت المسودة، ولا يراها غيرك.</value>
+  </data>
+  <data name="DiscardDraft" xml:space="preserve">
+    <value>تجاهل المسودة</value>
+  </data>
+  <data name="DiscardDraftIntro" xml:space="preserve">
+    <value>تُحذف المسودة وما رُفع لها من ملفات، ولا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="DraftTaskClosedNote" xml:space="preserve">
+    <value>أُغلقت هذه المهمة بعد أن بدأت هذه المسودة.</value>
+  </data>
+  <data name="Drafts" xml:space="preserve">
+    <value>المسودات</value>
+  </data>
+  <data name="NoDrafts" xml:space="preserve">
+    <value>لا مسودات. ما تكتبه ولم تحفظه أو تنشره بعد يبقى هنا.</value>
+  </data>
+  <data name="DraftAttachmentCount" xml:space="preserve">
+    <value>المرفقات: {0}</value>
+  </data>
+  <data name="DraftDescriptionChangedNote" xml:space="preserve">
+    <value>تغيّر الوصف بعد أن بدأت هذه المسودة. هذا نصه الآن، ومسودتك محفوظة أدناه.</value>
+  </data>
+  <data name="DraftKindDescription" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="DraftKindComment" xml:space="preserve">
+    <value>التعليق</value>
+  </data>
+  <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
+    <value>تُحذف المسودة، وتبقى الصور التي ألصقتها في المهمة. لا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="DraftNotKept" xml:space="preserve">
+    <value>لا تُحفظ هذه المسودة. {0}</value>
+  </data>
+  <data name="CommentDraftUnreadNote" xml:space="preserve">
+    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. نشر تعليق يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
+  </data>
+  <data name="DescriptionDraftUnreadNote" xml:space="preserve">
+    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. حفظ الوصف يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
   </data>
 </root>

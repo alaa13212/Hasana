@@ -39,4 +39,7 @@ public sealed class TaskActivity : ITaskScoped
     public TaskItem Task { get; set; } = null!;
 
     public Person Actor { get; set; } = null!;
+
+    /// <summary>The descriptions before and after, when the entry is a description change that kept them.</summary>
+    public DescriptionRevision? Revision { get; set; }
 }

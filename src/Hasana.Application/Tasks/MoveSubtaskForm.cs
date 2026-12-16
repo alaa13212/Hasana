@@ -7,7 +7,6 @@ public sealed class MoveSubtaskForm : INeighbourMove
 {
     public long SubtaskId { get; set; }
 
-    /// <summary>The id of its parent's section the subtask goes to; null for no section.</summary>
     public long? SectionId { get; set; }
 
     public long? NeighbourId { get; set; }

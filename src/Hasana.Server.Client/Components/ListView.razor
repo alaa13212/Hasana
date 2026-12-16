@@ -1,8 +1,8 @@
 @inherits TaskArrangementBase
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
@@ -15,7 +15,7 @@
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
     {
-        string key = KeyOf(section.Id);
+        string key = SectionKeys.Of(section.Id);
         @if (section.Tasks.Count == 0)
         {
             <section @key="key" class="task-section flex flex-col">
@@ -65,12 +65,10 @@
 
     private readonly HashSet<long> _expanded = new();
 
-    private static string HandleId(TaskRow task) => $"task-handle-{task.Id}";
-
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>
     {
-        <ul id="@($"tasks-{KeyOf(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
+        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
             @Rows(section.Tasks, Detail.CanEdit)
         </ul>
         @if (section.Tasks.Count == 0)
@@ -92,10 +90,7 @@
                     <span class="task-tools" @onclick:stopPropagation>
                         @if (canDrag)
                         {
-                            <button id="@HandleId(task)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", task.Name]" title="@Localizer["DragToMove"]"
-                                    @onkeydown="args => NudgeAsync(task, args)">
-                                <Icon Name="IconName.GripVertical" Class="size-4"/>
-                            </button>
+                            <DragHandle Id="@HandleIdOf(task)" Name="@task.Name" OnKeyDown="args => NudgeItemAsync(task, args)"/>
                         }
                         @if (task.SubtaskCount > 0)
                         {
@@ -136,15 +131,5 @@
     {
         if (!_expanded.Remove(task.Id))
             _expanded.Add(task.Id);
-    }
-
-    /// <summary>Moves a task one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
-    private async Task NudgeAsync(TaskRow task, KeyboardEventArgs args)
-    {
-        if (args.Key is not ("ArrowUp" or "ArrowDown") || ShownSections.ToList().PlaceBeside(task.Id, args.Key == "ArrowUp") is not { } place)
-            return;
-
-        await MoveAsync(place);
-        await Elements.FocusAsync(HandleId(task));
     }
 }

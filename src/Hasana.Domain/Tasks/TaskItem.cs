@@ -1,11 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +17,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(ProjectId))]
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
-public sealed class TaskItem : ISectioned, IWorkRecord
+public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -77,6 +79,18 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>The id of the person named when the task was sent to their team, for its lead or Dispatchers to decide on.</summary>
     public long? SuggestedAssigneeId { get; set; }
 
+    /// <summary>The id of the task whose deletion took this subtask with it; null for a task deleted on its own.</summary>
+    public long? DeletedWithTaskId { get; set; }
+
+    /// <summary>The id of the project whose deletion took this task and its subtasks with it; null for a task deleted on its own.</summary>
+    public long? DeletedWithProjectId { get; set; }
+
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
+
+    /// <summary>The folded name of the task, which search ranks by.</summary>
+    public string NameSearchText { get; set; } = string.Empty;
+
     public Project Project { get; set; } = null!;
 
     public Person? Assignee { get; set; }
@@ -121,6 +135,14 @@ public sealed class TaskItem : ISectioned, IWorkRecord
     /// <summary>Whether the task has waited in Intake longer than <paramref name="targetWorkingDays" /> working days in <paramref name="calendar" />.</summary>
     public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
         IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
+
+    /// <summary>Brings a deleted task back, no longer marked as gone with a task or project.</summary>
+    public override void Restore()
+    {
+        base.Restore();
+        DeletedWithTaskId = null;
+        DeletedWithProjectId = null;
+    }
 
     /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen.</summary>
     public void SetStatus(WorkStatus status, DateTimeOffset now)
@@ -218,6 +240,13 @@ public sealed class TaskItem : ISectioned, IWorkRecord
 
         DueDate = dueDate;
         return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null);
+    }
+
+    /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown)
+    {
+        SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
+        NameSearchText = SearchFolding.Index(Name);
     }
 
     private bool DidPassRequested(DateOnly? from, DateOnly? to) =>

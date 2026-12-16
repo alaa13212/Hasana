@@ -2,18 +2,32 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Decisions
+@using Hasana.Application.Deletion
+@using Hasana.Application.Drafts
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Drafts
+@using Hasana.Server.Client.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
+@inject IDeletionService Deletion
+@inject IDraftService Drafts
+@inject TimeProvider Clock
+@inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="RefreshAsync"/>
+@if (Me is not null)
+{
+    <LiveWatch Item="@(new LiveItem(LiveItemKind.Drafts, Me.Id))" OnChanged="DraftChangedAsync"/>
+}
 @if (_parent is { Id: var watchedParentId })
 {
     <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, watchedParentId))" OnChanged="RefreshAsync"/>
@@ -37,7 +51,17 @@
             {
                 <h2 class="text-muted text-sm font-medium">@Localizer["TaskPane"]</h2>
             }
-            <ActionButton Id="close-task" Class="btn-ghost btn-sm btn-square" Text="@Localizer["CloseTask"]" Icon="IconName.Close" AriaLabel="@Localizer["CloseTask"]" OnClick="OnClose"/>
+            <div class="flex items-center gap-1">
+                @if (_task is { CanDelete: true })
+                {
+                    <MoreActionsMenu Id="task-actions" @bind-IsOpen="_isMenuOpen">
+                        <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
+                            <Message>@Localizer.WithUserText("DeleteTaskIntro", _task.Name, DeletionRetention.DAYS)</Message>
+                        </ConfirmButton>
+                    </MoreActionsMenu>
+                }
+                <ActionButton Id="close-task" Class="btn-ghost btn-sm btn-square" Text="@Localizer["CloseTask"]" Icon="IconName.Close" AriaLabel="@Localizer["CloseTask"]" OnClick="OnClose"/>
+            </div>
         </div>
         @if (_task is { } titled)
         {
@@ -171,12 +195,14 @@
 
             @if (task.CanEdit)
             {
+                <fieldset class="contents" disabled="@(!_keeper.CanTakeTyping)">
                 <RefusalForm Id="task-form" Model="_description" Send="SaveDescriptionAsync" SubmitText="@Localizer["SaveTask"]" Class="task-form" OnAccepted="ReloadDescriptionAsync" OnRefused="RefreshRefusedAsync">
                     <FormSection>
+                        <DraftNotes IdPrefix="task-draft" Kind="DraftKind.Description" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
                         @if (_isDescriptionOvertaken)
                         {
                             <div id="task-description-changed" class="alert alert-warning alert-soft flex flex-col items-stretch gap-2 text-sm" role="status">
-                                <p>@Localizer["DescriptionChangedNote"]</p>
+                                <p>@Localizer[_isDraftOutdated ? "DraftDescriptionChangedNote" : "DescriptionChangedNote"]</p>
                                 <RichTextView Html="@task.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" class="task-description rich-text"/>
                             </div>
                         }
@@ -184,6 +210,11 @@
                                        ImagePlace="@(new AttachmentPlace { TaskId = TaskId })" OnImageSent="ReloadPaneAsync" @bind-Value="_description.Description"/>
                     </FormSection>
                 </RefusalForm>
+                </fieldset>
+                @if (_keeper.Version > 0 || _keeper.NotKept is not null)
+                {
+                    <DraftBar Id="description-draft" Kind="DraftKind.Description" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
+                }
             }
             else
             {
@@ -223,12 +254,17 @@
     private readonly TaskRenameForm _name = new();
     private readonly TaskDescriptionForm _description = new();
     private readonly ReturnTaskForm _return = new();
+    private readonly LiveGuard<string> _nameGuard = new();
+    private readonly LiveGuard<string> _descriptionGuard = new();
+    private DraftKeeper _keeper = null!;
+    private bool _isDraftOutdated;
     private TaskFeed? _feed;
     private TaskDetail? _task;
     private TaskDetail? _parent;
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TeamChoice> _destinations = [];
     private bool _isMissing;
+    private bool _isMenuOpen;
     private bool _isDescriptionOvertaken;
     private bool _isNamePending;
     private bool _isEnterSubmitting;
@@ -252,6 +288,9 @@
     /// <summary>Runs with the id of a subtask or of the parent when the person opens it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     /// <summary>The Decision requests with a recorded decision.</summary>
     private IReadOnlyList<DecisionRequestView> Decided => (_task?.DecisionRequests ?? []).Where(decision => decision.IsDecided).ToList();
@@ -277,20 +316,33 @@
     /// <summary>No team while the task has none, then every team.</summary>
     private IReadOnlyList<long?> TeamIds => [.. _task!.AssigneeTeam is null ? new long?[] { null } : [], .. _destinations.Select(team => (long?)team.Id)];
 
+    public override async ValueTask DisposeAsync()
+    {
+        await _keeper.DisposeAsync();
+        await base.DisposeAsync();
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
+        _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _isNamePending = SelectName;
         if (!await FetchAsync())
             return;
 
         ResetName();
         ResetDescription();
+        await RestoreDraftAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        _keeper.Notice();
         if (firstRender)
+        {
             await Elements.EnableResizingAsync(RESIZER_ID);
+            await _keeper.SaveWhenHiddenAsync(Document);
+        }
 
         if (_task is not { CanEdit: true })
             return;
@@ -317,22 +369,45 @@
     /// <summary>Shows what another person changed, leaving alone a name or description being typed.</summary>
     private async Task RefreshAsync()
     {
-        string? name = _task?.Name;
+        bool wasMissing = _isMissing;
+        bool couldEdit = _task is { CanEdit: true };
         if (!await FetchAsync())
             return;
 
-        if (_name.Name == name)
+        if (wasMissing)
+        {
+            ResetName();
+            ResetDescription();
+            await RestoreDraftAsync();
+            return;
+        }
+
+        if (_nameGuard.ShouldFill(_task!.Name, _name.Name))
             ResetName();
 
-        if (_task!.Description == _description.PreviousDescription)
+        if (!couldEdit && _task.CanEdit)
+        {
+            ResetDescription();
+            await RestoreDraftAsync();
+            return;
+        }
+
+        if (!_task.CanEdit)
+            _keeper.Stop();
+
+        if (_task.Description == _description.PreviousDescription)
             return;
 
-        if (_description.Description == _description.PreviousDescription || _description.Description == _task.Description)
+        if (_descriptionGuard.ShouldFill(_task.Description, _description.Description))
+        {
             ResetDescription();
+            _keeper.Restart();
+        }
         else
         {
             _description.PreviousDescription = _task.Description;
             _isDescriptionOvertaken = true;
+            _isDraftOutdated = false;
         }
     }
 
@@ -373,12 +448,14 @@
             _description.Description = string.Empty;
             _description.PreviousDescription = string.Empty;
             _isDescriptionOvertaken = false;
+            _keeper.Stop();
             _return.Note = string.Empty;
             _isMissing = true;
             return false;
         }
 
         _return.TaskId = TaskId;
+        _isMissing = false;
         return true;
     }
 
@@ -402,6 +479,7 @@
     {
         _name.TaskId = _task!.Id;
         _name.Name = _task.Name;
+        _nameGuard.Filled(_task.Name);
     }
 
     private void ResetDescription()
@@ -409,6 +487,7 @@
         _description.TaskId = _task!.Id;
         _description.Description = _task.Description;
         _description.PreviousDescription = _task.Description;
+        _descriptionGuard.Filled(_task.Description);
         _isDescriptionOvertaken = false;
     }
 
@@ -422,18 +501,48 @@
     /// <summary>Reloads after the description was saved, so it shows what the server kept.</summary>
     private async Task ReloadDescriptionAsync()
     {
-        await ReloadPaneAsync();
-        ResetDescription();
+        try
+        {
+            await ReloadPaneAsync();
+            ResetDescription();
+        }
+        finally
+        {
+            _keeper.Start(0);
+            _keeper.Resume();
+        }
     }
+
+    /// <summary>Puts the person's draft of the description back in the editor.</summary>
+    private Task RestoreDraftAsync() => _task is { CanEdit: true } ? _keeper.RestoreAsync() : Task.CompletedTask;
+
+    private void ShowDraft(DraftView draft)
+    {
+        _description.Description = draft.Text;
+        _description.PreviousDescription = _task!.Description;
+        _isDescriptionOvertaken = draft.IsDescriptionChanged;
+        _isDraftOutdated = draft.IsDescriptionChanged;
+    }
+
+    private SaveDraftForm Snapshot() => new() { TaskId = TaskId, Kind = DraftKind.Description, Text = _description.Description };
+
+    /// <summary>Shows what another tab or device did to the draft.</summary>
+    private Task DraftChangedAsync() => _task is { CanEdit: true } ? _keeper.FollowAsync() : Task.CompletedTask;
 
     private Task<string> PreviewAsync(string markdown) => TaskService.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
     private Task SaveNameAsync(TaskRenameForm form) => TaskService.RenameTaskAsync(form, CancellationToken.None);
 
-    private Task SaveDescriptionAsync(TaskDescriptionForm form) => TaskService.DescribeTaskAsync(form, CancellationToken.None);
+    private Task SaveDescriptionAsync(TaskDescriptionForm form) => _keeper.PostAsync(() => TaskService.DescribeTaskAsync(form, CancellationToken.None));
 
     /// <summary>Reads the task again when a save was refused for a description the person has not seen.</summary>
     private Task RefreshRefusedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.DescriptionChanged ? RefreshAsync() : Task.CompletedTask;
+
+    private Task DeleteAsync()
+    {
+        _isMenuOpen = false;
+        return ChangeAsync(() => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
+    }
 
     private Task SetStatusAsync(WorkStatus status) =>
         ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));

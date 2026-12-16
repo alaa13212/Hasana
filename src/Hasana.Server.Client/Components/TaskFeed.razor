@@ -43,12 +43,12 @@
             </div>
         }
         <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
-                  ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")">
+                  ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="@(entry => entry)">
             <ItemTemplate Context="entry">
                 @if (entry.Change is { } change)
                 {
                     <span class="feed-mark" aria-hidden="true"></span>
-                    <span class="list-col-grow"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/></span>
+                    <span class="list-col-grow"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/> <DescriptionChanges Entry="change" TaskId="TaskId"/></span>
                 }
                 else if (entry.Step is { } step)
                 {

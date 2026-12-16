@@ -96,6 +96,27 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_task_dropped_into_the_group_in_no_section_just_after_a_live_update_hid_it_is_still_sent()
+    {
+        UseLanguage("en");
+        ProjectDetail hidden = _launch with { Sections = [_launch.Sections[0] with { Tasks = [] }, _launch.Sections[1]] };
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in new IRenderedComponent<TaskArrangementBase>[]
+                 {
+                     Render<ListView>(parameters => parameters.Add(page => page.Detail, hidden)),
+                     Render<Board>(parameters => parameters.Add(page => page.Detail, hidden)),
+                 })
+        {
+            Server.ClearCalls();
+
+            await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(DefaultServerAnswers.REVIEW_TASK, null, 1)));
+
+            MoveTaskForm sent = Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default)));
+            Assert.Equal((DefaultServerAnswers.REVIEW_TASK, (long?)null, (long?)null), (sent.TaskId, sent.SectionId, sent.NeighbourId));
+        }
+    }
+
+    [Fact]
     public void Someone_who_may_not_change_a_project_gets_no_section_controls()
     {
         UseLanguage("en");
@@ -135,18 +156,21 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_section_s_new_name_being_typed_is_kept_when_the_project_is_read_again_and_one_given_by_someone_else_replaces_it()
+    public void A_section_s_new_name_being_typed_is_kept_when_someone_else_renames_it_and_an_untouched_one_follows()
     {
         UseLanguage("en");
         IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, _launch));
+        SectionView buffed = _launch.Sections[1] with { Name = "Buff" };
+        list.Render(parameters => parameters.Add(view => view.Detail, _launch with { Sections = [_launch.Sections[0], buffed] }));
+        Assert.Equal("Buff", list.Find("#section-edit-31-name").GetAttribute("value"));
         list.Find("#section-edit-31-name").Change("Finis");
 
         list.Render(parameters => parameters.Add(view => view.Detail, _launch with { IsPinned = true }));
         Assert.Equal("Finis", list.Find("#section-edit-31-name").GetAttribute("value"));
 
-        SectionView renamed = _launch.Sections[1] with { Name = "Buff" };
+        SectionView renamed = _launch.Sections[1] with { Name = "Shine" };
         list.Render(parameters => parameters.Add(view => view.Detail, _launch with { Sections = [_launch.Sections[0], renamed] }));
-        Assert.Equal("Buff", list.Find("#section-edit-31-name").GetAttribute("value"));
+        Assert.Equal("Finis", list.Find("#section-edit-31-name").GetAttribute("value"));
     }
 
     [Fact]

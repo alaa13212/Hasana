@@ -1,0 +1,222 @@
+using Bunit;
+using Hasana.Application.Deletion;
+using Hasana.Application.People;
+using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class DeletionScreenTests : LocalisedContextBase
+{
+    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
+    private static readonly DateTimeOffset DELETED = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
+    private static readonly PersonSummary MONA = new(7, "Mona Al-Saud", "mona@alnoor.example");
+
+    public DeletionScreenTests()
+    {
+        ComponentFactories.AddStub<ProjectFields>();
+        ComponentFactories.AddStub<ProjectTags>();
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DELETED));
+    }
+
+    [Theory]
+    [InlineData("en", "Deleted items", "Task", "Restore", "Purge", "Nothing is deleted.")]
+    [InlineData("ar", "العناصر المحذوفة", "مهمة", "استعادة", "محو نهائي", "لا شيء محذوف.")]
+    public void An_admin_restores_and_purges_what_is_deleted_in_their_language(string code, string title, string kind, string restore, string purge, string empty)
+    {
+        UseLanguage(code);
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+            [new DeletedItem(DeletedKind.Task, 21, "Set up the rig", "Launch", MONA, DELETED, DELETED.AddDays(30), null)]);
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        Assert.Equal(title, page.Find("h1").TextContent);
+        Assert.Equal(kind, page.Find("#deleted-Task-21 .badge").TextContent);
+        Assert.Contains("Set up the rig", page.Find("#deleted-Task-21").TextContent, StringComparison.Ordinal);
+        Assert.Equal(restore, page.Find("#restore-Task-21").TextContent.Trim());
+        Assert.Equal(purge, page.Find("#purge-Task-21").TextContent.Trim());
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default), []);
+        page.Find("#restore-Task-21").Click();
+
+        DeletedItemForm sent = Assert.Single(Server.Sent<IDeletionService, DeletedItemForm>(service => service.RestoreAsync(default!, default)));
+        Assert.Equal((DeletedKind.Task, 21L), (sent.Kind, sent.Id));
+        Assert.Equal(empty, page.Find("p.text-muted").TextContent);
+    }
+
+    [Fact]
+    public void Purging_asks_first_and_then_removes_the_item_for_good()
+    {
+        UseLanguage("en");
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+            [new DeletedItem(DeletedKind.Project, 3, "Launch", "Art", MONA, DELETED, DELETED.AddDays(30), null)]);
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        page.Find("#purge-Project-3").Click();
+        Assert.Empty(Server.CallsTo<IDeletionService>(service => service.PurgeAsync(default!, default)));
+        page.Find("#purge-Project-3-confirm").Click();
+
+        DeletedItemForm sent = Assert.Single(Server.Sent<IDeletionService, DeletedItemForm>(service => service.PurgeAsync(default!, default)));
+        Assert.Equal((DeletedKind.Project, 3L), (sent.Kind, sent.Id));
+    }
+
+    [Theory]
+    [InlineData("en", DeletedKind.Task, DeletedKind.Project, "Launch", "Its project Launch is deleted too. Restore that first.")]
+    [InlineData("ar", DeletedKind.Task, DeletedKind.Project, "Launch", "مشروعه Launch محذوف أيضًا. استعده أولًا.")]
+    [InlineData("en", DeletedKind.Task, DeletedKind.Task, "Set up the rig", "Its parent task Set up the rig is deleted too. Restore that first.")]
+    [InlineData("ar", DeletedKind.Task, DeletedKind.Task, "Set up the rig", "المهمة Set up the rig التي هي فرعية منها محذوفة أيضًا. استعدها أولًا.")]
+    [InlineData("en", DeletedKind.Attachment, DeletedKind.Task, "Set up the rig", "Its task Set up the rig is deleted too. Restore that first.")]
+    [InlineData("ar", DeletedKind.Comment, DeletedKind.Task, "Set up the rig", "مهمته Set up the rig محذوفة أيضًا. استعدها أولًا.")]
+    [InlineData("en", DeletedKind.Attachment, DeletedKind.Comment, "Looks good", "Its comment Looks good is deleted too. Restore that first.")]
+    [InlineData("ar", DeletedKind.Attachment, DeletedKind.Comment, "Looks good", "تعليقه Looks good محذوف أيضًا. استعده أولًا.")]
+    public void An_item_says_which_deleted_item_has_to_come_back_first_and_cannot_be_restored_yet(string code, DeletedKind kind, DeletedKind container, string name, string note)
+    {
+        UseLanguage(code);
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+            [new DeletedItem(kind, 5, "hero.png", "Sketch", MONA, DELETED, DELETED.AddDays(30), new DeletedContainer(container, name))]);
+
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        Assert.True(page.Find($"#restore-{kind}-5").HasAttribute("disabled"));
+        Assert.Contains(note, page.Find($"#deleted-{kind}-5").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "Comment with files only")]
+    [InlineData("ar", "تعليق بملفات فقط")]
+    public void A_comment_of_files_alone_is_named_by_its_files_and_when_it_is_the_deleted_one_in_a_row_too(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+        [
+            new DeletedItem(DeletedKind.Comment, 5, string.Empty, "Set up the rig", MONA, DELETED, DELETED.AddDays(30), null),
+            new DeletedItem(DeletedKind.Attachment, 6, "hero.png", "Set up the rig", MONA, DELETED, DELETED.AddDays(30), new DeletedContainer(DeletedKind.Comment, string.Empty)),
+        ]);
+
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        Assert.Contains(words, page.Find("#deleted-Comment-5").TextContent, StringComparison.Ordinal);
+        Assert.Contains(words, page.Find("#deleted-Attachment-6").TextContent, StringComparison.Ordinal);
+        Assert.False(page.Find("#restore-Comment-5").HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("en", "Launch and what goes with it are removed for good. This cannot be undone.", "Deleted items are kept for 30 days")]
+    [InlineData("ar", "يُمحى Launch وما يتبعه نهائيًا. لا يمكن التراجع عن ذلك.", "تبقى العناصر المحذوفة 30 يومًا")]
+    public void The_purge_dialog_names_what_goes_and_the_page_says_how_long_deleted_items_are_kept(string code, string warning, string intro)
+    {
+        UseLanguage(code);
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+            [new DeletedItem(DeletedKind.Project, 3, "Launch", "Art", MONA, DELETED, DELETED.AddDays(30), null)]);
+
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        Assert.Contains(warning, page.Find("#purge-Project-3-dialog").TextContent, StringComparison.Ordinal);
+        Assert.Contains(intro, page.Find("main, div").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "Only a workspace admin can do this.")]
+    [InlineData("ar", "لا يستطيع ذلك إلا مسؤول مساحة العمل.")]
+    public void A_member_is_told_the_deleted_list_is_not_theirs(string code, string refusal)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(MEMBER));
+
+        Assert.Equal(refusal, page.Find("p").TextContent);
+        Assert.Empty(page.FindAll("li"));
+        Assert.Empty(Server.CallsTo<IDeletionService>(service => service.GetDeletedAsync(default)));
+    }
+
+    [Fact]
+    public void The_deleted_list_fits_a_phone()
+    {
+        UseLanguage("en");
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+            [new DeletedItem(DeletedKind.Attachment, 9, "hero.png", "Set up the rig", MONA, DELETED, DELETED.AddDays(30), null)]);
+
+        AssertFitsAPhone(Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN)));
+    }
+
+    [Theory]
+    [InlineData("en", "Delete task", "for 30 days")]
+    [InlineData("ar", "حذف المهمة", "خلال 30 يومًا")]
+    public void Whoever_may_delete_a_task_confirms_before_it_goes(string code, string label, string days)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { CanDelete = true });
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
+
+        pane.Find("#task-actions-button").Click();
+        Assert.Equal(label, pane.Find("#delete-task").TextContent);
+        Assert.Contains(days, pane.Find("#delete-task-dialog").TextContent, StringComparison.Ordinal);
+        Assert.Empty(Server.CallsTo<IDeletionService>(service => service.DeleteTaskAsync(0, default)));
+        pane.Find("#delete-task-confirm").Click();
+
+        Assert.Equal([DefaultServerAnswers.SETUP_TASK], Server.Sent<IDeletionService, long>(service => service.DeleteTaskAsync(0, default)));
+    }
+
+    [Fact]
+    public void Someone_who_may_not_delete_a_task_is_offered_no_button()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
+
+        Assert.Empty(pane.FindAll("#task-actions-button"));
+        Assert.Empty(pane.FindAll("#delete-task"));
+    }
+
+    [Theory]
+    [InlineData("en", "Delete project", "The project Launch and the tasks that live only in it are deleted", "for 30 days")]
+    [InlineData("ar", "حذف المشروع", "يُحذف المشروع Launch", "خلال 30 يومًا")]
+    public void Whoever_may_delete_a_project_confirms_before_it_goes_and_leaves_its_page(string code, string label, string intro, string days)
+    {
+        UseLanguage(code);
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { CanDelete = true });
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+
+        page.Find("#project-actions-button").Click();
+        Assert.Equal(label, page.Find("#delete-project").TextContent);
+        Assert.Contains(intro, page.Find("#delete-project-dialog").TextContent, StringComparison.Ordinal);
+        Assert.Contains(days, page.Find("#delete-project-dialog").TextContent, StringComparison.Ordinal);
+        page.Find("#delete-project-confirm").Click();
+
+        Assert.Equal([DefaultServerAnswers.LAUNCH], Server.Sent<IDeletionService, long>(service => service.DeleteProjectAsync(0, default)));
+        Assert.EndsWith(ProjectsPage.ROUTE, Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_project_nobody_present_may_delete_has_no_button()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL);
+
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+
+        Assert.Empty(page.FindAll("#project-actions-button"));
+        Assert.Empty(page.FindAll("#delete-project"));
+    }
+
+    [Fact]
+    public void The_task_pane_with_its_menu_open_fits_a_phone()
+    {
+        UseLanguage("ar");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { CanDelete = true });
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
+
+        pane.Find("#task-actions-button").Click();
+
+        AssertFitsAPhone(pane);
+    }
+}

@@ -1,3 +1,4 @@
+using System.Text;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.RichText;
@@ -18,6 +19,7 @@ internal static class MarkdownExtensions
         .UsePipeTables()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
         .UseTaskLists()
+        .UsePreciseSourceLocation()
         .Use<MentionExtension>()
         .Build();
 
@@ -38,6 +40,47 @@ internal static class MarkdownExtensions
         }
 
         return mentions;
+    }
+
+    /// <summary>
+    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment unless
+    ///     <paramref name="isMentionKept" />. Removes from the document the links it leaves out.
+    /// </summary>
+    public static string PlainText(this MarkdownDocument document, bool isMentionKept = false)
+    {
+        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !isMentionKept && MentionLink.TryParse(link.Url, out _)).ToList())
+            link.Remove();
+
+        StringBuilder text = new();
+        foreach (MarkdownObject node in document.Descendants())
+        {
+            switch (node)
+            {
+                case LeafBlock { Inline: null } block:
+                    text.Append(' ').Append(block.Lines.ToString()).Append(' ');
+                    break;
+                case LeafBlock:
+                    text.Append(' ');
+                    break;
+                case LiteralInline literal:
+                    text.Append(literal.Content.ToString());
+                    break;
+                case CodeInline code:
+                    text.Append(code.Content);
+                    break;
+                case AutolinkInline autolink when !MentionLink.TryParse(autolink.Url, out _):
+                    text.Append(autolink.Url);
+                    break;
+                case HtmlEntityInline entity:
+                    text.Append(entity.Transcoded.ToString());
+                    break;
+                case LineBreakInline:
+                    text.Append(' ');
+                    break;
+            }
+        }
+
+        return text.ToString();
     }
 
     /// <summary>The ids of the attachments the document links to or shows, each once.</summary>
@@ -62,6 +105,62 @@ internal static class MarkdownExtensions
             autolink.ReplaceBy(new LiteralInline(autolink.Url));
 
         return Markdown.ToHtml(document, PIPELINE);
+    }
+
+    /// <summary>
+    ///     The text of <paramref name="markdown" /> as written, with every Hasana link replaced by the text of its item in
+    ///     <paramref name="names" /> or, for a private item, by the mark of its kind, and every link definition that holds a Hasana address
+    ///     left out. <paramref name="document" /> is the syntax tree of <paramref name="markdown" />.
+    /// </summary>
+    public static string NameMentions(this MarkdownDocument document, string markdown, MentionNames names) =>
+        ReplaceSpans(markdown, Outermost(MentionReplacements(document, names)));
+
+    private static List<SpanReplacement> MentionReplacements(MarkdownDocument document, MentionNames names)
+    {
+        Mentioned mentioned = new(names.Items);
+        List<SpanReplacement> found = new();
+        foreach (LinkInline link in document.Descendants<LinkInline>())
+        {
+            if (!MentionLink.TryParseKind(link.Url, out MentionKind kind))
+                continue;
+
+            LinkedItem item = mentioned.Show(kind, link);
+            found.Add(new SpanReplacement(link.Span, item.PrivateKind is null ? names.Marks.NameStart + item.Text + names.Marks.NameEnd : names.Marks.Of(kind)));
+        }
+
+        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url)))
+            found.Add(new SpanReplacement(definition.Span, string.Empty));
+
+        return found;
+    }
+
+    private static List<SpanReplacement> Outermost(List<SpanReplacement> found)
+    {
+        List<SpanReplacement> outermost = new();
+        int lastEnd = -1;
+        foreach (SpanReplacement replacement in found.OrderBy(item => item.Span.Start))
+        {
+            if (replacement.Span.Start <= lastEnd)
+                continue;
+
+            outermost.Add(replacement);
+            lastEnd = replacement.Span.End;
+        }
+
+        return outermost;
+    }
+
+    private static string ReplaceSpans(string markdown, List<SpanReplacement> replacements)
+    {
+        StringBuilder text = new(markdown.Length);
+        int position = 0;
+        foreach (SpanReplacement replacement in replacements)
+        {
+            text.Append(markdown, position, replacement.Span.Start - position).Append(replacement.Text);
+            position = replacement.Span.Start + replacement.Span.Length;
+        }
+
+        return text.Append(markdown, position, markdown.Length - position).ToString();
     }
 
     private static void Settle(LinkInline link, Mentioned mentioned)
@@ -109,4 +208,7 @@ internal static class MarkdownExtensions
             return !link.IsImage && item.File == AttachmentDisplay.Image ? item with { File = AttachmentDisplay.Browser } : item;
         }
     }
+
+    /// <summary>The text that stands in a document for the characters of <paramref name="Span" />.</summary>
+    private readonly record struct SpanReplacement(SourceSpan Span, string Text);
 }

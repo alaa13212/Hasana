@@ -1150,7 +1150,7 @@
     <value>This comment is no longer there. Reload the page.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>Only a comment's author can delete or restore it.</value>
+    <value>Only a comment's author can delete it, and only its author or a workspace admin can restore it.</value>
   </data>
   <data name="NoComments" xml:space="preserve">
     <value>No comments yet.</value>
@@ -1208,6 +1208,36 @@
   </data>
   <data name="ActivityRenamed" xml:space="preserve">
     <value>renamed the task from “{0}” to “{1}”</value>
+  </data>
+  <data name="ViewChanges" xml:space="preserve">
+    <value>View changes</value>
+  </data>
+  <data name="DescriptionChanges" xml:space="preserve">
+    <value>Description changes</value>
+  </data>
+  <data name="DiffUnchangedLines" xml:space="preserve">
+    <value>Unchanged lines: {0}</value>
+  </data>
+  <data name="CopyEarlierText" xml:space="preserve">
+    <value>Copy earlier text</value>
+  </data>
+  <data name="RefusalUnknownDescriptionChange" xml:space="preserve">
+    <value>This change is no longer in the history.</value>
+  </data>
+  <data name="DiffNothingVisible" xml:space="preserve">
+    <value>Nothing you can see changed in the description.</value>
+  </data>
+  <data name="DiffAddedBlankLine" xml:space="preserve">
+    <value>Added blank line</value>
+  </data>
+  <data name="DiffRemovedBlankLine" xml:space="preserve">
+    <value>Removed blank line</value>
+  </data>
+  <data name="DiffAddedLineBreak" xml:space="preserve">
+    <value>Added line break</value>
+  </data>
+  <data name="DiffRemovedLineBreak" xml:space="preserve">
+    <value>Removed line break</value>
   </data>
   <data name="ActivityDescriptionChanged" xml:space="preserve">
     <value>changed the description</value>
@@ -2200,7 +2230,7 @@
     <value>The title is too long.</value>
   </data>
   <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
-    <value>A deliverable with files or links cannot be removed.</value>
+    <value>A deliverable with files or links, including removed ones that can still be restored, cannot be removed.</value>
   </data>
   <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
     <value>The attachments changed. Look at them again before approving.</value>
@@ -2615,5 +2645,185 @@
   </data>
   <data name="PickTeammate" xml:space="preserve">
     <value>Pick a teammate</value>
+  </data>
+  <data name="ActivityTaskDeleted" xml:space="preserve">
+    <value>deleted the task</value>
+  </data>
+  <data name="ActivityTaskRestored" xml:space="preserve">
+    <value>restored the task</value>
+  </data>
+  <data name="ActivitySubtaskDeleted" xml:space="preserve">
+    <value>deleted the subtask “{0}”</value>
+  </data>
+  <data name="ActivitySubtaskRestored" xml:space="preserve">
+    <value>restored the subtask “{0}”</value>
+  </data>
+  <data name="RefusalTaskDeleteNotAllowed" xml:space="preserve">
+    <value>Only the task’s Requester, or whoever created it when it has none, a lead or Dispatcher of its team or a team above, or a workspace admin can delete it.</value>
+  </data>
+  <data name="RefusalProjectDeleteNotAllowed" xml:space="preserve">
+    <value>Only the lead of the project’s team or of a team above, or a workspace admin, can delete a project.</value>
+  </data>
+  <data name="RefusalUnknownDeletedItem" xml:space="preserve">
+    <value>That item is not on the deleted list.</value>
+  </data>
+  <data name="RefusalDeletedWithin" xml:space="preserve">
+    <value>A comment, task or project it belongs to is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeleteTask" xml:space="preserve">
+    <value>Delete task</value>
+  </data>
+  <data name="DeleteTaskIntro" xml:space="preserve">
+    <value>{0} and its subtasks leave every project. A workspace admin can restore them for {1} days; nobody is told.</value>
+  </data>
+  <data name="DeleteProject" xml:space="preserve">
+    <value>Delete project</value>
+  </data>
+  <data name="DeleteProjectIntro" xml:space="preserve">
+    <value>The project {0} and the tasks that live only in it are deleted. A task another project lists moves to that project. A workspace admin can restore it for {1} days.</value>
+  </data>
+  <data name="DeletedItems" xml:space="preserve">
+    <value>Deleted items</value>
+  </data>
+  <data name="DeletedIntro" xml:space="preserve">
+    <value>Deleted items are kept for {0} days, then purged for good. Restoring one brings it back exactly as it was.</value>
+  </data>
+  <data name="NoDeletedItems" xml:space="preserve">
+    <value>Nothing is deleted.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Purge" xml:space="preserve">
+    <value>Purge</value>
+  </data>
+  <data name="PurgeIntro" xml:space="preserve">
+    <value>{0} and what goes with it are removed for good. This cannot be undone.</value>
+  </data>
+  <data name="DeletedOnBy" xml:space="preserve">
+    <value>Deleted {0:d} by {1}, purged {2:d}</value>
+  </data>
+  <data name="DeletedIn" xml:space="preserve">
+    <value>In {0}</value>
+  </data>
+  <data name="DeletedKindTask" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="DeletedKindProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="DeletedKindAttachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="DeletedKindComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="NoCommentWords" xml:space="preserve">
+    <value>Comment with files only</value>
+  </data>
+  <data name="DeletedWithinComment" xml:space="preserve">
+    <value>Its comment {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinTask" xml:space="preserve">
+    <value>Its task {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinParentTask" xml:space="preserve">
+    <value>Its parent task {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinProject" xml:space="preserve">
+    <value>Its project {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="ActivityAttachmentRestored" xml:space="preserve">
+    <value>restored the attachment {0}</value>
+  </data>
+  <data name="ActivityReviewAttachmentRestored" xml:space="preserve">
+    <value>restored {0} to the review</value>
+  </data>
+  <data name="RefusalSearchTooLong" xml:space="preserve">
+    <value>Search for at most 200 characters.</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>Search tasks, projects, teams and people.</value>
+  </data>
+  <data name="NoSearchResults" xml:space="preserve">
+    <value>Nothing matches “{0}”.</value>
+  </data>
+  <data name="SearchKindTask" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="SearchKindProject" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="SearchKindTeam" xml:space="preserve">
+    <value>Teams</value>
+  </data>
+  <data name="SearchKindPerson" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="SeeAll" xml:space="preserve">
+    <value>See all</value>
+  </data>
+  <data name="AllResults" xml:space="preserve">
+    <value>All results</value>
+  </data>
+  <data name="SearchShowingFirst" xml:space="preserve">
+    <value>Showing the first {0} of {1}.</value>
+  </data>
+  <data name="RefusalUnknownDraftKind" xml:space="preserve">
+    <value>This kind of draft is not kept.</value>
+  </data>
+  <data name="RefusalDraftGone" xml:space="preserve">
+    <value>This draft was discarded or posted somewhere else.</value>
+  </data>
+  <data name="DraftKept" xml:space="preserve">
+    <value>Draft saved. Only you can see it.</value>
+  </data>
+  <data name="DiscardDraft" xml:space="preserve">
+    <value>Discard draft</value>
+  </data>
+  <data name="DiscardDraftIntro" xml:space="preserve">
+    <value>The draft and the files uploaded for it are removed. This can't be undone.</value>
+  </data>
+  <data name="DraftTaskClosedNote" xml:space="preserve">
+    <value>This task was closed after you started this draft.</value>
+  </data>
+  <data name="Drafts" xml:space="preserve">
+    <value>Drafts</value>
+  </data>
+  <data name="NoDrafts" xml:space="preserve">
+    <value>No drafts. Text you have not saved or posted yet is kept here.</value>
+  </data>
+  <data name="DraftAttachmentCount" xml:space="preserve">
+    <value>Attachments: {0}</value>
+  </data>
+  <data name="DraftDescriptionChangedNote" xml:space="preserve">
+    <value>The description changed after you started this draft. This is how it reads now; your draft is kept below.</value>
+  </data>
+  <data name="DraftKindDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="DraftKindComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
+    <value>The draft is removed. Pictures you pasted stay on the task. This can't be undone.</value>
+  </data>
+  <data name="DraftNotKept" xml:space="preserve">
+    <value>This draft is not being kept. {0}</value>
+  </data>
+  <data name="CommentDraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you type here is not kept. Posting a comment removes the saved draft. Open the task again to load it.</value>
+  </data>
+  <data name="DescriptionDraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you type here is not kept. Saving the description removes the saved draft. Open the task again to load it.</value>
   </data>
 </root>

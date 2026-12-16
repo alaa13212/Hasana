@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Text.Json
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
@@ -131,8 +132,8 @@
             @if (review.CanChange)
             {
                 <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" Model="_request"
-                            Send="ChangeAsync" OnAccepted="OnChanged">
-                    <ReviewRequestFields Request="_request" Options="_options" Review="review"/>
+                            Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="() => Abandon(review)">
+                    <ReviewRequestFields Request="_request" Options="_options" Review="review" Prefill="Prefill"/>
                 </FormDialog>
             }
             @if (review.CanCancel)
@@ -151,7 +152,7 @@
     private readonly Dictionary<long, HandReviewForm> _handForms = new();
     private readonly Dictionary<long, DeclineReviewForm> _declineForms = new();
     private ReviewRequestOptions _options = new([], [], []);
-    private string? _filledWith;
+    private readonly LiveGuard<string> _guard = new();
 
     /// <summary>The task whose review is shown.</summary>
     [Parameter, EditorRequired]
@@ -193,18 +194,10 @@
             .Concat(deliverable.Rounds[^1].Verdicts.Select(verdict => verdict.Reviewer))
             .DistinctBy(person => person.Id);
 
-    private static string StandingOf(DeliverableView deliverable) =>
-        $"{deliverable.Id}:{deliverable.Name}:{deliverable.IsOptional}:{string.Join(',', deliverable.Reviewers.Select(reviewer => reviewer.Person.Id))}:{deliverable.Team?.Id}:{deliverable.Rule}:{deliverable.ApprovalsAsked}";
-
-    /// <summary>Puts the request as it stands in the form, unless it stands as it did when the form was last filled.</summary>
+    /// <summary>Puts the request as it stands in the form, leaving what is being changed there.</summary>
     private void Fill(WorkReviewView review)
     {
-        string standing = string.Join(';', review.Deliverables.Select(StandingOf));
-        if (standing == _filledWith)
-            return;
-
-        _filledWith = standing;
-        _request.Deliverables = review.Deliverables.Select(deliverable => new DeliverableForm
+        List<DeliverableForm> standing = review.Deliverables.Select(deliverable => new DeliverableForm
         {
             Id = deliverable.Id,
             Name = deliverable.Name,
@@ -214,6 +207,18 @@
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
         }).ToList();
+        if (_guard.ShouldFill(Print(standing), Print(_request.Deliverables)))
+            _request.Deliverables = standing;
+    }
+
+    private static string Print(List<DeliverableForm> deliverables) => JsonSerializer.Serialize(deliverables);
+
+    private void Prefill(Action write) => _guard.Prefill(() => Print(_request.Deliverables), write);
+
+    private void Abandon(WorkReviewView review)
+    {
+        _guard.Forget();
+        Fill(review);
     }
 
     private RouteDeliverableForm RouteFormFor(long deliverableId) =>
@@ -259,6 +264,12 @@
     {
         request.TaskId = Detail.Id;
         return Reviews.ChangeRequestAsync(request, CancellationToken.None);
+    }
+
+    private Task ChangedAsync()
+    {
+        _guard.Forget();
+        return OnChanged.InvokeAsync();
     }
 
     private Task CancelAsync() => ActAsync(() => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));

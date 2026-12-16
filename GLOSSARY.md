@@ -234,12 +234,16 @@ A link in Rich text that names a person, task, team or project by id (`hasana:pe
 _Avoid_: Tag, @-name
 
 **Comment**:
-Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, its author can delete and restore it, and a deleted comment shows only to its author.
+Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved; its author can delete and restore it, a workspace admin restores anyone's from the deleted list, and a deleted comment shows only to its author.
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), deleted or restored it or a subtask (on the parent), restored an attachment, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, its deletion and restore, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover.
 _Avoid_: Audit log, Change list (that is the organisation setting and team policy record)
+
+**Description change**:
+An entry of the Activity history for a task's description, which keeps a Description revision, the description as written before and after it. Saves by one person in one mode (human or Agent) within 5 minutes of the entry's first save fold into it, keeping the first before-text and the latest after-text and the time of the first save; a save by anyone else, in the other mode or later starts a new entry, and an edit back to the entry's before-text removes it. "View changes" on the entry opens a read-only inline diff the server computes for the reader, with the Markdown marks as written, the unchanged stretches folded into one line the reader opens in place, added and removed line breaks and blank lines shown, and every Mention and inline attachment shown as its current name or, when the reader may not read it or it no longer exists, as a private item. A change with nothing the reader can see says so in one sentence, and "Copy earlier text" puts the whole earlier description, resolved the same way, on the clipboard. Earlier descriptions are not searched, and putting old text back is done by editing the description.
+_Avoid_: Version
 
 **Requester**:
 The person who asked for a task's work, set when they assign a team; reads the task whatever its projects' visibility, follows it and is told when it closes.
@@ -266,7 +270,7 @@ A person who receives a task's updates and reads it whatever its projects' visib
 _Avoid_: Collaborator
 
 **Live-update watch**:
-A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields or a project's tags is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags or their own drafts is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
@@ -282,11 +286,15 @@ One person's consent for one Agent client to act as them, either Read only or Re
 _Avoid_: Grant, token
 
 **Attachment**:
-A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off removes it for good.
+A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by exactly the people who can read what it is on; an image pasted into text is an attachment too. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off Deletes it: it comes back when an admin restores it, and is gone for good once purged.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
+**Draft**:
+Text a person has typed in a task's description or in a new comment, with the files and links added to that comment, and not yet saved or posted. It is kept on the server for them alone, autosaved and restored on any of their devices, never searched, and never seen by an Agent. A person has at most one of each on a task, and the latest autosave wins. It goes when it is saved or posted, thrown away (which asks first) or cleared back to nothing or to the saved description, and never expires. It is hidden while its author cannot read the task, a description draft also while they may not change it, and returns with that right. The Home page lists them.
+_Avoid_: Unsaved changes, Autosave
+
 **Deleted**:
-A task, project, attachment or comment removed from every view and search but kept for 30 days, during which a workspace admin can restore it (and a comment's author can restore their comment); after that, or when an admin purges it, it is gone for good.
+A task, project, attachment or comment removed from every view and search but kept for 30 days, during which a workspace admin can restore it exactly as it was (a comment's author restores their own too); an admin can purge it at once from the deleted list, and a nightly job purges it once the 30 days pass. A task goes with its subtasks at any depth, and a project with the tasks that live only in it; a task another project lists passes to the next project that lists it, and is Deleted only while every project that lists it is. What went with its parent has no row of its own and returns with it; something Deleted earlier keeps its own row, which names the comment, task or project to restore first and keeps its Restore off until then. Open Review and Decision requests of a Deleted task stop asking. Its Requester (its creator when it has none), a lead or Dispatcher of its Assignee team (the owning project's team without one) or above, or an admin deletes a task; the owning team's lead or above, or an admin, a project. Nobody is told.
 _Avoid_: Trashed, Archived (an archived project stays visible)
 
 ## Inbox
@@ -364,6 +372,24 @@ _Avoid_: Review requester, submitter
 
 **Review due date**:
 The date a reviewer should give a verdict by; a late review is the reviewer's lateness.
+
+## Search
+
+**Search**:
+Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. Matches the searcher cannot open are left out, counts included.
+_Avoid_: Lookup, find box
+
+**Searched text**:
+What search reads of a task: its name, description, comments, verdict comments, deliverable names, Decision questions, contexts, answers, options and trade-offs, text custom field values the searcher may see, and the names of its attachments. Names inside Mentions and inline attachments are not searched.
+_Avoid_: Index text
+
+**Search result**:
+A task, subtask, project, team or person that search found, shown grouped by kind with its total. Comments, attachments and tags are never results of their own.
+_Avoid_: Hit, match
+
+**See all**:
+The link under a group with more results than the preview shows, opening that one kind with up to 100 results.
+_Avoid_: Show more, view all
 
 ## Migration
 

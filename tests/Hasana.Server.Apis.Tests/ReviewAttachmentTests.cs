@@ -2,6 +2,7 @@ using System.Net;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
+using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -70,6 +71,25 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
 
         Assert.Empty((await DeliverableAsync()).Rounds[^1].Attachments!);
         Assert.Contains(ActivityKind.ReviewAttachmentRemoved, await HistoryAsync());
+    }
+
+    [Fact]
+    public async Task A_file_restored_to_a_round_returns_without_touching_the_approvals_given_while_it_was_missing()
+    {
+        await RequestAsync(Asked(_sara, _omar));
+        long id = await AddAsync(_mona);
+        await Files(_mona).Service.RemoveAsync(id, Ct);
+        await VerdictAsync(_sara, Verdict.Approve);
+        DeliverableView before = await DeliverableAsync();
+
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = id }, Ct);
+
+        DeliverableView after = await DeliverableAsync();
+        Assert.Equal(["hero.png"], after.Rounds[^1].Attachments!.Select(file => file.Name));
+        Assert.Equal((before.Approvals, before.Outcome), (after.Approvals, after.Outcome));
+        Assert.Equal(before.WaitingOn.Select(person => person.Id), after.WaitingOn.Select(person => person.Id));
+        Assert.Equal(1, after.Approvals);
+        Assert.DoesNotContain(after.Rounds[^1].Verdicts, verdict => verdict.IsStale);
     }
 
     [Fact]
@@ -279,6 +299,29 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
 
         await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableHasAttachments,
             () => _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [code] }, Ct));
+    }
+
+    [Fact]
+    public async Task A_deliverable_whose_file_was_taken_off_stays_on_the_request_until_the_file_is_purged_and_the_file_can_be_restored()
+    {
+        DeliverableForm code = Asked(_sara);
+        code.Name = "Code";
+        DeliverableForm video = Asked(_omar);
+        video.Name = "Video";
+        await RequestAsync(code, video);
+        DeliverableView held = (await DetailAsync()).Review!.Deliverables[1];
+        long file = await Files(_mona).UploadAsync(new AttachmentPlace { TaskId = _task, DeliverableId = held.Id, Round = 1 }, "take.mp4");
+        await Files(_mona).Service.RemoveAsync(file, Ct);
+        code.Id = (await DetailAsync()).Review!.Deliverables[0].Id;
+        RequestApprovalForm withoutVideo = new() { TaskId = _task, Deliverables = [code] };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableHasAttachments, () => _mona.Reviews.ChangeRequestAsync(withoutVideo, Ct));
+
+        TestWorkspace.Member admin = await _workspace.AddAdminAsync("Amal Admin");
+        IDeletionService deletion = _workspace.Server.Api<IDeletionService>(admin.Browser);
+        Assert.Contains(await deletion.GetDeletedAsync(Ct), item => item.Kind == DeletedKind.Attachment && item.Id == file);
+        await deletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = file }, Ct);
+        Assert.Equal("take.mp4", Assert.Single((await DetailAsync()).Review!.Deliverables[1].Rounds[^1].Attachments!).Name);
     }
 
     [Fact]

@@ -10,7 +10,7 @@ namespace Hasana.Server.Client.Components;
 public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, ActivityView? Change, ReviewStep? Step = null, DecisionStep? Decision = null)
 {
     /// <summary>Whether the entry stays in the feed when it shows comments: every comment, every step of a review, and the changes that say where the task stands.</summary>
-    public bool IsMain => Change is null || Change.Kind is ActivityKind.Created or ActivityKind.Assigned or ActivityKind.AssignedToTeam or ActivityKind.Forwarded or ActivityKind.HandedOff or ActivityKind.ReturnedToIntake or ActivityKind.Declined or ActivityKind.MergedInto or ActivityKind.ReviewCancelled or ActivityKind.DecisionWithdrawn or ActivityKind.StatusChanged;
+    public bool IsMain => Change is null || Change.Kind is ActivityKind.Created or ActivityKind.Assigned or ActivityKind.AssignedToTeam or ActivityKind.Forwarded or ActivityKind.HandedOff or ActivityKind.ReturnedToIntake or ActivityKind.Declined or ActivityKind.TaskDeleted or ActivityKind.TaskRestored or ActivityKind.MergedInto or ActivityKind.ReviewCancelled or ActivityKind.DecisionWithdrawn or ActivityKind.StatusChanged;
 
     /// <summary>Whether the entry is part of a review's back-and-forth.</summary>
     public bool IsOfReview => Step is not null || Decision is not null
@@ -18,7 +18,7 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
                                   or ActivityKind.ReviewRouted or ActivityKind.DecisionRouted
                                   or ActivityKind.ReviewHanded or ActivityKind.ReviewDeclined
                                   or ActivityKind.DecisionChanged or ActivityKind.DecisionWithdrawn
-                                  or ActivityKind.ReviewAttachmentAdded or ActivityKind.ReviewAttachmentRemoved;
+                                  or ActivityKind.ReviewAttachmentAdded or ActivityKind.ReviewAttachmentRemoved or ActivityKind.ReviewAttachmentRestored;
 
     public static FeedEntry Of(CommentView comment) => new(comment.CreatedAt, comment, null);
 

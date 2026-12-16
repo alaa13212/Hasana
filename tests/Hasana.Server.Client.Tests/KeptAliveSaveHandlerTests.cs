@@ -1,0 +1,38 @@
+using Hasana.Server.Client.Browser;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class KeptAliveSaveHandlerTests
+{
+    [Theory]
+    [InlineData("api/v1/DraftService/SaveDraft", 100, true)]
+    [InlineData("api/v1/DraftService/SaveDraft", 40_000, false)]
+    [InlineData("api/v1/DraftService/GetDraft", 100, false)]
+    public async Task Only_a_small_enough_draft_save_outlives_the_page(string route, int length, bool isKeptAlive)
+    {
+        Recording server = new();
+        using HttpMessageInvoker http = new(new KeptAliveSaveHandler { InnerHandler = server });
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"http://localhost/{route}"));
+        request.Content = new StringContent(new string('a', length));
+
+        await http.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(isKeptAlive, server.IsKeptAlive);
+    }
+
+    /// <summary>A server that notes whether the last call asked to be kept alive.</summary>
+    private sealed class Recording : HttpMessageHandler
+    {
+        public bool IsKeptAlive { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            IsKeptAlive = request.Options.TryGetValue(
+                    new HttpRequestOptionsKey<IDictionary<string, object>>("WebAssemblyFetchOptions"),
+                    out IDictionary<string, object>? options)
+                && options.TryGetValue("keepalive", out object? value)
+                && value is true;
+            return Task.FromResult(new HttpResponseMessage());
+        }
+    }
+}

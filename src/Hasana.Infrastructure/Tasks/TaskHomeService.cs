@@ -1,23 +1,21 @@
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Positions;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Sections;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IActivityLog activity, IVisibility visibility, ILiveReach reach) : ITaskHomeService
+internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IActivityLog activity, IVisibility visibility, ITaskOwnership ownership) : ITaskHomeService
 {
     public async Task AddHomeAsync(AddHomeForm form, CancellationToken cancellationToken)
     {
@@ -30,11 +28,12 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
                 throw new RefusedException(Refusal.ProjectChangeNotAllowed);
 
             await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
-            await RequireSectionAsync(projectId, form.SectionId, cancellationToken);
+            OrderedSections<Section, TaskHome> sections = db.SectionsOfProject(projectId);
+            await sections.RequireAsync(form.SectionId, cancellationToken);
             if (await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == projectId, cancellationToken))
                 return;
 
-            int position = await TaskPositions.NextInSectionAsync(db.TaskHomes, new SectionKey(projectId, form.SectionId), cancellationToken);
+            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
             db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
             activity.Record(task, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
         }, cancellationToken);
@@ -55,27 +54,16 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
             if (task.ParentId is null && task.ProjectId == leaving.ProjectId)
                 await HandOverAsync(task, homes[0].ProjectId, cancellationToken);
 
-            await NumberSectionAsync(new SectionKey(leaving.ProjectId, leaving.SectionId), leaving, cancellationToken);
+            await db.SectionsOfProject(leaving.ProjectId).CloseGapAsync(leaving, cancellationToken);
         }, cancellationToken);
 
     public async Task MoveTaskAsync(MoveTaskForm form, CancellationToken cancellationToken) =>
         await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, form.ProjectId), async task =>
         {
             await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-            await RequireSectionAsync(form.ProjectId, form.SectionId, cancellationToken);
             TaskHome home = await db.TaskHomes.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.ProjectId == form.ProjectId, cancellationToken)
                             ?? throw new RefusedException(Refusal.TaskNotInProject);
-            long? from = home.SectionId;
-            int fromPosition = home.Position;
-            List<TaskHome> target = await SectionHomesAsync(new SectionKey(form.ProjectId, form.SectionId), home, cancellationToken);
-            int unnamedPlace = from == form.SectionId ? target.Count(other => other.Position < fromPosition) : target.Count;
-            target.Insert(target.PlaceFor(form, new NeighbourLookup<TaskHome>(other => other.TaskId, unnamedPlace)), home);
-            home.SectionId = form.SectionId;
-            PositionedList.Number(target);
-            if (from != form.SectionId)
-                await NumberSectionAsync(new SectionKey(form.ProjectId, from), home, cancellationToken);
-
-            if (from != form.SectionId || fromPosition != home.Position)
+            if (await db.SectionsOfProject(form.ProjectId).MoveAsync(home, form, cancellationToken))
                 await RecordMoveAsync(task, home, cancellationToken);
         }, cancellationToken);
 
@@ -91,28 +79,10 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
     private async Task<string> ProjectNameAsync(long projectId, CancellationToken cancellationToken) =>
         await db.Projects.Where(project => project.Id == projectId).Select(project => project.Name).SingleAsync(cancellationToken);
 
-    /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth.</summary>
+    /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth, deleted ones too.</summary>
     private async Task HandOverAsync(TaskItem task, long projectId, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> affected = db.Tasks.Where(item => item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id));
-        long[] affectedIds = await affected.Select(item => item.Id).ToArrayAsync(cancellationToken);
-        IReadOnlyList<LiveItem> items = reach.HandOver(new HandOverReach(task.ProjectId, projectId, affectedIds));
-        await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected, setters => setters.SetProperty(item => item.ProjectId, projectId), items), cancellationToken);
+        await ownership.HandOverAsync(new HandOver(task.ProjectId, projectId, [task.Id]), cancellationToken);
         task.ProjectId = projectId;
-    }
-
-    /// <summary>The homes of a section other than <paramref name="except" />, in order.</summary>
-    private async Task<List<TaskHome>> SectionHomesAsync(SectionKey section, TaskHome except, CancellationToken cancellationToken) =>
-        await db.TaskHomes.Where(home => home.ProjectId == section.ProjectId && home.SectionId == section.SectionId && home.TaskId != except.TaskId)
-            .OrderBy(home => home.Position).ThenBy(home => home.TaskId).ToListAsync(cancellationToken);
-
-    /// <summary>Closes the gap a home left in its section, without counting <paramref name="left" />.</summary>
-    private async Task NumberSectionAsync(SectionKey section, TaskHome left, CancellationToken cancellationToken) =>
-        PositionedList.Number(await SectionHomesAsync(section, left, cancellationToken));
-
-    private async Task RequireSectionAsync(long projectId, long? sectionId, CancellationToken cancellationToken)
-    {
-        if (sectionId is { } id && !await db.Sections.AnyAsync(section => section.Id == id && section.ProjectId == projectId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownSection);
     }
 }

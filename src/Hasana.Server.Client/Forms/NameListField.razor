@@ -14,10 +14,7 @@
             {
                 int index = row;
                 <li class="flex items-center gap-1" data-drag-id="@index">
-                    <button id="@HandleId(index)" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", RowLabel(index + 1)]" title="@Localizer["DragToMove"]"
-                            @onkeydown="args => NudgeAsync(index, args)">
-                        <Icon Name="IconName.GripVertical" Class="size-4"/>
-                    </button>
+                    <DragHandle Id="@HandleId(index)" Name="@RowLabel(index + 1)" OnKeyDown="args => NudgeAsync(index, args)"/>
                     <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" maxlength="@MaxLength" value="@NameOf(Value[index])"
                            aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
                     @if (CanRemove?.Invoke(Value[index]) != false)

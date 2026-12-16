@@ -1,14 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.People;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Comments;
 
-/// <summary>A comment on a task, written as Rich text, which its author can delete and restore.</summary>
+/// <summary>A comment on a task, written as Rich text, which its author can delete and restore and a workspace admin can restore.</summary>
 [Index(nameof(TaskId), nameof(CreatedAt))]
-public sealed class Comment : ITaskScoped
+public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
 {
     public const int MAX_BODY_LENGTH = 20_000;
 
@@ -26,36 +28,17 @@ public sealed class Comment : ITaskScoped
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>When the comment was deleted; null while it stands.</summary>
-    public DateTimeOffset? DeletedAt { get; set; }
-
-    /// <summary>The id of the person who deleted the comment; null while it stands.</summary>
-    public long? DeletedById { get; set; }
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
 
     public TaskItem Task { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
 
-    public Person? DeletedBy { get; set; }
-
     public List<Mention> Mentions { get; set; } = [];
 
     public List<Attachment> Attachments { get; set; } = [];
 
-    /// <summary>Whether the comment is deleted.</summary>
-    public bool IsDeleted => DeletedAt is not null;
-
-    /// <summary>Deletes the comment as the person with <paramref name="personId" /> at <paramref name="now" />.</summary>
-    public void Delete(long personId, DateTimeOffset now)
-    {
-        DeletedAt = now;
-        DeletedById = personId;
-    }
-
-    /// <summary>Brings a deleted comment back.</summary>
-    public void Restore()
-    {
-        DeletedAt = null;
-        DeletedById = null;
-    }
+    /// <summary>Folds the body into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(markdown.TextOf(Body));
 }

@@ -1,0 +1,54 @@
+@typeparam TItem
+@using Hasana.Application.Search
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Group.Total > 0)
+{
+    <PageSection Id="@SectionId" Heading="@Localizer.Name(Kind)">
+        <Actions>
+            <div class="flex items-baseline gap-3">
+                <span class="badge badge-ghost">@Group.Total</span>
+                @if (SeeAllHref is not null && Group.Total > Group.Items.Count)
+                {
+                    <a id="@($"{SectionId}-all")" class="link text-sm" href="@SeeAllHref">@Localizer["SeeAll"]</a>
+                }
+            </div>
+        </Actions>
+        <ChildContent>
+            <ItemList TItem="TItem" Id="@($"{SectionId}-items")" Items="Group.Items" EmptyText="@string.Empty" ItemTemplate="ItemTemplate" ItemId="ItemId" ItemClass="ItemClass"/>
+            @if (SeeAllHref is null && Group.Total > Group.Items.Count)
+            {
+                <p class="text-muted text-sm">@Localizer["SearchShowingFirst", Group.Items.Count, Group.Total]</p>
+            }
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    /// <summary>What the results in the section are.</summary>
+    [Parameter, EditorRequired]
+    public SearchKind Kind { get; set; }
+
+    /// <summary>The results shown, at most a few or a hundred, and how many there are in all.</summary>
+    [Parameter, EditorRequired]
+    public SearchGroup<TItem> Group { get; set; } = null!;
+
+    /// <summary>What one result shows.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ItemTemplate { get; set; } = null!;
+
+    /// <summary>The address of the page that shows the most results of this kind; null on that page.</summary>
+    [Parameter]
+    public string? SeeAllHref { get; set; }
+
+    /// <summary>The element id of a result's row; null for none.</summary>
+    [Parameter]
+    public Func<TItem, string>? ItemId { get; set; }
+
+    /// <summary>Classes added to a result's row; null for none.</summary>
+    [Parameter]
+    public Func<TItem, string?>? ItemClass { get; set; }
+
+    private string SectionId => $"search-{Kind.ToString().ToLowerInvariant()}";
+}

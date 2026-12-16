@@ -4,7 +4,6 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
-using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
@@ -15,24 +14,23 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.Sections;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.Projects.AsNoTracking()
-            .Where(scope.Projects)
-            .OrderBy(project => project.Name)
-            .ThenBy(project => project.Id)
-            .Select(project => new ProjectSummary(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
-                db.ProjectPins.Any(pin => pin.PersonId == scope.PersonId && pin.ProjectId == project.Id)))
-            .ToListAsync(cancellationToken);
+        List<Project> projects = await db.Projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects).OrderBy(project => project.Name).ThenBy(project => project.Id).ToListAsync(cancellationToken);
+        HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
+        return projects.Select(project => ProjectSummary.From(project, pinned.Contains(project.Id))).ToList();
     }
 
     public async Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)
@@ -79,9 +77,6 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         if (query.MinManualPushCount is { } minPushes)
             homes = homes.Where(home => home.Task.ManualPushCount >= minPushes);
 
-        CalendarSettings calendarSettings = await calendar.GetCalendarSettingsAsync(cancellationToken);
-        DateOnly today = new WorkingCalendar(calendarSettings, clock).Today;
-
         IOrderedQueryable<TaskHome> ordered = (query.Sort, query.IsSortDescending) switch
         {
             (TaskSort.DueDate, false) => homes.OrderBy(home => home.Task.DueDate == null).ThenBy(home => home.Task.DueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
@@ -94,27 +89,17 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             _ => homes.OrderBy(home => home.Position).ThenBy(home => home.TaskId),
         };
 
-        List<TaskRowEntry> rows = await ordered
-            .Select(home => new TaskRowEntry(home.SectionId, new TaskRow(home.TaskId, home.Task.Name, home.Task.Status, db.Tasks.Count(subtask => subtask.ParentId == home.TaskId),
-                home.Task.Assignee == null ? null : new PersonSummary(home.Task.Assignee.Id, home.Task.Assignee.Name, home.Task.Assignee.Email), home.Task.Review != null,
-                db.TasksToReassign.Any(left => left.Id == home.TaskId),
-                home.Task.DueDate, home.Task.OriginalDueDate, home.Task.ManualPushCount,
-                home.Task.ClosedAt == null && home.Task.DueDate != null && home.Task.DueDate < today)))
-            .ToListAsync(cancellationToken);
-        List<Section> sections = await db.Sections.AsNoTracking()
+        List<TaskRowsSection> sections = await db.Sections.AsNoTracking()
             .Where(section => section.ProjectId == project.Id)
             .OrderBy(section => section.Position)
             .ThenBy(section => section.Id)
+            .Select(section => new TaskRowsSection(section.Id, section.Name))
             .ToListAsync(cancellationToken);
-        List<SectionView> views =
-        [
-            new(null, null, TasksIn(rows, null)),
-            .. sections.Select(section => new SectionView(section.Id, section.Name, TasksIn(rows, section.Id))),
-        ];
+        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(await visibility.GetScopeAsync(cancellationToken), new WorkingCalendar(await calendar.GetCalendarSettingsAsync(cancellationToken), clock).Today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
             await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views,
             await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken),
-            query.OriginalDueFrom, query.OriginalDueTo, query.MinManualPushCount, query.Sort, query.IsSortDescending);
+            query.OriginalDueFrom, query.OriginalDueTo, query.MinManualPushCount, query.Sort, query.IsSortDescending, await deletionRights.MayDeleteProjectAsync(project, cancellationToken));
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
@@ -123,8 +108,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         Section? added = null;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            int last = await db.Sections.Where(section => section.ProjectId == form.ProjectId).MaxAsync(section => (int?)section.Position, cancellationToken) ?? 0;
-            added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = last + 1 };
+            int place = await db.Sections.Where(section => section.ProjectId == form.ProjectId).NextPlaceAsync(cancellationToken);
+            added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), Position = place };
             db.Sections.Add(added);
         }, cancellationToken);
         return added!.Id;
@@ -134,24 +119,23 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
-            (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId).Name = form.Name.Trim(), cancellationToken);
+            (await db.SectionsOfProject(form.OwnerId).ReadAsync(cancellationToken)).Require(form.SectionId).Rename(form.Name), cancellationToken);
     }
 
     public async Task MoveSectionAsync(MoveSectionForm form, CancellationToken cancellationToken) =>
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
         {
-            List<Section> sections = await ReadSectionsAsync(form.OwnerId, cancellationToken);
+            List<Section> sections = await db.SectionsOfProject(form.OwnerId).ReadAsync(cancellationToken);
             sections.Move(sections.Require(form.SectionId), form.Places);
         }, cancellationToken);
 
     public async Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
         await changes.ChangeProjectAsync(form.OwnerId, async () =>
         {
-            Section section = (await ReadSectionsAsync(form.OwnerId, cancellationToken)).Require(form.SectionId);
-            List<TaskHome> homes = await db.TaskHomes.Where(home => home.ProjectId == form.OwnerId && (home.SectionId == section.Id || home.SectionId == null))
-                .OrderBy(home => home.Position).ThenBy(home => home.TaskId).ToListAsync(cancellationToken);
-            List<TaskHome> loose = homes.Where(home => home.SectionId is null).ToList();
-            homes.Where(home => home.SectionId is not null).ToList().MoveToNoSection(loose);
+            OrderedSections<Section, TaskHome> ordered = db.SectionsOfProject(form.OwnerId);
+            List<Section> sections = await ordered.ReadAsync(cancellationToken);
+            Section section = sections.Require(form.SectionId);
+            await ordered.RemoveAsync(sections, section, cancellationToken);
             db.Sections.Remove(section);
         }, cancellationToken);
 
@@ -243,21 +227,10 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
     }
 
-    private static List<TaskRow> TasksIn(List<TaskRowEntry> rows, long? sectionId) =>
-        rows.Where(row => row.SectionId == sectionId).Select(row => row.Row).ToList();
-
-    /// <summary>A project's sections in order, tracked.</summary>
-    private async Task<List<Section>> ReadSectionsAsync(long projectId, CancellationToken cancellationToken) =>
-        await db.Sections.Where(section => section.ProjectId == projectId)
-            .OrderBy(section => section.Position).ThenBy(section => section.Id).ToListAsync(cancellationToken);
-
     private async Task<DateTimeOffset> StartOfDayAsync(DateOnly day, CancellationToken cancellationToken) =>
         new WorkingCalendar(await calendar.GetCalendarSettingsAsync(cancellationToken), clock).StartOf(day);
 
     private async Task<int> ReadBacklogWindowDaysAsync(CancellationToken cancellationToken) =>
         await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)
         ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS;
-
-    /// <summary>A task row and the id of the section it sits in.</summary>
-    private sealed record TaskRowEntry(long? SectionId, TaskRow Row);
 }

@@ -22,6 +22,16 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     public Task AssignAsync(long taskId, long personId, CancellationToken cancellationToken) =>
         tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId }, cancellationToken);
 
+    [McpServerTool(Name = "test_describe", ReadOnly = false)]
+    [Description("Saves a task's description over the one it has now.")]
+    public async Task DescribeAsync(long taskId, string description, CancellationToken cancellationToken) =>
+        await tasks.DescribeTaskAsync(new TaskDescriptionForm
+        {
+            TaskId = taskId,
+            Description = description,
+            PreviousDescription = (await tasks.GetTaskAsync(taskId, cancellationToken)).Description,
+        }, cancellationToken);
+
     [McpServerTool(Name = "test_comment", ReadOnly = false)]
     [Description("Comments on a task.")]
     public Task<long> CommentAsync(long taskId, string body, CancellationToken cancellationToken) =>

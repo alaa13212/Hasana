@@ -185,7 +185,7 @@ public enum Refusal
     /// <summary>No comment the caller may see has this id.</summary>
     UnknownComment,
 
-    /// <summary>Only a comment's author deletes or restores it.</summary>
+    /// <summary>Only a comment's author deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
     CommentChangeNotAllowed,
 
     /// <summary>The status is not one of the task statuses.</summary>
@@ -566,4 +566,28 @@ public enum Refusal
 
     /// <summary>The person is already reviewing this deliverable.</summary>
     AlreadyReviewer,
+
+    /// <summary>Only the task's Requester or creator, a lead or Dispatcher of its team or above, or a workspace admin deletes it.</summary>
+    TaskDeleteNotAllowed,
+
+    /// <summary>Only the lead of the owning team or above, or a workspace admin, deletes a project.</summary>
+    ProjectDeleteNotAllowed,
+
+    /// <summary>No deleted item has this kind and id.</summary>
+    UnknownDeletedItem,
+
+    /// <summary>The comment, task or project the item belongs to is deleted too and has to be restored first.</summary>
+    DeletedWithin,
+
+    /// <summary>The search text is longer than a search takes.</summary>
+    SearchTooLong,
+
+    /// <summary>The task has no description change with this id.</summary>
+    UnknownDescriptionChange,
+
+    /// <summary>The kind of draft is not one Hasana keeps.</summary>
+    UnknownDraftKind,
+
+    /// <summary>The draft was discarded or posted since the caller last saw it.</summary>
+    DraftGone,
 }

@@ -23,4 +23,5 @@ public sealed record ProjectDetail(
     DateOnly? OriginalDueTo = null,
     int? MinManualPushCount = null,
     TaskSort Sort = TaskSort.Position,
-    bool IsSortDescending = false);
+    bool IsSortDescending = false,
+    bool CanDelete = false);

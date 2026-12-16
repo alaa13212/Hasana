@@ -2,6 +2,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Jobs;
@@ -14,6 +15,8 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Search;
+using Hasana.Infrastructure.Sections;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +24,9 @@ namespace Hasana.Infrastructure.Database;
 
 internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
+    private const string TRIGRAM_EXTENSION = "pg_trgm";
+    private const string UNACCENT_EXTENSION = "unaccent";
+
     public DbSet<Job> Jobs => Set<Job>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
@@ -83,7 +89,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
+    public DbSet<Draft> Drafts => Set<Draft>();
+
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
+
+    public DbSet<DescriptionRevision> DescriptionRevisions => Set<DescriptionRevision>();
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
 
@@ -133,6 +143,19 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return TaskHomes.Where(home => lineage.Contains(home.TaskId));
     }
 
+    /// <summary>The project with <paramref name="projectId" /> and every project, deleted ones too, that lists a task it lists.</summary>
+    public IQueryable<long> ProjectsSharingTasksWith(long projectId) =>
+        TaskHomes.IgnoreQueryFilters().Where(home => TaskHomes.IgnoreQueryFilters().Any(mine => mine.ProjectId == projectId && mine.TaskId == home.TaskId))
+            .Select(home => home.ProjectId).Concat(Projects.IgnoreQueryFilters().Where(project => project.Id == projectId).Select(project => project.Id)).Distinct();
+
+    /// <summary>The sections of a project and the homes of its tasks in them, those of deleted tasks too.</summary>
+    public OrderedSections<Section, TaskHome> SectionsOfProject(long projectId) =>
+        new(Sections.Where(section => section.ProjectId == projectId), TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == projectId), home => home.TaskId);
+
+    /// <summary>The subtask sections of a task and its subtasks in them, deleted ones too.</summary>
+    public OrderedSections<SubtaskSection, TaskItem> SectionsOfTask(long taskId) =>
+        new(SubtaskSections.Where(section => section.TaskId == taskId), Tasks.IgnoreQueryFilters().Where(task => task.ParentId == taskId), task => task.Id);
+
     /// <summary>The tags that any of <paramref name="projectIds" /> lists.</summary>
     public IQueryable<Tag> TagsListedBy(IReadOnlyCollection<long> projectIds) =>
         Tags.Where(tag => tag.Listings.Any(listing => projectIds.Contains(listing.ProjectId)));
@@ -158,6 +181,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.Properties<Language>().HaveConversion<LanguageConverter>().HaveMaxLength(LanguageConverter.MAX_LENGTH);
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasPostgresExtension(TRIGRAM_EXTENSION).HasPostgresExtension(UNACCENT_EXTENSION);
+        modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.Unaccent))!).HasName(SearchFunctions.UNACCENT_NAME);
+        modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.PrefixQuery))!).HasName(SearchFunctions.PREFIX_QUERY_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
+    }
 }

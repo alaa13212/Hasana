@@ -43,6 +43,21 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
         return KINDS.TryGetValue(name, out kind);
     }
 
+    /// <summary>Whether <paramref name="text" /> holds a <c>hasana:</c> address of a known kind anywhere in it.</summary>
+    public static bool HoldsAddress(string? text)
+    {
+        if (text is null)
+            return false;
+
+        for (int index = text.IndexOf(SCHEME, StringComparison.OrdinalIgnoreCase); index >= 0; index = text.IndexOf(SCHEME, index + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            if (TryParseKind(text[index..], out _))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>The address that names the item, such as <c>hasana:task/118</c>.</summary>
     public string ToAddress() => $"{SCHEME}{Kind.ToString().ToLowerInvariant()}{SEPARATOR}{Id.ToInvariantString()}";
 }

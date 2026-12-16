@@ -15,7 +15,7 @@ public sealed class PageTests : LocalisedContextBase
 
         IRenderedComponent<Home> home = Render<Home>();
 
-        Assert.Equal(expected, home.Find("p").TextContent);
+        Assert.Equal(expected, home.Find("#release").TextContent);
     }
 
     [Theory]
@@ -28,7 +28,7 @@ public sealed class PageTests : LocalisedContextBase
 
         IRenderedComponent<Home> home = Render<Home>();
 
-        Assert.Equal(expected, home.Find("p").TextContent);
+        Assert.Equal(expected, home.Find("#release").TextContent);
     }
 
     [Theory]

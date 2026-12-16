@@ -19,7 +19,9 @@
 
         <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
             <Actions Context="connection">
-                <BlockAgentClient Id="@($"block-{connection.Id}")" Name="@connection.ClientName" OnBlock="() => BlockAsync(connection.ClientId)"/>
+                <ConfirmButton Id="@($"block-{connection.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["BlockClient"]" Title="@Localizer["BlockClient"]" OnConfirm="() => BlockAsync(connection.ClientId)">
+                    <Message>@Localizer.WithUserText("BlockClientIntro", connection.ClientName)</Message>
+                </ConfirmButton>
             </Actions>
         </AgentConnectionList>
 
@@ -28,7 +30,9 @@
             <PageSection Id="former-clients" Heading="@Localizer["FormerClients"]">
                 <AgentClientList Clients="former" EmptyText="@string.Empty">
                     <Action Context="client">
-                        <BlockAgentClient Id="@($"block-client-{client.Id}")" Name="@client.Name" OnBlock="() => BlockAsync(client.Id)"/>
+                        <ConfirmButton Id="@($"block-client-{client.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["BlockClient"]" Title="@Localizer["BlockClient"]" OnConfirm="() => BlockAsync(client.Id)">
+                            <Message>@Localizer.WithUserText("BlockClientIntro", client.Name)</Message>
+                        </ConfirmButton>
                     </Action>
                 </AgentClientList>
             </PageSection>

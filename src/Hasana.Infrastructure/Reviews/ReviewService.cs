@@ -84,7 +84,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (removed.Any(deliverable => deliverable.HasVerdicts))
                 throw new RefusedException(Refusal.DeliverableHasVerdicts);
 
-            if (removed.Any(deliverable => deliverable.Rounds.Any(round => round.Attachments.Count > 0)))
+            long[] removedRoundIds = removed.SelectMany(deliverable => deliverable.Rounds).Select(round => round.Id).ToArray();
+            if (await db.Attachments.IgnoreQueryFilters().AnyAsync(attachment => attachment.ReviewRoundId != null && removedRoundIds.Contains(attachment.ReviewRoundId.Value), cancellationToken))
                 throw new RefusedException(Refusal.DeliverableHasAttachments);
 
             if (asked.Any(pair => pair.Terms.IsOptional && pair.Existing is { IsOptional: false, HasOpenObjection: true }))

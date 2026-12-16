@@ -27,7 +27,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
     private const string KEY_FORMAT = "N";
 
-    /// <summary>How long an upload for a comment waits to be posted.</summary>
+    /// <summary>How long an upload for a comment waits to be posted, unless a draft holds it.</summary>
     private static readonly TimeSpan DRAFT_LIFETIME = TimeSpan.FromDays(1);
 
     public async Task<long> GetSizeLimitAsync(CancellationToken cancellationToken)
@@ -90,7 +90,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownAttachment);
             await RemoveHeldAsync(attachment, cancellationToken);
-            if (attachment.StorageKey is { } key)
+            if (attachment is { IsDraft: true, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
         }, cancellationToken);
     }
@@ -106,7 +106,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             if (comment.Body.Length == 0 && !await db.Attachments.AnyAsync(other => other.CommentId == comment.Id && other.Id != attachment.Id, cancellationToken))
                 throw new RefusedException(Refusal.LastInComment);
 
-            db.Attachments.Remove(attachment);
+            attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
             return;
         }
 
@@ -123,7 +123,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             Deliverable deliverable = state.Work!.Deliverables.Single(item => item.Rounds.Any(round => round.Id == roundId));
             deliverable.CheckAttach(ViewerOf(task), deliverable.Rounds.Single(round => round.Id == roundId).Number).ThrowIfDenied();
-            db.Attachments.Remove(attachment);
+            attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
             await ChangeReviewRoundAsync(new RoundChange(new ReviewedTask(task, state), deliverable, onReview), cancellationToken);
             return;
         }
@@ -133,13 +133,13 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest decision = state.DecisionRequests.Single(item => item.Rounds.Any(round => round.Id == decisionRoundId));
             decision.CheckAttach(ViewerOf(task), decision.Rounds.Single(round => round.Id == decisionRoundId).Number).ThrowIfDenied();
-            db.Attachments.Remove(attachment);
+            attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
             decision.ChangeAttachments();
             activity.Record(task, onReview);
             return;
         }
 
-        db.Attachments.Remove(attachment);
+        attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
         activity.Record(task, new ActivityChange(ActivityKind.AttachmentRemoved, From: attachment.Name));
     }
 
