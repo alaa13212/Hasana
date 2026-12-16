@@ -2,7 +2,6 @@ using Hasana.Domain.Comments;
 
 namespace Hasana.Application.Activity;
 
-/// <summary>One piece of a line of a description diff.</summary>
-/// <param name="Text">The text as written, with a Mention or inline attachment shown as its current name; empty for a private item.</param>
+/// <summary>One piece of a line of a description diff: text, a private item of a kind, or the name of an item the reader may read.</summary>
 /// <param name="PrivateKind">The kind of the item when the reader may not read it or it no longer exists, otherwise null.</param>
-public sealed record DiffPart(DiffKind Kind, string Text, MentionKind? PrivateKind = null);
+public sealed record DiffPart(DiffKind Kind, string Text, MentionKind? PrivateKind = null, bool IsName = false);
