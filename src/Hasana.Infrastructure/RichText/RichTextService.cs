@@ -21,26 +21,29 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
-        return document.ToHtml(await FindItemsAsync(document, cancellationToken));
+        return document.ToHtml(await FindItemsAsync([document], cancellationToken));
     }
 
-    public async Task<string> NameMentionsAsync(string markdown, CancellationToken cancellationToken)
+    public async Task<NamedDescriptions> NameMentionsAsync(string before, string after, CancellationToken cancellationToken)
     {
-        string written = PrivateMark.Strip(markdown);
-        MarkdownDocument document = written.ParseMarkdown();
-        return document.NameMentions(written, await FindItemsAsync(document, cancellationToken));
+        MarkdownDocument earlier = before.ParseMarkdown();
+        MarkdownDocument later = after.ParseMarkdown();
+        Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync([earlier, later], cancellationToken);
+        MentionMarks marks = MentionMarks.Avoiding(items.Values.Select(item => item.Text).Append(before).Append(after));
+        MentionNames names = new(items, marks);
+        return new NamedDescriptions(earlier.NameMentions(before, names), later.NameMentions(after, names), marks);
     }
 
-    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(MarkdownDocument document, CancellationToken cancellationToken)
+    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken)
     {
-        IReadOnlyList<MentionLink> mentions = document.Mentions();
+        IReadOnlyList<MentionLink> mentions = documents.SelectMany(document => document.Mentions()).Distinct().ToList();
         Dictionary<MentionLink, LinkedItem> items = new();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, IdsOf(mentions, MentionKind.Person), _ => null), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, IdsOf(mentions, MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, IdsOf(mentions, MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
         await AddTasksAsync(new TaskMentions(IdsOf(mentions, MentionKind.Task), scope), items, cancellationToken);
-        await AddAttachmentsAsync(new TaskMentions(document.AttachmentIds(), scope), items, cancellationToken);
+        await AddAttachmentsAsync(new TaskMentions(documents.SelectMany(document => document.AttachmentIds()).Distinct().ToArray(), scope), items, cancellationToken);
         return items;
     }
 

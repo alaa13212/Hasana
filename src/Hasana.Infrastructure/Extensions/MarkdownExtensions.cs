@@ -109,45 +109,58 @@ internal static class MarkdownExtensions
 
     /// <summary>
     ///     The text of <paramref name="markdown" /> as written, with every Hasana link replaced by the text of its item in
-    ///     <paramref name="items" /> or, for a private item, by the <see cref="PrivateMark" /> of its kind. <paramref name="document" /> is the
-    ///     syntax tree of <paramref name="markdown" />.
+    ///     <paramref name="names" /> or, for a private item, by the mark of its kind, and every link definition that holds a Hasana address
+    ///     left out. <paramref name="document" /> is the syntax tree of <paramref name="markdown" />.
     /// </summary>
-    public static string NameMentions(this MarkdownDocument document, string markdown, IReadOnlyDictionary<MentionLink, LinkedItem> items)
+    public static string NameMentions(this MarkdownDocument document, string markdown, MentionNames names) =>
+        ReplaceSpans(markdown, Outermost(MentionReplacements(document, names)));
+
+    private static List<SpanReplacement> MentionReplacements(MarkdownDocument document, MentionNames names)
     {
-        Mentioned mentioned = new(items);
-        List<(SourceSpan Span, string Name)> found = new();
-        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => MentionLink.TryParseKind(link.Url, out _)))
+        Mentioned mentioned = new(names.Items);
+        List<SpanReplacement> found = new();
+        foreach (LinkInline link in document.Descendants<LinkInline>())
         {
-            MentionLink.TryParseKind(link.Url, out MentionKind kind);
-            LinkedItem item = mentioned.Show(kind, link);
-            found.Add((link.Span, item.PrivateKind is null ? item.Text : PrivateMark.Of(kind).ToString()));
-        }
-
-        foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => MentionLink.TryParseKind(autolink.Url, out _)))
-        {
-            MentionLink.TryParseKind(autolink.Url, out MentionKind kind);
-            found.Add((autolink.Span, PrivateMark.Of(kind).ToString()));
-        }
-
-        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.TryParseKind(definition.Url, out _)))
-            found.Add((definition.Span, string.Empty));
-
-        List<(SourceSpan Span, string Name)> outermost = new();
-        int lastEnd = -1;
-        foreach ((SourceSpan span, string name) in found.OrderBy(item => item.Span.Start))
-        {
-            if (span.Start <= lastEnd)
+            if (!MentionLink.TryParseKind(link.Url, out MentionKind kind))
                 continue;
 
-            outermost.Add((span, name));
-            lastEnd = span.End;
+            LinkedItem item = mentioned.Show(kind, link);
+            found.Add(new SpanReplacement(link.Span, item.PrivateKind is null ? names.Marks.NameStart + item.Text + names.Marks.NameEnd : names.Marks.Of(kind)));
         }
 
-        StringBuilder text = new(markdown);
-        foreach ((SourceSpan span, string name) in Enumerable.Reverse(outermost))
-            text.Remove(span.Start, span.Length).Insert(span.Start, name);
+        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url)))
+            found.Add(new SpanReplacement(definition.Span, string.Empty));
 
-        return text.ToString();
+        return found;
+    }
+
+    private static List<SpanReplacement> Outermost(List<SpanReplacement> found)
+    {
+        List<SpanReplacement> outermost = new();
+        int lastEnd = -1;
+        foreach (SpanReplacement replacement in found.OrderBy(item => item.Span.Start))
+        {
+            if (replacement.Span.Start <= lastEnd)
+                continue;
+
+            outermost.Add(replacement);
+            lastEnd = replacement.Span.End;
+        }
+
+        return outermost;
+    }
+
+    private static string ReplaceSpans(string markdown, List<SpanReplacement> replacements)
+    {
+        StringBuilder text = new(markdown.Length);
+        int position = 0;
+        foreach (SpanReplacement replacement in replacements)
+        {
+            text.Append(markdown, position, replacement.Span.Start - position).Append(replacement.Text);
+            position = replacement.Span.Start + replacement.Span.Length;
+        }
+
+        return text.Append(markdown, position, markdown.Length - position).ToString();
     }
 
     private static void Settle(LinkInline link, Mentioned mentioned)
@@ -195,4 +208,7 @@ internal static class MarkdownExtensions
             return !link.IsImage && item.File == AttachmentDisplay.Image ? item with { File = AttachmentDisplay.Browser } : item;
         }
     }
+
+    /// <summary>The text that stands in a document for the characters of <paramref name="Span" />.</summary>
+    private readonly record struct SpanReplacement(SourceSpan Span, string Text);
 }
