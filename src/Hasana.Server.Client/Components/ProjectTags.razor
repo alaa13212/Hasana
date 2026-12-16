@@ -20,7 +20,7 @@
                 @{ EditTagForm edit = EditOf(tag.Id); }
                 <span class="list-col-grow min-w-0"><TagChip Name="@tag.Name" Colour="tag.Colour"/></span>
                 <FormDialog @key="tag.Id" Id="@($"edit-tag-{tag.Id}")" Title="@Localizer["EditNamed", tag.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                            IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="ReloadAsync">
+                            IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(tag.Id)">
                     <TextField Id="@($"edit-tag-{tag.Id}-name")" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                     <EnumField TEnum="TagColour" Id="@($"edit-tag-{tag.Id}-colour")" Label="@Localizer["TagColourLabel"]" @bind-Value="edit.Colour"/>
                     <div><TagChip Name="@edit.Name" Colour="edit.Colour"/></div>
@@ -39,7 +39,7 @@
 @code {
     private readonly NewProjectTagForm _new = new();
     private readonly Dictionary<long, EditTagForm> _edits = new();
-    private readonly Dictionary<long, (string Name, TagColour Colour)> _shown = new();
+    private readonly Dictionary<long, LiveGuard<(string, TagColour)>> _guards = new();
     private IReadOnlyList<ProjectTagView>? _tags;
 
     /// <summary>The id of the project whose tags are managed.</summary>
@@ -54,19 +54,27 @@
     {
         _tags = await TagService.GetProjectTagsAsync(ProjectId, cancellationToken);
         foreach (ProjectTagView tag in _tags)
-            ResetIfChanged(tag);
+            FillEdit(tag);
     }
 
-    /// <summary>Shows a tag's edit dialog as the tag now is, unless it is as it was, leaving what is being typed.</summary>
-    private void ResetIfChanged(ProjectTagView tag)
+    /// <summary>Shows a tag's edit dialog as the tag now is, leaving what is being typed.</summary>
+    private void FillEdit(ProjectTagView tag)
     {
-        if (_shown.TryGetValue(tag.Id, out (string Name, TagColour Colour) shown) && shown == (tag.Name, tag.Colour))
+        EditTagForm form = EditOf(tag.Id);
+        if (!GuardOf(tag.Id).ShouldFill((tag.Name, tag.Colour), (form.Name, form.Colour)))
             return;
 
-        _shown[tag.Id] = (tag.Name, tag.Colour);
-        EditTagForm form = EditOf(tag.Id);
         form.Name = tag.Name;
         form.Colour = tag.Colour;
+    }
+
+    private LiveGuard<(string, TagColour)> GuardOf(long tagId) =>
+        _guards.TryGetValue(tagId, out LiveGuard<(string, TagColour)>? guard) ? guard : _guards[tagId] = new LiveGuard<(string, TagColour)>();
+
+    private Task EditedAsync(long tagId)
+    {
+        GuardOf(tagId).Forget();
+        return ReloadAsync();
     }
 
     /// <summary>The answers of the dialog that edits the tag with <paramref name="tagId" />.</summary>

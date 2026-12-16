@@ -1,0 +1,30 @@
+namespace Hasana.Server.Client.Forms;
+
+/// <summary>Remembers what a form was last filled with from the server, so that a live update never replaces what is being typed.</summary>
+public sealed class LiveGuard<TValue>
+{
+    private TValue? _filled;
+    private bool _isFilled;
+
+    /// <summary>
+    ///     Whether the form, now holding <paramref name="typed" />, may take <paramref name="server" />: the first time, or while the
+    ///     person has changed nothing. Either way <paramref name="server" /> is what the form is compared with next.
+    /// </summary>
+    public bool ShouldFill(TValue server, TValue typed)
+    {
+        EqualityComparer<TValue> comparer = EqualityComparer<TValue>.Default;
+        bool shouldFill = !_isFilled || comparer.Equals(typed, _filled) || comparer.Equals(typed, server);
+        Filled(server);
+        return shouldFill;
+    }
+
+    /// <summary>Notes that the form now holds <paramref name="value" />.</summary>
+    public void Filled(TValue value)
+    {
+        _filled = value;
+        _isFilled = true;
+    }
+
+    /// <summary>Lets the next server value in, once what was typed has been sent.</summary>
+    public void Forget() => _isFilled = false;
+}

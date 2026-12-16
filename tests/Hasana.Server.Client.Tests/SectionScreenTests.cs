@@ -156,18 +156,21 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_section_s_new_name_being_typed_is_kept_when_the_project_is_read_again_and_one_given_by_someone_else_replaces_it()
+    public void A_section_s_new_name_being_typed_is_kept_when_someone_else_renames_it_and_an_untouched_one_follows()
     {
         UseLanguage("en");
         IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, _launch));
+        SectionView buffed = _launch.Sections[1] with { Name = "Buff" };
+        list.Render(parameters => parameters.Add(view => view.Detail, _launch with { Sections = [_launch.Sections[0], buffed] }));
+        Assert.Equal("Buff", list.Find("#section-edit-31-name").GetAttribute("value"));
         list.Find("#section-edit-31-name").Change("Finis");
 
         list.Render(parameters => parameters.Add(view => view.Detail, _launch with { IsPinned = true }));
         Assert.Equal("Finis", list.Find("#section-edit-31-name").GetAttribute("value"));
 
-        SectionView renamed = _launch.Sections[1] with { Name = "Buff" };
+        SectionView renamed = _launch.Sections[1] with { Name = "Shine" };
         list.Render(parameters => parameters.Add(view => view.Detail, _launch with { Sections = [_launch.Sections[0], renamed] }));
-        Assert.Equal("Buff", list.Find("#section-edit-31-name").GetAttribute("value"));
+        Assert.Equal("Finis", list.Find("#section-edit-31-name").GetAttribute("value"));
     }
 
     [Fact]

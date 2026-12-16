@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Text.Json
 @using System.Globalization
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
@@ -72,7 +73,7 @@
     private DecisionRequestForm _form = new();
     private RouteDecisionForm _routeForm = new();
     private IReadOnlyList<PersonSummary> _routeCandidates = [];
-    private (int Version, bool IsDeciderOffered)? _filled;
+    private readonly LiveGuard<string> _guard = new();
 
     /// <summary>The id of the task asked about.</summary>
     [Parameter, EditorRequired]
@@ -98,22 +99,22 @@
     protected override async Task OnParametersSetAsync()
     {
         bool isDeciderOffered = Round.Decider is { } decider && Deciders.Any(person => person.Id == decider.Id);
-        if (_filled != (Decision.Version, isDeciderOffered))
+        DecisionRequestForm standing = new()
         {
-            _filled = (Decision.Version, isDeciderOffered);
-            _form = new DecisionRequestForm
-            {
-                TaskId = TaskId,
-                DecisionRequestId = Decision.Id,
-                Question = Round.Question,
-                Context = Round.Context,
-                Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
-                DeciderId = isDeciderOffered ? Round.Decider!.Id : null,
-                TeamId = Round.Team?.Id,
-                AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
-                IsRequired = Decision.IsRequired,
-            };
-        }
+            TaskId = TaskId,
+            DecisionRequestId = Decision.Id,
+            Question = Round.Question,
+            Context = Round.Context,
+            Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
+            DeciderId = isDeciderOffered ? Round.Decider!.Id : null,
+            TeamId = Round.Team?.Id,
+            AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
+            IsRequired = Decision.IsRequired,
+        };
+        string print = JsonSerializer.Serialize(standing);
+        string typed = JsonSerializer.Serialize(_form);
+        if (_guard.ShouldFill(print, typed) && print != typed)
+            _form = standing;
 
         if (Decision.CanRoute)
             _routeCandidates = await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, CancellationToken.None);

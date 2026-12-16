@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Text.Json
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Names
@@ -44,7 +45,7 @@
                             <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>
                         </span>
                         <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                    IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="ReloadAsync">
+                                    IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(field.Id)">
                             <TextField Id="@($"edit-field-{field.Id}-name")" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                             @if (field.Kind == CustomFieldKind.Dropdown)
                             {
@@ -83,7 +84,7 @@
     private readonly NewCustomFieldForm _new = new();
     private readonly CloneFieldForm _copy = new();
     private readonly Dictionary<long, EditCustomFieldForm> _edits = new();
-    private readonly Dictionary<long, CustomFieldSummary> _shown = new();
+    private readonly Dictionary<long, LiveGuard<string>> _guards = new();
     private IReadOnlyList<CustomFieldSummary> _fields = [];
     private IReadOnlyList<CloneableField> _cloneable = [];
     private ElementReference _root;
@@ -134,19 +135,30 @@
         _fields = await FieldService.GetProjectFieldsAsync(ProjectId, cancellationToken);
         _cloneable = await FieldService.GetCloneableFieldsAsync(ProjectId, cancellationToken);
         foreach (CustomFieldSummary field in Listed)
-            ResetIfChanged(field);
+            FillEdit(field);
     }
 
-    /// <summary>Shows a field's edit dialog as the field now is, unless it is as it was, leaving what is being typed.</summary>
-    private void ResetIfChanged(CustomFieldSummary field)
+    /// <summary>Shows a field's edit dialog as the field now is, leaving what is being typed.</summary>
+    private void FillEdit(CustomFieldSummary field)
     {
-        if (_shown.TryGetValue(field.Id, out CustomFieldSummary? shown) && shown.Name == field.Name && shown.Options.SequenceEqual(field.Options))
+        EditCustomFieldForm form = EditOf(field.Id);
+        List<FieldOptionAnswer> options = field.Options.Select(option => new FieldOptionAnswer(option.Id, option.Name)).ToList();
+        if (!GuardOf(field.Id).ShouldFill(Print(field.Name, options), Print(form.Name, form.Options)))
             return;
 
-        _shown[field.Id] = field;
-        EditCustomFieldForm form = EditOf(field.Id);
         form.Name = field.Name;
-        form.Options = field.Options.Select(option => new FieldOptionAnswer(option.Id, option.Name)).ToList();
+        form.Options = options;
+    }
+
+    private static string Print(string name, IEnumerable<FieldOptionAnswer> options) => JsonSerializer.Serialize(new { name, options });
+
+    private LiveGuard<string> GuardOf(long fieldId) =>
+        _guards.TryGetValue(fieldId, out LiveGuard<string>? guard) ? guard : _guards[fieldId] = new LiveGuard<string>();
+
+    private Task EditedAsync(long fieldId)
+    {
+        GuardOf(fieldId).Forget();
+        return ReloadAsync();
     }
 
     /// <summary>The answers of the dialog that edits the field with <paramref name="fieldId" />.</summary>

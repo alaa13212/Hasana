@@ -45,7 +45,7 @@
 
 @code {
     private readonly Dictionary<long, SetFieldValueForm> _values = new();
-    private readonly Dictionary<long, (string? Text, decimal? Number)> _shown = new();
+    private readonly Dictionary<long, LiveGuard<(string, decimal?)>> _guards = new();
 
     /// <summary>The task whose custom fields are shown.</summary>
     [Parameter, EditorRequired]
@@ -59,14 +59,16 @@
         {
             SetFieldValueForm form = FormOf(field);
             form.TaskId = Detail.Id;
-            if (_shown.TryGetValue(field.FieldId, out (string? Text, decimal? Number) shown) && shown == (field.Text, field.Number))
+            if (!GuardOf(field.FieldId).ShouldFill((field.Text ?? string.Empty, field.Number), (form.Text, form.Number)))
                 continue;
 
             form.Text = field.Text ?? string.Empty;
             form.Number = field.Number;
-            _shown[field.FieldId] = (field.Text, field.Number);
         }
     }
+
+    private LiveGuard<(string, decimal?)> GuardOf(long fieldId) =>
+        _guards.TryGetValue(fieldId, out LiveGuard<(string, decimal?)>? guard) ? guard : _guards[fieldId] = new LiveGuard<(string, decimal?)>();
 
     /// <summary>The answer being typed for <paramref name="field" />.</summary>
     private SetFieldValueForm FormOf(TaskFieldView field)

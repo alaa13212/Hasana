@@ -19,7 +19,7 @@
     {
         <span class="section-tools">
             <FormDialog Id="@($"{IdPrefix}edit-{SectionId}")" Title="@Localizer["EditNamed", Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                        Model="_rename" Send="Rename" OnAccepted="OnRenamed">
+                        Model="_rename" Send="Rename" OnAccepted="RenamedAsync">
                 <TextField Id="@($"{IdPrefix}edit-{SectionId}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
             </FormDialog>
             <ActionButton Id="@($"{IdPrefix}remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
@@ -30,7 +30,7 @@
 
 @code {
     private readonly RenameSectionForm _rename = new();
-    private string? _shownName;
+    private readonly LiveGuard<string> _guard = new();
 
     /// <summary>What the section's element ids start with, apart from those of another kind of section.</summary>
     [Parameter, EditorRequired]
@@ -84,11 +84,14 @@
     {
         _rename.OwnerId = OwnerId;
         _rename.SectionId = SectionId;
-        if (_shownName == Name)
-            return;
+        if (_guard.ShouldFill(Name, _rename.Name))
+            _rename.Name = Name;
+    }
 
-        _shownName = Name;
-        _rename.Name = Name;
+    private Task RenamedAsync()
+    {
+        _guard.Forget();
+        return OnRenamed.InvokeAsync();
     }
 
     private Task NudgeAsync(KeyboardEventArgs args) => args.Key switch
