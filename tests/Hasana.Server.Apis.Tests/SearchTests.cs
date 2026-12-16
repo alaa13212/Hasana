@@ -387,7 +387,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
 
         SearchResults found = await SearchAsync(_omar, "spring");
 
-        Assert.Equal([(other, true), (_public, false)], found.Projects.Items.OrderBy(project => project.Name).Select(project => (project.Id, project.IsPinned)));
+        Assert.Equal([(other, true), (_public, false)], found.Projects.Items.OrderBy(project => project.Name, StringComparer.Ordinal).Select(project => (project.Id, project.IsPinned)));
     }
 
     [Fact]
