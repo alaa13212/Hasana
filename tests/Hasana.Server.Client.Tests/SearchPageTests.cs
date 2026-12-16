@@ -118,6 +118,25 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_earlier_search_that_ends_while_a_newer_one_runs_does_not_say_nothing_matches()
+    {
+        UseLanguage("en");
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+        TaskCompletionSource<SearchResults> first = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
+        TaskCompletionSource<SearchResults> second = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        navigation.NavigateTo(SearchPage.PathOf("rigs"));
+        navigation.NavigateTo(SearchPage.PathOf("rigsx"));
+        first.SetResult(SearchResults.Empty);
+
+        Assert.Empty(page.FindAll("#search-empty"));
+        second.SetResult(SearchResults.Empty);
+        page.WaitForAssertion(() => Assert.Equal("Nothing matches “rigsx”.", page.Find("#search-empty").TextContent));
+    }
+
+    [Fact]
     public void The_results_stay_until_the_next_ones_arrive()
     {
         UseLanguage("en");

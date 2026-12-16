@@ -1199,6 +1199,7 @@
     }
 
     .list-row.task-done .link,
+    .list-row.task-done .row-link,
     .task-done > .list-row .link,
     .board-card.task-done .link,
     .task-done .task-title-input:not(:focus) {

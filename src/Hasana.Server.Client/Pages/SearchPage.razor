@@ -102,6 +102,7 @@
 
     private SearchResults? _results;
     private bool _isLoading;
+    private long _searchCount;
     private string? _loadedText;
     private SearchKind? _loadedKind;
     private long? _openTaskId;
@@ -153,8 +154,12 @@
         if (string.IsNullOrWhiteSpace(Text))
             return;
 
+        long search = ++_searchCount;
         _isLoading = true;
         await LoadAsync();
+        if (search != _searchCount)
+            return;
+
         _isLoading = false;
         if (Refusal is not null)
             _results = null;
