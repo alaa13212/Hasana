@@ -108,6 +108,14 @@ internal partial class AddSearch : Migration
             AS $$ SELECT unaccent('unaccent', $1) $$
             LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
             """);
+        migrationBuilder.Sql("""
+            CREATE FUNCTION hasana_prefix_query(text) RETURNS tsquery
+            AS $$
+                SELECT to_tsquery('english'::regconfig, string_agg('''' || replace(replace(hasana_unaccent(word), '\', '\\'), '''', '''''') || ''':*', ' | '))
+                FROM unnest(string_to_array($1, ' ')) AS word
+            $$
+            LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+            """);
         foreach (string table in SEARCHED_TABLES)
         {
             migrationBuilder.Sql($"CREATE INDEX ix_{table}_search_text_words ON {table} USING gin (to_tsvector('english'::regconfig, hasana_unaccent(search_text)))");
@@ -118,6 +126,7 @@ internal partial class AddSearch : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.Sql("DROP FUNCTION hasana_prefix_query(text)");
         migrationBuilder.Sql("DROP FUNCTION hasana_unaccent(text) CASCADE");
 
         migrationBuilder.DropColumn(

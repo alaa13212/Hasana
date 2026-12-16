@@ -28,13 +28,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.Projects.AsNoTracking()
-            .Where(scope.Projects)
-            .OrderBy(project => project.Name)
-            .ThenBy(project => project.Id)
-            .Select(project => new ProjectSummary(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
-                db.ProjectPins.Any(pin => pin.PersonId == scope.PersonId && pin.ProjectId == project.Id)))
-            .ToListAsync(cancellationToken);
+        List<Project> projects = await db.Projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects).OrderBy(project => project.Name).ThenBy(project => project.Id).ToListAsync(cancellationToken);
+        HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
+        return projects.Select(project => ProjectSummary.From(project, pinned.Contains(project.Id))).ToList();
     }
 
     public async Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)

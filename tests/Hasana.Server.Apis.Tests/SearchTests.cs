@@ -2,6 +2,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
@@ -241,8 +242,8 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         await _workspace.Server.Api<IDeletionService>(_lina.Browser).DeleteProjectAsync(_public, Ct);
 
         SearchResults found = await SearchAsync(_omar, "kite");
-        TaskResult hit = Assert.Single(found.Tasks.Items);
-        Assert.Equal((task, other, "Ideas"), (hit.Id, hit.ProjectId, hit.ProjectName));
+        TaskResult result = Assert.Single(found.Tasks.Items);
+        Assert.Equal((task, other, "Ideas"), (result.Id, result.ProjectId, result.ProjectName));
     }
 
     [Fact]
@@ -267,6 +268,126 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty(await TaskIdsAsync(_omar, "wiring"));
         Assert.Equal([task], await TaskIdsAsync(_omar, "spec"));
         Assert.Equal(1, (await SearchAsync(_omar, "haddad")).People.Total);
+    }
+
+    [Fact]
+    public async Task Mention_text_is_not_searched_however_the_link_is_written_and_other_bracketed_text_is()
+    {
+        long task = await _mona.QuickAddAsync(_public, "Plain task");
+        string target = $"hasana:task/{task}";
+        await CommentAsync(task, $"[#9 Fix [alphaone] now]({target})");
+        await CommentAsync(task, $"[alphatwo][1]\n\n[1]: {target}");
+        await CommentAsync(task, "[alphathree](hasana&#58;task/" + task + ")");
+        await CommentAsync(task, $"[alphafour](hasana\\:task/{task})");
+        await CommentAsync(task, $"[a `]` alphafive]({target})");
+        await CommentAsync(task, $"array[zero and plainone [@Lina](hasana:person/{_lina.Id}) and [plaintwo](hasana:wiki/1)");
+
+        foreach (string word in new[] { "alphaone", "alphatwo", "alphathree", "alphafour", "alphafive" })
+            Assert.Empty(await TaskIdsAsync(_omar, word));
+
+        Assert.Equal([task], await TaskIdsAsync(_omar, "plainone"));
+        Assert.Equal([task], await TaskIdsAsync(_omar, "plaintwo"));
+    }
+
+    [Fact]
+    public async Task Text_with_thousands_of_unclosed_brackets_is_saved_and_searched()
+    {
+        long task = await _mona.QuickAddAsync(_public, "Plain task");
+        string log = string.Concat(Enumerable.Range(0, 2_800).Select(line => $"[INFO {line} start of line\n"));
+        await _mona.DescribeAsync(task, log + "lastword");
+        await CommentAsync(task, new string('[', 4_000) + " commentword");
+
+        Assert.Equal([task], await TaskIdsAsync(_omar, "lastword"));
+        Assert.Equal([task], await TaskIdsAsync(_omar, "commentword"));
+    }
+
+    [Theory]
+    [InlineData("وكتاب", "الكتاب")]
+    [InlineData("وبرنامج", "البرنامج")]
+    [InlineData("وبطاقة", "البطاقة")]
+    [InlineData("ولقاء", "اللقاء")]
+    [InlineData("البرنامج", "وبرنامج")]
+    [InlineData("اللغة", "للغة")]
+    [InlineData("اليد", "يد")]
+    public async Task An_Arabic_word_finds_the_same_word_written_with_other_attached_prefixes(string typed, string written)
+    {
+        long task = await _mona.QuickAddAsync(_public, $"مراجعة {written} الجديد");
+
+        Assert.Equal([task], await TaskIdsAsync(_omar, typed));
+    }
+
+    [Fact]
+    public async Task An_Arabic_word_does_not_find_a_word_it_only_ends_like()
+    {
+        await _mona.QuickAddAsync(_public, "تابع المشروع");
+
+        Assert.Empty(await TaskIdsAsync(_omar, "كتاب"));
+    }
+
+    [Fact]
+    public async Task One_and_two_letter_words_match_only_at_the_start_of_a_word()
+    {
+        long task = await _mona.QuickAddAsync(_public, "Login page for zebras");
+        await _mona.QuickAddAsync(_public, "Nothing here");
+
+        Assert.Equal([task], await TaskIdsAsync(_omar, "lo"));
+        Assert.Equal([task], await TaskIdsAsync(_omar, "z"));
+        Assert.Empty(await TaskIdsAsync(_omar, "og"));
+        Assert.Empty(await TaskIdsAsync(_omar, "e"));
+        Assert.Equal([task], await TaskIdsAsync(_omar, "ogin"));
+    }
+
+    [Fact]
+    public async Task Every_word_counts_however_many_there_are_and_however_long()
+    {
+        string[] words = Enumerable.Range(1, 12).Select(number => $"word{number}x").ToArray();
+        string longWord = new('q', 90);
+        long both = await _mona.QuickAddAsync(_public, $"{string.Join(' ', words)} {longWord}");
+        await _mona.QuickAddAsync(_public, string.Join(' ', words));
+        await _mona.QuickAddAsync(_public, $"{string.Join(' ', words[..11])} {longWord}");
+
+        Assert.Equal([both], await TaskIdsAsync(_omar, $"{string.Join(' ', words)} {longWord}"));
+        Assert.Equal(0, (await SearchAsync(_omar, $"{string.Join(' ', words)} {new string('q', 91)}")).Tasks.Total);
+    }
+
+    [Theory]
+    [InlineData("ʹ")]
+    [InlineData("ˈx")]
+    [InlineData("aːb")]
+    [InlineData("ŉ")]
+    [InlineData("ʼ ʼ")]
+    [InlineData("x&y")]
+    public async Task No_typed_text_makes_a_search_fail(string typed)
+    {
+        await _mona.QuickAddAsync(_public, "Anything at all");
+
+        Assert.NotNull(await SearchAsync(_omar, typed));
+    }
+
+    [Fact]
+    public async Task A_word_form_is_found_inside_a_file_name_a_path_and_a_dotted_word()
+    {
+        long task = await _mona.QuickAddAsync(_public, "Plain task");
+        await UploadAsync(task, "final_report.docx");
+        long other = await _mona.QuickAddAsync(_public, "Another task");
+        await CommentAsync(other, "See docs/report/x");
+        long third = await _mona.QuickAddAsync(_public, "Third task");
+        await CommentAsync(third, "done.Meeting");
+
+        Assert.Equal(new[] { other, task }.Order(), (await TaskIdsAsync(_omar, "reports")).Order());
+        Assert.Equal([third], await TaskIdsAsync(_omar, "meetings"));
+        Assert.Equal(new[] { other, task }.Order(), (await TaskIdsAsync(_omar, "report")).Order());
+    }
+
+    [Fact]
+    public async Task A_found_project_says_whether_the_searcher_pinned_it()
+    {
+        long other = await _mona.CreateProjectAsync("Spring fair", _art);
+        await _workspace.Server.Api<IProjectService>(_omar.Browser).PinProjectAsync(other, Ct);
+
+        SearchResults found = await SearchAsync(_omar, "spring");
+
+        Assert.Equal([(other, true), (_public, false)], found.Projects.Items.OrderBy(project => project.Name).Select(project => (project.Id, project.IsPinned)));
     }
 
     [Fact]
@@ -301,9 +422,9 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _mona.QuickAddAsync(_private, "Private errand");
         await AssignToOmarAsync(task);
 
-        TaskResult hit = Assert.Single((await SearchAsync(_omar, "errand")).Tasks.Items);
+        TaskResult result = Assert.Single((await SearchAsync(_omar, "errand")).Tasks.Items);
 
-        Assert.Equal((task, null, null), (hit.Id, hit.ProjectId, hit.ProjectName));
+        Assert.Equal((task, null, null), (result.Id, result.ProjectId, result.ProjectName));
     }
 
     [Fact]

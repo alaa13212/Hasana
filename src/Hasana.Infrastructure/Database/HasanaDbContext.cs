@@ -179,6 +179,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     {
         modelBuilder.HasPostgresExtension(SEARCH_EXTENSIONS[0]).HasPostgresExtension(SEARCH_EXTENSIONS[1]);
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.Unaccent))!).HasName(SearchFunctions.UNACCENT_NAME);
+        modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.PrefixQuery))!).HasName(SearchFunctions.PREFIX_QUERY_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
     }
 }

@@ -4,6 +4,7 @@ using Hasana.Application.Search;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
@@ -24,51 +25,45 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility) 
         if (terms.Count == 0)
             return SearchResults.Empty;
 
-        SearchRequest request = new(await visibility.GetScopeAsync(cancellationToken), terms, form.Kind is null ? SearchForm.PREVIEW_COUNT : SearchForm.MAX_COUNT);
+        SearchRequest request = new(await visibility.GetScopeAsync(cancellationToken), terms, form.Kind, form.Kind is null ? SearchForm.PREVIEW_COUNT : SearchForm.MAX_COUNT);
         return new SearchResults(
-            form.Kind is null or SearchKind.Task ? await FindTasksAsync(request, cancellationToken) : SearchGroup<TaskResult>.Empty,
-            form.Kind is null or SearchKind.Project ? await FindProjectsAsync(request, cancellationToken) : SearchGroup<ProjectSummary>.Empty,
-            form.Kind is null or SearchKind.Team ? await FindTeamsAsync(request, cancellationToken) : SearchGroup<TeamSummary>.Empty,
-            form.Kind is null or SearchKind.Person ? await FindPeopleAsync(request, cancellationToken) : SearchGroup<PersonSummary>.Empty);
+            await FindTasksAsync(request, cancellationToken),
+            await FindProjectsAsync(request, cancellationToken),
+            await FindAsync(new SearchSource<Team, TeamSummary>(SearchKind.Team, db.Teams, TeamSummary.From), request, cancellationToken),
+            await FindAsync(new SearchSource<Person, PersonSummary>(SearchKind.Person, db.People.Where(person => person.DeactivatedAt == null), PersonSummary.From), request, cancellationToken));
     }
 
     private async Task<SearchGroup<TaskResult>> FindTasksAsync(SearchRequest request, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> found = new TaskSearch(db).Find(request.Scope, request.Terms);
-        int total = await found.CountAsync(cancellationToken);
-        List<TaskItem> tasks = await found.AsNoTracking().Take(request.Take).ToListAsync(cancellationToken);
-        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(request.Scope, tasks.Select(task => task.Id).ToArray(), cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
-        long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
-        Dictionary<long, string> projectNames = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, project => project.Name, cancellationToken);
-        return new SearchGroup<TaskResult>(tasks.Select(task => HitOf(task, pages.GetValueOrDefault(task.Id) is { } id ? new Place(id, projectNames[id]) : null)).ToList(), total);
-    }
+        if (!request.Includes(SearchKind.Task))
+            return SearchGroup<TaskResult>.Empty;
 
-    private static TaskResult HitOf(TaskItem task, Place? place) => new(task.Id, task.Name, task.Status, place?.ProjectId, place?.ProjectName);
+        List<FoundTask> found = await new TaskSearch(db).Find(request.Scope, request.Terms).ToListAsync(cancellationToken);
+        long[] shownIds = found.OrderByDescending(task => task.IsNamed).ThenByDescending(task => task.Id).Take(request.Take).Select(task => task.Id).ToArray();
+        Dictionary<long, TaskItem> shown = await db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
+        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(request.Scope, shownIds, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
+        long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
+        Dictionary<long, Project> projects = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, cancellationToken);
+        List<TaskResult> results = shownIds.Select(id => TaskResult.From(shown[id], pages[id] is { } projectId ? projects[projectId] : null)).ToList();
+        return new SearchGroup<TaskResult>(results, found.Count);
+    }
 
     private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, CancellationToken cancellationToken)
     {
-        IQueryable<Project> found = request.Terms.Aggregate(db.Projects.Where(request.Scope.Projects), (projects, term) => projects.Matching(project => project.SearchText, term));
-        int total = await found.CountAsync(cancellationToken);
-        List<ProjectSummary> projects = await found.AsNoTracking().OrderBy(project => project.Name).ThenBy(project => project.Id).Take(request.Take)
-            .Select(project => new ProjectSummary(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, false)).ToListAsync(cancellationToken);
-        return new SearchGroup<ProjectSummary>(projects, total);
+        HashSet<long> pinned = await db.PinnedProjectIdsAsync(request.Scope, cancellationToken);
+        IQueryable<Project> readable = db.Projects.Include(project => project.Team).Where(request.Scope.Projects);
+        return await FindAsync(new SearchSource<Project, ProjectSummary>(SearchKind.Project, readable, project => ProjectSummary.From(project, pinned.Contains(project.Id))), request, cancellationToken);
     }
 
-    private async Task<SearchGroup<TeamSummary>> FindTeamsAsync(SearchRequest request, CancellationToken cancellationToken)
+    private static async Task<SearchGroup<TResult>> FindAsync<TRow, TResult>(SearchSource<TRow, TResult> source, SearchRequest request, CancellationToken cancellationToken)
+        where TRow : class, INamed, ISearchable
     {
-        IQueryable<Team> found = request.Terms.Aggregate(db.Teams.AsQueryable(), (teams, term) => teams.Matching(team => team.SearchText, term));
-        int total = await found.CountAsync(cancellationToken);
-        List<Team> teams = await found.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).Take(request.Take).ToListAsync(cancellationToken);
-        return new SearchGroup<TeamSummary>(teams.Select(TeamSummary.From).ToList(), total);
-    }
+        if (!request.Includes(source.Kind))
+            return SearchGroup<TResult>.Empty;
 
-    private async Task<SearchGroup<PersonSummary>> FindPeopleAsync(SearchRequest request, CancellationToken cancellationToken)
-    {
-        IQueryable<Person> found = request.Terms.Aggregate(db.People.Where(person => person.DeactivatedAt == null), (people, term) => people.Matching(person => person.SearchText, term));
+        IQueryable<TRow> found = source.Rows.MatchingAll(row => row.SearchText, request.Terms);
         int total = await found.CountAsync(cancellationToken);
-        List<Person> people = await found.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).Take(request.Take).ToListAsync(cancellationToken);
-        return new SearchGroup<PersonSummary>(people.Select(PersonSummary.From).ToList(), total);
+        List<TRow> shown = await found.AsNoTracking().OrderBy(row => row.Name).ThenBy(row => row.Id).Take(request.Take).ToListAsync(cancellationToken);
+        return new SearchGroup<TResult>(shown.Select(source.Show).ToList(), total);
     }
-
-    private sealed record Place(long ProjectId, string ProjectName);
 }
