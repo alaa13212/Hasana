@@ -371,7 +371,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         TaskCompletionSource<TaskDetail> failing = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
         failing.SetException(new HttpRequestException());
 
-        Record.Exception(() => pane.Find("#task-form").Submit());
+        _ = Record.Exception(() => pane.Find("#task-form").Submit());
         pane.Find(DESCRIPTION).Input("Done and more");
         _clock.Advance(PAUSE);
 

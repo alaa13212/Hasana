@@ -3,17 +3,17 @@
 
 @if (IsTaskClosedSince)
 {
-    <p id="@($"{Id}-closed")" class="alert alert-warning alert-soft text-sm" role="status">@Localizer["DraftTaskClosedNote"]</p>
+    <p id="@($"{IdPrefix}-closed")" class="alert alert-warning alert-soft text-sm" role="status">@Localizer["DraftTaskClosedNote"]</p>
 }
 @if (IsUnread)
 {
-    <p id="@($"{Id}-unread")" class="alert alert-warning alert-soft text-sm" role="alert">@Localizer[Kind == DraftKind.Description ? "DescriptionDraftUnreadNote" : "CommentDraftUnreadNote"]</p>
+    <p id="@($"{IdPrefix}-unread")" class="alert alert-warning alert-soft text-sm" role="alert">@Localizer[Kind == DraftKind.Description ? "DescriptionDraftUnreadNote" : "CommentDraftUnreadNote"]</p>
 }
 
 @code {
     /// <summary>What the element ids start with.</summary>
     [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
+    public string IdPrefix { get; set; } = string.Empty;
 
     [Parameter, EditorRequired]
     public DraftKind Kind { get; set; }

@@ -11,9 +11,11 @@ public sealed class KeptAliveSaveHandlerTests
     public async Task Only_a_small_enough_draft_save_outlives_the_page(string route, int length, bool isKeptAlive)
     {
         Recording server = new();
-        HttpClient http = new(new KeptAliveSaveHandler { InnerHandler = server }) { BaseAddress = new Uri("http://localhost/") };
+        using HttpMessageInvoker http = new(new KeptAliveSaveHandler { InnerHandler = server });
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"http://localhost/{route}"));
+        request.Content = new StringContent(new string('a', length));
 
-        await http.PostAsync(route, new StringContent(new string('a', length)), TestContext.Current.CancellationToken);
+        await http.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(isKeptAlive, server.IsKeptAlive);
     }

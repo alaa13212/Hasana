@@ -105,7 +105,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         TaskItem task = await RequireTaskAsync(form.TaskId, form.Kind, cancellationToken);
         Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, new DraftQuery { TaskId = form.TaskId, Kind = form.Kind }).SingleOrDefaultAsync(cancellationToken);
         bool isComment = form.Kind == DraftKind.Comment;
-        Save save = new(form, task, isComment ? await FindFilesAsync(form, draft?.Id, cancellationToken) : [],
+        Save save = new(form, isComment ? await FindFilesAsync(form, draft?.Id, cancellationToken) : [],
             isComment ? form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList() : []);
         if (new Content(form.Kind, form.Text, save.Files.Count + save.Links.Count).IsNothingOn(task))
         {
@@ -179,5 +179,5 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
     }
 
     /// <summary>A save of a draft: what the caller sent, the task, and the files and links that stand.</summary>
-    private readonly record struct Save(SaveDraftForm Form, TaskItem Task, List<Attachment> Files, List<DraftLink> Links);
+    private readonly record struct Save(SaveDraftForm Form, List<Attachment> Files, List<DraftLink> Links);
 }
