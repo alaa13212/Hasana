@@ -16,4 +16,7 @@ public sealed record ReviewTransition(
 
     /// <summary>Whether the change cancelled or withdrew what was asked, or set the status by hand.</summary>
     public bool IsCalledOff { get; init; }
+
+    /// <summary>The hand-off the task returns along because the change approved its Work review; null when it stays.</summary>
+    public ChainReturn? Return { get; init; }
 }

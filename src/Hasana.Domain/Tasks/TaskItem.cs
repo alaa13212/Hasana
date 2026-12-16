@@ -38,6 +38,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     public WorkStatus Status { get; set; }
 
+    /// <summary>The name of the Review type shown in place of the status while the task waits on a typed review; null otherwise.</summary>
+    [StringLength(ReviewType.MAX_NAME_LENGTH)] public string? PendingTypeName { get; set; }
+
     /// <summary>The id of its parent's section a subtask sits in; null for no section, and for a task in a project's list.</summary>
     public long? SectionId { get; set; }
 
@@ -184,6 +187,26 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The one just before the assignee in <see cref="RequestChain" />; null while the task has no assignee or the chain starts with them.</summary>
     public Person? PersonBeforeAssignee() => Assignee is null ? null : RequestChain().SkipLast(1).LastOrDefault();
+
+    /// <summary>The id of the one just before the assignee in the Request chain of <paramref name="handOffs" />; null for none.</summary>
+    public long? PersonIdBeforeAssignee(IEnumerable<HandOff> handOffs)
+    {
+        if (AssigneeId is not { } assigneeId)
+            return null;
+
+        List<long> chain = new();
+        foreach (long? id in handOffs.OrderBy(handOff => handOff.Id).Select(handOff => (long?)handOff.PersonId).Prepend(RequesterId).Append(assigneeId))
+        {
+            if (id is { } personId && chain.LastOrDefault() != personId)
+                chain.Add(personId);
+        }
+
+        return chain.Count < 2 ? null : chain[^2];
+    }
+
+    /// <summary>The hand-off among <paramref name="handOffs" /> of the one just before the assignee; null when they handed nothing off.</summary>
+    public HandOff? HandOffBeforeAssignee(IReadOnlyList<HandOff> handOffs) =>
+        PersonIdBeforeAssignee(handOffs) is { } beforeId ? handOffs.Where(handOff => handOff.PersonId == beforeId).MaxBy(handOff => handOff.Id) : null;
 
     /// <summary>Whether <paramref name="personId" /> may set, change or clear the Requested date: on an open task, only the Requester once one exists, else anyone who may change the task.</summary>
     public bool MayChangeRequestedDate(long personId, bool canChangeTask) =>

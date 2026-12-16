@@ -34,6 +34,15 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
+    /// <summary>The id of the Review type it was asked with, which may since be removed; null for none.</summary>
+    public long? TypeId { get; set; }
+
+    /// <summary>The name of that Review type when it was asked; empty for none.</summary>
+    [StringLength(ReviewType.MAX_NAME_LENGTH)] public string TypeName { get; set; } = string.Empty;
+
+    /// <summary>The words for its verdicts.</summary>
+    public VerdictNames Verdicts { get; set; } = VerdictNames.Standard;
+
     public List<ReviewReviewer> Reviewers { get; set; } = new();
 
     /// <summary>The rounds, the first one first.</summary>
@@ -53,6 +62,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>How many of the reviewers' Approves count.</summary>
     public int Approvals => Reviewers.Count(reviewer => HasApproved(reviewer.PersonId));
+
+    /// <summary>The ids of the reviewers whose Approve counts.</summary>
+    public IEnumerable<long> ApprovedBy => Reviewers.Select(reviewer => reviewer.PersonId).Where(HasApproved);
 
     /// <summary>What the verdicts decide: the Approves that count, and every objection of the current round, also of those taken off the review.</summary>
     public ReviewOutcome Outcome
@@ -152,6 +164,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     {
         if (Reviewers.All(reviewer => reviewer.PersonId != attempt.ReviewerId))
             return VerdictDenial.NotAReviewer;
+
+        if (attempt.Verdict == Verdict.Reject && Verdicts.IsRejectHidden)
+            return VerdictDenial.RejectNotOffered;
 
         if (attempt.Round != CurrentRound.Number || IsOver)
             return VerdictDenial.RoundOver;

@@ -7,9 +7,22 @@ namespace Hasana.Domain.Reviews;
 /// <summary>Applies review and decision changes to a task and computes the resulting status transition, activity entries and withdrawals.</summary>
 public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Reviews)
 {
+    private bool IsApprovedBefore { get; } = Reviews.IsWorkApproved;
+
     /// <summary>Applies a newly requested Work review and moves the task to the status the reviews come to.</summary>
     public ReviewTransition RequestWork(WorkReview added, DateTimeOffset now) =>
         FollowReviews(Reviews with { Work = added }, new TransitionLog(Task, now));
+
+    /// <summary>
+    ///     Adds a deliverable asked with a Review type to the task's Work review, starting its first round, and moves the task
+    ///     to the status the reviews come to when the deliverable is not optional.
+    /// </summary>
+    public ReviewTransition AddWork(Deliverable deliverable, RoundStart start)
+    {
+        Reviews.Work!.Add(deliverable, start);
+        TransitionLog log = new(Task, start.At, [new(ActivityKind.ReviewChanged)]);
+        return deliverable.IsOptional ? log.ToTransition(Reviews) : FollowReviews(Reviews, log);
+    }
 
     /// <summary>Applies <paramref name="change" /> to the task's Work review and follows the resulting review status when any round stands.</summary>
     public ReviewTransition ChangeWork(Action change, DateTimeOffset now)
@@ -154,8 +167,16 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     private ReviewTransition Unchanged(TaskReviewState state, IReadOnlyList<ActivityChange> entries) =>
         new(Task.Status, Task.Status, entries, [], state);
 
+    /// <summary>Notes a Work review this change approved, which may return the task along its Request chain.</summary>
+    private void NoteApproval(TaskReviewState state, DateTimeOffset now)
+    {
+        if (!IsApprovedBefore && state.IsWorkApproved)
+            state.Work!.Approve(state.Return, now);
+    }
+
     private ReviewTransition FollowReviews(TaskReviewState state, TransitionLog log)
     {
+        NoteApproval(state, log.At);
         log.MoveStatus(state.Status);
         if (Task.IsClosed)
             log.Withdraw(state.DecisionRequests.Where(decision => decision.IsOpen).ToList());
@@ -165,6 +186,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     private ReviewTransition FollowReviewsFrom(WorkStatus before, TransitionLog log)
     {
+        NoteApproval(Reviews, log.At);
         if (Reviews.Status != before)
             return FollowReviews(Reviews, log);
 
@@ -202,6 +224,9 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             }
         }
 
-        public ReviewTransition ToTransition(TaskReviewState state) => new(Previous, Task.Status, Entries, Withdrawn, state);
+        public ReviewTransition ToTransition(TaskReviewState state) => new(Previous, Task.Status, Entries, Withdrawn, state)
+        {
+            Return = state.Work?.ReturnedAt == At ? state.Return : null,
+        };
     }
 }

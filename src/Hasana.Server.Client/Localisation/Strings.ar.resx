@@ -2559,9 +2559,6 @@
   <data name="ReviewTypes" xml:space="preserve">
     <value>أنواع المراجعة</value>
   </data>
-  <data name="ReviewTypesSlotNote" xml:space="preserve">
-    <value>ستظهر أنواع المراجعة لهذا الفريق هنا.</value>
-  </data>
   <data name="NoPolicyChanges" xml:space="preserve">
     <value>لا توجد تغييرات مسجلة على السياسات بعد.</value>
   </data>
@@ -2909,5 +2906,89 @@
   </data>
   <data name="PauseWaitingOnFirst" xml:space="preserve">
     <value>بانتظار</value>
+  </data>
+  <data name="ActivityReturnedOnApproval" xml:space="preserve">
+    <value>اعتمد العمل، فعادت المهمة إلى {0}</value>
+  </data>
+  <data name="ActivityReturnedOnApprovalToIntake" xml:space="preserve">
+    <value>اعتمد العمل، فعادت المهمة إلى صندوق وارد {0}</value>
+  </data>
+  <data name="ReviewTypeOfTeam" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ReviewTypeName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="ApproveVerdictName" xml:space="preserve">
+    <value>اسم قرار الموافقة</value>
+  </data>
+  <data name="RequestChangesVerdictName" xml:space="preserve">
+    <value>اسم قرار طلب التعديلات</value>
+  </data>
+  <data name="RejectVerdictName" xml:space="preserve">
+    <value>اسم قرار الرفض</value>
+  </data>
+  <data name="HideReject" xml:space="preserve">
+    <value>بدون خيار الرفض</value>
+  </data>
+  <data name="DefaultReviewerLabel" xml:space="preserve">
+    <value>من يُطلب منه ما لم يُحدَّد غيره</value>
+  </data>
+  <data name="DefaultReviewerPersonBefore" xml:space="preserve">
+    <value>الشخص السابق للمكلَّف</value>
+  </data>
+  <data name="DefaultReviewerTeam" xml:space="preserve">
+    <value>فريقه</value>
+  </data>
+  <data name="ReviewTypeDueDays" xml:space="preserve">
+    <value>أيام العمل حتى موعد الاستحقاق</value>
+  </data>
+  <data name="NoReviewTypes" xml:space="preserve">
+    <value>لا توجد أنواع مراجعة بعد.</value>
+  </data>
+  <data name="ReviewTypeFrom" xml:space="preserve">
+    <value>من {0}</value>
+  </data>
+  <data name="NewReviewType" xml:space="preserve">
+    <value>نوع مراجعة جديد</value>
+  </data>
+  <data name="ChangeReviewType" xml:space="preserve">
+    <value>تعديل نوع المراجعة</value>
+  </data>
+  <data name="RemoveReviewType" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="RemoveReviewTypeConfirm" xml:space="preserve">
+    <value>لن يُعرض {0} بعد الآن. وتبقى المراجعات التي طُلبت به كما هي.</value>
+  </data>
+  <data name="NoReviewType" xml:space="preserve">
+    <value>لا شيء</value>
+  </data>
+  <data name="TeamPolicyReviewTypes" xml:space="preserve">
+    <value>أنواع المراجعة</value>
+  </data>
+  <data name="RefusalUnknownReviewType" xml:space="preserve">
+    <value>نوع المراجعة هذا غير متاح لهذه المهمة.</value>
+  </data>
+  <data name="RefusalDuplicateReviewTypeName" xml:space="preserve">
+    <value>لدى الفريق نوع مراجعة بهذا الاسم.</value>
+  </data>
+  <data name="RefusalMissingReviewTypeName" xml:space="preserve">
+    <value>اكتب اسم نوع المراجعة.</value>
+  </data>
+  <data name="RefusalReviewTypeNameTooLong" xml:space="preserve">
+    <value>الاسم طويل جدًا.</value>
+  </data>
+  <data name="RefusalVerdictNameTooLong" xml:space="preserve">
+    <value>اسم القرار طويل جدًا.</value>
+  </data>
+  <data name="RefusalInvalidReviewDueDays" xml:space="preserve">
+    <value>أدخل عددًا صحيحًا من أيام العمل، 1 على الأقل.</value>
+  </data>
+  <data name="RefusalRejectNotOffered" xml:space="preserve">
+    <value>هذه المراجعة ليس فيها خيار الرفض.</value>
+  </data>
+  <data name="RefusalUnknownReviewKind" xml:space="preserve">
+    <value>اختر أحد الخيارات المعروضة.</value>
   </data>
 </root>

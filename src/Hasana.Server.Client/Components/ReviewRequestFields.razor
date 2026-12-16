@@ -10,30 +10,33 @@
 
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
-        <TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
-                   Hint="@(Request.Deliverables.Count > 1 ? null : Localizer["DeliverableNameHint"].Value)" @bind-Value="part.Name"/>
-        @if (Request.Deliverables.Count > 1 || part.IsOptional)
+    <fieldset @key="part" id="@($"{FieldsetId}-{index}")" class="@(Request.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
+        @if (part.TypeId is null)
         {
-            <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
+            <TextField Id="@($"{Id}-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
+                       Hint="@(Request.Deliverables.Count > 1 ? null : Localizer["DeliverableNameHint"].Value)" @bind-Value="part.Name"/>
+        }
+        @if (Request.Deliverables.Count > 1 || part.IsOptional || (part.TypeId is not null && Review is not null))
+        {
+            <ToggleField Id="@($"{Id}-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
         }
-        <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="PeopleFor(part)" Value="part.ReviewerIds"
+        <PeopleField Id="@($"{Id}-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="PeopleFor(part)" Value="part.ReviewerIds"
                      ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
-        <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
+        <FieldMessages Id="@($"{Id}-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
         @if (Options.Teams is { Count: > 0 } teams)
         {
-            <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
+            <OptionField TValue="long?" Id="@($"{Id}-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
                          ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
         }
-        <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
+        <EnumField TEnum="ApprovalRule" Id="@($"{Id}-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
         @if (part.IsCounted)
         {
-            <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
+            <NumberField TValue="int?" Id="@($"{Id}-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
         }
         @if (_calendar is { } calendar)
         {
-            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" @bind-Value="part.DueDate"/>
+            <DatePicker Id="@($"{Id}-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" @bind-Value="part.DueDate"/>
         }
         @if (Request.Deliverables.Count > 1)
         {
@@ -44,13 +47,24 @@
         }
     </fieldset>
 }
-<button id="add-deliverable" type="button" class="btn btn-ghost btn-sm self-start" @onclick="Add">
-    <Icon Name="IconName.Plus" Class="size-4"/>
-    @Localizer["AddDeliverable"]
-</button>
+@if (!IsTyped)
+{
+    <button id="add-deliverable" type="button" class="btn btn-ghost btn-sm self-start" @onclick="Add">
+        <Icon Name="IconName.Plus" Class="size-4"/>
+        @Localizer["AddDeliverable"]
+    </button>
+}
 
 @code {
     private WorkingCalendar? _calendar;
+
+    /// <summary>What the element ids start with.</summary>
+    [Parameter]
+    public string Id { get; set; } = "review";
+
+    /// <summary>Whether the request is asked with a Review type, which fills its one deliverable.</summary>
+    [Parameter]
+    public bool IsTyped { get; set; }
 
     /// <summary>The answers the fields fill in.</summary>
     [Parameter, EditorRequired]
@@ -88,6 +102,8 @@
         foreach (DeliverableForm part in Request.Deliverables.Where(part => part.DueDate is null).ToList())
             Prefill(() => part.DueDate = DefaultDue);
     }
+
+    private string FieldsetId => Id == "review" ? "deliverable-fields" : $"{Id}-deliverable-fields";
 
     private DateOnly? DefaultDue => _calendar?.AddWorkingDays(_calendar.Today, ReviewDue.DEFAULT_WORKING_DAYS);
 

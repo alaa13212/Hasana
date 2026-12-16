@@ -3,12 +3,25 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="badge status-badge" data-status="@ColourOf(Verdict)">@(Verdict is { } given ? Localizer.Name(given) : Localizer["ReviewerWaiting"])</span>
+<span class="badge status-badge" data-status="@ColourOf(Verdict)">
+    @if (Verdict is { } given && Names?.Of(given) is { Length: > 0 } named)
+    {
+        <UserText Text="@named"/>
+    }
+    else
+    {
+        @(Verdict is { } answer ? Localizer.Name(answer) : Localizer["ReviewerWaiting"])
+    }
+</span>
 
 @code {
     /// <summary>The verdict shown with the colour of the status it gives; null for a reviewer still waited on.</summary>
     [Parameter]
     public Verdict? Verdict { get; set; }
+
+    /// <summary>The team's words for the verdicts; null for Hasana's.</summary>
+    [Parameter]
+    public VerdictNames? Names { get; set; }
 
     private static WorkStatus? ColourOf(Verdict? verdict) => verdict switch
     {

@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IWorkingCalendarService calendars, IReviewFollowUp followUp, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
+internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IReviewTypes types, ITeamRights rights, IWorkingCalendarService calendars, IReviewFollowUp followUp, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
 {
     public async Task AskAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
@@ -36,6 +36,9 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
 
             DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerDue.WorkingDays, cancellationToken), clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId), form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
+            if (sentBack is null && form.TypeId is { } typeId)
+                await NameAfterTypeAsync(request, new TypeChoice(task, typeId), cancellationToken);
+
             if (sentBack is null)
                 task.DecisionRequests.Add(request);
 
@@ -135,6 +138,15 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         return await reviewers.ReadTeamCandidatesAsync(task, new TeamRoutingTarget(teamId, request.CurrentRound.AuthorId, []), cancellationToken);
     }
 
+    private async Task NameAfterTypeAsync(DecisionRequest request, TypeChoice choice, CancellationToken cancellationToken)
+    {
+        ReviewType type = (await types.ReadOfferedAsync(choice.Task, cancellationToken))
+            .Select(offer => offer.Type)
+            .SingleOrDefault(offered => offered.Id == choice.TypeId && offered.Kind == ReviewKind.DecisionRequest) ?? throw new RefusedException(Refusal.UnknownReviewType);
+        request.TypeId = type.Id;
+        request.TypeName = type.Name;
+    }
+
     private static DecisionRequest Require(TaskReviewState state, long decisionId) =>
         state.DecisionRequests.SingleOrDefault(decision => decision.Id == decisionId) ?? throw new RefusedException(Refusal.UnknownDecision);
 
@@ -202,4 +214,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
 
     /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, when that date last started and any kept decider.</summary>
     private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset StartedAt, long? KeptDeciderId = null);
+
+    /// <summary>A Review type chosen for a task.</summary>
+    private readonly record struct TypeChoice(TaskItem Task, long TypeId);
 }

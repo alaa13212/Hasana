@@ -5,6 +5,7 @@ using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -170,18 +171,14 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             team.IsClaimingAllowed,
             team.TriageTargetWorkingDays,
             dispatchers.OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(member => member.PersonId).ToList(),
-            changes.Select(PolicyChange.FromEntity).ToList());
+            changes.Select(PolicyChange.FromEntity).ToList(),
+            await ReadReviewTypesAsync(teamId, cancellationToken));
     }
 
     public async Task ChangePoliciesAsync(TeamPoliciesForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        if (!tree.Contains(form.TeamId))
-            throw new RefusedException(Refusal.UnknownTeam);
-        if (!tree.RightsIn(form.TeamId, await db.ReadStandingAsync(CallerId, cancellationToken)).Has(TeamRight.Lead))
-            throw new RefusedException(Refusal.TeamPolicyChangeNotAllowed);
-
+        await RefuseUnlessPolicyLeadAsync(form.TeamId, cancellationToken);
         await db.ChangeHoldingTeamAsync(form.TeamId, async () =>
         {
             Team team = await db.Teams.SingleAsync(candidate => candidate.Id == form.TeamId, cancellationToken);
@@ -223,6 +220,97 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             await db.SaveChangesAsync(cancellationToken);
             await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
         });
+    }
+
+    public async Task SaveReviewTypeAsync(ReviewTypeForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await RefuseUnlessPolicyLeadAsync(form.TeamId, cancellationToken);
+        await db.ChangeHoldingTeamAsync(form.TeamId, async () =>
+        {
+            List<ReviewType> own = await db.ReviewTypes.Where(type => type.TeamId == form.TeamId).ToListAsync(cancellationToken);
+            ReviewType type = form.Id is { } id
+                ? own.SingleOrDefault(candidate => candidate.Id == id) ?? throw new RefusedException(Refusal.UnknownReviewType)
+                : new ReviewType { TeamId = form.TeamId };
+            string name = form.Name.Trim();
+            if (own.Any(other => other != type && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new RefusedException(Refusal.DuplicateReviewTypeName);
+
+            string[] before = form.Id is null ? [] : RecordOf(type);
+            Fill(type, form);
+            if (form.Id is null)
+                db.ReviewTypes.Add(type);
+
+            string[] after = RecordOf(type);
+            if (!before.SequenceEqual(after))
+                await AddPolicyChangeAsync(new PolicyEdit(form.TeamId, TeamPolicy.ReviewTypes, before, after), cancellationToken);
+
+            await db.SaveChangesAsync(cancellationToken);
+            await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
+        });
+    }
+
+    public async Task RemoveReviewTypeAsync(long teamId, long reviewTypeId, CancellationToken cancellationToken)
+    {
+        await RefuseUnlessPolicyLeadAsync(teamId, cancellationToken);
+        await db.ChangeHoldingTeamAsync(teamId, async () =>
+        {
+            ReviewType type = await db.ReviewTypes.SingleOrDefaultAsync(candidate => candidate.Id == reviewTypeId && candidate.TeamId == teamId, cancellationToken)
+                              ?? throw new RefusedException(Refusal.UnknownReviewType);
+            await AddPolicyChangeAsync(new PolicyEdit(teamId, TeamPolicy.ReviewTypes, RecordOf(type), []), cancellationToken);
+            db.ReviewTypes.Remove(type);
+            await db.SaveChangesAsync(cancellationToken);
+            await reach.RecordTeamAsync(db, teamId, cancellationToken);
+        });
+    }
+
+    private static void Fill(ReviewType type, ReviewTypeForm form)
+    {
+        bool isWork = form.Kind == ReviewKind.WorkReview;
+        type.Kind = form.Kind;
+        type.Name = form.Name.Trim();
+        type.Verdicts = !isWork
+            ? VerdictNames.Standard
+            : new VerdictNames
+            {
+                Approve = form.ApproveName.Trim(),
+                RequestChanges = form.RequestChangesName.Trim(),
+                Reject = form.IsRejectHidden ? string.Empty : form.RejectName.Trim(),
+                IsRejectHidden = form.IsRejectHidden,
+            };
+        type.DefaultReviewer = form.DefaultReviewer;
+        type.DueWorkingDays = form.DueWorkingDays;
+        type.Rule = isWork ? form.Rule : ApprovalRule.All;
+        type.ApprovalsAsked = form.IsCounted ? form.ApprovalsAsked : null;
+        type.IsRequired = !isWork && form.IsRequired;
+    }
+
+    /// <summary>A type as the policy change list keeps it: the values in the order <see cref="ReviewTypeRecord" /> reads them.</summary>
+    private static string[] RecordOf(ReviewType type) => new ReviewTypeRecord(type.Name, type.Kind, type.Verdicts.Approve, type.Verdicts.RequestChanges, type.Verdicts.Reject,
+        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired).ToValues();
+
+    private async Task<IReadOnlyList<ReviewTypeView>> ReadReviewTypesAsync(long teamId, CancellationToken cancellationToken)
+    {
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        long[] teamIds = tree.AncestorsOf(teamId).Prepend(teamId).ToArray();
+        List<ReviewType> types = await db.ReviewTypes.AsNoTracking().Include(type => type.Team)
+            .Where(type => teamIds.Contains(type.TeamId))
+            .ToListAsync(cancellationToken);
+        return types
+            .OrderBy(type => Array.IndexOf(teamIds, type.TeamId))
+            .ThenBy(type => type.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(type => type.Id)
+            .Select(ReviewTypeView.From)
+            .ToList();
+    }
+
+    private async Task RefuseUnlessPolicyLeadAsync(long teamId, CancellationToken cancellationToken)
+    {
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        if (!tree.Contains(teamId))
+            throw new RefusedException(Refusal.UnknownTeam);
+        if (!tree.RightsIn(teamId, await db.ReadStandingAsync(CallerId, cancellationToken)).Has(TeamRight.Lead))
+            throw new RefusedException(Refusal.TeamPolicyChangeNotAllowed);
     }
 
     private async Task ApplyDispatchersAsync(DispatcherUpdate update, CancellationToken cancellationToken)

@@ -55,6 +55,8 @@ public static class ActivityKindExtensions
         ActivityKind.AttachmentRestored => ActivityTarget.Task,
         ActivityKind.ReviewAttachmentRestored => ActivityTarget.Task,
         ActivityKind.DueDateExtended => ActivityTarget.Task,
+        ActivityKind.ReturnedOnApproval => ActivityTarget.Person,
+        ActivityKind.ReturnedOnApprovalToIntake => ActivityTarget.Team,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }

@@ -60,10 +60,11 @@ public static class VerdictRule
         if (deliverables.All(deliverable => deliverable.IsOptional))
             return ReviewRequestDenial.NoRequiredDeliverable;
 
-        if (deliverables.Count > 1 && deliverables.Any(deliverable => deliverable.Name.Length == 0))
+        List<DeliverableTerms> untyped = deliverables.Where(deliverable => !deliverable.IsTyped).ToList();
+        if (untyped.Count > 1 && untyped.Any(deliverable => deliverable.Name.Length == 0))
             return ReviewRequestDenial.UnnamedDeliverable;
 
-        bool isNamedTwice = deliverables.Select(deliverable => deliverable.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != deliverables.Count;
+        bool isNamedTwice = untyped.Select(deliverable => deliverable.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != untyped.Count;
         return isNamedTwice ? ReviewRequestDenial.DeliverableTwice : null;
     }
 

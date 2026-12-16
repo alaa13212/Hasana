@@ -10,6 +10,9 @@ public sealed class DeliverableForm
     /// <summary>The id of the deliverable changed; null for a new one.</summary>
     public long? Id { get; set; }
 
+    /// <summary>The Review type a new request is asked with; null for none.</summary>
+    public long? TypeId { get; set; }
+
     /// <summary>Needed only when the review has several deliverables.</summary>
     [MaxTextLength(Refusal.DeliverableNameTooLong, Deliverable.MAX_NAME_LENGTH)]
     public string Name { get; set; } = string.Empty;

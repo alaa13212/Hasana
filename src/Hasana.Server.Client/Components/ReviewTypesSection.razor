@@ -1,0 +1,101 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="team-review-types" Heading="@Localizer["ReviewTypes"]" Actions="@(CanEdit ? AddDialog : null)">
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="ReviewTypeView" Id="review-type-list" Items="Types" EmptyText="@Localizer["NoReviewTypes"]" ItemId="@(type => $"review-type-{type.Id}")" ItemKey="@(type => type.Id)">
+        <ItemTemplate Context="type">
+            <div class="list-col-grow flex min-w-0 flex-col">
+                <span class="font-medium"><UserText Text="@type.Name"/></span>
+                <ReviewTypeSummary Type="RecordOf(type)"/>
+                @if (type.TeamId != TeamId)
+                {
+                    <span class="text-muted text-sm">@Localizer.WithUserText("ReviewTypeFrom", type.TeamName)</span>
+                }
+            </div>
+            @if (CanEdit && type.TeamId == TeamId)
+            {
+                ReviewTypeForm form = FormFor(type);
+                <FormDialog Id="@($"edit-review-type-{type.Id}")" Title="@Localizer["ChangeReviewType"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Remove(type.Id)">
+                    <ReviewTypeFields Id="@($"review-type-{type.Id}-fields")" Form="form"/>
+                </FormDialog>
+                <ConfirmButton Id="@($"remove-review-type-{type.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RemoveReviewType"]" Title="@Localizer["RemoveReviewType"]"
+                               Message="RemoveMessage(type)" OnConfirm="() => RemoveAsync(type)"/>
+            }
+        </ItemTemplate>
+    </ItemList>
+</PageSection>
+
+@code {
+    private readonly Dictionary<long, ReviewTypeForm> _forms = new();
+    private ReviewTypeForm _new = new();
+
+    /// <summary>The id of the team whose panel this is.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>The team's Review types and those it inherits.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ReviewTypeView> Types { get; set; } = [];
+
+    /// <summary>Whether the caller leads this team or a team above it.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-primary btn-sm" Model="NewForm"
+                                                     Send="SaveAsync" OnAccepted="AddedAsync">
+        <ReviewTypeFields Id="new-review-type-fields" Form="NewForm"/>
+    </FormDialog>;
+
+    private ReviewTypeForm NewForm
+    {
+        get
+        {
+            _new.TeamId = TeamId;
+            return _new;
+        }
+    }
+
+    private Task SaveAsync(ReviewTypeForm form) => TeamService.SaveReviewTypeAsync(form, CancellationToken.None);
+
+    private static ReviewTypeRecord RecordOf(ReviewTypeView type) => new(type.Name, type.Kind, type.Verdicts.Approve, type.Verdicts.RequestChanges, type.Verdicts.Reject,
+        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired);
+
+    private ReviewTypeForm FormFor(ReviewTypeView type) =>
+        _forms.TryGetValue(type.Id, out ReviewTypeForm? form) ? form : _forms[type.Id] = new ReviewTypeForm
+        {
+            TeamId = TeamId,
+            Id = type.Id,
+            Kind = type.Kind,
+            Name = type.Name,
+            ApproveName = type.Verdicts.Approve,
+            RequestChangesName = type.Verdicts.RequestChanges,
+            RejectName = type.Verdicts.Reject,
+            IsRejectHidden = type.Verdicts.IsRejectHidden,
+            DefaultReviewer = type.DefaultReviewer,
+            DueWorkingDays = type.DueWorkingDays,
+            Rule = type.Rule,
+            ApprovalsAsked = type.ApprovalsAsked,
+            IsRequired = type.IsRequired,
+        };
+
+    private RenderFragment RemoveMessage(ReviewTypeView type) => builder => Localizer.WithUserText("RemoveReviewTypeConfirm", type.Name)(builder);
+
+    private async Task SavedAsync()
+    {
+        _forms.Clear();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AddedAsync()
+    {
+        _new = new ReviewTypeForm();
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveAsync(ReviewTypeView type) => ActAsync(() => TeamService.RemoveReviewTypeAsync(TeamId, type.Id, CancellationToken.None));
+}

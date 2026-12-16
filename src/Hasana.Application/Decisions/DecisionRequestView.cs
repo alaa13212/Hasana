@@ -15,4 +15,5 @@ public sealed record DecisionRequestView(
     bool CanWithdraw = false,
     bool CanAttach = false,
     bool CanRoute = false,
-    bool IsLate = false);
+    bool IsLate = false,
+    string TypeName = "");

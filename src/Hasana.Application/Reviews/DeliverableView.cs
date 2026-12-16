@@ -27,4 +27,6 @@ public sealed record DeliverableView(
     bool CanRoute = false,
     bool IsPending = false,
     DateOnly? DueDate = null,
-    bool IsLate = false);
+    bool IsLate = false,
+    long? TypeId = null,
+    VerdictNames? Verdicts = null);

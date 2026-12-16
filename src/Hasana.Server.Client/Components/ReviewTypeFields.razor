@@ -1,0 +1,42 @@
+@using Hasana.Application.Teams
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<TextField Id="@($"{Id}-name")" Label="@Localizer["ReviewTypeName"]" MaxLength="ReviewType.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
+<EnumField TEnum="ReviewKind" Id="@($"{Id}-kind")" Label="@Localizer["ReviewKindLabel"]" @bind-Value="Form.Kind"/>
+@if (Form.Kind == ReviewKind.WorkReview)
+{
+    <TextField Id="@($"{Id}-approve")" Label="@Localizer["ApproveVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(Verdict.Approve)" @bind-Value="Form.ApproveName"/>
+    <TextField Id="@($"{Id}-changes")" Label="@Localizer["RequestChangesVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(Verdict.RequestChanges)"
+               @bind-Value="Form.RequestChangesName"/>
+    <ToggleField Id="@($"{Id}-hide-reject")" Label="@Localizer["HideReject"]" @bind-Value="Form.IsRejectHidden"/>
+    @if (!Form.IsRejectHidden)
+    {
+        <TextField Id="@($"{Id}-reject")" Label="@Localizer["RejectVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(Verdict.Reject)" @bind-Value="Form.RejectName"/>
+    }
+}
+<EnumField TEnum="DefaultReviewer" Id="@($"{Id}-reviewer")" Label="@Localizer["DefaultReviewerLabel"]" @bind-Value="Form.DefaultReviewer"/>
+<NumberField Id="@($"{Id}-days")" Label="@Localizer["ReviewTypeDueDays"]" @bind-Value="Form.DueWorkingDays"/>
+@if (Form.Kind == ReviewKind.WorkReview)
+{
+    <EnumField TEnum="ApprovalRule" Id="@($"{Id}-rule")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="Form.Rule"/>
+    @if (Form.IsCounted)
+    {
+        <NumberField TValue="int?" Id="@($"{Id}-approvals")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="Form.ApprovalsAsked"/>
+    }
+}
+else
+{
+    <ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
+}
+
+@code {
+    /// <summary>What the element ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The answers the fields fill in.</summary>
+    [Parameter, EditorRequired]
+    public ReviewTypeForm Form { get; set; } = null!;
+}

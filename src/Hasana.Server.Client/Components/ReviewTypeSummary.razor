@@ -1,0 +1,51 @@
+@using Hasana.Application.Teams
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="text-muted text-sm">
+    @Localizer.Name(Type.Kind)
+    @if (Type.Kind == ReviewKind.WorkReview)
+    {
+        @Localizer["DetailSeparator"]
+        <UserText Text="@VerdictText(Verdict.Approve)"/>
+        <span> / </span>
+        <UserText Text="@VerdictText(Verdict.RequestChanges)"/>
+        @if (!Type.IsRejectHidden)
+        {
+            <span> / </span>
+            <UserText Text="@VerdictText(Verdict.Reject)"/>
+        }
+    }
+    @Localizer["DetailSeparator"] @Localizer.Name(Type.DefaultReviewer)
+    @Localizer["DetailSeparator"] @Localizer["WorkingDaysCount", Type.DueWorkingDays]
+    @if (Type.Kind == ReviewKind.WorkReview)
+    {
+        @Localizer["DetailSeparator"] @Localizer.Name(Type.Rule)
+        @if (Type.ApprovalsAsked is { } asked)
+        {
+            <span> (@asked)</span>
+        }
+    }
+    else if (Type.IsRequired)
+    {
+        @Localizer["DetailSeparator"] @Localizer["DecisionRequired"]
+    }
+</span>
+
+@code {
+    /// <summary>The type summed up.</summary>
+    [Parameter, EditorRequired]
+    public ReviewTypeRecord Type { get; set; } = null!;
+
+    private string VerdictText(Verdict verdict)
+    {
+        string named = verdict switch
+        {
+            Verdict.Approve => Type.Approve,
+            Verdict.RequestChanges => Type.RequestChanges,
+            _ => Type.Reject,
+        };
+        return named.Length > 0 ? named : Localizer.Name(verdict);
+    }
+}

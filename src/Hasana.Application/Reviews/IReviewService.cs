@@ -7,7 +7,7 @@ namespace Hasana.Application.Reviews;
 [RemoteService]
 public interface IReviewService
 {
-    /// <summary>Asks for a Work review of a task, for whoever may change it, who becomes its Author; the project's required reviewers are added.</summary>
+    /// <summary>Asks for a Work review of a task, for whoever may change it, who becomes its Author; the project's required reviewers are added. With a Review type, asks its deliverable instead, adding it to the review the task has.</summary>
     /// <exception cref="RefusedException">The task, the deliverables, the reviewers or an approval rule do not allow a review.</exception>
     Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken);
 

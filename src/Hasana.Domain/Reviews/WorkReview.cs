@@ -17,6 +17,9 @@ public sealed class WorkReview : ITaskScoped
     [ConcurrencyCheck]
     public int Version { get; set; }
 
+    /// <summary>When the task returned along its Request chain on this approval, which then completes nothing; null otherwise.</summary>
+    public DateTimeOffset? ReturnedAt { get; set; }
+
     public List<Deliverable> Deliverables { get; set; } = new();
 
     public TaskItem Task { get; set; } = null!;
@@ -63,7 +66,7 @@ public sealed class WorkReview : ITaskScoped
     public WorkStatus StatusWhen(bool isCompletedByApproval)
     {
         ReviewOutcome outcome = Outcome;
-        if (outcome == ReviewOutcome.Approved && !isCompletedByApproval)
+        if (outcome == ReviewOutcome.Approved && (!isCompletedByApproval || ReturnedAt is not null))
             return WorkStatus.InProgress;
 
         return IsWithdrawn ? WorkStatus.InProgress : VerdictRule.StatusOf(outcome);
@@ -79,6 +82,9 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Starts the next round of one of the deliverables.</summary>
     public void Submit(Deliverable deliverable, RoundStart start)
     {
+        if (!deliverable.IsOptional)
+            ReturnedAt = null;
+
         deliverable.Rounds.Add(new ReviewRound
         {
             Number = deliverable.Rounds.Count + 1,
@@ -108,6 +114,13 @@ public sealed class WorkReview : ITaskScoped
         Deliverables.Remove(deliverable);
         Version++;
     }
+
+    /// <summary>
+    ///     Notes that the review has just been approved: when someone <paramref name="chainReturn" /> names is among those who approved,
+    ///     the task returns at <paramref name="now" />.
+    /// </summary>
+    public void Approve(ChainReturn? chainReturn, DateTimeOffset now) =>
+        ReturnedAt = chainReturn is not null && Required.Any(deliverable => deliverable.ApprovedBy.Any(chainReturn.Approvers.Contains)) ? now : null;
 
     /// <summary>Adds a verdict <see cref="Deliverable.Check" /> allows to the deliverable's current round.</summary>
     public void Answer(Deliverable deliverable, ReviewVerdict verdict)

@@ -593,4 +593,28 @@ public enum Refusal
 
     /// <summary>A task whose work was rejected is not marked Done until a new round is approved.</summary>
     RejectedWorkNotCompleted,
+
+    /// <summary>The Review type is not one the task offers the caller.</summary>
+    UnknownReviewType,
+
+    /// <summary>The team already has a Review type of that name.</summary>
+    DuplicateReviewTypeName,
+
+    /// <summary>A Review type has no name.</summary>
+    MissingReviewTypeName,
+
+    /// <summary>A Review type's name is too long.</summary>
+    ReviewTypeNameTooLong,
+
+    /// <summary>A verdict name is too long.</summary>
+    VerdictNameTooLong,
+
+    /// <summary>A Review type's due date is not a whole number of working days, at least 1.</summary>
+    InvalidReviewDueDays,
+
+    /// <summary>The Review type leaves Reject out.</summary>
+    RejectNotOffered,
+
+    /// <summary>The Review type names no kind or default reviewer Hasana knows.</summary>
+    UnknownReviewKind,
 }

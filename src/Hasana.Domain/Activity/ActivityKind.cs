@@ -146,4 +146,10 @@ public enum ActivityKind
 
     /// <summary>The Due date moved out by the time the task waited on reviewers or a decider, from and to ISO dates.</summary>
     DueDateExtended,
+
+    /// <summary>The task returned on an approval to the person who handed it off, with the target id.</summary>
+    ReturnedOnApproval,
+
+    /// <summary>The task returned on an approval to the Intake of the team it was handed off from, with the team's name as the to value and its id as the target id.</summary>
+    ReturnedOnApprovalToIntake,
 }

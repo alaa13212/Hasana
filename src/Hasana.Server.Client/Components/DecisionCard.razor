@@ -9,6 +9,10 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="decision-@Decision.Id" class="deliverable">
+    @if (Decision.TypeName.Length > 0)
+    {
+        <span class="badge badge-ghost badge-sm self-start"><UserText Text="@Decision.TypeName"/></span>
+    }
     <p class="font-semibold"><UserText Text="@Round.Question"/></p>
     <p class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
         @if (Decision.IsRequired)

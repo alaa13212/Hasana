@@ -22,4 +22,7 @@ public enum VerdictDenial
 
     /// <summary>The Author of the round cannot be handed the review.</summary>
     AuthorCannotReview,
+
+    /// <summary>The Review type the deliverable was asked with leaves Reject out.</summary>
+    RejectNotOffered,
 }
