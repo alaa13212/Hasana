@@ -2,7 +2,6 @@ using Hasana.Application.Calendar;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
-using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -18,9 +17,6 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
         activity.Record(task, transition.Activity);
-        if (transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected && task.RequesterId != task.AssigneeId)
-            await notices.ProduceToRequesterAsync(task, NoticeKind.WorkRejected, cancellationToken);
-
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
         bool isPaused = transition.IsAwaited && !task.IsClosed;
         if (pause is null)

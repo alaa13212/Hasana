@@ -9,6 +9,6 @@ internal interface IReviewFollowUp
     /// <summary>Records <paramref name="transition" /> of <paramref name="task" /> and pauses or resumes its Due date, within the open change.</summary>
     Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken);
 
-    /// <summary>Notes that the Due date of <paramref name="task" /> was changed by hand, so that a pause counts from now.</summary>
+    /// <summary>Notes that the Due date of <paramref name="task" /> was changed by hand, from which an open pause counts.</summary>
     Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken);
 }

@@ -64,6 +64,12 @@ public sealed class ReviewRound : IWorkRecord
     public void StartDueOver(WorkingCalendar calendar)
     {
         SetDue(calendar.DueIn(DueWorkingDays));
+        ForgetTeamReminders();
+    }
+
+    /// <summary>Forgets that a team was reminded of the date, for a team newly asked.</summary>
+    public void ForgetTeamReminders()
+    {
         TeamDueSoonRemindedFor = null;
         TeamLateRemindedFor = null;
     }

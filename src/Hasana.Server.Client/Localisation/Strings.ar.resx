@@ -2842,7 +2842,7 @@
     <value>تاريخ الاستحقاق متوقف مؤقتًا</value>
   </data>
   <data name="ActivityDueDateExtended" xml:space="preserve">
-    <value>نقل تاريخ الاستحقاق من {0} إلى {1} بقدر وقت انتظار المراجعين</value>
+    <value>نقل تاريخ الاستحقاق من {0} إلى {1} بقدر مدة توقفه المؤقت</value>
   </data>
   <data name="SubmittedOnTime" xml:space="preserve">
     <value>سُلّمت في موعدها</value>

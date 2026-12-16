@@ -6,6 +6,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -185,6 +186,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await notices.ProduceVerdictAsync(task, verdict, cancellationToken);
+            if (verdict.Kind == Verdict.Reject && transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected
+                && task.RequesterId != task.AssigneeId)
+                await notices.ProduceToRequesterAsync(task, NoticeKind.WorkRejected, cancellationToken);
         }, cancellationToken);
     }
 

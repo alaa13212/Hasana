@@ -243,7 +243,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     }
 
     /// <summary>
-    ///     Moves the Due date and the Original due date out by <paramref name="workingDays" /> spent waiting on reviewers, which is not a manual
+    ///     Moves the Due date and the Original due date out by <paramref name="workingDays" /> spent waiting on reviewers or a decider, which is not a manual
     ///     push; the Requester and the leads are told when that passes the Requested date.
     /// </summary>
     public DueDateChange ExtendDueDate(int workingDays, WorkingCalendar calendar)

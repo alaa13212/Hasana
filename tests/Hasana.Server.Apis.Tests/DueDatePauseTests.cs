@@ -164,6 +164,61 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Taking_the_waited_deliverable_out_of_the_request_moves_only_by_whole_days()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(
+            new DeliverableForm { Name = "Code", ReviewerIds = [_sara.Id] },
+            new DeliverableForm { Name = "Video", ReviewerIds = [_huda.Id] });
+        await VerdictAsync(_sara, (Verdict.Approve, "Code"));
+        DeliverableView code = (await DetailAsync()).Review!.Deliverables.Single(deliverable => deliverable.Name == "Code");
+
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm
+        {
+            TaskId = _task,
+            Deliverables = [new DeliverableForm { Id = code.Id, Name = "Code", ReviewerIds = [_sara.Id] }],
+        }, Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Null(detail.Pause);
+        Assert.Equal(Day(10), detail.DueDate);
+    }
+
+    [Fact]
+    public async Task Verdicts_given_at_the_same_time_end_the_pause_once()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(new DeliverableForm { ReviewerIds = [_sara.Id, _huda.Id] });
+        long deliverable = (await OnlyAsync()).Id;
+
+        await Task.WhenAll(new[] { _sara, _huda }.Select(reviewer => reviewer.Reviews.GiveVerdictAsync(
+            new VerdictForm { TaskId = _task, DeliverableId = deliverable, Round = 1, Verdict = Verdict.RequestChanges, Comment = "Redo" }, Ct)));
+
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+        Assert.NotNull(Assert.Single(await PausesAsync()).Item2);
+    }
+
+    [Fact]
+    public async Task A_team_newly_asked_is_reminded_of_a_date_another_team_was_reminded_of()
+    {
+        long design = await _workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member designLead = await _workspace.AddPersonToAsync("Zayd Ali", (design, TeamRole.Lead));
+        long print = await _workspace.CreateTeamAsync("Print");
+        TestWorkspace.Member printLead = await _workspace.AddPersonToAsync("Nadia Omar", (print, TeamRole.Lead));
+        await RequestAsync(new DeliverableForm { TeamId = design });
+        GoTo(14);
+        await WaitForAsync(designLead, (InboxQueue.TeamIntake, NoticeKind.TeamReviewLate));
+
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm
+        {
+            TaskId = _task,
+            Deliverables = [new DeliverableForm { Id = (await OnlyAsync()).Id, TeamId = print }],
+        }, Ct);
+
+        await WaitForAsync(printLead, (InboxQueue.TeamIntake, NoticeKind.TeamReviewLate));
+    }
+
+    [Fact]
     public async Task A_Decision_request_pauses_until_answered_or_withdrawn()
     {
         await DueOnAsync(10);
@@ -246,9 +301,31 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await TestWorkspace.AssertRefusedAsync(Refusal.RejectedWorkNotCompleted, () => StatusAsync(WorkStatus.Done));
         await StatusAsync(WorkStatus.InProgress);
         await TestWorkspace.AssertRefusedAsync(Refusal.RejectedWorkNotCompleted, () => StatusAsync(WorkStatus.Done));
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.WorkRejected);
 
         await StatusAsync(WorkStatus.Rejected);
         Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.ClosedAsRejected);
+    }
+
+    [Fact]
+    public async Task Resubmitting_beside_rejected_work_does_not_tell_the_Requester_again()
+    {
+        long task = await _huda.QuickAddAsync(await _huda.CreateProjectAsync("Asks", _art), "Asked for");
+        await _huda.AssignTeamAsync(task, _art);
+        await _lead.AssignAsync(task, _mona.Id);
+        _task = task;
+        await RequestAsync(
+            new DeliverableForm { Name = "Code", ReviewerIds = [_sara.Id] },
+            new DeliverableForm { Name = "Video", ReviewerIds = [_huda.Id] });
+        await VerdictAsync(_sara, (Verdict.Reject, "Code"));
+        await VerdictAsync(_huda, (Verdict.RequestChanges, "Video"));
+        await StatusAsync(WorkStatus.InProgress);
+        DeliverableView video = (await DetailAsync()).Review!.Deliverables.Single(deliverable => deliverable.Name == "Video");
+
+        await _mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = video.Id }, Ct);
+
+        Assert.Equal(WorkStatus.ReviewRejected, (await DetailAsync()).Status);
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.WorkRejected);
     }
 
     [Fact]

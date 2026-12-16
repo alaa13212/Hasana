@@ -257,7 +257,7 @@ The date a team commits to deliver a task, against which lateness is measured; s
 _Avoid_: Committed date (in screens; the requirements use it as a synonym)
 
 **Due date pause**:
-The time a task waits on the reviewers of a Work review or the decider of a Decision request, an unrouted team among them, while its Due date stands still and it is not late; optional Deliverables never affect it, and a status set by hand never starts one. It ends when a Deliverable that is not optional is back with the assignee or has nobody left to answer it, or when nobody is waited on. The Due date and Original due date then move out by the paused Working days, at least one unless the request was cancelled, withdrawn or overtaken by a status set by hand, and not at all when the task closes; only the days after a change of the Due date by hand count. Every pause and resume is kept with its time.
+The time a task waits on the reviewers of a Work review or the decider of a Decision request, an unrouted team among them, while its Due date stands still and it is not late; optional Deliverables never affect it, and a status set by hand never starts one. It ends when a Deliverable that is not optional is back with the assignee or has nobody left to answer it, or when nobody is waited on. The Due date and Original due date then move out by the paused Working days, at least one unless the request was cancelled, withdrawn or overtaken by a status set by hand, or the Deliverable waited on was removed or made optional, and not at all when the task closes; only the days after a change of the Due date by hand count. Every pause and resume is kept with its time.
 _Avoid_: Freeze, hold
 
 **Working day**:

@@ -15,12 +15,14 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     public ReviewTransition ChangeWork(Action change, DateTimeOffset now)
     {
         WorkStatus before = Reviews.Status;
+        List<Deliverable> waited = Reviews.Work!.Deliverables.Where(deliverable => deliverable is { IsOptional: false, IsPending: true }).ToList();
         change();
         TransitionLog log = new(now, [new(ActivityKind.ReviewChanged)]);
-        if (Reviews.Work!.Deliverables.Any(deliverable => !deliverable.IsOver))
-            return FollowReviewsFrom(before, log);
-
-        return log.ToTransition(Task.Status, Task.Status) with { IsAwaited = Reviews.IsAwaited };
+        List<Deliverable> kept = Reviews.Work.Deliverables;
+        ReviewTransition transition = kept.Any(deliverable => !deliverable.IsOver)
+            ? FollowReviewsFrom(before, log)
+            : log.ToTransition(Task.Status, Task.Status) with { IsAwaited = Reviews.IsAwaited };
+        return transition with { IsCalledOff = waited.Any(deliverable => deliverable.IsOptional || !kept.Contains(deliverable)) };
     }
 
     /// <summary>Cancels the pending Work review and moves the task back when it was waiting on the review.</summary>

@@ -95,6 +95,9 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Asks <paramref name="terms" /> of one of the deliverables instead.</summary>
     public void Change(Deliverable deliverable, DeliverableTerms terms)
     {
+        if (deliverable.TeamId != terms.TeamId)
+            deliverable.CurrentRound.ForgetTeamReminders();
+
         deliverable.Apply(terms);
         Version++;
     }

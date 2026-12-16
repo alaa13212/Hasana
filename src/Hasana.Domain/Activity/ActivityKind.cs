@@ -144,6 +144,6 @@ public enum ActivityKind
     /// <summary>A deleted attachment of a round of a review was restored, with its name as the to value.</summary>
     ReviewAttachmentRestored,
 
-    /// <summary>The Due date moved out by the time the task waited on reviewers, from and to ISO dates.</summary>
+    /// <summary>The Due date moved out by the time the task waited on reviewers or a decider, from and to ISO dates.</summary>
     DueDateExtended,
 }
