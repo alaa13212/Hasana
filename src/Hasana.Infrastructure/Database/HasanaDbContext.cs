@@ -90,6 +90,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
 
+    public DbSet<DescriptionRevision> DescriptionRevisions => Set<DescriptionRevision>();
+
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
 
     public DbSet<WorkReview> WorkReviews => Set<WorkReview>();
