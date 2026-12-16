@@ -10,6 +10,7 @@ using Hasana.Application.Calendar;
 using Hasana.Application.Database;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
+using Hasana.Application.GitHub;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Invites;
@@ -40,6 +41,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Email;
+using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Invites;
@@ -98,6 +100,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IChangePublisher, NoChangePublisher>();
         services.AddSingleton(UploadCeiling.Read(configuration));
         services.AddScoped<ICurrentPerson, CurrentPerson>();
+        services.AddScoped<IChangeActor, ChangeActor>();
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<ISignInService, SignInService>();
@@ -177,6 +180,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDeletionService, DeletionService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
+        AddGitHub(services);
         AddAgents(services);
         if (!shouldRunJobs)
             return services;
@@ -186,7 +190,19 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<PurgeWorker>();
+        services.AddHostedService<PullRequestPollWorker>();
         return services;
+    }
+
+    private static void AddGitHub(IServiceCollection services)
+    {
+        services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
+        services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME);
+        services.AddScoped<IGitHubClient, GitHubClient>();
+        services.AddScoped<IGitHubService, GitHubService>();
+        services.AddScoped<IPullRequests, PullRequests>();
+        services.AddScoped<IGitHubWebhooks, GitHubWebhooks>();
+        services.AddJob<PullRequestRefresh, PullRequestRefreshHandler>();
     }
 
     private static void AddAgents(IServiceCollection services)

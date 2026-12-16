@@ -620,4 +620,40 @@ public enum Refusal
 
     /// <summary>The Review type leaves declining the proposal out.</summary>
     DeclineNotOffered,
+
+    /// <summary>The address is not that of a pull request on the connected GitHub server.</summary>
+    InvalidPullRequestAddress,
+
+    /// <summary>No GitHub App is connected.</summary>
+    GitHubNotConnected,
+
+    /// <summary>The GitHub App is not installed on the repository.</summary>
+    GitHubAppNotInstalled,
+
+    /// <summary>The repository has no such pull request.</summary>
+    UnknownPullRequest,
+
+    /// <summary>GitHub did not answer.</summary>
+    GitHubUnreachable,
+
+    /// <summary>GitHub does not accept the keys, or the code of the app it was asked to create.</summary>
+    GitHubKeysRefused,
+
+    /// <summary>The GitHub server is not given as an https address.</summary>
+    InvalidGitHubAddress,
+
+    /// <summary>The GitHub App's id is missing or not a number.</summary>
+    MissingGitHubAppId,
+
+    /// <summary>The GitHub App's private key is missing or too long.</summary>
+    MissingGitHubPrivateKey,
+
+    /// <summary>The GitHub App's webhook secret is missing or too long.</summary>
+    MissingGitHubWebhookSecret,
+
+    /// <summary>The GitHub organisation's name is too long.</summary>
+    GitHubOrganisationTooLong,
+
+    /// <summary>GitHub decides the pull request, so nobody is named to review it while GitHub can be read.</summary>
+    GitHubDecidesReview,
 }

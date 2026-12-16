@@ -1,6 +1,5 @@
 using Hasana.Domain.Agents;
 using Hasana.Application.Inbox;
-using Hasana.Application.SignIn;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
@@ -9,12 +8,13 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, ICurrentSession session, TimeProvider clock) : INoticeProducer
+internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, IChangeActor actor, TimeProvider clock) : INoticeProducer
 {
     private static readonly TeamRole[] ADDRESSED_ROLES = [TeamRole.Lead, TeamRole.Dispatcher];
 
@@ -28,7 +28,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken)
     {
-        long actorId = session.RequirePersonId();
+        long actorId = actor.RequirePersonId();
         if (assigneeId == actorId)
             return;
 
@@ -42,7 +42,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             .Where(membership => membership.TeamId == teamId && ADDRESSED_ROLES.Contains(membership.Role))
             .Select(membership => membership.PersonId)
             .ToArrayAsync(cancellationToken);
-        Notice notice = new() { Kind = NoticeKind.LandedInIntake, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
+        Notice notice = new() { Kind = NoticeKind.LandedInIntake, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
         await DeliverAsync([new Delivery(notice, leaders)], cancellationToken);
     }
 
@@ -54,7 +54,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             return;
 
         Notice notice = new() { Kind = NoticeKind.LeftTeam, ActorId = departure.PersonId, TeamId = departure.TeamId, At = clock.GetUtcNow() };
-        long[] told = (await TeamLeadersOrAncestorLeadsAsync(departure.TeamId, departure.PersonId, cancellationToken)).Where(personId => personId != session.PersonId).ToArray();
+        long[] told = (await TeamLeadersOrAncestorLeadsAsync(departure.TeamId, departure.PersonId, cancellationToken)).Where(personId => personId != actor.PersonId).ToArray();
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
@@ -63,7 +63,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         if (task.RequesterId is not { } requesterId)
             return;
 
-        Notice notice = new() { Kind = kind, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = kind, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, [requesterId])], cancellationToken);
     }
 
@@ -78,7 +78,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken)
     {
-        long actorId = session.RequirePersonId();
+        long actorId = actor.RequirePersonId();
         DateTimeOffset now = clock.GetUtcNow();
         List<Delivery> deliveries = [];
         if (change.ShouldTellRequester && task.RequesterId is { } requesterId)
@@ -100,7 +100,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     {
         long[] leads = await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken);
         long[] recipients = task.RequesterId is { } requesterId ? leads.Append(requesterId).Distinct().ToArray() : leads;
-        Notice notice = new() { Kind = NoticeKind.DueDateExtendedPastRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.DueDateExtendedPastRequested, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
@@ -117,7 +117,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, reviewerIds.ToArray())], cancellationToken);
     }
 
@@ -135,9 +135,17 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? verdict.Round.AuthorId])], cancellationToken);
     }
 
+    public async Task ProducePullRequestAsync(TaskItem task, PullRequestNotice pull, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = pull.Kind, ActorId = pull.AuthorId, TaskId = task.Id, At = clock.GetUtcNow() };
+        long told = task.AssigneeId ?? pull.AuthorId;
+        long[] recipients = pull.RequesterId is { } requesterId ? [.. new[] { told, requesterId }.Distinct()] : [told];
+        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
+    }
+
     public async Task ProduceDecisionRequestedAsync(TaskItem task, long deciderId, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.DecisionRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.DecisionRequested, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, [deciderId])], cancellationToken);
     }
 
@@ -149,7 +157,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceReviewHandedAsync(TaskItem task, ReviewHandOffNotice handOff, CancellationToken cancellationToken)
     {
-        long actorId = session.RequirePersonId();
+        long actorId = actor.RequirePersonId();
         DateTimeOffset now = clock.GetUtcNow();
         await DeliverAsync(
         [
@@ -177,7 +185,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.ReviewDeclined, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.ReviewDeclined, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, [authorId])], cancellationToken);
     }
 
@@ -203,7 +211,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await TellMentionedAsync(notice, task.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
@@ -281,7 +289,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             if (recipients.Count == 0)
                 continue;
 
-            bool isByAgent = !delivery.ShouldIncludeActor && session.IsAgent && delivery.Notice.ActorId == session.PersonId;
+            bool isByAgent = !delivery.ShouldIncludeActor && actor.IsAgent && delivery.Notice.ActorId == actor.PersonId;
             foreach (INoticeChannel channel in channels)
                 await channel.DeliverAsync(delivery.Notice with { IsByAgent = isByAgent }, recipients, cancellationToken);
         }
@@ -293,7 +301,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         if (recipients.Length == 0)
             return;
 
-        Notice notice = new() { Kind = routing.Kind, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow(), TeamId = routing.TeamId };
+        Notice notice = new() { Kind = routing.Kind, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow(), TeamId = routing.TeamId };
         await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
     }
 

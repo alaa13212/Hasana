@@ -1,0 +1,261 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Hasana.Application.Refusals;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.GitHub;
+using Hasana.Domain.Reviews;
+using Microsoft.Extensions.Logging;
+
+namespace Hasana.Infrastructure.GitHub;
+
+internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider clock, ILogger<GitHubClient> logger) : IGitHubClient
+{
+    public const string HTTP_CLIENT_NAME = "GitHub";
+
+    /// <summary>How many pull requests one query reads.</summary>
+    public const int PULL_REQUESTS_PER_QUERY = 20;
+
+    private const string USER_AGENT = "Hasana";
+    private const string MEDIA_TYPE = "application/vnd.github+json";
+
+    private const string PULL_REQUEST_FIELDS = """
+        title state isDraft reviewDecision
+        latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { id state submittedAt author { __typename login } } }
+        reviewRequests(first: 100) { nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { name } } } }
+        """;
+
+    private static readonly TimeSpan JWT_CLOCK_DRIFT = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan JWT_LIFETIME = TimeSpan.FromMinutes(9);
+
+    public async Task<GitHubAppKeys> ConvertManifestAsync(string serverAddress, string code, CancellationToken cancellationToken)
+    {
+        HttpRequestMessage request = new(HttpMethod.Post, $"{RestOf(serverAddress)}/app-manifests/{Uri.EscapeDataString(code)}/conversions");
+        using JsonDocument answer = await SendAsync(request, cancellationToken) ?? throw Refused("GitHub does not know the manifest code.");
+        JsonElement app = answer.RootElement;
+        return new GitHubAppKeys(app.GetProperty("id").GetInt64(), app.GetProperty("slug").GetString()!, app.GetProperty("pem").GetString()!, app.GetProperty("webhook_secret").GetString()!);
+    }
+
+    public async Task<string> ReadSlugAsync(GitHubCredentials credentials, CancellationToken cancellationToken)
+    {
+        HttpRequestMessage request = AsApp(new AppCall(HttpMethod.Get, $"{RestOf(credentials.ServerAddress)}/app"), credentials);
+        using JsonDocument answer = await SendAsync(request, cancellationToken) ?? throw Refused("GitHub has no such app.");
+        return answer.RootElement.GetProperty("slug").GetString()!;
+    }
+
+    public async Task<IReadOnlyDictionary<PullRequestAddress, PullRequestRead>> ReadAsync(GitHubCredentials credentials, IReadOnlyCollection<PullRequestAddress> addresses, CancellationToken cancellationToken)
+    {
+        Dictionary<PullRequestAddress, PullRequestRead> reads = new();
+        Dictionary<long, List<PullRequestAddress>> installed = new();
+        foreach (IGrouping<(string Owner, string Repository), PullRequestAddress> repository in addresses.Distinct().GroupBy(address => (address.Owner, address.Repository)))
+        {
+            try
+            {
+                HttpRequestMessage request = AsApp(new AppCall(HttpMethod.Get, $"{RestOf(credentials.ServerAddress)}/repos/{repository.Key.Owner}/{repository.Key.Repository}/installation"), credentials);
+                using JsonDocument? installation = await SendAsync(request, cancellationToken);
+                if (installation is null)
+                {
+                    Fill(reads, new Failure(repository, Refusal.GitHubAppNotInstalled));
+                    continue;
+                }
+
+                long id = installation.RootElement.GetProperty("id").GetInt64();
+                installed.TryAdd(id, new List<PullRequestAddress>());
+                installed[id].AddRange(repository);
+            }
+            catch (GitHubException exception)
+            {
+                logger.LogWarning(exception, "GitHub could not be asked about {Owner}/{Repository}.", repository.Key.Owner, repository.Key.Repository);
+                Fill(reads, new Failure(repository, exception.Reason));
+            }
+        }
+
+        foreach ((long id, List<PullRequestAddress> pulls) in installed)
+        {
+            try
+            {
+                string token = await ReadTokenAsync(credentials, id, cancellationToken);
+                foreach (PullRequestAddress[] batch in pulls.Chunk(PULL_REQUESTS_PER_QUERY))
+                    await QueryAsync(new Query(credentials.ServerAddress, token, batch), reads, cancellationToken);
+            }
+            catch (GitHubException exception)
+            {
+                logger.LogWarning(exception, "GitHub installation {Installation} could not be read.", id);
+                Fill(reads, new Failure(pulls.Where(address => !reads.ContainsKey(address)), exception.Reason));
+            }
+        }
+
+        return reads;
+    }
+
+    private async Task<string> ReadTokenAsync(GitHubCredentials credentials, long installationId, CancellationToken cancellationToken)
+    {
+        HttpRequestMessage request = AsApp(new AppCall(HttpMethod.Post, $"{RestOf(credentials.ServerAddress)}/app/installations/{installationId.ToInvariantString()}/access_tokens"), credentials);
+        using JsonDocument answer = await SendAsync(request, cancellationToken) ?? throw Refused("GitHub has no such installation.");
+        return answer.RootElement.GetProperty("token").GetString()!;
+    }
+
+    private async Task QueryAsync(Query query, Dictionary<PullRequestAddress, PullRequestRead> reads, CancellationToken cancellationToken)
+    {
+        StringBuilder parameters = new();
+        StringBuilder fields = new();
+        Dictionary<string, object> variables = new();
+        for (int index = 0; index < query.Batch.Count; index++)
+        {
+            PullRequestAddress address = query.Batch[index];
+            string at = index.ToInvariantString();
+            parameters.Append(CultureInfo.InvariantCulture, $"$o{at}: String!, $r{at}: String!, $n{at}: Int!, ");
+            fields.Append(CultureInfo.InvariantCulture, $"p{at}: repository(owner: $o{at}, name: $r{at}) {{ pullRequest(number: $n{at}) {{ {PULL_REQUEST_FIELDS} }} }}\n");
+            variables["o" + at] = address.Owner;
+            variables["r" + at] = address.Repository;
+            variables["n" + at] = address.Number;
+        }
+
+        HttpRequestMessage request = new(HttpMethod.Post, GraphQlOf(query.ServerAddress))
+        {
+            Content = JsonContent.Create(new { query = $"query({parameters}) {{\n{fields}}}", variables }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", query.Token);
+        using JsonDocument answer = await SendAsync(request, cancellationToken) ?? throw Unanswered("GitHub has no GraphQL API at this address.");
+        bool isLimited = answer.RootElement.TryGetProperty("errors", out JsonElement errors)
+                         && errors.EnumerateArray().Any(error => error.TryGetProperty("type", out JsonElement type) && type.GetString() == "RATE_LIMITED");
+        if (isLimited || !answer.RootElement.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object)
+            throw Unanswered("GitHub did not answer the query.");
+
+        for (int index = 0; index < query.Batch.Count; index++)
+        {
+            JsonElement repository = data.GetProperty("p" + index.ToInvariantString());
+            reads[query.Batch[index]] = repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull
+                ? new PullRequestRead(SnapshotOf(pull))
+                : new PullRequestRead(null, Refusal.UnknownPullRequest);
+        }
+    }
+
+    /// <summary>The answer to <paramref name="request" />, or null when GitHub has nothing at its address.</summary>
+    private async Task<JsonDocument?> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.Headers.UserAgent.ParseAdd(USER_AGENT);
+        request.Headers.Accept.ParseAdd(MEDIA_TYPE);
+        try
+        {
+            using HttpResponseMessage response = await clients.CreateClient(HTTP_CLIENT_NAME).SendAsync(request, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return null;
+
+            bool isLimited = response.StatusCode == HttpStatusCode.TooManyRequests
+                             || response.Headers.RetryAfter is not null
+                             || (response.Headers.TryGetValues("x-ratelimit-remaining", out IEnumerable<string>? remaining) && remaining.FirstOrDefault() == "0");
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.UnprocessableEntity && !isLimited)
+                throw Refused($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
+
+            if (!response.IsSuccessStatusCode)
+                throw Unanswered($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
+
+            return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            throw new GitHubException(Refusal.GitHubUnreachable, $"GitHub did not answer {request.RequestUri?.AbsolutePath}.", exception);
+        }
+    }
+
+    private HttpRequestMessage AsApp(AppCall call, GitHubCredentials credentials)
+    {
+        HttpRequestMessage request = new(call.Method, call.Address);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SignedTokenOf(credentials));
+        return request;
+    }
+
+    /// <summary>The short-lived token GitHub takes as proof of being the app.</summary>
+    private string SignedTokenOf(GitHubCredentials credentials)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        string header = JsonSerializer.Serialize(new { alg = "RS256", typ = "JWT" });
+        string claims = JsonSerializer.Serialize(new
+        {
+            iat = (now - JWT_CLOCK_DRIFT).ToUnixTimeSeconds(),
+            exp = (now + JWT_LIFETIME).ToUnixTimeSeconds(),
+            iss = credentials.AppId.ToInvariantString(),
+        });
+        string signed = $"{Encode(Encoding.UTF8.GetBytes(header))}.{Encode(Encoding.UTF8.GetBytes(claims))}";
+        using RSA key = RSA.Create();
+        try
+        {
+            key.ImportFromPem(credentials.PrivateKey);
+            return $"{signed}.{Encode(key.SignData(Encoding.ASCII.GetBytes(signed), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))}";
+        }
+        catch (Exception exception) when (exception is ArgumentException or CryptographicException)
+        {
+            throw new GitHubException(Refusal.GitHubKeysRefused, "The GitHub App's private key is not a PEM RSA key.", exception);
+        }
+
+        static string Encode(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
+    private static PullRequestSnapshot SnapshotOf(JsonElement pull)
+    {
+        List<SnapshotReview> reviews = pull.GetProperty("latestOpinionatedReviews").GetProperty("nodes").EnumerateArray()
+            .Select(ReviewOf)
+            .OfType<SnapshotReview>()
+            .ToList();
+        List<string> requested = pull.GetProperty("reviewRequests").GetProperty("nodes").EnumerateArray()
+            .Select(node => node.GetProperty("requestedReviewer"))
+            .Where(reviewer => reviewer.ValueKind == JsonValueKind.Object)
+            .Select(reviewer => reviewer.TryGetProperty("login", out JsonElement login) ? login.GetString() : reviewer.TryGetProperty("name", out JsonElement name) ? name.GetString() : null)
+            .OfType<string>()
+            .ToList();
+        PullRequestState state = pull.GetProperty("state").GetString() switch
+        {
+            "MERGED" => PullRequestState.Merged,
+            "CLOSED" => PullRequestState.Closed,
+            _ => PullRequestState.Open,
+        };
+        ReviewDecision? decision = pull.GetProperty("reviewDecision").GetString() switch
+        {
+            "APPROVED" => ReviewDecision.Approved,
+            "CHANGES_REQUESTED" => ReviewDecision.ChangesRequested,
+            "REVIEW_REQUIRED" => ReviewDecision.ReviewRequired,
+            _ => null,
+        };
+        return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested);
+    }
+
+    private static SnapshotReview? ReviewOf(JsonElement review)
+    {
+        Verdict? kind = review.GetProperty("state").GetString() switch
+        {
+            "APPROVED" => Verdict.Approve,
+            "CHANGES_REQUESTED" => Verdict.RequestChanges,
+            _ => null,
+        };
+        JsonElement author = review.GetProperty("author");
+        if (kind is null || author.ValueKind != JsonValueKind.Object)
+            return null;
+
+        return new SnapshotReview(review.GetProperty("id").GetString()!, author.GetProperty("login").GetString()!,
+            author.GetProperty("__typename").GetString() == "Bot", kind.Value, review.GetProperty("submittedAt").GetDateTimeOffset());
+    }
+
+    private static void Fill(Dictionary<PullRequestAddress, PullRequestRead> reads, Failure failure)
+    {
+        foreach (PullRequestAddress address in failure.Addresses)
+            reads[address] = new PullRequestRead(null, failure.Problem);
+    }
+
+    private static string RestOf(string serverAddress) => serverAddress == GitHubConnection.PUBLIC_SERVER ? "https://api.github.com" : serverAddress + "/api/v3";
+
+    private static string GraphQlOf(string serverAddress) => serverAddress == GitHubConnection.PUBLIC_SERVER ? "https://api.github.com/graphql" : serverAddress + "/api/graphql";
+
+    private static GitHubException Refused(string message) => new(Refusal.GitHubKeysRefused, message);
+
+    private static GitHubException Unanswered(string message) => new(Refusal.GitHubUnreachable, message);
+
+    private readonly record struct AppCall(HttpMethod Method, string Address);
+
+    private readonly record struct Failure(IEnumerable<PullRequestAddress> Addresses, Refusal Problem);
+
+    private readonly record struct Query(string ServerAddress, string Token, IReadOnlyList<PullRequestAddress> Batch);
+}

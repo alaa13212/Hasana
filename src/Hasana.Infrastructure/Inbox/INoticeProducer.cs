@@ -32,6 +32,9 @@ internal interface INoticeProducer
     /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which <paramref name="verdict" /> a reviewer gave; nobody is told of their own.</summary>
     Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken);
 
+    /// <summary>Tells the assignee of <paramref name="task" />, or the round's Author while it has none, what GitHub came to on a pull request.</summary>
+    Task ProducePullRequestAsync(TaskItem task, PullRequestNotice pull, CancellationToken cancellationToken);
+
     /// <summary>Tells the person with <paramref name="deciderId" />, apart from the caller, that they are asked to decide on <paramref name="task" />.</summary>
     Task ProduceDecisionRequestedAsync(TaskItem task, long deciderId, CancellationToken cancellationToken);
 
@@ -85,3 +88,6 @@ internal interface INoticeProducer
 }
 
 internal readonly record struct ReviewHandOffNotice(long AuthorId, long NewReviewerId);
+
+/// <summary>What GitHub came to on a pull request a round of <paramref name="AuthorId" /> is about, and the requester to tell if it rejected the task.</summary>
+internal readonly record struct PullRequestNotice(NoticeKind Kind, long AuthorId, long? RequesterId = null);

@@ -28,6 +28,8 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
     public static IEnumerable<FeedEntry> Of(WorkReviewView review) =>
         review.Deliverables.SelectMany(deliverable => deliverable.Rounds.SelectMany(round => round.Verdicts
             .Select(verdict => new FeedEntry(verdict.At, null, null, new ReviewStep(deliverable.Name, round, verdict, deliverable.Verdicts)))
+            .Concat((round.GitHubReviews ?? [])
+                .Select(reviewed => new FeedEntry(reviewed.At, null, null, new ReviewStep(deliverable.Name, round, GitHubReview: reviewed))))
             .Prepend(new FeedEntry(round.SubmittedAt, null, null, new ReviewStep(deliverable.Name, round)))));
 
     /// <summary>Every round asked and every answer given on the Decision requests.</summary>

@@ -50,14 +50,36 @@
                     <span class="feed-mark" aria-hidden="true"></span>
                     <span class="list-col-grow"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/> <DescriptionChanges Entry="change" TaskId="TaskId"/></span>
                 }
+                else if (entry.Step is { GitHubReview: { } reviewed } answered)
+                {
+                    <span class="feed-mark" aria-hidden="true"></span>
+                    <p class="list-col-grow flex flex-wrap items-center gap-2 text-sm">
+                        <span class="font-medium"><bdi>@reviewed.Login</bdi></span>
+                        <VerdictBadge Verdict="reviewed.Kind"/>
+                        @if (answered.Deliverable.Length > 0)
+                        {
+                            <span><UserText Text="@answered.Deliverable"/></span>
+                        }
+                        <span class="text-muted">GitHub · @Localizer["ReviewRound", answered.Round.Number]</span>
+                        <RelativeTime At="entry.At"/>
+                    </p>
+                }
                 else if (entry.Step is { } step)
                 {
                     PersonSummary person = step.Verdict?.Reviewer ?? step.Round.Author;
+                    bool isFromGitHub = step is { Verdict: null, Round.IsStartedByGitHub: true };
 
-                    <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                    if (isFromGitHub)
+                    {
+                        <span class="feed-mark" aria-hidden="true"></span>
+                    }
+                    else
+                    {
+                        <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                    }
                     <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                         <p class="flex flex-wrap items-center gap-2 text-sm">
-                            <span class="font-medium"><UserText Text="@person.Name"/></span>
+                            <span class="font-medium"><UserText Text="@(isFromGitHub ? "GitHub" : person.Name)"/></span>
                             @if (step.Verdict is { } verdict)
                             {
                                 <VerdictBadge Verdict="verdict.Verdict" Names="step.Names"/>

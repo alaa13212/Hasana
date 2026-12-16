@@ -1,5 +1,6 @@
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,7 +49,22 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded
     /// <summary>The date the Author was last told has passed; null until they are.</summary>
     public DateOnly? AuthorLateRemindedFor { get; set; }
 
+    /// <summary>Whether GitHub decides the round.</summary>
+    public bool IsMirrored { get; set; }
+
+    /// <summary>What GitHub's state of the pull request comes to on a mirrored round.</summary>
+    public ReviewOutcome MirroredOutcome { get; set; }
+
+    /// <summary>Whether an approved pull request waits to be merged.</summary>
+    public bool ShouldRequireMerge { get; set; }
+
+    /// <summary>Whether GitHub started the round, not a person.</summary>
+    public bool IsStartedByGitHub { get; set; }
+
     public List<ReviewVerdict> Verdicts { get; set; } = new();
+
+    /// <summary>The approvals and change requests first seen on GitHub during the round.</summary>
+    public List<GitHubReview> GitHubReviews { get; set; } = new();
 
     public List<Attachment> Attachments { get; set; } = new();
 

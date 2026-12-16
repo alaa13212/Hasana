@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
@@ -52,13 +53,19 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     public Team? Team { get; set; }
 
+    /// <summary>The pull request the deliverable is; null for any other work.</summary>
+    public PullRequest? PullRequest { get; set; }
+
+    /// <summary>Whether GitHub decides the current round.</summary>
+    public bool IsMirrored => Rounds.Count > 0 && CurrentRound.IsMirrored;
+
     public ReviewRound CurrentRound => Rounds.MaxBy(round => round.Number) ?? throw new InvalidOperationException("A deliverable has a round once submitted.");
 
     /// <summary>
     ///     How many Approves it takes: what the approval rule asks of the reviewers, and no fewer than those given together with those still
     ///     missing of required reviewers and of reviewers whose objection to an earlier round stands.
     /// </summary>
-    public int ApprovalsNeeded => Math.Max(RuleNeeds, Approvals + Reviewers.Count(reviewer => IsNeeded(reviewer) && !HasApproved(reviewer.PersonId)));
+    public int ApprovalsNeeded => IsMirrored ? ApprovalsAsked ?? 1 : Math.Max(RuleNeeds, Approvals + Reviewers.Count(reviewer => IsNeeded(reviewer) && !HasApproved(reviewer.PersonId)));
 
     /// <summary>How many of the reviewers' Approves count.</summary>
     public int Approvals => Reviewers.Count(reviewer => HasApproved(reviewer.PersonId));
@@ -71,6 +78,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     {
         get
         {
+            if (IsMirrored)
+                return CurrentRound.MirroredOutcome;
+
             List<Verdict> verdicts = CurrentRound.Verdicts.Select(verdict => verdict.Kind).Where(kind => kind is Verdict.RequestChanges or Verdict.Reject)
                 .Concat(Enumerable.Repeat(Verdict.Approve, Approvals)).ToList();
             ReviewOutcome outcome = VerdictRule.Decide(verdicts, ApprovalsNeeded);
@@ -101,19 +111,23 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     public bool IsSentBack => Outcome is ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected;
 
     /// <summary>Whether someone objected, on this round or an earlier one, and the deliverable was not approved since.</summary>
-    public bool HasOpenObjection => Outcome != ReviewOutcome.Approved && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind is Verdict.RequestChanges or Verdict.Reject));
+    public bool HasOpenObjection => Outcome != ReviewOutcome.Approved
+                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind is Verdict.RequestChanges or Verdict.Reject)
+                                                           || round is { IsMirrored: true, MirroredOutcome: ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected });
 
     /// <summary>Whether someone rejected, on this round or an earlier one, and the deliverable was not approved since.</summary>
-    public bool HasOpenRejection => Outcome != ReviewOutcome.Approved && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind == Verdict.Reject));
+    public bool HasOpenRejection => Outcome != ReviewOutcome.Approved
+                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind == Verdict.Reject)
+                                                           || round is { IsMirrored: true, MirroredOutcome: ReviewOutcome.Rejected });
 
     /// <summary>Whether it may be optional from now: it already is, or no objection to it is open.</summary>
     public bool CanBecomeOptional => IsOptional || !HasOpenObjection;
 
     /// <summary>Whether no reviewer or team is left to answer, until someone is named.</summary>
-    public bool HasNobodyToAnswer => TeamId is null && !WaitingOn.Any();
+    public bool HasNobodyToAnswer => IsMirrored ? PullRequest is { IsDraft: true } : TeamId is null && !WaitingOn.Any();
 
     /// <summary>Whether anyone gave a verdict or a comment on any round.</summary>
-    public bool HasVerdicts => Rounds.Any(round => round.Verdicts.Count > 0);
+    public bool HasVerdicts => Rounds.Any(round => round.Verdicts.Count > 0 || round.GitHubReviews.Count > 0);
 
     private int RuleNeeds =>
         Rule == ApprovalRule.AtLeast && TeamId is null && ApprovalsAsked is { } asked && asked > Reviewers.Count
@@ -279,7 +293,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Why <paramref name="viewer" /> may not submit a new round of this deliverable, or null when they may.</summary>
     public ReviewActionDenial? CheckResubmit(ReviewViewer viewer) =>
         !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
-        IsPending ? ReviewActionDenial.ReviewStillPending :
+        IsPending || (IsMirrored && !IsOver && !IsSentBack) ? ReviewActionDenial.ReviewStillPending :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
         null;
@@ -291,6 +305,52 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
         IsOver || round != CurrentRound.Number ? ReviewActionDenial.ReviewRoundOver :
         null;
+
+    /// <summary>
+    ///     Whether what GitHub says calls for the next round: a closed pull request is open again, or review is requested again from
+    ///     someone who asked for changes.
+    /// </summary>
+    public bool CallsForNewRound(PullRequestSnapshot snapshot) =>
+        IsMirrored && !IsOver
+        && ((PullRequest!.State == PullRequestState.Closed && snapshot.State == PullRequestState.Open)
+            || (CurrentRound.MirroredOutcome == ReviewOutcome.ChangesRequested && snapshot.State == PullRequestState.Open
+                && snapshot.Reviews.Any(review => review.Kind == Verdict.RequestChanges && snapshot.RequestedNames.Contains(review.Login, StringComparer.OrdinalIgnoreCase))));
+
+    /// <summary>
+    ///     Takes over what GitHub says of the pull request, and decides the current round by it while GitHub decides it and it is not
+    ///     over; whether anything shown or decided changed.
+    /// </summary>
+    public bool Mirror(PullRequestReading reading)
+    {
+        PullRequestSnapshot snapshot = reading.Snapshot;
+        PullRequest pull = PullRequest!;
+        ReviewRound round = CurrentRound;
+        bool isMadeReady = pull.IsDraft && !snapshot.IsDraft;
+        (string, PullRequestState, bool, bool, bool, int, string, ReviewOutcome) before = Shown();
+
+        pull.Title = snapshot.Title.Length > PullRequest.MAX_TITLE_LENGTH ? snapshot.Title[..PullRequest.MAX_TITLE_LENGTH] : snapshot.Title;
+        pull.State = snapshot.State;
+        pull.IsDraft = snapshot.IsDraft && snapshot.State == PullRequestState.Open;
+        pull.IsUnreadable = false;
+        pull.ReadAt = reading.Calendar.Now;
+        pull.RequestedNames = snapshot.RequestedNames.ToList();
+        pull.Approvals = snapshot.Reviews.Count(review => review.Kind == Verdict.Approve && (reading.ShouldCountBots || !review.IsBot));
+        if (!round.IsMirrored || IsOver)
+            return Shown() != before;
+
+        if (isMadeReady)
+            round.StartDueOver(reading.Calendar);
+
+        HashSet<string> earlier = Rounds.Where(other => other.Number < round.Number).SelectMany(other => other.GitHubReviews).Select(review => review.NodeId).ToHashSet();
+        HashSet<string> recorded = earlier.Concat(round.GitHubReviews.Select(review => review.NodeId)).ToHashSet();
+        List<SnapshotReview> seen = snapshot.Reviews.Where(review => !recorded.Contains(review.NodeId)).ToList();
+        round.GitHubReviews.AddRange(seen.Select(review => new GitHubReview { NodeId = review.NodeId, Login = review.Login, Kind = review.Kind, At = review.At }));
+        round.MirroredOutcome = MirroredOutcomeOf(reading, earlier);
+        return seen.Count > 0 || Shown() != before;
+
+        (string, PullRequestState, bool, bool, bool, int, string, ReviewOutcome) Shown() =>
+            (pull.Title, pull.State, pull.IsDraft, pull.IsUnreadable, pull.IsAwaitingMerge, pull.Approvals, string.Join('\n', pull.RequestedNames), round.MirroredOutcome);
+    }
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
@@ -323,4 +383,36 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     }
 
     private bool HasApproved(long personId) => StandingOf(personId) == Verdict.Approve;
+
+    /// <summary>
+    ///     What the pull request comes to: merged is approved, closed unmerged is rejected, an open one follows GitHub's decision or,
+    ///     without one, the approvals the deliverable asks. A change request answered by a later round sends nothing back again.
+    /// </summary>
+    private ReviewOutcome MirroredOutcomeOf(PullRequestReading reading, IReadOnlySet<string> earlier)
+    {
+        PullRequestSnapshot snapshot = reading.Snapshot;
+        PullRequest pull = PullRequest!;
+        pull.IsAwaitingMerge = false;
+        if (snapshot.State != PullRequestState.Open)
+            return snapshot.State == PullRequestState.Merged ? ReviewOutcome.Approved : ReviewOutcome.Rejected;
+
+        List<SnapshotReview> counted = snapshot.Reviews.Where(review => snapshot.Decision is not null || reading.ShouldCountBots || !review.IsBot).ToList();
+        List<SnapshotReview> objections = counted.Where(review => review.Kind == Verdict.RequestChanges).ToList();
+        bool isSentBack = snapshot.Decision switch
+        {
+            ReviewDecision.ChangesRequested => objections.Count == 0 || objections.Any(review => !earlier.Contains(review.NodeId)),
+            null => objections.Any(review => !earlier.Contains(review.NodeId)),
+            _ => false,
+        };
+        if (isSentBack)
+            return ReviewOutcome.ChangesRequested;
+
+        bool isApproved = snapshot.Decision == ReviewDecision.Approved
+                          || (snapshot.Decision is null && objections.Count == 0 && counted.Count(review => review.Kind == Verdict.Approve) >= ApprovalsNeeded);
+        if (!isApproved || pull.IsDraft)
+            return ReviewOutcome.Pending;
+
+        pull.IsAwaitingMerge = CurrentRound.ShouldRequireMerge;
+        return CurrentRound.ShouldRequireMerge ? ReviewOutcome.Pending : ReviewOutcome.Approved;
+    }
 }

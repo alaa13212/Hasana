@@ -1,6 +1,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Application.Teams
+@using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -10,6 +11,10 @@
     {
         @Localizer["ReviewWithdrawn"]
     }
+    else if (Decided is { } pull)
+    {
+        <span>@Localizer[GitHubStanding(pull)]</span>
+    }
     else if (Outcome is ReviewOutcome.Pending or ReviewOutcome.Approved)
     {
         <span>@Localizer["ApprovedCount".PluralKey(Count.Approved), Count.Approved, Count.Needed]</span>
@@ -17,6 +22,10 @@
     else
     {
         <span>@Localizer[Outcome == ReviewOutcome.Rejected ? "ReviewRejectedBy" : "ReviewChangesRequestedBy"] @Names(Objectors)</span>
+    }
+    @if (Decided is not null && GitHubObjectors is { Count: > 0 } objectors)
+    {
+        <bdi> @string.Join(Localizer["ListSeparator"], objectors)</bdi>
     }
     @if (Outcome != ReviewOutcome.Approved && Waiting.Any())
     {
@@ -64,10 +73,30 @@
         {
             List<DeliverableView> waiting = Spoken.Where(deliverable => deliverable.Outcome == ReviewOutcome.Pending && !deliverable.IsOver).ToList();
             return waiting.SelectMany(deliverable => deliverable.WaitingOn.Select(person => (new Named(person), deliverable)))
+                .Concat(waiting.Where(deliverable => deliverable.PullRequest is { IsDeciding: true, IsAwaitingMerge: false })
+                    .SelectMany(deliverable => deliverable.PullRequest!.RequestedNames.Select(name => (new Named(null, GitHubName: name), deliverable))))
                 .Concat(waiting.Where(deliverable => deliverable.Team is not null)
                     .Select(deliverable => (new Named(null, deliverable.Team), deliverable)));
         }
     }
+
+    /// <summary>The pull request that alone says how the line stands; null where reviewers of Hasana's count.</summary>
+    private PullRequestView? Decided =>
+        (Only ?? (Review.Deliverables is [var single] ? single : null))?.PullRequest is { IsDeciding: true } pull ? pull : null;
+
+    private IReadOnlyList<string> GitHubObjectors => Outcome != ReviewOutcome.ChangesRequested
+        ? []
+        : (Only ?? Review.Deliverables[0]).Rounds[^1].GitHubReviews?.Where(review => review.Kind == Verdict.RequestChanges).Select(review => review.Login).Distinct().ToList() ?? [];
+
+    private string GitHubStanding(PullRequestView pull) => Outcome switch
+    {
+        ReviewOutcome.Approved => pull.State == PullRequestState.Merged ? "PullRequestMerged" : "ApprovedOnGitHub",
+        ReviewOutcome.Rejected => "PullRequestClosedUnmerged",
+        ReviewOutcome.ChangesRequested => "ChangesRequestedOnGitHub",
+        _ when pull.IsAwaitingMerge => "PullRequestAwaitingMerge",
+        _ when pull.IsDraft => "PullRequestDraft",
+        _ => "WaitingForGitHubReview",
+    };
 
     /// <summary>Who gave the verdict that decided the outcome, in a current round.</summary>
     private IEnumerable<(Named Who, DeliverableView Deliverable)> Objectors
@@ -91,9 +120,10 @@
 
         if (names.All(name => name.Deliverables.Length == 0))
         {
-            IReadOnlyList<PersonSummary> people = names.Where(name => !name.Who.IsTeam).Select(name => name.Who.Person!).ToList();
-            IReadOnlyList<TeamSummary> teams = names.Where(name => name.Who.IsTeam).Select(name => name.Who.Team!).ToList();
-            return @<NameList People="people" Teams="teams"/>;
+            IReadOnlyList<PersonSummary> people = names.Select(name => name.Who.Person).OfType<PersonSummary>().ToList();
+            IReadOnlyList<TeamSummary> teams = names.Select(name => name.Who.Team).OfType<TeamSummary>().ToList();
+            string onGitHub = string.Join(Localizer["ListSeparator"], names.Select(name => name.Who.GitHubName).OfType<string>());
+            return @<text><NameList People="people" Teams="teams"/> <bdi>@onGitHub</bdi></text>;
         }
 
         return @<text>
@@ -108,11 +138,9 @@
         </text>;
     }
 
-    /// <summary>A person or a team the line names.</summary>
-    private readonly record struct Named(PersonSummary? Person, TeamSummary? Team = null)
+    /// <summary>A person, a team or a GitHub name the line names.</summary>
+    private readonly record struct Named(PersonSummary? Person, TeamSummary? Team = null, string? GitHubName = null)
     {
-        public bool IsTeam => Team is not null;
-
-        public string Name => Person?.Name ?? Team!.Name;
+        public string Name => Person?.Name ?? Team?.Name ?? GitHubName!;
     }
 }

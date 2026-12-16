@@ -23,6 +23,8 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     public FakeSignInProvider Provider => _server.Provider;
 
+    public FakeGitHub GitHub => _server.GitHub;
+
     public RoutedAgentClientDocuments Documents => _server.Documents;
 
     public string Database => _server.ConnectionString;

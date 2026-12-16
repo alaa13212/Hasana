@@ -5,12 +5,26 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<UserText Text="@Entry.Actor.Name"/> @Change
+@Actor @Change
 
 @code {
     /// <summary>The change the sentence tells, with who made it.</summary>
     [Parameter, EditorRequired]
     public ActivityView Entry { get; set; } = null!;
+
+    /// <summary>Who made the change, by name.</summary>
+    private RenderFragment Actor => builder =>
+    {
+        if (Entry.IsByGitHub)
+        {
+            builder.AddContent(0, "GitHub");
+            return;
+        }
+
+        builder.OpenComponent<UserText>(1);
+        builder.AddAttribute(2, nameof(UserText.Text), Entry.Actor.Name);
+        builder.CloseComponent();
+    };
 
     /// <summary>What the change was, without the person who made it.</summary>
     private RenderFragment Change => Entry.Kind switch

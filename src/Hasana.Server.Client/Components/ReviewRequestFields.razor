@@ -4,6 +4,7 @@
 @using Hasana.Application.Calendar
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
 @inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
@@ -17,23 +18,41 @@
             <TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
                        Hint="@(Request.Deliverables.Count > 1 ? null : Localizer["DeliverableNameHint"].Value)" @bind-Value="part.Name"/>
         }
+        @if (part.TypeId is null && part.Id is null)
+        {
+            <TextField Id="@($"review-pull-request-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                       Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH"
+                       Value="@part.PullRequestUrl" ValueChanged="url => SetPullRequest(part, url)" ValueExpression="() => part.PullRequestUrl"/>
+        }
         @if (Request.Deliverables.Count > 1 || part.IsOptional || (part.TypeId is not null && Review is not null))
         {
             <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
         }
-        <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="PeopleFor(part)" Value="part.ReviewerIds"
-                     ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
-        <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
-        @if (Options.Teams is { Count: > 0 } teams)
+        @if (part.IsPullRequest)
         {
-            <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
-                         ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
+            <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@Localizer["GitHubApprovalsAskedHint"]"
+                         @bind-Value="part.ApprovalsAsked"/>
         }
-        <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
-        @if (part.IsCounted)
+        @if (IsUnreadable(part))
         {
-            <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
+            <p class="text-muted text-sm">@Localizer["NameReviewersInstead"]</p>
+        }
+        @if (!part.IsPullRequest || IsUnreadable(part))
+        {
+            <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="PeopleFor(part)" Value="part.ReviewerIds"
+                         ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
+            <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
+            @if (Options.Teams is { Count: > 0 } teams)
+            {
+                <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
+                             ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
+            }
+            <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
+            @if (part.IsCounted)
+            {
+                <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
+            }
         }
         @if (_calendar is { } calendar)
         {
@@ -108,7 +127,7 @@
     /// <summary>The required reviewers a deliverable cannot leave out: none when it is optional, and never whoever submitted its current round or is asking.</summary>
     private IReadOnlyList<long> RequiredOn(DeliverableForm part)
     {
-        if (part.IsOptional)
+        if (part.IsOptional || part.IsPullRequest)
             return [];
 
         long? authorId = Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.Rounds[^1].Author.Id;
@@ -116,6 +135,25 @@
     }
 
     private void Seat(DeliverableForm part) => part.ReviewerIds = part.ReviewerIds.Union(RequiredOn(part)).ToList();
+
+    private bool IsUnreadable(DeliverableForm part) =>
+        Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.PullRequest is { IsUnreadable: true, IsDeciding: true };
+
+    /// <summary>Takes the address typed; a pull request has no reviewers of Hasana's, and other work has those required.</summary>
+    private void SetPullRequest(DeliverableForm part, string? url)
+    {
+        part.PullRequestUrl = url ?? string.Empty;
+        if (!part.IsPullRequest)
+        {
+            Seat(part);
+            return;
+        }
+
+        part.ReviewerIds = [];
+        part.TeamId = null;
+        part.Rule = default;
+        part.ApprovalsAsked = null;
+    }
 
     private void SetOptional(DeliverableForm part, bool isOptional)
     {

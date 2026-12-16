@@ -31,6 +31,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable
     /// <summary>Whether an Approve still counts once its deliverable is submitted again.</summary>
     public bool ShouldCountStaleApprovals { get; set; }
 
+    /// <summary>Whether a pull request deliverable counts as approved only once it is merged.</summary>
+    public bool ShouldRequireMerge { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 

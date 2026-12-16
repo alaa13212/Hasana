@@ -1,12 +1,11 @@
-using Hasana.Application.SignIn;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 
 namespace Hasana.Infrastructure.Activity;
 
-internal sealed class ActivityLog(HasanaDbContext db, ICurrentSession session, TimeProvider clock) : IActivityLog
+internal sealed class ActivityLog(HasanaDbContext db, IChangeActor actor, TimeProvider clock) : IActivityLog
 {
     public TaskActivity Record(TaskItem task, ActivityChange change)
     {
@@ -22,8 +21,9 @@ internal sealed class ActivityLog(HasanaDbContext db, ICurrentSession session, T
     {
         TaskActivity entry = new()
         {
-            ActorId = session.RequirePersonId(),
-            IsByAgent = session.IsAgent,
+            ActorId = actor.RequirePersonId(),
+            IsByAgent = actor.IsAgent,
+            IsByGitHub = actor.IsGitHub,
             At = clock.GetUtcNow(),
             Kind = change.Kind,
             From = change.From,

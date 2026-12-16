@@ -42,6 +42,10 @@
                 {
                     <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable"/>
                 }
+                @if (deliverable.PullRequest is not null)
+                {
+                    <PullRequestLine Deliverable="deliverable"/>
+                }
                 <ul class="flex flex-col gap-3">
                     @foreach (PersonSummary person in ListedIn(deliverable))
                     {
@@ -250,6 +254,7 @@
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
             DueDate = deliverable.DueDate,
+            PullRequestUrl = deliverable.PullRequest is { IsDeciding: true } pull ? pull.Url : string.Empty,
         }).ToList();
         if (_guard.ShouldFill(Print(standing), Print(_request.Deliverables)))
             _request.Deliverables = standing;

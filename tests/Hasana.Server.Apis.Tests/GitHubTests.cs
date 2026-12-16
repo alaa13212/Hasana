@@ -1,0 +1,439 @@
+using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using Hasana.Application.Activity;
+using Hasana.Application.GitHub;
+using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
+using Hasana.Domain.GitHub;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>Pull request deliverables against a GitHub faked at the edge, its webhooks delivered in recorded payloads.</summary>
+public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _lead = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _sara = null!;
+    private long _art;
+    private long _project;
+    private long _task;
+
+    private FakeGitHub GitHub => _workspace.Server.GitHub;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        _art = await _workspace.CreateTeamAsync("Art");
+        _lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+        _task = await _mona.QuickAddAsync(_project, "Build the hero");
+        await _lead.AssignAsync(_task, _mona.Id);
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task A_workspace_admin_connects_an_app_by_its_keys_and_nobody_else_may()
+    {
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Settings(_lead).GetSettingsAsync(Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Settings(_lead).SaveKeysAsync(Keys(), Ct));
+        GitHub.ShouldRefuseKeys = true;
+        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubKeysRefused, () => Settings(_workspace.Admin).SaveKeysAsync(Keys(), Ct));
+        GitHub.ShouldRefuseKeys = false;
+
+        GitHubSettings settings = await ConnectAsync();
+
+        Assert.Equal((GitHubConnection.PUBLIC_SERVER, FakeGitHub.APP_ID, FakeGitHub.SLUG, false),
+            (settings.App!.ServerAddress, settings.App.AppId, settings.App.Slug, settings.App.ShouldCountBotReviews));
+        Assert.EndsWith(GitHubRoutes.WEBHOOKS, settings.WebhookAddress);
+        Assert.Null((await Settings(_workspace.Admin).DisconnectAsync(Ct)).App);
+    }
+
+    [Fact]
+    public async Task The_manifest_asks_for_read_access_only_and_the_code_GitHub_sends_back_connects_the_app()
+    {
+        IGitHubService service = Settings(_workspace.Admin);
+
+        GitHubManifest manifest = await service.StartManifestAsync(new GitHubManifestForm { Organisation = "alnoor" }, Ct);
+
+        Assert.StartsWith("https://github.com/organizations/alnoor/settings/apps/new?state=", manifest.PostAddress);
+        JsonNode described = JsonNode.Parse(manifest.Manifest)!;
+        Assert.Equal("""{"pull_requests":"read","metadata":"read"}""", described["default_permissions"]!.ToJsonString());
+        Assert.EndsWith(GitHubRoutes.WEBHOOKS, described["hook_attributes"]!["url"]!.GetValue<string>());
+
+        string state = Uri.UnescapeDataString(manifest.PostAddress.Split("state=")[1]);
+        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubKeysRefused,
+            () => service.CompleteManifestAsync(new GitHubManifestAnswer { Code = FakeGitHub.MANIFEST_CODE, State = state + "x" }, Ct));
+        GitHubSettings settings = await service.CompleteManifestAsync(new GitHubManifestAnswer { Code = FakeGitHub.MANIFEST_CODE, State = state }, Ct);
+        Assert.Equal(FakeGitHub.SLUG, settings.App!.Slug);
+    }
+
+    [Fact]
+    public async Task A_link_Hasana_cannot_read_is_refused_saying_why()
+    {
+        FakePullRequest pull = GitHub.Pull(7);
+        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubNotConnected, () => RequestAsync(Linked(pull)));
+        await ConnectAsync();
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPullRequestAddress, () => RequestAsync(new DeliverableForm { PullRequestUrl = "https://gitlab.com/alnoor/site/pull/7" }));
+        GitHub.Uninstalled["alnoor/site"] = true;
+        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubAppNotInstalled, () => RequestAsync(Linked(pull)));
+        GitHub.Uninstalled.Clear();
+        pull.IsMissing = true;
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPullRequest, () => RequestAsync(Linked(pull)));
+        Assert.Null((await DetailAsync()).Review);
+    }
+
+    [Fact]
+    public async Task Everyone_who_reads_the_task_sees_the_pull_request_and_GitHub_approves_it()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.Requested.Add("octocat");
+        await RequestAsync(Linked(pull));
+
+        DeliverableView asked = await OnlyAsync(_sara);
+        Assert.Equal(("alnoor/site", 7, "Draw the new hero", PullRequestState.Open), (asked.PullRequest!.Repository, asked.PullRequest.Number, asked.PullRequest.Title, asked.PullRequest.State));
+        Assert.Equal(["octocat"], asked.PullRequest.RequestedNames);
+        Assert.Empty(asked.Reviewers);
+        Assert.Equal(WorkStatus.InReview, (await DetailAsync()).Status);
+
+        pull.Review("octocat", "APPROVED");
+        pull.Decision = "APPROVED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+
+        DeliverableView approved = await OnlyAsync();
+        Assert.Equal(ReviewOutcome.Approved, approved.Outcome);
+        Assert.Equal(["octocat"], approved.Rounds[^1].GitHubReviews!.Select(review => review.Login));
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+        Assert.Contains(await FeedAsync(), entry => entry.IsByGitHub);
+        Assert.Contains(await ItemsAsync(_mona), item => item.Kind == NoticeKind.PullRequestApproved);
+    }
+
+    [Fact]
+    public async Task An_optional_pull_request_closed_unmerged_sends_nothing_back()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm optional = Linked(pull);
+        optional.IsOptional = true;
+        await RequestAsync(optional, new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] });
+
+        pull.State = "CLOSED";
+        await DeliverAsync("pull_request.closed", pull);
+
+        Assert.Equal(WorkStatus.InReview, (await DetailAsync()).Status);
+        Assert.Equal(ReviewOutcome.Rejected, (await DetailAsync()).Review!.Deliverables[0].Outcome);
+    }
+
+    [Fact]
+    public async Task Connecting_twice_at_once_leaves_one_connection()
+    {
+        await Task.WhenAll(ConnectAsync(), ConnectAsync());
+
+        Assert.NotNull((await Settings(_workspace.Admin).GetSettingsAsync(Ct)).App);
+    }
+
+    [Fact]
+    public async Task A_delivery_the_app_did_not_sign_is_turned_away_unread()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Decision = "APPROVED";
+        int queries = GitHub.Queries;
+
+        HttpResponseMessage answer = await PostAsync(new Delivery("pull_request_review.submitted", pull, "another secret"));
+
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, answer.StatusCode);
+        Assert.Equal(queries, GitHub.Queries);
+        Assert.Equal(ReviewOutcome.Pending, (await OnlyAsync()).Outcome);
+    }
+
+    [Fact]
+    public async Task Changes_requested_send_the_task_back_until_review_is_asked_again_of_who_asked_for_them()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        pull.Decision = "CHANGES_REQUESTED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal((ReviewOutcome.ChangesRequested, WorkStatus.ChangesRequested), ((await OnlyAsync()).Outcome, (await DetailAsync()).Status));
+
+        pull.Requested.Add("hubot");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Single((await OnlyAsync()).Rounds);
+
+        pull.Requested.Add("octocat");
+        await Task.WhenAll(DeliverAsync("pull_request_review.submitted", pull), DeliverAsync("pull_request_review.submitted", pull));
+
+        DeliverableView again = await OnlyAsync();
+        Assert.Equal((2, true, ReviewOutcome.Pending), (again.Rounds.Count, again.Rounds[^1].IsStartedByGitHub, again.Outcome));
+        Assert.Empty(again.Rounds[^1].GitHubReviews!);
+        Assert.Equal(WorkStatus.InReview, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task The_Author_may_resubmit_instead_and_the_old_request_for_changes_does_not_send_it_back_again()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewStillPending, async () => await ResubmitAsync());
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ReviewOutcome.ChangesRequested, (await OnlyAsync()).Outcome);
+
+        await ResubmitAsync();
+
+        DeliverableView again = await OnlyAsync();
+        Assert.Equal((2, ReviewOutcome.Pending), (again.Rounds.Count, again.Outcome));
+    }
+
+    [Fact]
+    public async Task Closing_unmerged_rejects_reopening_starts_a_round_and_merging_approves_even_over_requested_changes()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.State = "CLOSED";
+        await DeliverAsync("pull_request.closed", pull);
+        Assert.Equal((ReviewOutcome.Rejected, WorkStatus.ReviewRejected), ((await OnlyAsync()).Outcome, (await DetailAsync()).Status));
+
+        pull.State = "OPEN";
+        await DeliverAsync("pull_request.closed", pull);
+        Assert.Equal((2, ReviewOutcome.Pending), ((await OnlyAsync()).Rounds.Count, (await OnlyAsync()).Outcome));
+
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        pull.Decision = "CHANGES_REQUESTED";
+        pull.State = "MERGED";
+        await DeliverAsync("pull_request.closed", pull);
+        Assert.Equal((ReviewOutcome.Approved, WorkStatus.Approved), ((await OnlyAsync()).Outcome, (await DetailAsync()).Status));
+    }
+
+    [Theory]
+    [InlineData(null, false, ReviewOutcome.Approved)]
+    [InlineData(2, false, ReviewOutcome.Pending)]
+    [InlineData(2, true, ReviewOutcome.Approved)]
+    public async Task With_no_review_required_on_GitHub_the_number_the_Author_set_counts_approvals_and_bots_only_when_switched_on(int? needed, bool shouldCountBots, ReviewOutcome expected)
+    {
+        await ConnectAsync();
+        await Settings(_workspace.Admin).SwitchBotReviewsAsync(new BotReviewsSwitch { IsOn = shouldCountBots }, Ct);
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm form = Linked(pull);
+        form.ApprovalsAsked = needed;
+        await RequestAsync(form);
+
+        pull.Review("octocat", "APPROVED");
+        pull.BotReview("review-bot", "APPROVED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+
+        Assert.Equal(expected, (await OnlyAsync()).Outcome);
+    }
+
+    [Fact]
+    public async Task Where_the_project_requires_merging_an_approved_pull_request_waits_in_review_with_the_Due_date_paused()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequireMergeAsync();
+        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = new DateOnly(2026, 12, 17) }, Ct);
+        await RequestAsync(Linked(pull));
+
+        pull.Decision = "APPROVED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+
+        TaskDetail waiting = await DetailAsync();
+        Assert.Equal((WorkStatus.InReview, true), (waiting.Status, waiting.Pause!.IsAwaitingMerge));
+        Assert.True((await OnlyAsync()).PullRequest!.IsAwaitingMerge);
+
+        pull.State = "MERGED";
+        await DeliverAsync("pull_request.closed", pull);
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task A_draft_stays_with_its_assignee_and_is_given_its_review_days_when_made_ready()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.IsDraft = true;
+        await RequestAsync(Linked(pull));
+        DateOnly drafted = (await OnlyAsync()).DueDate!.Value;
+        TaskDetail held = await DetailAsync();
+        Assert.Equal((WorkStatus.InReview, false), (held.Status, held.Pause is not null));
+
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
+        pull.IsDraft = false;
+        await DeliverAsync("pull_request.closed", pull);
+
+        DeliverableView ready = await OnlyAsync();
+        Assert.True(ready.DueDate > drafted);
+        Assert.Equal(WorkStatus.InReview, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Open_pull_requests_are_read_again_every_half_hour_for_deliveries_that_never_came()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Decision = "APPROVED";
+
+        await WaitForAsync(async () => (await OnlyRowStatusAsync()) == WorkStatus.Approved);
+    }
+
+    [Fact]
+    public async Task Opening_the_task_reads_a_pull_request_last_read_more_than_a_minute_ago()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Title = "Draw the hero again";
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(2));
+
+        await WaitForAsync(async () => (await OnlyAsync()).PullRequest!.Title == "Draw the hero again", TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task A_closed_task_ignores_GitHub()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        int queries = GitHub.Queries;
+
+        pull.State = "MERGED";
+        await DeliverAsync("pull_request.closed", pull);
+
+        Assert.Equal(queries, GitHub.Queries);
+        Assert.Equal(WorkStatus.Done, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task When_GitHub_cannot_be_read_the_last_state_stays_and_reviewers_may_be_named_in_Hasana()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        DeliverableForm named = new() { Id = (await OnlyAsync()).Id, ReviewerIds = [_sara.Id] };
+        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubDecidesReview, () => ChangeAsync(named));
+
+        GitHub.Uninstalled["alnoor/site"] = true;
+        await DeliverAsync("pull_request.closed", pull);
+        DeliverableView lost = await OnlyAsync();
+        Assert.Equal((true, PullRequestState.Open, ReviewOutcome.Pending), (lost.PullRequest!.IsUnreadable, lost.PullRequest.State, lost.Outcome));
+
+        await ChangeAsync(named);
+
+        DeliverableView taken = await OnlyAsync();
+        Assert.Equal((false, 2), (taken.PullRequest!.IsDeciding, taken.Rounds.Count));
+        Assert.Equal(["Sara Nasser"], taken.WaitingOn.Select(person => person.Name));
+    }
+
+    [Fact]
+    public async Task A_pull_request_is_not_asked_of_the_required_reviewers_who_still_answer_for_other_deliverables()
+    {
+        await ConnectAsync();
+        await _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, RequiredReviewerIds = [_sara.Id] }, Ct);
+        DeliverableForm link = Linked(GitHub.Pull(7));
+        await RequestAsync(link, new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] });
+
+        IReadOnlyList<DeliverableView> deliverables = (await DetailAsync()).Review!.Deliverables;
+
+        Assert.Equal(["site#7", "Copy"], deliverables.Select(deliverable => deliverable.Name));
+        Assert.Empty(deliverables[0].Reviewers);
+        Assert.Equal([_sara.Id], deliverables[1].Reviewers.Select(reviewer => reviewer.Person.Id));
+    }
+
+    private IGitHubService Settings(TestWorkspace.Member member) => _workspace.Server.Api<IGitHubService>(member.Browser);
+
+    private static GitHubKeysForm Keys() => new() { AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };
+
+    private static DeliverableForm Linked(FakePullRequest pull) => new() { PullRequestUrl = pull.Url };
+
+    private Task<GitHubSettings> ConnectAsync() => Settings(_workspace.Admin).SaveKeysAsync(Keys(), Ct);
+
+    private Task RequestAsync(params DeliverableForm[] deliverables) =>
+        _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = deliverables.ToList() }, Ct);
+
+    private Task ChangeAsync(params DeliverableForm[] deliverables) =>
+        _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _task, Deliverables = deliverables.ToList() }, Ct);
+
+    private async Task ResubmitAsync() =>
+        await _mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id }, Ct);
+
+    private Task RequireMergeAsync() => _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, ShouldRequireMerge = true }, Ct);
+
+    private Task<TaskDetail> DetailAsync() => _mona.Tasks.GetTaskAsync(_task, Ct);
+
+    private Task<DeliverableView> OnlyAsync() => OnlyAsync(_mona);
+
+    private async Task<DeliverableView> OnlyAsync(TestWorkspace.Member reader) => Assert.Single((await reader.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables);
+
+    /// <summary>The task's status from its project's list, which unlike opening the task reads nothing from GitHub.</summary>
+    private async Task<WorkStatus> OnlyRowStatusAsync() =>
+        (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Sections.SelectMany(section => section.Tasks).Single(row => row.Id == _task).Status;
+
+    private Task<IReadOnlyList<ActivityView>> FeedAsync() => _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
+
+    private Task<IReadOnlyList<InboxItemView>> ItemsAsync(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
+
+    private async Task DeliverAsync(string payload, FakePullRequest pull) =>
+        (await PostAsync(new Delivery(payload, pull, FakeGitHub.WEBHOOK_SECRET))).EnsureSuccessStatusCode();
+
+    /// <summary>Posts the recorded payload of <paramref name="delivery" />, pointed at its pull request and signed with its secret.</summary>
+    private async Task<HttpResponseMessage> PostAsync(Delivery delivery)
+    {
+        (string payload, FakePullRequest pull, string secret) = delivery;
+        JsonNode body = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Payloads", $"{payload}.json"), Ct))!;
+        body["repository"]!["owner"]!["login"] = "Alnoor";
+        body["repository"]!["name"] = "Site";
+        body["pull_request"]!["number"] = pull.Number;
+        byte[] bytes = Encoding.UTF8.GetBytes(body.ToJsonString());
+
+        using HttpClient client = _workspace.Server.CreateClient();
+        using ByteArrayContent content = new(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        using HttpRequestMessage request = new(HttpMethod.Post, GitHubRoutes.WEBHOOKS);
+        request.Content = content;
+        request.Headers.Add("X-GitHub-Event", payload.Split('.')[0]);
+        request.Headers.Add("X-Hub-Signature-256", "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), bytes)));
+        return await client.SendAsync(request, Ct);
+    }
+
+    /// <summary>Lets the workers run, the clock moving <paramref name="step" /> at a time, until <paramref name="isDone" />.</summary>
+    private async Task WaitForAsync(Func<Task<bool>> isDone, TimeSpan? step = null)
+    {
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            if (await isDone())
+                return;
+
+            _workspace.Server.Clock.Advance(step ?? TimeSpan.FromMinutes(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, Ct);
+        }
+
+        Assert.Fail("GitHub was not read again.");
+    }
+
+    private readonly record struct Delivery(string Payload, FakePullRequest Pull, string Secret);
+}

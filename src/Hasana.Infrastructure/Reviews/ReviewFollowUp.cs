@@ -1,5 +1,5 @@
 using Hasana.Application.Calendar;
-using Hasana.Application.SignIn;
+using Hasana.Application.Jobs;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
@@ -9,12 +9,14 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.GitHub;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IChangeActor actor, TimeProvider clock) : IReviewFollowUp
 {
     public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
@@ -29,6 +31,10 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
 
         if (transition.Return is { } back)
             await ReturnAsync(task, back, cancellationToken);
+
+        bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();
+        if (isReopened && (transition.Reviews.Work?.Deliverables.Any(deliverable => deliverable.PullRequest is not null) ?? false))
+            await jobs.EnqueueAsync(new PullRequestRefresh(task.Id), cancellationToken);
     }
 
     public async Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken)
@@ -58,7 +64,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         }
 
         activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApproval, TargetId: back.PersonId));
-        if (back.PersonId != session.PersonId && await db.TaskFollowers.FindAsync([task.Id, back.PersonId], cancellationToken) is null)
+        if (back.PersonId != actor.PersonId && await db.TaskFollowers.FindAsync([task.Id, back.PersonId], cancellationToken) is null)
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = back.PersonId });
 
         await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);

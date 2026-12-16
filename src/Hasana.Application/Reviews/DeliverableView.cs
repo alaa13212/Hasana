@@ -29,4 +29,5 @@ public sealed record DeliverableView(
     DateOnly? DueDate = null,
     bool IsLate = false,
     long? TypeId = null,
-    VerdictNames? Verdicts = null);
+    VerdictNames? Verdicts = null,
+    PullRequestView? PullRequest = null);

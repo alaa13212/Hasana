@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216201839_AddReviewTypes";
+    public override string LastMigrationId => "20261216204833_AddGitHubPullRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -90,6 +90,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
                     .HasColumnName("is_by_agent");
+
+                b.Property<bool>("IsByGitHub")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_git_hub");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -604,6 +608,184 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("drafts");
             });
 
+        modelBuilder.Entity("Hasana.Domain.GitHub.GitHubConnection", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("AppId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("app_id");
+
+                b.Property<string>("PrivateKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("private_key");
+
+                b.Property<string>("ServerAddress")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("server_address");
+
+                b.Property<bool>("ShouldCountBotReviews")
+                    .HasColumnType("boolean")
+                    .HasColumnName("should_count_bot_reviews");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("slug");
+
+                b.Property<string>("WebhookSecret")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("webhook_secret");
+
+                b.HasKey("Id")
+                    .HasName("pk_git_hub_connections");
+
+                b.ToTable("git_hub_connections");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.GitHub.GitHubReview", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Login")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("login");
+
+                b.Property<string>("NodeId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("node_id");
+
+                b.Property<long>("RoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("round_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_git_hub_reviews");
+
+                b.HasIndex("RoundId")
+                    .HasDatabaseName("ix_git_hub_reviews_round_id");
+
+                b.ToTable("git_hub_reviews");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.GitHub.PullRequest", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Approvals")
+                    .HasColumnType("integer")
+                    .HasColumnName("approvals");
+
+                b.Property<long>("DeliverableId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deliverable_id");
+
+                b.Property<bool>("IsAwaitingMerge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_awaiting_merge");
+
+                b.Property<bool>("IsDraft")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_draft");
+
+                b.Property<bool>("IsUnreadable")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_unreadable");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<string>("Owner")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("owner");
+
+                b.Property<DateTimeOffset>("ReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_at");
+
+                b.Property<DateTimeOffset?>("ReadRequestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_requested_at");
+
+                b.Property<string>("Repository")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("repository");
+
+                b.PrimitiveCollection<List<string>>("RequestedNames")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("requested_names");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("state");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("title");
+
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("url");
+
+                b.HasKey("Id")
+                    .HasName("pk_pull_requests");
+
+                b.HasIndex("DeliverableId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pull_requests_deliverable_id");
+
+                b.HasIndex("Owner", "Repository", "Number")
+                    .HasDatabaseName("ix_pull_requests_owner_repository_number");
+
+                b.ToTable("pull_requests");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1072,6 +1254,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("ShouldCountStaleApprovals")
                     .HasColumnType("boolean")
                     .HasColumnName("should_count_stale_approvals");
+
+                b.Property<bool>("ShouldRequireMerge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("should_require_merge");
 
                 b.Property<long>("TeamId")
                     .HasColumnType("bigint")
@@ -1571,6 +1757,20 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsMirrored")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_mirrored");
+
+                b.Property<bool>("IsStartedByGitHub")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_started_by_git_hub");
+
+                b.Property<string>("MirroredOutcome")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("mirrored_outcome");
+
                 b.Property<int>("Number")
                     .HasColumnType("integer")
                     .HasColumnName("number");
@@ -1582,6 +1782,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("ShouldKeepApprovals")
                     .HasColumnType("boolean")
                     .HasColumnName("should_keep_approvals");
+
+                b.Property<bool>("ShouldRequireMerge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("should_require_merge");
 
                 b.Property<DateTimeOffset>("SubmittedAt")
                     .HasColumnType("timestamp with time zone")
@@ -2831,6 +3035,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.GitHub.GitHubReview", b =>
+            {
+                b.HasOne("Hasana.Domain.Reviews.ReviewRound", "Round")
+                    .WithMany("GitHubReviews")
+                    .HasForeignKey("RoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_git_hub_reviews_review_rounds_round_id");
+
+                b.Navigation("Round");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.GitHub.PullRequest", b =>
+            {
+                b.HasOne("Hasana.Domain.Reviews.Deliverable", "Deliverable")
+                    .WithOne("PullRequest")
+                    .HasForeignKey("Hasana.Domain.GitHub.PullRequest", "DeliverableId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_pull_requests_deliverables_deliverable_id");
+
+                b.Navigation("Deliverable");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Actor")
@@ -3590,6 +3818,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.Deliverable", b =>
             {
+                b.Navigation("PullRequest");
+
                 b.Navigation("Reviewers");
 
                 b.Navigation("Rounds");
@@ -3598,6 +3828,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewRound", b =>
             {
                 b.Navigation("Attachments");
+
+                b.Navigation("GitHubReviews");
 
                 b.Navigation("Verdicts");
             });

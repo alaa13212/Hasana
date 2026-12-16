@@ -1,5 +1,6 @@
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Reviews;
@@ -59,6 +60,33 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             return FollowReviews(Reviews, new TransitionLog(Task, resubmission.Start.At) { IsNewRound = true });
 
         return Unchanged(Reviews, []);
+    }
+
+    /// <summary>
+    ///     Takes over what GitHub says of a deliverable's pull request, starting the next round where it calls for one, and follows
+    ///     any resulting change in review status.
+    /// </summary>
+    public ReviewTransition Mirror(Deliverable deliverable, PullRequestReading reading)
+    {
+        WorkStatus before = Reviews.Status;
+        WorkReview review = Reviews.Work!;
+        DateTimeOffset now = reading.Calendar.Now;
+        bool isNewRound = deliverable.CallsForNewRound(reading.Snapshot);
+        if (isNewRound)
+        {
+            ReviewRound last = deliverable.CurrentRound;
+            review.Submit(deliverable, new RoundStart(last.AuthorId, now, last.ShouldKeepApprovals, Due: ReviewDue.Again(reading.Calendar, last.DueWorkingDays))
+            {
+                IsMirrored = true,
+                IsStartedByGitHub = true,
+                ShouldRequireMerge = Task.Project.ShouldRequireMerge,
+                Reading = reading,
+            });
+        }
+        else
+            review.Mirror(deliverable, reading);
+
+        return FollowReviewsFrom(before, new TransitionLog(Task, now) { IsNewRound = isNewRound });
     }
 
     /// <summary>Records a reviewer's verdict on a deliverable and follows any resulting change in review status.</summary>

@@ -15,10 +15,10 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
     public ReviewRulesSectionTests() => Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
 
     [Theory]
-    [InlineData("en", "Review rules", "Edit review rules", "Approval completes the task", "Approvals are asked again after the work is submitted again", "No required reviewers")]
-    [InlineData("ar", "قواعد المراجعة", "تعديل قواعد المراجعة", "الموافقة تُكمل المهمة", "تُطلب الموافقات من جديد بعد إعادة تقديم العمل", "لا يوجد مراجعون إلزاميون")]
+    [InlineData("en", "Review rules", "Edit review rules", "Approval completes the task", "Approvals are asked again after the work is submitted again", "No required reviewers", "An approved pull request need not be merged")]
+    [InlineData("ar", "قواعد المراجعة", "تعديل قواعد المراجعة", "الموافقة تُكمل المهمة", "تُطلب الموافقات من جديد بعد إعادة تقديم العمل", "لا يوجد مراجعون إلزاميون", "لا يلزم دمج طلب السحب الموافق عليه")]
     public void A_projects_review_rules_show_in_the_interface_language_and_fit_a_phone(
-        string code, string heading, string edit, string completes, string stale, string none)
+        string code, string heading, string edit, string completes, string stale, string none, string merge)
     {
         UseLanguage(code);
 
@@ -26,7 +26,7 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
 
         Assert.Equal(heading, section.Find("#review-rules-section h2").TextContent);
         Assert.Equal(edit, section.Find("#edit-review-rules-open").TextContent.Trim());
-        Assert.Equal([completes, stale, none], section.FindAll("#review-rules li").Select(rule => rule.TextContent.Trim()));
+        Assert.Equal([completes, stale, none, merge], section.FindAll("#review-rules li").Select(rule => rule.TextContent.Trim()));
         AssertFitsAPhone(section);
     }
 
@@ -40,12 +40,14 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
 
         Assert.Contains(SARA.Name, section.Find("#review-rules").TextContent);
         section.Find("#approval-completes").Change(false);
+        section.Find("#merge-required").Change(true);
         section.Find($"#required-reviewers-remove-{SARA.Id}").Click();
         section.Find("#edit-review-rules-form").Submit();
 
         ReviewRulesForm sent = Assert.Single(Server.Sent<IProjectService, ReviewRulesForm>(service => service.SetReviewRulesAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.LAUNCH, false, true), (sent.ProjectId, sent.ShouldCompleteOnApproval, sent.ShouldCountStaleApprovals));
         Assert.Empty(sent.RequiredReviewerIds);
+        Assert.True(sent.ShouldRequireMerge);
     }
 
     [Fact]

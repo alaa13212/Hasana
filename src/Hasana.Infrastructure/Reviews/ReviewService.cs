@@ -1,4 +1,5 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -6,6 +7,8 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -13,17 +16,19 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IReviewTypes types, IReviewFollowUp followUp, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IReviewService
+internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IReviewTypes types, IReviewFollowUp followUp, INoticeProducer notices, IWorkingCalendarService calendars, IPullRequests pulls, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IReviewService
 {
     public async Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        IReadOnlyDictionary<DeliverableForm, LinkedPullRequest> linked = await ReadLinksAsync(form.TaskId, form.Deliverables.Where(deliverable => deliverable.IsPullRequest).ToList(), cancellationToken);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             if (task.IsClosed)
@@ -41,7 +46,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
             long authorId = session.RequirePersonId();
             List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
-            List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => TermsOf(deliverable, new Seating(required, authorId))).ToList();
+            bool isOneOfSeveral = form.Deliverables.Count > 1;
+            List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => linked.TryGetValue(deliverable, out LinkedPullRequest? link)
+                ? PullRequestTermsOf(deliverable, isOneOfSeveral ? NameOf(link.Address) : string.Empty)
+                : TermsOf(deliverable, new Seating(required, authorId))).ToList();
             Require(asked);
             await RequireReviewersAsync(task, new ReviewerSelection(NamedIn(form), TeamsIn(form), authorId, new HashSet<long>()), cancellationToken);
             WorkReview added = AddReview(task);
@@ -51,7 +59,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             {
                 Deliverable deliverable = new();
                 deliverable.Apply(terms);
-                added.Add(deliverable, new RoundStart(authorId, now, task.Project.ShouldCountStaleApprovals, Due: DueOf(deliverableForm, calendar)));
+                RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: DueOf(deliverableForm, calendar));
+                if (linked.TryGetValue(deliverableForm, out LinkedPullRequest? link))
+                    start = await LinkAsync(deliverable, new Linking(link, task, start), cancellationToken);
+
+                added.Add(deliverable, start);
             }
 
             ReviewTransition transition = new ReviewedTask(task, state).RequestWork(added, now);
@@ -63,6 +75,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     public async Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        IReadOnlyDictionary<DeliverableForm, LinkedPullRequest> linked =
+            await ReadLinksAsync(form.TaskId, form.Deliverables.Where(deliverable => deliverable is { Id: null, IsPullRequest: true }).ToList(), cancellationToken);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
@@ -83,11 +97,19 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             List<(Deliverable? Existing, DeliverableTerms Terms, DeliverableForm Form)> asked = form.Deliverables.Select(deliverableForm =>
             {
                 Deliverable? existing = review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableForm.Id);
-                DeliverableTerms terms = TermsOf(deliverableForm, new Seating(required, existing?.CurrentRound.AuthorId ?? personId));
+                DeliverableTerms terms = linked.TryGetValue(deliverableForm, out LinkedPullRequest? link)
+                    ? PullRequestTermsOf(deliverableForm, form.Deliverables.Count > 1 ? NameOf(link.Address) : string.Empty)
+                    : existing is { IsMirrored: true, PullRequest: { } pull } && !IsNamingReviewers(deliverableForm)
+                        ? PullRequestTermsOf(deliverableForm, form.Deliverables.Count > 1 ? NameOf(new PullRequestAddress(pull.Owner, pull.Repository, pull.Number)) : string.Empty)
+                        : TermsOf(deliverableForm, new Seating(required, existing?.CurrentRound.AuthorId ?? personId));
                 return (existing, existing is { TypeName.Length: > 0 } ? terms with { Name = existing.Name, IsTyped = true } : terms, deliverableForm);
             }).ToList();
             WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             Require(asked.Select(pair => pair.Terms).ToList());
+            List<Deliverable> taken = asked.Where(pair => pair.Existing is { IsMirrored: true } && IsNamingReviewers(pair.Form)).Select(pair => pair.Existing!).ToList();
+            if (taken.Any(deliverable => !deliverable.PullRequest!.IsUnreadable))
+                throw new RefusedException(Refusal.GitHubDecidesReview);
+
             bool isReviewing = review.Deliverables.Any(deliverable => deliverable.IsReviewer(personId));
             if (isReviewing && asked.Any(pair => pair.Terms.ReviewerIds.Contains(personId)))
                 throw new RefusedException(Refusal.AuthorCannotReview);
@@ -106,6 +128,20 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             await RequireReviewersAsync(task, new ReviewerSelection(NamedIn(form), TeamsIn(form), personId, before.Select(seat => seat.Person).ToHashSet()), cancellationToken);
             DateTimeOffset now = clock.GetUtcNow();
             bool isWithdrawn = review.IsWithdrawn;
+            Dictionary<DeliverableForm, RoundStart> linking = new();
+            Dictionary<DeliverableForm, Deliverable> additions = new();
+            foreach ((_, DeliverableTerms terms, DeliverableForm deliverableForm) in asked.Where(pair => pair.Existing is null))
+            {
+                Deliverable added = new();
+                added.Apply(terms);
+                RoundStart start = new(personId, now, task.Project.ShouldCountStaleApprovals, isWithdrawn, DueOf(deliverableForm, calendar));
+                if (linked.TryGetValue(deliverableForm, out LinkedPullRequest? link))
+                    start = await LinkAsync(added, new Linking(link, task, start), cancellationToken);
+
+                additions[deliverableForm] = added;
+                linking[deliverableForm] = start;
+            }
+
             ReviewTransition transition = new ReviewedTask(task, state).ChangeWork(() =>
             {
                 foreach (Deliverable deliverable in removed)
@@ -116,6 +152,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     if (existing is not null)
                     {
                         review.Change(existing, terms);
+                        if (taken.Contains(existing))
+                            review.Submit(existing, new RoundStart(personId, now, task.Project.ShouldCountStaleApprovals, Due: ReviewDue.Again(calendar, existing.CurrentRound.DueWorkingDays)));
+
                         ReviewRound round = existing.CurrentRound;
                         if (deliverableForm.DueDate is { } date && date != round.DueDate)
                             round.SetDue(ReviewDue.On(calendar, (round.DueStartedAt, date)));
@@ -123,14 +162,15 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                         continue;
                     }
 
-                    Deliverable added = new();
-                    added.Apply(terms);
-                    review.Add(added, new RoundStart(personId, now, task.Project.ShouldCountStaleApprovals, isWithdrawn, DueOf(deliverableForm, calendar)));
+                    review.Add(additions[deliverableForm], linking[deliverableForm]);
                 }
             }, now);
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
+            if (review.Deliverables.Any(deliverable => deliverable.IsMirrored))
+                await jobs.EnqueueAsync(new PullRequestRefresh(task.Id), cancellationToken);
+
             List<long> told = review.Deliverables.Where(deliverable => !deliverable.IsOver)
                 .SelectMany(deliverable => deliverable.Reviewers.Where(reviewer => !before.Contains((deliverable.Id, reviewer.PersonId))).Select(reviewer => reviewer.PersonId))
                 .Distinct()
@@ -152,30 +192,39 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         await followUp.ApplyAsync(task, transition, cancellationToken);
     }, cancellationToken);
 
-    public Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken) => changes.ChangeTaskAsync(form.TaskId, async task =>
+    public async Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken)
     {
-        TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-        WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
-        Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
-        long authorId = session.RequirePersonId();
-        deliverable.CheckResubmit(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+        PullRequestRead? read = await ReadLinkedAsync(form, cancellationToken);
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
+        {
+            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+            WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
+            Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
+            long authorId = session.RequirePersonId();
+            deliverable.CheckResubmit(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+            if (deliverable.IsMirrored)
+            {
+                await ResubmitPullRequestAsync(new MirroredResubmission(task, state, deliverable, read), cancellationToken);
+                return;
+            }
 
-        IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);
-        List<long> required = deliverable.IsOptional ? [] : (await ReadRequiredAsync(task, eligible, cancellationToken)).Where(id => id != authorId).ToList();
-        List<long> still = deliverable.Reviewers.Select(reviewer => reviewer.PersonId).Where(id => eligible.Any(person => person.Id == id)).Union(required).ToList();
-        if (still.Count == 0)
-            throw new RefusedException(Refusal.MissingReviewer);
+            IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);
+            List<long> required = deliverable.IsOptional ? [] : (await ReadRequiredAsync(task, eligible, cancellationToken)).Where(id => id != authorId).ToList();
+            List<long> still = deliverable.Reviewers.Select(reviewer => reviewer.PersonId).Where(id => eligible.Any(person => person.Id == id)).Union(required).ToList();
+            if (still.Count == 0)
+                throw new RefusedException(Refusal.MissingReviewer);
 
-        int? approvalsAsked = deliverable.Rule == ApprovalRule.AtLeast && deliverable.ApprovalsAsked is { } asked ? Math.Min(asked, still.Count) : deliverable.ApprovalsAsked;
-        ReviewDue due = ReviewDue.Again(await calendars.ReadCalendarAsync(clock, cancellationToken), deliverable.CurrentRound.DueWorkingDays);
-        ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(
-            deliverable,
-            new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, approvalsAsked),
-            new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: due)));
-        await followUp.ApplyAsync(task, transition, cancellationToken);
+            int? approvalsAsked = deliverable.Rule == ApprovalRule.AtLeast && deliverable.ApprovalsAsked is { } asked ? Math.Min(asked, still.Count) : deliverable.ApprovalsAsked;
+            ReviewDue due = ReviewDue.Again(await calendars.ReadCalendarAsync(clock, cancellationToken), deliverable.CurrentRound.DueWorkingDays);
+            ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(
+                deliverable,
+                new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, approvalsAsked),
+                new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: due)));
+            await followUp.ApplyAsync(task, transition, cancellationToken);
 
-        await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.ToList(), cancellationToken);
-    }, cancellationToken);
+            await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.ToList(), cancellationToken);
+        }, cancellationToken);
+    }
 
     public async Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken)
     {
@@ -319,6 +368,24 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             cancellationToken);
     }
 
+    private async Task ResubmitPullRequestAsync(MirroredResubmission resubmission, CancellationToken cancellationToken)
+    {
+        (TaskItem task, TaskReviewState state, Deliverable deliverable, PullRequestRead? read) = resubmission;
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        RoundStart start = new(session.RequirePersonId(), clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: ReviewDue.Again(calendar, deliverable.CurrentRound.DueWorkingDays))
+        {
+            IsMirrored = true,
+            ShouldRequireMerge = task.Project.ShouldRequireMerge,
+            Reading = read?.Snapshot is { } snapshot ? await pulls.ReadingOfAsync(snapshot, cancellationToken) : null,
+        };
+        DeliverableTerms terms = new(deliverable.Name, deliverable.IsOptional, [], [], deliverable.Rule, deliverable.ApprovalsAsked);
+        ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(deliverable, terms, start));
+        if (read is { Snapshot: null, IsUnanswered: false })
+            state.Work!.LoseSight(deliverable);
+
+        await followUp.ApplyAsync(task, transition, cancellationToken);
+    }
+
     /// <summary>
     ///     Asks with a Review type: the next round of the task's deliverable of that type, or a new one with the type's name and verdict
     ///     names, on the review the task has or a new one.
@@ -424,6 +491,70 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         }).ToList();
     }
 
+    /// <summary>The pull requests the forms name, as GitHub tells them, for a caller who may change the task.</summary>
+    private async Task<IReadOnlyDictionary<DeliverableForm, LinkedPullRequest>> ReadLinksAsync(long taskId, IReadOnlyList<DeliverableForm> forms, CancellationToken cancellationToken)
+    {
+        Dictionary<DeliverableForm, LinkedPullRequest> linked = new();
+        if (forms.Count == 0)
+            return linked;
+
+        await RequireChangeAsync(taskId, cancellationToken);
+        foreach (DeliverableForm form in forms)
+            linked[form] = await pulls.ReadForLinkAsync(form.PullRequestUrl, cancellationToken);
+
+        return linked;
+    }
+
+    /// <summary>What GitHub says of the pull request a new round is asked about; null when the deliverable is no pull request.</summary>
+    private async Task<PullRequestRead?> ReadLinkedAsync(ResubmitForm form, CancellationToken cancellationToken)
+    {
+        PullRequest? pull = await db.PullRequests.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.DeliverableId == form.DeliverableId && item.Deliverable.Review.TaskId == form.TaskId, cancellationToken);
+        if (pull is null)
+            return null;
+
+        await RequireChangeAsync(form.TaskId, cancellationToken);
+        return await pulls.ReadAsync(pull, cancellationToken);
+    }
+
+    private async Task RequireChangeAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        if (!await tasks.CanChangeAsync(task, cancellationToken))
+            throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+    }
+
+    /// <summary>Makes a new deliverable the linked pull request, and its first round one GitHub decides.</summary>
+    private async Task<RoundStart> LinkAsync(Deliverable deliverable, Linking linking, CancellationToken cancellationToken)
+    {
+        (LinkedPullRequest link, TaskItem task, RoundStart start) = linking;
+        deliverable.PullRequest = new PullRequest { Owner = link.Address.Owner, Repository = link.Address.Repository, Number = link.Address.Number, Url = link.Url };
+        return start with
+        {
+            IsMirrored = true,
+            ShouldRequireMerge = task.Project.ShouldRequireMerge,
+            Reading = await pulls.ReadingOfAsync(link.Snapshot, cancellationToken),
+        };
+    }
+
+    private static DeliverableTerms PullRequestTermsOf(DeliverableForm form, string defaultName)
+    {
+        int approvals = form.ApprovalsAsked ?? 1;
+        if (approvals < 1)
+            throw new RefusedException(Refusal.InvalidApprovalCount);
+
+        string name = form.Name.Trim();
+        return new DeliverableTerms(name.Length == 0 ? defaultName : name, form.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
+    }
+
+    private static string NameOf(PullRequestAddress address)
+    {
+        string name = $"{address.Repository}#{address.Number.ToInvariantString()}";
+        return name.Length > Deliverable.MAX_NAME_LENGTH ? name[^Deliverable.MAX_NAME_LENGTH..] : name;
+    }
+
+    private static bool IsNamingReviewers(DeliverableForm form) => form.ReviewerIds.Count > 0 || form.TeamId is not null;
+
     private static ReviewDue DueOf(DeliverableForm form, WorkingCalendar calendar) =>
         form.DueDate is { } date ? ReviewDue.On(calendar, (calendar.Now, date)) : ReviewDue.In(calendar, ReviewDue.DEFAULT_WORKING_DAYS);
 
@@ -516,6 +647,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             .ToListAsync(cancellationToken);
         return required.Where(id => eligible.Any(person => person.Id == id)).ToList();
     }
+
+    /// <summary>A pull request about to be linked to a deliverable of a task, and its first round.</summary>
+    private readonly record struct Linking(LinkedPullRequest Link, TaskItem Task, RoundStart Start);
+
+    /// <summary>A new round of a pull request, with what GitHub says of it now.</summary>
+    private readonly record struct MirroredResubmission(TaskItem Task, TaskReviewState Reviews, Deliverable Deliverable, PullRequestRead? Read);
 
     /// <summary>Terms asked with a type, on a deliverable the review has or a new one.</summary>
     private readonly record struct OptionalAsking(WorkReview? Review, Deliverable? Existing, DeliverableTerms Terms);

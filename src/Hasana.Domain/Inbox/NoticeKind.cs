@@ -116,4 +116,13 @@ public enum NoticeKind
 
     /// <summary>Waiting on reviewers or a decider moved the Due date of a task the recipient asked for, or of their team, past the Requested date.</summary>
     DueDateExtendedPastRequested,
+
+    /// <summary>GitHub approved, or merged, a pull request the recipient submitted or is assigned.</summary>
+    PullRequestApproved,
+
+    /// <summary>Changes were requested on GitHub to a pull request the recipient submitted or is assigned.</summary>
+    PullRequestChangesRequested,
+
+    /// <summary>A pull request the recipient submitted or is assigned was closed unmerged.</summary>
+    PullRequestClosed,
 }

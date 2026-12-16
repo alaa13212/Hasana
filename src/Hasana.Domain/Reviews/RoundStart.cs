@@ -1,6 +1,21 @@
+using Hasana.Domain.GitHub;
+
 namespace Hasana.Domain.Reviews;
 
 /// <summary>
 ///     How a round starts: who asks, when, whether earlier Approves still count on it, and whether it starts already ended.
 /// </summary>
-public readonly record struct RoundStart(long AuthorId, DateTimeOffset At, bool ShouldKeepApprovals, bool IsEnded = false, ReviewDue Due = default);
+public readonly record struct RoundStart(long AuthorId, DateTimeOffset At, bool ShouldKeepApprovals, bool IsEnded = false, ReviewDue Due = default)
+{
+    /// <summary>Whether GitHub decides the round.</summary>
+    public bool IsMirrored { get; init; }
+
+    /// <summary>Whether an approved pull request waits to be merged.</summary>
+    public bool ShouldRequireMerge { get; init; }
+
+    /// <summary>Whether GitHub started the round.</summary>
+    public bool IsStartedByGitHub { get; init; }
+
+    /// <summary>What GitHub says of the pull request as the round starts; null when it was not read.</summary>
+    public PullRequestReading? Reading { get; init; }
+}

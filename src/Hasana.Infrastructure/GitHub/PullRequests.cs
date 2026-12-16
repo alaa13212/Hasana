@@ -1,0 +1,164 @@
+using System.Text.RegularExpressions;
+using Hasana.Application.Calendar;
+using Hasana.Application.Jobs;
+using Hasana.Application.Refusals;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.GitHub;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Reviews;
+using Hasana.Infrastructure.Secrets;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.GitHub;
+
+internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient client, IOrganisationSecrets secrets, IWorkChanges changes, ITaskReviews reviews, IReviewFollowUp followUp, INoticeProducer notices, IJobQueue jobs, IChangeActor actor, IWorkingCalendarService calendars, TimeProvider clock) : IPullRequests
+{
+    /// <summary>How old a read is before opening its task reads again.</summary>
+    private static readonly TimeSpan STALE_AFTER = TimeSpan.FromMinutes(1);
+
+    public async Task<LinkedPullRequest> ReadForLinkAsync(string url, CancellationToken cancellationToken)
+    {
+        GitHubConnection connection = await FindConnectionAsync(cancellationToken) ?? throw new RefusedException(Refusal.GitHubNotConnected);
+        Uri server = new(connection.ServerAddress);
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? typed) || !string.Equals(typed.Host, server.Host, StringComparison.OrdinalIgnoreCase)
+                                                                      || PullRequestPath().Match(typed.AbsolutePath) is not { Success: true } path
+                                                                      || !int.TryParse(path.Groups["number"].Value, out int number))
+            throw new RefusedException(Refusal.InvalidPullRequestAddress);
+
+        string owner = path.Groups["owner"].Value;
+        string repository = path.Groups["repository"].Value;
+        PullRequestAddress address = new(owner.ToLowerInvariant(), repository.ToLowerInvariant(), number);
+        PullRequestRead read = await ReadAsync(connection, address, cancellationToken);
+        if (read.Snapshot is not { } snapshot)
+            throw new RefusedException(read.Problem ?? Refusal.GitHubUnreachable);
+
+        return new LinkedPullRequest(address, $"{connection.ServerAddress}/{owner}/{repository}/pull/{number.ToInvariantString()}", snapshot);
+    }
+
+    public async Task<PullRequestRead> ReadAsync(PullRequest pull, CancellationToken cancellationToken) =>
+        await FindConnectionAsync(cancellationToken) is { } connection
+            ? await ReadAsync(connection, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number), cancellationToken)
+            : new PullRequestRead(null, Refusal.GitHubNotConnected);
+
+    public async Task<PullRequestReading> ReadingOfAsync(PullRequestSnapshot snapshot, CancellationToken cancellationToken) =>
+        new(snapshot, (await FindConnectionAsync(cancellationToken))?.ShouldCountBotReviews ?? false, await calendars.ReadCalendarAsync(clock, cancellationToken));
+
+    public async Task RefreshAsync(IReadOnlyCollection<long> pullRequestIds, CancellationToken cancellationToken)
+    {
+        List<TrackedPull> tracked = await db.PullRequests.AsNoTracking()
+            .Where(pull => pullRequestIds.Contains(pull.Id) && pull.Deliverable.Review.Task.ClosedAt == null)
+            .Select(pull => new TrackedPull(pull.Id, pull.Deliverable.Review.TaskId, pull.Owner, pull.Repository, pull.Number))
+            .ToListAsync(cancellationToken);
+        if (tracked.Count == 0)
+            return;
+
+        DateTimeOffset asked = clock.GetUtcNow();
+        GitHubConnection? connection = await FindConnectionAsync(cancellationToken);
+        IReadOnlyDictionary<PullRequestAddress, PullRequestRead> reads = connection is null
+            ? tracked.Select(pull => pull.Address).Distinct().ToDictionary(address => address, _ => new PullRequestRead(null, Refusal.GitHubNotConnected))
+            : await client.ReadAsync(CredentialsOf(connection), tracked.Select(pull => pull.Address).ToList(), cancellationToken);
+        foreach (IGrouping<long, TrackedPull> task in tracked.GroupBy(pull => pull.TaskId))
+        {
+            Dictionary<long, PullRequestRead> answered = task.Where(pull => !reads[pull.Address].IsUnanswered).ToDictionary(pull => pull.Id, pull => reads[pull.Address]);
+            if (answered.Count > 0)
+                await changes.ChangeTasksAsync([task.Key], () => TakeOverAsync(new Answers(task.Key, asked, answered), cancellationToken), cancellationToken);
+        }
+    }
+
+    public async Task RequestRefreshAsync(long taskId, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset staleBefore = now - STALE_AFTER;
+        IQueryable<PullRequest> stale = db.PullRequests
+            .Where(pull => pull.Deliverable.Review.TaskId == taskId && pull.State == PullRequestState.Open && pull.ReadAt < staleBefore
+                           && (pull.ReadRequestedAt == null || pull.ReadRequestedAt < staleBefore));
+        if (!await stale.AnyAsync(cancellationToken))
+            return;
+
+        await changes.ChangeTasksAsync([taskId], async () =>
+        {
+            List<PullRequest> pulls = await stale.ToListAsync(cancellationToken);
+            foreach (PullRequest pull in pulls)
+                pull.ReadRequestedAt = now;
+
+            if (pulls.Count > 0)
+                await jobs.EnqueueAsync(new PullRequestRefresh(taskId), cancellationToken);
+        }, cancellationToken);
+    }
+
+    /// <summary>Takes over what GitHub answered for the pull requests of one open task, unless something newer was read since.</summary>
+    private async Task TakeOverAsync(Answers answers, CancellationToken cancellationToken)
+    {
+        TaskItem? task = await db.Tasks.Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == answers.TaskId, cancellationToken);
+        if (task is null || task.IsClosed)
+            return;
+
+        TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+        if (state.Work is not { } review)
+            return;
+
+        foreach (Deliverable deliverable in review.Deliverables.ToList())
+        {
+            if (deliverable.PullRequest is not { } pull || !answers.Reads.TryGetValue(pull.Id, out PullRequestRead? read) || pull.ReadAt > answers.AskedAt)
+                continue;
+
+            if (read.Snapshot is not { } snapshot)
+            {
+                review.LoseSight(deliverable);
+                continue;
+            }
+
+            await TakeOverAsync(new Mirroring(task, state, deliverable, snapshot), cancellationToken);
+        }
+    }
+
+    private async Task TakeOverAsync(Mirroring mirroring, CancellationToken cancellationToken)
+    {
+        (TaskItem task, TaskReviewState state, Deliverable deliverable, PullRequestSnapshot snapshot) = mirroring;
+        actor.ActForGitHub(deliverable.CurrentRound.AuthorId);
+        ReviewOutcome before = deliverable.Outcome;
+        bool isNewRound = deliverable.CallsForNewRound(snapshot);
+        ReviewTransition transition = new ReviewedTask(task, state).Mirror(deliverable, await ReadingOfAsync(snapshot, cancellationToken));
+        await followUp.ApplyAsync(task, transition, cancellationToken);
+        if (deliverable.IsMirrored && !deliverable.IsOver && (deliverable.Outcome != before || isNewRound) && KindOf(deliverable.Outcome) is { } kind)
+        {
+            bool isJustRejected = transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected;
+            await notices.ProducePullRequestAsync(task, new PullRequestNotice(kind, deliverable.CurrentRound.AuthorId, isJustRejected ? task.RequesterId : null), cancellationToken);
+        }
+    }
+
+    private async Task<PullRequestRead> ReadAsync(GitHubConnection connection, PullRequestAddress address, CancellationToken cancellationToken) =>
+        (await client.ReadAsync(CredentialsOf(connection), [address], cancellationToken))[address];
+
+    private Task<GitHubConnection?> FindConnectionAsync(CancellationToken cancellationToken) =>
+        db.GitHubConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+
+    private GitHubCredentials CredentialsOf(GitHubConnection connection) => new(connection.ServerAddress, connection.AppId, secrets.Decrypt(connection.PrivateKey));
+
+    private static NoticeKind? KindOf(ReviewOutcome outcome) => outcome switch
+    {
+        ReviewOutcome.Approved => NoticeKind.PullRequestApproved,
+        ReviewOutcome.ChangesRequested => NoticeKind.PullRequestChangesRequested,
+        ReviewOutcome.Rejected => NoticeKind.PullRequestClosed,
+        _ => null,
+    };
+
+    [GeneratedRegex("^/(?<owner>[A-Za-z0-9_.-]{1,100})/(?<repository>[A-Za-z0-9_.-]{1,100})/pull/(?<number>[0-9]{1,9})(/|$)")]
+    private static partial Regex PullRequestPath();
+
+    private readonly record struct Answers(long TaskId, DateTimeOffset AskedAt, IReadOnlyDictionary<long, PullRequestRead> Reads);
+
+    private readonly record struct Mirroring(TaskItem Task, TaskReviewState Reviews, Deliverable Deliverable, PullRequestSnapshot Snapshot);
+
+    private readonly record struct TrackedPull(long Id, long TaskId, string Owner, string Repository, int Number)
+    {
+        public PullRequestAddress Address => new(Owner, Repository, Number);
+    }
+}
