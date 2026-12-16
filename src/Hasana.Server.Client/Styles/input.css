@@ -1831,12 +1831,37 @@
         border-radius: var(--radius-box);
         font-size: 0.875rem;
         line-height: 1.6;
-        white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
 
     .description-diff .diff-line {
+        position: relative;
+        white-space: pre-wrap;
         min-block-size: 1lh;
+        padding-inline-start: 1.25rem;
+    }
+
+    .description-diff .diff-line-added {
+        background: color-mix(in oklab, var(--color-success) 12%, transparent);
+    }
+
+    .description-diff .diff-line-removed {
+        background: color-mix(in oklab, var(--color-error) 12%, transparent);
+    }
+
+    .description-diff .diff-line-added::before,
+    .description-diff .diff-line-removed::before {
+        position: absolute;
+        inset-inline-start: 0.4rem;
+        font-weight: 600;
+    }
+
+    .description-diff .diff-line-added::before {
+        content: "+";
+    }
+
+    .description-diff .diff-line-removed::before {
+        content: "\2212";
     }
 
     .description-diff ins {
@@ -1849,17 +1874,35 @@
         text-decoration: line-through;
     }
 
+    .description-diff .diff-break {
+        padding-inline: 0.15rem;
+        opacity: 0.8;
+    }
+
     .description-diff .mention-private {
         font-style: italic;
     }
 
     .description-diff .diff-hidden {
         margin-block: 0.5rem;
-        padding-block: 0.25rem;
         border-block: 1px dashed var(--color-base-300);
+    }
+
+    .description-diff .diff-hidden button {
+        inline-size: 100%;
+        min-block-size: 2.5rem;
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
         font-size: 0.8rem;
-        text-align: center;
+        cursor: pointer;
+    }
+
+    .description-diff .diff-hidden button:hover {
+        background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    }
+
+    .description-diff .diff-hidden button:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
     }
 
     .feed-mark {

@@ -14,12 +14,14 @@ else
     <ul id="@Id" class="@(IsPlain ? "list list-plain" : "list rounded-box border border-base-300 bg-base-100")">
         @foreach (TItem item in Items)
         {
-            <li id="@ItemId?.Invoke(item)" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
+            <li @key="KeyOf(item)" id="@ItemId?.Invoke(item)" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
         }
     </ul>
 }
 
 @code {
+    private bool _isKeyed;
+
     /// <summary>The list's element id; null for none.</summary>
     [Parameter]
     public string? Id { get; set; }
@@ -51,4 +53,13 @@ else
     /// <summary>The element id of an item's row; null for none.</summary>
     [Parameter]
     public Func<TItem, string>? ItemId { get; set; }
+
+    /// <summary>What tells one item's row from the others when the items change; null to match rows by place.</summary>
+    [Parameter]
+    public Func<TItem, object>? ItemKey { get; set; }
+
+    protected override void OnParametersSet() =>
+        _isKeyed = ItemKey is not null && Items is not null && Items.Select(ItemKey).Distinct().Count() == Items.Count;
+
+    private object? KeyOf(TItem item) => _isKeyed ? ItemKey!(item) : null;
 }

@@ -1218,6 +1218,33 @@
   <data name="DiffUnchangedLines" xml:space="preserve">
     <value>أسطر دون تغيير: {0}</value>
   </data>
+  <data name="CopyEarlierText" xml:space="preserve">
+    <value>نسخ النص السابق</value>
+  </data>
+  <data name="RefusalUnknownDescriptionChange" xml:space="preserve">
+    <value>لم يعد هذا التغيير في السجل.</value>
+  </data>
+  <data name="DiffNothingVisible" xml:space="preserve">
+    <value>لم يتغيّر في الوصف شيء يمكنك رؤيته.</value>
+  </data>
+  <data name="DiffAddedBlankLine" xml:space="preserve">
+    <value>سطر فارغ مضاف</value>
+  </data>
+  <data name="DiffRemovedBlankLine" xml:space="preserve">
+    <value>سطر فارغ محذوف</value>
+  </data>
+  <data name="DiffAddedLine" xml:space="preserve">
+    <value>سطر مضاف</value>
+  </data>
+  <data name="DiffRemovedLine" xml:space="preserve">
+    <value>سطر محذوف</value>
+  </data>
+  <data name="DiffAddedLineBreak" xml:space="preserve">
+    <value>فاصل سطر مضاف</value>
+  </data>
+  <data name="DiffRemovedLineBreak" xml:space="preserve">
+    <value>فاصل سطر محذوف</value>
+  </data>
   <data name="ActivityDescriptionChanged" xml:space="preserve">
     <value>غيّر الوصف</value>
   </data>

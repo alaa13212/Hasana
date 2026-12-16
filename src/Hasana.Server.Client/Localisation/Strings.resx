@@ -1218,6 +1218,33 @@
   <data name="DiffUnchangedLines" xml:space="preserve">
     <value>Unchanged lines: {0}</value>
   </data>
+  <data name="CopyEarlierText" xml:space="preserve">
+    <value>Copy earlier text</value>
+  </data>
+  <data name="RefusalUnknownDescriptionChange" xml:space="preserve">
+    <value>This change is no longer in the history.</value>
+  </data>
+  <data name="DiffNothingVisible" xml:space="preserve">
+    <value>Nothing you can see changed in the description.</value>
+  </data>
+  <data name="DiffAddedBlankLine" xml:space="preserve">
+    <value>Added blank line</value>
+  </data>
+  <data name="DiffRemovedBlankLine" xml:space="preserve">
+    <value>Removed blank line</value>
+  </data>
+  <data name="DiffAddedLine" xml:space="preserve">
+    <value>Added line</value>
+  </data>
+  <data name="DiffRemovedLine" xml:space="preserve">
+    <value>Removed line</value>
+  </data>
+  <data name="DiffAddedLineBreak" xml:space="preserve">
+    <value>Added line break</value>
+  </data>
+  <data name="DiffRemovedLineBreak" xml:space="preserve">
+    <value>Removed line break</value>
+  </data>
   <data name="ActivityDescriptionChanged" xml:space="preserve">
     <value>changed the description</value>
   </data>
