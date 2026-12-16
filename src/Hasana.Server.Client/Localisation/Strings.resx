@@ -1209,6 +1209,15 @@
   <data name="ActivityRenamed" xml:space="preserve">
     <value>renamed the task from “{0}” to “{1}”</value>
   </data>
+  <data name="ViewChanges" xml:space="preserve">
+    <value>View changes</value>
+  </data>
+  <data name="DescriptionChanges" xml:space="preserve">
+    <value>Description changes</value>
+  </data>
+  <data name="DiffUnchangedLines" xml:space="preserve">
+    <value>Unchanged lines: {0}</value>
+  </data>
   <data name="ActivityDescriptionChanged" xml:space="preserve">
     <value>changed the description</value>
   </data>

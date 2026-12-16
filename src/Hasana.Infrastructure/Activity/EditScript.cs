@@ -4,23 +4,23 @@ namespace Hasana.Infrastructure.Activity;
 internal static class EditScript
 {
     /// <summary>
-    ///     The steps that turn the first list of <paramref name="comparison" /> into the second, in order. When more than its
-    ///     <see cref="Comparison{T}.MaxEdits" /> items differ, the middle of the lists, between what they share at the start and at the
+    ///     The steps that turn the first list of <paramref name="search" /> into the second, in order. When more than its
+    ///     <see cref="EditSearch{T}.MaxEdits" /> items differ, the middle of the lists, between what they share at the start and at the
     ///     end, is removed whole and added whole.
     /// </summary>
-    public static IReadOnlyList<Edit> Between<T>(Comparison<T> comparison) where T : IEquatable<T>
+    public static IReadOnlyList<Edit> Between<T>(EditSearch<T> search) where T : IEquatable<T>
     {
         int start = 0;
-        while (start < comparison.Before.Count && start < comparison.After.Count && comparison.Before[start].Equals(comparison.After[start]))
+        while (start < search.Before.Count && start < search.After.Count && search.Before[start].Equals(search.After[start]))
             start++;
 
         int end = 0;
-        while (end < comparison.Before.Count - start && end < comparison.After.Count - start && comparison.Before[^(end + 1)].Equals(comparison.After[^(end + 1)]))
+        while (end < search.Before.Count - start && end < search.After.Count - start && search.Before[^(end + 1)].Equals(search.After[^(end + 1)]))
             end++;
 
         List<Edit> script = Enumerable.Range(0, start).Select(index => new Edit(EditKind.Keep, index)).ToList();
-        script.AddRange(Middle(new Window<T>(comparison, start, end)));
-        script.AddRange(Enumerable.Range(comparison.Before.Count - end, end).Select(index => new Edit(EditKind.Keep, index)));
+        script.AddRange(Middle(new Window<T>(search, start, end)));
+        script.AddRange(Enumerable.Range(search.Before.Count - end, end).Select(index => new Edit(EditKind.Keep, index)));
         return script;
     }
 
@@ -101,7 +101,7 @@ internal static class EditScript
     private readonly record struct Trace(List<int[]> Rows, int Offset);
 
     /// <summary>The lists without their first <see cref="Start" /> items and last <see cref="End" /> items.</summary>
-    private readonly record struct Window<T>(Comparison<T> Lists, int Start, int End)
+    private readonly record struct Window<T>(EditSearch<T> Lists, int Start, int End)
     {
         public int BeforeLength => Lists.Before.Count - Start - End;
 

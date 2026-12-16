@@ -39,6 +39,12 @@
                         <span aria-hidden="true"> · </span>
                         <RelativeTime At="action.At"/>
                     </p>
+                    @if (action.Change is { } shown)
+                    {
+                        <div class="self-start">
+                            <DescriptionChanges Entry="shown"/>
+                        </div>
+                    }
                 </div>
             </ItemTemplate>
         </ItemList>

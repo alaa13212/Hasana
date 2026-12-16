@@ -24,7 +24,7 @@ internal static class DescriptionDiffer
     {
         string[] oldLines = LinesOf(before);
         string[] newLines = LinesOf(after);
-        IReadOnlyList<Edit> script = EditScript.Between(new Comparison<string>(oldLines, newLines, MAX_LINE_EDITS));
+        IReadOnlyList<Edit> script = EditScript.Between(new EditSearch<string>(oldLines, newLines, MAX_LINE_EDITS));
         List<List<DiffPart>> rows = new();
         int position = 0;
         while (position < script.Count)
@@ -72,7 +72,7 @@ internal static class DescriptionDiffer
     {
         string[] oldWords = WORDS.Matches(string.Join(NEW_LINE, rewrite.Removed)).Select(match => match.Value).ToArray();
         string[] newWords = WORDS.Matches(string.Join(NEW_LINE, rewrite.Added)).Select(match => match.Value).ToArray();
-        IReadOnlyList<Edit> script = EditScript.Between(new Comparison<string>(oldWords, newWords, MAX_WORD_EDITS));
+        IReadOnlyList<Edit> script = EditScript.Between(new EditSearch<string>(oldWords, newWords, MAX_WORD_EDITS));
         if (script.Count(edit => edit.Kind != EditKind.Keep) >= oldWords.Length + newWords.Length)
             return rewrite.Removed.Select(line => TextOf(DiffKind.Removed, line)).Concat(rewrite.Added.Select(line => TextOf(DiffKind.Added, line)));
 

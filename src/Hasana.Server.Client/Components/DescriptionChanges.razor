@@ -1,0 +1,78 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Activity
+@using Hasana.Domain.Activity
+@using Hasana.Domain.Comments
+@inject ITaskActivityService History
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Entry is { Kind: ActivityKind.DescriptionChanged, RevisionId: not null })
+{
+    <button id="@OpenId" type="button" class="btn btn-ghost btn-xs" commandfor="@DialogId" command="show-modal" @onclick="OpenAsync">@Localizer["ViewChanges"]</button>
+    <Modal Id="@DialogId" Title="@Localizer["DescriptionChanges"]" BoxClass="max-w-3xl">
+        <div class="flex flex-col gap-3">
+            <p class="text-muted flex flex-wrap gap-x-2 text-sm"><ActivitySentence Entry="Entry"/> <RelativeTime At="Entry.At"/></p>
+            <RefusalAlert Refusal="Refusal"/>
+            @if (_diff is { } diff)
+            {
+                <div id="@($"{DialogId}-diff")" class="description-diff">
+                    @foreach (DiffLine line in diff.Lines)
+                    {
+                        if (line.HiddenLines > 0)
+                        {
+                            <div class="diff-hidden">@Localizer["DiffUnchangedLines", line.HiddenLines]</div>
+                        }
+                        else
+                        {
+                            <div class="diff-line" dir="auto">
+                                @foreach (DiffPart part in line.Parts)
+                                {
+                                    @Show(part)
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            }
+            else if (Refusal is null)
+            {
+                <p>@Localizer["Loading"]</p>
+            }
+        </div>
+    </Modal>
+}
+
+@code {
+    private DescriptionDiff? _diff;
+    private bool _isOpened;
+
+    /// <summary>The entry of the activity history whose description change opens, which shows no button unless it kept what it changed.</summary>
+    [Parameter, EditorRequired]
+    public ActivityView Entry { get; set; } = null!;
+
+    private string OpenId => $"description-changes-{Entry.RevisionId}";
+
+    private string DialogId => $"{OpenId}-dialog";
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_isOpened)
+            _diff = await History.GetDescriptionChangesAsync(Entry.RevisionId!.Value, cancellationToken);
+    }
+
+    private Task OpenAsync()
+    {
+        _isOpened = true;
+        _diff = null;
+        return LoadAsync();
+    }
+
+    private RenderFragment Show(DiffPart part) => builder =>
+    {
+        string content = part.PrivateKind is { } kind ? Localizer[$"Private{kind}"] : part.Text;
+        string element = part.Kind switch { DiffKind.Added => "ins", DiffKind.Removed => "del", _ => "span" };
+        builder.OpenElement(0, element);
+        builder.AddAttribute(1, "class", part.PrivateKind is null ? null : "mention mention-private");
+        builder.AddContent(2, content);
+        builder.CloseElement();
+    };
+}

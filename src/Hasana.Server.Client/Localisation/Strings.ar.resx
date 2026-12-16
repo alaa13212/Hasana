@@ -1209,6 +1209,15 @@
   <data name="ActivityRenamed" xml:space="preserve">
     <value>غيّر اسم المهمة من «{0}» إلى «{1}»</value>
   </data>
+  <data name="ViewChanges" xml:space="preserve">
+    <value>عرض التغييرات</value>
+  </data>
+  <data name="DescriptionChanges" xml:space="preserve">
+    <value>تغييرات الوصف</value>
+  </data>
+  <data name="DiffUnchangedLines" xml:space="preserve">
+    <value>أسطر دون تغيير: {0}</value>
+  </data>
   <data name="ActivityDescriptionChanged" xml:space="preserve">
     <value>غيّر الوصف</value>
   </data>
