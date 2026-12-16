@@ -12,6 +12,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -23,6 +24,7 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
@@ -40,6 +42,7 @@ internal sealed class TaskService(
     ITaskFacets facets,
     IActivityLog activity,
     IDescriptionHistory descriptions,
+    IDraftClearing drafts,
     INoticeProducer notices,
     ICurrentSession session,
     IVisibility visibility,
@@ -157,6 +160,7 @@ internal sealed class TaskService(
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             string previous = task.Description;
+            await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
             if (form.Description == previous)
                 return;
 

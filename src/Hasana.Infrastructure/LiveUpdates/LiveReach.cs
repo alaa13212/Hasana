@@ -1,4 +1,6 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Domain.Attachments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -184,6 +186,12 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, home.TaskId));
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, home.ProjectId));
                 reach.DescendantRoots.Add(home.TaskId);
+                break;
+            case Draft draft:
+                reach.Items.Add(new LiveItem(LiveItemKind.Drafts, draft.AuthorId));
+                break;
+            case Attachment { IsDraft: true } upload:
+                reach.Items.Add(new LiveItem(LiveItemKind.Drafts, upload.AddedById));
                 break;
             case ITaskScoped scoped:
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, scoped.TaskId));

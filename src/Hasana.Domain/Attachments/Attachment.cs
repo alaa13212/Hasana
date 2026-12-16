@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Deletion;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
@@ -37,6 +38,9 @@ public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
     /// <summary>Whether it was uploaded for a comment that is not posted yet, which only whoever uploaded it reads.</summary>
     public bool IsDraft { get; set; }
 
+    /// <summary>The draft of the comment it was uploaded for, which keeps it from the clean-up of uploads nobody posted; null while no draft holds it.</summary>
+    public long? DraftId { get; set; }
+
     /// <summary>The file's name or the link's title.</summary>
     [StringLength(MAX_NAME_LENGTH)] public string Name { get; set; } = string.Empty;
 
@@ -65,6 +69,8 @@ public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
     public DecisionRound? DecisionRound { get; set; }
 
     public Person AddedBy { get; set; } = null!;
+
+    public Draft? Draft { get; set; }
 
     /// <summary>Whether it is on a round of a review or of a Decision request.</summary>
     public bool IsOnRound => ReviewRoundId is not null || DecisionRoundId is not null;

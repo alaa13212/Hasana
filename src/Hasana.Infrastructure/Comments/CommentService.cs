@@ -4,8 +4,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
@@ -13,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IRichText richText, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -39,7 +41,11 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         Comment? added = null;
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async _ => added = await writer.AddAsync(form, cancellationToken), cancellationToken);
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async _ =>
+        {
+            added = await writer.AddAsync(form, cancellationToken);
+            await drafts.ClearAsync(form.TaskId, DraftKind.Comment, cancellationToken);
+        }, cancellationToken);
         return added!.Id;
     }
 

@@ -20,4 +20,7 @@ public enum LiveItemKind
 
     /// <summary>The tags of a project, named by the project's id.</summary>
     ProjectTags,
+
+    /// <summary>The drafts of one person, named by the person's id, which only that person watches.</summary>
+    Drafts,
 }

@@ -2,6 +2,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Jobs;
@@ -87,6 +88,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Mention> Mentions => Set<Mention>();
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
+
+    public DbSet<Draft> Drafts => Set<Draft>();
 
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
 

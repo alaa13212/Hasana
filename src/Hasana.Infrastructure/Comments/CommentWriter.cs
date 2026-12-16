@@ -38,6 +38,7 @@ internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices,
         foreach (Attachment draft in drafts)
         {
             draft.IsDraft = false;
+            draft.DraftId = null;
             comment.Attachments.Add(draft);
         }
 

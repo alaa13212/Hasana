@@ -581,6 +581,13 @@ public enum Refusal
 
     /// <summary>The search text is longer than a search takes.</summary>
     SearchTooLong,
+
     /// <summary>The task has no description change with this id.</summary>
     UnknownDescriptionChange,
+
+    /// <summary>The kind of draft is not one Hasana keeps.</summary>
+    UnknownDraftKind,
+
+    /// <summary>The draft was discarded or posted since the caller last saw it.</summary>
+    DraftGone,
 }
