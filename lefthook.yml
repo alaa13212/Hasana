@@ -1,16 +1,36 @@
-# Mirrors .github/workflows/ci.yml: pre-commit runs every fast check, pre-push runs inspectcode and the tests.
+# The checks of .github/workflows/ci.yml, quick ones before a commit and slow ones before a push.
+# The hooks check the whole solution, as CI does on development; on a pull request CI checks only the affected projects.
+# Only CI runs the script self-checks every time; here each runs when its script changes.
+output: [summary, failure]
+
 pre-commit:
   piped: true
   commands:
+    line-endings:
+      priority: 1
+      run: sh scripts/lf-line-endings.sh
     logical-css:
-      run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
+      priority: 2
+      run: sh scripts/check-logical-css.sh
+    logical-css-test:
+      priority: 3
+      glob: "scripts/check-logical-css*.sh"
+      run: sh scripts/check-logical-css.test.sh
+    affected-projects-test:
+      priority: 4
+      glob: "scripts/affected-projects*.sh"
+      run: sh scripts/affected-projects.test.sh
     build:
+      priority: 5
       run: dotnet build Hasana.slnx -warnaserror
-    format:
-      run: dotnet format Hasana.slnx --verify-no-changes --no-restore
+    whitespace:
+      priority: 6
+      run: dotnet format whitespace Hasana.slnx --verify-no-changes --no-restore
     no-ponytail-comments:
+      priority: 7
       run: sh scripts/no-ponytail.sh
     third-party-notices:
+      priority: 8
       run: sh scripts/third-party-notices.sh --check
 
 pre-push:
@@ -23,12 +43,15 @@ pre-push:
     build:
       priority: 2
       run: dotnet build Hasana.slnx -warnaserror
-    inspectcode:
+    format:
       priority: 3
+      run: dotnet format Hasana.slnx --verify-no-changes --no-restore
+    inspectcode:
+      priority: 4
       run: sh scripts/inspect.sh
     test:
-      priority: 4
+      priority: 5
       run: dotnet test --no-build
     release-versioning:
-      priority: 5
+      priority: 6
       run: sh scripts/next-version.test.sh

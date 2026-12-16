@@ -7,43 +7,35 @@ description: Launch Hasana locally and drive it in a browser. Use when asked to 
 
 Hasana is a Blazor WebAssembly app served by `src/Hasana.Server`, backed by PostgreSQL 16. A run is done when every page the change touches has been driven in the browser and screenshotted, and the app and database are torn down.
 
-## 1. Start a throwaway database
-
-Port 5432 is often held by another project's PostgreSQL, so run a dedicated container on 55432. A fresh container also guarantees the first-run setup page.
-
-```sh
-docker run -d --name hasana-run-pg -e POSTGRES_DB=hasana -e POSTGRES_USER=hasana -e POSTGRES_PASSWORD=hasana -p 55432:5432 postgres:16
-```
-
-## 2. Build and launch
+## 1. Build and start
 
 ```sh
 dotnet build Hasana.slnx -v q
-ConnectionStrings__Hasana="Host=localhost;Port=55432;Database=hasana;Username=hasana;Password=hasana" \
-Hasana__SecretKey="dev-secret-key-0123456789abcdefghijklmnop" \
-ASPNETCORE_ENVIRONMENT=Development \
-dotnet run --no-build --project src/Hasana.Server --launch-profile http
+sh scripts/run-local.sh start
+sh scripts/run-local.sh seed
 ```
 
-Run the launch in the background. It is up when the log says `Now listening on: http://localhost:5218`; migrations apply on start. `Hasana__SecretKey` (32+ characters) is required for the sign-in provider page to save anything.
+`start` puts a throwaway PostgreSQL container on port 55432, launches the app and returns once http://localhost:5218 answers. `seed` sets up two people, a team, and a project with tasks in English and in Arabic, and prints how to sign in; leave it out to see the first-run `/setup` page.
 
-## 3. Drive it
+- In PowerShell, which has no `sh`, write `& "C:\Program Files\Git\bin\sh.exe" scripts/run-local.sh start`.
+- Run the script as it is, in a command of its own: the owner has approved it, and any other Docker command can stop you at a prompt nobody is watching.
+- One run at a time fits on the machine. When `start` says another checkout is running, wait for that one to stop.
+- After changing code, run `stop`, build, and `start` again, since the running app locks its files.
+
+## 2. Drive it
 
 Open `http://localhost:5218` in the browser preview tools.
 
-- **First run** lands on `/setup`. Fill organisation name, your name, email and a password of 14+ characters, then submit; you are signed in as workspace admin. Submitting it empty is a quick check of validation.
+- **First run**, without `seed`, lands on `/setup`. Fill organisation name, your name, email and a password of 14+ characters, then submit; you are signed in as workspace admin. Submitting it empty is a quick check of validation.
 - **Pages**: the sidebar menu lists every page the signed-in person may open. Navigate by URL path (`/teams`, `/organisation-settings`, …) rather than clicking sidebar links: at narrow viewports the sidebar collapses and clicks time out.
 - **Renders are async**: after an action, wait a second or two (or `wait_for` a selector such as `main h1`) before reading or screenshotting, or you capture the pre-update state.
 - **Form fields**: target them by label (`internal:label="Team name"i`) or by id (`#invite-email`); native `<select>`s take the `select` action by option label.
-- **A second person**: with no SMTP configured, `/invites` shows the invite link on the page. Open it in a new tab on the `incognito` profile to accept it and act as a non-admin alongside the admin tab.
+- **A second person**: sign in as the seeded member in a new tab on the `incognito` profile, alongside the admin tab. To add more people, `/invites` shows each invite's link on the page, because no SMTP is configured.
+- **Screenshots**: take them with `preview_snapshot` and `save: true` only, then read the saved file when you need to look at it. `includeImage` adds the page's whole text to your context each time.
 - **Arabic / RTL**: settings menu (⋮) → Language → العربية. The page reloads into right-to-left layout.
 
 The console logs a 404 for `_framework/dotnet-browser-tools/hot-reload-settings.json` on every load in Development; it is harmless.
 
-## 4. Tear down
+## 3. Tear down
 
-Close the preview tabs you opened, stop the background `dotnet run` by its task id, then:
-
-```sh
-docker rm -f hasana-run-pg
-```
+Close the preview tabs you opened, then run `sh scripts/run-local.sh stop`.
