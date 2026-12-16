@@ -16,8 +16,9 @@ public interface ITaskActivityService
     Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     What a description change added and removed, with every Mention and inline attachment shown as its current name or, when the caller
-    ///     may not read it or it no longer exists, as a private item; refuses with <see cref="Refusal.UnknownTask" /> unless the caller may read the task.
+    ///     What a description change of a task added and removed, with every Mention and inline attachment shown as its current name or, when
+    ///     the caller may not read it or it no longer exists, as a private item; refuses with <see cref="Refusal.UnknownTask" /> unless the
+    ///     caller may read the task, and with <see cref="Refusal.UnknownDescriptionChange" /> when the task no longer has that change.
     /// </summary>
-    Task<DescriptionDiff> GetDescriptionChangesAsync(long revisionId, CancellationToken cancellationToken);
+    Task<DescriptionDiff> GetDescriptionChangesAsync(long taskId, long revisionId, CancellationToken cancellationToken);
 }

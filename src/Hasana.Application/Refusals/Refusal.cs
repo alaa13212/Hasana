@@ -581,4 +581,6 @@ public enum Refusal
 
     /// <summary>The search text is longer than a search takes.</summary>
     SearchTooLong,
+    /// <summary>The task has no description change with this id.</summary>
+    UnknownDescriptionChange,
 }

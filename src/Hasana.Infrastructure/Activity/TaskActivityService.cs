@@ -67,15 +67,13 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         return actions.OrderByDescending(action => action.At).Take(MAX_AGENT_ACTIONS).ToList();
     }
 
-    public async Task<DescriptionDiff> GetDescriptionChangesAsync(long revisionId, CancellationToken cancellationToken)
+    public async Task<DescriptionDiff> GetDescriptionChangesAsync(long taskId, long revisionId, CancellationToken cancellationToken)
     {
-        DescriptionRevision revision = await db.DescriptionRevisions.AsNoTracking().Include(item => item.Activity)
-                                           .FirstOrDefaultAsync(item => item.Id == revisionId, cancellationToken)
-                                       ?? throw new RefusedException(Refusal.UnknownTask);
-        await tasks.RequireReadAsync(revision.Activity.TaskId, cancellationToken);
-        string before = await richText.NameMentionsAsync(revision.Before, cancellationToken);
-        string after = await richText.NameMentionsAsync(revision.After, cancellationToken);
-        return DescriptionDiffer.Compare(before, after);
+        await tasks.RequireReadAsync(taskId, cancellationToken);
+        DescriptionRevision revision = await db.DescriptionRevisions.AsNoTracking()
+                                           .FirstOrDefaultAsync(item => item.Id == revisionId && item.Activity.TaskId == taskId, cancellationToken)
+                                       ?? throw new RefusedException(Refusal.UnknownDescriptionChange);
+        return DescriptionDiffer.Compare(await richText.NameMentionsAsync(revision.Before, revision.After, cancellationToken), cancellationToken);
     }
 
     /// <summary>The entries of one task as the caller may see them.</summary>
