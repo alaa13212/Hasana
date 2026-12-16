@@ -8,7 +8,12 @@ namespace Hasana.Infrastructure.Activity;
 
 internal sealed class ActivityLog(HasanaDbContext db, ICurrentSession session, TimeProvider clock) : IActivityLog
 {
-    public void Record(TaskItem task, ActivityChange change) => db.TaskActivities.Add(Entry(change, entry => entry.Task = task));
+    public TaskActivity Record(TaskItem task, ActivityChange change)
+    {
+        TaskActivity entry = Entry(change, added => added.Task = task);
+        db.TaskActivities.Add(entry);
+        return entry;
+    }
 
     public void RecordAll(IEnumerable<long> taskIds, ActivityChange change) =>
         db.TaskActivities.AddRange(taskIds.Select(taskId => Entry(change, entry => entry.TaskId = taskId)));

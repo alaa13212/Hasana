@@ -39,6 +39,7 @@ internal sealed class TaskService(
     ITaskAccess tasks,
     ITaskFacets facets,
     IActivityLog activity,
+    IDescriptionHistory descriptions,
     INoticeProducer notices,
     ICurrentSession session,
     IVisibility visibility,
@@ -163,7 +164,7 @@ internal sealed class TaskService(
                 throw new RefusedException(Refusal.DescriptionChanged);
 
             task.Description = form.Description;
-            activity.Record(task, new ActivityChange(ActivityKind.DescriptionChanged));
+            await descriptions.RecordAsync(new DescriptionEdit(task, previous, form.Description), cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }

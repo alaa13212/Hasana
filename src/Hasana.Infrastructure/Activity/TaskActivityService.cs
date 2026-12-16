@@ -10,12 +10,13 @@ using Hasana.Domain.People;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Activity;
 
-internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility, ICurrentSession session) : ITaskActivityService
+internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility, ICurrentSession session, IRichText richText) : ITaskActivityService
 {
     private const int MAX_AGENT_ACTIONS = 100;
 
@@ -66,6 +67,17 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         return actions.OrderByDescending(action => action.At).Take(MAX_AGENT_ACTIONS).ToList();
     }
 
+    public async Task<DescriptionDiff> GetDescriptionChangesAsync(long revisionId, CancellationToken cancellationToken)
+    {
+        DescriptionRevision revision = await db.DescriptionRevisions.AsNoTracking().Include(item => item.Activity)
+                                           .FirstOrDefaultAsync(item => item.Id == revisionId, cancellationToken)
+                                       ?? throw new RefusedException(Refusal.UnknownTask);
+        await tasks.RequireReadAsync(revision.Activity.TaskId, cancellationToken);
+        string before = await richText.NameMentionsAsync(revision.Before, cancellationToken);
+        string after = await richText.NameMentionsAsync(revision.After, cancellationToken);
+        return DescriptionDiffer.Compare(before, after);
+    }
+
     /// <summary>The entries of one task as the caller may see them.</summary>
     private async Task<IReadOnlyList<ActivityView>> ViewsOfAsync(ActivityBatch batch, CancellationToken cancellationToken)
     {
@@ -74,6 +86,10 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         Dictionary<long, Person> targets = targetIds.Length == 0
             ? []
             : await db.People.AsNoTracking().Where(person => targetIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
+        long[] described = visible.Where(entry => entry.Kind == ActivityKind.DescriptionChanged).Select(entry => entry.Id).ToArray();
+        Dictionary<long, long> revisions = described.Length == 0
+            ? []
+            : await db.DescriptionRevisions.AsNoTracking().Where(revision => described.Contains(revision.ActivityId)).ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
         return visible.Select(entry => new ActivityView(
             PersonSummary.Of(entry.Actor, entry.IsByAgent),
             entry.At,
@@ -81,7 +97,8 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             entry.From,
             entry.To,
             entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? PersonSummary.From(targets[entry.TargetId.Value]) : null,
-            entry.Reason)).ToList();
+            entry.Reason,
+            revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null)).ToList();
     }
 
     /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>

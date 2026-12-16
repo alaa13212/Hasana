@@ -19,6 +19,7 @@ internal static class MarkdownExtensions
         .UsePipeTables()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
         .UseTaskLists()
+        .UsePreciseSourceLocation()
         .Use<MentionExtension>()
         .Build();
 
@@ -104,6 +105,49 @@ internal static class MarkdownExtensions
             autolink.ReplaceBy(new LiteralInline(autolink.Url));
 
         return Markdown.ToHtml(document, PIPELINE);
+    }
+
+    /// <summary>
+    ///     The text of <paramref name="markdown" /> as written, with every Hasana link replaced by the text of its item in
+    ///     <paramref name="items" /> or, for a private item, by the <see cref="PrivateMark" /> of its kind. <paramref name="document" /> is the
+    ///     syntax tree of <paramref name="markdown" />.
+    /// </summary>
+    public static string NameMentions(this MarkdownDocument document, string markdown, IReadOnlyDictionary<MentionLink, LinkedItem> items)
+    {
+        Mentioned mentioned = new(items);
+        List<(SourceSpan Span, string Name)> found = new();
+        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => MentionLink.TryParseKind(link.Url, out _)))
+        {
+            MentionLink.TryParseKind(link.Url, out MentionKind kind);
+            LinkedItem item = mentioned.Show(kind, link);
+            found.Add((link.Span, item.PrivateKind is null ? item.Text : PrivateMark.Of(kind).ToString()));
+        }
+
+        foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => MentionLink.TryParseKind(autolink.Url, out _)))
+        {
+            MentionLink.TryParseKind(autolink.Url, out MentionKind kind);
+            found.Add((autolink.Span, PrivateMark.Of(kind).ToString()));
+        }
+
+        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.TryParseKind(definition.Url, out _)))
+            found.Add((definition.Span, string.Empty));
+
+        List<(SourceSpan Span, string Name)> outermost = new();
+        int lastEnd = -1;
+        foreach ((SourceSpan span, string name) in found.OrderBy(item => item.Span.Start))
+        {
+            if (span.Start <= lastEnd)
+                continue;
+
+            outermost.Add((span, name));
+            lastEnd = span.End;
+        }
+
+        StringBuilder text = new(markdown);
+        foreach ((SourceSpan span, string name) in Enumerable.Reverse(outermost))
+            text.Remove(span.Start, span.Length).Insert(span.Start, name);
+
+        return text.ToString();
     }
 
     private static void Settle(LinkInline link, Mentioned mentioned)

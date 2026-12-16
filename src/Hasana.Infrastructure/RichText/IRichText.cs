@@ -5,4 +5,10 @@ internal interface IRichText
 {
     /// <summary>The HTML of <paramref name="markdown" />, with every <c>hasana:</c> link showing the current name of its item.</summary>
     Task<string> RenderAsync(string markdown, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     <paramref name="markdown" /> as written, with every <c>hasana:</c> link replaced by the current name of its item, or by the
+    ///     <see cref="PrivateMark" /> of its kind when the reader may not read it or it no longer exists.
+    /// </summary>
+    Task<string> NameMentionsAsync(string markdown, CancellationToken cancellationToken);
 }

@@ -21,6 +21,18 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
+        return document.ToHtml(await FindItemsAsync(document, cancellationToken));
+    }
+
+    public async Task<string> NameMentionsAsync(string markdown, CancellationToken cancellationToken)
+    {
+        string written = PrivateMark.Strip(markdown);
+        MarkdownDocument document = written.ParseMarkdown();
+        return document.NameMentions(written, await FindItemsAsync(document, cancellationToken));
+    }
+
+    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(MarkdownDocument document, CancellationToken cancellationToken)
+    {
         IReadOnlyList<MentionLink> mentions = document.Mentions();
         Dictionary<MentionLink, LinkedItem> items = new();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -29,8 +41,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, IdsOf(mentions, MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
         await AddTasksAsync(new TaskMentions(IdsOf(mentions, MentionKind.Task), scope), items, cancellationToken);
         await AddAttachmentsAsync(new TaskMentions(document.AttachmentIds(), scope), items, cancellationToken);
-
-        return document.ToHtml(items);
+        return items;
     }
 
     private static long[] IdsOf(IReadOnlyList<MentionLink> mentions, MentionKind kind) =>

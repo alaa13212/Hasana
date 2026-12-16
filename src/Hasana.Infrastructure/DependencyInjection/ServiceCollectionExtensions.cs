@@ -139,6 +139,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IDecisionRequestService, DecisionRequestService>();
         services.AddScoped<IActivityLog, ActivityLog>();
+        services.AddScoped<IDescriptionHistory, DescriptionHistory>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<ITaskOwnership, TaskOwnership>();
