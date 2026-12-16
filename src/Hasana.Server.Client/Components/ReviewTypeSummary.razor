@@ -8,23 +8,23 @@
     @if (Type.Kind == ReviewKind.WorkReview)
     {
         @Separator
-        <UserText Text="@VerdictText(Verdict.Approve)"/>
+        <UserText Text="@Localizer.Name(Verdict.Approve, Type.Verdicts.Approve)"/>
         <span> / </span>
-        <UserText Text="@VerdictText(Verdict.RequestChanges)"/>
-        @if (!Type.IsRejectHidden)
+        <UserText Text="@Localizer.Name(Verdict.RequestChanges, Type.Verdicts.RequestChanges)"/>
+        @if (!Type.Verdicts.IsRejectHidden)
         {
             <span> / </span>
-            <UserText Text="@VerdictText(Verdict.Reject)"/>
+            <UserText Text="@Localizer.Name(Verdict.Reject, Type.Verdicts.Reject)"/>
         }
     }
     else
     {
         @Separator
-        <UserText Text="@OutcomeText(DecisionOutcome.RevisionAsked, Type.Revision)"/>
-        @if (!Type.IsDeclineHidden)
+        <UserText Text="@Localizer.Name(DecisionOutcome.RevisionAsked, Type.Outcomes.RevisionAsked)"/>
+        @if (!Type.Outcomes.IsDeclineHidden)
         {
             <span> / </span>
-            <UserText Text="@OutcomeText(DecisionOutcome.Declined, Type.Decline)"/>
+            <UserText Text="@Localizer.Name(DecisionOutcome.Declined, Type.Outcomes.Declined)"/>
         }
     }
     @Separator @Localizer.Name(Type.DefaultReviewer)
@@ -50,16 +50,4 @@
 
     private RenderFragment Separator => @<span class="mx-1">@Localizer["DetailSeparator"]</span>;
 
-    private string OutcomeText(DecisionOutcome outcome, string named) => named.Length > 0 ? named : Localizer.Name(outcome);
-
-    private string VerdictText(Verdict verdict)
-    {
-        string named = verdict switch
-        {
-            Verdict.Approve => Type.Approve,
-            Verdict.RequestChanges => Type.RequestChanges,
-            _ => Type.Reject,
-        };
-        return named.Length > 0 ? named : Localizer.Name(verdict);
-    }
 }

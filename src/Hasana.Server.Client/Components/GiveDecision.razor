@@ -39,7 +39,7 @@
 
     private string AnswerLabel => _answer.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "VerdictCommentLabel";
 
-    private string OutcomeText(DecisionOutcome outcome) => Decision.Rounds[^1].Names?.Of(outcome) is { Length: > 0 } named ? named : Localizer.Name(outcome);
+    private string OutcomeText(DecisionOutcome outcome) => Localizer.Name(outcome, Decision.Rounds[^1].Names?.Of(outcome));
 
     protected override void OnParametersSet()
     {

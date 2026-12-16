@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using System.Text.Json
+@using Hasana.Application.SignIn
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
@@ -186,6 +187,9 @@
     private ReviewRequestOptions _options = new([], [], []);
     private readonly LiveGuard<string> _guard = new();
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     /// <summary>The task whose review is shown.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
@@ -241,7 +245,7 @@
             TypeId = deliverable.TypeId,
             Name = deliverable.Name,
             IsOptional = deliverable.IsOptional,
-            ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).ToList(),
+            ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
             TeamId = deliverable.Team?.Id,
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,

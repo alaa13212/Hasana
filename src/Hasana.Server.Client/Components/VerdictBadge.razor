@@ -4,14 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="badge status-badge" data-status="@ColourOf(Verdict)">
-    @if (Verdict is { } given && Names?.Of(given) is { Length: > 0 } named)
-    {
-        <UserText Text="@named"/>
-    }
-    else
-    {
-        @(Verdict is { } answer ? Localizer.Name(answer) : Localizer["ReviewerWaiting"])
-    }
+    <UserText Text="@(Verdict is { } given ? Localizer.Name(given, Names?.Of(given)) : Localizer["ReviewerWaiting"])"/>
 </span>
 
 @code {

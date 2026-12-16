@@ -1,4 +1,5 @@
 using Hasana.Application.Decisions;
+using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
@@ -390,6 +391,153 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         await DefineAsync(form);
 
         Assert.Equal(first, (await OfferedAsync(_omar)).DueDate);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_person_the_task_returned_to_asks_the_type_again_or_changes_the_request(bool isChanging)
+    {
+        TestWorkspace.Member head = await _workspace.AddPersonToAsync("Dana Omar", (_studio, TeamRole.Lead));
+        long design = await _workspace.CreateTeamAsync("Design", _studio);
+        long sound = await _workspace.CreateTeamAsync("Sound");
+        TestWorkspace.Member nadia = await _workspace.AddPersonToAsync("Nadia Fahd", (design, TeamRole.Lead));
+        TestWorkspace.Member yara = await _workspace.AddPersonToAsync("Yara Saleh", (design, TeamRole.Member));
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (sound, TeamRole.Lead));
+        ReviewTypeForm form = Form("Brand check");
+        form.TeamId = _studio;
+        await head.Teams.SaveReviewTypeAsync(form, Ct);
+        await _lina.AssignAsync(_task, _mona.Id);
+        await _mona.HandOffAsync(_task, design);
+        await nadia.AssignAsync(_task, yara.Id);
+        await yara.HandOffAsync(_task, sound);
+        await sara.AssignAsync(_task, sara.Id);
+        await AskAsync(sara, yara.Id);
+        await VerdictAsync(yara, Verdict.Approve);
+
+        TaskDetail returned = await yara.Tasks.GetTaskAsync(_task, Ct);
+        DeliverableView asked = Assert.Single(returned.Review!.Deliverables);
+        Assert.Equal((yara.Id, true, false), (returned.Assignee?.Id, returned.Review.CanChange, asked.CanResubmit));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => yara.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = asked.Id }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => AskAsync(yara, yara.Id));
+        RequestApprovalForm change = new() { TaskId = _task, Deliverables = [new DeliverableForm { Id = asked.Id, TypeId = asked.TypeId, ReviewerIds = [yara.Id] }] };
+        await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => yara.Reviews.ChangeRequestAsync(change, Ct));
+        change.Deliverables[0].ReviewerIds = [_mona.Id];
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        if (isChanging)
+            await yara.Reviews.ChangeRequestAsync(change, Ct);
+        else
+            await AskAsync(yara, _mona.Id);
+
+        DeliverableView again = Assert.Single((await yara.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables);
+        Assert.Equal((isChanging ? 1 : 2, _mona.Id), (again.Rounds.Count, Assert.Single(again.Reviewers).Person.Id));
+        Assert.Equal((WorkStatus.InReview, yara.Id), ((await DetailAsync()).Status, (await DetailAsync()).Assignee?.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_approval_given_before_a_return_counts_in_no_later_round(bool isCompletedByApproval)
+    {
+        await KeepStaleApprovalsAsync(isCompletedByApproval);
+        await HandToOmarAsync();
+        await AskPlainAsync(_lina, _huda.Id);
+        await VerdictAsync(_huda, Verdict.Approve);
+        DeliverableView asked = Assert.Single((await DetailAsync()).Review!.Deliverables);
+
+        await _mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = asked.Id }, Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((WorkStatus.InReview, _mona.Id), (detail.Status, detail.Assignee?.Id));
+        Assert.Equal(_huda.Id, Assert.Single(Assert.Single(detail.Review!.Deliverables).WaitingOn).Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_round_approved_as_it_is_submitted_returns_the_task(bool isCompletedByApproval)
+    {
+        await KeepStaleApprovalsAsync(isCompletedByApproval);
+        await _lina.AssignAsync(_task, _mona.Id);
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Spend it?", DeciderId = _lina.Id, IsRequired = true }, Ct);
+        await AskPlainAsync(_mona, _huda.Id);
+        await VerdictAsync(_huda, Verdict.Approve);
+        await _mona.HandOffAsync(_task, _engineering);
+        await _rami.AssignAsync(_task, _omar.Id);
+        DeliverableView asked = Assert.Single((await DetailAsync()).Review!.Deliverables);
+
+        await _omar.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = asked.Id }, Ct);
+
+        Assert.Equal(_mona.Id, (await DetailAsync()).Assignee?.Id);
+    }
+
+    [Fact]
+    public async Task A_Decision_type_may_ask_the_person_just_before_the_assignee_who_was_there_before()
+    {
+        ReviewTypeForm form = Form("Budget call");
+        form.Kind = ReviewKind.DecisionRequest;
+        await DefineAsync(form);
+        await _lina.AssignTeamAsync(_task, _engineering);
+        await _rami.AssignAsync(_task, _omar.Id);
+        await _omar.HandOffAsync(_task, _art);
+        await _lina.AssignAsync(_task, _mona.Id);
+        await _mona.HandOffAsync(_task, _engineering);
+        await _rami.AssignAsync(_task, _omar.Id);
+        OfferedReviewType offered = await OfferedAsync(_omar);
+        Assert.Equal(_mona.Id, offered.ReviewerId);
+
+        await _omar.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, TypeId = offered.Id, Question = "Spend it?", DeciderId = _mona.Id }, Ct);
+
+        Assert.Equal(WorkStatus.AwaitingDecision, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task A_return_closes_the_returning_persons_link_and_every_later_one()
+    {
+        long sound = await _workspace.CreateTeamAsync("Sound");
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (sound, TeamRole.Lead));
+        await HandToOmarAsync();
+        await _omar.HandOffAsync(_task, sound);
+        await _workspace.Server.Api<IIntakeService>(sara.Browser).ForwardAsync(new SendToTeamForm { TaskId = _task, TeamId = _engineering }, Ct);
+        await _rami.AssignAsync(_task, _omar.Id);
+        await AskPlainAsync(_omar, _mona.Id);
+
+        await VerdictAsync(_mona, Verdict.Approve);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal(_mona.Id, detail.Assignee?.Id);
+        Assert.Null(detail.RequestChain);
+    }
+
+    [Fact]
+    public async Task A_typed_request_sent_without_a_date_gets_its_types_working_days()
+    {
+        ReviewTypeForm work = Form("Art check");
+        work.DueWorkingDays = 5;
+        await DefineAsync(work);
+        ReviewTypeForm call = Form("Budget call");
+        call.Kind = ReviewKind.DecisionRequest;
+        call.DueWorkingDays = 5;
+        await DefineAsync(call);
+        await HandToOmarAsync();
+        IReadOnlyList<OfferedReviewType> offered = (await _omar.Reviews.GetRequestOptionsAsync(_task, Ct)).Types!;
+        OfferedReviewType art = offered.Single(type => type.Name == "Art check");
+        OfferedReviewType budget = offered.Single(type => type.Name == "Budget call");
+
+        await _omar.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, TypeId = budget.Id, Question = "Spend it?", DeciderId = _mona.Id }, Ct);
+        await _omar.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { TypeId = art.Id, ReviewerIds = [_mona.Id] }] }, Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal(art.DueDate, Assert.Single(detail.Review!.Deliverables).DueDate);
+        Assert.Equal(budget.DueDate, Assert.Single(detail.DecisionRequests!).Rounds[^1].AnswerDue.Date);
+    }
+
+    private async Task KeepStaleApprovalsAsync(bool isCompletedByApproval)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.Projects.Where(row => row.Id == _project).ExecuteUpdateAsync(setters => setters
+            .SetProperty(row => row.ShouldCountStaleApprovals, true)
+            .SetProperty(row => row.ShouldCompleteOnApproval, isCompletedByApproval), Ct);
     }
 
     private ReviewTypeForm Form(string name) => new() { TeamId = _art, Name = name };

@@ -39,11 +39,11 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
 
     /// <summary>
     ///     Gives the task back to the person who handed it off, or to their team's Intake when they are deactivated or no longer in it,
-    ///     and closes their link of the Request chain.
+    ///     and closes their link of the Request chain and every later one.
     /// </summary>
     private async Task ReturnAsync(TaskItem task, ChainReturn back, CancellationToken cancellationToken)
     {
-        db.HandOffs.Remove(await db.HandOffs.SingleAsync(handOff => handOff.Id == back.HandOffId, cancellationToken));
+        db.HandOffs.RemoveRange(await db.HandOffs.Where(handOff => handOff.TaskId == task.Id && handOff.Id >= back.HandOffId).ToListAsync(cancellationToken));
         await db.HoldPersonSharedAsync(back.PersonId, cancellationToken);
         bool isThere = await db.TeamMemberships.AnyAsync(membership => membership.PersonId == back.PersonId && membership.TeamId == back.TeamId
                                                                        && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null, cancellationToken);

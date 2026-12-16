@@ -174,21 +174,28 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     ///     <see cref="Requester" />, <see cref="Assignee" /> and <see cref="HandOffs" /> with their people loaded.
     /// </summary>
     public IReadOnlyList<Person> RequestChain() =>
-        WithoutRepeats(HandOffs.OrderBy(handOff => handOff.Id).Select(handOff => handOff.Person).Prepend(Requester).Append(Assignee).OfType<Person>(), person => person.Id);
+        HandOffs.OrderBy(handOff => handOff.Id).Select(handOff => handOff.Person).Prepend(Requester).Append(Assignee).OfType<Person>().WithoutRepeats(person => person.Id);
 
     /// <summary>The one just before the assignee in <see cref="RequestChain" />; null while the task has no assignee or the chain starts with them.</summary>
     public Person? PersonBeforeAssignee() => Assignee is null ? null : RequestChain().SkipLast(1).LastOrDefault();
 
     /// <summary>The id of the one just before the assignee in the Request chain of <paramref name="handOffs" />; null for none.</summary>
-    public long? PersonIdBeforeAssignee(IEnumerable<HandOff> handOffs)
-    {
-        if (AssigneeId is not { } assigneeId)
-            return null;
+    public long? PersonIdBeforeAssignee(IEnumerable<HandOff> handOffs) => AssigneeId is { } assigneeId ? PersonIdBefore(assigneeId, handOffs) : null;
 
-        IReadOnlyList<long> chain = WithoutRepeats(
-            handOffs.OrderBy(handOff => handOff.Id).Select(handOff => (long?)handOff.PersonId).Prepend(RequesterId).Append(assigneeId).OfType<long>(),
-            id => id);
-        return chain.Count < 2 ? null : chain[^2];
+    /// <summary>
+    ///     The id of the one just before the last place of <paramref name="personId" /> in the Request chain of <paramref name="handOffs" />,
+    ///     or just before the assignee when the person has nobody before them there; null for none.
+    /// </summary>
+    public long? PersonIdBefore(long personId, IEnumerable<HandOff> handOffs)
+    {
+        List<long> chain = handOffs.OrderBy(handOff => handOff.Id).Select(handOff => (long?)handOff.PersonId).Prepend(RequesterId).Append(AssigneeId)
+            .OfType<long>()
+            .WithoutRepeats(id => id);
+        int place = chain.LastIndexOf(personId);
+        if (place > 0)
+            return chain[place - 1];
+
+        return AssigneeId is not null && chain.Count >= 2 ? chain[^2] : null;
     }
 
     /// <summary>The hand-off among <paramref name="handOffs" /> of the one just before the assignee; null when they handed nothing off.</summary>
@@ -272,18 +279,6 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     {
         SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
         NameSearchText = SearchFolding.Index(Name);
-    }
-
-    private static List<T> WithoutRepeats<T>(IEnumerable<T> people, Func<T, long> idOf)
-    {
-        List<T> kept = new();
-        foreach (T person in people)
-        {
-            if (kept.Count == 0 || idOf(kept[^1]) != idOf(person))
-                kept.Add(person);
-        }
-
-        return kept;
     }
 
     private bool DidPassRequested(DateOnly? from, DateOnly? to) =>

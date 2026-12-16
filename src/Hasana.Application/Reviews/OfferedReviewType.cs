@@ -20,9 +20,9 @@ public sealed record OfferedReviewType(
     bool IsRequired,
     bool IsPending)
 {
-    /// <summary>The offer of <paramref name="type" /> with what <paramref name="task" /> makes of its defaults.</summary>
-    public static OfferedReviewType From(ReviewType type, OfferedDefaults task) => new(type.Id, type.Kind, type.Name, task.TeamName, task.ReviewerId, task.TeamId,
-        task.DueDate, type.Rule, type.ApprovalsAsked, type.IsRequired, task.IsPending);
+    /// <summary>The offer of <paramref name="type" /> with the <paramref name="defaults" /> a task makes of it.</summary>
+    public static OfferedReviewType From(ReviewType type, OfferedDefaults defaults) => new(type.Id, type.Kind, type.Name, defaults.TeamName, defaults.ReviewerId, defaults.TeamId,
+        defaults.DueDate, type.Rule, type.ApprovalsAsked, type.IsRequired, defaults.IsPending);
 }
 
 /// <summary>What a task makes of a Review type's defaults, each as <see cref="OfferedReviewType" /> names it.</summary>

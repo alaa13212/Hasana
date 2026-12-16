@@ -119,8 +119,15 @@ public sealed class WorkReview : ITaskScoped
     ///     Notes that the review has just been approved: when someone <paramref name="chainReturn" /> names is among those who approved,
     ///     the task returns at <paramref name="now" />.
     /// </summary>
-    public void Approve(ChainReturn? chainReturn, DateTimeOffset now) =>
+    public void Approve(ChainReturn? chainReturn, DateTimeOffset now)
+    {
         ReturnedAt = chainReturn is not null && Required.Any(deliverable => deliverable.ApprovedBy.Any(chainReturn.Approvers.Contains)) ? now : null;
+        if (ReturnedAt is null)
+            return;
+
+        foreach (ReviewVerdict verdict in Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Where(verdict => verdict.Kind == Verdict.Approve))
+            verdict.IsBeforeReturn = true;
+    }
 
     /// <summary>Adds a verdict <see cref="Deliverable.Check" /> allows to the deliverable's current round.</summary>
     public void Answer(Deliverable deliverable, ReviewVerdict verdict)
@@ -182,8 +189,18 @@ public sealed class WorkReview : ITaskScoped
     public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>
         !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
-        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId)) ? ReviewActionDenial.AuthorCannotReview :
+        ReturnedAt is null && Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId)) ? ReviewActionDenial.AuthorCannotReview :
         null;
+
+    /// <summary>
+    ///     Why <paramref name="viewer" /> may not ask again for one of the deliverables, naming its reviewers anew, or null when they may:
+    ///     being its reviewer stops them only while the review has not returned the task.
+    /// </summary>
+    public ReviewActionDenial? CheckAskAgain(Deliverable deliverable, ReviewViewer viewer)
+    {
+        ReviewActionDenial? denial = deliverable.CheckResubmit(viewer);
+        return denial == ReviewActionDenial.AuthorCannotReview && ReturnedAt is not null ? null : denial;
+    }
 
     /// <summary>Why <paramref name="viewer" /> may not cancel this review, or null when they may.</summary>
     public ReviewActionDenial? CheckCancel(ReviewViewer viewer) =>

@@ -357,7 +357,7 @@ public enum Refusal
     /// <summary>Every deliverable of a review is optional, or it has none.</summary>
     NoRequiredDeliverable,
 
-    /// <summary>A review with several deliverables names each of them.</summary>
+    /// <summary>A review with several deliverables asked without a Review type names each of them.</summary>
     MissingDeliverableName,
 
     /// <summary>Two deliverables of a review have the same name, case ignored.</summary>

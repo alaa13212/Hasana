@@ -1,3 +1,4 @@
+@using Hasana.Application.SignIn
 @using Hasana.Application.Decisions
 @using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
@@ -48,6 +49,9 @@
     private ReviewRequestOptions _options = new([], []);
     private Choice? _choice;
     private object? _typed;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     /// <summary>The task asked about.</summary>
     [Parameter, EditorRequired]
@@ -118,7 +122,7 @@
             {
                 Name = asked.Name,
                 IsOptional = asked.IsOptional,
-                ReviewerIds = asked.Reviewers.Select(reviewer => reviewer.Person.Id).ToList(),
+                ReviewerIds = asked.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
                 TeamId = asked.Team?.Id,
                 Rule = asked.Rule,
                 ApprovalsAsked = asked.ApprovalsAsked,

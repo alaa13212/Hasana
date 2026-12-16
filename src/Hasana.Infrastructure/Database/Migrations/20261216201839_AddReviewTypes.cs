@@ -25,6 +25,13 @@ internal partial class AddReviewTypes : Migration
             maxLength: 100,
             nullable: true);
 
+        migrationBuilder.AddColumn<bool>(
+            name: "is_before_return",
+            table: "review_verdicts",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.AddColumn<long>(
             name: "type_id",
             table: "deliverables",
@@ -159,6 +166,10 @@ internal partial class AddReviewTypes : Migration
         migrationBuilder.DropColumn(
             name: "pending_type_name",
             table: "tasks");
+
+        migrationBuilder.DropColumn(
+            name: "is_before_return",
+            table: "review_verdicts");
 
         migrationBuilder.DropColumn(
             name: "type_id",

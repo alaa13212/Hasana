@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216164452_AddReviewTypes";
+    public override string LastMigrationId => "20261216201839_AddReviewTypes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1726,6 +1726,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5000)
                     .HasColumnType("character varying(5000)")
                     .HasColumnName("comment");
+
+                b.Property<bool>("IsBeforeReturn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_before_return");
 
                 b.Property<string>("Kind")
                     .IsRequired()

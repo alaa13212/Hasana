@@ -54,10 +54,13 @@ public static class VerdictRule
         return isCountWrong ? ReviewRequestDenial.ApprovalCount : null;
     }
 
+    /// <summary>Whether deliverables, each optional or not as <paramref name="areOptional" /> says, have one that holds their review up.</summary>
+    public static bool HasRequired(IEnumerable<bool> areOptional) => areOptional.Any(isOptional => !isOptional);
+
     /// <summary>Why the deliverables cannot make up a review, or null when they can.</summary>
     public static ReviewRequestDenial? Check(IReadOnlyList<DeliverableTerms> deliverables)
     {
-        if (deliverables.All(deliverable => deliverable.IsOptional))
+        if (!HasRequired(deliverables.Select(deliverable => deliverable.IsOptional)))
             return ReviewRequestDenial.NoRequiredDeliverable;
 
         List<DeliverableTerms> untyped = deliverables.Where(deliverable => !deliverable.IsTyped).ToList();

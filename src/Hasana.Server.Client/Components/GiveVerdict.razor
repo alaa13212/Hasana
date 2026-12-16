@@ -42,7 +42,7 @@
     [Parameter]
     public EventCallback OnAccepted { get; set; }
 
-    private string VerdictText(Verdict verdict) => Names?.Of(verdict) is { Length: > 0 } named ? named : Localizer.Name(verdict);
+    private string VerdictText(Verdict verdict) => Localizer.Name(verdict, Names?.Of(verdict));
 
     private Task SendAsync(VerdictForm verdict)
     {

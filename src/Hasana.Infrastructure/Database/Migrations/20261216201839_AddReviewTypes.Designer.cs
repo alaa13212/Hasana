@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261216164452_AddReviewTypes")]
+[Migration("20261216201839_AddReviewTypes")]
 partial class AddReviewTypes
 {
     /// <inheritdoc />
@@ -1724,6 +1724,10 @@ partial class AddReviewTypes
                     .HasMaxLength(5000)
                     .HasColumnType("character varying(5000)")
                     .HasColumnName("comment");
+
+                b.Property<bool>("IsBeforeReturn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_before_return");
 
                 b.Property<string>("Kind")
                     .IsRequired()

@@ -17,7 +17,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     public long ReviewId { get; set; }
 
-    /// <summary>What the deliverable is called; empty for the only deliverable of a review that was not named.</summary>
+    /// <summary>What the deliverable is called; empty for one not named, as the only one of a review may be and one asked without a Review type beside typed ones.</summary>
     [StringLength(MAX_NAME_LENGTH)] public string Name { get; set; } = string.Empty;
 
     /// <summary>Whether the review can be approved without it.</summary>
@@ -105,6 +105,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>Whether someone rejected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenRejection => Outcome != ReviewOutcome.Approved && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind == Verdict.Reject));
+
+    /// <summary>Whether it may be optional from now: it already is, or no objection to it is open.</summary>
+    public bool CanBecomeOptional => IsOptional || !HasOpenObjection;
 
     /// <summary>Whether no reviewer or team is left to answer, until someone is named.</summary>
     public bool HasNobodyToAnswer => TeamId is null && !WaitingOn.Any();
@@ -304,7 +307,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>
     ///     The Approve or objection the person last gave, on an earlier round or as a stale Approve of the current one; null once they
-    ///     answered the current round or while it keeps no Approves.
+    ///     answered the current round, while it keeps no Approves, or when the last is an Approve of an earlier round the task returned on.
     /// </summary>
     private Verdict? EarlierAnswerOf(long personId)
     {
@@ -312,7 +315,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         if (!current.ShouldKeepApprovals || AnswerIn(current, personId) is not null)
             return null;
 
-        return Rounds.OrderByDescending(round => round.Number).Select(round => LastAnswerIn(round, personId)).FirstOrDefault(answer => answer is not null);
+        ReviewVerdict? last = Rounds.OrderByDescending(round => round.Number).Select(round => LastGivenIn(round, personId)).FirstOrDefault(given => given is not null);
+        return last is { IsBeforeReturn: true } && !current.Verdicts.Contains(last) ? null : last?.Kind;
     }
 
     private bool HasApproved(long personId) => StandingOf(personId) == Verdict.Approve;

@@ -1,6 +1,8 @@
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
+using Hasana.Application.People;
+using Hasana.Application.SignIn;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -135,7 +137,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
     public void The_change_list_and_the_history_write_types_and_returns(string code)
     {
         UseLanguage(code);
-        string[] record = new ReviewTypeRecord("Budget call", ReviewKind.DecisionRequest, "", "", "", false, DefaultReviewer.Team, 3, ApprovalRule.All, null, true, "Rework", "Never").ToValues();
+        string[] record = new ReviewTypeRecord("Budget call", ReviewKind.DecisionRequest, VerdictNames.Standard, DefaultReviewer.Team, 3, ApprovalRule.All, null, true, new DecisionNames { RevisionAsked = "Rework", Declined = "Never" }).ToValues();
 
         IRenderedComponent<TeamPolicyChangeList> list = Render<TeamPolicyChangeList>(parameters => parameters
             .Add(component => component.Changes, new[] { new PolicyChange { Policy = TeamPolicy.ReviewTypes, To = record, ChangedBy = "Lina Haddad" } }));
@@ -146,6 +148,51 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         Assert.Contains("Never", list.Markup);
         Assert.Contains("Art", returned.Markup);
     }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Dialogs_after_a_return_prefill_no_seat_of_the_person_asking(string code)
+    {
+        UseLanguage(code);
+        SignedInPerson me = new(DefaultServerAnswers.OMAR.Id, DefaultServerAnswers.OMAR.Name, false);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [ART_CHECK]));
+        TaskDetail detail = Asked(DefaultServerAnswers.OMAR, DefaultServerAnswers.SAAD);
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddCascadingValue(me).Add(component => component.Detail, detail));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddCascadingValue(me).Add(component => component.Detail, detail));
+
+        ask.Find("#ask-type-8").Click();
+        ask.Find("#request-approval-form").Submit();
+        review.Find("#change-review-form").Submit();
+
+        Assert.Equal([DefaultServerAnswers.SAAD.Id], Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables[0].ReviewerIds);
+        Assert.Equal([DefaultServerAnswers.SAAD.Id], Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables[0].ReviewerIds);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Asking_a_type_again_shows_a_kept_reviewer_who_can_be_taken_off(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK]));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, Asked(DefaultServerAnswers.OMAR)));
+
+        ask.Find("#ask-type-8").Click();
+
+        Assert.NotNull(ask.Find($"#review-reviewers-0-remove-{DefaultServerAnswers.OMAR.Id}"));
+    }
+
+    private static TaskDetail Asked(params PersonSummary[] reviewers) => DefaultServerAnswers.SETUP_TASK_DETAIL with
+    {
+        CanEdit = true,
+        Review = new WorkReviewView(ReviewOutcome.Approved, false,
+        [
+            new DeliverableView(5, "Art check", false, ApprovalRule.All, ReviewOutcome.Approved, false, 1, 1,
+                reviewers.Select(person => new ReviewerView(person)).ToList(), [],
+                [new ReviewRoundView(1, DefaultServerAnswers.SARA, DateTimeOffset.UnixEpoch, [])], false, TypeId: 8),
+        ], true, false),
+    };
 
     private static ReviewTypeView Type((long Id, long TeamId, string TeamName) owned) => new(owned.Id, owned.TeamId, owned.TeamName, ReviewKind.WorkReview,
         $"{owned.TeamName} check", VerdictNames.Standard, DefaultReviewer.PersonBefore, 2, ApprovalRule.All, null, false, DecisionNames.Standard);

@@ -56,7 +56,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         review.Change(resubmission.Deliverable, resubmission.Terms);
         review.Submit(resubmission.Deliverable, resubmission.Start);
         if (!resubmission.Deliverable.IsOptional)
-            return FollowReviews(Reviews, new TransitionLog(Task, resubmission.Start.At));
+            return FollowReviews(Reviews, new TransitionLog(Task, resubmission.Start.At) { IsNewRound = true });
 
         return Unchanged(Reviews, []);
     }
@@ -167,16 +167,19 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     private ReviewTransition Unchanged(TaskReviewState state, IReadOnlyList<ActivityChange> entries) =>
         new(Task.Status, Task.Status, entries, [], state);
 
-    /// <summary>Notes a Work review this change approved, which may return the task along its Request chain.</summary>
-    private void NoteApproval(TaskReviewState state, DateTimeOffset now)
+    /// <summary>
+    ///     Notes a Work review this change approved, or whose new round is approved as it is submitted, which may return the task along its
+    ///     Request chain.
+    /// </summary>
+    private void NoteApproval(TaskReviewState state, TransitionLog log)
     {
-        if (!IsApprovedBefore && state.IsWorkApproved)
-            state.Work!.Approve(state.Return, now);
+        if ((log.IsNewRound || !IsApprovedBefore) && state.IsWorkApproved)
+            state.Work!.Approve(state.Return, log.At);
     }
 
     private ReviewTransition FollowReviews(TaskReviewState state, TransitionLog log)
     {
-        NoteApproval(state, log.At);
+        NoteApproval(state, log);
         log.MoveStatus(state.Status);
         if (Task.IsClosed)
             log.Withdraw(state.DecisionRequests.Where(decision => decision.IsOpen).ToList());
@@ -186,7 +189,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     private ReviewTransition FollowReviewsFrom(WorkStatus before, TransitionLog log)
     {
-        NoteApproval(Reviews, log.At);
+        NoteApproval(Reviews, log);
         if (Reviews.Status != before)
             return FollowReviews(Reviews, log);
 
@@ -199,6 +202,8 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     private readonly record struct TransitionLog(TaskItem Task, DateTimeOffset At, List<ActivityChange> Entries)
     {
         public List<DecisionRequest> Withdrawn { get; } = [];
+
+        public bool IsNewRound { get; init; }
 
         private WorkStatus Previous { get; } = Task.Status;
 
