@@ -8,7 +8,7 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Finds the rows whose search text has a word of a search.</summary>
 internal static class SearchExtensions
 {
-    private const string TEXT_CONFIG = "english";
+    private const string TEXT_CONFIG = "hasana_english";
     private const string ANY_TEXT = "%";
     private const char VARIANT_SEPARATOR = ' ';
     private const int MIN_PART_LENGTH = 3;

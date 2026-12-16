@@ -337,6 +337,49 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([task], await TaskIdsAsync(_omar, "ogin"));
     }
 
+    [Theory]
+    [InlineData("Go to market plan", "go to market")]
+    [InlineData("Go to market plan", "to")]
+    [InlineData("Go to market plan", "go to market pl")]
+    [InlineData("Sign in page", "sign in page")]
+    [InlineData("Add a search", "add s")]
+    [InlineData("Add a search", "a")]
+    [InlineData("Don't ship", "don't ship")]
+    [InlineData("What the team does about it", "the about what")]
+    [InlineData("What the team does about it", "wha")]
+    public async Task A_common_short_word_in_the_text_is_found_like_any_other(string name, string typed)
+    {
+        long task = await _mona.QuickAddAsync(_public, name);
+        await _mona.QuickAddAsync(_public, "Unrelated zzz");
+
+        Assert.Equal([task], await TaskIdsAsync(_omar, typed));
+    }
+
+    [Fact]
+    public async Task Words_either_side_of_a_code_block_are_separate_words()
+    {
+        long task = await _mona.QuickAddAsync(_public, "Plain task");
+        await CommentAsync(task, "before text\n\n```\nnpmfoo\n```\n\nafter");
+        long other = await _mona.QuickAddAsync(_public, "Other task");
+        await CommentAsync(other, "- item\n\n      indentedfoo\n\n- next");
+
+        Assert.Equal([task], await TaskIdsAsync(_omar, "np"));
+        Assert.Equal([task], await TaskIdsAsync(_omar, "after"));
+        Assert.Equal([task], await TaskIdsAsync(_omar, "text npmfoo after"));
+        Assert.Equal([other], await TaskIdsAsync(_omar, "indented"));
+        Assert.Equal([other], await TaskIdsAsync(_omar, "item indentedfoo next"));
+    }
+
+    [Fact]
+    public async Task The_address_of_an_angle_bracket_link_is_searched_and_a_Hasana_one_is_not()
+    {
+        long task = await _mona.QuickAddAsync(_public, "Plain task");
+        await CommentAsync(task, $"See <https://npmfoo.example.com/x> and <hasana:task/{task}>");
+
+        Assert.Equal([task], await TaskIdsAsync(_omar, "npmfoo"));
+        Assert.Empty(await TaskIdsAsync(_omar, "hasana"));
+    }
+
     [Fact]
     public async Task Every_word_counts_however_many_there_are_and_however_long()
     {

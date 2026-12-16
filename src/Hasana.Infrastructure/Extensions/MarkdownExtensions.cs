@@ -56,7 +56,7 @@ internal static class MarkdownExtensions
             switch (node)
             {
                 case LeafBlock { Inline: null } block:
-                    text.Append(block.Lines.ToString());
+                    text.Append(' ').Append(block.Lines.ToString()).Append(' ');
                     break;
                 case LeafBlock:
                     text.Append(' ');
@@ -66,6 +66,9 @@ internal static class MarkdownExtensions
                     break;
                 case CodeInline code:
                     text.Append(code.Content);
+                    break;
+                case AutolinkInline autolink when !MentionLink.TryParse(autolink.Url, out _):
+                    text.Append(autolink.Url);
                     break;
                 case HtmlEntityInline entity:
                     text.Append(entity.Transcoded.ToString());

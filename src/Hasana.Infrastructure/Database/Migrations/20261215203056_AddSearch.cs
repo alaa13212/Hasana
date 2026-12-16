@@ -108,17 +108,20 @@ internal partial class AddSearch : Migration
             AS $$ SELECT unaccent('unaccent', $1) $$
             LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
             """);
+        migrationBuilder.Sql("CREATE TEXT SEARCH DICTIONARY hasana_english_stem (TEMPLATE = snowball, Language = english)");
+        migrationBuilder.Sql("CREATE TEXT SEARCH CONFIGURATION hasana_english (COPY = pg_catalog.english)");
+        migrationBuilder.Sql("ALTER TEXT SEARCH CONFIGURATION hasana_english ALTER MAPPING REPLACE english_stem WITH hasana_english_stem");
         migrationBuilder.Sql("""
             CREATE FUNCTION hasana_prefix_query(text) RETURNS tsquery
             AS $$
-                SELECT to_tsquery('english'::regconfig, string_agg('''' || replace(replace(hasana_unaccent(word), '\', '\\'), '''', '''''') || ''':*', ' | '))
+                SELECT to_tsquery('hasana_english'::regconfig, string_agg('''' || replace(replace(hasana_unaccent(word), '\', '\\'), '''', '''''') || ''':*', ' | '))
                 FROM unnest(string_to_array($1, ' ')) AS word
             $$
             LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
             """);
         foreach (string table in SEARCHED_TABLES)
         {
-            migrationBuilder.Sql($"CREATE INDEX ix_{table}_search_text_words ON {table} USING gin (to_tsvector('english'::regconfig, hasana_unaccent(search_text)))");
+            migrationBuilder.Sql($"CREATE INDEX ix_{table}_search_text_words ON {table} USING gin (to_tsvector('hasana_english'::regconfig, hasana_unaccent(search_text)))");
             migrationBuilder.Sql($"CREATE INDEX ix_{table}_search_text_parts ON {table} USING gin (hasana_unaccent(search_text) gin_trgm_ops)");
         }
     }
@@ -128,6 +131,8 @@ internal partial class AddSearch : Migration
     {
         migrationBuilder.Sql("DROP FUNCTION hasana_prefix_query(text)");
         migrationBuilder.Sql("DROP FUNCTION hasana_unaccent(text) CASCADE");
+        migrationBuilder.Sql("DROP TEXT SEARCH CONFIGURATION hasana_english");
+        migrationBuilder.Sql("DROP TEXT SEARCH DICTIONARY hasana_english_stem");
 
         migrationBuilder.DropColumn(
             name: "search_text",
