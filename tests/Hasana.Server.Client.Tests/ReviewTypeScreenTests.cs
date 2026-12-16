@@ -190,8 +190,8 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         [
             new DeliverableView(5, "Art check", false, ApprovalRule.All, ReviewOutcome.Approved, false, 1, 1,
                 reviewers.Select(person => new ReviewerView(person)).ToList(), [],
-                [new ReviewRoundView(1, DefaultServerAnswers.SARA, DateTimeOffset.UnixEpoch, [])], false, TypeId: 8),
-        ], true, false),
+                [new ReviewRoundView(1, DefaultServerAnswers.SARA, DateTimeOffset.UnixEpoch, [])], TypeId: 8),
+        ], true),
     };
 
     private static ReviewTypeView Type((long Id, long TeamId, string TeamName) owned) => new(owned.Id, owned.TeamId, owned.TeamName, ReviewKind.WorkReview,

@@ -117,7 +117,7 @@ public sealed class WorkReview : ITaskScoped
 
     /// <summary>
     ///     Notes that the review has just been approved: when someone <paramref name="chainReturn" /> names is among those who approved,
-    ///     the task returns at <paramref name="now" />.
+    ///     the task returns at <paramref name="now" /> and the Approves given so far count in no later round.
     /// </summary>
     public void Approve(ChainReturn? chainReturn, DateTimeOffset now)
     {
@@ -189,7 +189,8 @@ public sealed class WorkReview : ITaskScoped
     public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>
         !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
-        ReturnedAt is null && Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId)) ? ReviewActionDenial.AuthorCannotReview :
+        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId) && (ReturnedAt is null || deliverable.IsPending || deliverable.IsRequiredReviewer(viewer.PersonId)))
+            ? ReviewActionDenial.AuthorCannotReview :
         null;
 
     /// <summary>

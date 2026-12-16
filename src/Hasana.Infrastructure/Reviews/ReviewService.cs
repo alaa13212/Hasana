@@ -329,19 +329,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         if (form.Deliverables is not [{ TypeId: { } typeId } asked])
             throw new RefusedException(Refusal.UnknownReviewType);
 
-        List<TypeOffer> offers = (await types.ReadOfferedAsync(task, cancellationToken))
-            .Where(offered => offered.Type.Id == typeId && offered.Type.Kind == ReviewKind.WorkReview)
-            .ToList();
-        if (offers.Count != 1)
-            throw new RefusedException(Refusal.UnknownReviewType);
-
-        TypeOffer offer = offers[0];
+        TypeOffer offer = await types.RequireOfferedAsync(new TypeChoice(task, typeId, ReviewKind.WorkReview), cancellationToken);
         ReviewType type = offer.Type;
         Deliverable? existing = state.Work?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == typeId);
         long authorId = session.RequirePersonId();
         if (existing is not null)
             state.Work!.CheckAskAgain(existing, new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
-
 
         List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
         DeliverableTerms terms = TermsOf(asked, new Seating(required, authorId)) with { Name = existing?.Name ?? type.Name, IsTyped = true };

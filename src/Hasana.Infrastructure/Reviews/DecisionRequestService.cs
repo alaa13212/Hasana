@@ -34,7 +34,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (sentBack is not null)
                 sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
-            TypeOffer? offer = sentBack is null && form.TypeId is { } typeId ? await RequireOfferAsync(new TypeChoice(task, typeId), cancellationToken) : null;
+            TypeOffer? offer = sentBack is null && form.TypeId is { } typeId ? await types.RequireOfferedAsync(new TypeChoice(task, typeId, ReviewKind.DecisionRequest), cancellationToken) : null;
             DateOnly defaultAnswerBy = await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerDue.WorkingDays ?? offer?.Type.DueWorkingDays, cancellationToken);
             DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, defaultAnswerBy, clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId ?? offer?.PersonBeforeId), form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
@@ -144,15 +144,6 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         return await reviewers.ReadTeamCandidatesAsync(task, new TeamRoutingTarget(teamId, request.CurrentRound.AuthorId, []), cancellationToken);
     }
 
-    /// <summary>The Decision request type the task offers as <paramref name="choice" /> names it, refused when it offers none such.</summary>
-    private async Task<TypeOffer> RequireOfferAsync(TypeChoice choice, CancellationToken cancellationToken)
-    {
-        List<TypeOffer> offers = (await types.ReadOfferedAsync(choice.Task, cancellationToken))
-            .Where(offered => offered.Type.Id == choice.TypeId && offered.Type.Kind == ReviewKind.DecisionRequest)
-            .ToList();
-        return offers.Count == 1 ? offers[0] : throw new RefusedException(Refusal.UnknownReviewType);
-    }
-
     private static DecisionRequest Require(TaskReviewState state, long decisionId) =>
         state.DecisionRequests.SingleOrDefault(decision => decision.Id == decisionId) ?? throw new RefusedException(Refusal.UnknownDecision);
 
@@ -221,7 +212,4 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
 
     /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, when that date last started and any decider allowed beside those the Author may name: the kept one, or the person a type asks.</summary>
     private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset StartedAt, long? AllowedDeciderId = null);
-
-    /// <summary>A Review type chosen for a task.</summary>
-    private readonly record struct TypeChoice(TaskItem Task, long TypeId);
 }

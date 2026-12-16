@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -35,6 +36,14 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
             .OrderBy(type => type.Team.Name).ThenBy(type => type.Name).ThenBy(type => type.Id)
             .ToListAsync(cancellationToken);
         return types.Select(type => new TypeOffer(type, sourceOf[type.TeamId], beforeId)).ToList();
+    }
+
+    public async Task<TypeOffer> RequireOfferedAsync(TypeChoice choice, CancellationToken cancellationToken)
+    {
+        List<TypeOffer> offers = (await ReadOfferedAsync(choice.Task, cancellationToken))
+            .Where(offered => offered.Type.Id == choice.TypeId && offered.Type.Kind == choice.Kind)
+            .ToList();
+        return offers.Count == 1 ? offers[0] : throw new RefusedException(Refusal.UnknownReviewType);
     }
 
     public async Task<ChainReturn?> ReadReturnAsync(TaskItem task, CancellationToken cancellationToken)

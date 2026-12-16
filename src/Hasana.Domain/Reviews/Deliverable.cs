@@ -197,6 +197,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether <paramref name="personId" /> is one of this deliverable's reviewers.</summary>
     public bool IsReviewer(long personId) => Reviewers.Any(reviewer => reviewer.PersonId == personId);
 
+    /// <summary>Whether <paramref name="personId" /> is a reviewer a project rule requires here.</summary>
+    public bool IsRequiredReviewer(long personId) => Reviewers.Any(reviewer => reviewer.PersonId == personId && reviewer.IsRequired);
+
     /// <summary>What <paramref name="viewer" /> may do on this deliverable.</summary>
     public DeliverableRights RightsFor(ReviewViewer viewer)
     {

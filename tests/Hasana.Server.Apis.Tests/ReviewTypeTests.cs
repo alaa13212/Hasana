@@ -4,6 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -530,6 +531,31 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         TaskDetail detail = await DetailAsync();
         Assert.Equal(art.DueDate, Assert.Single(detail.Review!.Deliverables).DueDate);
         Assert.Equal(budget.DueDate, Assert.Single(detail.DecisionRequests!).Rounds[^1].AnswerDue.Date);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_returned_task_does_not_let_a_reviewer_still_needed_change_the_request(bool isRequired)
+    {
+        if (isRequired)
+        {
+            await using HasanaDbContext db = _workspace.OpenDatabase();
+            db.ProjectRequiredReviewers.Add(new ProjectRequiredReviewer { ProjectId = _project, PersonId = _mona.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await HandToOmarAsync();
+        List<DeliverableForm> asked = [new DeliverableForm { Name = "code", ReviewerIds = [_mona.Id] }];
+        if (!isRequired)
+            asked.Add(new DeliverableForm { Name = "notes", ReviewerIds = [_mona.Id], IsOptional = true });
+
+        await _lina.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = asked }, Ct);
+        DeliverableView code = (await DetailAsync()).Review!.Deliverables[0];
+        await _mona.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = code.Id, Round = 1, Verdict = Verdict.Approve }, Ct);
+
+        TaskDetail returned = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((_mona.Id, false), (returned.Assignee?.Id, returned.Review!.CanChange));
     }
 
     private async Task KeepStaleApprovalsAsync(bool isCompletedByApproval)
