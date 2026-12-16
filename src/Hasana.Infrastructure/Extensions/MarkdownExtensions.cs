@@ -42,8 +42,8 @@ internal static class MarkdownExtensions
     }
 
     /// <summary>
-    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment, whatever
-    ///     way it is written. Takes the links out of the document it is called on.
+    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment. Removes
+    ///     those links from the document.
     /// </summary>
     public static string PlainText(this MarkdownDocument document)
     {

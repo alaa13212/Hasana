@@ -37,7 +37,7 @@
                     <a id="search-all-results" class="link text-sm" href="@SearchPage.PathOf(Text)">@Localizer["AllResults"]</a>
                 }
 
-                @if (_results.IsEmpty)
+                @if (_results.IsEmpty && !_isLoading)
                 {
                     <p id="search-empty" class="text-muted">@Localizer.WithUserText("NoSearchResults", Text)</p>
                 }
@@ -101,6 +101,7 @@
     private const string TASK_QUERY = "task";
 
     private SearchResults? _results;
+    private bool _isLoading;
     private string? _loadedText;
     private SearchKind? _loadedKind;
     private long? _openTaskId;
@@ -152,7 +153,9 @@
         if (string.IsNullOrWhiteSpace(Text))
             return;
 
+        _isLoading = true;
         await LoadAsync();
+        _isLoading = false;
         if (Refusal is not null)
             _results = null;
     }

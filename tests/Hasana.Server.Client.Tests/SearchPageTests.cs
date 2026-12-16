@@ -133,6 +133,21 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Empty_results_do_not_say_nothing_matches_the_next_words_while_they_load()
+    {
+        UseLanguage("en");
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("zzz"));
+        TaskCompletionSource<SearchResults> next = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.PathOf("rig"));
+
+        Assert.Empty(page.FindAll("#search-empty"));
+        next.SetResult(FOUND);
+        page.WaitForAssertion(() => Assert.Equal("Set up the rig", page.Find("#search-task-21 a").TextContent));
+    }
+
+    [Fact]
     public void Typing_while_one_kind_is_shown_goes_on_searching_that_kind()
     {
         UseLanguage("en");

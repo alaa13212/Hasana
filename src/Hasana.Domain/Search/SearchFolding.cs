@@ -66,8 +66,7 @@ public static class SearchFolding
 
     /// <summary>
     ///     Every way the Arabic <paramref name="word" /> may be a shorter word with a conjunction, an article or a preposition attached,
-    ///     each a word start of its own. A lone ب, ك or ل may belong to the word, so only a stored word is also read without one; a typed
-    ///     word is not, so that it finds no word it only ends like.
+    ///     each a word start of its own. A lone ب, ك or ل may belong to the word, so only a stored word is also read without one.
     /// </summary>
     private static IEnumerable<string> Stems(string word, bool isStored)
     {

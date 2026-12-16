@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Reflection;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -10,7 +11,7 @@ namespace Hasana.Infrastructure.Search;
 /// <summary>Finds the tasks a person may read that have every word of a search somewhere in their texts.</summary>
 internal sealed class TaskSearch(HasanaDbContext db)
 {
-    private static readonly System.Reflection.ConstructorInfo FOUND_TASK = typeof(FoundTask).GetConstructor([typeof(long), typeof(bool)])!;
+    private static readonly ConstructorInfo FOUND_TASK = typeof(FoundTask).GetConstructor([typeof(long), typeof(bool)])!;
 
     /// <summary>The tasks <paramref name="scope" /> may read that have every one of <paramref name="terms" />, each with whether the words are in its name.</summary>
     public IQueryable<FoundTask> Find(ReadScope scope, IReadOnlyList<SearchTerm> terms)
