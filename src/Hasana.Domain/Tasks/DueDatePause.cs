@@ -10,6 +10,9 @@ public sealed class DueDatePause : ITaskScoped
     /// <summary>The fewest working days an answered pause moves the Due date out.</summary>
     public const int LEAST_DAYS_WHEN_ANSWERED = 1;
 
+    /// <summary>The fewest working days a task past its Due date counts as late.</summary>
+    public const int LEAST_LATE_DAYS = 1;
+
     public long Id { get; set; }
 
     public long TaskId { get; set; }
@@ -31,7 +34,7 @@ public sealed class DueDatePause : ITaskScoped
     public static DueDatePause Start(TaskItem task, WorkingCalendar calendar)
     {
         DateOnly today = calendar.Today;
-        int? late = task.DueDate is not { } due ? null : today > due ? Math.Max(1, calendar.WorkingDaysBetween(due, today)) : 0;
+        int? late = task.DueDate is not { } due ? null : today > due ? Math.Max(LEAST_LATE_DAYS, calendar.WorkingDaysBetween(due, today)) : 0;
         return new DueDatePause { TaskId = task.Id, PausedAt = calendar.Now, LateDays = late };
     }
 

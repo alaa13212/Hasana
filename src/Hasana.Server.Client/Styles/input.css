@@ -667,13 +667,14 @@
         font-size: 0.875rem;
     }
 
-    /* A dialog cuts off what hangs out of it, so its calendar takes its place in the flow. */
+    /* In a dialog the calendar takes its place in the flow, above the backdrop that closes it. */
     .modal-box .date-picker {
         align-items: flex-start;
     }
 
     .modal-box .dropdown-content.date-menu {
-        position: static;
+        position: relative;
+        inset: auto;
     }
 
     /* One deliverable of several, set apart from the others. */

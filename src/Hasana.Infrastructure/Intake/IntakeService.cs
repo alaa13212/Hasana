@@ -54,7 +54,7 @@ internal sealed class IntakeService(
 
         List<Team> shown = InTreeOrder(teams, teams.Single(team => team.Id == teamId)).ToList();
         long[] teamIds = shown.Select(team => team.Id).ToArray();
-        WorkingCalendar calendar = new(await calendars.GetCalendarSettingsAsync(cancellationToken), clock);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
             .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value))
