@@ -539,7 +539,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     private static DeliverableTerms PullRequestTermsOf(DeliverableForm form, string defaultName)
     {
-        int approvals = form.ApprovalsAsked ?? 1;
+        int approvals = form.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS;
         if (approvals < 1)
             throw new RefusedException(Refusal.InvalidApprovalCount);
 

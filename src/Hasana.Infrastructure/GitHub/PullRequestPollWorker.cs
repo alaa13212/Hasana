@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.GitHub;
 
-/// <summary>Reads the open pull requests GitHub decides about again every half hour, for deliveries that never came.</summary>
+/// <summary>Reads the open pull requests GitHub decides about again every half hour.</summary>
 internal sealed class PullRequestPollWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<PullRequestPollWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
 {
     /// <summary>How old a read is when the next check reads again.</summary>

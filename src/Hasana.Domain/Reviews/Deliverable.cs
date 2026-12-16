@@ -14,6 +14,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 100;
 
+    /// <summary>How many approvals a pull request asks where GitHub requires none and its Author names no number.</summary>
+    public const int DEFAULT_GITHUB_APPROVALS = 1;
+
     public long Id { get; set; }
 
     public long ReviewId { get; set; }
@@ -65,7 +68,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     ///     How many Approves it takes: what the approval rule asks of the reviewers, and no fewer than those given together with those still
     ///     missing of required reviewers and of reviewers whose objection to an earlier round stands.
     /// </summary>
-    public int ApprovalsNeeded => IsMirrored ? ApprovalsAsked ?? 1 : Math.Max(RuleNeeds, Approvals + Reviewers.Count(reviewer => IsNeeded(reviewer) && !HasApproved(reviewer.PersonId)));
+    public int ApprovalsNeeded => IsMirrored ? ApprovalsAsked ?? DEFAULT_GITHUB_APPROVALS : Math.Max(RuleNeeds, Approvals + Reviewers.Count(reviewer => IsNeeded(reviewer) && !HasApproved(reviewer.PersonId)));
 
     /// <summary>How many of the reviewers' Approves count.</summary>
     public int Approvals => Reviewers.Count(reviewer => HasApproved(reviewer.PersonId));
@@ -332,7 +335,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         pull.State = snapshot.State;
         pull.IsDraft = snapshot.IsDraft && snapshot.State == PullRequestState.Open;
         pull.IsUnreadable = false;
-        pull.ReadAt = reading.Calendar.Now;
+        pull.ReadAt = snapshot.AskedAt;
         pull.RequestedNames = snapshot.RequestedNames.ToList();
         pull.Approvals = snapshot.Reviews.Count(review => review.Kind == Verdict.Approve && (reading.ShouldCountBots || !review.IsBot));
         if (!round.IsMirrored || IsOver)

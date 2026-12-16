@@ -363,6 +363,31 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([_sara.Id], deliverables[1].Reviewers.Select(reviewer => reviewer.Person.Id));
     }
 
+    [Fact]
+    public async Task A_read_asked_later_wins_when_the_earlier_one_is_taken_over_first()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(1);
+        await RequestAsync(Linked(pull));
+        int queries = GitHub.Queries;
+        TaskCompletionSource first = GitHub.Hold();
+        TaskCompletionSource second = GitHub.Hold();
+
+        Task earlier = DeliverAsync("pull_request.closed", pull);
+        await WaitForAsync(() => Task.FromResult(GitHub.Queries > queries), TimeSpan.FromSeconds(1));
+        _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+        pull.State = "MERGED";
+        Task later = DeliverAsync("pull_request.closed", pull);
+        await WaitForAsync(() => Task.FromResult(GitHub.Queries > queries + 1), TimeSpan.FromSeconds(1));
+        _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+        first.SetResult();
+        await earlier;
+        second.SetResult();
+        await later;
+
+        Assert.Equal(PullRequestState.Merged, (await OnlyAsync()).PullRequest!.State);
+    }
+
     private IGitHubService Settings(TestWorkspace.Member member) => _workspace.Server.Api<IGitHubService>(member.Browser);
 
     private static GitHubKeysForm Keys() => new() { AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };
@@ -409,7 +434,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         body["pull_request"]!["number"] = pull.Number;
         byte[] bytes = Encoding.UTF8.GetBytes(body.ToJsonString());
 
-        using HttpClient client = _workspace.Server.CreateClient();
+        using HttpClient client = _workspace.Server.CreateOutsideClient();
         using ByteArrayContent content = new(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         using HttpRequestMessage request = new(HttpMethod.Post, GitHubRoutes.WEBHOOKS);

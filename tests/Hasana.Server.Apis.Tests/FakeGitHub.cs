@@ -28,6 +28,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
     public static string PrivateKey => KEY.Value;
 
     private readonly ConcurrentDictionary<string, FakePullRequest> _pulls = new();
+    private readonly ConcurrentQueue<TaskCompletionSource> _holds = new();
     private int _queries;
 
     /// <summary>The repositories, as <c>owner/name</c>, the app is not installed on.</summary>
@@ -42,6 +43,14 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// <summary>How many GraphQL queries Hasana has sent.</summary>
     public int Queries => _queries;
 
+    /// <summary>Keeps back the answer to the next query not yet held, as it stood when asked, until the source is completed.</summary>
+    public TaskCompletionSource Hold()
+    {
+        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _holds.Enqueue(hold);
+        return hold;
+    }
+
     /// <summary>The pull request of <c>alnoor/site</c> with <paramref name="number" />, created open with nobody asked when new.</summary>
     public FakePullRequest Pull(int number) => _pulls.GetOrAdd($"alnoor/site#{number.ToString(CultureInfo.InvariantCulture)}", _ => new FakePullRequest(number));
 
@@ -51,6 +60,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
         Uninstalled.Clear();
         IsDown = false;
         ShouldRefuseKeys = false;
+        _holds.Clear();
         _queries = 0;
     }
 
@@ -66,9 +76,17 @@ internal sealed class FakeGitHub : HttpMessageHandler
             ["app-manifests", MANIFEST_CODE, "conversions"] => Json(new JsonObject { ["id"] = APP_ID, ["slug"] = SLUG, ["pem"] = PrivateKey, ["webhook_secret"] = WEBHOOK_SECRET }),
             ["repos", var owner, var name, "installation"] => Uninstalled.ContainsKey($"{owner}/{name}") ? new HttpResponseMessage(HttpStatusCode.NotFound) : Json(new JsonObject { ["id"] = 1 }),
             ["app", "installations", _, "access_tokens"] => Json(new JsonObject { ["token"] = "an-installation-token" }),
-            ["graphql"] => Json(Answer(JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!["variables"]!.AsObject())),
+            ["graphql"] => await HeldAsync(Json(Answer(JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!["variables"]!.AsObject())), cancellationToken),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
+    }
+
+    private async Task<HttpResponseMessage> HeldAsync(HttpResponseMessage answer, CancellationToken cancellationToken)
+    {
+        if (_holds.TryDequeue(out TaskCompletionSource? hold))
+            await hold.Task.WaitAsync(cancellationToken);
+
+        return answer;
     }
 
     private static HttpResponseMessage Json(JsonNode body) => new(HttpStatusCode.OK) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };

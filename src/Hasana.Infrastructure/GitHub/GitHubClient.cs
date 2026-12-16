@@ -119,6 +119,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             Content = JsonContent.Create(new { query = $"query({parameters}) {{\n{fields}}}", variables }),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", query.Token);
+        DateTimeOffset askedAt = clock.GetUtcNow();
         using JsonDocument answer = await SendAsync(request, cancellationToken) ?? throw Unanswered("GitHub has no GraphQL API at this address.");
         bool isLimited = answer.RootElement.TryGetProperty("errors", out JsonElement errors)
                          && errors.EnumerateArray().Any(error => error.TryGetProperty("type", out JsonElement type) && type.GetString() == "RATE_LIMITED");
@@ -129,7 +130,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         {
             JsonElement repository = data.GetProperty("p" + index.ToInvariantString());
             reads[query.Batch[index]] = repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull
-                ? new PullRequestRead(SnapshotOf(pull))
+                ? new PullRequestRead(SnapshotOf(pull, askedAt))
                 : new PullRequestRead(null, Refusal.UnknownPullRequest);
         }
     }
@@ -195,7 +196,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         static string Encode(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
-    private static PullRequestSnapshot SnapshotOf(JsonElement pull)
+    private static PullRequestSnapshot SnapshotOf(JsonElement pull, DateTimeOffset askedAt)
     {
         List<SnapshotReview> reviews = pull.GetProperty("latestOpinionatedReviews").GetProperty("nodes").EnumerateArray()
             .Select(ReviewOf)
@@ -220,7 +221,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             "REVIEW_REQUIRED" => ReviewDecision.ReviewRequired,
             _ => null,
         };
-        return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested);
+        return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested, askedAt);
     }
 
     private static SnapshotReview? ReviewOf(JsonElement review)

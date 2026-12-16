@@ -60,7 +60,7 @@
                         {
                             <span><UserText Text="@answered.Deliverable"/></span>
                         }
-                        <span class="text-muted">GitHub · @Localizer["ReviewRound", answered.Round.Number]</span>
+                        <span class="text-muted">@Localizer["GitHub"] · @Localizer["ReviewRound", answered.Round.Number]</span>
                         <RelativeTime At="entry.At"/>
                     </p>
                 }
@@ -79,7 +79,7 @@
                     }
                     <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                         <p class="flex flex-wrap items-center gap-2 text-sm">
-                            <span class="font-medium"><UserText Text="@(isFromGitHub ? "GitHub" : person.Name)"/></span>
+                            <span class="font-medium"><UserText Text="@(isFromGitHub ? Localizer["GitHub"].Value : person.Name)"/></span>
                             @if (step.Verdict is { } verdict)
                             {
                                 <VerdictBadge Verdict="verdict.Verdict" Names="step.Names"/>

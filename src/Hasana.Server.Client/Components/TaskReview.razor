@@ -254,7 +254,7 @@
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
             DueDate = deliverable.DueDate,
-            PullRequestUrl = deliverable.PullRequest is { IsDeciding: true } pull ? pull.Url : string.Empty,
+            PullRequestUrl = deliverable.PullRequest is { } pull && deliverable.Reviewers.Count == 0 && deliverable.Team is null ? pull.Url : string.Empty,
         }).ToList();
         if (_guard.ShouldFill(Print(standing), Print(_request.Deliverables)))
             _request.Deliverables = standing;

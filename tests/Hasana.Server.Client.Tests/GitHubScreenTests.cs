@@ -143,6 +143,21 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         Assert.Equal("GitHub", line.Find("#task-due-pause bdi").TextContent);
     }
 
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_ended_pull_request_keeps_its_address_when_the_request_is_changed(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], []));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(Pull() with { IsDeciding = false })));
+
+        review.Find("#change-review-form").Submit();
+
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
+        Assert.Equal((URL, 0), (sent.PullRequestUrl, sent.ReviewerIds.Count));
+    }
+
     private static PullRequestView Pull() => new(URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, false, false, true, []);
 
     private static TaskDetail Asked(PullRequestView pull) => DefaultServerAnswers.SETUP_TASK_DETAIL with

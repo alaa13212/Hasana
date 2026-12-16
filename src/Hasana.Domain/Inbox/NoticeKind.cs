@@ -123,6 +123,6 @@ public enum NoticeKind
     /// <summary>Changes were requested on GitHub to a pull request the recipient submitted or is assigned.</summary>
     PullRequestChangesRequested,
 
-    /// <summary>A pull request the recipient submitted or is assigned was closed unmerged.</summary>
+    /// <summary>A pull request the recipient submitted, is assigned or asked for was closed unmerged.</summary>
     PullRequestClosed,
 }

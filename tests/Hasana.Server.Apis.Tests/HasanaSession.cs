@@ -53,6 +53,9 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>An HTTP client that sends this session's clock header on every request.</summary>
     public HttpClient CreateClient() => _server.CreateDefaultClient(new TestClockHandler(Clock));
 
+    /// <summary>A client whose requests send no clock, so the server reads the time as it passes during a request, as for GitHub.</summary>
+    public HttpClient CreateOutsideClient() => _server.CreateDefaultClient();
+
     /// <summary>An HTTP client wrapped with this session's clock handler and <paramref name="handlers" />.</summary>
     public HttpClient CreateDefaultClient(params DelegatingHandler[] handlers) =>
         _server.CreateDefaultClient([new TestClockHandler(Clock), .. handlers]);
