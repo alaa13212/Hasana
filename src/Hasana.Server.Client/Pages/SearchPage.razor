@@ -151,10 +151,13 @@
 
         _loadedText = Text;
         _loadedKind = ShownKind;
-        if (string.IsNullOrWhiteSpace(Text))
-            return;
-
         long search = ++_searchCount;
+        if (string.IsNullOrWhiteSpace(Text))
+        {
+            _isLoading = false;
+            return;
+        }
+
         _isLoading = true;
         await LoadAsync();
         if (search != _searchCount)

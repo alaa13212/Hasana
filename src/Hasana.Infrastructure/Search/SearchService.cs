@@ -45,7 +45,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility) 
         long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
         Dictionary<long, Project> projects = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, cancellationToken);
         List<TaskResult> results = shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id)).Select(id => TaskResult.From(shown[id], pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null)).ToList();
-        return new SearchGroup<TaskResult>(results, found.Count);
+        return new SearchGroup<TaskResult>(results, found.Count - (shownIds.Length - results.Count));
     }
 
     private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, CancellationToken cancellationToken)
