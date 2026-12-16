@@ -155,7 +155,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         Assert.Equal(HasanaServer.START, only.At);
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.False(await db.DescriptionRevisions.AnyAsync(item => item.Id == revision, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Activity(_mona).GetDescriptionChangesAsync(revision, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDescriptionChange, () => Activity(_mona).GetDescriptionChangesAsync(_task, revision, Ct));
     }
 
     [Fact]
@@ -220,8 +220,8 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
 
         DescriptionDiff diff = await DiffOfAsync(_mona, (await DescriptionEntriesAsync())[0]);
 
-        Assert.Equal(["Line 4", "Line 5", "Line six", "Line 7", "Line 8"], diff.Lines.Where(line => line.HiddenLines == 0).Select(line => string.Concat(line.Parts.Where(part => part.Kind != DiffKind.Removed).Select(part => part.Text))));
-        Assert.Equal([3, 4], diff.Lines.Where(line => line.HiddenLines > 0).Select(line => line.HiddenLines));
+        Assert.Equal(["Line 4", "Line 5", "Line six", "Line 7", "Line 8"], diff.Lines.Where(line => line.Folded is null).Select(line => string.Concat(line.Parts.Where(part => part.Kind != DiffKind.Removed).Select(part => part.Text))));
+        Assert.Equal([3, 4], diff.Lines.Where(line => line.Folded is not null).Select(line => line.Folded!.Count));
     }
 
     [Fact]
@@ -237,7 +237,8 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         DescriptionDiff reader = await DiffOfAsync(_mona, entry);
         DescriptionDiff outsider = await DiffOfAsync(_omar, entry);
 
-        Assert.Equal([(DiffKind.Same, "Ask Huda"), (DiffKind.Added, $" Nasser about #{secretTask} Merge teams in Reorganisation")], PartsOf(reader));
+        Assert.Equal(("Ask Huda", $" Nasser about #{secretTask} Merge teams in Reorganisation"), (TextOf(reader, DiffKind.Same), TextOf(reader, DiffKind.Added)));
+        Assert.Equal(["Huda", " Nasser", $"#{secretTask} Merge teams", "Reorganisation"], reader.Lines.SelectMany(line => line.Parts).Where(part => part.IsName).Select(part => part.Text));
         Assert.Equal([MentionKind.Task, MentionKind.Project], outsider.Lines.SelectMany(line => line.Parts).Where(part => part.PrivateKind is not null).Select(part => part.PrivateKind!.Value));
         Assert.All(outsider.Lines.SelectMany(line => line.Parts).Where(part => part.PrivateKind is not null), part => Assert.Equal((DiffKind.Added, string.Empty), (part.Kind, part.Text)));
         Assert.DoesNotContain("Merge teams", Everything(outsider));
@@ -250,7 +251,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         long gone = await _mona.QuickAddAsync(_project, "Old plan");
-        string body = $"See [Secret title](hasana:task/{secretTask}) and [Gone title](hasana:task/{gone}) and <hasana:task/{secretTask}> [Plan][1] [a](hasana:portfolio/4)\n\n[1]: hasana:project/{secret}\n";
+        string body = $"See [Secret title](hasana:task/{secretTask}) and [Gone title](hasana:task/{gone}) and [Plan][1] [a](hasana:portfolio/4)\n\n[1]: hasana:project/{secret}\n";
         await _mona.DescribeAsync(_task, body);
         await DeletionOf(_mona).DeleteTaskAsync(gone, Ct);
         ActivityView entry = (await DescriptionEntriesAsync())[0];
@@ -263,7 +264,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         Assert.DoesNotContain("Gone title", text);
         Assert.DoesNotContain("Old plan", text);
         Assert.DoesNotContain(secretTask.ToString(), text);
-        Assert.Equal([MentionKind.Task, MentionKind.Task, MentionKind.Task, MentionKind.Project, MentionKind.Portfolio], diff.Lines.SelectMany(line => line.Parts).Where(part => part.PrivateKind is not null).Select(part => part.PrivateKind!.Value));
+        Assert.Equal([MentionKind.Task, MentionKind.Task, MentionKind.Project, MentionKind.Portfolio], diff.Lines.SelectMany(line => line.Parts).Where(part => part.PrivateKind is not null).Select(part => part.PrivateKind!.Value));
     }
 
     [Fact]
@@ -277,9 +278,85 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
 
         DescriptionDiff diff = await DiffOfAsync(_huda, entry);
 
-        Assert.Equal([(DiffKind.Added, "hero.png "), (DiffKind.Added, string.Empty)], PartsOf(diff));
+        Assert.Equal([(DiffKind.Added, "hero.png"), (DiffKind.Added, " "), (DiffKind.Added, string.Empty)], PartsOf(diff));
         Assert.Equal(MentionKind.Attachment, Assert.Single(diff.Lines.SelectMany(line => line.Parts), part => part.PrivateKind is not null).PrivateKind);
         Assert.DoesNotContain("Old alt", Everything(diff));
+    }
+
+    [Fact]
+    public async Task A_link_definition_whose_target_holds_a_private_mention_shows_nothing_of_it()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
+        await _mona.DescribeAsync(_task, $"See [Plan] and [Other][b]\n\n[Plan]: [SECRET](hasana:task/{secretTask})\n[b]: <hasana:task/{secretTask}> \"title\"\n");
+
+        DescriptionDiff outsider = await DiffOfAsync(_omar, (await DescriptionEntriesAsync())[0]);
+
+        string text = Everything(outsider);
+        Assert.DoesNotContain("SECRET", text);
+        Assert.DoesNotContain("hasana:", text);
+        Assert.DoesNotContain(secretTask.ToString(), text);
+    }
+
+    [Fact]
+    public async Task Links_in_code_escaped_or_unclosed_and_of_an_unknown_kind_stay_as_written_for_everyone()
+    {
+        string written = "`[a](hasana:task/9)` \\[b](hasana:task/9) [c](hasana:task/9 [d](hasana:bogus/3)\n\n```\n[e](hasana:task/9)\n[f]: hasana:task/9\n```";
+        await _mona.DescribeAsync(_task, written);
+
+        DescriptionDiff outsider = await DiffOfAsync(_omar, (await DescriptionEntriesAsync())[0]);
+
+        Assert.Equal(written, LaterText(outsider));
+    }
+
+    [Fact]
+    public async Task An_autolink_of_a_task_is_text_in_the_diff_as_it_is_on_the_page()
+    {
+        long other = await _mona.QuickAddAsync(_project, "Merge teams");
+        await _mona.DescribeAsync(_task, $"See <hasana:task/{other}>");
+
+        DescriptionDiff reader = await DiffOfAsync(_huda, (await DescriptionEntriesAsync())[0]);
+
+        Assert.Equal($"See <hasana:task/{other}>", TextOf(reader, DiffKind.Added));
+        Assert.DoesNotContain(reader.Lines.SelectMany(line => line.Parts), part => part.PrivateKind is not null || part.IsName);
+    }
+
+    [Fact]
+    public async Task A_change_only_to_items_the_reader_may_not_read_or_only_to_line_endings_has_nothing_to_see()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long first = await _mona.QuickAddAsync(secret, "Merge teams");
+        long second = await _mona.QuickAddAsync(secret, "Split teams");
+        await _mona.DescribeAsync(_task, $"See [a](hasana:task/{first})\r\nthen");
+        _workspace.Server.Clock.Advance(WINDOW + TimeSpan.FromSeconds(1));
+        await _mona.DescribeAsync(_task, $"See [b](hasana:task/{second})\nthen");
+        _workspace.Server.Clock.Advance(WINDOW + TimeSpan.FromSeconds(1));
+        await _mona.DescribeAsync(_task, $"See [b](hasana:task/{second})\r\nthen");
+        IReadOnlyList<ActivityView> entries = await DescriptionEntriesAsync();
+
+        DescriptionDiff swapped = await DiffOfAsync(_omar, entries[1]);
+        DescriptionDiff swappedForReader = await DiffOfAsync(_mona, entries[1]);
+        DescriptionDiff endings = await DiffOfAsync(_mona, entries[0]);
+
+        Assert.False(swapped.HasChanges());
+        Assert.True(swappedForReader.HasChanges());
+        Assert.False(endings.HasChanges());
+    }
+
+    [Fact]
+    public async Task A_save_by_another_person_that_is_undone_leaves_nothing_between_so_the_first_persons_next_save_still_folds()
+    {
+        await _mona.DescribeAsync(_task, "One");
+        await _huda.DescribeAsync(_task, "Two");
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await _huda.DescribeAsync(_task, "One");
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await _mona.DescribeAsync(_task, "One three");
+
+        ActivityView entry = Assert.Single(await DescriptionEntriesAsync());
+        Assert.Equal(("Mona Al-Saud", HasanaServer.START), (entry.Actor.Name, entry.At));
+        Assert.Equal("One three", TextOf(await DiffOfAsync(_mona, entry), DiffKind.Added));
     }
 
     [Fact]
@@ -300,12 +377,14 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         await _mona.DescribeAsync(secretTask, "Hidden");
         long revision = (await HistoryAsync(_mona, secretTask)).Single(entry => entry.Kind == ActivityKind.DescriptionChanged).RevisionId!.Value;
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Activity(_omar).GetDescriptionChangesAsync(revision, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Activity(_mona).GetDescriptionChangesAsync(TestWorkspace.UNKNOWN_ID, Ct));
-        Assert.NotEmpty((await Activity(_mona).GetDescriptionChangesAsync(revision, Ct)).Lines);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Activity(_omar).GetDescriptionChangesAsync(secretTask, revision, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Activity(_omar).GetDescriptionChangesAsync(secretTask, TestWorkspace.UNKNOWN_ID, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDescriptionChange, () => Activity(_mona).GetDescriptionChangesAsync(secretTask, TestWorkspace.UNKNOWN_ID, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDescriptionChange, () => Activity(_mona).GetDescriptionChangesAsync(_task, revision, Ct));
+        Assert.NotEmpty((await Activity(_mona).GetDescriptionChangesAsync(secretTask, revision, Ct)).Lines);
 
         await DeletionOf(_mona).DeleteTaskAsync(secretTask, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Activity(_mona).GetDescriptionChangesAsync(revision, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Activity(_mona).GetDescriptionChangesAsync(secretTask, revision, Ct));
     }
 
     [Fact]
@@ -390,6 +469,13 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
 
     private static string Everything(DescriptionDiff diff) => string.Concat(diff.Lines.SelectMany(line => line.Parts).Select(part => part.Text));
 
+    private static string LaterText(DescriptionDiff diff) =>
+        string.Join('\n', diff.Lines.SelectMany(line => line.Folded ?? [line]).Where(line => line.Kind != DiffKind.Removed)
+            .Select(line => string.Concat(line.Parts.Where(part => part.Kind != DiffKind.Removed).Select(part => part.Text))));
+
+    private static string TextOf(DescriptionDiff diff, DiffKind kind) =>
+        string.Concat(diff.Lines.SelectMany(line => line.Folded ?? [line]).SelectMany(line => line.Parts).Where(part => part.Kind == kind).Select(part => part.Text));
+
     private static IReadOnlyList<(DiffKind Kind, string Text)> PartsOf(DescriptionDiff diff) =>
         diff.Lines.SelectMany(line => line.Parts).Select(part => (part.Kind, part.Text)).ToList();
 
@@ -419,7 +505,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     private async Task<IReadOnlyList<ActivityView>> DescriptionEntriesAsync() =>
         (await HistoryAsync(_mona)).Where(entry => entry.Kind == ActivityKind.DescriptionChanged).ToList();
 
-    private Task<DescriptionDiff> DiffOfAsync(TestWorkspace.Member member, ActivityView entry) => Activity(member).GetDescriptionChangesAsync(entry.RevisionId!.Value, Ct);
+    private Task<DescriptionDiff> DiffOfAsync(TestWorkspace.Member member, ActivityView entry) => Activity(member).GetDescriptionChangesAsync(_task, entry.RevisionId!.Value, Ct);
 
     private async Task<int> SearchCountAsync(string text)
     {
