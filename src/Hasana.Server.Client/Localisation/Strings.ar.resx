@@ -3067,7 +3067,7 @@
     <value>المفتاح الخاص</value>
   </data>
   <data name="GitHubPrivateKeyHint" xml:space="preserve">
-    <value>الصق ملف PEM كاملًا. تخزّنه حسنة مشفّرًا ولا تعرضه مرة أخرى.</value>
+    <value>الصق ملف PEM كاملًا. تخزّنه Hasana مشفّرًا ولا تعرضه مرة أخرى.</value>
   </data>
   <data name="GitHubWebhookSecret" xml:space="preserve">
     <value>سر Webhook</value>
@@ -3085,7 +3085,7 @@
     <value>واحدة ما لم تحدد غير ذلك.</value>
   </data>
   <data name="NameReviewersInstead" xml:space="preserve">
-    <value>تتعذّر القراءة من GitHub. سمِّ مراجعين هنا ليكون القرار في حسنة.</value>
+    <value>تتعذّر القراءة من GitHub. سمِّ مراجعين هنا ليكون القرار في Hasana.</value>
   </data>
   <data name="PullRequestDraft" xml:space="preserve">
     <value>مسودة</value>
@@ -3100,7 +3100,7 @@
     <value>مدموج</value>
   </data>
   <data name="PullRequestUnreadable" xml:space="preserve">
-    <value>تتعذّر القراءة من GitHub. هذه آخر حالة رأتها حسنة.</value>
+    <value>تتعذّر القراءة من GitHub. هذه آخر حالة رأتها Hasana.</value>
   </data>
   <data name="PullRequestAwaitingMerge" xml:space="preserve">
     <value>وُوفق عليه، بانتظار الدمج</value>

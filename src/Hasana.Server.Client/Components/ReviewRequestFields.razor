@@ -29,7 +29,7 @@
             <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
         }
-        @if (part.IsPullRequest)
+        @if (part.IsPullRequest && !IsUnreadable(part))
         {
             <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@Localizer["GitHubApprovalsAskedHint"]"
                          @bind-Value="part.ApprovalsAsked"/>

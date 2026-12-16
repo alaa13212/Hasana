@@ -17,6 +17,10 @@
         {
             <bdi>@string.Join(Localizer["ListSeparator"], Pause.GitHubNames)</bdi>
         }
+        else if (Pause is { People.Count: 0, Teams.Count: 0 })
+        {
+            <bdi>GitHub</bdi>
+        }
     }
     @if (Pause.IsAwaitingMerge)
     {

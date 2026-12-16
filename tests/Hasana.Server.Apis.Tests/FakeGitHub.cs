@@ -77,12 +77,20 @@ internal sealed class FakeGitHub : HttpMessageHandler
     {
         Interlocked.Increment(ref _queries);
         JsonObject data = new();
+        JsonArray errors = new();
         for (int index = 0; variables[$"o{index}"] is { } owner; index++)
         {
             string key = $"{owner.GetValue<string>()}/{variables[$"r{index}"]!.GetValue<string>()}#{variables[$"n{index}"]!.GetValue<int>().ToString(CultureInfo.InvariantCulture)}";
-            data[$"p{index}"] = new JsonObject { ["pullRequest"] = _pulls.TryGetValue(key, out FakePullRequest? pull) && !pull.IsMissing ? pull.ToJson() : null };
+            JsonObject? found = _pulls.TryGetValue(key, out FakePullRequest? pull) && !pull.IsMissing ? pull.ToJson() : null;
+            data[$"p{index}"] = new JsonObject { ["pullRequest"] = found };
+            if (found is null)
+                errors.Add((JsonNode)new JsonObject { ["type"] = "NOT_FOUND", ["path"] = new JsonArray($"p{index}", "pullRequest") });
         }
 
-        return new JsonObject { ["data"] = data };
+        JsonObject answer = new() { ["data"] = data };
+        if (errors.Count > 0)
+            answer["errors"] = errors;
+
+        return answer;
     }
 }

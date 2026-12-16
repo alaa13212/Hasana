@@ -97,6 +97,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
 
         Assert.Empty(readable.FindAll("#review-rule-0"));
         Assert.NotNull(lost.Find("#review-rule-0"));
+        Assert.Single(lost.FindAll("#review-approvals-0, #review-github-approvals-0"));
     }
 
     [Theory]
@@ -110,6 +111,36 @@ public sealed class GitHubScreenTests : LocalisedContextBase
             .Add(component => component.Review, Asked(Pull() with { IsAwaitingMerge = true }).Review!));
 
         Assert.Equal(words, summary.Find("p").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Changes requested on GitHub · octocat")]
+    [InlineData("ar", "طُلبت تعديلات على GitHub · octocat")]
+    public void The_summary_names_who_asked_for_changes_on_GitHub(string code, string words)
+    {
+        UseLanguage(code);
+        WorkReviewView review = Asked(Pull()).Review!;
+        DeliverableView sentBack = review.Deliverables[0] with
+        {
+            Outcome = ReviewOutcome.ChangesRequested,
+            Rounds = [review.Deliverables[0].Rounds[0] with { GitHubReviews = [new GitHubReviewView("octocat", Verdict.RequestChanges, DateTimeOffset.UnixEpoch)] }],
+        };
+
+        IRenderedComponent<ReviewSummary> summary = Render<ReviewSummary>(parameters => parameters
+            .Add(component => component.Review, review with { Outcome = ReviewOutcome.ChangesRequested, Deliverables = [sentBack] }));
+
+        Assert.Equal(words, summary.Find("p").TextContent.Trim());
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_pause_on_a_pull_request_that_names_nobody_waits_on_GitHub(string code)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<DuePauseLine> line = Render<DuePauseLine>(parameters => parameters.Add(component => component.Pause, new DuePauseView(null, true, 0, [], [])));
+
+        Assert.Equal("GitHub", line.Find("#task-due-pause bdi").TextContent);
     }
 
     private static PullRequestView Pull() => new(URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, false, false, true, []);
