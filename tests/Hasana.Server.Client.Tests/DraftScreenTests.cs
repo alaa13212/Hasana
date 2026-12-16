@@ -1,5 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Refusals;
+using Microsoft.AspNetCore.Components;
 using Hasana.Application.Comments;
 using Hasana.Application.Drafts;
 using Hasana.Application.LiveUpdates;
@@ -26,6 +28,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
     private static LiveItem MyDrafts => new(LiveItemKind.Drafts, DefaultServerAnswers.ADMIN.Id);
 
     private readonly StubChangeFeed _changes = new();
+    private readonly StubBrowserDocument _page = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
 
     private IReadOnlyList<SaveDraftForm> Saves => Server.Sent<IDraftService, SaveDraftForm>(service => service.SaveDraftAsync(default!, default));
@@ -35,6 +38,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(_changes);
+        Services.AddSingleton<IBrowserDocument>(_page);
         Services.AddSingleton<TimeProvider>(_clock);
     }
 
@@ -282,14 +286,206 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Assert.Equal(empty, home.Find("#drafts p").TextContent.Trim());
     }
 
+    [Fact]
+    public void An_autosave_that_times_out_is_tried_again_and_does_not_block_posting()
+    {
+        UseLanguage("en");
+        Server.Answer<ICommentService, long>(service => service.AddCommentAsync(default!, default), 1);
+        TaskCompletionSource<long> slow = Server.HoldNext<IDraftService, long>(service => service.SaveDraftAsync(default!, default));
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        composer.Find(COMMENT).Input("Here");
+        _clock.Advance(PAUSE);
+
+        slow.SetException(new TaskCanceledException());
+        composer.WaitForAssertion(() =>
+        {
+            _clock.Advance(TimeSpan.FromSeconds(6));
+            Assert.Equal(2, Saves.Count);
+        });
+        composer.Find("#comment-form").Submit();
+
+        composer.WaitForAssertion(() => Assert.Equal(string.Empty, ValueOf(composer, COMMENT)));
+        Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData(COMMENT)]
+    [InlineData(DESCRIPTION)]
+    public void An_editor_takes_no_typing_until_the_stored_draft_is_in(string editor)
+    {
+        UseLanguage("en");
+        TaskCompletionSource<FoundDraft> slow = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default));
+
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        Assert.True(IsLocked(pane, editor));
+        slow.SetResult(new FoundDraft(null));
+
+        pane.WaitForAssertion(() => Assert.False(IsLocked(pane, editor)));
+    }
+
+    [Theory]
+    [InlineData("en", COMMENT, "Your saved draft could not be loaded")]
+    [InlineData("ar", COMMENT, "تعذّر تحميل مسودتك المحفوظة")]
+    [InlineData("en", DESCRIPTION, "Your saved draft could not be loaded")]
+    [InlineData("ar", DESCRIPTION, "تعذّر تحميل مسودتك المحفوظة")]
+    public void A_draft_that_cannot_be_read_is_not_written_over_and_the_person_is_told(string code, string editor, string note)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<FoundDraft> failing = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        failing.SetException(new HttpRequestException());
+        pane.WaitForAssertion(() => Assert.False(IsLocked(pane, editor)));
+
+        pane.Find(editor).Input("Unsure");
+        _clock.Advance(PAUSE);
+
+        Assert.Contains(note, pane.Markup);
+        Assert.Empty(Saves);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "This draft is not being kept. The comment is longer than 20000 characters.")]
+    [InlineData("ar", "لا تُحفظ هذه المسودة.")]
+    public void A_refused_autosave_says_why(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Refuse<IDraftService>(service => service.SaveDraftAsync(default!, default), Refusal.CommentTooLong);
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+
+        composer.Find(COMMENT).Input("Long");
+        _clock.Advance(PAUSE);
+
+        composer.WaitForAssertion(() => Assert.Contains(words, composer.Find("#comment-draft").TextContent));
+        Assert.DoesNotContain("Draft saved", composer.Markup);
+        AssertFitsAPhone(composer);
+    }
+
+    [Fact]
+    public void Autosave_goes_on_when_the_task_cannot_be_read_after_saving_the_description()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find(DESCRIPTION).Input("Done");
+        TaskCompletionSource<TaskDetail> failing = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        failing.SetException(new HttpRequestException());
+
+        Record.Exception(() => pane.Find("#task-form").Submit());
+        pane.Find(DESCRIPTION).Input("Done and more");
+        _clock.Advance(PAUSE);
+
+        pane.WaitForAssertion(() => Assert.Equal("Done and more", Assert.Single(Saves).Text));
+    }
+
+    [Fact]
+    public async Task Text_typed_after_a_draft_was_removed_elsewhere_is_kept_as_a_new_one_and_the_old_text_stays_removed()
+    {
+        UseLanguage("en");
+        Keep(Comment("Old"));
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        composer.Find(COMMENT).Input("Old and unsaved");
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(null));
+
+        await composer.InvokeAsync(() => _changes.RaiseAsync(MyDrafts));
+        _clock.Advance(PAUSE);
+        Assert.Empty(Saves);
+        composer.Find(COMMENT).Input("Old and unsaved, then new");
+        _clock.Advance(PAUSE);
+
+        composer.WaitForAssertion(() => Assert.Equal(("Old and unsaved, then new", DraftKind.Comment, 0L), Saved(Assert.Single(Saves))));
+    }
+
+    [Fact]
+    public void Text_typed_while_a_save_of_a_removed_draft_is_on_its_way_is_kept_as_a_new_one()
+    {
+        UseLanguage("en");
+        Keep(Comment("Old"));
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        TaskCompletionSource<long> gone = Server.HoldNext<IDraftService, long>(service => service.SaveDraftAsync(default!, default));
+        composer.Find(COMMENT).Input("Older");
+        _clock.Advance(PAUSE);
+        composer.Find(COMMENT).Input("Older and newer");
+
+        gone.SetException(new RefusedException(Refusal.DraftGone));
+
+        composer.WaitForAssertion(() =>
+        {
+            _clock.Advance(PAUSE);
+            Assert.Equal(("Older and newer", DraftKind.Comment, 0L), Saved(Saves[^1]));
+        });
+    }
+
+    [Fact]
+    public async Task Hiding_the_page_saves_at_once_and_a_closed_editor_stops_listening()
+    {
+        UseLanguage("en");
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        composer.Find(COMMENT).Input("Leaving");
+
+        await composer.InvokeAsync(_page.HideAsync);
+
+        Assert.Equal("Leaving", Assert.Single(Saves).Text);
+        await DisposeComponentsAsync();
+        Assert.Equal(0, _page.Watchers);
+    }
+
+    [Theory]
+    [InlineData("en", "Pictures you pasted stay on the task")]
+    [InlineData("ar", "تبقى الصور التي ألصقتها في المهمة")]
+    public void Discarding_a_description_draft_does_not_speak_of_removing_files(string code, string words)
+    {
+        UseLanguage(code);
+        Keep(Description("Half a thought"));
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
+            [new DraftSummary(DefaultServerAnswers.SETUP_TASK, "Set up the rig", DraftKind.Description, "Half a thought", 0, _clock.GetUtcNow())]);
+
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        IRenderedComponent<Home> home = ShowHome();
+
+        Assert.Contains(words, pane.Find("#description-draft-discard-dialog").TextContent);
+        Assert.Contains(words, home.Find($"#discard-{DefaultServerAnswers.SETUP_TASK}-description-dialog").TextContent);
+    }
+
+    [Fact]
+    public void A_home_draft_link_opens_its_task_again_after_another_was_opened_in_the_pane()
+    {
+        UseLanguage("en");
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(Home.PathOf(DefaultServerAnswers.SETUP_TASK));
+        IRenderedComponent<Home> home = ShowHome();
+
+        home.Find("#subtask-open-41").Click();
+
+        Assert.EndsWith(Home.PathOf(41), navigation.Uri);
+    }
+
+    [Fact]
+    public async Task A_listed_draft_goes_when_its_task_can_no_longer_be_read()
+    {
+        UseLanguage("en");
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
+            [new DraftSummary(21, "Set up the rig", DraftKind.Comment, "Half", 0, _clock.GetUtcNow())]);
+        IRenderedComponent<Home> home = ShowHome();
+        Assert.Equal("Set up the rig", home.Find("#draft-21-comment a bdi").TextContent);
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), []);
+
+        await home.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
+
+        Assert.Empty(home.FindAll("#draft-21-comment"));
+    }
+
     private static (string, DraftKind, long) Saved(SaveDraftForm form) => (form.Text, form.Kind, form.BaseVersion);
+
+    private static bool IsLocked<TComponent>(IRenderedComponent<TComponent> screen, string field) where TComponent : IComponent =>
+        screen.Find(field).Closest("fieldset[disabled]") is not null;
 
     private static DraftView Description(string text) => new(DraftKind.Description, text, 1, false, false, [], []);
 
     private static DraftView Comment(string text) =>
         new(DraftKind.Comment, text, 1, false, false, [new DraftFileView(7, "sketch.png", 3)], [new DraftLinkView("https://example.com/brief", "Brief")]);
 
-    private static string ValueOf<TComponent>(IRenderedComponent<TComponent> screen, string field) where TComponent : Microsoft.AspNetCore.Components.IComponent =>
+    private static string ValueOf<TComponent>(IRenderedComponent<TComponent> screen, string field) where TComponent : IComponent =>
         screen.Find(field).GetAttribute("value") ?? string.Empty;
 
     private void Keep(DraftView draft) =>
@@ -301,7 +497,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
 
     private IRenderedComponent<CommentComposer> ShowComposer() =>
-        Render<CommentComposer>(parameters => parameters.Add(composer => composer.TaskId, DefaultServerAnswers.SETUP_TASK).Add(composer => composer.ProjectId, 1L));
+        Render<CommentComposer>(parameters => parameters.Add(composer => composer.TaskId, DefaultServerAnswers.SETUP_TASK).Add(composer => composer.ProjectId, 1L).AddCascadingValue(DefaultServerAnswers.ADMIN));
 
     private IRenderedComponent<Home> ShowHome() => Render<Home>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
 }

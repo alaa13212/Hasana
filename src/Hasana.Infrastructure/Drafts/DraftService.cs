@@ -29,7 +29,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         long me = session.RequirePersonId();
         Draft? draft = await db.Drafts.AsNoTracking().Include(item => item.Attachments)
             .Of(me, query).SingleOrDefaultAsync(cancellationToken);
-        return new FoundDraft(draft is null || IsHidden(draft, task) ? null : DraftView.From(draft, task));
+        return new FoundDraft(draft is null || ContentOf(draft).IsNothingOn(task) ? null : DraftView.From(draft, task));
     }
 
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)
@@ -75,10 +75,10 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         List<DraftSummary> summaries = new();
         foreach (Draft draft in drafts)
         {
-            if (!readable.TryGetValue(draft.TaskId, out TaskItem? task) || IsHidden(draft, task) || (draft.Kind == DraftKind.Description && !await tasks.CanChangeAsync(task, cancellationToken)))
+            if (!readable.TryGetValue(draft.TaskId, out TaskItem? task) || ContentOf(draft).IsNothingOn(task) || (draft.Kind == DraftKind.Description && !await tasks.CanChangeAsync(task, cancellationToken)))
                 continue;
 
-            summaries.Add(DraftSummary.From(draft, task) with { Excerpt = draft.Text.WithoutLinkAddresses().Trim().CutTo(EXCERPT_LENGTH) });
+            summaries.Add(DraftSummary.From(new ListedDraft(draft, task, ExcerptOf(draft))));
         }
 
         return summaries;
@@ -86,17 +86,10 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
 
     private static int MaxLengthOf(DraftKind kind) => kind == DraftKind.Description ? TaskItem.MAX_DESCRIPTION_LENGTH : Comment.MAX_BODY_LENGTH;
 
-    /// <summary>Whether the draft holds nothing worth keeping: empty, or a description that is the one the task has.</summary>
-    private static bool IsNothingToKeep(Save save) =>
-        save.Form.Kind == DraftKind.Description
-            ? save.Form.Text.Length == 0 || save.Form.Text == save.Task.Description
-            : string.IsNullOrWhiteSpace(save.Form.Text) && save.Files.Count + save.Links.Count == 0;
+    /// <summary>The start of the draft's text in plain words, a mention reading as its own words.</summary>
+    private static string ExcerptOf(Draft draft) => draft.Text.ParseMarkdown().PlainText(isMentionKept: true).Trim().CutTo(EXCERPT_LENGTH);
 
-    /// <summary>Whether a stored draft holds nothing a screen shows, or a description that is now the one the task has.</summary>
-    private static bool IsHidden(Draft draft, TaskItem task) =>
-        draft.Kind == DraftKind.Description
-            ? draft.Text.Length == 0 || draft.Text == task.Description
-            : string.IsNullOrWhiteSpace(draft.Text) && draft.Attachments.Count == 0 && draft.Links.Count == 0;
+    private static Content ContentOf(Draft draft) => new(draft.Kind, draft.Text, draft.Attachments.Count + draft.Links.Count);
 
     private static bool IsChanged(Draft draft, Save save) =>
         draft.Version == 0
@@ -109,12 +102,12 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
     {
         long me = session.RequirePersonId();
         await db.HoldPersonAsync(me, cancellationToken);
-        TaskItem task = form.Kind == DraftKind.Description ? await tasks.FindForChangeAsync(form.TaskId, cancellationToken) : await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        TaskItem task = await RequireTaskAsync(form.TaskId, form.Kind, cancellationToken);
         Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, new DraftQuery { TaskId = form.TaskId, Kind = form.Kind }).SingleOrDefaultAsync(cancellationToken);
         bool isComment = form.Kind == DraftKind.Comment;
         Save save = new(form, task, isComment ? await FindFilesAsync(form, draft?.Id, cancellationToken) : [],
             isComment ? form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList() : []);
-        if (IsNothingToKeep(save))
+        if (new Content(form.Kind, form.Text, save.Files.Count + save.Links.Count).IsNothingOn(task))
         {
             if (draft is not null)
                 await clearing.RemoveAsync(draft, cancellationToken);
@@ -151,12 +144,16 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         return draft.Version;
     }
 
+    /// <summary>The task the caller may keep a draft of <paramref name="kind" /> on: one they may read, and for a description change.</summary>
+    private Task<TaskItem> RequireTaskAsync(long taskId, DraftKind kind, CancellationToken cancellationToken) =>
+        kind == DraftKind.Description ? tasks.FindForChangeAsync(taskId, cancellationToken) : tasks.RequireReadAsync(taskId, cancellationToken);
+
     /// <summary>The task the caller may keep a draft of <paramref name="kind" /> on; null when they may not read it, or for a description may not change it.</summary>
     private async Task<TaskItem?> FindVisibleTaskAsync(long taskId, DraftKind kind, CancellationToken cancellationToken)
     {
         try
         {
-            return kind == DraftKind.Description ? await tasks.FindForChangeAsync(taskId, cancellationToken) : await tasks.RequireReadAsync(taskId, cancellationToken);
+            return await RequireTaskAsync(taskId, kind, cancellationToken);
         }
         catch (RefusedException)
         {
@@ -171,6 +168,14 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         long[] ids = form.AttachmentIds.Distinct().ToArray();
         return await db.Attachments.Where(file => ids.Contains(file.Id) && file.IsDraft && file.TaskId == form.TaskId && file.AddedById == me && (file.DraftId == null || file.DraftId == draftId))
             .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>What a draft holds, as far as whether it is worth keeping goes.</summary>
+    private readonly record struct Content(DraftKind Kind, string Text, int FileAndLinkCount)
+    {
+        /// <summary>Whether it is empty, or a description that is the one <paramref name="task" /> has.</summary>
+        public bool IsNothingOn(TaskItem task) =>
+            Kind == DraftKind.Description ? Text.Length == 0 || Text == task.Description : string.IsNullOrWhiteSpace(Text) && FileAndLinkCount == 0;
     }
 
     /// <summary>A save of a draft: what the caller sent, the task, and the files and links that stand.</summary>

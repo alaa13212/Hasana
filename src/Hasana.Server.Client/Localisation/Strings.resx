@@ -2814,4 +2814,16 @@
   <data name="DraftKindComment" xml:space="preserve">
     <value>Comment</value>
   </data>
+  <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
+    <value>The draft is removed. Pictures you pasted stay on the task. This can't be undone.</value>
+  </data>
+  <data name="DraftNotKept" xml:space="preserve">
+    <value>This draft is not being kept. {0}</value>
+  </data>
+  <data name="CommentDraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you type here is not kept. Posting a comment removes the saved draft. Open the task again to load it.</value>
+  </data>
+  <data name="DescriptionDraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you type here is not kept. Saving the description removes the saved draft. Open the task again to load it.</value>
+  </data>
 </root>

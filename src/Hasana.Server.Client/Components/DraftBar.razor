@@ -1,16 +1,38 @@
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Drafts
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@Id" class="flex flex-wrap items-center justify-between gap-2">
-    <span class="text-muted text-sm" role="status">@Localizer["DraftKept"]</span>
-    <ConfirmButton Id="@($"{Id}-discard")" Class="btn-ghost btn-sm" Text="@Localizer["DiscardDraft"]" Title="@Localizer["DiscardDraft"]" OnConfirm="OnDiscard">
-        <Message>@Localizer["DiscardDraftIntro"]</Message>
-    </ConfirmButton>
+    @if (NotKept is { } reason)
+    {
+        <span class="text-error text-sm" role="alert">@Localizer["DraftNotKept", Localizer.Name(reason)]</span>
+    }
+    else
+    {
+        <span class="text-muted text-sm" role="status">@Localizer["DraftKept"]</span>
+    }
+    @if (HasDraft)
+    {
+        <DiscardDraftButton Id="@($"{Id}-discard")" Kind="Kind" OnDiscard="OnDiscard"/>
+    }
 </div>
 
 @code {
     /// <summary>The element id, which the ids of the discard button and its dialog start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public DraftKind Kind { get; set; }
+
+    /// <summary>Whether the server keeps a draft, which can be thrown away.</summary>
+    [Parameter, EditorRequired]
+    public bool HasDraft { get; set; }
+
+    /// <summary>Why the latest text is not kept; null when it is.</summary>
+    [Parameter]
+    public Refusal? NotKept { get; set; }
 
     /// <summary>Runs once the person confirms they are throwing the draft away.</summary>
     [Parameter, EditorRequired]

@@ -2814,4 +2814,16 @@
   <data name="DraftKindComment" xml:space="preserve">
     <value>التعليق</value>
   </data>
+  <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
+    <value>تُحذف المسودة، وتبقى الصور التي ألصقتها في المهمة. لا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="DraftNotKept" xml:space="preserve">
+    <value>لا تُحفظ هذه المسودة. {0}</value>
+  </data>
+  <data name="CommentDraftUnreadNote" xml:space="preserve">
+    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. نشر تعليق يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
+  </data>
+  <data name="DescriptionDraftUnreadNote" xml:space="preserve">
+    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. حفظ الوصف يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
+  </data>
 </root>

@@ -15,16 +15,15 @@
 @inject IAttachmentService Attachments
 @inject IDraftService Drafts
 @inject TimeProvider Clock
+@inject IBrowserDocument Document
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Me is not null)
 {
     <LiveWatch Item="@(new LiveItem(LiveItemKind.Drafts, Me.Id))" OnChanged="DraftChangedAsync"/>
 }
-@if (_isClosedSinceDraft)
-{
-    <p id="comment-draft-closed" class="alert alert-warning alert-soft text-sm" role="status">@Localizer["DraftTaskClosedNote"]</p>
-}
+<DraftNotes Id="comment-draft" Kind="DraftKind.Comment" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
+<fieldset class="contents" disabled="@(!_keeper.CanTakeTyping)">
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
     <FormSection>
         <RichTextField Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
@@ -55,17 +54,17 @@
         </ul>
     }
     <AttachmentAdder Id="comment-attach" Place="Place" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="StateHasChanged"/>
-    @if (_keeper.Version > 0)
+    @if (_keeper.Version > 0 || _keeper.NotKept is not null)
     {
-        <DraftBar Id="comment-draft" OnDiscard="DiscardAsync"/>
+        <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
     }
 </div>
+</fieldset>
 
 @code {
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
     private DraftKeeper _keeper = null!;
-    private bool _isClosedSinceDraft;
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -84,21 +83,22 @@
 
     private AttachmentPlace Place => new() { TaskId = TaskId, IsForComment = true };
 
-    private DraftQuery Query => new() { TaskId = TaskId, Kind = DraftKind.Comment };
-
     public async ValueTask DisposeAsync() => await _keeper.DisposeAsync();
 
     protected override async Task OnInitializedAsync()
     {
         _form.TaskId = TaskId;
-        _keeper = new DraftKeeper(Drafts, Clock, Snapshot, () => InvokeAsync(StateHasChanged));
-        _keeper.Start(0);
-        FoundDraft found = await Drafts.GetDraftAsync(Query, CancellationToken.None);
-        if (found.Draft is { } draft && !_keeper.IsChanged)
-            Show(draft);
+        DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Comment };
+        _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        await _keeper.RestoreAsync();
     }
 
-    protected override void OnAfterRender(bool firstRender) => _keeper.Notice();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _keeper.Notice();
+        if (firstRender)
+            await _keeper.SaveWhenHiddenAsync(Document);
+    }
 
     protected override void OnParametersSet() => _form.TaskId = TaskId;
 
@@ -120,7 +120,6 @@
         _form.AttachmentIds.Clear();
         _form.Links.Clear();
         _files.Clear();
-        _isClosedSinceDraft = false;
     }
 
     /// <summary>Fills the composer with the draft as the server keeps it.</summary>
@@ -132,8 +131,6 @@
             Keep(new SentFile(file.Name, file.Size, file.Id));
 
         _form.Links.AddRange(draft.Links.Select(link => new NewLinkForm { Place = Place, Url = link.Url, Name = link.Name }));
-        _isClosedSinceDraft = draft.IsTaskClosedSince;
-        _keeper.Start(draft.Version);
     }
 
     private SaveDraftForm Snapshot() => new()
@@ -146,23 +143,7 @@
     };
 
     /// <summary>Shows what another tab or device did to the draft.</summary>
-    private Task DraftChangedAsync() => _keeper.FollowAsync(Query, Follow);
-
-    private void Follow(DraftView? draft)
-    {
-        if (draft is null)
-            Empty();
-        else
-            Show(draft);
-    }
-
-    private Task DiscardAsync() => _keeper.DiscardAsync(Query, Empty);
-
-    private void Empty()
-    {
-        Clear();
-        _keeper.Start(0);
-    }
+    private Task DraftChangedAsync() => _keeper.FollowAsync();
 
     private void RemoveLink(NewLinkForm link) => _form.Links.Remove(link);
 

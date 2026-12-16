@@ -43,12 +43,12 @@ internal static class MarkdownExtensions
     }
 
     /// <summary>
-    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment. Removes
-    ///     those links from the document.
+    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment unless
+    ///     <paramref name="isMentionKept" />. Removes from the document the links it leaves out.
     /// </summary>
-    public static string PlainText(this MarkdownDocument document)
+    public static string PlainText(this MarkdownDocument document, bool isMentionKept = false)
     {
-        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => MentionLink.TryParse(link.Url, out _)).ToList())
+        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !isMentionKept && MentionLink.TryParse(link.Url, out _)).ToList())
             link.Remove();
 
         StringBuilder text = new();

@@ -35,7 +35,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     private long _project;
     private long _task;
 
-    public async ValueTask InitializeAsync() => await UseAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+    public async ValueTask InitializeAsync() => await SeatAsync(await TestWorkspace.StartIsolatedAsync(postgres));
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
@@ -98,6 +98,14 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         await SaveAsync(_mona, form);
 
         Assert.Empty((await ReadAsync(_mona, DraftKind.Comment))!.Files);
+    }
+
+    [Fact]
+    public async Task The_home_excerpt_is_plain_words_that_keep_a_mentions_words()
+    {
+        await SaveAsync(_mona, (DraftKind.Description, $"## Rig\n\n- **hero** for [@Huda Nasser](hasana:person/{_huda.Id}) on [the board](https://example.com/b)"));
+
+        Assert.Equal("Rig hero for @Huda Nasser on the board", Assert.Single(await ListAsync(_mona)).Excerpt);
     }
 
     [Fact]
@@ -391,17 +399,21 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         AgentTestTools.Configure(builder);
     }
 
-    private async Task UseAsync(TestWorkspace workspace)
+    private async Task SeatAsync(TestWorkspace workspace)
     {
-        if (_workspace is not null)
-            await _workspace.DisposeAsync();
-
         _workspace = workspace;
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+    }
+
+    /// <summary>Puts another server in the place of the one the test started with.</summary>
+    private async Task UseAsync(TestWorkspace workspace)
+    {
+        await _workspace.DisposeAsync();
+        await SeatAsync(workspace);
     }
 
     private IDraftService Drafts(TestWorkspace.Member member) => _workspace.Server.Api<IDraftService>(member.Browser);

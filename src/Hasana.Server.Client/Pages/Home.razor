@@ -20,9 +20,9 @@
         }
     </ChildContent>
     <Pane>
-        @if (_openTaskId is { } taskId)
+        @if (OpenTask is { } taskId)
         {
-            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="RefreshDraftsAsync"/>
+            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="RefreshDraftsAsync"/>
         }
     </Pane>
 </PaneLayout>
@@ -35,8 +35,6 @@
 
     private AboutInfo? _about;
     private DraftList? _drafts;
-    private long? _openTaskId;
-    private long? _namedTaskId;
 
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
@@ -45,17 +43,10 @@
     /// <summary>The address of the home page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
 
-    protected override void OnParametersSet()
-    {
-        if (_namedTaskId == OpenTask)
-            return;
-
-        _namedTaskId = OpenTask;
-        _openTaskId = OpenTask;
-    }
-
     protected override async Task OnInitializedAsync() =>
         _about = await AboutService.GetAboutAsync(CancellationToken.None);
+
+    private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId));
 
     private void Close() => Navigation.NavigateTo(ROUTE);
 

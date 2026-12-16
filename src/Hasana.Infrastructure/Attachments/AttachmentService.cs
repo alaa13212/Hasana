@@ -27,7 +27,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
     private const string KEY_FORMAT = "N";
 
-    /// <summary>How long an upload for a comment waits to be posted.</summary>
+    /// <summary>How long an upload for a comment waits to be posted, unless a draft holds it.</summary>
     private static readonly TimeSpan DRAFT_LIFETIME = TimeSpan.FromDays(1);
 
     public async Task<long> GetSizeLimitAsync(CancellationToken cancellationToken)

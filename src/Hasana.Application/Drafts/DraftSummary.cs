@@ -1,5 +1,4 @@
 using Hasana.Domain.Drafts;
-using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Drafts;
 
@@ -8,7 +7,7 @@ namespace Hasana.Application.Drafts;
 /// <param name="AttachmentCount">How many files and links a comment draft holds.</param>
 public sealed record DraftSummary(long TaskId, string TaskName, DraftKind Kind, string Excerpt, int AttachmentCount, DateTimeOffset UpdatedAt)
 {
-    /// <summary>The draft as listed, its whole text as the excerpt.</summary>
-    public static DraftSummary From(Draft draft, TaskItem task) =>
-        new(task.Id, task.Name, draft.Kind, draft.Text, draft.Attachments.Count + draft.Links.Count, draft.UpdatedAt);
+    /// <summary>The draft as listed.</summary>
+    public static DraftSummary From(ListedDraft listed) => new(
+        listed.Task.Id, listed.Task.Name, listed.Draft.Kind, listed.Excerpt, listed.Draft.Attachments.Count + listed.Draft.Links.Count, listed.Draft.UpdatedAt);
 }
