@@ -33,7 +33,7 @@
             return Words(Localizer["NoReviewType"]);
 
         ReviewTypeRecord type = ReviewTypeRecord.From(value);
-        return @<span class="flex flex-col"><UserText Text="@type.Name"/><ReviewTypeSummary Type="type"/></span>;
+        return @<span class="flex flex-col items-start"><UserText Text="@type.Name"/><ReviewTypeSummary Type="type"/></span>;
     }
 
     private RenderFragment Words(string text) => @<span dir="auto">@text</span>;

@@ -14,9 +14,10 @@ public sealed record ReviewTypeView(
     int DueWorkingDays,
     ApprovalRule Rule,
     int? ApprovalsAsked,
-    bool IsRequired)
+    bool IsRequired,
+    DecisionNames Outcomes)
 {
     /// <summary>The view of <paramref name="type" />, which needs its team loaded.</summary>
     public static ReviewTypeView From(ReviewType type) => new(type.Id, type.TeamId, type.Team.Name, type.Kind, type.Name, type.Verdicts, type.DefaultReviewer, type.DueWorkingDays,
-        type.Rule, type.ApprovalsAsked, type.IsRequired);
+        type.Rule, type.ApprovalsAsked, type.IsRequired, type.Outcomes);
 }

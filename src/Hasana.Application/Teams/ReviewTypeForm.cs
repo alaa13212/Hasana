@@ -30,6 +30,16 @@ public sealed class ReviewTypeForm
 
     public bool IsRejectHidden { get; set; }
 
+    /// <summary>The word of a Decision request type for "None of these, revise".</summary>
+    [MaxTextLength(Refusal.VerdictNameTooLong, VerdictNames.MAX_NAME_LENGTH)]
+    public string RevisionName { get; set; } = string.Empty;
+
+    /// <summary>The word of a Decision request type for "Decline the proposal".</summary>
+    [MaxTextLength(Refusal.VerdictNameTooLong, VerdictNames.MAX_NAME_LENGTH)]
+    public string DeclineName { get; set; } = string.Empty;
+
+    public bool IsDeclineHidden { get; set; }
+
     [DefinedValue(Refusal.UnknownReviewKind)]
     public DefaultReviewer DefaultReviewer { get; set; }
 

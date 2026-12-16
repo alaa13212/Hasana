@@ -15,7 +15,10 @@ public sealed record ReviewTypeRecord(
     int DueWorkingDays,
     ApprovalRule Rule,
     int? ApprovalsAsked,
-    bool IsRequired)
+    bool IsRequired,
+    string Revision = "",
+    string Decline = "",
+    bool IsDeclineHidden = false)
 {
     /// <summary>The record stored as <paramref name="values" />.</summary>
     public static ReviewTypeRecord From(IReadOnlyList<string> values) => new(
@@ -29,12 +32,15 @@ public sealed record ReviewTypeRecord(
         values[7].ParseInvariant<int>(),
         Enum.Parse<ApprovalRule>(values[8]),
         values[9].Length == 0 ? null : values[9].ParseInvariant<int>(),
-        bool.Parse(values[10]));
+        bool.Parse(values[10]),
+        values[11],
+        values[12],
+        bool.Parse(values[13]));
 
     /// <summary>The values the change list stores, one string per part.</summary>
     public string[] ToValues() =>
     [
         Name, Kind.ToString(), Approve, RequestChanges, Reject, IsRejectHidden.ToString(), DefaultReviewer.ToString(), DueWorkingDays.ToInvariantString(),
-        Rule.ToString(), ApprovalsAsked?.ToInvariantString() ?? string.Empty, IsRequired.ToString(),
+        Rule.ToString(), ApprovalsAsked?.ToInvariantString() ?? string.Empty, IsRequired.ToString(), Revision, Decline, IsDeclineHidden.ToString(),
     ];
 }

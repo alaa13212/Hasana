@@ -243,6 +243,119 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((WorkStatus.InProgress, "Mona Al-Saud"), (decided.Status, decided.Assignee?.Name));
     }
 
+    [Fact]
+    public async Task A_Decision_request_keeps_its_types_words_and_refuses_a_hidden_decline()
+    {
+        ReviewTypeForm form = Form("Budget call");
+        form.Kind = ReviewKind.DecisionRequest;
+        form.RevisionName = " Rework the budget ";
+        form.DeclineName = "Never";
+        form.IsDeclineHidden = true;
+        await DefineAsync(form);
+        await HandToOmarAsync();
+        OfferedReviewType offered = await OfferedAsync(_omar);
+        await _omar.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, TypeId = offered.Id, Question = "Spend it?", DeciderId = _mona.Id }, Ct);
+        await _lina.Teams.RemoveReviewTypeAsync(_art, offered.Id, Ct);
+
+        DecisionRequestView request = Assert.Single((await DetailAsync()).DecisionRequests!);
+        DecisionNames names = request.Rounds[^1].Names!;
+        Assert.Equal(("Rework the budget", string.Empty, true), (names.RevisionAsked, names.Declined, names.IsDeclineHidden));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeclineNotOffered, () => _mona.DecisionRequests.DecideAsync(
+            new DecideForm { TaskId = _task, DecisionRequestId = request.Id, Version = request.Version, Outcome = DecisionOutcome.Declined, Answer = "No" }, Ct));
+    }
+
+    [Fact]
+    public async Task An_optional_typed_deliverable_holds_nothing_up_and_names_no_status()
+    {
+        await DefineAsync(Form("Art check"));
+        await HandToOmarAsync();
+        await AskPlainAsync(_omar, _mona.Id);
+        OfferedReviewType offered = await OfferedAsync(_omar);
+
+        await _omar.Reviews.RequestApprovalAsync(new RequestApprovalForm
+        {
+            TaskId = _task,
+            Deliverables = [new DeliverableForm { TypeId = offered.Id, ReviewerIds = [_mona.Id], IsOptional = true }],
+        }, Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((WorkStatus.InReview, null, 2), (detail.Status, detail.StatusName, detail.Review!.Deliverables.Count));
+    }
+
+    [Fact]
+    public async Task Each_approval_returns_the_task_one_link_of_a_longer_chain()
+    {
+        long sound = await _workspace.CreateTeamAsync("Sound");
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (sound, TeamRole.Lead));
+        ReviewTypeForm form = Form("Art check");
+        await DefineAsync(form);
+        ReviewTypeForm engineering = Form("Code check");
+        engineering.TeamId = _engineering;
+        await _rami.Teams.SaveReviewTypeAsync(engineering, Ct);
+        await HandToOmarAsync();
+        await _omar.HandOffAsync(_task, sound);
+        await sara.AssignAsync(_task, sara.Id);
+        await AskAsync(sara, _omar.Id);
+
+        await VerdictAsync(_omar, Verdict.Approve);
+
+        TaskDetail first = await DetailAsync();
+        Assert.Equal((WorkStatus.InProgress, "Omar Salem"), (first.Status, first.Assignee?.Name));
+        await AskAsync(_omar, _mona.Id);
+        DeliverableView art = (await DetailAsync()).Review!.Deliverables[^1];
+        await _mona.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = art.Id, Round = 1, Verdict = Verdict.Approve }, Ct);
+
+        TaskDetail second = await DetailAsync();
+        Assert.Equal((WorkStatus.InProgress, "Mona Al-Saud"), (second.Status, second.Assignee?.Name));
+        Assert.Null(second.RequestChain);
+    }
+
+    [Fact]
+    public async Task Leads_who_change_and_remove_one_type_at_once_leave_it_whole_and_listed()
+    {
+        TestWorkspace.Member head = await _workspace.AddPersonToAsync("Dana Omar", (_studio, TeamRole.Lead));
+        await DefineAsync(Form("Art check"));
+        long id = Assert.Single((await _lina.Teams.GetPoliciesAsync(_art, Ct)).ReviewTypes).Id;
+        ReviewTypeForm changed = Form("Art pass");
+        changed.Id = id;
+
+        Task change = _lina.Teams.SaveReviewTypeAsync(changed, Ct);
+        Task removal = head.Teams.RemoveReviewTypeAsync(_art, id, Ct);
+        Exception? changeFailure = await Record.ExceptionAsync(() => change);
+        await removal;
+
+        TeamPolicies policies = await _lina.Teams.GetPoliciesAsync(_art, Ct);
+        Assert.Empty(policies.ReviewTypes);
+        Assert.Equal(changeFailure is null ? 3 : 2, policies.Changes.Count(entry => entry.Policy == TeamPolicy.ReviewTypes));
+    }
+
+    [Fact]
+    public async Task Two_adds_of_one_name_at_once_make_one_type()
+    {
+        Task first = DefineAsync(Form("Art check"));
+        Task second = DefineAsync(Form("Art check"));
+        Exception?[] failures = [await Record.ExceptionAsync(() => first), await Record.ExceptionAsync(() => second)];
+
+        Assert.Single(failures, failure => failure is null);
+        Assert.Single((await _lina.Teams.GetPoliciesAsync(_art, Ct)).ReviewTypes);
+    }
+
+    [Fact]
+    public async Task Asking_while_the_type_is_removed_either_keeps_its_name_or_is_refused()
+    {
+        await DefineAsync(Form("Art check"));
+        await AskForOmarAsync();
+        long id = (await OfferedAsync(_omar)).Id;
+
+        Task ask = _omar.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { TypeId = id, ReviewerIds = [_mona.Id] }] }, Ct);
+        Task removal = _lina.Teams.RemoveReviewTypeAsync(_art, id, Ct);
+        Exception? failure = await Record.ExceptionAsync(() => ask);
+        await removal;
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal(failure is null ? "Art check" : null, detail.StatusName);
+    }
+
     private ReviewTypeForm Form(string name) => new() { TeamId = _art, Name = name };
 
     private Task DefineAsync(ReviewTypeForm form) => _lina.Teams.SaveReviewTypeAsync(form, Ct);

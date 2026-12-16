@@ -7,7 +7,7 @@
     @Localizer.Name(Type.Kind)
     @if (Type.Kind == ReviewKind.WorkReview)
     {
-        @Localizer["DetailSeparator"]
+        @Separator
         <UserText Text="@VerdictText(Verdict.Approve)"/>
         <span> / </span>
         <UserText Text="@VerdictText(Verdict.RequestChanges)"/>
@@ -17,11 +17,21 @@
             <UserText Text="@VerdictText(Verdict.Reject)"/>
         }
     }
-    @Localizer["DetailSeparator"] @Localizer.Name(Type.DefaultReviewer)
-    @Localizer["DetailSeparator"] @Localizer["WorkingDaysCount", Type.DueWorkingDays]
+    else
+    {
+        @Separator
+        <UserText Text="@OutcomeText(DecisionOutcome.RevisionAsked, Type.Revision)"/>
+        @if (!Type.IsDeclineHidden)
+        {
+            <span> / </span>
+            <UserText Text="@OutcomeText(DecisionOutcome.Declined, Type.Decline)"/>
+        }
+    }
+    @Separator @Localizer.Name(Type.DefaultReviewer)
+    @Separator @Localizer["WorkingDaysCount", Type.DueWorkingDays]
     @if (Type.Kind == ReviewKind.WorkReview)
     {
-        @Localizer["DetailSeparator"] @Localizer.Name(Type.Rule)
+        @Separator @Localizer.Name(Type.Rule)
         @if (Type.ApprovalsAsked is { } asked)
         {
             <span> (@asked)</span>
@@ -29,7 +39,7 @@
     }
     else if (Type.IsRequired)
     {
-        @Localizer["DetailSeparator"] @Localizer["DecisionRequired"]
+        @Separator @Localizer["DecisionRequired"]
     }
 </span>
 
@@ -37,6 +47,10 @@
     /// <summary>The type summed up.</summary>
     [Parameter, EditorRequired]
     public ReviewTypeRecord Type { get; set; } = null!;
+
+    private RenderFragment Separator => @<span class="mx-1">@Localizer["DetailSeparator"]</span>;
+
+    private string OutcomeText(DecisionOutcome outcome, string named) => named.Length > 0 ? named : Localizer.Name(outcome);
 
     private string VerdictText(Verdict verdict)
     {

@@ -2932,7 +2932,7 @@
     <value>Leave Reject out</value>
   </data>
   <data name="DefaultReviewerLabel" xml:space="preserve">
-    <value>Who is asked unless named otherwise</value>
+    <value>Asks by default</value>
   </data>
   <data name="DefaultReviewerPersonBefore" xml:space="preserve">
     <value>The person before the assignee</value>
@@ -2990,5 +2990,17 @@
   </data>
   <data name="RefusalUnknownReviewKind" xml:space="preserve">
     <value>Pick one of the listed choices.</value>
+  </data>
+  <data name="RevisionVerdictName" xml:space="preserve">
+    <value>Name of "None of these, revise"</value>
+  </data>
+  <data name="DeclineVerdictName" xml:space="preserve">
+    <value>Name of "Decline the proposal"</value>
+  </data>
+  <data name="HideDecline" xml:space="preserve">
+    <value>Leave "Decline the proposal" out</value>
+  </data>
+  <data name="RefusalDeclineNotOffered" xml:space="preserve">
+    <value>This request cannot be declined.</value>
   </data>
 </root>

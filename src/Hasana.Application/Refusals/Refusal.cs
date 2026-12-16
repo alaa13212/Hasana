@@ -617,4 +617,7 @@ public enum Refusal
 
     /// <summary>The Review type names no kind or default reviewer Hasana knows.</summary>
     UnknownReviewKind,
+
+    /// <summary>The Review type leaves declining the proposal out.</summary>
+    DeclineNotOffered,
 }

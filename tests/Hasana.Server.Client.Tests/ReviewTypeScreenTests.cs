@@ -1,8 +1,13 @@
 using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Decisions;
 using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Server.Client.Components;
 
 namespace Hasana.Server.Client.Tests;
@@ -73,6 +78,25 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void Every_place_that_shows_a_status_shows_the_types_name(string code)
+    {
+        UseLanguage(code);
+        TaskRow row = new(21, "Sketch", WorkStatus.InReview, 0, null, true, StatusName: "Art check");
+
+        string[] shown =
+        [
+            Render<TaskRowFacts>(parameters => parameters.Add(facts => facts.Task, row)).Markup,
+            Render<TaskListRow>(parameters => parameters.Add(item => item.Name, "Sketch").Add(item => item.Status, WorkStatus.InReview).Add(item => item.StatusName, "Art check")
+                .Add(item => item.Href, "tasks/21")).Markup,
+            Render<StatusPicker>(parameters => parameters.Add(picker => picker.TaskId, 21).Add(picker => picker.Status, WorkStatus.InReview).Add(picker => picker.TypeName, "Art check")).Markup,
+        ];
+
+        Assert.All(shown, markup => Assert.Contains("Art check", markup));
+        Assert.All(shown, markup => Assert.DoesNotContain("StatusName", markup));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_typed_verdict_uses_the_types_words_and_drops_a_hidden_Reject(string code)
     {
         UseLanguage(code);
@@ -89,6 +113,40 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         Assert.Empty(verdict.FindAll("#verdict-choice-5-Reject"));
     }
 
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_Decision_type_asks_with_its_defaults_and_its_name_as_the_question(string code)
+    {
+        UseLanguage(code);
+        OfferedReviewType budget = new(9, ReviewKind.DecisionRequest, "Budget call", "Art", 2, null, new DateOnly(2026, 12, 18), ApprovalRule.All, null, true, false);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [budget]));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+
+        ask.Find("#ask-type-9").Click();
+        ask.Find("#request-approval-form").Submit();
+
+        DecisionRequestForm sent = Assert.Single(Server.CallsTo<IDecisionRequestService>(service => service.AskAsync(default!, default))).Argument<DecisionRequestForm>();
+        Assert.Equal((9L, "Budget call", 2L, true, budget.DueDate), (sent.TypeId, sent.Question, sent.DeciderId, sent.IsRequired, sent.AnswerBy));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_change_list_and_the_history_write_types_and_returns(string code)
+    {
+        UseLanguage(code);
+        string[] record = new ReviewTypeRecord("Budget call", ReviewKind.DecisionRequest, "", "", "", false, DefaultReviewer.Team, 3, ApprovalRule.All, null, true, "Rework", "Never").ToValues();
+
+        IRenderedComponent<TeamPolicyChangeList> list = Render<TeamPolicyChangeList>(parameters => parameters
+            .Add(component => component.Changes, new[] { new PolicyChange { Policy = TeamPolicy.ReviewTypes, To = record, ChangedBy = "Lina Haddad" } }));
+        IRenderedComponent<ActivitySentence> returned = Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry,
+            new ActivityView(DefaultServerAnswers.SAAD, DateTimeOffset.UnixEpoch, ActivityKind.ReturnedOnApprovalToIntake, null, "Art", null)));
+
+        Assert.Contains("Rework", list.Markup);
+        Assert.Contains("Never", list.Markup);
+        Assert.Contains("Art", returned.Markup);
+    }
+
     private static ReviewTypeView Type((long Id, long TeamId, string TeamName) owned) => new(owned.Id, owned.TeamId, owned.TeamName, ReviewKind.WorkReview,
-        $"{owned.TeamName} check", VerdictNames.Standard, DefaultReviewer.PersonBefore, 2, ApprovalRule.All, null, false);
+        $"{owned.TeamName} check", VerdictNames.Standard, DefaultReviewer.PersonBefore, 2, ApprovalRule.All, null, false, DecisionNames.Standard);
 }

@@ -70,6 +70,29 @@ internal partial class AddReviewTypes : Migration
             nullable: false,
             defaultValue: "");
 
+        migrationBuilder.AddColumn<string>(
+            name: "outcomes_declined",
+            table: "decision_requests",
+            type: "character varying(50)",
+            maxLength: 50,
+            nullable: false,
+            defaultValue: "");
+
+        migrationBuilder.AddColumn<bool>(
+            name: "outcomes_is_decline_hidden",
+            table: "decision_requests",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
+        migrationBuilder.AddColumn<string>(
+            name: "outcomes_revision_asked",
+            table: "decision_requests",
+            type: "character varying(50)",
+            maxLength: 50,
+            nullable: false,
+            defaultValue: "");
+
         migrationBuilder.AddColumn<long>(
             name: "type_id",
             table: "decision_requests",
@@ -98,6 +121,9 @@ internal partial class AddReviewTypes : Migration
                 rule = table.Column<int>(type: "integer", nullable: false),
                 approvals_asked = table.Column<int>(type: "integer", nullable: true),
                 is_required = table.Column<bool>(type: "boolean", nullable: false),
+                outcomes_declined = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                outcomes_is_decline_hidden = table.Column<bool>(type: "boolean", nullable: false),
+                outcomes_revision_asked = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                 verdicts_approve = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                 verdicts_is_reject_hidden = table.Column<bool>(type: "boolean", nullable: false),
                 verdicts_reject = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
@@ -157,6 +183,18 @@ internal partial class AddReviewTypes : Migration
         migrationBuilder.DropColumn(
             name: "verdicts_request_changes",
             table: "deliverables");
+
+        migrationBuilder.DropColumn(
+            name: "outcomes_declined",
+            table: "decision_requests");
+
+        migrationBuilder.DropColumn(
+            name: "outcomes_is_decline_hidden",
+            table: "decision_requests");
+
+        migrationBuilder.DropColumn(
+            name: "outcomes_revision_asked",
+            table: "decision_requests");
 
         migrationBuilder.DropColumn(
             name: "type_id",

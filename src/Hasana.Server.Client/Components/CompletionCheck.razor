@@ -12,7 +12,7 @@
     </button>
     @if (_isOpen && CanEdit)
     {
-        <StatusMenu IdPrefix="@IdPrefix" TaskId="Task.Id" Status="Task.Status" TypeName="Task.StatusName" IsReviewed="Task.IsReviewed" OnPick="OnStatus" OnClose="Close"/>
+        <StatusMenu IdPrefix="@IdPrefix" TaskId="Task.Id" Status="Task.Status" TypeName="@Task.StatusName" IsReviewed="Task.IsReviewed" OnPick="OnStatus" OnClose="Close"/>
     }
 </div>
 

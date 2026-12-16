@@ -89,7 +89,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
     {
         DecisionRights rights = decision.RightsFor(viewer);
         return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
-            decision.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == decision.CurrentRound)).ToList(),
+            decision.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == decision.CurrentRound) with { Names = decision.Outcomes }).ToList(),
             rights.CanAnswer,
             rights.CanChange,
             rights.CanAskAgain,

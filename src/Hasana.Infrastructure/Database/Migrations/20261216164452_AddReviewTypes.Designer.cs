@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261216162740_AddReviewTypes")]
+[Migration("20261216164452_AddReviewTypes")]
 partial class AddReviewTypes
 {
     /// <inheritdoc />
@@ -1261,6 +1261,27 @@ partial class AddReviewTypes
                     .HasColumnType("integer")
                     .HasColumnName("version");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Outcomes", "Hasana.Domain.Reviews.DecisionRequest.Outcomes#DecisionNames", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Declined")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_declined");
+
+                        b1.Property<bool>("IsDeclineHidden")
+                            .HasColumnType("boolean")
+                            .HasColumnName("outcomes_is_decline_hidden");
+
+                        b1.Property<string>("RevisionAsked")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_revision_asked");
+                    });
+
                 b.HasKey("Id")
                     .HasName("pk_decision_requests");
 
@@ -1627,6 +1648,27 @@ partial class AddReviewTypes
                 b.Property<long>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Outcomes", "Hasana.Domain.Reviews.ReviewType.Outcomes#DecisionNames", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Declined")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_declined");
+
+                        b1.Property<bool>("IsDeclineHidden")
+                            .HasColumnType("boolean")
+                            .HasColumnName("outcomes_is_decline_hidden");
+
+                        b1.Property<string>("RevisionAsked")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_revision_asked");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Verdicts", "Hasana.Domain.Reviews.ReviewType.Verdicts#VerdictNames", b1 =>
                     {

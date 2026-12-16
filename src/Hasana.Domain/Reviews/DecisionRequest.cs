@@ -27,6 +27,9 @@ public sealed class DecisionRequest : ITaskScoped
     /// <summary>The name of that Review type when it was asked; empty for none.</summary>
     [StringLength(ReviewType.MAX_NAME_LENGTH)] public string TypeName { get; set; } = string.Empty;
 
+    /// <summary>The words for sending it back and declining it.</summary>
+    public DecisionNames Outcomes { get; set; } = DecisionNames.Standard;
+
     /// <summary>The rounds, the first one first.</summary>
     public List<DecisionRound> Rounds { get; set; } = new();
 
@@ -137,6 +140,9 @@ public sealed class DecisionRequest : ITaskScoped
 
         if (attempt.Version != Version)
             return DecisionDenial.Changed;
+
+        if (attempt.Outcome == DecisionOutcome.Declined && Outcomes.IsDeclineHidden)
+            return DecisionDenial.DeclineNotOffered;
 
         return attempt.Outcome == DecisionOutcome.OptionPicked && CurrentRound.Options.All(option => option.Id != attempt.OptionId)
             ? DecisionDenial.UnknownOption

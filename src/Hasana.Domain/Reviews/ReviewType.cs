@@ -21,6 +21,9 @@ public sealed class ReviewType
     /// <summary>The words for the verdicts of a Work review type.</summary>
     public VerdictNames Verdicts { get; set; } = VerdictNames.Standard;
 
+    /// <summary>The words for the decisions of a Decision request type.</summary>
+    public DecisionNames Outcomes { get; set; } = DecisionNames.Standard;
+
     public DefaultReviewer DefaultReviewer { get; set; }
 
     /// <summary>How many working days ahead the Review due date or answer-by date is.</summary>

@@ -145,6 +145,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             .SingleOrDefault(offered => offered.Id == choice.TypeId && offered.Kind == ReviewKind.DecisionRequest) ?? throw new RefusedException(Refusal.UnknownReviewType);
         request.TypeId = type.Id;
         request.TypeName = type.Name;
+        request.Outcomes = type.Outcomes with { };
     }
 
     private static DecisionRequest Require(TaskReviewState state, long decisionId) =>
@@ -156,6 +157,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         DecisionDenial.NotWaiting => Refusal.DecisionNotWaiting,
         DecisionDenial.Changed => Refusal.DecisionChanged,
         DecisionDenial.UnknownOption => Refusal.UnknownOption,
+        DecisionDenial.DeclineNotOffered => Refusal.DeclineNotOffered,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 

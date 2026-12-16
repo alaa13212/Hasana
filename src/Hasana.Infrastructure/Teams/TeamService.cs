@@ -278,6 +278,14 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
                 Reject = form.IsRejectHidden ? string.Empty : form.RejectName.Trim(),
                 IsRejectHidden = form.IsRejectHidden,
             };
+        type.Outcomes = isWork
+            ? DecisionNames.Standard
+            : new DecisionNames
+            {
+                RevisionAsked = form.RevisionName.Trim(),
+                Declined = form.IsDeclineHidden ? string.Empty : form.DeclineName.Trim(),
+                IsDeclineHidden = form.IsDeclineHidden,
+            };
         type.DefaultReviewer = form.DefaultReviewer;
         type.DueWorkingDays = form.DueWorkingDays;
         type.Rule = isWork ? form.Rule : ApprovalRule.All;
@@ -287,7 +295,8 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
 
     /// <summary>A type as the policy change list keeps it: the values in the order <see cref="ReviewTypeRecord" /> reads them.</summary>
     private static string[] RecordOf(ReviewType type) => new ReviewTypeRecord(type.Name, type.Kind, type.Verdicts.Approve, type.Verdicts.RequestChanges, type.Verdicts.Reject,
-        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired).ToValues();
+        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired,
+        type.Outcomes.RevisionAsked, type.Outcomes.Declined, type.Outcomes.IsDeclineHidden).ToValues();
 
     private async Task<IReadOnlyList<ReviewTypeView>> ReadReviewTypesAsync(long teamId, CancellationToken cancellationToken)
     {

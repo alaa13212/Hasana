@@ -13,4 +13,7 @@ public enum DecisionDenial
 
     /// <summary>The round offers no such option.</summary>
     UnknownOption,
+
+    /// <summary>The Review type the request was asked with leaves declining out.</summary>
+    DeclineNotOffered,
 }

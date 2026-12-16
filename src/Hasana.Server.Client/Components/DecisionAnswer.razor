@@ -11,6 +11,10 @@
     {
         <UserText Text="@Round.Answer" IsBlock="true"/>
     }
+    else if (Round.Names?.Of(Round.Outcome!.Value) is { Length: > 0 } named)
+    {
+        <p class="font-medium"><UserText Text="@named"/></p>
+    }
     else
     {
         <p class="font-medium">@Localizer[Round.Outcome == DecisionOutcome.Declined ? "ProposalDeclined" : "RevisionAsked"]</p>

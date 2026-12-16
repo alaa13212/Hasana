@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216162740_AddReviewTypes";
+    public override string LastMigrationId => "20261216164452_AddReviewTypes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1263,6 +1263,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("version");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Outcomes", "Hasana.Domain.Reviews.DecisionRequest.Outcomes#DecisionNames", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Declined")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_declined");
+
+                        b1.Property<bool>("IsDeclineHidden")
+                            .HasColumnType("boolean")
+                            .HasColumnName("outcomes_is_decline_hidden");
+
+                        b1.Property<string>("RevisionAsked")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_revision_asked");
+                    });
+
                 b.HasKey("Id")
                     .HasName("pk_decision_requests");
 
@@ -1629,6 +1650,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Outcomes", "Hasana.Domain.Reviews.ReviewType.Outcomes#DecisionNames", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Declined")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_declined");
+
+                        b1.Property<bool>("IsDeclineHidden")
+                            .HasColumnType("boolean")
+                            .HasColumnName("outcomes_is_decline_hidden");
+
+                        b1.Property<string>("RevisionAsked")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("outcomes_revision_asked");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Verdicts", "Hasana.Domain.Reviews.ReviewType.Verdicts#VerdictNames", b1 =>
                     {

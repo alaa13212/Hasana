@@ -32,11 +32,11 @@
     [Parameter]
     public bool IsReviewed { get; set; }
 
-    /// <summary>Runs with the status picked, unless it is the one the task has.</summary>
     /// <summary>The name of the Review type the current status shows; null for none.</summary>
     [Parameter]
     public string? TypeName { get; set; }
 
+    /// <summary>Runs with the status picked, unless it is the one the task has.</summary>
     [Parameter]
     public EventCallback<WorkStatus> OnPick { get; set; }
 

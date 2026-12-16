@@ -28,6 +28,13 @@
 }
 else
 {
+    <TextField Id="@($"{Id}-revise")" Label="@Localizer["RevisionVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(DecisionOutcome.RevisionAsked)"
+               @bind-Value="Form.RevisionName"/>
+    <ToggleField Id="@($"{Id}-hide-decline")" Label="@Localizer["HideDecline"]" @bind-Value="Form.IsDeclineHidden"/>
+    @if (!Form.IsDeclineHidden)
+    {
+        <TextField Id="@($"{Id}-decline")" Label="@Localizer["DeclineVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(DecisionOutcome.Declined)" @bind-Value="Form.DeclineName"/>
+    }
     <ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
 }
 

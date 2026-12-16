@@ -5,12 +5,12 @@
 <div class="@($"dropdown {(_isOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscape">
     <button id="task-status" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="true" aria-expanded="@(_isOpen ? "true" : "false")"
             aria-label="@Localizer["ChangeStatus", TypeName ?? Localizer.Name(Status)]" @onclick="() => _isOpen = !_isOpen">
-        <StatusBadge Status="Status" TypeName="TypeName"/>
+        <StatusBadge Status="Status" TypeName="@TypeName"/>
         <Icon Name="IconName.ChevronDown" Class="size-3.5"/>
     </button>
     @if (_isOpen)
     {
-        <StatusMenu IdPrefix="picker-" TaskId="TaskId" Status="Status" TypeName="TypeName" IsReviewed="IsReviewed" OnPick="OnStatus" OnClose="Close"/>
+        <StatusMenu IdPrefix="picker-" TaskId="TaskId" Status="Status" TypeName="@TypeName" IsReviewed="IsReviewed" OnPick="OnStatus" OnClose="Close"/>
     }
 </div>
 

@@ -63,7 +63,8 @@
     private Task SaveAsync(ReviewTypeForm form) => TeamService.SaveReviewTypeAsync(form, CancellationToken.None);
 
     private static ReviewTypeRecord RecordOf(ReviewTypeView type) => new(type.Name, type.Kind, type.Verdicts.Approve, type.Verdicts.RequestChanges, type.Verdicts.Reject,
-        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired);
+        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired,
+        type.Outcomes.RevisionAsked, type.Outcomes.Declined, type.Outcomes.IsDeclineHidden);
 
     private ReviewTypeForm FormFor(ReviewTypeView type) =>
         _forms.TryGetValue(type.Id, out ReviewTypeForm? form) ? form : _forms[type.Id] = new ReviewTypeForm
@@ -81,6 +82,9 @@
             Rule = type.Rule,
             ApprovalsAsked = type.ApprovalsAsked,
             IsRequired = type.IsRequired,
+            RevisionName = type.Outcomes.RevisionAsked,
+            DeclineName = type.Outcomes.Declined,
+            IsDeclineHidden = type.Outcomes.IsDeclineHidden,
         };
 
     private RenderFragment RemoveMessage(ReviewTypeView type) => builder => Localizer.WithUserText("RemoveReviewTypeConfirm", type.Name)(builder);
