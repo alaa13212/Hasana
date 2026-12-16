@@ -1233,12 +1233,6 @@
   <data name="DiffRemovedBlankLine" xml:space="preserve">
     <value>Removed blank line</value>
   </data>
-  <data name="DiffAddedLine" xml:space="preserve">
-    <value>Added line</value>
-  </data>
-  <data name="DiffRemovedLine" xml:space="preserve">
-    <value>Removed line</value>
-  </data>
   <data name="DiffAddedLineBreak" xml:space="preserve">
     <value>Added line break</value>
   </data>

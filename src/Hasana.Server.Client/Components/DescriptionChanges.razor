@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Microsoft.AspNetCore.Components.Rendering
 @using Hasana.Application.Activity
 @using Hasana.Domain.Activity
 @using Hasana.Server.Client.Browser
@@ -46,7 +47,7 @@
 }
 
 @code {
-    private readonly HashSet<int> _opened = new();
+    private readonly HashSet<int> _openedFolds = new();
     private DescriptionDiff? _diff;
     private long? _shownRevision;
     private bool _isOpened;
@@ -73,7 +74,7 @@
         _isOpened = false;
         _isCopied = false;
         _diff = null;
-        _opened.Clear();
+        _openedFolds.Clear();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
@@ -81,8 +82,13 @@
         if (!_isOpened)
             return;
 
-        _diff = await History.GetDescriptionChangesAsync(TaskId, Entry.RevisionId!.Value, cancellationToken);
-        _opened.Clear();
+        long revisionId = Entry.RevisionId!.Value;
+        DescriptionDiff diff = await History.GetDescriptionChangesAsync(TaskId, revisionId, cancellationToken);
+        if (revisionId != _shownRevision)
+            return;
+
+        _diff = diff;
+        _openedFolds.Clear();
         _isCopied = false;
     }
 
@@ -101,8 +107,8 @@
 
     private void Toggle(int index)
     {
-        if (!_opened.Remove(index))
-            _opened.Add(index);
+        if (!_openedFolds.Remove(index))
+            _openedFolds.Add(index);
     }
 
     private string FoldId(int index) => $"{DialogId}-fold-{index}";
@@ -111,7 +117,7 @@
         @<text>
             @if (line.Folded is { } folded)
             {
-                bool isOpened = _opened.Contains(index);
+                bool isOpened = _openedFolds.Contains(index);
 
                 <div class="diff-hidden">
                     <button type="button" aria-expanded="@(isOpened ? "true" : "false")" aria-controls="@FoldId(index)" @onclick="() => Toggle(index)">@Localizer["DiffUnchangedLines", folded.Count]</button>
@@ -169,7 +175,7 @@
         builder.CloseElement();
     };
 
-    private void ShowBreak(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder, DiffKind kind)
+    private void ShowBreak(RenderTreeBuilder builder, DiffKind kind)
     {
         builder.OpenElement(4, "span");
         builder.AddAttribute(5, "class", "diff-break");

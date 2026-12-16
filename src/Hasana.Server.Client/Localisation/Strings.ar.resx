@@ -1233,12 +1233,6 @@
   <data name="DiffRemovedBlankLine" xml:space="preserve">
     <value>سطر فارغ محذوف</value>
   </data>
-  <data name="DiffAddedLine" xml:space="preserve">
-    <value>سطر مضاف</value>
-  </data>
-  <data name="DiffRemovedLine" xml:space="preserve">
-    <value>سطر محذوف</value>
-  </data>
   <data name="DiffAddedLineBreak" xml:space="preserve">
     <value>فاصل سطر مضاف</value>
   </data>

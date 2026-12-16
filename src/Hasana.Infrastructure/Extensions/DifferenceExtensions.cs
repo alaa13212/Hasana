@@ -6,7 +6,7 @@ internal static class DifferenceExtensions
     private const int MAX_EDITS = 1_000;
 
     /// <summary>
-    ///     The steps that turn <paramref name="before" /> into <paramref name="after" />, in order. When more than 1,000 items differ, the
+    ///     The steps that turn <paramref name="before" /> into <paramref name="after" />, in order. When the lists differ too much to compare, the
     ///     middle of the lists, between what they share at the start and at the end, is removed whole and added whole.
     /// </summary>
     public static IReadOnlyList<ListEdit> EditsTo(this int[] before, int[] after, CancellationToken cancellationToken)

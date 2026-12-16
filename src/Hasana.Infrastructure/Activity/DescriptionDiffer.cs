@@ -14,6 +14,7 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
     private const int CONTEXT_LINES = 2;
     private const int MIN_FOLDED_LINES = 2;
     private const char NEW_LINE = '\n';
+    private const string NEW_LINE_WORD = "\n";
 
     private readonly Vocabulary _lineVocabulary = new();
     private bool _isInName;
@@ -180,7 +181,7 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
             cancellationToken.ThrowIfCancellationRequested();
             string word = words[edit.Kind == ListEditKind.Add ? newWords[edit.Index] : oldWords[edit.Index]];
             DiffKind kind = edit.Kind switch { ListEditKind.Add => DiffKind.Added, ListEditKind.Remove => DiffKind.Removed, _ => DiffKind.Same };
-            if (word == "\n" && kind == DiffKind.Same)
+            if (word == NEW_LINE_WORD && kind == DiffKind.Same)
                 rows.EndRow();
             else
                 rows.Add(kind, word);
