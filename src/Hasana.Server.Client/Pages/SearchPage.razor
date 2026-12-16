@@ -19,65 +19,69 @@
         {
             <p id="search-hint" class="text-muted">@Localizer["SearchHint"]</p>
         }
-        else if (_results is null)
-        {
-            <p>@Localizer["Loading"]</p>
-        }
         else
         {
             <RefusalAlert Refusal="Refusal"/>
 
-            @if (ShownKind is not null)
+            @if (_results is null)
             {
-                <a id="search-all-results" class="link text-sm" href="@SearchPage.PathOf(Text)">@Localizer["AllResults"]</a>
+                @if (Refusal is null)
+                {
+                    <p>@Localizer["Loading"]</p>
+                }
             }
-
-            @if (_results.IsEmpty)
+            else
             {
-                <p id="search-empty" class="text-muted">@Localizer.WithUserText("NoSearchResults", Text)</p>
+                @if (ShownKind is not null)
+                {
+                    <a id="search-all-results" class="link text-sm" href="@SearchPage.PathOf(Text)">@Localizer["AllResults"]</a>
+                }
+
+                @if (_results.IsEmpty)
+                {
+                    <p id="search-empty" class="text-muted">@Localizer.WithUserText("NoSearchResults", Text)</p>
+                }
+
+                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@SeeAllOf(SearchKind.Task)" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
+                    <ItemTemplate Context="task">
+                        <TaskListRow Name="@task.Name" Status="task.Status" Href="@SearchPage.PathOf(Text, ShownKind, task.Id)" IsOpen="task.Id == _openTaskId">
+                            @if (task.ProjectName is not null)
+                            {
+                                <UserText Text="@task.ProjectName"/>
+                            }
+                        </TaskListRow>
+                    </ItemTemplate>
+                </SearchSection>
+
+                <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@SeeAllOf(SearchKind.Project)" ItemId="@(project => $"search-project-{project.Id}")" ItemClass="@(_ => "row-linked")">
+                    <ItemTemplate Context="project">
+                        <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                        <div class="list-col-grow flex min-w-0 flex-col">
+                            <a class="row-link font-medium" href="@ProjectLink.PathOf(project.Id)"><UserText Text="@project.Name"/></a>
+                            <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", project.TeamName)</span>
+                        </div>
+                    </ItemTemplate>
+                </SearchSection>
+
+                <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" ItemId="@(team => $"search-team-{team.Id}")" ItemClass="@(_ => "row-linked")">
+                    <ItemTemplate Context="team">
+                        <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
+                        <div class="list-col-grow flex min-w-0 flex-col">
+                            <a class="row-link font-medium" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a>
+                        </div>
+                    </ItemTemplate>
+                </SearchSection>
+
+                <SearchSection TItem="PersonSummary" Kind="SearchKind.Person" Group="_results.People" SeeAllHref="@SeeAllOf(SearchKind.Person)" ItemId="@(person => $"search-person-{person.Id}")">
+                    <ItemTemplate Context="person">
+                        <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                        <div class="list-col-grow flex min-w-0 flex-col">
+                            <span class="font-medium"><UserText Text="@person.Name"/></span>
+                            <span class="text-muted text-sm"><UserText Text="@person.Email"/></span>
+                        </div>
+                    </ItemTemplate>
+                </SearchSection>
             }
-
-            <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@SeeAllOf(SearchKind.Task)" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
-                <ItemTemplate Context="task">
-                    <div class="list-col-grow flex min-w-0 flex-col">
-                        <a class="row-link link-hover font-medium" href="@SearchPage.PathOf(Text, ShownKind, task.Id)" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
-                        @if (task.ProjectName is not null)
-                        {
-                            <span class="text-muted text-sm"><UserText Text="@task.ProjectName"/></span>
-                        }
-                    </div>
-                    <StatusBadge Status="task.Status"/>
-                </ItemTemplate>
-            </SearchSection>
-
-            <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@SeeAllOf(SearchKind.Project)" ItemId="@(project => $"search-project-{project.Id}")" ItemClass="@(_ => "row-linked")">
-                <ItemTemplate Context="project">
-                    <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
-                    <div class="list-col-grow flex min-w-0 flex-col">
-                        <a class="row-link font-medium" href="@ProjectLink.PathOf(project.Id)"><UserText Text="@project.Name"/></a>
-                        <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
-                    </div>
-                </ItemTemplate>
-            </SearchSection>
-
-            <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" ItemId="@(team => $"search-team-{team.Id}")" ItemClass="@(_ => "row-linked")">
-                <ItemTemplate Context="team">
-                    <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
-                    <div class="list-col-grow flex min-w-0 flex-col">
-                        <a class="row-link font-medium" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a>
-                    </div>
-                </ItemTemplate>
-            </SearchSection>
-
-            <SearchSection TItem="PersonSummary" Kind="SearchKind.Person" Group="_results.People" SeeAllHref="@SeeAllOf(SearchKind.Person)" ItemId="@(person => $"search-person-{person.Id}")">
-                <ItemTemplate Context="person">
-                    <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
-                    <div class="list-col-grow flex min-w-0 flex-col">
-                        <span class="font-medium"><UserText Text="@person.Name"/></span>
-                        <span class="text-muted text-sm"><UserText Text="@person.Email"/></span>
-                    </div>
-                </ItemTemplate>
-            </SearchSection>
         }
     </ChildContent>
     <Pane>
@@ -105,7 +109,7 @@
     [Parameter, SupplyParameterFromQuery(Name = TEXT_QUERY)]
     public string? Text { get; set; }
 
-    /// <summary>The kind whose every result the address shows; none for the first few of each kind.</summary>
+    /// <summary>The kind whose most results the address shows; none for the first few of each kind.</summary>
     [Parameter, SupplyParameterFromQuery(Name = KIND_QUERY)]
     public string? Kind { get; set; }
 
@@ -113,26 +117,25 @@
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
 
-    private SearchKind? ShownKind => Enum.TryParse(Kind, true, out SearchKind kind) && Enum.IsDefined(kind) ? kind : null;
+    private SearchKind? ShownKind => ParseKind(Kind);
 
     private long? OpenProjectId => _results?.Tasks.Items.FirstOrDefault(task => task.Id == _openTaskId)?.ProjectId;
 
-    /// <summary>The address of a search for <paramref name="text" />.</summary>
-    public static string PathOf(string? text) => $"{ROUTE}?{TEXT_QUERY}={Uri.EscapeDataString(text ?? string.Empty)}";
-
-    /// <summary>The address of a search for <paramref name="text" /> that shows every result of <paramref name="kind" />.</summary>
-    public static string PathOf(string? text, SearchKind kind) => $"{PathOf(text)}&{KIND_QUERY}={kind.ToString().ToLowerInvariant()}";
-
-    /// <summary>The address of a search for <paramref name="text" /> with the task <paramref name="taskId" /> open beside the results.</summary>
-    public static string PathOf(string? text, SearchKind? kind, long taskId)
+    /// <summary>The address of a search for <paramref name="text" /> that shows the most results of <paramref name="kind" />, or the first few of each kind when it is null.</summary>
+    public static string PathOf(string? text, SearchKind? kind = null)
     {
-        string path = kind.HasValue ? PathOf(text, kind.Value) : PathOf(text);
-        return $"{path}&{TASK_QUERY}={taskId}";
+        string path = $"{ROUTE}?{TEXT_QUERY}={Uri.EscapeDataString(text ?? string.Empty)}";
+        return kind is { } shown ? $"{path}&{KIND_QUERY}={shown.ToString().ToLowerInvariant()}" : path;
     }
 
+    /// <summary>The address of a search for <paramref name="text" /> and <paramref name="kind" /> with the task <paramref name="taskId" /> open beside the results.</summary>
+    public static string PathOf(string? text, SearchKind? kind, long taskId) => $"{PathOf(text, kind)}&{TASK_QUERY}={taskId}";
+
     /// <summary>Whether the page open in <paramref name="navigation" /> is the search page.</summary>
-    public static bool IsSearching(NavigationManager navigation) =>
-        navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0].TrimEnd('/') == ROUTE.TrimStart('/');
+    public static bool IsSearching(NavigationManager navigation) => navigation.PagePath() == ROUTE.TrimStart('/');
+
+    /// <summary>The kind whose most results the page open in <paramref name="navigation" /> shows; null for none.</summary>
+    public static SearchKind? KindOf(NavigationManager navigation) => IsSearching(navigation) ? ParseKind(HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[KIND_QUERY]) : null;
 
     /// <summary>The words the page open in <paramref name="navigation" /> searches for.</summary>
     public static string TextOf(NavigationManager navigation) => HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[TEXT_QUERY] ?? string.Empty;
@@ -146,17 +149,22 @@
 
         _loadedText = Text;
         _loadedKind = ShownKind;
-        _results = null;
-        if (!string.IsNullOrWhiteSpace(Text))
-            await LoadAsync();
+        if (string.IsNullOrWhiteSpace(Text))
+            return;
+
+        await LoadAsync();
+        if (Refusal is not null)
+            _results = null;
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _results = await Search.SearchAsync(new SearchForm { Text = Text ?? string.Empty, Kind = ShownKind }, cancellationToken);
 
+    private static SearchKind? ParseKind(string? kind) => Enum.TryParse(kind, true, out SearchKind parsed) && Enum.IsDefined(parsed) ? parsed : null;
+
     private string? SeeAllOf(SearchKind kind) => ShownKind is null ? SearchPage.PathOf(Text, kind) : null;
 
     private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
 
-    private void Close() => Navigation.NavigateTo(ShownKind is { } kind ? PathOf(Text, kind) : PathOf(Text));
+    private void Close() => Navigation.NavigateTo(PathOf(Text, ShownKind));
 }

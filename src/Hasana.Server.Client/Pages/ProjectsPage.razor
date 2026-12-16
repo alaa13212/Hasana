@@ -38,7 +38,7 @@
         <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
         <div class="list-col-grow flex min-w-0 flex-col">
             <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
-            <span class="text-muted text-sm">@Localizer["OwnedBy", project.TeamName]</span>
+            <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", project.TeamName)</span>
         </div>
         <span class="badge hidden sm:inline-flex">@Localizer.Name(project.Kind)</span>
         <VisibilityBadge Visibility="project.Visibility"/>

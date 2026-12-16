@@ -3,7 +3,7 @@ using Hasana.Application.Validation;
 
 namespace Hasana.Application.Search;
 
-/// <summary>What a search asks: the words to find and, to see every result of one kind, which kind.</summary>
+/// <summary>What a search asks: the words to find and, to see more results of one kind, which kind.</summary>
 public sealed class SearchForm
 {
     /// <summary>The longest search text a search takes.</summary>
@@ -18,6 +18,6 @@ public sealed class SearchForm
     [MaxTextLength(Refusal.SearchTooLong, MAX_TEXT_LENGTH)]
     public string Text { get; set; } = string.Empty;
 
-    /// <summary>The kind to show every result of; null to show the first few of each kind.</summary>
+    /// <summary>The kind to show up to <see cref="MAX_COUNT" /> results of; null to show the first few of each kind.</summary>
     public SearchKind? Kind { get; set; }
 }

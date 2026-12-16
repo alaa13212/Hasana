@@ -2,6 +2,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
@@ -12,6 +13,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -65,6 +67,7 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal("Mona Al-Saud", page.Find("#search-person-8 .font-medium").TextContent);
         Assert.Equal("mona@alnoor.example", page.Find("#search-person-8 .text-muted").TextContent);
         Assert.Empty(page.FindAll("#search-person-8 a"));
+        Assert.Equal("Art", page.Find("#search-project-1 .text-sm bdi[dir=auto]").TextContent);
         Assert.Equal(ProjectLink.PathOf(1), page.Find("#search-project-1 a").GetAttribute("href"));
         Assert.Equal(TeamLink.PathOf(3), page.Find("#search-team-3 a").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-empty"));
@@ -72,7 +75,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_completed_task_is_dimmed_and_a_result_with_no_text_that_matched_shows_only_the_task()
+    public void A_completed_task_is_dimmed_and_a_task_shows_its_project_and_status_under_its_name()
     {
         UseLanguage("en");
 
@@ -83,17 +86,65 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .text-muted, .badge").Select(part => part.TextContent));
     }
 
-    [Fact]
-    public void Showing_one_kind_lists_its_results_with_a_way_back_and_says_when_only_the_first_are_shown()
+    [Theory]
+    [InlineData("en", "Showing the first 2 of 7.", "All results")]
+    [InlineData("ar", "يظهر أول 2 من 7.", "كل النتائج")]
+    public void Showing_one_kind_lists_its_results_with_a_way_back_and_says_when_only_the_first_are_shown(string code, string showingFirst, string allResults)
     {
-        UseLanguage("en");
+        UseLanguage(code);
 
         IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig", SearchKind.Task));
 
         Assert.Equal(SearchKind.Task, Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default))).Kind);
         Assert.Empty(page.FindAll("#search-task-all"));
-        Assert.Equal("Showing the first 2 of 7.", page.Find("#search-task p.text-muted").TextContent);
+        Assert.Equal(showingFirst, page.Find("section#search-task > p.text-muted").TextContent);
+        Assert.Equal(allResults, page.Find("#search-all-results").TextContent);
         Assert.EndsWith("/search?q=rig", page.Find("#search-all-results").GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("en", "Search for at most 200 characters.")]
+    [InlineData("ar", "ابحث بما لا يزيد على 200 حرف.")]
+    public void A_refused_search_says_why_and_does_not_keep_loading(string code, string message)
+    {
+        UseLanguage(code);
+        Server.Refuse<ISearchService>(service => service.SearchAsync(default!, default), Refusal.SearchTooLong);
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf(new string('a', SearchForm.MAX_TEXT_LENGTH + 1)));
+
+        Assert.Equal(message, page.Find("[role=alert]").TextContent);
+        Assert.DoesNotContain(code == "en" ? "Loading" : "جار", page.Markup);
+        Assert.Empty(page.FindAll("section"));
+    }
+
+    [Fact]
+    public void The_results_stay_until_the_next_ones_arrive()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+        TaskCompletionSource<SearchResults> next = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.PathOf("rigs"));
+
+        Assert.Equal("Set up the rig", page.Find("#search-task-21 a").TextContent);
+        Assert.DoesNotContain("Loading", page.Markup);
+        next.SetResult(SearchResults.Empty);
+        page.WaitForAssertion(() => Assert.Equal("Nothing matches “rigs”.", page.Find("#search-empty").TextContent));
+    }
+
+    [Fact]
+    public void Typing_while_one_kind_is_shown_goes_on_searching_that_kind()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        Show(SearchPage.PathOf("rig", SearchKind.Task));
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("rigs");
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        box.WaitForAssertion(() => Assert.EndsWith("/search?q=rigs&kind=task", Services.GetRequiredService<NavigationManager>().Uri));
     }
 
     [Theory]
@@ -148,18 +199,41 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Typing_in_the_search_box_opens_the_search_and_goes_on_searching_in_place()
+    public void Typing_in_the_search_box_searches_once_typing_pauses_and_goes_on_searching_in_place()
     {
         UseLanguage("en");
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
         box.Find("#search-box").Input("ri");
+        clock.Advance(TimeSpan.FromMilliseconds(100));
         box.Find("#search-box").Input("rig & ٣");
+        clock.Advance(TimeSpan.FromMilliseconds(250));
 
-        Assert.EndsWith("/search?q=rig%20%26%20%D9%A3", navigation.Uri);
+        Assert.DoesNotContain("/search", navigation.Uri);
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        box.WaitForAssertion(() => Assert.EndsWith("/search?q=rig%20%26%20%D9%A3", navigation.Uri));
+        Assert.Single(navigation.History);
+        box.Find("#search-box").Input("rig & ٣ x");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        box.WaitForAssertion(() => Assert.EndsWith("%20x", navigation.Uri));
         Assert.True(navigation.History.First().Options.ReplaceHistoryEntry);
-        Assert.Equal("rig & ٣", box.Find("#search-box").GetAttribute("value"));
+        Assert.Equal("rig & ٣ x", box.Find("#search-box").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Pressing_enter_in_the_search_box_searches_at_once()
+    {
+        UseLanguage("en");
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("rig");
+        box.Find("form").Submit();
+
+        Assert.EndsWith("/search?q=rig", Services.GetRequiredService<BunitNavigationManager>().Uri);
     }
 
     [Fact]

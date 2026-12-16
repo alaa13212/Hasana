@@ -68,6 +68,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Equal("/projects/2", page.Find("#projects li:nth-child(1) a").GetAttribute("href"));
         Assert.Equal("Backlog", page.Find("#projects li:nth-child(1) .badge").TextContent);
         Assert.Equal("Owned by Art", page.Find("#projects li:nth-child(1) .text-sm").TextContent);
+        Assert.Equal("Art", page.Find("#projects li:nth-child(1) .text-sm bdi[dir=auto]").TextContent);
         Assert.Equal("Delivery project", page.Find("#projects li:nth-child(2) .badge").TextContent);
     }
 

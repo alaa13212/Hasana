@@ -1,9 +1,10 @@
 @using Hasana.Application.Search
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
+@inject TimeProvider Clock
 @implements IDisposable
 
-<form role="search" class="w-full max-w-lg" @onsubmit="Submit">
+<form role="search" class="w-full max-w-lg" @onsubmit="Search">
     <label class="input input-sm w-full rounded-full bg-base-200">
         <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
         <input id="search-box" type="search" class="grow" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
@@ -12,9 +13,16 @@
 </form>
 
 @code {
-    private string _text = string.Empty;
+    private static readonly TimeSpan TYPING_PAUSE = TimeSpan.FromMilliseconds(300);
 
-    public void Dispose() => Navigation.LocationChanged -= ReadLocation;
+    private string _text = string.Empty;
+    private CancellationTokenSource? _typing;
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= ReadLocation;
+        CancelTyping();
+    }
 
     protected override void OnInitialized()
     {
@@ -29,13 +37,35 @@
         StateHasChanged();
     }
 
-    private void Typed(ChangeEventArgs args)
+    /// <summary>Searches once typing has paused.</summary>
+    private async Task Typed(ChangeEventArgs args)
     {
         _text = args.Value?.ToString() ?? string.Empty;
+        CancelTyping();
+        _typing = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(TYPING_PAUSE, Clock, _typing.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
         Search();
     }
 
-    private void Submit() => Search();
+    /// <summary>Searches now for the words in the box, keeping the kind the page shows.</summary>
+    private void Search()
+    {
+        CancelTyping();
+        Navigation.NavigateTo(SearchPage.PathOf(_text, SearchPage.KindOf(Navigation)), replace: SearchPage.IsSearching(Navigation));
+    }
 
-    private void Search() => Navigation.NavigateTo(SearchPage.PathOf(_text), replace: SearchPage.IsSearching(Navigation));
+    private void CancelTyping()
+    {
+        _typing?.Cancel();
+        _typing?.Dispose();
+        _typing = null;
+    }
 }

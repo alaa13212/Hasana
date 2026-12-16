@@ -2,7 +2,10 @@
 
 <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
     <a class="row-link font-medium" href="@Href" aria-current="@(IsOpen ? "true" : null)"><UserText Text="@Name"/></a>
-    <p class="text-muted text-sm flex flex-wrap gap-x-3">@ChildContent</p>
+    @if (ChildContent is not null)
+    {
+        <p class="text-muted text-sm flex flex-wrap gap-x-3">@ChildContent</p>
+    }
 </div>
 <StatusBadge Status="Status"/>
 
@@ -23,7 +26,7 @@
     [Parameter]
     public bool IsOpen { get; set; }
 
-    /// <summary>The people named under the task's name.</summary>
-    [Parameter, EditorRequired]
-    public RenderFragment ChildContent { get; set; } = null!;
+    /// <summary>What is shown under the task's name, such as the people on it or its project; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 }

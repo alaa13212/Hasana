@@ -23,7 +23,8 @@ namespace Hasana.Infrastructure.Database;
 
 internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
-    private static readonly string[] SEARCH_EXTENSIONS = ["pg_trgm", "unaccent"];
+    private const string TRIGRAM_EXTENSION = "pg_trgm";
+    private const string UNACCENT_EXTENSION = "unaccent";
 
     public DbSet<Job> Jobs => Set<Job>();
 
@@ -177,7 +178,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasPostgresExtension(SEARCH_EXTENSIONS[0]).HasPostgresExtension(SEARCH_EXTENSIONS[1]);
+        modelBuilder.HasPostgresExtension(TRIGRAM_EXTENSION).HasPostgresExtension(UNACCENT_EXTENSION);
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.Unaccent))!).HasName(SearchFunctions.UNACCENT_NAME);
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.PrefixQuery))!).HasName(SearchFunctions.PREFIX_QUERY_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
