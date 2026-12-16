@@ -132,8 +132,8 @@
             @if (review.CanChange)
             {
                 <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" Model="_request"
-                            Send="ChangeAsync" OnAccepted="ChangedAsync">
-                    <ReviewRequestFields Request="_request" Options="_options" Review="review"/>
+                            Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="() => Abandon(review)">
+                    <ReviewRequestFields Request="_request" Options="_options" Review="review" Prefill="Prefill"/>
                 </FormDialog>
             }
             @if (review.CanCancel)
@@ -207,8 +207,18 @@
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
         }).ToList();
-        if (_guard.ShouldFill(JsonSerializer.Serialize(standing), JsonSerializer.Serialize(_request.Deliverables)))
+        if (_guard.ShouldFill(Print(standing), Print(_request.Deliverables)))
             _request.Deliverables = standing;
+    }
+
+    private static string Print(List<DeliverableForm> deliverables) => JsonSerializer.Serialize(deliverables);
+
+    private void Prefill(Action write) => _guard.Prefill(() => Print(_request.Deliverables), write);
+
+    private void Abandon(WorkReviewView review)
+    {
+        _guard.Forget();
+        Fill(review);
     }
 
     private RouteDeliverableForm RouteFormFor(long deliverableId) =>

@@ -57,6 +57,10 @@
     [Parameter]
     public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
 
+    /// <summary>Runs a write these fields make in the form themselves.</summary>
+    [Parameter]
+    public Action<Action> Prefill { get; set; } = write => write();
+
     /// <summary>Nobody, then everyone who can be asked.</summary>
     private IReadOnlyList<long?> DeciderIds => [null, .. Deciders.Select(person => (long?)person.Id)];
 
@@ -68,8 +72,8 @@
     /// <summary>Puts the default date in a form that names none, once the calendar is read.</summary>
     protected override void OnParametersSet()
     {
-        if (_calendar is { } calendar)
-            Form.AnswerBy ??= calendar.AddWorkingDays(calendar.Today, DecisionRound.DEFAULT_ANSWER_WORKING_DAYS);
+        if (_calendar is { } calendar && Form.AnswerBy is null)
+            Prefill(() => Form.AnswerBy = calendar.AddWorkingDays(calendar.Today, DecisionRound.DEFAULT_ANSWER_WORKING_DAYS));
     }
 
     private string DeciderText(long? personId) =>

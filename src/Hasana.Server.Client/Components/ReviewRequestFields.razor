@@ -54,10 +54,14 @@
     [Parameter]
     public WorkReviewView? Review { get; set; }
 
+    /// <summary>Runs a write these fields make in the form themselves.</summary>
+    [Parameter]
+    public Action<Action> Prefill { get; set; } = write => write();
+
     protected override void OnParametersSet()
     {
-        foreach (DeliverableForm part in Request.Deliverables)
-            Seat(part);
+        foreach (DeliverableForm part in Request.Deliverables.Where(part => RequiredOn(part).Except(part.ReviewerIds).Any()))
+            Prefill(() => Seat(part));
     }
 
     /// <summary>The required reviewers a deliverable cannot leave out: none when it is optional, and never whoever submitted its current round.</summary>

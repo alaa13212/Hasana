@@ -45,7 +45,7 @@
                             <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>
                         </span>
                         <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                    IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(field.Id)">
+                                    IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(field.Id)" OnClosed="() => Abandon(field)">
                             <TextField Id="@($"edit-field-{field.Id}-name")" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                             @if (field.Kind == CustomFieldKind.Dropdown)
                             {
@@ -84,7 +84,7 @@
     private readonly NewCustomFieldForm _new = new();
     private readonly CloneFieldForm _copy = new();
     private readonly Dictionary<long, EditCustomFieldForm> _edits = new();
-    private readonly Dictionary<long, LiveGuard<string>> _guards = new();
+    private readonly LiveGuards<string> _guards = new();
     private IReadOnlyList<CustomFieldSummary> _fields = [];
     private IReadOnlyList<CloneableField> _cloneable = [];
     private ElementReference _root;
@@ -143,7 +143,7 @@
     {
         EditCustomFieldForm form = EditOf(field.Id);
         List<FieldOptionAnswer> options = field.Options.Select(option => new FieldOptionAnswer(option.Id, option.Name)).ToList();
-        if (!GuardOf(field.Id).ShouldFill(Print(field.Name, options), Print(form.Name, form.Options)))
+        if (!_guards[field.Id].ShouldFill(Print(field.Name, options), Print(form.Name, form.Options)))
             return;
 
         form.Name = field.Name;
@@ -152,12 +152,15 @@
 
     private static string Print(string name, IEnumerable<FieldOptionAnswer> options) => JsonSerializer.Serialize(new { name, options });
 
-    private LiveGuard<string> GuardOf(long fieldId) =>
-        _guards.TryGetValue(fieldId, out LiveGuard<string>? guard) ? guard : _guards[fieldId] = new LiveGuard<string>();
+    private void Abandon(CustomFieldSummary field)
+    {
+        _guards[field.Id].Forget();
+        FillEdit(field);
+    }
 
     private Task EditedAsync(long fieldId)
     {
-        GuardOf(fieldId).Forget();
+        _guards[fieldId].Forget();
         return ReloadAsync();
     }
 

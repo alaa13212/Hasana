@@ -51,15 +51,15 @@
         @if (Decision.CanChange)
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil"
-                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
+                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
-                        Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams"/>
+                        Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)
@@ -95,8 +95,17 @@
 
     private IReadOnlyList<long?> RouteCandidateIds => [null, .. _routeCandidates.Select(person => (long?)person.Id)];
 
-    /// <summary>Puts the request as it stands in the form, unless it stands as it did when the form was last filled.</summary>
     protected override async Task OnParametersSetAsync()
+    {
+        Fill();
+        if (Decision.CanRoute)
+            _routeCandidates = await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, CancellationToken.None);
+    }
+
+    private static string Print(DecisionRequestForm form) => JsonSerializer.Serialize(form);
+
+    /// <summary>Puts the request as it stands in the form, leaving what is being changed there.</summary>
+    private void Fill()
     {
         bool isDeciderOffered = Round.Decider is { } decider && Deciders.Any(person => person.Id == decider.Id);
         DecisionRequestForm standing = new()
@@ -111,13 +120,18 @@
             AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
             IsRequired = Decision.IsRequired,
         };
-        string print = JsonSerializer.Serialize(standing);
-        string typed = JsonSerializer.Serialize(_form);
+        string print = Print(standing);
+        string typed = Print(_form);
         if (_guard.ShouldFill(print, typed) && print != typed)
             _form = standing;
+    }
 
-        if (Decision.CanRoute)
-            _routeCandidates = await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, CancellationToken.None);
+    private void Prefill(Action write) => _guard.Prefill(() => Print(_form), write);
+
+    private void Abandon()
+    {
+        _guard.Forget();
+        Fill();
     }
 
     private string RouteCandidateText(long? personId) =>

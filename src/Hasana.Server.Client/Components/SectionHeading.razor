@@ -19,7 +19,7 @@
     {
         <span class="section-tools">
             <FormDialog Id="@($"{IdPrefix}edit-{SectionId}")" Title="@Localizer["EditNamed", Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                        Model="_rename" Send="Rename" OnAccepted="RenamedAsync">
+                        Model="_rename" Send="Rename" OnAccepted="RenamedAsync" OnClosed="Abandon">
                 <TextField Id="@($"{IdPrefix}edit-{SectionId}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
             </FormDialog>
             <ActionButton Id="@($"{IdPrefix}remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
@@ -84,8 +84,19 @@
     {
         _rename.OwnerId = OwnerId;
         _rename.SectionId = SectionId;
+        Fill();
+    }
+
+    private void Fill()
+    {
         if (_guard.ShouldFill(Name, _rename.Name))
             _rename.Name = Name;
+    }
+
+    private void Abandon()
+    {
+        _guard.Forget();
+        Fill();
     }
 
     private Task RenamedAsync()

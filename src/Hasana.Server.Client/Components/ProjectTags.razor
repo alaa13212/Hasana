@@ -20,7 +20,7 @@
                 @{ EditTagForm edit = EditOf(tag.Id); }
                 <span class="list-col-grow min-w-0"><TagChip Name="@tag.Name" Colour="tag.Colour"/></span>
                 <FormDialog @key="tag.Id" Id="@($"edit-tag-{tag.Id}")" Title="@Localizer["EditNamed", tag.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                            IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(tag.Id)">
+                            IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(tag.Id)" OnClosed="() => Abandon(tag)">
                     <TextField Id="@($"edit-tag-{tag.Id}-name")" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                     <EnumField TEnum="TagColour" Id="@($"edit-tag-{tag.Id}-colour")" Label="@Localizer["TagColourLabel"]" @bind-Value="edit.Colour"/>
                     <div><TagChip Name="@edit.Name" Colour="edit.Colour"/></div>
@@ -39,7 +39,7 @@
 @code {
     private readonly NewProjectTagForm _new = new();
     private readonly Dictionary<long, EditTagForm> _edits = new();
-    private readonly Dictionary<long, LiveGuard<(string, TagColour)>> _guards = new();
+    private readonly LiveGuards<(string, TagColour)> _guards = new();
     private IReadOnlyList<ProjectTagView>? _tags;
 
     /// <summary>The id of the project whose tags are managed.</summary>
@@ -61,19 +61,22 @@
     private void FillEdit(ProjectTagView tag)
     {
         EditTagForm form = EditOf(tag.Id);
-        if (!GuardOf(tag.Id).ShouldFill((tag.Name, tag.Colour), (form.Name, form.Colour)))
+        if (!_guards[tag.Id].ShouldFill((tag.Name, tag.Colour), (form.Name, form.Colour)))
             return;
 
         form.Name = tag.Name;
         form.Colour = tag.Colour;
     }
 
-    private LiveGuard<(string, TagColour)> GuardOf(long tagId) =>
-        _guards.TryGetValue(tagId, out LiveGuard<(string, TagColour)>? guard) ? guard : _guards[tagId] = new LiveGuard<(string, TagColour)>();
+    private void Abandon(ProjectTagView tag)
+    {
+        _guards[tag.Id].Forget();
+        FillEdit(tag);
+    }
 
     private Task EditedAsync(long tagId)
     {
-        GuardOf(tagId).Forget();
+        _guards[tagId].Forget();
         return ReloadAsync();
     }
 
