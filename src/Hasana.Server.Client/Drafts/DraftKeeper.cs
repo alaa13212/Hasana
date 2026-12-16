@@ -24,6 +24,7 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
     private IAsyncDisposable? _hiddenWatch;
     private bool _isStarted;
     private bool _isHeld;
+    private bool _isDisposed;
 
     /// <summary>The version of the draft the editor shows; 0 when none stands.</summary>
     public long Version { get; private set; }
@@ -121,7 +122,14 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
     }
 
     /// <summary>Saves what is left whenever <paramref name="page" /> is hidden or left.</summary>
-    public async Task SaveWhenHiddenAsync(IBrowserDocument page) => _hiddenWatch = await page.WatchHiddenAsync(SaveAsync);
+    public async Task SaveWhenHiddenAsync(IBrowserDocument page)
+    {
+        IAsyncDisposable watch = await page.WatchHiddenAsync(SaveAsync);
+        if (_isDisposed)
+            await watch.DisposeAsync();
+        else
+            _hiddenWatch = watch;
+    }
 
     public void Resume()
     {
@@ -197,6 +205,7 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
     /// <summary>Stops listening to the page and saves what is left as the editor closes.</summary>
     public async ValueTask DisposeAsync()
     {
+        _isDisposed = true;
         if (_hiddenWatch is not null)
             await _hiddenWatch.DisposeAsync();
 

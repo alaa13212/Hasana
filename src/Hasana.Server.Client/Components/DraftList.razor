@@ -42,7 +42,7 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null
         ? []
-        : [new(LiveItemKind.Drafts, Me.Id), .. (_drafts ?? []).Select(draft => new LiveItem(LiveItemKind.Task, draft.TaskId))];
+        : [new(LiveItemKind.Drafts, Me.Id), LiveItem.ProjectList, .. (_drafts ?? []).Select(draft => new LiveItem(LiveItemKind.Task, draft.TaskId))];
 
     /// <summary>Reads the list again after the task beside it changed.</summary>
     public Task RefreshAsync() => ReloadAsync();

@@ -10,12 +10,16 @@ internal sealed class StubBrowserDocument : IBrowserDocument
 
     public int Watchers => _watchers.Count;
 
+    /// <summary>Completes when the page can be listened to.</summary>
+    public Task Ready { get; set; } = Task.CompletedTask;
+
     public Task SetLanguageAsync(Language language) => Task.CompletedTask;
 
-    public Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden)
+    public async Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden)
     {
+        await Ready;
         _watchers.Add(hidden);
-        return Task.FromResult<IAsyncDisposable>(new Stop(() => _watchers.Remove(hidden)));
+        return new Stop(() => _watchers.Remove(hidden));
     }
 
     /// <summary>Hides the page, as switching tabs or closing one would.</summary>

@@ -475,6 +475,34 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Assert.Empty(home.FindAll("#draft-21-comment"));
     }
 
+    [Fact]
+    public async Task A_listed_draft_goes_when_access_to_its_project_changes()
+    {
+        UseLanguage("en");
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
+            [new DraftSummary(21, "Set up the rig", DraftKind.Comment, "Half", 0, _clock.GetUtcNow())]);
+        IRenderedComponent<Home> home = ShowHome();
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), []);
+
+        await home.InvokeAsync(() => _changes.RaiseAsync(LiveItem.ProjectList));
+
+        home.WaitForAssertion(() => Assert.Empty(home.FindAll("#draft-21-comment")));
+    }
+
+    [Fact]
+    public async Task An_editor_closed_before_the_page_is_listened_to_leaves_no_listener()
+    {
+        UseLanguage("en");
+        TaskCompletionSource ready = new();
+        _page.Ready = ready.Task;
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+
+        await DisposeComponentsAsync();
+        await composer.InvokeAsync(ready.SetResult);
+
+        Assert.Equal(0, _page.Watchers);
+    }
+
     private static (string, DraftKind, long) Saved(SaveDraftForm form) => (form.Text, form.Kind, form.BaseVersion);
 
     private static bool IsLocked<TComponent>(IRenderedComponent<TComponent> screen, string field) where TComponent : IComponent =>
