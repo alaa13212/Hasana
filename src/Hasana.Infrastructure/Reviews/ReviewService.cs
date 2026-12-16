@@ -328,9 +328,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         List<TypeOffer> offers = (await types.ReadOfferedAsync(task, cancellationToken))
             .Where(offered => offered.Type.Id == typeId && offered.Type.Kind == ReviewKind.WorkReview)
             .ToList();
-        if (offers is not [TypeOffer offer])
+        if (offers.Count != 1)
             throw new RefusedException(Refusal.UnknownReviewType);
 
+        TypeOffer offer = offers[0];
         ReviewType type = offer.Type;
         Deliverable? existing = state.Work?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == typeId);
         long authorId = session.RequirePersonId();
