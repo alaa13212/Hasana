@@ -22,7 +22,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (pause is null)
         {
             if (isPaused)
-                db.DueDatePauses.Add(new DueDatePause { TaskId = task.Id, PausedAt = clock.GetUtcNow() });
+                db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
 
             return;
         }
@@ -38,14 +38,14 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     }
 
     private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>
-        db.DueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId && pause.ResumedAt == null, cancellationToken);
+        db.OpenDueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId, cancellationToken);
 
     /// <summary>Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off.</summary>
     private async Task ResumeAsync(Resumption resumption, CancellationToken cancellationToken)
     {
         (TaskItem task, DueDatePause pause, bool isCalledOff) = resumption;
-        WorkingCalendar calendar = new(await calendars.GetCalendarSettingsAsync(cancellationToken), clock);
-        int days = pause.Resume(calendar, isCalledOff ? 0 : 1);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        int days = pause.Resume(calendar, isCalledOff ? 0 : DueDatePause.LEAST_DAYS_WHEN_ANSWERED);
         if (task.IsClosed || days == 0)
             return;
 
@@ -54,7 +54,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             activity.Record(task, new ActivityChange(ActivityKind.DueDateExtended, change.From.ToIsoDate(), change.To.ToIsoDate()));
 
         if (change.DidPassRequested)
-            await notices.ProduceDueDateChangeAsync(task, change, cancellationToken);
+            await notices.ProduceDueDateExtendedAsync(task, cancellationToken);
     }
 
     /// <summary>A pause of a task to end, and whether what was asked was called off.</summary>

@@ -2889,4 +2889,25 @@
   <data name="WaitedDaysOther" xml:space="preserve">
     <value>منذ {0} يوم عمل</value>
   </data>
+  <data name="AskedLateDaysZero" xml:space="preserve">
+    <value>طُرح السؤال في موعده</value>
+  </data>
+  <data name="AskedLateDaysOne" xml:space="preserve">
+    <value>طُرح السؤال متأخرًا بيوم عمل</value>
+  </data>
+  <data name="AskedLateDaysTwo" xml:space="preserve">
+    <value>طُرح السؤال متأخرًا بيومَي عمل</value>
+  </data>
+  <data name="AskedLateDaysFew" xml:space="preserve">
+    <value>طُرح السؤال متأخرًا بـ{0} أيام عمل</value>
+  </data>
+  <data name="AskedLateDaysMany" xml:space="preserve">
+    <value>طُرح السؤال متأخرًا بـ{0} يومَ عمل</value>
+  </data>
+  <data name="AskedLateDaysOther" xml:space="preserve">
+    <value>طُرح السؤال متأخرًا بـ{0} يوم عمل</value>
+  </data>
+  <data name="PauseWaitingOnFirst" xml:space="preserve">
+    <value>بانتظار</value>
+  </data>
 </root>

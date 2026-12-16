@@ -25,6 +25,13 @@ internal partial class AddDueDatePausesAndReviewDueDates : Migration
             nullable: false,
             defaultValue: new DateOnly(1, 1, 1));
 
+        migrationBuilder.AddColumn<DateTimeOffset>(
+            name: "due_started_at",
+            table: "review_rounds",
+            type: "timestamp with time zone",
+            nullable: false,
+            defaultValue: new DateTimeOffset(new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)));
+
         migrationBuilder.AddColumn<int>(
             name: "due_working_days",
             table: "review_rounds",
@@ -55,6 +62,13 @@ internal partial class AddDueDatePausesAndReviewDueDates : Migration
             table: "review_reviewers",
             type: "date",
             nullable: true);
+
+        migrationBuilder.AddColumn<DateTimeOffset>(
+            name: "answer_started_at",
+            table: "decision_rounds",
+            type: "timestamp with time zone",
+            nullable: false,
+            defaultValue: new DateTimeOffset(new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)));
 
         migrationBuilder.AddColumn<int>(
             name: "answer_working_days",
@@ -90,7 +104,8 @@ internal partial class AddDueDatePausesAndReviewDueDates : Migration
                 task_id = table.Column<long>(type: "bigint", nullable: false),
                 paused_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 resumed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                due_date_changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                due_date_changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                late_days = table.Column<int>(type: "integer", nullable: true)
             },
             constraints: table =>
             {
@@ -124,6 +139,10 @@ internal partial class AddDueDatePausesAndReviewDueDates : Migration
             table: "review_rounds");
 
         migrationBuilder.DropColumn(
+            name: "due_started_at",
+            table: "review_rounds");
+
+        migrationBuilder.DropColumn(
             name: "due_working_days",
             table: "review_rounds");
 
@@ -142,6 +161,10 @@ internal partial class AddDueDatePausesAndReviewDueDates : Migration
         migrationBuilder.DropColumn(
             name: "late_reminded_for",
             table: "review_reviewers");
+
+        migrationBuilder.DropColumn(
+            name: "answer_started_at",
+            table: "decision_rounds");
 
         migrationBuilder.DropColumn(
             name: "answer_working_days",

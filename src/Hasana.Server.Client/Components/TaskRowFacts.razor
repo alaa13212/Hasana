@@ -1,12 +1,12 @@
 @using Hasana.Application.Tasks
 
+<TaskDateFacts Task="Task"/>
 <span class="task-assignee">
     @if (Task.Assignee is { } assignee)
     {
         <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
     }
 </span>
-<TaskDateFacts Task="Task"/>
 <StatusBadge Status="Task.Status"/>
 
 @code {

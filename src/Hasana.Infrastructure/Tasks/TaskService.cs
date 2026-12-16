@@ -70,8 +70,7 @@ internal sealed class TaskService(
         await db.HandOffs.Include(handOff => handOff.Person).Where(handOff => handOff.TaskId == taskId).LoadAsync(cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         bool isReadThroughProject = await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == taskId, cancellationToken);
-        CalendarSettings calendarSettings = await calendar.GetCalendarSettingsAsync(cancellationToken);
-        WorkingCalendar workingCalendar = new(calendarSettings, clock);
+        WorkingCalendar workingCalendar = await calendar.ReadCalendarAsync(clock, cancellationToken);
         List<SectionView> subtasks = await ReadSubtasksAsync(taskId, new TaskRowsReader(scope, workingCalendar.Today), cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
@@ -80,7 +79,7 @@ internal sealed class TaskService(
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
         WorkReviewView? review = await reviews.ReadAsync(task, canChange, cancellationToken);
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
-        DueDatePause? pause = task.IsClosed ? null : await db.DueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId && item.ResumedAt == null, cancellationToken);
+        DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             canChange, subtasks,
@@ -101,7 +100,7 @@ internal sealed class TaskService(
             task.MayChangeDueDate(callerId, teamRights),
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
-            pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, task.DueDate, review, decisions, workingCalendar)));
+            pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)

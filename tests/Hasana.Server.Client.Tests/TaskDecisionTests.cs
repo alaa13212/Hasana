@@ -257,7 +257,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         UseLanguage(language);
         TeamSummary design = new(3, "Design", null, TeamRights.NONE);
         Server.Answer<IDecisionRequestService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), [DefaultServerAnswers.OMAR]);
-        DecisionRoundView unrouted = new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), null, QUESTION, string.Empty, new DateOnly(2026, 12, 3), [], ASKED, Team: design);
+        DecisionRoundView unrouted = new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), null, QUESTION, string.Empty, new(new DateOnly(2026, 12, 3), 2), [], ASKED, Team: design);
         Asked(new DecisionRequestView(DECISION, 3, true, true, true, false, [unrouted], CanRoute: true));
 
         IRenderedComponent<TaskPane> pane = Show();
@@ -275,7 +275,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     private static ActivityView Entry(ActivityKind kind) => new(new(8, "Mona Al-Saud", "mona@alnoor.example"), ASKED, kind, null, QUESTION, null);
 
     private static DecisionRoundView Round(DecisionOutcome? outcome, string answer) =>
-        new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), DefaultServerAnswers.SARA, QUESTION, "Two quotes came in.", new DateOnly(2026, 12, 3),
+        new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), DefaultServerAnswers.SARA, QUESTION, "Two quotes came in.", new(new DateOnly(2026, 12, 3), 2),
             [new(31, "Vendor A", "Cheaper, slower."), new(32, "Vendor B", string.Empty, outcome == DecisionOutcome.OptionPicked)],
             ASKED, outcome, answer, outcome is null ? null : ASKED.AddDays(1));
 

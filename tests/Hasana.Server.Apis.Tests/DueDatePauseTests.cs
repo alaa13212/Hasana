@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Hasana.Application.Activity;
+using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
@@ -246,8 +247,97 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await RequestAsync(_sara);
         await VerdictAsync(_sara, Verdict.RequestChanges);
 
-        Assert.Contains(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDateChanged && item.TaskId == task);
-        Assert.Contains(await ItemsAsync(_lead, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDatePassedRequested && item.TaskId == task);
+        foreach (TestWorkspace.Member told in new[] { _huda, _lead })
+        {
+            InboxItemView notice = Assert.Single(await ItemsAsync(told, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDateExtendedPastRequested && item.TaskId == task);
+            Assert.DoesNotContain("Sara", notice.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_Requester_and_the_lead_are_told_of_an_automatic_move_even_when_they_end_the_pause(bool isLead)
+    {
+        TestWorkspace.Member ender = isLead ? _lead : _huda;
+        long task = await _huda.QuickAddAsync(await _huda.CreateProjectAsync("Asks", _art), "Asked for");
+        await _huda.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = task, Date = Day(10) }, Ct);
+        await _huda.AssignTeamAsync(task, _art);
+        await _lead.AssignAsync(task, _mona.Id);
+        _task = task;
+        await RequestAsync(ender);
+        await VerdictAsync(ender, Verdict.RequestChanges);
+
+        Assert.Single(await ItemsAsync(ender, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDateExtendedPastRequested);
+    }
+
+    [Theory]
+    [InlineData(9, 17, 2)]
+    [InlineData(17, 9, 0)]
+    public async Task The_late_days_stay_as_they_were_when_the_Due_date_is_changed_during_the_pause(int due, int changed, int late)
+    {
+        await DueOnAsync(due);
+        GoTo(13);
+        await RequestAsync(_sara);
+        await DueOnAsync(changed);
+
+        Assert.Equal(late, (await DetailAsync()).Pause!.LateDays);
+    }
+
+    [Fact]
+    public async Task A_later_round_after_routing_and_an_extension_counts_from_when_the_date_started_over()
+    {
+        long design = await _workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member designLead = await _workspace.AddPersonToAsync("Zayd Ali", (design, TeamRole.Lead));
+        TestWorkspace.Member designer = await _workspace.AddPersonToAsync("Nadia Omar", (design, TeamRole.Member));
+        await RequestAsync(new DeliverableForm { TeamId = design });
+        GoTo(15);
+        await designLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id, TargetId = designer.Id }, Ct);
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm
+        {
+            TaskId = _task,
+            Deliverables = [new DeliverableForm { Id = (await OnlyAsync()).Id, ReviewerIds = [designer.Id], DueDate = Day(20) }],
+        }, Ct);
+        await VerdictAsync(designer, Verdict.RequestChanges);
+        await ResubmitAsync();
+
+        Assert.Equal(Day(20), (await OnlyAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task A_later_round_gets_at_least_one_working_day_when_the_earlier_date_was_today()
+    {
+        await RequestAsync(new DeliverableForm { ReviewerIds = [_sara.Id], DueDate = Day(8) });
+        await VerdictAsync(_sara, Verdict.RequestChanges);
+        await ResubmitAsync();
+
+        Assert.Equal(Day(9), (await OnlyAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task An_approved_deliverable_that_waits_again_for_a_changed_file_starts_its_Review_due_date_over()
+    {
+        await RequestAsync(new DeliverableForm { Name = "Code", ReviewerIds = [_sara.Id] }, new DeliverableForm { Name = "Video", ReviewerIds = [_huda.Id] });
+        await VerdictAsync(_sara, (Verdict.Approve, "Code"));
+        GoTo(14);
+        DeliverableView code = (await DetailAsync()).Review!.Deliverables.Single(deliverable => deliverable.Name == "Code");
+        await _workspace.Server.Api<IAttachmentService>(_mona.Browser).AddLinkAsync(
+            new NewLinkForm { Place = new AttachmentPlace { TaskId = _task, DeliverableId = code.Id, Round = 1 }, Url = "https://files.example/draft" }, Ct);
+
+        DeliverableView waiting = (await DetailAsync()).Review!.Deliverables.Single(deliverable => deliverable.Name == "Code");
+        Assert.Equal((Day(16), false), (waiting.DueDate, waiting.IsLate));
+    }
+
+    [Fact]
+    public async Task A_person_gets_one_reminder_of_a_kind_for_a_task_however_many_deliverables_are_due()
+    {
+        await RequestAsync(new DeliverableForm { Name = "Code", ReviewerIds = [_sara.Id] }, new DeliverableForm { Name = "Video", ReviewerIds = [_sara.Id] });
+        GoTo(13);
+        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewLate));
+        await WaitForAsync(_mona, (InboxQueue.Activity, NoticeKind.ReviewLateForAuthor));
+
+        Assert.Single(await ItemsAsync(_sara, InboxQueue.ReviewsForMe), item => item.Kind == NoticeKind.ReviewLate);
+        Assert.Single(await ItemsAsync(_mona, InboxQueue.Activity), item => item.Kind == NoticeKind.ReviewLateForAuthor);
     }
 
     [Fact]
@@ -339,7 +429,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await Decisions(_sara).DecideAsync(new DecideForm { TaskId = _task, DecisionRequestId = late.Id, Version = late.Version, Outcome = DecisionOutcome.RevisionAsked, Answer = "Which?" }, Ct);
         await Decisions(_mona).AskAsync(new DecisionRequestForm { TaskId = _task, DecisionRequestId = late.Id, Question = "Which colour?", DeciderId = _sara.Id }, Ct);
 
-        Assert.Equal(Day(17), (await DetailAsync()).DecisionRequests![0].Rounds[^1].AnswerBy);
+        Assert.Equal(Day(17), (await DetailAsync()).DecisionRequests![0].Rounds[^1].AnswerDue.Date);
     }
 
     [Fact]

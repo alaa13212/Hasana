@@ -37,7 +37,7 @@
             </span>
             @if (Detail.IsLate)
             {
-                <span id="task-late-badge" class="badge badge-error badge-sm">@Localizer["Late"]</span>
+                <LateBadge Id="task-late-badge"/>
             }
             @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
             {

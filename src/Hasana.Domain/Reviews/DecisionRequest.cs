@@ -43,7 +43,7 @@ public sealed class DecisionRequest : ITaskScoped
     /// <summary>Starts the next round, asking <paramref name="terms" />.</summary>
     public void Ask(DecisionTerms terms, DecisionStart start)
     {
-        DecisionRound round = new() { Number = Rounds.Count + 1, AuthorId = start.AuthorId, AskedAt = start.At };
+        DecisionRound round = new() { Number = Rounds.Count + 1, AuthorId = start.AuthorId, AskedAt = start.At, AnswerStartedAt = start.At };
         Rounds.Add(round);
         Change(terms);
     }
@@ -55,14 +55,13 @@ public sealed class DecisionRequest : ITaskScoped
         if (round.DeciderId != terms.DeciderId || round.TeamId != terms.TeamId)
             round.ForgetReminders();
 
-        if (round.AnswerBy != terms.AnswerBy)
-            round.AnswerWorkingDays = terms.AnswerWorkingDays;
+        if (round.AnswerBy != terms.AnswerDue.Date)
+            round.SetAnswerDue(terms.AnswerDue);
 
         round.Question = terms.Question;
         round.Context = terms.Context;
         round.DeciderId = terms.DeciderId;
         round.TeamId = terms.TeamId;
-        round.AnswerBy = terms.AnswerBy;
         List<DecisionOption> before = round.Options.ToList();
         round.Options.Clear();
         foreach ((int index, DecisionOptionTerms option) in terms.Options.Index())
@@ -92,7 +91,8 @@ public sealed class DecisionRequest : ITaskScoped
     /// <summary>Gives whoever is asked now the same working days again, from today.</summary>
     public void StartAnswerByOver(WorkingCalendar calendar)
     {
-        CurrentRound.AnswerBy = calendar.AddWorkingDays(calendar.Today, CurrentRound.AnswerWorkingDays);
+        CurrentRound.SetAnswerDue(ReviewDue.Again(calendar, CurrentRound.AnswerWorkingDays));
+        CurrentRound.AnswerStartedAt = calendar.Now;
         Version++;
     }
 
@@ -103,29 +103,19 @@ public sealed class DecisionRequest : ITaskScoped
     public IReadOnlyList<Reminder> TakeReminders(WorkingCalendar calendar)
     {
         DecisionRound round = CurrentRound;
-        DateOnly today = calendar.Today;
-        if (!IsWaiting || today < calendar.WorkingDayBefore(round.AnswerBy))
+        if (!IsWaiting || ReminderWindow.Of(round.AnswerBy, calendar) is not { } window)
             return [];
 
-        bool isLate = today > round.AnswerBy;
         List<Reminder> reminders = new();
-        if ((isLate ? round.LateRemindedFor : round.DueSoonRemindedFor) != round.AnswerBy)
+        if (window.Take(round))
         {
-            if (isLate)
-                round.LateRemindedFor = round.AnswerBy;
-            else
-                round.DueSoonRemindedFor = round.AnswerBy;
-
             reminders.Add(round.TeamId is { } teamId
-                ? new Reminder(isLate ? NoticeKind.TeamDecisionLate : NoticeKind.TeamDecisionDueSoon, round.AuthorId, TeamId: teamId)
-                : new Reminder(isLate ? NoticeKind.DecisionLate : NoticeKind.DecisionDueSoon, round.AuthorId, round.DeciderId));
+                ? new Reminder(window.IsLate ? NoticeKind.TeamDecisionLate : NoticeKind.TeamDecisionDueSoon, round.AuthorId, TeamId: teamId)
+                : new Reminder(window.IsLate ? NoticeKind.DecisionLate : NoticeKind.DecisionDueSoon, round.AuthorId, round.DeciderId));
         }
 
-        if (isLate && round.AuthorLateRemindedFor != round.AnswerBy)
-        {
-            round.AuthorLateRemindedFor = round.AnswerBy;
+        if (window.TakeForAuthor(round))
             reminders.Add(new Reminder(NoticeKind.DecisionLateForAuthor, round.AuthorId, round.AuthorId));
-        }
 
         return reminders;
     }

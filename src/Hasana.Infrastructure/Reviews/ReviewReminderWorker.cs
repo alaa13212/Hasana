@@ -1,8 +1,8 @@
-using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -22,13 +22,9 @@ internal sealed class ReviewReminderWorker(IServiceScopeFactory scopes, TimeProv
     protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         HasanaDbContext db = services.GetRequiredService<HasanaDbContext>();
-        CalendarSettings? settings = await db.Organisations.AsNoTracking()
-            .Select(organisation => new CalendarSettings(organisation.WorkWeek, organisation.TimeZone))
-            .SingleOrDefaultAsync(cancellationToken);
-        if (settings is null || settings.WorkWeek.Count == 0)
+        if (await db.FindCalendarAsync(_clock, cancellationToken) is not { } calendar)
             return;
 
-        WorkingCalendar calendar = new(settings, _clock);
         DateOnly today = calendar.Today;
         DateOnly horizon = today.AddDays(HORIZON_DAYS);
         List<long> taskIds = await db.Tasks.AsNoTracking()
@@ -51,8 +47,7 @@ internal sealed class ReviewReminderWorker(IServiceScopeFactory scopes, TimeProv
                 TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
                 IEnumerable<Reminder> due = (state.Work?.Deliverables ?? []).SelectMany(deliverable => deliverable.TakeReminders(calendar))
                     .Concat(state.DecisionRequests.SelectMany(decision => decision.TakeReminders(calendar)));
-                foreach (Reminder reminder in due.ToList())
-                    await notices.ProduceReminderAsync(task, reminder, cancellationToken);
+                await notices.ProduceRemindersAsync(task, due.ToList(), cancellationToken);
             }, cancellationToken);
         }
     }

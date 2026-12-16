@@ -1,6 +1,8 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Domain.Tests;
 
@@ -11,6 +13,7 @@ public sealed class ReviewedTaskTests
     private const long OMAR = 3;
 
     private static readonly DateTimeOffset NOW = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+    private static readonly WorkingCalendar CALENDAR = new(new CalendarSettings([DayOfWeek.Monday], "UTC"), new FakeTimeProvider(NOW));
 
     [Fact]
     public void Requesting_a_Work_review_moves_the_task_In_review_and_records_the_status_change()
@@ -262,7 +265,7 @@ public sealed class ReviewedTaskTests
         reviewed.GiveVerdict(deliverable, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
         Assert.Equal(WorkStatus.Approved, task.Status);
 
-        ReviewTransition attachmentRemoved = reviewed.ChangeRoundAttachments(deliverable, new RoundAttachmentChange(new ActivityChange(ActivityKind.ReviewAttachmentRemoved, From: "a.png"), NOW));
+        ReviewTransition attachmentRemoved = reviewed.ChangeRoundAttachments(deliverable, new RoundAttachmentChange(new ActivityChange(ActivityKind.ReviewAttachmentRemoved, From: "a.png"), CALENDAR));
         Assert.Equal((WorkStatus.Approved, WorkStatus.InReview), (attachmentRemoved.PreviousStatus, attachmentRemoved.Status));
     }
 
@@ -314,5 +317,5 @@ public sealed class ReviewedTaskTests
         return request;
     }
 
-    private static DecisionTerms DecisionTermsOf(long deciderId) => new("Proceed?", string.Empty, [], deciderId, DateOnly.FromDateTime(NOW.UtcDateTime));
+    private static DecisionTerms DecisionTermsOf(long deciderId) => new("Proceed?", string.Empty, [], deciderId, new ReviewDue(DateOnly.FromDateTime(NOW.UtcDateTime), ReviewDue.DEFAULT_WORKING_DAYS));
 }

@@ -77,7 +77,7 @@
     protected override void OnParametersSet()
     {
         if (_calendar is { } calendar && Form.AnswerBy is null)
-            Prefill(() => Form.AnswerBy = calendar.AddWorkingDays(calendar.Today, AnswerDays));
+            Prefill(() => Form.AnswerBy = ReviewDue.Again(calendar, AnswerDays).Date);
     }
 
     private string DeciderText(long? personId) =>

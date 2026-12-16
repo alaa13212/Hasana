@@ -41,7 +41,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             WorkReview added = new() { TaskId = task.Id };
             db.WorkReviews.Add(added);
             DateTimeOffset now = clock.GetUtcNow();
-            WorkingCalendar calendar = await ReadCalendarAsync(cancellationToken);
+            WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             foreach ((DeliverableForm deliverableForm, DeliverableTerms terms) in form.Deliverables.Zip(asked))
             {
                 Deliverable deliverable = new();
@@ -82,7 +82,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 Deliverable? existing = review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableForm.Id);
                 return (existing, TermsOf(deliverableForm, new Seating(required, existing?.CurrentRound.AuthorId ?? personId)), deliverableForm);
             }).ToList();
-            WorkingCalendar calendar = await ReadCalendarAsync(cancellationToken);
+            WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             Require(asked.Select(pair => pair.Terms).ToList());
             List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id)).ToList();
             if (removed.Any(deliverable => deliverable.HasVerdicts))
@@ -110,7 +110,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                         review.Change(existing, terms);
                         ReviewRound round = existing.CurrentRound;
                         if (deliverableForm.DueDate is { } date && date != round.DueDate)
-                            round.SetDue(calendar.DueOn(round.SubmittedAt, date));
+                            round.SetDue(ReviewDue.On(calendar, (round.DueStartedAt, date)));
 
                         continue;
                     }
@@ -159,7 +159,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.MissingReviewer);
 
         int? approvalsAsked = deliverable.Rule == ApprovalRule.AtLeast && deliverable.ApprovalsAsked is { } asked ? Math.Min(asked, still.Count) : deliverable.ApprovalsAsked;
-        ReviewDue due = (await ReadCalendarAsync(cancellationToken)).DueIn(deliverable.CurrentRound.DueWorkingDays);
+        ReviewDue due = ReviewDue.Again(await calendars.ReadCalendarAsync(clock, cancellationToken), deliverable.CurrentRound.DueWorkingDays);
         ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(
             deliverable,
             new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, approvalsAsked),
@@ -209,7 +209,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 new RoutingValidation(deliverable.TeamId!.Value, deliverable.CurrentRound.AuthorId, targetId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
                 cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName));
-            deliverable.CurrentRound.StartDueOver(await ReadCalendarAsync(cancellationToken));
+            deliverable.CurrentRound.StartDueOver(await calendars.ReadCalendarAsync(clock, cancellationToken));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewRequestedAsync(task, [targetId], cancellationToken);
         }, cancellationToken);
@@ -309,10 +309,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     }
 
     private static ReviewDue DueOf(DeliverableForm form, WorkingCalendar calendar) =>
-        form.DueDate is { } date ? calendar.DueOn(calendar.Now, date) : calendar.DueIn(ReviewDue.DEFAULT_WORKING_DAYS);
-
-    private async Task<WorkingCalendar> ReadCalendarAsync(CancellationToken cancellationToken) =>
-        new(await calendars.GetCalendarSettingsAsync(cancellationToken), clock);
+        form.DueDate is { } date ? ReviewDue.On(calendar, (calendar.Now, date)) : ReviewDue.In(calendar, ReviewDue.DEFAULT_WORKING_DAYS);
 
     private static List<long> NamedIn(RequestApprovalForm form) => form.Deliverables.SelectMany(deliverable => deliverable.ReviewerIds).Distinct().ToList();
 

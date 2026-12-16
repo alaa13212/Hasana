@@ -34,7 +34,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (sentBack is not null)
                 sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
-            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerWorkingDays, cancellationToken), clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId), form, cancellationToken);
+            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerDue.WorkingDays, cancellationToken), clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId), form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
             if (sentBack is null)
                 task.DecisionRequests.Add(request);
@@ -62,7 +62,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (personId == form.DeciderId)
                 throw new RefusedException(Refusal.AuthorCannotDecide);
 
-            DecisionTerms terms = await TermsOfAsync(new Asking(task, personId, round.AnswerBy, round.AskedAt, previousDeciderId), form, cancellationToken);
+            DecisionTerms terms = await TermsOfAsync(new Asking(task, personId, round.AnswerBy, round.AnswerStartedAt, previousDeciderId), form, cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).ChangeDecisionRequest(request, new DecisionChange(terms, form.IsRequired, clock.GetUtcNow()));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             if (terms.DeciderId is { } deciderId && deciderId != previousDeciderId)
@@ -115,7 +115,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
                 new RoutingValidation(request.CurrentRound.TeamId!.Value, request.CurrentRound.AuthorId, targetId, []),
                 cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).RouteDecision(request, new ReviewRouting(targetId, teamName));
-            request.StartAnswerByOver(await ReadCalendarAsync(cancellationToken));
+            request.StartAnswerByOver(await calendars.ReadCalendarAsync(clock, cancellationToken));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceDecisionRequestedAsync(task, targetId, cancellationToken);
         }, cancellationToken);
@@ -149,12 +149,9 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
 
     private async Task<DateOnly> DefaultAnswerByAsync(int? workingDays, CancellationToken cancellationToken)
     {
-        WorkingCalendar calendar = await ReadCalendarAsync(cancellationToken);
-        return calendar.AddWorkingDays(calendar.Today, workingDays ?? ReviewDue.DEFAULT_WORKING_DAYS);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        return ReviewDue.Again(calendar, workingDays ?? ReviewDue.DEFAULT_WORKING_DAYS).Date;
     }
-
-    private async Task<WorkingCalendar> ReadCalendarAsync(CancellationToken cancellationToken) =>
-        new(await calendars.GetCalendarSettingsAsync(cancellationToken), clock);
 
     private async Task TellAskedAsync(TaskItem task, DecisionTerms terms, CancellationToken cancellationToken)
     {
@@ -199,10 +196,10 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             throw new RefusedException(Refusal.DuplicateOption);
 
         DateOnly answerBy = form.AnswerBy ?? asking.AnswerBy;
-        int days = (await ReadCalendarAsync(cancellationToken)).DueOn(asking.AskedAt, answerBy).WorkingDays;
-        return new DecisionTerms(form.Question.Trim(), form.Context.Trim(), options, form.DeciderId, answerBy, form.TeamId, days);
+        ReviewDue due = ReviewDue.On(await calendars.ReadCalendarAsync(clock, cancellationToken), (asking.StartedAt, answerBy));
+        return new DecisionTerms(form.Question.Trim(), form.Context.Trim(), options, form.DeciderId, due, form.TeamId);
     }
 
-    /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, when the round is asked and any kept decider.</summary>
-    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset AskedAt, long? KeptDeciderId = null);
+    /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, when that date last started and any kept decider.</summary>
+    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset StartedAt, long? KeptDeciderId = null);
 }

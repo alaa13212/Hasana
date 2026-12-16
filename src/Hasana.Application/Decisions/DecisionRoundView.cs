@@ -12,12 +12,11 @@ public sealed record DecisionRoundView(
     PersonSummary? Decider,
     string Question,
     string Context,
-    DateOnly AnswerBy,
+    ReviewDue AnswerDue,
     IReadOnlyList<DecisionOptionView> Options,
     DateTimeOffset AskedAt,
     DecisionOutcome? Outcome = null,
     string Answer = "",
     DateTimeOffset? DecidedAt = null,
     IReadOnlyList<AttachmentView>? Attachments = null,
-    TeamSummary? Team = null,
-    int AnswerWorkingDays = 0);
+    TeamSummary? Team = null);

@@ -8,10 +8,11 @@ public sealed record ReviewTransition(
     WorkStatus PreviousStatus,
     WorkStatus Status,
     IReadOnlyList<ActivityChange> Activity,
-    IReadOnlyList<DecisionRequest> WithdrawnRequests)
+    IReadOnlyList<DecisionRequest> WithdrawnRequests,
+    TaskReviewState Reviews)
 {
     /// <summary>Whether the task now waits on reviewers or a decider.</summary>
-    public bool IsAwaited { get; init; }
+    public bool IsAwaited => Reviews.IsAwaited;
 
     /// <summary>Whether the change cancelled or withdrew what was asked, or set the status by hand.</summary>
     public bool IsCalledOff { get; init; }

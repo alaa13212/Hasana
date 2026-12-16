@@ -10,7 +10,7 @@ namespace Hasana.Domain.Reviews;
 /// <summary>One asking of a Decision request: what was asked, of whom, and what they answered.</summary>
 [Index(nameof(RequestId), nameof(Number), IsUnique = true)]
 [Index(nameof(DeciderId))]
-public sealed class DecisionRound : IWorkRecord, ISearchable
+public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthorReminded
 {
     public const int MAX_QUESTION_LENGTH = 500;
 
@@ -44,6 +44,9 @@ public sealed class DecisionRound : IWorkRecord, ISearchable
 
     /// <summary>How many working days <see cref="AnswerBy" /> allows, which a later round gets again.</summary>
     public int AnswerWorkingDays { get; set; }
+
+    /// <summary>When <see cref="AnswerBy" /> last started: on asking, or when it was started over.</summary>
+    public DateTimeOffset AnswerStartedAt { get; set; }
 
     /// <summary>The date the decider or unrouted team was last reminded is near; null until they are.</summary>
     public DateOnly? DueSoonRemindedFor { get; set; }
@@ -81,6 +84,16 @@ public sealed class DecisionRound : IWorkRecord, ISearchable
     public Person? Decider { get; set; }
 
     public Team? Team { get; set; }
+
+    /// <summary><see cref="AnswerBy" /> with the working days it allows.</summary>
+    public ReviewDue AnswerDue => new(AnswerBy, AnswerWorkingDays);
+
+    /// <summary>Takes the date a decision is wanted by.</summary>
+    public void SetAnswerDue(ReviewDue due)
+    {
+        AnswerBy = due.Date;
+        AnswerWorkingDays = due.WorkingDays;
+    }
 
     /// <summary>Forgets who was reminded of the date, for someone newly asked.</summary>
     public void ForgetReminders()

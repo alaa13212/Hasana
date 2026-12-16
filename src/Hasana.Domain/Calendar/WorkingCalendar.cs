@@ -1,5 +1,3 @@
-using Hasana.Domain.Reviews;
-
 namespace Hasana.Domain.Calendar;
 
 /// <summary>Working days in the organisation's work week and time zone.</summary>
@@ -38,12 +36,6 @@ public sealed class WorkingCalendar
         TimeSpan offset = _timeZone.GetUtcOffset(midnight);
         return midnight - DateTime.MinValue < offset ? DateTimeOffset.MinValue : new DateTimeOffset(midnight, offset).ToUniversalTime();
     }
-
-    /// <summary>The date <paramref name="workingDays" /> working days from today.</summary>
-    public ReviewDue DueIn(int workingDays) => new(AddWorkingDays(Today, workingDays), workingDays);
-
-    /// <summary><paramref name="date" />, allowing the working days since <paramref name="from" />.</summary>
-    public ReviewDue DueOn(DateTimeOffset from, DateOnly date) => new(date, WorkingDaysBetween(DayOf(from), date));
 
     /// <summary>The last working day before <paramref name="day" />.</summary>
     public DateOnly WorkingDayBefore(DateOnly day)

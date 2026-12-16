@@ -1,6 +1,5 @@
 @inherits ActingComponentBase
 @using System.Text.Json
-@using System.Globalization
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
@@ -18,10 +17,10 @@
         }
         <span>@Localizer.WithUserText("AskedBy", Round.Author.Name)</span>
         <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
-        <span>@Localizer["AnswerByDate", Round.AnswerBy.ToString("d", CultureInfo.CurrentCulture)]</span>
+        <span>@Localizer["AnswerByDate", Round.AnswerDue.Date.ToShortDate()]</span>
         @if (Decision.IsLate)
         {
-            <span id="decision-late-@Decision.Id" class="badge badge-error badge-sm">@Localizer["Late"]</span>
+            <LateBadge Id="@($"decision-late-{Decision.Id}")"/>
         }
     </p>
     <DecisionDetails Round="Round"/>
@@ -63,7 +62,7 @@
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
                         Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill" AnswerDays="Round.AnswerWorkingDays"/>
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)
@@ -121,7 +120,7 @@
             Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
             DeciderId = isDeciderOffered ? Round.Decider!.Id : null,
             TeamId = Round.Team?.Id,
-            AnswerBy = Decision.IsWaiting ? Round.AnswerBy : null,
+            AnswerBy = Decision.IsWaiting ? Round.AnswerDue.Date : null,
             IsRequired = Decision.IsRequired,
         };
         string print = Print(standing);

@@ -1,7 +1,7 @@
-using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -18,13 +18,9 @@ internal sealed class TriageReminderWorker(IServiceScopeFactory scopes, TimeProv
     protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         HasanaDbContext db = services.GetRequiredService<HasanaDbContext>();
-        CalendarSettings? settings = await db.Organisations.AsNoTracking()
-            .Select(organisation => new CalendarSettings(organisation.WorkWeek, organisation.TimeZone))
-            .SingleOrDefaultAsync(cancellationToken);
-        if (settings is null || settings.WorkWeek.Count == 0)
+        if (await db.FindCalendarAsync(_clock, cancellationToken) is not { } calendar)
             return;
 
-        WorkingCalendar calendar = new(settings, _clock);
         Dictionary<long, int> targets = await db.Teams.AsNoTracking()
             .ToDictionaryAsync(team => team.Id, team => team.TriageTargetWorkingDays, cancellationToken);
         List<TaskItem> candidates = await db.Tasks.AsNoTracking()

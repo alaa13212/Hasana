@@ -25,7 +25,6 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
     public DuePauseScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
     }
 
     [Theory]
@@ -34,7 +33,7 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
     public void A_paused_task_reads_who_is_waited_on_in_grey_and_is_not_late(string code, string submitted, string waiting, string team, string duration)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(Detail(new DuePauseView(0, 2, [DefaultServerAnswers.SARA], [new TeamSummary(3, "Design", null, TeamRights.NONE)])));
+        IRenderedComponent<TaskPane> pane = Show(Detail(new DuePauseView(0, true, 2, [DefaultServerAnswers.SARA], [new TeamSummary(3, "Design", null, TeamRights.NONE)])));
 
         string line = pane.Find("#task-due-pause").TextContent;
         Assert.Contains(submitted, line);
@@ -53,7 +52,7 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
     public void Work_submitted_late_keeps_its_late_days_beside_the_team_waited_on(string code, string submitted, string duration)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(Detail(new DuePauseView(1, 0, [], [new TeamSummary(3, "Design", null, TeamRights.NONE)])));
+        IRenderedComponent<TaskPane> pane = Show(Detail(new DuePauseView(1, true, 0, [], [new TeamSummary(3, "Design", null, TeamRights.NONE)])));
 
         string line = pane.Find("#task-due-pause").TextContent;
         Assert.Contains(submitted, line);
@@ -110,11 +109,90 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
     public void Asking_for_a_review_fills_in_a_Review_due_date_and_a_late_decision_says_so(string code, string label, string late)
     {
         UseLanguage(code);
-        DecisionRoundView round = new(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA, "Which colour?", string.Empty, DUE, [], SUBMITTED);
+        DecisionRoundView round = new(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA, "Which colour?", string.Empty, new(DUE, 2), [], SUBMITTED);
         IRenderedComponent<TaskPane> pane = Show(Detail() with { DecisionRequests = [new DecisionRequestView(7, 1, false, true, true, false, [round], IsLate: true)] });
 
         Assert.Contains(label, pane.Find("#request-approval-form").TextContent);
         Assert.Equal(late, pane.Find("#decision-late-7").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", null, "Waiting on", "Submitted")]
+    [InlineData("en", 3, "Asked 3d late", "Submitted")]
+    [InlineData("ar", null, "بانتظار", "سُلّمت")]
+    [InlineData("ar", 3, "طُرح السؤال متأخرًا", "سُلّمت")]
+    public void A_pause_only_a_Decision_request_causes_says_nothing_of_a_submission(string code, int? late, string expected, string never)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show(Detail(new DuePauseView(late ?? 0, false, 2, [DefaultServerAnswers.SARA], [])));
+
+        string line = pane.Find("#task-due-pause").TextContent.Trim();
+        Assert.StartsWith(expected, line);
+        Assert.DoesNotContain(never, line);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void The_header_names_a_team_waited_on_beside_the_reviewers_of_another_deliverable(string code)
+    {
+        UseLanguage(code);
+        WorkReviewView review = Review(ReviewOutcome.Pending);
+        DeliverableView copy = review.Deliverables[0] with { Name = "Copy" };
+        DeliverableView art = copy with { Id = 6, Name = "Art", Reviewers = [], WaitingOn = [], Team = new TeamSummary(3, "Design", null, TeamRights.NONE) };
+
+        IRenderedComponent<TaskPane> pane = Show(Detail() with { Review = review with { Deliverables = [copy, art] } });
+
+        string header = pane.Find("#task-review-status").TextContent;
+        Assert.Contains("Design", header);
+        Assert.Contains(DefaultServerAnswers.SARA.Name, header);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Only_the_two_choices_stand_out_on_rejected_work(string code)
+    {
+        UseLanguage(code);
+        WorkReviewView review = Review(ReviewOutcome.Rejected);
+        DeliverableView rejected = review.Deliverables[0] with { CanResubmit = true };
+
+        IRenderedComponent<TaskPane> pane = Show(Detail() with { Status = WorkStatus.ReviewRejected, Review = review with { Deliverables = [rejected] } });
+
+        Assert.Contains("btn-ghost", pane.Find("#resubmit-review-5").GetAttribute("class"));
+        Assert.Contains("btn-error", pane.Find("#close-rejected").GetAttribute("class"));
+        Assert.Contains("btn-primary", pane.Find("#rework-rejected").GetAttribute("class"));
+    }
+
+    [Theory]
+    [InlineData("en", "Review due")]
+    [InlineData("ar", "المراجعة مطلوبة بحلول")]
+    public void The_feed_shows_the_Review_due_date_of_each_round(string code, string due)
+    {
+        UseLanguage(code);
+        WorkReviewView review = Review(ReviewOutcome.Pending);
+        ReviewRoundView earlier = review.Deliverables[0].Rounds[0] with { DueDate = DUE.AddDays(-7) };
+        DeliverableView deliverable = review.Deliverables[0] with { Rounds = [earlier, earlier with { Number = 2, DueDate = DUE }] };
+
+        IRenderedComponent<TaskPane> pane = Show(Detail() with { Review = review with { Deliverables = [deliverable] } });
+
+        string feed = pane.Find("#task-feed").TextContent;
+        Assert.Contains(due, feed);
+        Assert.Contains(DUE.AddDays(-7).ToString("d", CultureInfo.CurrentCulture), feed);
+        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), feed);
+    }
+
+    [Fact]
+    public void An_opened_calendar_is_scrolled_into_view()
+    {
+        UseLanguage("en");
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        IRenderedComponent<TaskPane> pane = Show(Detail());
+
+        pane.Find("#review-due-0").Click();
+
+        Assert.Contains("review-due-0-menu", elements.Shown);
     }
 
     private static TaskDetail Detail(DuePauseView? pause = null) =>

@@ -88,6 +88,7 @@ public sealed class WorkReview : ITaskScoped
             ShouldKeepApprovals = start.ShouldKeepApprovals,
             DueDate = start.Due.Date,
             DueWorkingDays = start.Due.WorkingDays,
+            DueStartedAt = start.At,
         });
         Version++;
     }

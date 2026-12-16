@@ -257,14 +257,14 @@ The date a team commits to deliver a task, against which lateness is measured; s
 _Avoid_: Committed date (in screens; the requirements use it as a synonym)
 
 **Due date pause**:
-The time a task waits on the reviewers of a Work review or the decider of a Decision request, an unrouted team among them, while its Due date stands still and it is not late; optional Deliverables never affect it, and a status set by hand never starts one. It ends when a Deliverable that is not optional is back with the assignee or has nobody left to answer it, or when nobody is waited on. The Due date and Original due date then move out by the paused Working days, at least one unless the request was cancelled, withdrawn or overtaken by a status set by hand, or the Deliverable waited on was removed or made optional, and not at all when the task closes; only the days after a change of the Due date by hand count. Every pause and resume is kept with its time.
+The time a task waits on the reviewers of a Work review or the decider of a Decision request, an unrouted team among them, while its Due date stands still and it is not late; optional Deliverables never affect it, and a status set by hand never starts one. It ends when a Deliverable that is not optional is back with the assignee or has nobody left to answer it, or when nobody is waited on. The Due date and Original due date then move out by the paused Working days, at least one unless the request was cancelled, withdrawn or overtaken by a status set by hand, or the Deliverable waited on was removed or made optional, and not at all when the task closes; only the days after a change of the Due date by hand count. While paused the task says who is waited on, after how late its work was submitted, or, when only a Decision request is waited on, after how late it was asked. Every pause and resume is kept with its time.
 _Avoid_: Freeze, hold
 
 **Working day**:
 A day of the organisation's one work week, in the organisation's time zone; holidays and personal leave still count as working days.
 
 **Original due date**:
-The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers.
+The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers or a decider.
 
 **Request chain**:
 The people a task has passed through by hand-off, from its Requester to its assignee, each hand-off adding the one who made it, also when it goes back to a team already there; Forwards, returns, Claims and assignments inside a team or by someone else than the assignee add nobody. The person just before the assignee owns the review types offered on the task, and the task returns to them when they approve.
@@ -375,7 +375,7 @@ The person who asks for a Review or submits a round of it, usually the task's as
 _Avoid_: Review requester, submitter
 
 **Review due date**:
-The date a reviewer should give a verdict by, one per Deliverable: two Working days ahead unless the Author names it, as many again for a later round, and started over when a team routes it. A late review is the reviewer's lateness, or the unrouted team's; nobody is late on a Deliverable back with the assignee. Whoever is waited on is reminded the last Working day before and once after, and the Author is told once after.
+The date a reviewer should give a verdict by, one per Deliverable: two Working days ahead unless the Author names it, as many again for a later round and never fewer than one, and started over, with as many days, when a team routes it or a changed Attachment makes an approved Deliverable wait again. An answer-by date follows the same rules. A late review is the reviewer's lateness, or the unrouted team's; nobody is late on a Deliverable back with the assignee. Whoever is waited on is reminded the last Working day before and once after, and the Author is told once after. Of the reminders of one task sent together, a person gets at most one of each kind.
 
 ## Search
 

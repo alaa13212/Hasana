@@ -129,4 +129,7 @@
   <data name="ClosedAsRejected" xml:space="preserve">
     <value>{0} closed {1}, which you asked for, as Rejected</value>
   </data>
+  <data name="DueDateExtendedPastRequested" xml:space="preserve">
+    <value>Waiting moved the Due date on {1} past the Requested date</value>
+  </data>
 </root>

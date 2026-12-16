@@ -13,6 +13,9 @@ public interface IBrowserElements
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
 
+    /// <summary>Scrolls as little as shows the whole element with <paramref name="elementId" />.</summary>
+    Task ScrollIntoViewAsync(string elementId);
+
     /// <summary>Closes the dialog with <paramref name="elementId" />.</summary>
     Task CloseDialogAsync(string elementId);
 

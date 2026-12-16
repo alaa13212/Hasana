@@ -23,7 +23,7 @@ public interface IReviewService
     /// <exception cref="RefusedException">The current round still waits, or the task or the caller do not allow another.</exception>
     Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken);
 
-    /// <summary>Gives the caller's verdict on a round of a deliverable, telling the assignee, or the round's Author while there is none.</summary>
+    /// <summary>Gives the caller's verdict on a round of a deliverable, telling the assignee, or the round's Author while there is none, and the Requester of a rejection.</summary>
     /// <exception cref="RefusedException">The caller is not a reviewer the round still hears, or the comment is missing.</exception>
     Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken);
 

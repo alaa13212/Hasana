@@ -112,41 +112,22 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     public IReadOnlyList<Reminder> TakeReminders(WorkingCalendar calendar)
     {
         ReviewRound round = CurrentRound;
-        DateOnly today = calendar.Today;
-        if (!IsPending || HasNobodyToAnswer || today < calendar.WorkingDayBefore(round.DueDate))
+        if (!IsPending || HasNobodyToAnswer || ReminderWindow.Of(round.DueDate, calendar) is not { } window)
             return [];
 
-        bool isLate = today > round.DueDate;
         List<Reminder> reminders = new();
         HashSet<long> waiting = WaitingOn.ToHashSet();
         foreach (ReviewReviewer reviewer in Reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)))
         {
-            if ((isLate ? reviewer.LateRemindedFor : reviewer.DueSoonRemindedFor) == round.DueDate)
-                continue;
-
-            if (isLate)
-                reviewer.LateRemindedFor = round.DueDate;
-            else
-                reviewer.DueSoonRemindedFor = round.DueDate;
-
-            reminders.Add(new Reminder(isLate ? NoticeKind.ReviewLate : NoticeKind.ReviewDueSoon, round.AuthorId, reviewer.PersonId));
+            if (window.Take(reviewer))
+                reminders.Add(new Reminder(window.IsLate ? NoticeKind.ReviewLate : NoticeKind.ReviewDueSoon, round.AuthorId, reviewer.PersonId));
         }
 
-        if (TeamId is { } teamId && (isLate ? round.TeamLateRemindedFor : round.TeamDueSoonRemindedFor) != round.DueDate)
-        {
-            if (isLate)
-                round.TeamLateRemindedFor = round.DueDate;
-            else
-                round.TeamDueSoonRemindedFor = round.DueDate;
+        if (TeamId is { } teamId && window.Take(round))
+            reminders.Add(new Reminder(window.IsLate ? NoticeKind.TeamReviewLate : NoticeKind.TeamReviewDueSoon, round.AuthorId, TeamId: teamId));
 
-            reminders.Add(new Reminder(isLate ? NoticeKind.TeamReviewLate : NoticeKind.TeamReviewDueSoon, round.AuthorId, TeamId: teamId));
-        }
-
-        if (isLate && round.AuthorLateRemindedFor != round.DueDate)
-        {
-            round.AuthorLateRemindedFor = round.DueDate;
+        if (window.TakeForAuthor(round))
             reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, round.AuthorId));
-        }
 
         return reminders;
     }

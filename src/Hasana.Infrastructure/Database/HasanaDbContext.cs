@@ -134,6 +134,9 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
                             && (task.Assignee!.DeactivatedAt != null
                                 || !TeamMemberships.Any(membership => membership.TeamId == task.AssigneeTeamId && membership.PersonId == task.AssigneeId)));
 
+    /// <summary>The Due date pauses still running.</summary>
+    public IQueryable<DueDatePause> OpenDueDatePauses => DueDatePauses.Where(pause => pause.ResumedAt == null);
+
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
 

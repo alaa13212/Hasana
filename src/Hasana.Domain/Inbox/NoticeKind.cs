@@ -113,4 +113,7 @@ public enum NoticeKind
 
     /// <summary>A task the recipient asked for, its work rejected by its review, was closed as Rejected.</summary>
     ClosedAsRejected,
+
+    /// <summary>Waiting on reviewers or a decider moved the Due date of a task the recipient asked for, or of their team, past the Requested date.</summary>
+    DueDateExtendedPastRequested,
 }

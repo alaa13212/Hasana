@@ -4,7 +4,6 @@ using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
-using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -50,7 +49,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             .ToListAsync(cancellationToken);
         long viewerId = session.RequirePersonId();
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, decisions.Any(d => d.CurrentRound.TeamId is not null), cancellationToken);
-        DateOnly today = await ReadTodayAsync(cancellationToken);
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
@@ -76,7 +75,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         ReviewViewer viewer = new(viewerId, canChange, task.IsClosed);
         WorkReviewRights rights = review.RightsFor(viewer);
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, review.Deliverables.Any(d => d.TeamId is not null), cancellationToken);
-        DateOnly today = await ReadTodayAsync(cancellationToken);
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
         {
             bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
@@ -101,10 +100,10 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
 
     private static DecisionRoundView ViewOf(DecisionRound round, bool canRemove) =>
         new(round.Number, PersonSummary.From(round.Author), round.Decider is null ? null : PersonSummary.From(round.Decider),
-            round.Question, round.Context, round.AnswerBy,
+            round.Question, round.Context, round.AnswerDue,
             round.Options.Select(option => new DecisionOptionView(option.Id, option.Name, option.TradeOff, option.IsChosen)).ToList(),
             round.AskedAt, round.Outcome, round.Answer, round.DecidedAt, round.Attachments.ToViews(_ => canRemove),
-            round.Team is null ? null : TeamSummary.From(round.Team), round.AnswerWorkingDays);
+            round.Team is null ? null : TeamSummary.From(round.Team));
 
     private static DeliverableView ViewOf(Deliverable deliverable, ReviewViewer viewer)
     {
@@ -131,10 +130,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         new(round.Number, PersonSummary.From(round.Author), round.SubmittedAt,
             round.Verdicts.Select(verdict => new VerdictView(PersonSummary.From(verdict.Reviewer), verdict.Kind, verdict.Comment, verdict.At,
                 verdict.Kind == Verdict.Approve && verdict.Revision < round.Revision)).ToList(),
-            round.Attachments.ToViews(_ => canRemove), round.Revision);
-
-    private async Task<DateOnly> ReadTodayAsync(CancellationToken cancellationToken) =>
-        new WorkingCalendar(await calendars.GetCalendarSettingsAsync(cancellationToken), clock).Today;
+            round.Attachments.ToViews(_ => canRemove), round.Revision, round.DueDate);
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)
     {

@@ -1,30 +1,16 @@
 @using System.Globalization
 @using Hasana.Application.Tasks
-@using Hasana.Application.Teams
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <p id="task-due-pause" class="text-muted flex flex-wrap items-center gap-x-1 text-sm">
     <Icon Name="IconName.Pause" Class="size-4"/>
-    @if (Pause.LateDays is { } late)
+    @if (Lateness is { } lateness)
     {
-        <span>@(late == 0 ? Localizer["SubmittedOnTime"] : Localizer["SubmittedLateDays".PluralKey(late), Number(late)]) ·</span>
+        <span>@lateness ·</span>
     }
-    <span>@Localizer["PauseWaitingOn"]</span>
-    <span>
-        @if (Pause.People.Count > 0)
-        {
-            <NameList People="Pause.People"/>
-        }
-        @foreach ((int index, TeamSummary team) in Pause.Teams.Index())
-        {
-            @if (index > 0 || Pause.People.Count > 0)
-            {
-                @Localizer["ListSeparator"]
-            }
-            <UserText @key="team.Id" Text="@team.Name"/>
-        }
-    </span>
+    <span>@Localizer[Lateness is null ? "PauseWaitingOnFirst" : "PauseWaitingOn"]</span>
+    <span><NameList People="Pause.People" Teams="Pause.Teams"/></span>
     <span>@Localizer["WaitedDays".PluralKey(Pause.WaitedDays), Number(Pause.WaitedDays)]</span>
 </p>
 
@@ -32,6 +18,14 @@
     /// <summary>The pause the line tells of.</summary>
     [Parameter, EditorRequired]
     public DuePauseView Pause { get; set; } = null!;
+
+    /// <summary>How late the pause began, in words; null when that is not said.</summary>
+    private string? Lateness => Pause.LateDays switch
+    {
+        null => null,
+        0 => Pause.IsSubmitted ? Localizer["SubmittedOnTime"].Value : null,
+        { } late => Localizer[(Pause.IsSubmitted ? "SubmittedLateDays" : "AskedLateDays").PluralKey(late), Number(late)].Value,
+    };
 
     private static string Number(int days) => days.ToString(CultureInfo.CurrentCulture);
 }

@@ -7,7 +7,7 @@ namespace Hasana.Domain.Reviews;
 /// <summary>A person named to review a deliverable, who reads the task for as long as they are.</summary>
 [PrimaryKey(nameof(DeliverableId), nameof(PersonId))]
 [Index(nameof(PersonId))]
-public sealed class ReviewReviewer : IWorkRecord
+public sealed class ReviewReviewer : IWorkRecord, IReminded
 {
     public long DeliverableId { get; set; }
 

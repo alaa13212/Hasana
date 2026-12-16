@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261216151727_AddDueDatePausesAndReviewDueDates")]
+[Migration("20261216155707_AddDueDatePausesAndReviewDueDates")]
 partial class AddDueDatePausesAndReviewDueDates
 {
     /// <inheritdoc />
@@ -1278,6 +1278,10 @@ partial class AddDueDatePausesAndReviewDueDates
                     .HasColumnType("date")
                     .HasColumnName("answer_by");
 
+                b.Property<DateTimeOffset>("AnswerStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("answer_started_at");
+
                 b.Property<int>("AnswerWorkingDays")
                     .HasColumnType("integer")
                     .HasColumnName("answer_working_days");
@@ -1483,6 +1487,10 @@ partial class AddDueDatePausesAndReviewDueDates
                 b.Property<DateOnly>("DueDate")
                     .HasColumnType("date")
                     .HasColumnName("due_date");
+
+                b.Property<DateTimeOffset>("DueStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_started_at");
 
                 b.Property<int>("DueWorkingDays")
                     .HasColumnType("integer")
@@ -1781,6 +1789,10 @@ partial class AddDueDatePausesAndReviewDueDates
                 b.Property<DateTimeOffset?>("DueDateChangedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("due_date_changed_at");
+
+                b.Property<int?>("LateDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("late_days");
 
                 b.Property<DateTimeOffset>("PausedAt")
                     .HasColumnType("timestamp with time zone")

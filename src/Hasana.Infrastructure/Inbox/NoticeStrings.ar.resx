@@ -129,4 +129,7 @@
   <data name="ClosedAsRejected" xml:space="preserve">
     <value>أغلق {0} المهمة {1} التي طلبتها بوصفها مرفوضة</value>
   </data>
+  <data name="DueDateExtendedPastRequested" xml:space="preserve">
+    <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1} إلى ما بعد التاريخ المطلوب</value>
+  </data>
 </root>

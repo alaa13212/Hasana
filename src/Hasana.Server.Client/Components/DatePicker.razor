@@ -4,10 +4,11 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 @inject IBrowserKeyboard Keyboard
+@inject IBrowserElements Elements
 @implements IAsyncDisposable
 
 <label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
-<div class="flex items-center gap-1">
+<div class="date-picker flex items-center gap-1">
     <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
         <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
                 @ref="_trigger" @onclick="ToggleAsync">
@@ -16,7 +17,7 @@
     @if (_isOpen)
     {
         <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="CloseAsync"></button>
-        <div class="dropdown-content z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
+        <div id="@MenuId" class="dropdown-content date-menu z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
              @ref="_dialog" @onkeydown="HandleKeyAsync">
             <div class="flex items-center justify-between gap-2">
                 <ChevronButton AriaLabel="@Localizer["PreviousMonth"]" OnClick="ShowPreviousMonth"/>
@@ -104,6 +105,7 @@
     private bool _isOpen;
     private bool _shouldStopScrolling;
     private bool _shouldFocusDay;
+    private bool _shouldShowMenu;
     private DateOnly _focused;
 
     /// <summary>The trigger button's element id, which its label points at.</summary>
@@ -133,12 +135,25 @@
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
+    private string MenuId => $"{Id}-menu";
+
     public ValueTask DisposeAsync() => AllowScrollingAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await StopScrollingAsync();
         await FocusDayAsync();
+        await ShowMenuAsync();
+    }
+
+    /// <summary>Scrolls the just-opened picker wholly into view.</summary>
+    private async Task ShowMenuAsync()
+    {
+        if (!_shouldShowMenu)
+            return;
+
+        _shouldShowMenu = false;
+        await Elements.ScrollIntoViewAsync(MenuId);
     }
 
     /// <summary>Stops the navigation keys pressed in the just-opened picker from scrolling the page.</summary>
@@ -191,6 +206,7 @@
         _isOpen = true;
         _shouldStopScrolling = true;
         _shouldFocusDay = true;
+        _shouldShowMenu = true;
     }
 
     private async Task CloseAsync()

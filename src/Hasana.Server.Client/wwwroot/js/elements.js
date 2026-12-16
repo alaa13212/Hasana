@@ -23,6 +23,11 @@ export function focus(elementId) {
     document.getElementById(elementId)?.focus();
 }
 
+/** Scrolls as little as shows the whole element with this id. */
+export function scrollIntoView(elementId) {
+    document.getElementById(elementId)?.scrollIntoView({ block: "nearest" });
+}
+
 /** Closes the dialog with this id. */
 export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();
