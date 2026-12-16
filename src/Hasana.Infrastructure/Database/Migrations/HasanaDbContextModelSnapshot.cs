@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215203056_AddSearch";
+    public override string LastMigrationId => "20261216012635_AddDescriptionRevisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,41 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Hasana.Domain.Activity.DescriptionRevision", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("ActivityId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("activity_id");
+
+                b.Property<string>("After")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("after");
+
+                b.Property<string>("Before")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("before");
+
+                b.HasKey("Id")
+                    .HasName("pk_description_revisions");
+
+                b.HasIndex("ActivityId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_description_revisions_activity_id");
+
+                b.ToTable("description_revisions");
+            });
 
         modelBuilder.Entity("Hasana.Domain.Activity.TaskActivity", b =>
             {
@@ -2223,6 +2258,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("data_protection_keys");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Activity.DescriptionRevision", b =>
+            {
+                b.HasOne("Hasana.Domain.Activity.TaskActivity", "Activity")
+                    .WithOne("Revision")
+                    .HasForeignKey("Hasana.Domain.Activity.DescriptionRevision", "ActivityId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_description_revisions_task_activities_activity_id");
+
+                b.Navigation("Activity");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Activity.TaskActivity", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Actor")
@@ -3081,6 +3128,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ChangedBy");
 
                 b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Activity.TaskActivity", b =>
+            {
+                b.Navigation("Revision");
             });
 
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
