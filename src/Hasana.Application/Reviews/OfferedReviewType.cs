@@ -18,4 +18,12 @@ public sealed record OfferedReviewType(
     ApprovalRule Rule,
     int? ApprovalsAsked,
     bool IsRequired,
-    bool IsPending);
+    bool IsPending)
+{
+    /// <summary>The offer of <paramref name="type" /> with what <paramref name="task" /> makes of its defaults.</summary>
+    public static OfferedReviewType From(ReviewType type, OfferedDefaults task) => new(type.Id, type.Kind, type.Name, task.TeamName, task.ReviewerId, task.TeamId,
+        task.DueDate, type.Rule, type.ApprovalsAsked, type.IsRequired, task.IsPending);
+}
+
+/// <summary>What a task makes of a Review type's defaults, each as <see cref="OfferedReviewType" /> names it.</summary>
+public readonly record struct OfferedDefaults(string? TeamName, long? ReviewerId, long? TeamId, DateOnly DueDate, bool IsPending);

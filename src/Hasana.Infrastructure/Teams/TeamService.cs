@@ -236,12 +236,12 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             if (own.Any(other => other != type && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)))
                 throw new RefusedException(Refusal.DuplicateReviewTypeName);
 
-            string[] before = form.Id is null ? [] : RecordOf(type);
+            string[] before = form.Id is null ? [] : ReviewTypeRecord.From(type).ToValues();
             Fill(type, form);
             if (form.Id is null)
                 db.ReviewTypes.Add(type);
 
-            string[] after = RecordOf(type);
+            string[] after = ReviewTypeRecord.From(type).ToValues();
             if (!before.SequenceEqual(after))
                 await AddPolicyChangeAsync(new PolicyEdit(form.TeamId, TeamPolicy.ReviewTypes, before, after), cancellationToken);
 
@@ -257,7 +257,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         {
             ReviewType type = await db.ReviewTypes.SingleOrDefaultAsync(candidate => candidate.Id == reviewTypeId && candidate.TeamId == teamId, cancellationToken)
                               ?? throw new RefusedException(Refusal.UnknownReviewType);
-            await AddPolicyChangeAsync(new PolicyEdit(teamId, TeamPolicy.ReviewTypes, RecordOf(type), []), cancellationToken);
+            await AddPolicyChangeAsync(new PolicyEdit(teamId, TeamPolicy.ReviewTypes, ReviewTypeRecord.From(type).ToValues(), []), cancellationToken);
             db.ReviewTypes.Remove(type);
             await db.SaveChangesAsync(cancellationToken);
             await reach.RecordTeamAsync(db, teamId, cancellationToken);
@@ -292,11 +292,6 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         type.ApprovalsAsked = form.IsCounted ? form.ApprovalsAsked : null;
         type.IsRequired = !isWork && form.IsRequired;
     }
-
-    /// <summary>A type as the policy change list keeps it: the values in the order <see cref="ReviewTypeRecord" /> reads them.</summary>
-    private static string[] RecordOf(ReviewType type) => new ReviewTypeRecord(type.Name, type.Kind, type.Verdicts.Approve, type.Verdicts.RequestChanges, type.Verdicts.Reject,
-        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired,
-        type.Outcomes.RevisionAsked, type.Outcomes.Declined, type.Outcomes.IsDeclineHidden).ToValues();
 
     private async Task<IReadOnlyList<ReviewTypeView>> ReadReviewTypesAsync(long teamId, CancellationToken cancellationToken)
     {

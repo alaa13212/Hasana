@@ -173,17 +173,8 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     ///     The people the task passed through: its Requester, whoever handed it off, then its assignee, nobody twice in a row. Needs
     ///     <see cref="Requester" />, <see cref="Assignee" /> and <see cref="HandOffs" /> with their people loaded.
     /// </summary>
-    public IReadOnlyList<Person> RequestChain()
-    {
-        List<Person> chain = new();
-        foreach (Person person in HandOffs.OrderBy(handOff => handOff.Id).Select(handOff => handOff.Person).Prepend(Requester).Append(Assignee).OfType<Person>())
-        {
-            if (chain.LastOrDefault()?.Id != person.Id)
-                chain.Add(person);
-        }
-
-        return chain;
-    }
+    public IReadOnlyList<Person> RequestChain() =>
+        WithoutRepeats(HandOffs.OrderBy(handOff => handOff.Id).Select(handOff => handOff.Person).Prepend(Requester).Append(Assignee).OfType<Person>(), person => person.Id);
 
     /// <summary>The one just before the assignee in <see cref="RequestChain" />; null while the task has no assignee or the chain starts with them.</summary>
     public Person? PersonBeforeAssignee() => Assignee is null ? null : RequestChain().SkipLast(1).LastOrDefault();
@@ -194,13 +185,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         if (AssigneeId is not { } assigneeId)
             return null;
 
-        List<long> chain = new();
-        foreach (long? id in handOffs.OrderBy(handOff => handOff.Id).Select(handOff => (long?)handOff.PersonId).Prepend(RequesterId).Append(assigneeId))
-        {
-            if (id is { } personId && chain.LastOrDefault() != personId)
-                chain.Add(personId);
-        }
-
+        IReadOnlyList<long> chain = WithoutRepeats(
+            handOffs.OrderBy(handOff => handOff.Id).Select(handOff => (long?)handOff.PersonId).Prepend(RequesterId).Append(assigneeId).OfType<long>(),
+            id => id);
         return chain.Count < 2 ? null : chain[^2];
     }
 
@@ -285,6 +272,18 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     {
         SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
         NameSearchText = SearchFolding.Index(Name);
+    }
+
+    private static List<T> WithoutRepeats<T>(IEnumerable<T> people, Func<T, long> idOf)
+    {
+        List<T> kept = new();
+        foreach (T person in people)
+        {
+            if (kept.Count == 0 || idOf(kept[^1]) != idOf(person))
+                kept.Add(person);
+        }
+
+        return kept;
     }
 
     private bool DidPassRequested(DateOnly? from, DateOnly? to) =>

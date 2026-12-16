@@ -356,6 +356,42 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(failure is null ? "Art check" : null, detail.StatusName);
     }
 
+    [Fact]
+    public async Task Asking_a_type_again_cannot_let_go_of_what_holds_the_review_up()
+    {
+        await DefineAsync(Form("Art check"));
+        await HandToOmarAsync();
+        await AskAsync(_omar, _mona.Id);
+        long id = (await OfferedAsync(_omar)).Id;
+        RequestApprovalForm optional = new() { TaskId = _task, Deliverables = [new DeliverableForm { TypeId = id, ReviewerIds = [_mona.Id], IsOptional = true }] };
+
+        await _omar.Reviews.CancelRequestAsync(_task, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoRequiredDeliverable, () => _omar.Reviews.RequestApprovalAsync(optional, Ct));
+        await AskAsync(_omar, _mona.Id);
+        await VerdictAsync(_mona, Verdict.RequestChanges);
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableSentBack, () => _omar.Reviews.RequestApprovalAsync(optional, Ct));
+    }
+
+    [Fact]
+    public async Task Asking_a_type_again_keeps_the_days_it_was_first_asked_with()
+    {
+        ReviewTypeForm form = Form("Art check");
+        form.DueWorkingDays = 5;
+        await DefineAsync(form);
+        await HandToOmarAsync();
+        await _omar.Reviews.RequestApprovalAsync(new RequestApprovalForm
+        {
+            TaskId = _task,
+            Deliverables = [new DeliverableForm { TypeId = (await OfferedAsync(_omar)).Id, ReviewerIds = [_mona.Id], DueDate = (await OfferedAsync(_omar)).DueDate }],
+        }, Ct);
+        DateOnly first = (await OfferedAsync(_omar)).DueDate;
+        form.Id = (await OfferedAsync(_omar)).Id;
+        form.DueWorkingDays = 1;
+        await DefineAsync(form);
+
+        Assert.Equal(first, (await OfferedAsync(_omar)).DueDate);
+    }
+
     private ReviewTypeForm Form(string name) => new() { TeamId = _art, Name = name };
 
     private Task DefineAsync(ReviewTypeForm form) => _lina.Teams.SaveReviewTypeAsync(form, Ct);

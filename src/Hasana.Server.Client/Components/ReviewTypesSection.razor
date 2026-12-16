@@ -10,7 +10,7 @@
         <ItemTemplate Context="type">
             <div class="list-col-grow flex min-w-0 flex-col">
                 <span class="font-medium"><UserText Text="@type.Name"/></span>
-                <ReviewTypeSummary Type="RecordOf(type)"/>
+                <ReviewTypeSummary Type="ReviewTypeRecord.From(type)"/>
                 @if (type.TeamId != TeamId)
                 {
                     <span class="text-muted text-sm">@Localizer.WithUserText("ReviewTypeFrom", type.TeamName)</span>
@@ -61,10 +61,6 @@
     }
 
     private Task SaveAsync(ReviewTypeForm form) => TeamService.SaveReviewTypeAsync(form, CancellationToken.None);
-
-    private static ReviewTypeRecord RecordOf(ReviewTypeView type) => new(type.Name, type.Kind, type.Verdicts.Approve, type.Verdicts.RequestChanges, type.Verdicts.Reject,
-        type.Verdicts.IsRejectHidden, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired,
-        type.Outcomes.RevisionAsked, type.Outcomes.Declined, type.Outcomes.IsDeclineHidden);
 
     private ReviewTypeForm FormFor(ReviewTypeView type) =>
         _forms.TryGetValue(type.Id, out ReviewTypeForm? form) ? form : _forms[type.Id] = new ReviewTypeForm

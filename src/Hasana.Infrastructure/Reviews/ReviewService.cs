@@ -44,8 +44,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => TermsOf(deliverable, new Seating(required, authorId))).ToList();
             Require(asked);
             await RequireReviewersAsync(task, new ReviewerSelection(NamedIn(form), TeamsIn(form), authorId, new HashSet<long>()), cancellationToken);
-            WorkReview added = new() { TaskId = task.Id };
-            db.WorkReviews.Add(added);
+            WorkReview added = AddReview(task);
             DateTimeOffset now = clock.GetUtcNow();
             WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             foreach ((DeliverableForm deliverableForm, DeliverableTerms terms) in form.Deliverables.Zip(asked))
@@ -57,9 +56,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
             ReviewTransition transition = new ReviewedTask(task, state).RequestWork(added, now);
             await followUp.ApplyAsync(task, transition, cancellationToken);
-            await notices.ProduceReviewRequestedAsync(task, asked.SelectMany(terms => terms.ReviewerIds).Distinct().ToList(), cancellationToken);
-            foreach (long teamId in asked.Select(terms => terms.TeamId).OfType<long>().Distinct())
-                await notices.ProduceTeamReviewRequestedAsync(task, teamId, cancellationToken);
+            await TellAskedAsync(task, asked, cancellationToken);
         }, cancellationToken);
     }
 
@@ -282,8 +279,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         List<TeamSummary> teams = (await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken))
             .Select(TeamSummary.From)
             .ToList();
-        IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, new Askable(personId, candidates), cancellationToken);
-        return new ReviewRequestOptions(candidates, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered);
+        IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, personId, cancellationToken);
+        IEnumerable<long> defaults = offered.Select(type => type.ReviewerId).OfType<long>();
+        List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
+        return new ReviewRequestOptions(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered);
     }
 
     public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken)
@@ -326,23 +325,32 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         if (form.Deliverables is not [{ TypeId: { } typeId } asked])
             throw new RefusedException(Refusal.UnknownReviewType);
 
-        ReviewType type = (await types.ReadOfferedAsync(task, cancellationToken))
-            .Select(offer => offer.Type)
-            .SingleOrDefault(offered => offered.Id == typeId && offered.Kind == ReviewKind.WorkReview) ?? throw new RefusedException(Refusal.UnknownReviewType);
+        List<TypeOffer> offers = (await types.ReadOfferedAsync(task, cancellationToken))
+            .Where(offered => offered.Type.Id == typeId && offered.Type.Kind == ReviewKind.WorkReview)
+            .ToList();
+        if (offers is not [TypeOffer offer])
+            throw new RefusedException(Refusal.UnknownReviewType);
+
+        ReviewType type = offer.Type;
         Deliverable? existing = state.Work?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == typeId);
         long authorId = session.RequirePersonId();
         existing?.CheckResubmit(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
         List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
         DeliverableTerms terms = TermsOf(asked, new Seating(required, authorId)) with { Name = existing?.Name ?? type.Name, IsTyped = true };
+        RequireTypedPlace(new TypedPlace(state.Work, existing, terms));
         HashSet<long> kept = existing?.Reviewers.Select(reviewer => reviewer.PersonId).ToHashSet() ?? [];
+        if (offer.PersonBeforeId is { } beforeId)
+            kept.Add(beforeId);
+
         await RequireReviewersAsync(task, new ReviewerSelection(asked.ReviewerIds, asked.TeamId is { } team ? [team] : [], authorId, kept), cancellationToken);
 
         DateTimeOffset now = clock.GetUtcNow();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReviewedTask reviewed = new(task, state);
         ReviewTransition transition;
-        RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: DueOf(asked, calendar));
+        ReviewDue due = asked.DueDate is null && existing is not null ? ReviewDue.Again(calendar, existing.CurrentRound.DueWorkingDays) : DueOf(asked, calendar);
+        RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: due);
         Deliverable deliverable = existing ?? new Deliverable { TypeId = type.Id, TypeName = type.Name, Verdicts = type.Verdicts with { } };
         if (existing is not null)
             transition = reviewed.Resubmit(new Resubmission(existing, terms, start));
@@ -354,39 +362,66 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             else
             {
                 Require([terms]);
-                WorkReview added = new() { TaskId = task.Id };
-                db.WorkReviews.Add(added);
+                WorkReview added = AddReview(task);
                 added.Add(deliverable, start);
                 transition = reviewed.RequestWork(added, now);
             }
         }
 
         await followUp.ApplyAsync(task, transition, cancellationToken);
-        await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.ToList(), cancellationToken);
-        if (deliverable.TeamId is { } teamId)
+        await TellAskedAsync(task, [terms], cancellationToken);
+    }
+
+    /// <summary>Refuses what changing the review would refuse of the deliverable asked with a type, one it has or a new one.</summary>
+    private static void RequireTypedPlace(TypedPlace place)
+    {
+        (WorkReview? review, Deliverable? existing, DeliverableTerms terms) = place;
+        if (review is null || !terms.IsOptional)
+            return;
+
+        if (existing is { IsOptional: false, HasOpenObjection: true })
+            throw new RefusedException(Refusal.DeliverableSentBack);
+
+        if (review.Deliverables.All(deliverable => deliverable == existing || deliverable.IsOptional))
+            throw new RefusedException(Refusal.NoRequiredDeliverable);
+    }
+
+    private async Task TellAskedAsync(TaskItem task, IReadOnlyList<DeliverableTerms> asked, CancellationToken cancellationToken)
+    {
+        await notices.ProduceReviewRequestedAsync(task, asked.SelectMany(terms => terms.ReviewerIds).Distinct().ToList(), cancellationToken);
+        foreach (long teamId in asked.Select(terms => terms.TeamId).OfType<long>().Distinct())
             await notices.ProduceTeamReviewRequestedAsync(task, teamId, cancellationToken);
     }
 
-    private async Task<IReadOnlyList<OfferedReviewType>> ReadOfferedAsync(TaskItem task, Askable askable, CancellationToken cancellationToken)
+    private WorkReview AddReview(TaskItem task)
+    {
+        WorkReview added = new() { TaskId = task.Id };
+        db.WorkReviews.Add(added);
+        return added;
+    }
+
+    private async Task<IReadOnlyList<OfferedReviewType>> ReadOfferedAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
     {
         IReadOnlyList<TypeOffer> offers = await types.ReadOfferedAsync(task, cancellationToken);
         if (offers.Count == 0)
             return [];
 
         WorkReview? review = await reviews.FindAsync(task.Id, cancellationToken);
+        HashSet<long> eligible = (await reviewers.ReadEligibleAsync(task, cancellationToken)).Select(person => person.Id).ToHashSet();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         return offers.Select(offer =>
         {
             ReviewType type = offer.Type;
             bool isShared = offers.Count(other => string.Equals(other.Type.Name, type.Name, StringComparison.CurrentCultureIgnoreCase)) > 1;
             bool isPersonAsked = type.DefaultReviewer == DefaultReviewer.PersonBefore;
-            bool isAskable = offer.PersonBeforeId != askable.AuthorId && askable.Candidates.Any(person => person.Id == offer.PersonBeforeId);
-            return new OfferedReviewType(type.Id, type.Kind, type.Name, isShared ? type.Team.Name : null,
+            bool isAskable = offer.PersonBeforeId is { } beforeId && beforeId != authorId && eligible.Contains(beforeId);
+            Deliverable? asked = review?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == type.Id);
+            return OfferedReviewType.From(type, new OfferedDefaults(
+                isShared ? type.Team.Name : null,
                 isPersonAsked && isAskable ? offer.PersonBeforeId : null,
                 isPersonAsked ? null : offer.SourceTeamId,
-                ReviewDue.In(calendar, type.DueWorkingDays).Date,
-                type.Rule, type.ApprovalsAsked, type.IsRequired,
-                review?.Deliverables.Any(deliverable => deliverable.TypeId == type.Id && deliverable.IsPending) ?? false);
+                (asked is null ? ReviewDue.In(calendar, type.DueWorkingDays) : ReviewDue.Again(calendar, asked.CurrentRound.DueWorkingDays)).Date,
+                review?.Deliverables.Any(deliverable => deliverable.TypeId == type.Id && deliverable.IsPending) ?? false));
         }).ToList();
     }
 
@@ -479,9 +514,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return required.Where(id => eligible.Any(person => person.Id == id)).ToList();
     }
 
-    /// <summary>Who asks, and who may review the task and be named by them.</summary>
-    private readonly record struct Askable(long AuthorId, IReadOnlyList<PersonSummary> Candidates);
-
     private readonly record struct ReviewerSelection(IReadOnlyList<long> ReviewerIds, IReadOnlyList<long> TeamIds, long AuthorId, IReadOnlySet<long> KeptIds);
 
     /// <summary>Who a project requires on a deliverable, and who asks for its current round.</summary>
@@ -489,4 +521,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     /// <summary>A request asked with a Review type, for a task and its reviews.</summary>
     private readonly record struct TypedAsking(TaskItem Task, TaskReviewState Reviews, RequestApprovalForm Form);
+
+    /// <summary>Where a typed request would put its terms: on a deliverable the review has, or a new one.</summary>
+    private readonly record struct TypedPlace(WorkReview? Review, Deliverable? Existing, DeliverableTerms Terms);
 }

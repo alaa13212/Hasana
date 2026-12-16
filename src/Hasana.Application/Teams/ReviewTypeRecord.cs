@@ -20,6 +20,16 @@ public sealed record ReviewTypeRecord(
     string Decline = "",
     bool IsDeclineHidden = false)
 {
+    /// <summary>The record of <paramref name="type" />.</summary>
+    public static ReviewTypeRecord From(ReviewType type) =>
+        new ReviewTypeRecord(type.Name, type.Kind, string.Empty, string.Empty, string.Empty, false, type.DefaultReviewer, type.DueWorkingDays, type.Rule, type.ApprovalsAsked, type.IsRequired)
+            .With(type.Verdicts, type.Outcomes);
+
+    /// <summary>The record of the type <paramref name="view" /> shows.</summary>
+    public static ReviewTypeRecord From(ReviewTypeView view) =>
+        new ReviewTypeRecord(view.Name, view.Kind, string.Empty, string.Empty, string.Empty, false, view.DefaultReviewer, view.DueWorkingDays, view.Rule, view.ApprovalsAsked, view.IsRequired)
+            .With(view.Verdicts, view.Outcomes);
+
     /// <summary>The record stored as <paramref name="values" />.</summary>
     public static ReviewTypeRecord From(IReadOnlyList<string> values) => new(
         values[0],
@@ -43,4 +53,15 @@ public sealed record ReviewTypeRecord(
         Name, Kind.ToString(), Approve, RequestChanges, Reject, IsRejectHidden.ToString(), DefaultReviewer.ToString(), DueWorkingDays.ToInvariantString(),
         Rule.ToString(), ApprovalsAsked?.ToInvariantString() ?? string.Empty, IsRequired.ToString(), Revision, Decline, IsDeclineHidden.ToString(),
     ];
+
+    private ReviewTypeRecord With(VerdictNames verdicts, DecisionNames outcomes) => this with
+    {
+        Approve = verdicts.Approve,
+        RequestChanges = verdicts.RequestChanges,
+        Reject = verdicts.Reject,
+        IsRejectHidden = verdicts.IsRejectHidden,
+        Revision = outcomes.RevisionAsked,
+        Decline = outcomes.Declined,
+        IsDeclineHidden = outcomes.IsDeclineHidden,
+    };
 }
