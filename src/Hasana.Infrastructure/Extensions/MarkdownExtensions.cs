@@ -1,3 +1,4 @@
+using System.Text;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.RichText;
@@ -38,6 +39,44 @@ internal static class MarkdownExtensions
         }
 
         return mentions;
+    }
+
+    /// <summary>
+    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment, whatever
+    ///     way it is written. Takes the links out of the document it is called on.
+    /// </summary>
+    public static string PlainText(this MarkdownDocument document)
+    {
+        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => MentionLink.TryParse(link.Url, out _)).ToList())
+            link.Remove();
+
+        StringBuilder text = new();
+        foreach (MarkdownObject node in document.Descendants())
+        {
+            switch (node)
+            {
+                case LeafBlock { Inline: null } block:
+                    text.Append(block.Lines.ToString());
+                    break;
+                case LeafBlock:
+                    text.Append(' ');
+                    break;
+                case LiteralInline literal:
+                    text.Append(literal.Content.ToString());
+                    break;
+                case CodeInline code:
+                    text.Append(code.Content);
+                    break;
+                case HtmlEntityInline entity:
+                    text.Append(entity.Transcoded.ToString());
+                    break;
+                case LineBreakInline:
+                    text.Append(' ');
+                    break;
+            }
+        }
+
+        return text.ToString();
     }
 
     /// <summary>The ids of the attachments the document links to or shows, each once.</summary>

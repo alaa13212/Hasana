@@ -72,5 +72,5 @@ public sealed class Person : INamed, ISearchable
         isRequired && isPasswordSignInOn && HasPasswordAccount && !HasAuthenticatorCode;
 
     /// <summary>Folds the name and email into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name, Email);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name, Email);
 }

@@ -70,5 +70,5 @@ public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
     public bool IsOnRound => ReviewRoundId is not null || DecisionRoundId is not null;
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 }

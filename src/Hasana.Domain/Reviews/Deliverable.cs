@@ -237,7 +237,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         null;
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 
     /// <summary>The last Approve or objection the person gave on the round, stale or not.</summary>
     private static ReviewVerdict? LastGivenIn(ReviewRound round, long personId) =>

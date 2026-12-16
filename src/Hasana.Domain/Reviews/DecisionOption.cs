@@ -33,5 +33,5 @@ public sealed class DecisionOption : IWorkRecord, ISearchable
     public DecisionRound Round { get; set; } = null!;
 
     /// <summary>Folds the name and trade-off into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name, TradeOff);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name, TradeOff);
 }

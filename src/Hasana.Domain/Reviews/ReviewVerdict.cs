@@ -35,5 +35,5 @@ public sealed class ReviewVerdict : IWorkRecord, ISearchable
     public Person Reviewer { get; set; } = null!;
 
     /// <summary>Folds the comment into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Comment);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Comment);
 }

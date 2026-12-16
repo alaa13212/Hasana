@@ -74,5 +74,5 @@ public sealed class DecisionRound : IWorkRecord, ISearchable
     public Team? Team { get; set; }
 
     /// <summary>Folds the question, context and answer into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Question, Context, Answer);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Question, Context, Answer);
 }

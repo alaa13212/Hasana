@@ -30,5 +30,5 @@ public sealed class TaskFieldValue : ITaskScoped, ISearchable
     public CustomFieldOption? Option { get; set; }
 
     /// <summary>Folds the text into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Text);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Text);
 }

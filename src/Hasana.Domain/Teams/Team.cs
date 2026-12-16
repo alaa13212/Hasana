@@ -35,5 +35,5 @@ public sealed class Team : INamed, ISearchable
     public TeamNode ToNode() => new(Id, ParentId);
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Name);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 }

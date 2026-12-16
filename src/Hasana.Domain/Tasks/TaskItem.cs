@@ -243,9 +243,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     }
 
     /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
-    public void UpdateSearchText()
+    public void UpdateSearchText(IMarkdownText markdown)
     {
-        SearchText = SearchFolding.Index(Name, Description);
+        SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
         NameSearchText = SearchFolding.Index(Name);
     }
 

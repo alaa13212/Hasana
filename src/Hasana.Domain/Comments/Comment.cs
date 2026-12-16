@@ -40,5 +40,5 @@ public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
     public List<Attachment> Attachments { get; set; } = [];
 
     /// <summary>Folds the body into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText() => SearchText = SearchFolding.Index(Body);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(markdown.TextOf(Body));
 }

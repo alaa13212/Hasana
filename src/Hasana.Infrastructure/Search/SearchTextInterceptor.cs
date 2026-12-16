@@ -8,6 +8,8 @@ namespace Hasana.Infrastructure.Search;
 /// <summary>Folds the text of every searchable row a save adds or changes into its search text, in the same save.</summary>
 internal sealed class SearchTextInterceptor : SaveChangesInterceptor
 {
+    private static readonly MarkdownText MARKDOWN = new();
+
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         Fold(eventData.Context!);
@@ -26,7 +28,7 @@ internal sealed class SearchTextInterceptor : SaveChangesInterceptor
         foreach (EntityEntry entry in db.ChangeTracker.Entries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
         {
             if (entry.Entity is ISearchable searchable)
-                searchable.UpdateSearchText();
+                searchable.UpdateSearchText(MARKDOWN);
         }
 
         db.ChangeTracker.DetectChanges();
