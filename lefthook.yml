@@ -1,5 +1,6 @@
 # The checks of .github/workflows/ci.yml, quick ones before a commit and slow ones before a push.
-# Only CI runs check-logical-css.test.sh every time; here it runs when one of the two scripts changes.
+# The hooks check the whole solution, as CI does on development; on a pull request CI checks only the affected projects.
+# Only CI runs the script self-checks every time; here each runs when its script changes.
 output: [summary, failure]
 
 pre-commit:
@@ -15,17 +16,21 @@ pre-commit:
       priority: 3
       glob: "scripts/check-logical-css*.sh"
       run: sh scripts/check-logical-css.test.sh
-    build:
+    affected-projects-test:
       priority: 4
+      glob: "scripts/affected-projects*.sh"
+      run: sh scripts/affected-projects.test.sh
+    build:
+      priority: 5
       run: dotnet build Hasana.slnx -warnaserror
     whitespace:
-      priority: 5
+      priority: 6
       run: dotnet format whitespace Hasana.slnx --verify-no-changes --no-restore
     no-ponytail-comments:
-      priority: 6
+      priority: 7
       run: sh scripts/no-ponytail.sh
     third-party-notices:
-      priority: 7
+      priority: 8
       run: sh scripts/third-party-notices.sh --check
 
 pre-push:

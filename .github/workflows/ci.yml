@@ -1,37 +1,134 @@
+# A pull request checks the projects its changes can break (scripts/affected-projects.sh); a push to development, so
+# every merge, checks the whole solution. Both build once and share that build with the jobs after it.
 name: CI
 
 on:
   pull_request:
+  push:
+    branches: [development]
+
+# A newer push makes the run in progress useless: its commits are in the newer one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
+  scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Logical CSS only
+        run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
+      - name: No ponytail comments
+        run: sh scripts/no-ponytail.sh
+      - name: Release versioning
+        run: sh scripts/next-version.test.sh
+      - name: Affected projects
+        run: sh scripts/affected-projects.test.sh
+
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.affected.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out merged into its base, so the first parent is the base, also in a stack.
+          fetch-depth: 2
+      - name: Find the affected projects
+        id: affected
+        run: |
+          projects=$(sh scripts/affected-projects.sh ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }})
+          {
+            echo 'projects<<END'
+            echo "$projects"
+            echo 'END'
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo '### Affected projects'
+            echo "${projects:-None}" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-dotnet@v6
+        if: steps.affected.outputs.projects
         with:
           global-json-file: global.json
-      - run: dotnet tool restore
+      - name: Cache the NuGet packages
+        if: steps.affected.outputs.projects
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          # The same key as in .github/actions/restore-build.
+          key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
       - name: Cache the Tailwind CLI and daisyUI
+        if: steps.affected.outputs.projects
         uses: actions/cache@v6
         with:
           path: |
             src/Hasana.Server.Client/Tools
             src/Hasana.Server.Client/Styles/daisyui*.mjs
           key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
-      - name: Logical CSS only
-        run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
       - name: Build with analyzers (warnings are errors)
-        run: dotnet build Hasana.slnx
+        if: steps.affected.outputs.projects
+        # The tools are restored here so that the package cache holds them.
+        run: |
+          dotnet tool restore
+          dotnet build affected.slnf -m
+      - name: Pack the build
+        if: steps.affected.outputs.projects
+        run: |
+          git ls-files -z --others --ignored --exclude-standard > "$RUNNER_TEMP/outputs"
+          tar --null -T "$RUNNER_TEMP/outputs" --use-compress-program='zstd -T0' -cf "$RUNNER_TEMP/build.tar.zst"
+      - uses: actions/upload-artifact@v7
+        if: steps.affected.outputs.projects
+        with:
+          name: build
+          path: ${{ runner.temp }}/build.tar.zst
+          compression-level: 0
+          retention-days: 1
+          # A rerun of this job replaces the build of the attempt before.
+          overwrite: true
+
+  format:
+    needs: build
+    if: needs.build.outputs.projects
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/restore-build
       - name: Format
-        run: dotnet format Hasana.slnx --verify-no-changes --no-restore
-      - name: No ponytail comments
-        run: sh scripts/no-ponytail.sh
+        run: dotnet format affected.slnf --verify-no-changes --no-restore
       - name: Third-party notices are up to date
+        if: contains(needs.build.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check
+
+  inspectcode:
+    needs: build
+    if: needs.build.outputs.projects
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/restore-build
       - name: Inspectcode
-        run: sh scripts/inspect.sh
+        run: sh scripts/inspect.sh affected.slnf
+
+  test:
+    needs: build
+    if: needs.build.outputs.projects
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/restore-build
       - name: Test
-        run: dotnet test --no-build
-      - name: Release versioning
-        run: sh scripts/next-version.test.sh
+        run: dotnet test --solution affected.slnf --no-build --max-parallel-test-modules "$(nproc)"
+
+  # The check that the branch ruleset requires. The jobs above are skipped when no project is affected.
+  build-and-test:
+    needs: [scripts, build, format, inspectcode, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or had nothing to check
+        run: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
