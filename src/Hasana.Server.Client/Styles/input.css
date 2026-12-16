@@ -855,7 +855,7 @@
         }
     }
 
-    .badge:not(.badge-neutral, .badge-ghost, .badge-primary) {
+    .badge:not(.badge-neutral, .badge-ghost, .badge-primary, .badge-error) {
         border-color: transparent;
         background: var(--color-base-200);
         font-weight: 500;

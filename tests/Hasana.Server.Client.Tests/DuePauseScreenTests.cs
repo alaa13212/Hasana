@@ -29,17 +29,18 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Submitted on time", "waiting on", "for 2d")]
-    [InlineData("ar", "سُلّمت في موعدها", "بانتظار", "منذ يومَي عمل")]
-    public void A_paused_task_reads_who_is_waited_on_in_grey_and_is_not_late(string code, string submitted, string waiting, string duration)
+    [InlineData("en", "Submitted on time", "waiting on", ", Design", "for 2d")]
+    [InlineData("ar", "سُلّمت في موعدها", "بانتظار", "، Design", "منذ يومَي عمل")]
+    public void A_paused_task_reads_who_is_waited_on_in_grey_and_is_not_late(string code, string submitted, string waiting, string team, string duration)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(Detail(new DuePauseView(0, 2, [DefaultServerAnswers.SARA], [])));
+        IRenderedComponent<TaskPane> pane = Show(Detail(new DuePauseView(0, 2, [DefaultServerAnswers.SARA], [new TeamSummary(3, "Design", null, TeamRights.NONE)])));
 
         string line = pane.Find("#task-due-pause").TextContent;
         Assert.Contains(submitted, line);
         Assert.Contains(waiting, line);
         Assert.Contains(DefaultServerAnswers.SARA.Name, line);
+        Assert.Contains(team, System.Text.RegularExpressions.Regex.Replace(line, @"\s*([,،])\s*", "$1 "));
         Assert.Contains(duration, line);
         Assert.Contains("text-muted", pane.Find("#task-due-date").GetAttribute("class"));
         Assert.Empty(pane.FindAll("#task-late-badge"));

@@ -11,14 +11,20 @@
         <span>@(late == 0 ? Localizer["SubmittedOnTime"] : Localizer["SubmittedLateDays".PluralKey(late), Number(late)]) ·</span>
     }
     <span>@Localizer["PauseWaitingOn"]</span>
-    @if (Pause.People.Count > 0)
-    {
-        <NameList People="Pause.People"/>
-    }
-    @foreach (TeamSummary team in Pause.Teams)
-    {
-        <UserText @key="team.Id" Text="@team.Name"/>
-    }
+    <span>
+        @if (Pause.People.Count > 0)
+        {
+            <NameList People="Pause.People"/>
+        }
+        @foreach ((int index, TeamSummary team) in Pause.Teams.Index())
+        {
+            @if (index > 0 || Pause.People.Count > 0)
+            {
+                @Localizer["ListSeparator"]
+            }
+            <UserText @key="team.Id" Text="@team.Name"/>
+        }
+    </span>
     <span>@Localizer["WaitedDays".PluralKey(Pause.WaitedDays), Number(Pause.WaitedDays)]</span>
 </p>
 
