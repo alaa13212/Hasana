@@ -1,7 +1,11 @@
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
+@using Hasana.Application.Calendar
 @using Hasana.Application.Teams
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Reviews
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
@@ -27,6 +31,10 @@
         {
             <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
         }
+        @if (_calendar is { } calendar)
+        {
+            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" @bind-Value="part.DueDate"/>
+        }
         @if (Request.Deliverables.Count > 1)
         {
             <button id="remove-deliverable-@index" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Request.Deliverables.Remove(part)">
@@ -42,6 +50,8 @@
 </button>
 
 @code {
+    private WorkingCalendar? _calendar;
+
     /// <summary>The answers the fields fill in.</summary>
     [Parameter, EditorRequired]
     public RequestApprovalForm Request { get; set; } = null!;
@@ -58,11 +68,28 @@
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
 
+    protected override async Task OnInitializedAsync()
+    {
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        DateUndated();
+    }
+
     protected override void OnParametersSet()
     {
         foreach (DeliverableForm part in Request.Deliverables.Where(part => RequiredOn(part).Except(part.ReviewerIds).Any()))
             Prefill(() => Seat(part));
+
+        DateUndated();
     }
+
+    /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
+    private void DateUndated()
+    {
+        foreach (DeliverableForm part in Request.Deliverables.Where(part => part.DueDate is null).ToList())
+            Prefill(() => part.DueDate = DefaultDue);
+    }
+
+    private DateOnly? DefaultDue => _calendar?.AddWorkingDays(_calendar.Today, ReviewDue.DEFAULT_WORKING_DAYS);
 
     /// <summary>The required reviewers a deliverable cannot leave out: none when it is optional, and never whoever submitted its current round.</summary>
     private IReadOnlyList<long> RequiredOn(DeliverableForm part)
@@ -84,7 +111,7 @@
 
     private void Add()
     {
-        DeliverableForm added = new();
+        DeliverableForm added = new() { DueDate = DefaultDue };
         Seat(added);
         Request.Deliverables.Add(added);
     }

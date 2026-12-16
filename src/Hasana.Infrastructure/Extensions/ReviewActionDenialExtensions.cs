@@ -27,6 +27,7 @@ internal static class ReviewActionDenialExtensions
             ReviewActionDenial.NotTeamRouted => Refusal.NotTeamRouted,
             ReviewActionDenial.RouteNotAllowed => Refusal.ReviewRouteNotAllowed,
             ReviewActionDenial.AlreadyReviewer => Refusal.AlreadyReviewer,
+            ReviewActionDenial.RejectedWorkNotCompleted => Refusal.RejectedWorkNotCompleted,
             _ => throw new ArgumentOutOfRangeException(nameof(denial)),
         });
     }

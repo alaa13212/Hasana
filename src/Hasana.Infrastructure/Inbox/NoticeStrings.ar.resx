@@ -93,4 +93,40 @@
   <data name="ReviewDeclined" xml:space="preserve">
     <value>اعتذر {0} عن مراجعة {1}</value>
   </data>
+  <data name="ReviewDueSoon" xml:space="preserve">
+    <value>اقترب موعد مراجعتك لـ {1}</value>
+  </data>
+  <data name="ReviewLate" xml:space="preserve">
+    <value>تأخرت مراجعتك لـ {1}</value>
+  </data>
+  <data name="ReviewLateForAuthor" xml:space="preserve">
+    <value>تأخرت مراجعة طلبتها على {1}</value>
+  </data>
+  <data name="TeamReviewDueSoon" xml:space="preserve">
+    <value>اقترب موعد مراجعة {1} التي تنتظر أن يوجهها {2}</value>
+  </data>
+  <data name="TeamReviewLate" xml:space="preserve">
+    <value>تأخرت مراجعة {1} التي تنتظر أن يوجهها {2}</value>
+  </data>
+  <data name="DecisionDueSoon" xml:space="preserve">
+    <value>اقترب موعد قرارك بشأن {1}</value>
+  </data>
+  <data name="DecisionLate" xml:space="preserve">
+    <value>تأخر قرارك بشأن {1}</value>
+  </data>
+  <data name="DecisionLateForAuthor" xml:space="preserve">
+    <value>تأخر قرار طلبته على {1}</value>
+  </data>
+  <data name="TeamDecisionDueSoon" xml:space="preserve">
+    <value>اقترب موعد قرار بشأن {1} ينتظر أن يوجهه {2}</value>
+  </data>
+  <data name="TeamDecisionLate" xml:space="preserve">
+    <value>تأخر قرار بشأن {1} ينتظر أن يوجهه {2}</value>
+  </data>
+  <data name="WorkRejected" xml:space="preserve">
+    <value>رفض {0} العمل على {1} الذي طلبته</value>
+  </data>
+  <data name="ClosedAsRejected" xml:space="preserve">
+    <value>أغلق {0} المهمة {1} التي طلبتها بوصفها مرفوضة</value>
+  </data>
 </root>

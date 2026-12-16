@@ -19,6 +19,12 @@ public sealed class ReviewReviewer : IWorkRecord
     /// <summary>The team that routed this reviewer; null when named directly.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>The date the person was last reminded is near; null until they are.</summary>
+    public DateOnly? DueSoonRemindedFor { get; set; }
+
+    /// <summary>The date the person was last told has passed; null until they are.</summary>
+    public DateOnly? LateRemindedFor { get; set; }
+
     public Deliverable Deliverable { get; set; } = null!;
 
     public Person Person { get; set; } = null!;

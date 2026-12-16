@@ -31,7 +31,8 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
         Expression<Func<TaskItem, TaskRow>> rowOf = task => new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id),
             task.Assignee == null ? null : new PersonSummary(task.Assignee.Id, task.Assignee.Name, task.Assignee.Email), task.Review != null,
             db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.ManualPushCount,
-            task.ClosedAt == null && task.DueDate != null && task.DueDate < today);
+            task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !db.DueDatePauses.Any(pause => pause.TaskId == task.Id && pause.ResumedAt == null),
+            task.ClosedAt == null && db.DueDatePauses.Any(pause => pause.TaskId == task.Id && pause.ResumedAt == null));
         Expression<Func<long?, TaskRow, SectionedRow>> sectionedRowOf = (sectionId, row) => new SectionedRow(sectionId, row);
         ParameterExpression item = source.Task.Parameters[0];
         Expression section = Expression.Invoke(source.SectionId, item);

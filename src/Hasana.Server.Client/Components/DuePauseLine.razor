@@ -1,0 +1,31 @@
+@using System.Globalization
+@using Hasana.Application.Tasks
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="task-due-pause" class="text-muted flex flex-wrap items-center gap-x-1 text-sm">
+    <Icon Name="IconName.Pause" Class="size-4"/>
+    @if (Pause.LateDays is { } late)
+    {
+        <span>@(late == 0 ? Localizer["SubmittedOnTime"] : Localizer["SubmittedLateDays".PluralKey(late), Number(late)]) ·</span>
+    }
+    <span>@Localizer["PauseWaitingOn"]</span>
+    @if (Pause.People.Count > 0)
+    {
+        <NameList People="Pause.People"/>
+    }
+    @foreach (TeamSummary team in Pause.Teams)
+    {
+        <UserText @key="team.Id" Text="@team.Name"/>
+    }
+    <span>@Localizer["WaitedDays".PluralKey(Pause.WaitedDays), Number(Pause.WaitedDays)]</span>
+</p>
+
+@code {
+    /// <summary>The pause the line tells of.</summary>
+    [Parameter, EditorRequired]
+    public DuePauseView Pause { get; set; } = null!;
+
+    private static string Number(int days) => days.ToString(CultureInfo.CurrentCulture);
+}

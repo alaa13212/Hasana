@@ -14,6 +14,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
+using Hasana.Infrastructure.Reviews;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
@@ -25,6 +26,7 @@ internal sealed class TaskHands(
     ITriageGate triage,
     IActivityLog activity,
     INoticeProducer notices,
+    IReviewFollowUp followUp,
     ICurrentSession session,
     TimeProvider clock) : ITaskHands
 {
@@ -218,7 +220,10 @@ internal sealed class TaskHands(
             return;
 
         if (applied.From != applied.To)
+        {
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, applied.From.ToIsoDate(), applied.To.ToIsoDate()));
+            await followUp.NoteDueDateChangedAsync(task, cancellationToken);
+        }
 
         if (applied.ShouldTellRequester || applied.DidPassRequested)
             await notices.ProduceDueDateChangeAsync(task, applied, cancellationToken);

@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +91,12 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether someone objected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenObjection => Outcome != ReviewOutcome.Approved && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind is Verdict.RequestChanges or Verdict.Reject));
 
+    /// <summary>Whether someone rejected, on this round or an earlier one, and the deliverable was not approved since.</summary>
+    public bool HasOpenRejection => Outcome != ReviewOutcome.Approved && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind == Verdict.Reject));
+
+    /// <summary>Whether no reviewer or team is left to answer, until someone is named.</summary>
+    public bool HasNobodyToAnswer => TeamId is null && !WaitingOn.Any();
+
     /// <summary>Whether anyone gave a verdict or a comment on any round.</summary>
     public bool HasVerdicts => Rounds.Any(round => round.Verdicts.Count > 0);
 
@@ -96,6 +104,52 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         Rule == ApprovalRule.AtLeast && TeamId is null && ApprovalsAsked is { } asked && asked > Reviewers.Count
             ? asked
             : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
+
+    /// <summary>Whether the Review due date passed while the current round waits for someone.</summary>
+    public bool IsReviewLate(DateOnly today) => IsPending && !HasNobodyToAnswer && today > CurrentRound.DueDate;
+
+    /// <summary>The reminders of the Review due date not yet sent, which it notes as sent.</summary>
+    public IReadOnlyList<Reminder> TakeReminders(WorkingCalendar calendar)
+    {
+        ReviewRound round = CurrentRound;
+        DateOnly today = calendar.Today;
+        if (!IsPending || HasNobodyToAnswer || today < calendar.WorkingDayBefore(round.DueDate))
+            return [];
+
+        bool isLate = today > round.DueDate;
+        List<Reminder> reminders = new();
+        HashSet<long> waiting = WaitingOn.ToHashSet();
+        foreach (ReviewReviewer reviewer in Reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)))
+        {
+            if ((isLate ? reviewer.LateRemindedFor : reviewer.DueSoonRemindedFor) == round.DueDate)
+                continue;
+
+            if (isLate)
+                reviewer.LateRemindedFor = round.DueDate;
+            else
+                reviewer.DueSoonRemindedFor = round.DueDate;
+
+            reminders.Add(new Reminder(isLate ? NoticeKind.ReviewLate : NoticeKind.ReviewDueSoon, round.AuthorId, reviewer.PersonId));
+        }
+
+        if (TeamId is { } teamId && (isLate ? round.TeamLateRemindedFor : round.TeamDueSoonRemindedFor) != round.DueDate)
+        {
+            if (isLate)
+                round.TeamLateRemindedFor = round.DueDate;
+            else
+                round.TeamDueSoonRemindedFor = round.DueDate;
+
+            reminders.Add(new Reminder(isLate ? NoticeKind.TeamReviewLate : NoticeKind.TeamReviewDueSoon, round.AuthorId, TeamId: teamId));
+        }
+
+        if (isLate && round.AuthorLateRemindedFor != round.DueDate)
+        {
+            round.AuthorLateRemindedFor = round.DueDate;
+            reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, round.AuthorId));
+        }
+
+        return reminders;
+    }
 
     /// <summary>
     ///     The Approve or objection of a person that counts now: theirs in the current round, else a stale Approve they last gave while the

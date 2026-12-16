@@ -24,7 +24,7 @@ public sealed class InboxItem
 
     public NoticeKind Kind { get; set; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, or for a passed triage target the task's requester or first recipient.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, or for a reminder of a date the round's Author.</summary>
     public long ActorId { get; set; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -75,8 +75,9 @@ public sealed class InboxItem
     public static InboxQueue QueueOf(NoticeKind kind) => kind switch
     {
         NoticeKind.Assigned => InboxQueue.AssignedToMe,
-        NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested => InboxQueue.TeamIntake,
-        NoticeKind.ReviewRequested or NoticeKind.DecisionRequested => InboxQueue.ReviewsForMe,
+        NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested
+            or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate => InboxQueue.TeamIntake,
+        NoticeKind.ReviewRequested or NoticeKind.DecisionRequested or NoticeKind.ReviewDueSoon or NoticeKind.ReviewLate or NoticeKind.DecisionDueSoon or NoticeKind.DecisionLate => InboxQueue.ReviewsForMe,
         _ => InboxQueue.Activity,
     };
 

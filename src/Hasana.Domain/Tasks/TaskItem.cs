@@ -242,6 +242,21 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null);
     }
 
+    /// <summary>
+    ///     Moves the Due date and the Original due date out by <paramref name="workingDays" /> spent waiting on reviewers, which is not a manual
+    ///     push; the Requester and the leads are told when that passes the Requested date.
+    /// </summary>
+    public DueDateChange ExtendDueDate(int workingDays, WorkingCalendar calendar)
+    {
+        DateOnly? from = DueDate;
+        DueDate = from is { } due ? calendar.AddWorkingDays(due, workingDays) : null;
+        if (OriginalDueDate is { } original)
+            OriginalDueDate = calendar.AddWorkingDays(original, workingDays);
+
+        bool didPassRequested = DidPassRequested(from, DueDate);
+        return new DueDateChange(from, DueDate, didPassRequested, didPassRequested && RequesterId is not null);
+    }
+
     /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown)
     {

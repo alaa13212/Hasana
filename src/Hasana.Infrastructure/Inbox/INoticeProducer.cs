@@ -71,6 +71,9 @@ internal interface INoticeProducer
     /// <summary>Tells the new reviewer and the deliverable's Author that a reviewer handed the review to a teammate.</summary>
     Task ProduceReviewHandedAsync(TaskItem task, ReviewHandOffNotice handOff, CancellationToken cancellationToken);
 
+    /// <summary>Sends <paramref name="reminder" /> of a review or decision date on <paramref name="task" />.</summary>
+    Task ProduceReminderAsync(TaskItem task, Reminder reminder, CancellationToken cancellationToken);
+
     /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 }

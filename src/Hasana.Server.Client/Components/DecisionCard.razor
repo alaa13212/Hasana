@@ -19,6 +19,10 @@
         <span>@Localizer.WithUserText("AskedBy", Round.Author.Name)</span>
         <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
         <span>@Localizer["AnswerByDate", Round.AnswerBy.ToString("d", CultureInfo.CurrentCulture)]</span>
+        @if (Decision.IsLate)
+        {
+            <span id="decision-late-@Decision.Id" class="badge badge-error badge-sm">@Localizer["Late"]</span>
+        }
     </p>
     <DecisionDetails Round="Round"/>
     <AttachmentList Id="@($"decision-files-{Decision.Id}")" Items="Round.Attachments ?? []" OnChanged="OnChanged"/>
@@ -59,7 +63,7 @@
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
                         Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill"/>
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill" AnswerDays="Round.AnswerWorkingDays"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)

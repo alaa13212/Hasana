@@ -2826,4 +2826,67 @@
   <data name="DescriptionDraftUnreadNote" xml:space="preserve">
     <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. حفظ الوصف يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
   </data>
+  <data name="ReviewDueDate" xml:space="preserve">
+    <value>موعد المراجعة</value>
+  </data>
+  <data name="ReviewDueOn" xml:space="preserve">
+    <value>المراجعة مطلوبة بحلول {0}</value>
+  </data>
+  <data name="CloseAsRejected" xml:space="preserve">
+    <value>إغلاق بوصفها مرفوضة</value>
+  </data>
+  <data name="Rework" xml:space="preserve">
+    <value>إعادة العمل</value>
+  </data>
+  <data name="DueDatePaused" xml:space="preserve">
+    <value>تاريخ الاستحقاق متوقف مؤقتًا</value>
+  </data>
+  <data name="ActivityDueDateExtended" xml:space="preserve">
+    <value>نقل تاريخ الاستحقاق من {0} إلى {1} بقدر وقت انتظار المراجعين</value>
+  </data>
+  <data name="SubmittedOnTime" xml:space="preserve">
+    <value>سُلّمت في موعدها</value>
+  </data>
+  <data name="PauseWaitingOn" xml:space="preserve">
+    <value>بانتظار</value>
+  </data>
+  <data name="RefusalRejectedWorkNotCompleted" xml:space="preserve">
+    <value>رُفض هذا العمل. يمكن وضع علامة منجزة عليه بعد اعتماد جولة جديدة.</value>
+  </data>
+  <data name="SubmittedLateDaysZero" xml:space="preserve">
+    <value>سُلّمت في موعدها</value>
+  </data>
+  <data name="SubmittedLateDaysOne" xml:space="preserve">
+    <value>سُلّمت متأخرة بيوم عمل</value>
+  </data>
+  <data name="SubmittedLateDaysTwo" xml:space="preserve">
+    <value>سُلّمت متأخرة بيومَي عمل</value>
+  </data>
+  <data name="SubmittedLateDaysFew" xml:space="preserve">
+    <value>سُلّمت متأخرة بـ{0} أيام عمل</value>
+  </data>
+  <data name="SubmittedLateDaysMany" xml:space="preserve">
+    <value>سُلّمت متأخرة بـ{0} يومَ عمل</value>
+  </data>
+  <data name="SubmittedLateDaysOther" xml:space="preserve">
+    <value>سُلّمت متأخرة بـ{0} يوم عمل</value>
+  </data>
+  <data name="WaitedDaysZero" xml:space="preserve">
+    <value>منذ اليوم</value>
+  </data>
+  <data name="WaitedDaysOne" xml:space="preserve">
+    <value>منذ يوم عمل</value>
+  </data>
+  <data name="WaitedDaysTwo" xml:space="preserve">
+    <value>منذ يومَي عمل</value>
+  </data>
+  <data name="WaitedDaysFew" xml:space="preserve">
+    <value>منذ {0} أيام عمل</value>
+  </data>
+  <data name="WaitedDaysMany" xml:space="preserve">
+    <value>منذ {0} يومَ عمل</value>
+  </data>
+  <data name="WaitedDaysOther" xml:space="preserve">
+    <value>منذ {0} يوم عمل</value>
+  </data>
 </root>

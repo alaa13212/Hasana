@@ -8,7 +8,7 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, or for a passed triage target the task's requester or first recipient.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, or for a reminder of a date the round's Author.</summary>
     public required long ActorId { get; init; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>

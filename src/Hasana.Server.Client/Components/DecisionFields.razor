@@ -57,6 +57,10 @@
     [Parameter]
     public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
 
+    /// <summary>How many working days ahead a form that names no date is filled in with.</summary>
+    [Parameter]
+    public int AnswerDays { get; set; } = ReviewDue.DEFAULT_WORKING_DAYS;
+
     /// <summary>Runs a write these fields make in the form themselves.</summary>
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
@@ -73,7 +77,7 @@
     protected override void OnParametersSet()
     {
         if (_calendar is { } calendar && Form.AnswerBy is null)
-            Prefill(() => Form.AnswerBy = calendar.AddWorkingDays(calendar.Today, DecisionRound.DEFAULT_ANSWER_WORKING_DAYS));
+            Prefill(() => Form.AnswerBy = calendar.AddWorkingDays(calendar.Today, AnswerDays));
     }
 
     private string DeciderText(long? personId) =>

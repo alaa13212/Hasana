@@ -1,0 +1,370 @@
+using System.Diagnostics;
+using Hasana.Application.Activity;
+using Hasana.Application.Decisions;
+using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using ActivityKind = Hasana.Domain.Activity.ActivityKind;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _lead = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _sara = null!;
+    private TestWorkspace.Member _huda = null!;
+    private long _art;
+    private long _project;
+    private long _task;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        _art = await _workspace.CreateTeamAsync("Art");
+        _lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
+        _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+        _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        await _lead.AssignAsync(_task, _mona.Id);
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task The_Due_date_stands_still_while_reviewers_hold_the_task_and_moves_out_by_the_paused_working_days_when_sent_back()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_sara);
+        GoTo(13);
+
+        TaskDetail paused = await DetailAsync();
+        Assert.Equal((false, 0, 3), (paused.IsLate, paused.Pause!.LateDays, paused.Pause.WaitedDays));
+        Assert.Equal(["Sara Nasser"], paused.Pause.People.Select(person => person.Name));
+        TaskRow row = await RowAsync();
+        Assert.Equal((false, true), (row.IsLate, row.IsPaused));
+
+        await VerdictAsync(_sara, Verdict.RequestChanges);
+
+        TaskDetail resumed = await DetailAsync();
+        Assert.Null(resumed.Pause);
+        Assert.Equal((Day(15), Day(15), 0), (resumed.DueDate, resumed.OriginalDueDate, resumed.ManualPushCount));
+        ActivityView moved = Assert.Single(await FeedAsync(), entry => entry.Kind == ActivityKind.DueDateExtended);
+        Assert.Equal(("2026-12-10", "2026-12-15"), (moved.From, moved.To));
+        Assert.Equal([(HasanaServer.START, At(13))], await PausesAsync());
+    }
+
+    [Fact]
+    public async Task An_answer_moves_the_dates_at_least_one_working_day_and_a_cancelled_request_only_by_whole_days()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_sara);
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+        Assert.Equal(Day(10), (await DetailAsync()).DueDate);
+
+        await ResubmitAsync();
+        await VerdictAsync(_sara, Verdict.RequestChanges);
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+        Assert.Equal(2, (await PausesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Work_submitted_after_its_Due_date_keeps_the_late_days_it_had()
+    {
+        await DueOnAsync(9);
+        GoTo(13);
+        await RequestAsync(_sara);
+        GoTo(15);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((false, 2, 2), (detail.IsLate, detail.Pause!.LateDays, detail.Pause.WaitedDays));
+    }
+
+    [Fact]
+    public async Task An_approval_that_closes_the_task_moves_nothing_and_one_that_leaves_it_open_moves_the_dates()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_sara);
+        GoTo(13);
+        await VerdictAsync(_sara, Verdict.Approve);
+        Assert.Equal(Day(10), (await DetailAsync()).DueDate);
+
+        await _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, ShouldCompleteOnApproval = false }, Ct);
+        _task = await _mona.QuickAddAsync(_project, "Stays open");
+        await _lead.AssignAsync(_task, _mona.Id);
+        await DueOnAsync(15);
+        await RequestAsync(_sara);
+        await VerdictAsync(_sara, Verdict.Approve);
+        Assert.Equal(Day(16), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task Only_the_paused_days_after_a_change_by_hand_count()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_sara);
+        GoTo(14);
+        await DueOnAsync(17);
+        GoTo(15);
+        await VerdictAsync(_sara, Verdict.RequestChanges);
+
+        Assert.Equal(Day(20), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task A_deliverable_back_with_the_assignee_runs_the_Due_date_and_an_optional_one_never_affects_it()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(
+            new DeliverableForm { Name = "Code", ReviewerIds = [_sara.Id] },
+            new DeliverableForm { Name = "Video", ReviewerIds = [_huda.Id] },
+            new DeliverableForm { Name = "Poster", ReviewerIds = [_huda.Id], IsOptional = true });
+        Assert.NotNull((await DetailAsync()).Pause);
+
+        await VerdictAsync(_huda, (Verdict.RequestChanges, "Poster"));
+        Assert.NotNull((await DetailAsync()).Pause);
+
+        await VerdictAsync(_sara, (Verdict.RequestChanges, "Code"));
+        Assert.Null((await DetailAsync()).Pause);
+    }
+
+    [Fact]
+    public async Task A_status_set_by_hand_never_pauses_and_the_Due_date_runs_while_every_reviewer_declined_until_someone_is_named()
+    {
+        await StatusAsync(WorkStatus.InReview);
+        Assert.Null((await DetailAsync()).Pause);
+
+        await RequestAsync(_sara);
+        await _sara.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id, Comment = "Away" }, Ct);
+        Assert.Null((await DetailAsync()).Pause);
+
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm
+        {
+            TaskId = _task,
+            Deliverables = [new DeliverableForm { Id = (await OnlyAsync()).Id, ReviewerIds = [_huda.Id] }],
+        }, Ct);
+        Assert.NotNull((await DetailAsync()).Pause);
+
+        await StatusAsync(WorkStatus.InProgress);
+        Assert.Null((await DetailAsync()).Pause);
+        Assert.Equal(2, (await PausesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_Decision_request_pauses_until_answered_or_withdrawn()
+    {
+        await DueOnAsync(10);
+        await AskAsync();
+        TaskDetail paused = await DetailAsync();
+        Assert.Equal(["Sara Nasser"], paused.Pause!.People.Select(person => person.Name));
+
+        await Decisions(_mona).WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = paused.DecisionRequests![0].Id }, Ct);
+        Assert.Equal(Day(10), (await DetailAsync()).DueDate);
+
+        await AskAsync();
+        DecisionRequestView asked = (await DetailAsync()).DecisionRequests!.Single(decision => decision.IsWaiting);
+        await Decisions(_sara).DecideAsync(new DecideForm { TaskId = _task, DecisionRequestId = asked.Id, Version = asked.Version, Outcome = DecisionOutcome.Answered, Answer = "Blue" }, Ct);
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task Passing_the_Requested_date_tells_the_Requester_and_the_lead()
+    {
+        long task = await _huda.QuickAddAsync(await _huda.CreateProjectAsync("Asks", _art), "Asked for");
+        await _huda.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = task, Date = Day(10) }, Ct);
+        await _huda.AssignTeamAsync(task, _art);
+        await _lead.AssignAsync(task, _mona.Id);
+        _task = task;
+        await RequestAsync(_sara);
+        await VerdictAsync(_sara, Verdict.RequestChanges);
+
+        Assert.Contains(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDateChanged && item.TaskId == task);
+        Assert.Contains(await ItemsAsync(_lead, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDatePassedRequested && item.TaskId == task);
+    }
+
+    [Fact]
+    public async Task Each_deliverable_has_a_Review_due_date_which_a_later_round_gets_again()
+    {
+        await RequestAsync(_sara);
+        Assert.Equal((Day(10), false), ((await OnlyAsync()).DueDate, (await OnlyAsync()).IsLate));
+
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm
+        {
+            TaskId = _task,
+            Deliverables = [new DeliverableForm { Id = (await OnlyAsync()).Id, ReviewerIds = [_sara.Id], DueDate = Day(13) }],
+        }, Ct);
+        GoTo(14);
+        Assert.True((await OnlyAsync()).IsLate);
+
+        await VerdictAsync(_sara, Verdict.RequestChanges);
+        Assert.False((await OnlyAsync()).IsLate);
+
+        await ResubmitAsync();
+        Assert.Equal((Day(17), false), ((await OnlyAsync()).DueDate, (await OnlyAsync()).IsLate));
+    }
+
+    [Fact]
+    public async Task Routing_by_a_team_starts_the_Review_due_date_over_and_until_then_the_team_is_late()
+    {
+        long design = await _workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member designLead = await _workspace.AddPersonToAsync("Zayd Ali", (design, TeamRole.Lead));
+        TestWorkspace.Member designer = await _workspace.AddPersonToAsync("Nadia Omar", (design, TeamRole.Member));
+        await RequestAsync(new DeliverableForm { TeamId = design });
+        GoTo(14);
+        Assert.True((await OnlyAsync()).IsLate);
+
+        await designLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id, TargetId = designer.Id }, Ct);
+
+        Assert.Equal((Day(16), false), ((await OnlyAsync()).DueDate, (await OnlyAsync()).IsLate));
+    }
+
+    [Fact]
+    public async Task Rejected_work_is_reworked_or_closed_and_is_not_Done_until_a_new_round_is_approved()
+    {
+        long task = await _huda.QuickAddAsync(await _huda.CreateProjectAsync("Asks", _art), "Asked for");
+        await _huda.AssignTeamAsync(task, _art);
+        await _lead.AssignAsync(task, _mona.Id);
+        _task = task;
+        await RequestAsync(_sara);
+        await VerdictAsync(_sara, Verdict.Reject);
+        Assert.Equal(WorkStatus.ReviewRejected, (await DetailAsync()).Status);
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.WorkRejected);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.RejectedWorkNotCompleted, () => StatusAsync(WorkStatus.Done));
+        await StatusAsync(WorkStatus.InProgress);
+        await TestWorkspace.AssertRefusedAsync(Refusal.RejectedWorkNotCompleted, () => StatusAsync(WorkStatus.Done));
+
+        await StatusAsync(WorkStatus.Rejected);
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.ClosedAsRejected);
+    }
+
+    [Fact]
+    public async Task A_Decision_request_past_its_date_is_late_and_a_later_round_gets_as_many_days()
+    {
+        await AskAsync(Day(13));
+        GoTo(14);
+        DecisionRequestView late = (await DetailAsync()).DecisionRequests![0];
+        Assert.True(late.IsLate);
+
+        await Decisions(_sara).DecideAsync(new DecideForm { TaskId = _task, DecisionRequestId = late.Id, Version = late.Version, Outcome = DecisionOutcome.RevisionAsked, Answer = "Which?" }, Ct);
+        await Decisions(_mona).AskAsync(new DecisionRequestForm { TaskId = _task, DecisionRequestId = late.Id, Question = "Which colour?", DeciderId = _sara.Id }, Ct);
+
+        Assert.Equal(Day(17), (await DetailAsync()).DecisionRequests![0].Rounds[^1].AnswerBy);
+    }
+
+    [Fact]
+    public async Task Reviewers_are_reminded_the_day_before_and_once_after_and_the_Author_once_after()
+    {
+        await RequestAsync(_sara);
+        GoTo(9);
+        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewDueSoon));
+
+        GoTo(13);
+        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewLate));
+        await WaitForAsync(_mona, (InboxQueue.Activity, NoticeKind.ReviewLateForAuthor));
+
+        GoTo(14);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
+        IReadOnlyList<InboxItemView> items = await ItemsAsync(_sara, InboxQueue.ReviewsForMe);
+        Assert.Single(items, item => item.Kind == NoticeKind.ReviewDueSoon);
+        Assert.Single(items, item => item.Kind == NoticeKind.ReviewLate);
+        Assert.Single(await ItemsAsync(_mona, InboxQueue.Activity), item => item.Kind == NoticeKind.ReviewLateForAuthor);
+    }
+
+    [Fact]
+    public async Task A_decider_is_reminded_of_the_answer_by_date()
+    {
+        await AskAsync();
+        GoTo(13);
+
+        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.DecisionLate));
+        await WaitForAsync(_mona, (InboxQueue.Activity, NoticeKind.DecisionLateForAuthor));
+    }
+
+    /// <summary>The given day of December 2026; the tests start on Tuesday the 8th in a Sunday to Thursday work week.</summary>
+    private static DateOnly Day(int day) => new(2026, 12, day);
+
+    private static DateTimeOffset At(int day) => HasanaServer.START.AddDays(day - HasanaServer.START.Day);
+
+    private void GoTo(int day) => _workspace.Server.Clock.Advance(At(day) - _workspace.Server.Clock.GetUtcNow());
+
+    private Task<TaskDetail> DetailAsync() => _mona.Tasks.GetTaskAsync(_task, Ct);
+
+    private async Task<TaskRow> RowAsync() =>
+        (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Sections.SelectMany(section => section.Tasks).Single(row => row.Id == _task);
+
+    private async Task<DeliverableView> OnlyAsync() => Assert.Single((await DetailAsync()).Review!.Deliverables);
+
+    private IDecisionRequestService Decisions(TestWorkspace.Member member) => _workspace.Server.Api<IDecisionRequestService>(member.Browser);
+
+    private Task<IReadOnlyList<ActivityView>> FeedAsync() => _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
+
+    private Task<IReadOnlyList<InboxItemView>> ItemsAsync(TestWorkspace.Member member, InboxQueue queue) => _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(queue, Ct);
+
+    private async Task<List<(DateTimeOffset, DateTimeOffset?)>> PausesAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        List<DueDatePause> pauses = await db.DueDatePauses.Where(pause => pause.TaskId == _task).OrderBy(pause => pause.Id).ToListAsync(Ct);
+        return pauses.Select(pause => (pause.PausedAt, pause.ResumedAt)).ToList();
+    }
+
+    private Task DueOnAsync(int day) => _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = Day(day) }, Ct);
+
+    private Task StatusAsync(WorkStatus status) => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = status }, Ct);
+
+    private Task RequestAsync(TestWorkspace.Member reviewer) => RequestAsync(new DeliverableForm { ReviewerIds = [reviewer.Id] });
+
+    private Task RequestAsync(params DeliverableForm[] deliverables) =>
+        _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = deliverables.ToList() }, Ct);
+
+    private Task AskAsync(DateOnly? answerBy = null) =>
+        Decisions(_mona).AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Which colour?", DeciderId = _sara.Id, AnswerBy = answerBy }, Ct);
+
+    private async Task ResubmitAsync() =>
+        await _mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id }, Ct);
+
+    private Task VerdictAsync(TestWorkspace.Member reviewer, Verdict verdict) => VerdictAsync(reviewer, (verdict, string.Empty));
+
+    private async Task VerdictAsync(TestWorkspace.Member reviewer, (Verdict Verdict, string Deliverable) answer)
+    {
+        (Verdict verdict, string name) = answer;
+        DeliverableView deliverable = (await DetailAsync()).Review!.Deliverables.Single(item => item.Name == name);
+        await reviewer.Reviews.GiveVerdictAsync(new VerdictForm
+        {
+            TaskId = _task,
+            DeliverableId = deliverable.Id,
+            Round = deliverable.Rounds.Count,
+            Verdict = verdict,
+            Comment = verdict == Verdict.Approve ? string.Empty : "Redo the sky",
+        }, Ct);
+    }
+
+    private async Task WaitForAsync(TestWorkspace.Member member, (InboxQueue Queue, NoticeKind Kind) expected)
+    {
+        (InboxQueue queue, NoticeKind kind) = expected;
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            if ((await ItemsAsync(member, queue)).Any(item => item.Kind == kind && item.TaskId == _task))
+                return;
+
+            _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
+        }
+
+        Assert.Fail($"Expected a {kind} notice in Inbox.");
+    }
+}

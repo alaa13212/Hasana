@@ -1,0 +1,14 @@
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
+
+namespace Hasana.Infrastructure.Reviews;
+
+/// <summary>What follows from a change to a task's reviews: its history, its Due date pause and the notices of both.</summary>
+internal interface IReviewFollowUp
+{
+    /// <summary>Records <paramref name="transition" /> of <paramref name="task" /> and pauses or resumes its Due date, within the open change.</summary>
+    Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken);
+
+    /// <summary>Notes that the Due date of <paramref name="task" /> was changed by hand, so that a pause counts from now.</summary>
+    Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken);
+}

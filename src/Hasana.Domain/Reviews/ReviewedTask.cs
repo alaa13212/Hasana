@@ -20,7 +20,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         if (Reviews.Work!.Deliverables.Any(deliverable => !deliverable.IsOver))
             return FollowReviewsFrom(before, log);
 
-        return log.ToTransition(Task.Status, Task.Status);
+        return log.ToTransition(Task.Status, Task.Status) with { IsAwaited = Reviews.IsAwaited };
     }
 
     /// <summary>Cancels the pending Work review and moves the task back when it was waiting on the review.</summary>
@@ -30,10 +30,8 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         bool didWait = review.IsWaiting;
         review.Cancel(now);
         TransitionLog log = new(now, [new(ActivityKind.ReviewCancelled)]);
-        if (didWait && review.IsWithdrawn)
-            return FollowReviews(Reviews, log);
-
-        return log.ToTransition(Task.Status, Task.Status);
+        ReviewTransition transition = didWait && review.IsWithdrawn ? FollowReviews(Reviews, log) : log.ToTransition(Task.Status, Task.Status) with { IsAwaited = Reviews.IsAwaited };
+        return transition with { IsCalledOff = true };
     }
 
     /// <summary>Submits the next round of a deliverable and updates the task's status when it is not optional.</summary>
@@ -45,7 +43,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         if (!resubmission.Deliverable.IsOptional)
             return FollowReviews(Reviews, new TransitionLog(resubmission.Start.At));
 
-        return new ReviewTransition(Task.Status, Task.Status, [], []);
+        return Unchanged(Reviews, []);
     }
 
     /// <summary>Records a reviewer's verdict on a deliverable and follows any resulting change in review status.</summary>
@@ -68,7 +66,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     public ReviewTransition RouteWork(Deliverable deliverable, ReviewRouting routing)
     {
         Reviews.Work!.Route(deliverable, routing.TargetId);
-        return new ReviewTransition(Task.Status, Task.Status, [new(ActivityKind.ReviewRouted, From: routing.TeamName, To: deliverable.Name, TargetId: routing.TargetId)], []);
+        return Unchanged(Reviews, [new(ActivityKind.ReviewRouted, From: routing.TeamName, To: deliverable.Name, TargetId: routing.TargetId)]);
     }
 
     /// <summary>Removes a declining reviewer from a deliverable and follows any resulting change in review status.</summary>
@@ -83,14 +81,14 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     public ReviewTransition HandWork(Deliverable deliverable, ReviewHandOff handOff)
     {
         Reviews.Work!.Hand(deliverable, handOff);
-        return new ReviewTransition(Task.Status, Task.Status, [new(ActivityKind.ReviewHanded, To: deliverable.Name, TargetId: handOff.ToPersonId)], []);
+        return Unchanged(Reviews, [new(ActivityKind.ReviewHanded, To: deliverable.Name, TargetId: handOff.ToPersonId)]);
     }
 
     /// <summary>Routes an unrouted team Decision request to a teammate and records the activity entry.</summary>
     public ReviewTransition RouteDecision(DecisionRequest request, ReviewRouting routing)
     {
         request.Route(routing.TargetId);
-        return new ReviewTransition(Task.Status, Task.Status, [new(ActivityKind.DecisionRouted, From: routing.TeamName, To: request.CurrentRound.Question, TargetId: routing.TargetId)], []);
+        return Unchanged(Reviews, [new(ActivityKind.DecisionRouted, From: routing.TeamName, To: request.CurrentRound.Question, TargetId: routing.TargetId)]);
     }
 
     /// <summary>Asks a Decision request and moves the task to Awaiting decision unless a Work review holds it sent back.</summary>
@@ -98,13 +96,14 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     {
         request.SetRequired(asking.IsRequired);
         request.Ask(asking.Terms, asking.Start);
+        TaskReviewState asked = Reviews with { DecisionRequests = Reviews.DecisionRequests.Append(request).Distinct().ToList() };
         if (Task.Status is WorkStatus.ChangesRequested or WorkStatus.ReviewRejected)
-            return new ReviewTransition(Task.Status, Task.Status, [], []);
+            return Unchanged(asked, []);
 
         WorkStatus previous = Task.Status;
         TransitionLog log = new(asking.Start.At);
         log.MoveStatus(Task, WorkStatus.AwaitingDecision);
-        return log.ToTransition(previous, Task.Status);
+        return log.ToTransition(previous, Task.Status) with { IsAwaited = asked.IsAwaited };
     }
 
     /// <summary>Changes an open Decision request and follows any resulting change in review status.</summary>
@@ -130,7 +129,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         WorkStatus before = Reviews.Status;
         TransitionLog log = new(now);
         log.Withdraw([request]);
-        return FollowReviewsFrom(before, log);
+        return FollowReviewsFrom(before, log) with { IsCalledOff = true };
     }
 
     /// <summary>Moves the task to a status set by hand, ending Work review rounds and withdrawing Decision requests as required.</summary>
@@ -144,8 +143,12 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         log.Withdraw(Reviews.DecisionRequests.Where(decision => isClosing ? decision.IsOpen : isNoLongerAwaited && decision.IsWaiting).ToList());
         WorkStatus next = isClosing || !Reviews.IsWaitingForDecision ? status : WorkStatus.AwaitingDecision;
         log.MoveStatus(Task, next);
-        return log.ToTransition(previous, Task.Status);
+        return log.ToTransition(previous, Task.Status) with { IsAwaited = Reviews.IsAwaited, IsCalledOff = true };
     }
+
+    /// <summary>A transition that leaves the status of the task, whose reviews stand as <paramref name="state" /> says.</summary>
+    private ReviewTransition Unchanged(TaskReviewState state, IReadOnlyList<ActivityChange> entries) =>
+        new(Task.Status, Task.Status, entries, []) { IsAwaited = state.IsAwaited };
 
     private ReviewTransition FollowReviews(TaskReviewState state, TransitionLog log)
     {
@@ -154,7 +157,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         if (Task.IsClosed)
             log.Withdraw(state.DecisionRequests.Where(decision => decision.IsOpen).ToList());
 
-        return log.ToTransition(previous, Task.Status);
+        return log.ToTransition(previous, Task.Status) with { IsAwaited = state.IsAwaited };
     }
 
     private ReviewTransition FollowReviewsFrom(WorkStatus before, TransitionLog log)
@@ -166,7 +169,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         if (Task.Status == WorkStatus.AwaitingDecision && !Reviews.IsWaitingForDecision)
             log.MoveStatus(Task, Reviews.Status.IsClosed() ? WorkStatus.InProgress : Reviews.Status);
 
-        return log.ToTransition(previous, Task.Status);
+        return log.ToTransition(previous, Task.Status) with { IsAwaited = Reviews.IsAwaited };
     }
 
     private readonly record struct TransitionLog(DateTimeOffset At, List<ActivityChange> Entries, List<DecisionRequest> Withdrawn)

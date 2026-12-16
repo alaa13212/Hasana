@@ -2826,4 +2826,67 @@
   <data name="DescriptionDraftUnreadNote" xml:space="preserve">
     <value>Your saved draft could not be loaded, so what you type here is not kept. Saving the description removes the saved draft. Open the task again to load it.</value>
   </data>
+  <data name="ReviewDueDate" xml:space="preserve">
+    <value>Review due date</value>
+  </data>
+  <data name="ReviewDueOn" xml:space="preserve">
+    <value>Review due {0}</value>
+  </data>
+  <data name="CloseAsRejected" xml:space="preserve">
+    <value>Close as Rejected</value>
+  </data>
+  <data name="Rework" xml:space="preserve">
+    <value>Rework</value>
+  </data>
+  <data name="DueDatePaused" xml:space="preserve">
+    <value>Due date paused</value>
+  </data>
+  <data name="ActivityDueDateExtended" xml:space="preserve">
+    <value>moved the Due date from {0} to {1} for the time waiting on reviewers</value>
+  </data>
+  <data name="SubmittedOnTime" xml:space="preserve">
+    <value>Submitted on time</value>
+  </data>
+  <data name="PauseWaitingOn" xml:space="preserve">
+    <value>waiting on</value>
+  </data>
+  <data name="RefusalRejectedWorkNotCompleted" xml:space="preserve">
+    <value>This work was rejected. It can be marked Done once a new round is approved.</value>
+  </data>
+  <data name="SubmittedLateDaysZero" xml:space="preserve">
+    <value>Submitted {0}d late</value>
+  </data>
+  <data name="SubmittedLateDaysOne" xml:space="preserve">
+    <value>Submitted {0}d late</value>
+  </data>
+  <data name="SubmittedLateDaysTwo" xml:space="preserve">
+    <value>Submitted {0}d late</value>
+  </data>
+  <data name="SubmittedLateDaysFew" xml:space="preserve">
+    <value>Submitted {0}d late</value>
+  </data>
+  <data name="SubmittedLateDaysMany" xml:space="preserve">
+    <value>Submitted {0}d late</value>
+  </data>
+  <data name="SubmittedLateDaysOther" xml:space="preserve">
+    <value>Submitted {0}d late</value>
+  </data>
+  <data name="WaitedDaysZero" xml:space="preserve">
+    <value>since today</value>
+  </data>
+  <data name="WaitedDaysOne" xml:space="preserve">
+    <value>for {0}d</value>
+  </data>
+  <data name="WaitedDaysTwo" xml:space="preserve">
+    <value>for {0}d</value>
+  </data>
+  <data name="WaitedDaysFew" xml:space="preserve">
+    <value>for {0}d</value>
+  </data>
+  <data name="WaitedDaysMany" xml:space="preserve">
+    <value>for {0}d</value>
+  </data>
+  <data name="WaitedDaysOther" xml:space="preserve">
+    <value>for {0}d</value>
+  </data>
 </root>

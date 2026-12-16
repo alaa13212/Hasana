@@ -19,4 +19,5 @@ public sealed record DecisionRoundView(
     string Answer = "",
     DateTimeOffset? DecidedAt = null,
     IReadOnlyList<AttachmentView>? Attachments = null,
-    TeamSummary? Team = null);
+    TeamSummary? Team = null,
+    int AnswerWorkingDays = 0);

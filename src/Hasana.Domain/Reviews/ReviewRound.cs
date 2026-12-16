@@ -1,4 +1,5 @@
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,21 @@ public sealed class ReviewRound : IWorkRecord
     /// <summary>How many times its attachments changed; an Approve given before the last change is stale.</summary>
     public int Revision { get; set; }
 
+    /// <summary>The date a reviewer should give a verdict by.</summary>
+    public DateOnly DueDate { get; set; }
+
+    /// <summary>How many working days <see cref="DueDate" /> allows, which a later round gets again.</summary>
+    public int DueWorkingDays { get; set; }
+
+    /// <summary>The date the unrouted team was last reminded is near; null until it is.</summary>
+    public DateOnly? TeamDueSoonRemindedFor { get; set; }
+
+    /// <summary>The date the unrouted team was last told has passed; null until it is.</summary>
+    public DateOnly? TeamLateRemindedFor { get; set; }
+
+    /// <summary>The date the Author was last told has passed; null until they are.</summary>
+    public DateOnly? AuthorLateRemindedFor { get; set; }
+
     public List<ReviewVerdict> Verdicts { get; set; } = new();
 
     public List<Attachment> Attachments { get; set; } = new();
@@ -36,4 +52,19 @@ public sealed class ReviewRound : IWorkRecord
     public Deliverable Deliverable { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
+
+    /// <summary>Takes the date verdicts are wanted by.</summary>
+    public void SetDue(ReviewDue due)
+    {
+        DueDate = due.Date;
+        DueWorkingDays = due.WorkingDays;
+    }
+
+    /// <summary>Gives whoever is asked now the same working days again, from today.</summary>
+    public void StartDueOver(WorkingCalendar calendar)
+    {
+        SetDue(calendar.DueIn(DueWorkingDays));
+        TeamDueSoonRemindedFor = null;
+        TeamLateRemindedFor = null;
+    }
 }

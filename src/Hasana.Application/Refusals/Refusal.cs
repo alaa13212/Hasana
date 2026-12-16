@@ -590,4 +590,7 @@ public enum Refusal
 
     /// <summary>The draft was discarded or posted since the caller last saw it.</summary>
     DraftGone,
+
+    /// <summary>A task whose work was rejected is not marked Done until a new round is approved.</summary>
+    RejectedWorkNotCompleted,
 }

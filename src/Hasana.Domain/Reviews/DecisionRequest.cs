@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,6 +52,12 @@ public sealed class DecisionRequest : ITaskScoped
     public void Change(DecisionTerms terms)
     {
         DecisionRound round = CurrentRound;
+        if (round.DeciderId != terms.DeciderId || round.TeamId != terms.TeamId)
+            round.ForgetReminders();
+
+        if (round.AnswerBy != terms.AnswerBy)
+            round.AnswerWorkingDays = terms.AnswerWorkingDays;
+
         round.Question = terms.Question;
         round.Context = terms.Context;
         round.DeciderId = terms.DeciderId;
@@ -79,6 +87,47 @@ public sealed class DecisionRequest : ITaskScoped
 
         IsRequired = isRequired;
         Version++;
+    }
+
+    /// <summary>Gives whoever is asked now the same working days again, from today.</summary>
+    public void StartAnswerByOver(WorkingCalendar calendar)
+    {
+        CurrentRound.AnswerBy = calendar.AddWorkingDays(calendar.Today, CurrentRound.AnswerWorkingDays);
+        Version++;
+    }
+
+    /// <summary>Whether the date the answer is wanted by passed while the decider is waited on.</summary>
+    public bool IsAnswerLate(DateOnly today) => IsWaiting && today > CurrentRound.AnswerBy;
+
+    /// <summary>The reminders of the answer-by date not yet sent, which it notes as sent.</summary>
+    public IReadOnlyList<Reminder> TakeReminders(WorkingCalendar calendar)
+    {
+        DecisionRound round = CurrentRound;
+        DateOnly today = calendar.Today;
+        if (!IsWaiting || today < calendar.WorkingDayBefore(round.AnswerBy))
+            return [];
+
+        bool isLate = today > round.AnswerBy;
+        List<Reminder> reminders = new();
+        if ((isLate ? round.LateRemindedFor : round.DueSoonRemindedFor) != round.AnswerBy)
+        {
+            if (isLate)
+                round.LateRemindedFor = round.AnswerBy;
+            else
+                round.DueSoonRemindedFor = round.AnswerBy;
+
+            reminders.Add(round.TeamId is { } teamId
+                ? new Reminder(isLate ? NoticeKind.TeamDecisionLate : NoticeKind.TeamDecisionDueSoon, round.AuthorId, TeamId: teamId)
+                : new Reminder(isLate ? NoticeKind.DecisionLate : NoticeKind.DecisionDueSoon, round.AuthorId, round.DeciderId));
+        }
+
+        if (isLate && round.AuthorLateRemindedFor != round.AnswerBy)
+        {
+            round.AuthorLateRemindedFor = round.AnswerBy;
+            reminders.Add(new Reminder(NoticeKind.DecisionLateForAuthor, round.AuthorId, round.AuthorId));
+        }
+
+        return reminders;
     }
 
     /// <summary>Why the decision is not taken, or null when it is.</summary>
@@ -146,6 +195,7 @@ public sealed class DecisionRequest : ITaskScoped
         long teamId = CurrentRound.TeamId!.Value;
         CurrentRound.TeamId = null;
         CurrentRound.DeciderId = targetId;
+        CurrentRound.ForgetReminders();
         Version++;
         return teamId;
     }

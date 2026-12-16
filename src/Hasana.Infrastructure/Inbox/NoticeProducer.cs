@@ -150,6 +150,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         ], cancellationToken);
     }
 
+    public async Task ProduceReminderAsync(TaskItem task, Reminder reminder, CancellationToken cancellationToken)
+    {
+        long[] recipients = reminder.TeamId is { } teamId
+            ? await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken)
+            : [reminder.PersonId!.Value];
+        Notice notice = new() { Kind = reminder.Kind, ActorId = reminder.AuthorId, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = reminder.TeamId };
+        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
+    }
+
     public async Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.ReviewDeclined, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };

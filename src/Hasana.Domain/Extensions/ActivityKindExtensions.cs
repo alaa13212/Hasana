@@ -54,6 +54,7 @@ public static class ActivityKindExtensions
         ActivityKind.SubtaskRestored => ActivityTarget.Task,
         ActivityKind.AttachmentRestored => ActivityTarget.Task,
         ActivityKind.ReviewAttachmentRestored => ActivityTarget.Task,
+        ActivityKind.DueDateExtended => ActivityTarget.Task,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }

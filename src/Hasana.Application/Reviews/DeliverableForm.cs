@@ -31,6 +31,9 @@ public sealed class DeliverableForm
     [PositiveNumber(Refusal.InvalidApprovalCount, When = nameof(IsCounted))]
     public int? ApprovalsAsked { get; set; }
 
+    /// <summary>The Review due date; null keeps the one it has, or gives a new deliverable the default.</summary>
+    public DateOnly? DueDate { get; set; }
+
     /// <summary>Whether the rule takes a number of Approves.</summary>
     public bool IsCounted => Rule == ApprovalRule.AtLeast;
 

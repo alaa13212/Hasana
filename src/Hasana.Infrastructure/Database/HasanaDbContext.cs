@@ -83,6 +83,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<HandOff> HandOffs => Set<HandOff>();
 
+    public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
+
     public DbSet<Comment> Comments => Set<Comment>();
 
     public DbSet<Mention> Mentions => Set<Mention>();

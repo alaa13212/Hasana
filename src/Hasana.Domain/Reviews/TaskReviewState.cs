@@ -12,6 +12,9 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether an open required Decision request keeps the task from being completed.</summary>
     public bool IsHeldByDecision => DecisionRequests.Any(decision => decision.IsRequired && decision.IsOpen);
 
+    /// <summary>Whether the task waits on reviewers or a decider and nothing is back with the assignee, which pauses its Due date.</summary>
+    public bool IsAwaited => Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
+
     /// <summary>
     ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves and
     ///     no required decision is open, else Awaiting decision while a decider is waited on, else that of the Work review, else In progress.
@@ -39,5 +42,6 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     public ReviewActionDenial? CheckManualStatus(WorkStatus status) =>
         Work is not null && status.IsSetByReview() ? ReviewActionDenial.StatusSetByReview :
         status is WorkStatus.Done or WorkStatus.Approved && IsHeldByDecision ? ReviewActionDenial.RequiredDecisionOpen :
+        status == WorkStatus.Done && Work is { HasOpenRejection: true } ? ReviewActionDenial.RejectedWorkNotCompleted :
         null;
 }

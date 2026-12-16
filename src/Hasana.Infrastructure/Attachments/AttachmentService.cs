@@ -22,7 +22,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, INoticeProducer notices, IVisibility visibility, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
     private const string KEY_FORMAT = "N";
@@ -216,7 +216,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         (ReviewedTask reviewed, Deliverable deliverable, ActivityChange entry) = change;
         HashSet<long> waited = deliverable.IsPending ? deliverable.WaitingOn.ToHashSet() : [];
         ReviewTransition transition = reviewed.ChangeRoundAttachments(deliverable, new RoundAttachmentChange(entry, clock.GetUtcNow()));
-        activity.Record(reviewed.Task, transition.Activity);
+        await followUp.ApplyAsync(reviewed.Task, transition, cancellationToken);
         if (deliverable.IsPending)
             await notices.ProduceReviewRequestedAsync(reviewed.Task, deliverable.WaitingOn.Where(id => !waited.Contains(id)).ToList(), cancellationToken);
     }

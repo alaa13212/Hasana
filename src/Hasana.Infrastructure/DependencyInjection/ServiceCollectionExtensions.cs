@@ -141,6 +141,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
+        services.AddScoped<IReviewFollowUp, ReviewFollowUp>();
         services.AddScoped<IDecisionRequestService, DecisionRequestService>();
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<IDescriptionHistory, DescriptionHistory>();
@@ -182,6 +183,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
         services.AddHostedService<TriageReminderWorker>();
+        services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<PurgeWorker>();
         return services;
     }

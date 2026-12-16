@@ -1,3 +1,5 @@
+using Hasana.Domain.Reviews;
+
 namespace Hasana.Domain.Calendar;
 
 /// <summary>Working days in the organisation's work week and time zone.</summary>
@@ -6,6 +8,9 @@ public sealed class WorkingCalendar
     private readonly TimeProvider _clock;
     private readonly HashSet<DayOfWeek> _workWeek;
     private readonly TimeZoneInfo _timeZone;
+
+    /// <summary>The moment it is now, in UTC.</summary>
+    public DateTimeOffset Now => _clock.GetUtcNow();
 
     /// <summary>The date it is now in the organisation's time zone.</summary>
     public DateOnly Today => DayOf(_clock.GetUtcNow());
@@ -32,6 +37,22 @@ public sealed class WorkingCalendar
         DateTime midnight = day.ToDateTime(TimeOnly.MinValue);
         TimeSpan offset = _timeZone.GetUtcOffset(midnight);
         return midnight - DateTime.MinValue < offset ? DateTimeOffset.MinValue : new DateTimeOffset(midnight, offset).ToUniversalTime();
+    }
+
+    /// <summary>The date <paramref name="workingDays" /> working days from today.</summary>
+    public ReviewDue DueIn(int workingDays) => new(AddWorkingDays(Today, workingDays), workingDays);
+
+    /// <summary><paramref name="date" />, allowing the working days since <paramref name="from" />.</summary>
+    public ReviewDue DueOn(DateTimeOffset from, DateOnly date) => new(date, WorkingDaysBetween(DayOf(from), date));
+
+    /// <summary>The last working day before <paramref name="day" />.</summary>
+    public DateOnly WorkingDayBefore(DateOnly day)
+    {
+        DateOnly before = day.AddDays(-1);
+        while (!IsWorkingDay(before))
+            before = before.AddDays(-1);
+
+        return before;
     }
 
     /// <summary>

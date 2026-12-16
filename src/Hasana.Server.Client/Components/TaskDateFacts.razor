@@ -5,7 +5,12 @@
 
 @if (Task.DueDate is { } due)
 {
-    <span class="text-sm whitespace-nowrap @(Task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer["DueDate"]">
+    <span class="inline-flex items-center gap-1 text-sm whitespace-nowrap @(Task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer[Task.IsPaused ? "DueDatePaused" : "DueDate"]">
+        @if (Task.IsPaused)
+        {
+            <Icon Name="IconName.Pause" Class="size-3.5"/>
+            <span class="sr-only">@Localizer["DueDatePaused"]</span>
+        }
         @due.ToShortDate()
     </span>
 }
