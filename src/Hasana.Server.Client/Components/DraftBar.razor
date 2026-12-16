@@ -1,0 +1,18 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="flex flex-wrap items-center justify-between gap-2">
+    <span class="text-muted text-sm" role="status">@Localizer["DraftKept"]</span>
+    <ConfirmButton Id="@($"{Id}-discard")" Class="btn-ghost btn-sm" Text="@Localizer["DiscardDraft"]" Title="@Localizer["DiscardDraft"]" OnConfirm="OnDiscard">
+        <Message>@Localizer["DiscardDraftIntro"]</Message>
+    </ConfirmButton>
+</div>
+
+@code {
+    /// <summary>The element id, which the ids of the discard button and its dialog start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Runs once the person confirms they are throwing the draft away.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnDiscard { get; set; }
+}

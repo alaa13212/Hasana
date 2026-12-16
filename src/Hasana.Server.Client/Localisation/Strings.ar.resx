@@ -2778,4 +2778,34 @@
   <data name="SearchShowingFirst" xml:space="preserve">
     <value>يظهر أول {0} من {1}.</value>
   </data>
+  <data name="RefusalUnknownDraftKind" xml:space="preserve">
+    <value>هذا النوع من المسودات غير محفوظ.</value>
+  </data>
+  <data name="RefusalDraftGone" xml:space="preserve">
+    <value>تم تجاهل هذه المسودة أو نشرها في مكان آخر.</value>
+  </data>
+  <data name="DraftKept" xml:space="preserve">
+    <value>حُفظت المسودة، ولا يراها غيرك.</value>
+  </data>
+  <data name="DiscardDraft" xml:space="preserve">
+    <value>تجاهل المسودة</value>
+  </data>
+  <data name="DiscardDraftIntro" xml:space="preserve">
+    <value>تُحذف المسودة وما رُفع لها من ملفات، ولا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="DraftTaskClosedNote" xml:space="preserve">
+    <value>أُغلقت هذه المهمة بعد أن بدأت هذه المسودة.</value>
+  </data>
+  <data name="Drafts" xml:space="preserve">
+    <value>المسودات</value>
+  </data>
+  <data name="NoDrafts" xml:space="preserve">
+    <value>لا مسودات. ما تكتبه ولم تحفظه أو تنشره بعد يبقى هنا.</value>
+  </data>
+  <data name="DraftAttachmentCount" xml:space="preserve">
+    <value>المرفقات: {0}</value>
+  </data>
+  <data name="DraftDescriptionChangedNote" xml:space="preserve">
+    <value>تغيّر الوصف بعد أن بدأت هذه المسودة. هذا نصه الآن، ومسودتك محفوظة أدناه.</value>
+  </data>
 </root>

@@ -2778,4 +2778,34 @@
   <data name="SearchShowingFirst" xml:space="preserve">
     <value>Showing the first {0} of {1}.</value>
   </data>
+  <data name="RefusalUnknownDraftKind" xml:space="preserve">
+    <value>This kind of draft is not kept.</value>
+  </data>
+  <data name="RefusalDraftGone" xml:space="preserve">
+    <value>This draft was discarded or posted somewhere else.</value>
+  </data>
+  <data name="DraftKept" xml:space="preserve">
+    <value>Draft saved. Only you can see it.</value>
+  </data>
+  <data name="DiscardDraft" xml:space="preserve">
+    <value>Discard draft</value>
+  </data>
+  <data name="DiscardDraftIntro" xml:space="preserve">
+    <value>The draft and the files uploaded for it are removed. This can't be undone.</value>
+  </data>
+  <data name="DraftTaskClosedNote" xml:space="preserve">
+    <value>This task was closed after you started this draft.</value>
+  </data>
+  <data name="Drafts" xml:space="preserve">
+    <value>Drafts</value>
+  </data>
+  <data name="NoDrafts" xml:space="preserve">
+    <value>No drafts. Text you have not saved or posted yet is kept here.</value>
+  </data>
+  <data name="DraftAttachmentCount" xml:space="preserve">
+    <value>Attachments: {0}</value>
+  </data>
+  <data name="DraftDescriptionChangedNote" xml:space="preserve">
+    <value>The description changed after you started this draft. This is how it reads now; your draft is kept below.</value>
+  </data>
 </root>

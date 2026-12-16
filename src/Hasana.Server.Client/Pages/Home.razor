@@ -1,25 +1,63 @@
 @attribute [Route(Home.ROUTE)]
 @using Hasana.Application.About
 @inject IAboutService AboutService
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="Hasana"/>
+<PaneLayout>
+    <ChildContent>
+        <PageHeading Text="Hasana"/>
 
-@if (_about is null)
-{
-    <p>@Localizer["Loading"]</p>
-}
-else
-{
-    <p>@Localizer["VersionAndSchema", _about.Version, _about.Schema]</p>
-}
+        <DraftList @ref="_drafts"/>
+
+        @if (_about is null)
+        {
+            <p id="release">@Localizer["Loading"]</p>
+        }
+        else
+        {
+            <p id="release" class="text-muted text-sm">@Localizer["VersionAndSchema", _about.Version, _about.Schema]</p>
+        }
+    </ChildContent>
+    <Pane>
+        @if (_openTaskId is { } taskId)
+        {
+            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="RefreshDraftsAsync"/>
+        }
+    </Pane>
+</PaneLayout>
 
 @code {
     /// <summary>Where the home page lives.</summary>
     public const string ROUTE = "/";
 
+    private const string TASK_QUERY = "task";
+
     private AboutInfo? _about;
+    private DraftList? _drafts;
+    private long? _openTaskId;
+    private long? _namedTaskId;
+
+    /// <summary>The id of the task whose pane the address opens; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
+    public long? OpenTask { get; set; }
+
+    /// <summary>The address of the home page with the pane of the task <paramref name="taskId" /> open.</summary>
+    public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
+
+    protected override void OnParametersSet()
+    {
+        if (_namedTaskId == OpenTask)
+            return;
+
+        _namedTaskId = OpenTask;
+        _openTaskId = OpenTask;
+    }
 
     protected override async Task OnInitializedAsync() =>
         _about = await AboutService.GetAboutAsync(CancellationToken.None);
+
+    private void Close() => Navigation.NavigateTo(ROUTE);
+
+    private Task RefreshDraftsAsync() => _drafts?.RefreshAsync() ?? Task.CompletedTask;
 }
