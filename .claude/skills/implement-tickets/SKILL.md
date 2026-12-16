@@ -34,12 +34,16 @@ For each ticket in order:
 1. **Delegate** it to a fresh implementer in its own worktree, with the model and effort [below](#model-and-effort). Branch `issue-<n>-<topic>`, based on the previous ticket's branch, or on the integration branch for the first. The task holds only:
    - "Call the Skill tool with `implement-ticket` and follow it", the ticket number, the branch, the base and its place in the stack;
    - what neighbouring tickets own;
+   - for a large ticket, which part is theirs (below);
    - paths to material outside the repo, such as design inspiration in the main checkout's ignored `private/` folder, marked as never to be copied or mentioned.
-2. **Review** its pull request yourself: call the Skill tool with `mattpocock-skills:code-review` against the base branch. Tell both reviewers to verify each claim in the code, and to skip what the build and hooks enforce. Look at the screenshots too; a changed screen without them goes back.
+   A ticket is large when it both changes the schema and adds or changes a screen. Delegate it twice: the **Build** part, then, once that is pushed, the **Finish** part to another fresh implementer with the first one's report.
+2. **Review** its pull request yourself: call the Skill tool with `mattpocock-skills:code-review` against the base branch. Tell both reviewers to verify each claim in the code, and to skip what the build and hooks enforce. Work from their two reports, and open code only to check a specific claim: the diff itself stays in the reviewers' context. Look at the screenshots too; a changed screen without them goes back.
 3. **Fix** the findings. Delegate them all, small ones included, as one list to a fresh implementer on the ticket's branch, whose task also says to call the Skill tool with `implement-ticket`. When it reports, check each finding against the new commits; what is still open goes to another fresh implementer. Product questions that came up are for the owner.
 4. **Record** a kind of mistake that reviews have now found twice. A fixed pattern becomes an analyzer rule or script, proposed to the owner. A judgement goes in `CODE_STANDARDS.md` under "Where reviews find mistakes".
 
-A ticket is done when its findings are fixed or listed as left, and CI passes on its last commit. Then start the next one.
+A ticket is done when its findings are fixed or listed as left, and its last commit is pushed. Then start the next one; the push hook has already run CI's checks.
+
+Have CI watched on each pull request meanwhile. A failed run goes to a fresh implementer on that ticket's branch, and the fix is merged up through the branches above it.
 
 When a usage limit stops an implementer, continue its worktree and branch once the limit resets.
 
@@ -56,4 +60,4 @@ On any other model, or when the implementer's model is not available, ask the ow
 
 ## 5. Hand over
 
-Report the pull requests in merge order, what each review found and fixed, what was left, what nobody checked, and the questions for the owner. Remove the worktrees you made once they are clean and pushed.
+Wait until CI passes on the last commit of every pull request. Then report the pull requests in merge order, what each review found and fixed, what was left, what nobody checked, and the questions for the owner. Remove the worktrees you made once they are clean and pushed.
