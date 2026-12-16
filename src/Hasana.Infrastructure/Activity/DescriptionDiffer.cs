@@ -40,7 +40,7 @@ internal static class DescriptionDiffer
             while (end < script.Count && script[end].Kind != EditKind.Keep)
                 end++;
 
-            IEnumerable<Edit> hunk = script.Skip(position).Take(end - position);
+            List<Edit> hunk = script.Skip(position).Take(end - position).ToList();
             rows.AddRange(Hunk(hunk.Where(edit => edit.Kind == EditKind.Remove).Select(edit => oldLines[edit.Index]).ToList(),
                 hunk.Where(edit => edit.Kind == EditKind.Add).Select(edit => newLines[edit.Index]).ToList()));
             position = end;
