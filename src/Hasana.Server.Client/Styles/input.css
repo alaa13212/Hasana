@@ -1822,7 +1822,7 @@
         color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
     }
 
-    /* A description diff: whole lines and the words changed inside them, the added underlined and the removed struck through as well as coloured. */
+    /* A description diff: whole lines, and the words changed inside rewritten ones. */
     .description-diff {
         max-block-size: 60vh;
         overflow-y: auto;
