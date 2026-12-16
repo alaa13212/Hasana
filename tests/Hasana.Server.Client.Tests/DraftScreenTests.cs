@@ -328,7 +328,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
     [InlineData("ar", COMMENT, "تعذّر تحميل مسودتك المحفوظة")]
     [InlineData("en", DESCRIPTION, "Your saved draft could not be loaded")]
     [InlineData("ar", DESCRIPTION, "تعذّر تحميل مسودتك المحفوظة")]
-    public void A_draft_that_cannot_be_read_is_not_written_over_and_the_person_is_told(string code, string editor, string note)
+    public async Task A_draft_that_cannot_be_read_is_not_written_over_and_the_person_is_told(string code, string editor, string note)
     {
         UseLanguage(code);
         TaskCompletionSource<FoundDraft> failing = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default));
@@ -337,6 +337,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         pane.WaitForAssertion(() => Assert.False(IsLocked(pane, editor)));
 
         pane.Find(editor).Input("Unsure");
+        await pane.InvokeAsync(() => { });
         _clock.Advance(PAUSE);
 
         Assert.Contains(note, pane.Markup);
@@ -373,9 +374,12 @@ public sealed class DraftScreenTests : LocalisedContextBase
 
         _ = Record.Exception(() => pane.Find("#task-form").Submit());
         pane.Find(DESCRIPTION).Input("Done and more");
-        _clock.Advance(PAUSE);
 
-        pane.WaitForAssertion(() => Assert.Equal("Done and more", Assert.Single(Saves).Text));
+        pane.WaitForAssertion(() =>
+        {
+            _clock.Advance(PAUSE);
+            Assert.Equal("Done and more", Assert.Single(Saves).Text);
+        });
     }
 
     [Fact]

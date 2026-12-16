@@ -238,7 +238,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
 
         feed.Find($"#description-changes-{REVISION}").Click();
 
-        Assert.Equal(2, Server.Sent<ITaskActivityService, long>(service => service.GetDescriptionChangesAsync(0, 0, default)).Count);
+        feed.WaitForAssertion(() => Assert.Equal(2, Server.Sent<ITaskActivityService, long>(service => service.GetDescriptionChangesAsync(0, 0, default)).Count));
     }
 
     [Theory]
