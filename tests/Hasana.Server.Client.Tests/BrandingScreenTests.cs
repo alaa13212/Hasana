@@ -83,6 +83,48 @@ public sealed class BrandingScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_matching_colour_follows_until_the_admin_edits_it()
+    {
+        AnswerBranding(new OrganisationBranding { Name = "Al-Noor" });
+        IRenderedComponent<BrandingSection> section = Render<BrandingSection>();
+        section.Find("#colour").Change("#b00020");
+        string? redShade = section.Find("#dark-colour").GetAttribute("value");
+
+        section.Find("#colour").Change("#0b5cad");
+        Assert.NotEqual(redShade, section.Find("#dark-colour").GetAttribute("value"));
+
+        section.Find("#dark-colour").Change("#8ab4f8");
+        section.Find("#colour").Change("#b00020");
+        Assert.Equal("#8ab4f8", section.Find("#dark-colour").GetAttribute("value"));
+        Assert.Equal("#b00020", section.Find("#colour").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void A_saved_matching_shade_still_follows()
+    {
+        string shade = BrandColour.Parse("#b00020")!.Value.ReadableShadeIn(ColourMode.Dark).Hex;
+        AnswerBranding(new OrganisationBranding { Name = "Al-Noor", Colour = "#b00020", DarkColour = shade });
+        IRenderedComponent<BrandingSection> section = Render<BrandingSection>();
+
+        section.Find("#colour").Change("#0b5cad");
+
+        Assert.NotEqual(shade, section.Find("#dark-colour").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "Choose a file")]
+    [InlineData("ar", "اختر ملفًا")]
+    public void The_logo_is_picked_by_a_button_in_Hasanas_words(string code, string words)
+    {
+        UseLanguage(code);
+        AnswerBranding(new OrganisationBranding { Name = "Al-Noor" });
+
+        IElement input = Render<BrandingSection>().Find("#logo");
+
+        Assert.Equal(words, input.ParentElement!.TextContent.Trim());
+    }
+
+    [Fact]
     public void Saving_sends_the_picked_logo_and_gives_the_page_the_new_branding()
     {
         UseLanguage("en");
@@ -146,8 +188,8 @@ public sealed class BrandingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Logo", "None", "Brand colour")]
-    [InlineData("ar", "الشعار", "لا شيء", "لون العلامة")]
+    [InlineData("en", "Logo", "None", "Light mode brand colour")]
+    [InlineData("ar", "الشعار", "لا شيء", "لون العلامة في الوضع الفاتح")]
     public void The_change_list_shows_old_and_new_logos_as_pictures_and_colours_as_swatches(string code, string logo, string none, string colour)
     {
         UseLanguage(code);

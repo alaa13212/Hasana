@@ -13,6 +13,20 @@ public readonly record struct BrandColour
 
     private const int CHANNEL_MAX = 255;
 
+    /// <summary>What WCAG adds to each relative luminance of a contrast ratio, for light the screen reflects.</summary>
+    private const double CONTRAST_FLARE = 0.05;
+
+    private const double RED_LUMINANCE = 0.2126;
+    private const double GREEN_LUMINANCE = 0.7152;
+    private const double BLUE_LUMINANCE = 0.0722;
+
+    /// <summary>The largest sRGB channel value, from 0 to 1, that is linear.</summary>
+    private const double SRGB_LINEAR_LIMIT = 0.04045;
+
+    private const double SRGB_LINEAR_DIVISOR = 12.92;
+    private const double SRGB_OFFSET = 0.055;
+    private const double SRGB_GAMMA = 2.4;
+
     private static readonly BrandColour WHITE = new(255, 255, 255);
     private static readonly BrandColour BLACK = new(0, 0, 0);
 
@@ -52,7 +66,7 @@ public readonly record struct BrandColour
     {
         double own = Luminance();
         double others = other.Luminance();
-        return (Math.Max(own, others) + 0.05) / (Math.Min(own, others) + 0.05);
+        return (Math.Max(own, others) + CONTRAST_FLARE) / (Math.Min(own, others) + CONTRAST_FLARE);
     }
 
     /// <summary>Whether this colour reads against the page background of <paramref name="mode" />.</summary>
@@ -84,11 +98,11 @@ public readonly record struct BrandColour
         byte Mix(byte from, byte to) => (byte)Math.Round(from + ((to - from) * share));
     }
 
-    private double Luminance() => (0.2126 * Linear(Red)) + (0.7152 * Linear(Green)) + (0.0722 * Linear(Blue));
+    private double Luminance() => (RED_LUMINANCE * Linear(Red)) + (GREEN_LUMINANCE * Linear(Green)) + (BLUE_LUMINANCE * Linear(Blue));
 
     private static double Linear(byte channel)
     {
         double value = channel / (double)CHANNEL_MAX;
-        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        return value <= SRGB_LINEAR_LIMIT ? value / SRGB_LINEAR_DIVISOR : Math.Pow((value + SRGB_OFFSET) / (1 + SRGB_OFFSET), SRGB_GAMMA);
     }
 }

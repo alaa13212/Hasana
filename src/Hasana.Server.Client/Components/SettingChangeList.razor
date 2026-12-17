@@ -28,7 +28,7 @@
         OrganisationSetting.AuthenticatorCodeRequirement => Switch(value),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => Words(MappingText(value)),
-        OrganisationSetting.OrganisationName => Words(value[0]),
+        OrganisationSetting.OrganisationName => Typed(value[0]),
         OrganisationSetting.Logo or OrganisationSetting.DarkLogo => Logo(setting, value),
         OrganisationSetting.BrandColour or OrganisationSetting.DarkBrandColour => Colour(value),
         _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "No words write this setting's value."),
@@ -46,6 +46,8 @@
               <svg class="size-4 rounded" viewBox="0 0 1 1" aria-hidden="true"><rect width="1" height="1" fill="@value[0]"/></svg>
               <span dir="ltr">@value[0]</span>
           </span>;
+
+    private RenderFragment Typed(string text) => @<span><UserText Text="@text"/></span>;
 
     private RenderFragment Words(string text) => @<span dir="auto">@text</span>;
 

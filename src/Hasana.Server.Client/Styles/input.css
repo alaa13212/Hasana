@@ -414,6 +414,25 @@
         object-fit: contain;
     }
 
+    /* The file input lies over the whole button, so a file dropped on it is picked. */
+    .logo-pick {
+        position: relative;
+        block-size: 4rem;
+        padding-inline: 1.5rem;
+    }
+
+    .logo-pick input {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .logo-pick:focus-within {
+        outline: 2px solid var(--color-primary);
+    }
+
     .logo-preview {
         display: grid;
         place-items: center;

@@ -21,9 +21,11 @@ public sealed class BrandingForm
     public string? DarkColour { get; set; }
 
     /// <summary>A new main logo; null to keep the one there is.</summary>
+    [LogoWithinLimit(Refusal.LogoTooLarge, Unless = nameof(ShouldRemoveLogo))]
     public LogoUpload? Logo { get; set; }
 
     /// <summary>A new dark logo; null to keep the one there is.</summary>
+    [LogoWithinLimit(Refusal.LogoTooLarge, Unless = nameof(ShouldRemoveLogo))]
     public LogoUpload? DarkLogo { get; set; }
 
     /// <summary>Whether both logos are removed.</summary>

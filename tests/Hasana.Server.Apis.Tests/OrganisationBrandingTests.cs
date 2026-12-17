@@ -1,8 +1,10 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Text;
 using Hasana.Application.Branding;
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
@@ -16,7 +18,8 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
 {
     private const string SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>""";
 
-    private static readonly byte[] PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. new byte[24]];
+    /// <summary>A PNG signature and the header chunk of a picture one pixel square.</summary>
+    private static readonly byte[] PNG = Png(1, 1);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -230,7 +233,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
 
         Assert.Contains("<style id=\"brand-style\"></style>", plain);
         Assert.Contains("href=\"icon-192.png\"", plain);
-        foreach (string address in new[] { "/", "/sign-in" })
+        foreach (string address in new[] { "/", "/sign-in", "/index.html" })
         {
             string page = await visitor.GetStringAsync(address, Ct);
             Assert.Contains("--color-primary:#0b5cad", page);
@@ -265,6 +268,142 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         Assert.Contains($"cid:{EmailMessage.LOGO_CONTENT_ID}", message.Html);
         Assert.Equal(PNG, message.Logo);
         Assert.Contains(sent.Token, message.Body);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(100_000, 1)]
+    public async Task A_PNG_with_no_sane_size_or_a_cut_header_is_refused(int width, int height)
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        IOrganisationBrandingService admin = await SetUpAsync(server);
+
+        foreach (byte[] broken in new[] { Png(width, height), PNG[..24] })
+        {
+            RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => admin.ChangeAsync(Form(form => form.Logo = Logo(broken)), Ct));
+            Assert.Equal(Refusal.InvalidLogo, refusal.Reason);
+        }
+    }
+
+    [Fact]
+    public async Task An_SVG_with_its_own_entities_as_Illustrator_writes_it_is_accepted()
+    {
+        const string illustrator = """
+                                   <?xml version="1.0" encoding="utf-8"?>
+                                   <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+                                       <!ENTITY ns_svg "http://www.w3.org/2000/svg">
+                                       <!ENTITY ns_xlink "http://www.w3.org/1999/xlink">
+                                   ]>
+                                   <svg version="1.1" xmlns="&ns_svg;" xmlns:xlink="&ns_xlink;" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>
+                                   """;
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        IOrganisationBrandingService admin = await SetUpAsync(server);
+
+        await admin.ChangeAsync(Form(form => form.Logo = Logo(Encoding.UTF8.GetBytes(illustrator))), Ct);
+
+        Assert.NotNull((await admin.GetAsync(Ct)).LogoId);
+    }
+
+    [Theory]
+    [InlineData("""<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;"><!ENTITY d "&c;&c;&c;&c;&c;&c;&c;&c;&c;&c;"><!ENTITY e "&d;&d;&d;&d;&d;&d;&d;&d;&d;&d;"><!ENTITY f "&e;&e;&e;&e;&e;&e;&e;&e;&e;&e;"><!ENTITY x "&f;&f;&f;&f;&f;&f;&f;&f;&f;&f;">""")]
+    public async Task An_SVG_that_expands_without_bound_is_refused(string entities)
+    {
+        string svg = $"""<!DOCTYPE svg [{entities}]><svg xmlns="http://www.w3.org/2000/svg"><text>&x;</text></svg>""";
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        IOrganisationBrandingService admin = await SetUpAsync(server);
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => admin.ChangeAsync(Form(form => form.Logo = Logo(Encoding.UTF8.GetBytes(svg))), Ct));
+
+        Assert.Equal(Refusal.InvalidLogo, refusal.Reason);
+    }
+
+    [Fact]
+    public async Task An_SVG_never_reads_what_its_entities_point_at()
+    {
+        const string svg = """<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///no/such/file">]><svg xmlns="http://www.w3.org/2000/svg"><text>&x;</text></svg>""";
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        IOrganisationBrandingService admin = await SetUpAsync(server);
+
+        await admin.ChangeAsync(Form(form => form.Logo = Logo(Encoding.UTF8.GetBytes(svg))), Ct);
+
+        Assert.NotNull((await admin.GetAsync(Ct)).LogoId);
+    }
+
+    [Theory]
+    [InlineData("Al-Noor\r\nStudio")]
+    [InlineData("Al-Noor\tStudio")]
+    public async Task A_name_with_a_control_character_is_refused_here_and_at_setup(string name)
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        SetupForm setup = SetupTests.Form();
+        setup.OrganisationName = name;
+        RefusedException atSetup = await Assert.ThrowsAsync<RefusedException>(() => server.Api<ISetupService>().SetUpAsync(setup, Ct));
+        IOrganisationBrandingService admin = await SetUpAsync(server);
+
+        RefusedException here = await Assert.ThrowsAsync<RefusedException>(() => admin.ChangeAsync(Form(form => form.Name = name), Ct));
+
+        Assert.Equal((Refusal.MissingOrganisationName, Refusal.MissingOrganisationName), (atSetup.Reason, here.Reason));
+    }
+
+    [Fact]
+    public async Task Invites_and_password_resets_go_without_the_logo_when_storage_never_answers()
+    {
+        Outbox outbox = new();
+        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
+        await using HasanaServer server = new(database.ConnectionString, HasanaServer.Email(outbox));
+        CookieContainer browser = new();
+        SetupForm setup = SetupTests.Form();
+        await server.Api<ISetupService>(browser).SetUpAsync(setup, Ct);
+        await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form => form.Logo = Logo(PNG)), Ct);
+        server.Files.IsSilent = true;
+
+        SentInvite sent = await server.Api<IInviteService>(browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = "omar@alnoor.example" }, Ct);
+        await server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = setup.AdminEmail }, Ct);
+
+        Assert.True(sent.IsEmailed);
+        Assert.Equal(2, outbox.Sent.Count);
+        Assert.All(outbox.Sent, email => Assert.Null(email.Logo));
+        Assert.All(outbox.Sent, email => Assert.Contains("Al-Noor Studio", email.Html));
+        Assert.Contains("Al-Noor Studio", outbox.Sent[1].Body);
+    }
+
+    [Fact]
+    public async Task An_invite_on_an_install_without_email_never_asks_storage_for_the_logo()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        CookieContainer browser = new();
+        await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
+        await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form => form.Logo = Logo(PNG)), Ct);
+        int opens = server.Files.Opens;
+
+        SentInvite sent = await server.Api<IInviteService>(browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = "omar@alnoor.example" }, Ct);
+
+        Assert.False(sent.IsEmailed);
+        Assert.Equal(opens, server.Files.Opens);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/sign-in")]
+    [InlineData("/index.html")]
+    public async Task The_page_loads_with_Hasanas_own_look_while_the_database_is_down(string address)
+    {
+        await using HasanaServer server = new("Host=127.0.0.1;Port=1;Database=hasana;Username=hasana;Password=hasana", HasanaServer.WebOnly);
+        using HttpClient visitor = server.CreateClient();
+
+        using HttpResponseMessage response = await visitor.GetAsync(address, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<style id=\"brand-style\"></style>", await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    private static byte[] Png(int width, int height)
+    {
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, .. new byte[17]];
+        BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(16), width);
+        BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(20), height);
+        return png;
     }
 
     private static async Task<IOrganisationBrandingService> SetUpAsync(HasanaSession server)

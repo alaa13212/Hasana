@@ -3214,7 +3214,7 @@
     <value>Dark logo</value>
   </data>
   <data name="OrganisationSettingBrandColour" xml:space="preserve">
-    <value>Brand colour</value>
+    <value>Light mode brand colour</value>
   </data>
   <data name="OrganisationSettingDarkBrandColour" xml:space="preserve">
     <value>Dark mode brand colour</value>

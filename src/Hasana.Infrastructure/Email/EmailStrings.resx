@@ -31,7 +31,7 @@ The link works for {3} days.
   <data name="PasswordResetBody" xml:space="preserve">
     <value>Hello {0},
 
-Someone asked to reset the password you sign in to Hasana with. Open this link to choose a new password:
+Someone asked to reset the password you sign in to {3} on Hasana with. Open this link to choose a new password:
 
 {1}
 

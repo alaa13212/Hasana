@@ -8,7 +8,7 @@ public enum Refusal
     /// <summary>The install is already set up.</summary>
     AlreadySetUp,
 
-    /// <summary>The organisation name is empty or longer than the limit.</summary>
+    /// <summary>The organisation name is empty, longer than the limit or holds a control character.</summary>
     MissingOrganisationName,
 
     /// <summary>The time zone is not an IANA time zone, such as Asia/Riyadh.</summary>
@@ -20,7 +20,7 @@ public enum Refusal
     /// <summary>The language is not one Hasana lists.</summary>
     UnlistedLanguage,
 
-    /// <summary>The person's name is empty or longer than the limit.</summary>
+    /// <summary>The person's name is empty, longer than the limit or holds a control character.</summary>
     MissingName,
 
     /// <summary>The email is not a single bare address, such as huda@example.com.</summary>
@@ -119,7 +119,7 @@ public enum Refusal
     /// <summary>The admin sign-in link is unknown, already used or expired.</summary>
     InvalidAdminSignInLink,
 
-    /// <summary>The team name is empty or longer than the limit.</summary>
+    /// <summary>The team name is empty, longer than the limit or holds a control character.</summary>
     MissingTeamName,
 
     /// <summary>No team has this id.</summary>
@@ -143,7 +143,7 @@ public enum Refusal
     /// <summary>A team cannot be placed under itself or a team below it.</summary>
     TeamBelowItself,
 
-    /// <summary>The project name is empty or longer than the limit.</summary>
+    /// <summary>The project name is empty, longer than the limit or holds a control character.</summary>
     MissingProjectName,
 
     /// <summary>The project kind is not Delivery or Backlog.</summary>
@@ -155,7 +155,7 @@ public enum Refusal
     /// <summary>No project has this id.</summary>
     UnknownProject,
 
-    /// <summary>The section name is empty or longer than the limit.</summary>
+    /// <summary>The section name is empty, longer than the limit or holds a control character.</summary>
     MissingSectionName,
 
     /// <summary>No section of the project has this id.</summary>
@@ -203,7 +203,7 @@ public enum Refusal
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
     ProjectChangeNotAllowed,
 
-    /// <summary>The custom field name is empty or longer than the limit.</summary>
+    /// <summary>The custom field name is empty, longer than the limit or holds a control character.</summary>
     MissingFieldName,
 
     /// <summary>Another custom field of the project already has this name, ignoring case.</summary>
@@ -227,7 +227,7 @@ public enum Refusal
     /// <summary>An edit of a Dropdown lacks an option the field has, or names one it does not have.</summary>
     FieldOptionRemoved,
 
-    /// <summary>The tag name is empty or longer than the limit.</summary>
+    /// <summary>The tag name is empty, longer than the limit or holds a control character.</summary>
     MissingTagName,
 
     /// <summary>No tag the caller may use has this id.</summary>

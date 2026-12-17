@@ -41,7 +41,7 @@ internal sealed class EmailWriter(EmailSettings settings) : IEmailWriter
         return Write(new Draft(
             to.Email,
             Template(culture, "PasswordResetSubject"),
-            string.Format(culture, Template(culture, "PasswordResetBody"), to.Name, link, PasswordResetLink.LIFETIME.TotalMinutes),
+            string.Format(culture, Template(culture, "PasswordResetBody"), to.Name, link, PasswordResetLink.LIFETIME.TotalMinutes, email.Brand.OrganisationName),
             link,
             Template(culture, "PasswordResetButton"),
             email.Brand), culture);
@@ -54,16 +54,17 @@ internal sealed class EmailWriter(EmailSettings settings) : IEmailWriter
         Logo = draft.Brand.Logo,
     };
 
-    /// <summary>The draft's paragraphs as HTML under the logo or name, with a button where the link stands alone.</summary>
+    /// <summary>The draft's paragraphs as HTML under the logo and name, with a button where the link stands alone.</summary>
     private static string Html(Draft draft, CultureInfo culture)
     {
         EmailBrand brand = draft.Brand;
         string direction = culture.TextInfo.IsRightToLeft ? "rtl" : "ltr";
         string name = WebUtility.HtmlEncode(brand.OrganisationName);
         StringBuilder html = new($"<!DOCTYPE html><html lang=\"{culture.TwoLetterISOLanguageName}\" dir=\"{direction}\"><body style=\"font-family:sans-serif;line-height:1.5\">");
-        html.Append(brand.Logo is null
-            ? $"<p style=\"font-size:1.25rem;font-weight:bold\">{name}</p>"
-            : $"<p><img src=\"cid:{EmailMessage.LOGO_CONTENT_ID}\" alt=\"{name}\" style=\"max-height:48px;max-width:240px\"></p>");
+        if (brand.Logo is not null)
+            html.Append($"<p><img src=\"cid:{EmailMessage.LOGO_CONTENT_ID}\" alt=\"\" style=\"max-height:48px;max-width:240px\"></p>");
+
+        html.Append($"<p style=\"font-size:1.25rem;font-weight:bold\">{name}</p>");
         foreach (string paragraph in draft.Body.ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
             html.Append(paragraph.Trim() == draft.Link ? Button(draft, brand.Colour) : $"<p>{WebUtility.HtmlEncode(paragraph.Trim())}</p>");
 

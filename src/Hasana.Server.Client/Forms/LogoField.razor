@@ -13,8 +13,12 @@
         {
             <span class="logo-preview" data-mode="@Mode"><img id="@($"{Id}-preview")" src="@address" alt="@Label"/></span>
         }
-        <input type="file" id="@Id" class="file-input min-w-0 max-w-full" accept=".png,.svg,image/png,image/svg+xml" disabled="@IsDisabled"
-               aria-label="@Localizer["ChooseLogo"]" aria-describedby="@($"{Id}-hint")" @ref="_input" @onchange="PickAsync"/>
+        <label class="btn btn-dash logo-pick @(IsDisabled ? "btn-disabled" : null)">
+            <Icon Name="IconName.Paperclip" Class="size-4"/>
+            <span>@Localizer["ChooseLogo"]</span>
+            <input type="file" id="@Id" accept=".png,.svg,image/png,image/svg+xml" disabled="@IsDisabled"
+                   aria-describedby="@($"{Id}-hint")" @ref="_input" @onchange="PickAsync"/>
+        </label>
         @if (Address is not null)
         {
             <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm" Text="@RemoveText" OnClick="RemoveAsync"/>

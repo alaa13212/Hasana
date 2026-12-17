@@ -3214,7 +3214,7 @@
     <value>الشعار الداكن</value>
   </data>
   <data name="OrganisationSettingBrandColour" xml:space="preserve">
-    <value>لون العلامة</value>
+    <value>لون العلامة في الوضع الفاتح</value>
   </data>
   <data name="OrganisationSettingDarkBrandColour" xml:space="preserve">
     <value>لون العلامة في الوضع الداكن</value>

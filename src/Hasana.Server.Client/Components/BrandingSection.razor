@@ -40,6 +40,11 @@
     private OrganisationBranding _saved = new();
     private bool _isSaved;
 
+    /// <summary>Whether the colour of each mode is the admin's own, which the other colour never replaces.</summary>
+    private bool _isColourChosen;
+
+    private bool _isDarkColourChosen;
+
     /// <summary>Runs after the branding is saved.</summary>
     [Parameter]
     public EventCallback OnSaved { get; set; }
@@ -50,6 +55,8 @@
     {
         _saved = await BrandingService.GetAsync(CancellationToken.None);
         _form = _saved.ToForm();
+        _isColourChosen = IsChosen(_form.Colour, _form.DarkColour, ColourMode.Light);
+        _isDarkColourChosen = IsChosen(_form.DarkColour, _form.Colour, ColourMode.Dark);
     }
 
     private Task SendAsync(BrandingForm form)
@@ -81,22 +88,32 @@
     private void ChangeColour(string? colour)
     {
         _form!.Colour = colour;
-        _form.DarkColour = Matched(_form.DarkColour, colour, ColourMode.Dark);
+        _isColourChosen = true;
+        if (!_isDarkColourChosen || string.IsNullOrEmpty(_form.DarkColour))
+            _form.DarkColour = Matched(_form.DarkColour, colour, ColourMode.Dark);
     }
 
     private void ChangeDarkColour(string? colour)
     {
         _form!.DarkColour = colour;
-        _form.Colour = Matched(_form.Colour, colour, ColourMode.Light);
+        _isDarkColourChosen = true;
+        if (!_isColourChosen || string.IsNullOrEmpty(_form.Colour))
+            _form.Colour = Matched(_form.Colour, colour, ColourMode.Light);
     }
 
-    /// <summary><paramref name="other" />, or while it is empty the shade of <paramref name="colour" /> that reads in <paramref name="mode" />.</summary>
+    /// <summary>Whether a saved colour is more than the shade <see cref="Matched" /> fills in from the other one.</summary>
+    private static bool IsChosen(string? colour, string? other, ColourMode mode) =>
+        !string.IsNullOrEmpty(colour) && colour != Matched(null, other, mode);
+
+    /// <summary>The shade of <paramref name="colour" /> that reads in <paramref name="mode" />; <paramref name="other" /> while it is no colour.</summary>
     private static string? Matched(string? other, string? colour, ColourMode mode) =>
-        string.IsNullOrEmpty(other) && BrandColour.Parse(colour) is { } set ? set.ReadableShadeIn(mode).Hex : other;
+        BrandColour.Parse(colour) is { } set ? set.ReadableShadeIn(mode).Hex : other;
 
     private void RemoveColours()
     {
         _form!.Colour = null;
         _form.DarkColour = null;
+        _isColourChosen = false;
+        _isDarkColourChosen = false;
     }
 }

@@ -1,4 +1,6 @@
-namespace Hasana.Domain.Organisations;
+using Hasana.Domain.Organisations;
+
+namespace Hasana.Application.Branding;
 
 /// <summary>The style sheet that gives the interface an organisation's brand colours in both modes.</summary>
 public static class BrandStyle
