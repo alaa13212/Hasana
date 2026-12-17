@@ -47,7 +47,7 @@
 
 @code {
     /// <summary>How the server's HTML marks a file that is still being scanned.</summary>
-    private const string SCANNING_MARK = "data-scan=\"Scanning\"";
+    private const string SCANNING_MARK = $"data-scan=\"{nameof(ScanState.Scanning)}\"";
 
     private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
 

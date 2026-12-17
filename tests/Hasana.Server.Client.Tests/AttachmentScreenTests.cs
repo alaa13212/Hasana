@@ -133,11 +133,13 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("#task-description", LiveItemKind.Task)]
-    [InlineData("#comment-body", LiveItemKind.Drafts)]
-    public async Task A_picture_that_is_scanned_clears_in_an_open_preview_by_itself(string editor, LiveItemKind kind)
+    [InlineData("en", "#task-description", LiveItemKind.Task)]
+    [InlineData("en", "#comment-body", LiveItemKind.Drafts)]
+    [InlineData("ar", "#comment-body", LiveItemKind.Task)]
+    [InlineData("ar", "#task-description", LiveItemKind.Task)]
+    public async Task A_picture_that_is_scanned_clears_in_an_open_preview_by_itself(string code, string editor, LiveItemKind kind)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         Previews("<span class=\"mention mention-blocked mention-blocked-image\" data-scan=\"Scanning\">hero.png</span>");
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find(editor).Input("![hero.png](hasana:attachment/31)");

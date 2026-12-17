@@ -60,10 +60,12 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#inbox-item-5 [data-initials]"));
     }
 
-    [Fact]
-    public void An_infected_file_shows_a_file_icon_in_place_of_a_persons_avatar()
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void An_infected_file_shows_a_file_icon_in_place_of_a_persons_avatar(string code)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
         [
             new InboxItemView(6, NoticeKind.FileInfected, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,

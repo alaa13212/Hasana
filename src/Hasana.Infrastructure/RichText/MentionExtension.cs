@@ -54,7 +54,7 @@ internal sealed class MentionExtension : IMarkdownExtension
             renderer.Write(obj.Item.Address is null ? "</span>" : "</a>");
         }
 
-        /// <summary>The name of a file that is not ready, with no address, for the page to add in words where it stands.</summary>
+        /// <summary>The name of a file that is not ready and where it stands, with no address.</summary>
         private static void WriteBlocked(HtmlRenderer renderer, LinkedItem file)
         {
             renderer.Write(file.File == AttachmentDisplay.Image ? "<span class=\"mention mention-blocked mention-blocked-image\"" : "<span class=\"mention mention-blocked\"");

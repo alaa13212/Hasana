@@ -19,7 +19,7 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings) : IMalwareScan
     private const int CHUNK_SIZE = 81_920;
     private const int MAX_REPLY_LENGTH = 1024;
 
-    /// <summary>The longest one scan may take, shorter than the lease of the job that asks for it.</summary>
+    /// <summary>The longest one scan may take.</summary>
     private static readonly TimeSpan SCAN_TIMEOUT = TimeSpan.FromMinutes(4);
 
     private static readonly TimeSpan CONNECT_TIMEOUT = TimeSpan.FromSeconds(5);

@@ -23,6 +23,7 @@
 {
     <LiveWatch Item="@(new LiveItem(LiveItemKind.Drafts, Me.Id))" OnChanged="DraftChangedAsync"/>
 }
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="RefreshPreviewAsync"/>
 <DraftNotes IdPrefix="comment-draft" Kind="DraftKind.Comment" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
 <fieldset class="contents" disabled="@(!_keeper.CanTakeTyping)">
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
@@ -155,9 +156,10 @@
     {
         await _keeper.FollowAsync();
         await ReadScansAsync();
-        if (_editor is not null)
-            await _editor.RefreshPreviewAsync();
+        await RefreshPreviewAsync();
     }
+
+    private Task RefreshPreviewAsync() => _editor?.RefreshPreviewAsync() ?? Task.CompletedTask;
 
     private async Task ReadScansAsync()
     {
