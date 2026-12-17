@@ -94,7 +94,7 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings) : IMalwareScan
             return ScanState.Ready;
 
         if (reply.EndsWith(ERROR_REPLY, StringComparison.Ordinal))
-            throw new ScanRefusedException($"ClamAV answered '{reply}'.");
+            throw new ScanFailedException($"ClamAV answered '{reply}'.");
 
         throw new IOException($"ClamAV did not say whether the file is clean: '{reply}'.");
     }

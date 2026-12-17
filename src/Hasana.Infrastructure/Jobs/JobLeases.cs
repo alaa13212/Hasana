@@ -19,7 +19,7 @@ internal sealed class JobLeases(HasanaDbContext db, TimeProvider clock, ILogger<
             DateTimeOffset now = clock.GetUtcNow();
             Job? due = await db.Jobs
                 .AsNoTracking()
-                .Where(job => (job.Type != lane.Type) == lane.IsExcluding)
+                .Where(job => (job.Type == lane.Type) != lane.IsExcluding)
                 .Where(job => job.FailedAt == null && job.RunAt <= now && (job.LeasedUntil == null || job.LeasedUntil <= now))
                 .OrderBy(job => job.RunAt)
                 .ThenBy(job => job.Id)

@@ -16,15 +16,26 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
 
     private static readonly JobLane MAIN_LANE = SCAN_LANE with { IsExcluding = true };
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
-        Task.WhenAll(RunLaneAsync(MAIN_LANE, stoppingToken), RunLaneAsync(SCAN_LANE, stoppingToken));
-
-    private async Task RunLaneAsync(JobLane lane, CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        using CancellationTokenSource lanes = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        await Task.WhenAll(RunLaneAsync(MAIN_LANE, lanes), RunLaneAsync(SCAN_LANE, lanes));
+    }
+
+    /// <summary>Runs the lane's jobs until <paramref name="lanes" /> is cancelled, which it does itself when it ends.</summary>
+    private async Task RunLaneAsync(JobLane lane, CancellationTokenSource lanes)
+    {
+        try
         {
-            if (!await TryRunNextAsync(lane, stoppingToken))
-                await Task.Delay(POLL_INTERVAL, clock, stoppingToken);
+            while (!lanes.IsCancellationRequested)
+            {
+                if (!await TryRunNextAsync(lane, lanes.Token))
+                    await Task.Delay(POLL_INTERVAL, clock, lanes.Token);
+            }
+        }
+        finally
+        {
+            await lanes.CancelAsync();
         }
     }
 

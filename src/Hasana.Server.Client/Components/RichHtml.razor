@@ -11,9 +11,7 @@
 @code {
     private static readonly Regex PRIVATE_MENTION = new("<span class=\"mention mention-private\" data-kind=\"([a-z]+)\"></span>", RegexOptions.Compiled);
 
-    private static readonly Regex BLOCKED_FILE = new(
-        $"({Regex.Escape($"<span class=\"{BlockedFileMarkup.CLASS}")}(?: {BlockedFileMarkup.IMAGE_CLASS})?{Regex.Escape($"\" {BlockedFileMarkup.SCAN_ATTRIBUTE}=\"")}([A-Za-z]+)\">[^<]*){BlockedFileMarkup.CLOSING_TAG}",
-        RegexOptions.Compiled);
+    private static readonly Regex BLOCKED_FILE = new(BlockedFileMarkup.PATTERN, RegexOptions.Compiled);
 
     /// <summary>
     ///     The HTML the server rendered from rich text, whose private mentions are empty elements that name only their kind and whose
