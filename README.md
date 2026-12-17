@@ -22,7 +22,8 @@ Install configuration is set in the environment:
 | `Hasana__Role` | `all` | `all` serves pages and runs background jobs; `web` runs no jobs; `worker` serves no pages. Background jobs queue in PostgreSQL, so a large install can run the same image as web and worker containers with no broker. |
 | `Hasana__Redis` | none | A Redis address such as `redis:6379`. Live updates reach people on the container they are connected to; set it when you run several web containers so a change made on one reaches people on the others. Optional: one container needs only PostgreSQL. |
 | `Hasana__MigrateOnStart` | `true` | `false` stops migrating on start, so you migrate on your own schedule with `docker compose run --rm hasana migrate`, which applies pending migrations and exits. |
-| `Hasana__AttachmentsPath` | `/var/lib/hasana/attachments` in the image | The folder attached files are kept in; `docker compose` keeps it in the `attachments` volume. Web and worker containers must share it. Back it up with the database, the database first. |
+| `Hasana__Storage` | `local` | Where attached files are kept: `local` disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`). See [File storage](#file-storage). |
+| `Hasana__AttachmentsPath` | `/var/lib/hasana/attachments` in the image | With `local` storage, the folder attached files are kept in; `docker compose` keeps it in the `attachments` volume. Web and worker containers must share it. Back it up with the database, the database first. |
 | `Hasana__UploadCeilingMegabytes` | `100` | The largest attachment size limit, in megabytes, any organisation setting may allow. Lowering it lowers a larger limit with it. |
 | `Hasana__Email__SmtpHost` | none | The SMTP server that sends invites and password reset links. Without it Hasana sends no email: invites are copied links and passwords cannot be reset by email. |
 | `Hasana__Email__SmtpPort` | `587` | The SMTP server's port. |
@@ -35,13 +36,30 @@ Install configuration is set in the environment:
 
 If the sign-in provider fails and nobody can sign in, `docker compose run --rm hasana admin-link [email] [address]` prints a one-time link that signs in the workspace admin with that email, or the first workspace admin. Give your Hasana address, such as `https://hasana.example.com/`, to print the whole link; without it, open the printed path on your Hasana address. The link works within an hour.
 
+### File storage
+
+With `s3` or `azureblob`, create the bucket or container yourself and keep it private; Hasana needs the right to read, write and delete files in it, nothing more. Uploads pass through Hasana. A download is checked by Hasana, then redirected to a link that the storage serves for that one file for 60 minutes, so browsers must reach the storage. Web and worker containers must use the same settings. A wrong or missing setting stops the start; storage that cannot be reached is logged, and file actions fail until it is back. Changing `Hasana__Storage` moves no files.
+
+| Variable | Meaning |
+|---|---|
+| `Hasana__S3__Bucket` | The bucket; required. |
+| `Hasana__S3__Region` | The AWS region, such as `eu-west-1`; required without `Hasana__S3__ServiceUrl`. |
+| `Hasana__S3__ServiceUrl` | The address of a store other than AWS, such as `http://minio:9000`. The bucket is addressed in the path. |
+| `Hasana__S3__PublicUrl` | The address browsers reach that store at, when it differs from `Hasana__S3__ServiceUrl`; download links use it. |
+| `Hasana__S3__AccessKey`, `Hasana__S3__SecretKey` | The access key. With neither, Hasana signs in as the host, such as by an IAM role; a link then stops working when the role's temporary credentials expire, if that is sooner. |
+| `Hasana__AzureBlob__Container` | The container; required. |
+| `Hasana__AzureBlob__ConnectionString` | A connection string with the account key. |
+| `Hasana__AzureBlob__AccountUrl` | Used without a connection string, the account's own blob address such as `https://account.blob.core.windows.net`, not a custom domain: Hasana signs in as the host, such as by a managed identity. To sign download links, the identity also needs the Storage Blob Delegator role on the storage account. |
+
+On S3, add a lifecycle rule that aborts incomplete multipart uploads, which a container stopped during a large upload leaves behind.
+
 ## Connect an AI agent
 
 Give an MCP client the address `https://your-hasana/mcp`, also shown under **Connected agents** in the account menu. The client opens Hasana in your browser, where you allow it to read, or to read and change, as you. A reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/` through to Hasana along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. Registering a client is open, as MCP clients expect, and Hasana does not limit the rate of requests itself; limit `/oauth/register` at the proxy if Hasana is reachable from the internet.
 
 ## Develop
 
-Needs the .NET 11 SDK and Docker (tests run PostgreSQL 16 in Testcontainers).
+Needs the .NET 11 SDK and Docker (tests run PostgreSQL 16, Redis, an S3 store and an Azure Blob emulator in Testcontainers).
 
 ```sh
 dotnet tool restore

@@ -1,3 +1,4 @@
+using Hasana.Infrastructure.Extensions;
 using Microsoft.Extensions.Configuration;
 
 namespace Hasana.Infrastructure.Organisations;
@@ -14,7 +15,7 @@ internal sealed record UploadCeiling(int Megabytes)
     {
         int megabytes = configuration.GetValue(KEY, DEFAULT_MEGABYTES);
         if (megabytes <= 0)
-            throw new InvalidOperationException($"Set {KEY.Replace(":", "__", StringComparison.Ordinal)} to a whole number of megabytes of at least 1, not {configuration[KEY]}.");
+            throw new InvalidOperationException($"Set {KEY.ToEnvironmentName()} to a whole number of megabytes of at least 1, not {configuration[KEY]}.");
 
         return new UploadCeiling(megabytes);
     }

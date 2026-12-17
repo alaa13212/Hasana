@@ -2,5 +2,5 @@ using Hasana.Domain.Attachments;
 
 namespace Hasana.Application.Attachments;
 
-/// <summary>A file read back: its name, how it is served and its bytes, which the receiver disposes.</summary>
-public sealed record AttachmentContent(string Name, AttachmentMedia Media, Stream Content);
+/// <summary>A file read back: how it is served and where its bytes come from.</summary>
+public sealed record AttachmentContent(AttachmentMedia Media, string Disposition, AttachmentSourceBase Source);

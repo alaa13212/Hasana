@@ -27,6 +27,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     public Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken) =>
         Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content, false) : null);
 
+    public async Task<AttachmentSourceBase?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken) =>
+        await OpenAsync(download.Key, cancellationToken) is { } content ? new AttachmentStream(content) : null;
+
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
         _files.TryRemove(key, out _);

@@ -8,6 +8,9 @@ internal sealed class LimitedStream(Stream inner, long limit) : Stream
     /// <summary>How many bytes were read.</summary>
     public long Count { get; private set; }
 
+    /// <summary>Whether it gave more than the limit.</summary>
+    public bool IsOverLimit => Count > limit;
+
     public override bool CanRead => true;
 
     public override bool CanSeek => false;
@@ -43,6 +46,6 @@ internal sealed class LimitedStream(Stream inner, long limit) : Stream
     private int Counted(int read)
     {
         Count += read;
-        return Count > limit ? throw new RefusedException(Refusal.AttachmentTooLarge) : read;
+        return IsOverLimit ? throw new RefusedException(Refusal.AttachmentTooLarge) : read;
     }
 }
