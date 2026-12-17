@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -19,8 +20,14 @@ public sealed class DeliverableForm
 
     public bool IsOptional { get; set; }
 
+    /// <summary>
+    ///     The address of the GitHub pull request the deliverable is, which GitHub then decides; empty for any other work.
+    /// </summary>
+    [MaxTextLength(Refusal.InvalidPullRequestAddress, PullRequest.MAX_ADDRESS_LENGTH)]
+    public string PullRequestUrl { get; set; } = string.Empty;
+
     /// <summary>The people named; those a project rule requires are added to them unless the deliverable is optional.</summary>
-    [NotEmpty(Refusal.MissingReviewer, When = nameof(HasNoTeam))]
+    [NotEmpty(Refusal.MissingReviewer, When = nameof(IsAskedOfReviewers))]
     public IReadOnlyList<long> ReviewerIds { get; set; } = [];
 
     /// <summary>The team asked to route this deliverable to a teammate; null when naming people directly.</summary>
@@ -42,4 +49,10 @@ public sealed class DeliverableForm
 
     /// <summary>Whether no team is named to route the deliverable.</summary>
     public bool HasNoTeam => TeamId is null;
+
+    /// <summary>Whether the deliverable is a pull request.</summary>
+    public bool IsPullRequest => TypeId is null && !string.IsNullOrWhiteSpace(PullRequestUrl);
+
+    /// <summary>Whether people are to be named to review it.</summary>
+    public bool IsAskedOfReviewers => HasNoTeam && !IsPullRequest;
 }

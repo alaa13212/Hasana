@@ -1,0 +1,52 @@
+@using Hasana.Application.Reviews
+@using Hasana.Domain.GitHub
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="pull-request-@Deliverable.Id" class="flex flex-col gap-1">
+    <p class="flex flex-wrap items-center gap-2 text-sm">
+        <a class="link link-hover font-medium" href="@Pull.Url" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@($"{Pull.Repository}#{Pull.Number}")</bdi></a>
+        <UserText Text="@Pull.Title"/>
+        <span class="badge badge-outline badge-sm">@Localizer[Pull is { IsDraft: true, State: PullRequestState.Open } ? "PullRequestDraft" : EnumStringExtensions.KeyOf(Pull.State)]</span>
+        @if (Deliverable.IsLate)
+        {
+            <LateBadge/>
+        }
+    </p>
+    @if (Pull.IsUnreadable)
+    {
+        <p class="text-warning text-sm" role="alert">@Localizer["PullRequestUnreadable"]</p>
+    }
+    @if (Pull is { IsDeciding: true, IsAwaitingMerge: true })
+    {
+        <p class="text-sm">@Localizer["PullRequestAwaitingMerge"]</p>
+    }
+    @if (Pull is { IsDeciding: true, RequestedNames.Count: > 0 } && Deliverable.IsPending)
+    {
+        <p class="text-muted text-sm">
+            <span>@Localizer["WaitingOnGitHub"]</span>
+            <bdi>@string.Join(Localizer["ListSeparator"], Pull.RequestedNames)</bdi>
+        </p>
+    }
+    @if (Deliverable.Rounds[^1].GitHubReviews is { Count: > 0 } reviews)
+    {
+        <ul class="flex flex-col gap-1">
+            @foreach (GitHubReviewView review in reviews)
+            {
+                <li class="flex flex-wrap items-center gap-2 text-sm">
+                    <bdi>@review.Login</bdi>
+                    <VerdictBadge Verdict="review.Kind"/>
+                    <RelativeTime At="review.At"/>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>The deliverable whose pull request shows.</summary>
+    [Parameter, EditorRequired]
+    public DeliverableView Deliverable { get; set; } = null!;
+
+    private PullRequestView Pull => Deliverable.PullRequest!;
+}

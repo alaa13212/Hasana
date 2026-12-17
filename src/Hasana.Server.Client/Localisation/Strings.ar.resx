@@ -3003,4 +3003,172 @@
   <data name="RefusalDeclineNotOffered" xml:space="preserve">
     <value>لا يمكن رفض المقترح في هذا الطلب.</value>
   </data>
+  <data name="GitHub" xml:space="preserve">
+    <value>GitHub</value>
+  </data>
+  <data name="GitHubConnectedTo" xml:space="preserve">
+    <value>متصل بالتطبيق {0} على {1}.</value>
+  </data>
+  <data name="GitHubNotConnected" xml:space="preserve">
+    <value>GitHub غير متصل.</value>
+  </data>
+  <data name="GitHubInstall" xml:space="preserve">
+    <value>تثبيت على المستودعات</value>
+  </data>
+  <data name="GitHubCountBotReviews" xml:space="preserve">
+    <value>احتساب مراجعات حسابات الروبوت</value>
+  </data>
+  <data name="GitHubDisconnect" xml:space="preserve">
+    <value>قطع الاتصال مع GitHub</value>
+  </data>
+  <data name="GitHubDisconnectTitle" xml:space="preserve">
+    <value>قطع الاتصال مع GitHub؟</value>
+  </data>
+  <data name="GitHubDisconnectMessage" xml:space="preserve">
+    <value>تبقى طلبات السحب على آخر حالة لها حتى يُربط تطبيق من جديد، ويبقى التطبيق نفسه على GitHub.</value>
+  </data>
+  <data name="GitHubWebhookAddress" xml:space="preserve">
+    <value>تصل إشعارات Webhook إلى هذا العنوان:</value>
+  </data>
+  <data name="GitHubCreateApp" xml:space="preserve">
+    <value>إنشاء التطبيق</value>
+  </data>
+  <data name="GitHubCreate" xml:space="preserve">
+    <value>إنشاء تطبيق GitHub</value>
+  </data>
+  <data name="GitHubContinueHint" xml:space="preserve">
+    <value>يطلب منك GitHub تسمية التطبيق ثم يعيدك إلى هنا.</value>
+  </data>
+  <data name="GitHubContinue" xml:space="preserve">
+    <value>المتابعة إلى GitHub</value>
+  </data>
+  <data name="GitHubServerAddress" xml:space="preserve">
+    <value>عنوان GitHub</value>
+  </data>
+  <data name="GitHubServerAddressHint" xml:space="preserve">
+    <value>غيّره فقط مع GitHub Enterprise Server.</value>
+  </data>
+  <data name="GitHubOrganisation" xml:space="preserve">
+    <value>مؤسسة GitHub</value>
+  </data>
+  <data name="GitHubOrganisationHint" xml:space="preserve">
+    <value>اتركه فارغًا لإنشاء التطبيق تحت حسابك.</value>
+  </data>
+  <data name="GitHubPasteKeys" xml:space="preserve">
+    <value>أو اربط تطبيقًا أنشأته</value>
+  </data>
+  <data name="GitHubPasteKeysHint" xml:space="preserve">
+    <value>امنحه صلاحية القراءة لطلبات السحب والبيانات الوصفية، واشترك في أحداث طلبات السحب ومراجعاتها.</value>
+  </data>
+  <data name="GitHubAppId" xml:space="preserve">
+    <value>معرّف التطبيق</value>
+  </data>
+  <data name="GitHubPrivateKey" xml:space="preserve">
+    <value>المفتاح الخاص</value>
+  </data>
+  <data name="GitHubPrivateKeyHint" xml:space="preserve">
+    <value>الصق ملف PEM كاملًا. تخزّنه Hasana مشفّرًا ولا تعرضه مرة أخرى.</value>
+  </data>
+  <data name="GitHubWebhookSecret" xml:space="preserve">
+    <value>سر Webhook</value>
+  </data>
+  <data name="PullRequestAddress" xml:space="preserve">
+    <value>طلب سحب على GitHub</value>
+  </data>
+  <data name="PullRequestAddressHint" xml:space="preserve">
+    <value>الصق عنوانه ليتولى GitHub قرار المراجعة.</value>
+  </data>
+  <data name="GitHubApprovalsAsked" xml:space="preserve">
+    <value>الموافقات المطلوبة حين لا يشترط GitHub شيئًا</value>
+  </data>
+  <data name="GitHubApprovalsAskedHint" xml:space="preserve">
+    <value>واحدة ما لم تحدد غير ذلك.</value>
+  </data>
+  <data name="NameReviewersInstead" xml:space="preserve">
+    <value>تتعذّر القراءة من GitHub. سمِّ مراجعين هنا ليكون القرار في Hasana.</value>
+  </data>
+  <data name="PullRequestDraft" xml:space="preserve">
+    <value>مسودة</value>
+  </data>
+  <data name="PullRequestStateOpen" xml:space="preserve">
+    <value>مفتوح</value>
+  </data>
+  <data name="PullRequestStateClosed" xml:space="preserve">
+    <value>مغلق</value>
+  </data>
+  <data name="PullRequestStateMerged" xml:space="preserve">
+    <value>مدموج</value>
+  </data>
+  <data name="PullRequestUnreadable" xml:space="preserve">
+    <value>تتعذّر القراءة من GitHub. هذه آخر حالة رأتها Hasana.</value>
+  </data>
+  <data name="PullRequestAwaitingMerge" xml:space="preserve">
+    <value>وُوفق عليه، بانتظار الدمج</value>
+  </data>
+  <data name="PullRequestMerged" xml:space="preserve">
+    <value>دُمج على GitHub</value>
+  </data>
+  <data name="PullRequestClosedUnmerged" xml:space="preserve">
+    <value>أُغلق دون دمج</value>
+  </data>
+  <data name="ApprovedOnGitHub" xml:space="preserve">
+    <value>وُوفق عليه على GitHub</value>
+  </data>
+  <data name="ChangesRequestedOnGitHub" xml:space="preserve">
+    <value>طُلبت تعديلات على GitHub</value>
+  </data>
+  <data name="WaitingForGitHubReview" xml:space="preserve">
+    <value>بانتظار المراجعة على GitHub</value>
+  </data>
+  <data name="WaitingOnGitHub" xml:space="preserve">
+    <value>على GitHub بانتظار</value>
+  </data>
+  <data name="MustBeMerged" xml:space="preserve">
+    <value>يجب دمج طلبات السحب، لا الموافقة عليها فقط</value>
+  </data>
+  <data name="NeedNotBeMerged" xml:space="preserve">
+    <value>لا يلزم دمج طلب السحب الموافق عليه</value>
+  </data>
+  <data name="PauseWaitingOnMerge" xml:space="preserve">
+    <value>بانتظار الدمج</value>
+  </data>
+  <data name="PauseWaitingOnMergeFirst" xml:space="preserve">
+    <value>بانتظار الدمج</value>
+  </data>
+  <data name="RefusalInvalidPullRequestAddress" xml:space="preserve">
+    <value>أدخل عنوان طلب سحب على GitHub المتصل.</value>
+  </data>
+  <data name="RefusalGitHubNotConnected" xml:space="preserve">
+    <value>GitHub غير متصل. يربطه مشرف مساحة العمل.</value>
+  </data>
+  <data name="RefusalGitHubAppNotInstalled" xml:space="preserve">
+    <value>تطبيق GitHub غير مثبت على ذلك المستودع.</value>
+  </data>
+  <data name="RefusalUnknownPullRequest" xml:space="preserve">
+    <value>لا يوجد طلب سحب كهذا في المستودع.</value>
+  </data>
+  <data name="RefusalGitHubUnreachable" xml:space="preserve">
+    <value>لم يستجب GitHub. حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalGitHubKeysRefused" xml:space="preserve">
+    <value>لم يقبل GitHub مفاتيح التطبيق.</value>
+  </data>
+  <data name="RefusalInvalidGitHubAddress" xml:space="preserve">
+    <value>أدخل عنوان GitHub بادئًا بـ https://.</value>
+  </data>
+  <data name="RefusalMissingGitHubAppId" xml:space="preserve">
+    <value>أدخل معرّف التطبيق.</value>
+  </data>
+  <data name="RefusalMissingGitHubPrivateKey" xml:space="preserve">
+    <value>الصق المفتاح الخاص للتطبيق.</value>
+  </data>
+  <data name="RefusalMissingGitHubWebhookSecret" xml:space="preserve">
+    <value>أدخل سر Webhook.</value>
+  </data>
+  <data name="RefusalGitHubOrganisationTooLong" xml:space="preserve">
+    <value>اسم المؤسسة أطول من اللازم.</value>
+  </data>
+  <data name="RefusalGitHubDecidesReview" xml:space="preserve">
+    <value>قرار طلب السحب هذا يعود إلى GitHub، فلا يُسمّى له مراجعون هنا.</value>
+  </data>
 </root>

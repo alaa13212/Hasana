@@ -1,0 +1,28 @@
+{
+  "data": {
+    "p0": {
+      "pullRequest": {
+        "title": "A recorded pull request: approved without rule",
+        "state": "OPEN",
+        "isDraft": false,
+        "reviewDecision": null,
+        "latestOpinionatedReviews": {
+          "nodes": [
+            {
+              "id": "PRR_recorded1",
+              "state": "APPROVED",
+              "submittedAt": "2026-12-16T19:47:04Z",
+              "author": {
+                "__typename": "User",
+                "login": "reviewer-1"
+              }
+            }
+          ]
+        },
+        "reviewRequests": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

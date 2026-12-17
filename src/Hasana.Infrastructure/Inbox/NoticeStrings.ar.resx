@@ -132,4 +132,13 @@
   <data name="DueDateExtendedPastRequested" xml:space="preserve">
     <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1} إلى ما بعد التاريخ المطلوب</value>
   </data>
+  <data name="PullRequestApproved" xml:space="preserve">
+    <value>وُوفق على طلب السحب في {1}</value>
+  </data>
+  <data name="PullRequestChangesRequested" xml:space="preserve">
+    <value>طُلبت تعديلات على طلب السحب في {1}</value>
+  </data>
+  <data name="PullRequestClosed" xml:space="preserve">
+    <value>أُغلق طلب السحب في {1} دون دمج</value>
+  </data>
 </root>

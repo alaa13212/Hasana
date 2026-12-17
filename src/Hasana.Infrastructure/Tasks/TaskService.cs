@@ -29,6 +29,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Reviews;
@@ -53,6 +54,7 @@ internal sealed class TaskService(
     ITaskHands hands,
     ITriageGate triage,
     ITaskReviews reviews,
+    IPullRequests pullRequests,
     IRichText richText,
     ITeamRights rights,
     IWorkingCalendarService calendar,
@@ -78,6 +80,9 @@ internal sealed class TaskService(
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
         WorkReviewView? review = await reviews.ReadAsync(task, canChange, cancellationToken);
+        if (!task.IsClosed && review is not null && review.Deliverables.Any(deliverable => deliverable.PullRequest is not null))
+            await pullRequests.RequestRefreshAsync(task.Id, cancellationToken);
+
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
         DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,

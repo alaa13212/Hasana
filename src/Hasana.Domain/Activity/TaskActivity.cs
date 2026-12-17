@@ -20,6 +20,9 @@ public sealed class TaskActivity : ITaskScoped
     /// <summary>Whether the actor's agent made the change for them.</summary>
     public bool IsByAgent { get; set; }
 
+    /// <summary>Whether GitHub made the change, on a round the actor submitted.</summary>
+    public bool IsByGitHub { get; set; }
+
     public DateTimeOffset At { get; set; }
 
     public ActivityKind Kind { get; set; }

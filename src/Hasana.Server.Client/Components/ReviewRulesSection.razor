@@ -13,6 +13,7 @@
                         Send="SaveAsync" OnAccepted="LoadAsync">
                 <ToggleField Id="approval-completes" Label="@Localizer["ApprovalCompletesTask"]" @bind-Value="_form.ShouldCompleteOnApproval"/>
                 <ToggleField Id="stale-approvals-count" Label="@Localizer["StaleApprovalsCount"]" @bind-Value="_form.ShouldCountStaleApprovals"/>
+                <ToggleField Id="merge-required" Label="@Localizer["MustBeMerged"]" @bind-Value="_form.ShouldRequireMerge"/>
                 <PeopleField Id="required-reviewers" Label="@Localizer["RequiredReviewers"]" People="_people" Value="_form.RequiredReviewerIds"
                              ValueChanged="ids => _form.RequiredReviewerIds = ids"/>
             </FormDialog>
@@ -38,6 +39,7 @@
                         }
                     }
                 </li>
+                <li>@Localizer[rules.ShouldRequireMerge ? "MustBeMerged" : "NeedNotBeMerged"]</li>
             </ul>
         }
     </ChildContent>
@@ -61,6 +63,7 @@
         _form.ProjectId = ProjectId;
         _form.ShouldCompleteOnApproval = _rules.ShouldCompleteOnApproval;
         _form.ShouldCountStaleApprovals = _rules.ShouldCountStaleApprovals;
+        _form.ShouldRequireMerge = _rules.ShouldRequireMerge;
         _form.RequiredReviewerIds = _rules.RequiredReviewers.Select(person => person.Id).ToList();
     }
 

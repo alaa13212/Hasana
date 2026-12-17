@@ -3003,4 +3003,172 @@
   <data name="RefusalDeclineNotOffered" xml:space="preserve">
     <value>This request cannot be declined.</value>
   </data>
+  <data name="GitHub" xml:space="preserve">
+    <value>GitHub</value>
+  </data>
+  <data name="GitHubConnectedTo" xml:space="preserve">
+    <value>Connected to the app {0} on {1}.</value>
+  </data>
+  <data name="GitHubNotConnected" xml:space="preserve">
+    <value>GitHub is not connected.</value>
+  </data>
+  <data name="GitHubInstall" xml:space="preserve">
+    <value>Install on repositories</value>
+  </data>
+  <data name="GitHubCountBotReviews" xml:space="preserve">
+    <value>Count reviews by bot accounts</value>
+  </data>
+  <data name="GitHubDisconnect" xml:space="preserve">
+    <value>Disconnect GitHub</value>
+  </data>
+  <data name="GitHubDisconnectTitle" xml:space="preserve">
+    <value>Disconnect GitHub?</value>
+  </data>
+  <data name="GitHubDisconnectMessage" xml:space="preserve">
+    <value>Pull requests keep their last state until an app is connected again. The app itself stays on GitHub.</value>
+  </data>
+  <data name="GitHubWebhookAddress" xml:space="preserve">
+    <value>Webhooks are delivered to this address:</value>
+  </data>
+  <data name="GitHubCreateApp" xml:space="preserve">
+    <value>Create the app</value>
+  </data>
+  <data name="GitHubCreate" xml:space="preserve">
+    <value>Create GitHub App</value>
+  </data>
+  <data name="GitHubContinueHint" xml:space="preserve">
+    <value>GitHub asks you to name the app, then brings you back here.</value>
+  </data>
+  <data name="GitHubContinue" xml:space="preserve">
+    <value>Continue to GitHub</value>
+  </data>
+  <data name="GitHubServerAddress" xml:space="preserve">
+    <value>GitHub address</value>
+  </data>
+  <data name="GitHubServerAddressHint" xml:space="preserve">
+    <value>Change it only for GitHub Enterprise Server.</value>
+  </data>
+  <data name="GitHubOrganisation" xml:space="preserve">
+    <value>GitHub organisation</value>
+  </data>
+  <data name="GitHubOrganisationHint" xml:space="preserve">
+    <value>Leave empty to create the app under your own account.</value>
+  </data>
+  <data name="GitHubPasteKeys" xml:space="preserve">
+    <value>Or connect an app you made</value>
+  </data>
+  <data name="GitHubPasteKeysHint" xml:space="preserve">
+    <value>Give it read access to Pull requests and Metadata, and subscribe it to pull request and pull request review events.</value>
+  </data>
+  <data name="GitHubAppId" xml:space="preserve">
+    <value>App ID</value>
+  </data>
+  <data name="GitHubPrivateKey" xml:space="preserve">
+    <value>Private key</value>
+  </data>
+  <data name="GitHubPrivateKeyHint" xml:space="preserve">
+    <value>Paste the whole PEM file. Hasana stores it encrypted and never shows it again.</value>
+  </data>
+  <data name="GitHubWebhookSecret" xml:space="preserve">
+    <value>Webhook secret</value>
+  </data>
+  <data name="PullRequestAddress" xml:space="preserve">
+    <value>GitHub pull request</value>
+  </data>
+  <data name="PullRequestAddressHint" xml:space="preserve">
+    <value>Paste its address and GitHub decides the review.</value>
+  </data>
+  <data name="GitHubApprovalsAsked" xml:space="preserve">
+    <value>Approvals needed when GitHub requires none</value>
+  </data>
+  <data name="GitHubApprovalsAskedHint" xml:space="preserve">
+    <value>One unless you say otherwise.</value>
+  </data>
+  <data name="NameReviewersInstead" xml:space="preserve">
+    <value>GitHub cannot be read. Name reviewers here to decide in Hasana instead.</value>
+  </data>
+  <data name="PullRequestDraft" xml:space="preserve">
+    <value>Draft</value>
+  </data>
+  <data name="PullRequestStateOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="PullRequestStateClosed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="PullRequestStateMerged" xml:space="preserve">
+    <value>Merged</value>
+  </data>
+  <data name="PullRequestUnreadable" xml:space="preserve">
+    <value>GitHub cannot be read. This is the last state Hasana saw.</value>
+  </data>
+  <data name="PullRequestAwaitingMerge" xml:space="preserve">
+    <value>Approved, waiting to be merged</value>
+  </data>
+  <data name="PullRequestMerged" xml:space="preserve">
+    <value>Merged on GitHub</value>
+  </data>
+  <data name="PullRequestClosedUnmerged" xml:space="preserve">
+    <value>Closed without merging</value>
+  </data>
+  <data name="ApprovedOnGitHub" xml:space="preserve">
+    <value>Approved on GitHub</value>
+  </data>
+  <data name="ChangesRequestedOnGitHub" xml:space="preserve">
+    <value>Changes requested on GitHub</value>
+  </data>
+  <data name="WaitingForGitHubReview" xml:space="preserve">
+    <value>Waiting for review on GitHub</value>
+  </data>
+  <data name="WaitingOnGitHub" xml:space="preserve">
+    <value>Waiting on GitHub for</value>
+  </data>
+  <data name="MustBeMerged" xml:space="preserve">
+    <value>Pull requests must be merged, not only approved</value>
+  </data>
+  <data name="NeedNotBeMerged" xml:space="preserve">
+    <value>An approved pull request need not be merged</value>
+  </data>
+  <data name="PauseWaitingOnMerge" xml:space="preserve">
+    <value>waiting for a merge</value>
+  </data>
+  <data name="PauseWaitingOnMergeFirst" xml:space="preserve">
+    <value>Waiting for a merge</value>
+  </data>
+  <data name="RefusalInvalidPullRequestAddress" xml:space="preserve">
+    <value>Enter the address of a pull request on the connected GitHub.</value>
+  </data>
+  <data name="RefusalGitHubNotConnected" xml:space="preserve">
+    <value>GitHub is not connected. A workspace admin connects it.</value>
+  </data>
+  <data name="RefusalGitHubAppNotInstalled" xml:space="preserve">
+    <value>The GitHub App is not installed on that repository.</value>
+  </data>
+  <data name="RefusalUnknownPullRequest" xml:space="preserve">
+    <value>That repository has no such pull request.</value>
+  </data>
+  <data name="RefusalGitHubUnreachable" xml:space="preserve">
+    <value>GitHub did not answer. Try again.</value>
+  </data>
+  <data name="RefusalGitHubKeysRefused" xml:space="preserve">
+    <value>GitHub did not accept the app's keys.</value>
+  </data>
+  <data name="RefusalInvalidGitHubAddress" xml:space="preserve">
+    <value>Enter the GitHub address, starting with https://.</value>
+  </data>
+  <data name="RefusalMissingGitHubAppId" xml:space="preserve">
+    <value>Enter the App ID.</value>
+  </data>
+  <data name="RefusalMissingGitHubPrivateKey" xml:space="preserve">
+    <value>Paste the app's private key.</value>
+  </data>
+  <data name="RefusalMissingGitHubWebhookSecret" xml:space="preserve">
+    <value>Enter the webhook secret.</value>
+  </data>
+  <data name="RefusalGitHubOrganisationTooLong" xml:space="preserve">
+    <value>That organisation name is too long.</value>
+  </data>
+  <data name="RefusalGitHubDecidesReview" xml:space="preserve">
+    <value>GitHub decides this pull request, so no reviewers are named here.</value>
+  </data>
 </root>

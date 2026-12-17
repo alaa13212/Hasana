@@ -1,0 +1,35 @@
+{
+  "data": {
+    "p0": {
+      "pullRequest": {
+        "title": "A recorded pull request: merged",
+        "state": "MERGED",
+        "isDraft": false,
+        "reviewDecision": "APPROVED",
+        "latestOpinionatedReviews": {
+          "nodes": [
+            {
+              "id": "PRR_recorded1",
+              "state": "APPROVED",
+              "submittedAt": "2026-12-16T17:10:02Z",
+              "author": {
+                "__typename": "User",
+                "login": "reviewer-1"
+              }
+            }
+          ]
+        },
+        "reviewRequests": {
+          "nodes": [
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "reviewer-2"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

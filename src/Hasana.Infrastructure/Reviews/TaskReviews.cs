@@ -124,14 +124,16 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             rights.CanAnswer,
             rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
             deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
-            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts);
+            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts, PullRequest: deliverable.PullRequest is null ? null : PullRequestView.From(deliverable));
     }
 
     private static ReviewRoundView ViewOf(ReviewRound round, bool canRemove) =>
         new(round.Number, PersonSummary.From(round.Author), round.SubmittedAt,
             round.Verdicts.Select(verdict => new VerdictView(PersonSummary.From(verdict.Reviewer), verdict.Kind, verdict.Comment, verdict.At,
                 verdict.Kind == Verdict.Approve && verdict.Revision < round.Revision)).ToList(),
-            round.Attachments.ToViews(_ => canRemove), round.Revision, round.DueDate);
+            round.Attachments.ToViews(_ => canRemove), round.Revision, round.DueDate,
+            round.GitHubReviews.OrderBy(review => review.At).Select(GitHubReviewView.From).ToList(),
+            round.IsStartedByGitHub);
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)
     {

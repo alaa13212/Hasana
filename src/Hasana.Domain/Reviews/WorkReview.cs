@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -95,7 +96,30 @@ public sealed class WorkReview : ITaskScoped
             DueDate = start.Due.Date,
             DueWorkingDays = start.Due.WorkingDays,
             DueStartedAt = start.At,
+            IsMirrored = start.IsMirrored,
+            ShouldRequireMerge = start.ShouldRequireMerge,
+            IsStartedByGitHub = start.IsStartedByGitHub,
         });
+        if (start.Reading is { } reading)
+            deliverable.Mirror(reading);
+
+        Version++;
+    }
+
+    /// <summary>Takes over what GitHub says of a deliverable's pull request, counting a change when anything shown or decided moved.</summary>
+    public void Mirror(Deliverable deliverable, PullRequestReading reading)
+    {
+        if (deliverable.Mirror(reading))
+            Version++;
+    }
+
+    /// <summary>Notes that GitHub could not be read for a deliverable's pull request.</summary>
+    public void LoseSight(Deliverable deliverable)
+    {
+        if (deliverable.PullRequest!.IsUnreadable)
+            return;
+
+        deliverable.PullRequest.IsUnreadable = true;
         Version++;
     }
 

@@ -1,0 +1,14 @@
+@using Hasana.Application.GitHub
+@inject IStringLocalizer<Strings> Localizer
+
+<form id="github-manifest-post" method="post" action="@Manifest.PostAddress" class="flex flex-col gap-2">
+    <input type="hidden" name="manifest" value="@Manifest.Manifest"/>
+    <p class="text-sm">@Localizer["GitHubContinueHint"]</p>
+    <button type="submit" class="btn btn-primary self-start">@Localizer["GitHubContinue"]</button>
+</form>
+
+@code {
+    /// <summary>The app's description and where the browser posts it.</summary>
+    [Parameter, EditorRequired]
+    public GitHubManifest Manifest { get; set; } = null!;
+}

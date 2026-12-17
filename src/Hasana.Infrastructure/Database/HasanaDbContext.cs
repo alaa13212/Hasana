@@ -3,6 +3,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Jobs;
@@ -106,6 +107,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Deliverable> Deliverables => Set<Deliverable>();
 
     public DbSet<ReviewReviewer> ReviewReviewers => Set<ReviewReviewer>();
+
+    public DbSet<GitHubConnection> GitHubConnections => Set<GitHubConnection>();
+
+    public DbSet<PullRequest> PullRequests => Set<PullRequest>();
+
+    public DbSet<GitHubReview> GitHubReviews => Set<GitHubReview>();
 
     public DbSet<ReviewRound> ReviewRounds => Set<ReviewRound>();
 

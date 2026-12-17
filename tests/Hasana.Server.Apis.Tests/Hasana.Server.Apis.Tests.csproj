@@ -6,6 +6,9 @@
     <PackageReference Include="Testcontainers.Redis" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="Payloads\*.json" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Hasana.Server\Hasana.Server.csproj" />
   </ItemGroup>
 </Project>

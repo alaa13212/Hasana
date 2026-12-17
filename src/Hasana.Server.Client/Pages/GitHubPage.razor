@@ -1,0 +1,123 @@
+@attribute [Route(GitHubRoutes.SETTINGS_PAGE)]
+@inherits ActingComponentBase
+@using Hasana.Application.GitHub
+@using Hasana.Server.Client.Extensions
+@inject IGitHubService GitHub
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["GitHub"]"/>
+
+@if (_settings is null)
+{
+    @if (Refusal is { } refusal)
+    {
+        <RefusalAlert Refusal="refusal"/>
+    }
+    else
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+}
+else
+{
+    <div class="flex max-w-xl flex-col gap-6 py-4">
+        <RefusalAlert Refusal="Refusal"/>
+        <section class="flex flex-col gap-2">
+            @if (_settings.App is { } app)
+            {
+                <p id="github-status">@Localizer.WithUserText("GitHubConnectedTo", app.Slug, app.ServerAddress)</p>
+                <a id="github-install" class="btn btn-primary self-start" href="@app.InstallAddress" target="_blank" rel="noopener noreferrer">@Localizer["GitHubInstall"]</a>
+                <ToggleField Id="github-bot-reviews" Label="@Localizer["GitHubCountBotReviews"]" Value="app.ShouldCountBotReviews"
+                             ValueChanged="SwitchBotReviewsAsync" ValueExpression="() => app.ShouldCountBotReviews"/>
+                <ConfirmButton Id="github-disconnect" Class="btn-outline btn-error self-start" Text="@Localizer["GitHubDisconnect"]" Title="@Localizer["GitHubDisconnectTitle"]" OnConfirm="DisconnectAsync">
+                    <Message>@Localizer["GitHubDisconnectMessage"]</Message>
+                </ConfirmButton>
+            }
+            else
+            {
+                <p id="github-status">@Localizer["GitHubNotConnected"]</p>
+            }
+        </section>
+
+        <p class="label whitespace-normal">@Localizer["GitHubWebhookAddress"]</p>
+        <code id="github-webhook-address" class="rounded-box bg-base-200 block p-2 text-sm break-all" dir="ltr">@_settings.WebhookAddress</code>
+
+        <PageSection Id="github-create" Heading="@Localizer["GitHubCreateApp"]">
+            <RefusalForm Id="github-manifest-form" Model="_manifestForm" Send="StartAsync" SubmitText="@Localizer["GitHubCreate"]" OnAccepted="StateHasChanged">
+                <FormSection>
+                    <TextField Id="github-manifest-server" Label="@Localizer["GitHubServerAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                               Hint="@Localizer["GitHubServerAddressHint"]" @bind-Value="_manifestForm.ServerAddress"/>
+                    <TextField Id="github-organisation" Label="@Localizer["GitHubOrganisation"]" Direction="TextDirection.Ltr"
+                               Hint="@Localizer["GitHubOrganisationHint"]" MaxLength="GitHubManifestForm.MAX_ORGANISATION_LENGTH" @bind-Value="_manifestForm.Organisation"/>
+                </FormSection>
+            </RefusalForm>
+            @if (_manifest is { } manifest)
+            {
+                <GitHubManifestPost Manifest="manifest"/>
+            }
+        </PageSection>
+
+        <PageSection Id="github-keys" Heading="@Localizer["GitHubPasteKeys"]">
+            <p class="text-muted text-sm">@Localizer["GitHubPasteKeysHint"]</p>
+            <RefusalForm Id="github-keys-form" Model="_keysForm" Send="SaveKeysAsync" SubmitText="@Localizer["Save"]" OnAccepted="ForgetSecrets">
+                <FormSection>
+                    <TextField Id="github-keys-server" Label="@Localizer["GitHubServerAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                               @bind-Value="_keysForm.ServerAddress"/>
+                    <NumberField TValue="int?" Id="github-app-id" Label="@Localizer["GitHubAppId"]" @bind-Value="_keysForm.AppId"/>
+                    <TextField Id="github-private-key" Label="@Localizer["GitHubPrivateKey"]" IsMultiline="true" MaxLength="GitHubKeysForm.MAX_KEY_LENGTH"
+                               Hint="@Localizer["GitHubPrivateKeyHint"]" @bind-Value="_keysForm.PrivateKey"/>
+                    <TextField Id="github-webhook-secret" Label="@Localizer["GitHubWebhookSecret"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"
+                               AutoComplete="off" MaxLength="GitHubKeysForm.MAX_SECRET_LENGTH" @bind-Value="_keysForm.WebhookSecret"/>
+                </FormSection>
+            </RefusalForm>
+        </PageSection>
+    </div>
+}
+
+@code {
+    private readonly GitHubManifestForm _manifestForm = new();
+    private readonly GitHubKeysForm _keysForm = new();
+    private GitHubSettings? _settings;
+    private GitHubManifest? _manifest;
+
+    /// <summary>The code GitHub sends the browser back with once it creates the app.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "code")]
+    public string? Code { get; set; }
+
+    /// <summary>What was sent to GitHub with the app's description, sent back as it was.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "state")]
+    public string? State { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (Code is { } code && State is { } state && _settings is not null)
+            await ActAsync(() => CompleteAsync(code, state), shouldReload: false);
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _settings = await GitHub.GetSettingsAsync(cancellationToken);
+
+    private async Task CompleteAsync(string code, string state)
+    {
+        _settings = await GitHub.CompleteManifestAsync(new GitHubManifestAnswer { Code = code, State = state }, CancellationToken.None);
+        Navigation.NavigateTo(GitHubRoutes.SETTINGS_PAGE, replace: true);
+    }
+
+    private async Task StartAsync(GitHubManifestForm form) => _manifest = await GitHub.StartManifestAsync(form, CancellationToken.None);
+
+    private async Task SaveKeysAsync(GitHubKeysForm form) => _settings = await GitHub.SaveKeysAsync(form, CancellationToken.None);
+
+    private void ForgetSecrets()
+    {
+        _keysForm.PrivateKey = string.Empty;
+        _keysForm.WebhookSecret = string.Empty;
+    }
+
+    private Task SwitchBotReviewsAsync(bool isOn) =>
+        ActAsync(async () => _settings = await GitHub.SwitchBotReviewsAsync(new BotReviewsSwitch { IsOn = isOn }, CancellationToken.None), shouldReload: false);
+
+    private Task DisconnectAsync() =>
+        ActAsync(async () => _settings = await GitHub.DisconnectAsync(CancellationToken.None), shouldReload: false);
+}

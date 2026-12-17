@@ -9,8 +9,23 @@
     {
         <span>@lateness ·</span>
     }
-    <span>@Localizer[Lateness is null ? "PauseWaitingOnFirst" : "PauseWaitingOn"]</span>
-    <span><NameList People="Pause.People" Teams="Pause.Teams"/></span>
+    @if (Pause.People.Count > 0 || Pause.Teams.Count > 0 || Pause.GitHubNames.Count > 0 || !Pause.IsAwaitingMerge)
+    {
+        <span>@Localizer[Lateness is null ? "PauseWaitingOnFirst" : "PauseWaitingOn"]</span>
+        <span><NameList People="Pause.People" Teams="Pause.Teams"/></span>
+        @if (Pause.GitHubNames.Count > 0)
+        {
+            <bdi>@string.Join(Localizer["ListSeparator"], Pause.GitHubNames)</bdi>
+        }
+        else if (Pause is { People.Count: 0, Teams.Count: 0 })
+        {
+            <bdi>@Localizer["GitHub"]</bdi>
+        }
+    }
+    @if (Pause.IsAwaitingMerge)
+    {
+        <span>@Localizer[Lateness is null ? "PauseWaitingOnMergeFirst" : "PauseWaitingOnMerge"]</span>
+    }
     <span>@Localizer["WaitedDays".PluralKey(Pause.WaitedDays), Number(Pause.WaitedDays)]</span>
 </p>
 

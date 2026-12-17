@@ -190,7 +190,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .Select(rule => rule.Person)
             .ToListAsync(cancellationToken);
         return new ProjectReviewRules(project.ShouldCompleteOnApproval, project.ShouldCountStaleApprovals, required.Select(PersonSummary.From).ToList(),
-            await access.CanLeadAsync(project.TeamId, cancellationToken));
+            await access.CanLeadAsync(project.TeamId, cancellationToken), project.ShouldRequireMerge);
     }
 
     public async Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken)
@@ -209,6 +209,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
             project.ShouldCompleteOnApproval = form.ShouldCompleteOnApproval;
             project.ShouldCountStaleApprovals = form.ShouldCountStaleApprovals;
+            project.ShouldRequireMerge = form.ShouldRequireMerge;
             project.RequiredReviewers.RemoveAll(rule => !wanted.Contains(rule.PersonId));
             project.RequiredReviewers.AddRange(added.Select(id => new ProjectRequiredReviewer { PersonId = id }));
         }, cancellationToken);
