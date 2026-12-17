@@ -77,13 +77,15 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
     public async Task An_upload_over_the_limit_is_refused_as_too_large_when_the_storage_fails_to_clean_up(int ceiling)
     {
         Dictionary<string, string?> settings = new(containers.S3) { [UploadCeiling.KEY] = ceiling.ToString(CultureInfo.InvariantCulture) };
+        CleanupRefusingClient client = new(settings);
         await using Install install = await Install.StartAsync(postgres, new Setup(settings, services =>
         {
             S3StorageSettings bucket = S3StorageSettings.Read(ObjectStorageContainers.Configuration(settings));
-            services.AddSingleton(bucket with { Client = new CleanupRefusingClient(settings) });
+            services.AddSingleton(bucket with { Client = client });
         }));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AttachmentTooLarge, () => install.UploadUnmeasuredAsync("take.mov", new byte[ceiling * 1024 * 1024 + 1]));
+        Assert.True(client.DidRefuseAbort);
     }
 
     [Theory]
@@ -116,10 +118,17 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
     private sealed class CleanupRefusingClient(IReadOnlyDictionary<string, string?> settings) : AmazonS3Client(
         settings[S3StorageSettings.ACCESS_KEY_KEY],
         settings[S3StorageSettings.SECRET_KEY_KEY],
-        new AmazonS3Config { ServiceURL = settings[S3StorageSettings.SERVICE_URL_KEY], ForcePathStyle = true, AuthenticationRegion = "us-east-1" })
+        new AmazonS3Config { ServiceURL = settings[S3StorageSettings.SERVICE_URL_KEY], ForcePathStyle = true, AuthenticationRegion = REGION })
     {
-        public override Task<AbortMultipartUploadResponse> AbortMultipartUploadAsync(AbortMultipartUploadRequest request, CancellationToken cancellationToken = default) =>
+        private const string REGION = "us-east-1";
+
+        public bool DidRefuseAbort { get; private set; }
+
+        public override Task<AbortMultipartUploadResponse> AbortMultipartUploadAsync(AbortMultipartUploadRequest request, CancellationToken cancellationToken = default)
+        {
+            DidRefuseAbort = true;
             throw new AmazonS3Exception("Access denied.");
+        }
 
         public override Task<DeleteObjectResponse> DeleteObjectAsync(string bucketName, string key, CancellationToken cancellationToken = default) =>
             throw new AmazonS3Exception("Access denied.");

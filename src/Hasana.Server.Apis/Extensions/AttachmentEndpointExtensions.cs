@@ -68,7 +68,7 @@ public static class AttachmentEndpointExtensions
 
         IHeaderDictionary headers = http.Response.Headers;
         headers.CacheControl = AttachmentDownload.CACHE_CONTROL;
-        if (file.Source is AttachmentLink link)
+        if (file.Source is AttachmentSignedLink link)
             return Results.Redirect(link.Address.AbsoluteUri);
 
         bool isDownloaded = file.Media.Display == AttachmentDisplay.Download;

@@ -71,7 +71,7 @@ internal sealed class S3AttachmentStorage(S3StorageSettings settings, TimeProvid
                 CacheControl = AttachmentDownload.CACHE_CONTROL,
             },
         };
-        return new AttachmentLink(new Uri(await settings.LinkClient.GetPreSignedURLAsync(request)));
+        return new AttachmentSignedLink(new Uri(await settings.LinkClient.GetPreSignedURLAsync(request)));
     }
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken) =>

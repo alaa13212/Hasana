@@ -102,7 +102,7 @@ public sealed class AttachmentStorageTests(ObjectStorageContainers containers) :
         DateTimeOffset before = TimeProvider.System.GetUtcNow();
         const string named = "attachment; filename=r_sum_.txt; filename*=UTF-8''r%C3%A9sum%C3%A9.txt";
 
-        Uri link = ((AttachmentLink)(await storage.FindAsync(new AttachmentDownload(key, "text/plain", named), Ct))!).Address;
+        Uri link = ((AttachmentSignedLink)(await storage.FindAsync(new AttachmentDownload(key, "text/plain", named), Ct))!).Address;
 
         using HttpResponseMessage response = await _browser.GetAsync(link, Ct);
         Assert.Equal("mine", await response.Content.ReadAsStringAsync(Ct));
@@ -121,7 +121,7 @@ public sealed class AttachmentStorageTests(ObjectStorageContainers containers) :
         string key = NewKey();
         await hidden.SaveAsync(key, new MemoryStream([1]), Ct);
 
-        Uri link = ((AttachmentLink)(await hidden.FindAsync(Download(key), Ct))!).Address;
+        Uri link = ((AttachmentSignedLink)(await hidden.FindAsync(Download(key), Ct))!).Address;
 
         Assert.Equal(("https", "files.alnoor.example"), (link.Scheme, link.Host));
     }
@@ -136,7 +136,7 @@ public sealed class AttachmentStorageTests(ObjectStorageContainers containers) :
         string key = NewKey();
         await storage.SaveAsync(key, new MemoryStream([1, 2]), Ct);
 
-        Uri link = ((AttachmentLink)(await storage.FindAsync(Download(key), Ct))!).Address;
+        Uri link = ((AttachmentSignedLink)(await storage.FindAsync(Download(key), Ct))!).Address;
 
         Assert.Equal(reached.Host, link.Host);
         Assert.Equal([1, 2], await _browser.GetByteArrayAsync(link, Ct));
@@ -189,7 +189,7 @@ public sealed class AttachmentStorageTests(ObjectStorageContainers containers) :
     /// <summary>The bytes a browser is given from <paramref name="source" />, through its link when it has one.</summary>
     private async Task<byte[]> ReadAsync(AttachmentSourceBase source)
     {
-        if (source is AttachmentLink link)
+        if (source is AttachmentSignedLink link)
             return await _browser.GetByteArrayAsync(link.Address, Ct);
 
         await using Stream content = ((AttachmentStream)source).Content;

@@ -58,7 +58,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             if (!content.IsOverLimit || failure is RefusedException)
                 throw;
 
-            logger.LogWarning(failure, "Attachment storage: abandoning {Key}, an upload over the size limit, failed. Check the right to abort multipart uploads.", key);
+            logger.LogWarning(failure, "Attachment storage: the storage failed while refusing an upload over the size limit. Key={Key}. Check its rights to write and delete.", key);
             throw new RefusedException(Refusal.AttachmentTooLarge);
         }
     }
