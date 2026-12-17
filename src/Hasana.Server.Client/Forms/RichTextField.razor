@@ -47,7 +47,7 @@
 
 @code {
     /// <summary>How the server's HTML marks a file that is still being scanned.</summary>
-    private const string SCANNING_MARK = $"data-scan=\"{nameof(ScanState.Scanning)}\"";
+    private static readonly string SCANNING_MARK = BlockedFileMarkup.ScanMarkOf(ScanState.Scanning);
 
     private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
 
@@ -126,7 +126,7 @@
         if (!_isPreview || !_html.Contains(SCANNING_MARK, StringComparison.Ordinal))
             return;
 
-        await PreviewAsync();
+        await RenderPreviewAsync();
         StateHasChanged();
     }
 
@@ -194,6 +194,12 @@
 
     private async Task PreviewAsync()
     {
+        await RenderPreviewAsync();
+        _isPreview = true;
+    }
+
+    private async Task RenderPreviewAsync()
+    {
         _refusal = null;
         try
         {
@@ -203,7 +209,5 @@
         {
             _refusal = refused.Reason;
         }
-
-        _isPreview = true;
     }
 }

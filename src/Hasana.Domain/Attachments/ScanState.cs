@@ -12,6 +12,6 @@ public enum ScanState
     /// <summary>Found to hold malware; its content is deleted.</summary>
     Infected,
 
-    /// <summary>Refused by the scanner, such as one over its size limit.</summary>
+    /// <summary>Refused by the scanner, such as one over its size limit, or its content is missing.</summary>
     Unscannable,
 }

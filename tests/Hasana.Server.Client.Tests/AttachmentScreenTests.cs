@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Drafts;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -111,9 +112,73 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<RichHtml> text = Render<RichHtml>(parameters => parameters.Add(html => html.Html,
-            "<p><span class=\"mention mention-blocked mention-blocked-image\" data-scan=\"Scanning\">hero.png</span></p>"));
+            $"<p>{Blocked(ScanState.Scanning)}</p>"));
 
         Assert.Equal($"hero.png {scanning}", text.Find(".mention-blocked-image").TextContent);
+    }
+
+    [Theory]
+    [InlineData(ScanState.Scanning, "badge-ghost")]
+    [InlineData(ScanState.Infected, "badge-error")]
+    [InlineData(ScanState.Unscannable, "badge-error")]
+    public void A_file_that_is_not_ready_looks_the_same_in_text_as_in_the_list(ScanState scan, string colour)
+    {
+        UseLanguage("en");
+        Attached(File(1, ("hero.png", true)) with { Scan = scan });
+
+        IRenderedComponent<TaskPane> pane = Show();
+        IRenderedComponent<RichHtml> text = Render<RichHtml>(parameters => parameters.Add(html => html.Html, Blocked(scan)));
+
+        Assert.Contains(colour, pane.Find("#task-files .scan-state").ClassList);
+        Assert.Contains(colour, text.Find(".scan-state").ClassList);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task Somebody_who_goes_back_to_writing_while_the_preview_is_read_again_stays_there(string code)
+    {
+        UseLanguage(code);
+        Previews(Blocked(ScanState.Scanning));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#task-description").Input("![hero.png](hasana:attachment/31)");
+        pane.Find("#task-description-preview").Click();
+        TaskCompletionSource<string> reread = Server.HoldNext<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default));
+
+        Task raised = pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForAssertion(() => Assert.Equal(2, Server.CallsTo<ITaskService>(service => service.PreviewDescriptionAsync(default!, default)).Count));
+        pane.Find("#task-description-write").Click();
+        reread.SetResult("<p>Done</p>");
+        await raised;
+
+        Assert.NotNull(pane.Find("textarea#task-description"));
+    }
+
+    [Fact]
+    public void The_pane_reads_the_task_only_once_it_hears_of_changes_to_it()
+    {
+        UseLanguage("en");
+        _changes.Held = new TaskCompletionSource();
+
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)));
+
+        _changes.Held.SetResult();
+        pane.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default))));
+    }
+
+    [Fact]
+    public void The_composer_reads_its_draft_only_once_it_hears_of_changes()
+    {
+        UseLanguage("en");
+        _changes.Held = new TaskCompletionSource();
+
+        IRenderedComponent<CommentComposer> composer = Render<CommentComposer>(parameters => parameters
+            .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null));
+        Assert.Empty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default!, default)));
+
+        _changes.Held.SetResult();
+        composer.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default!, default))));
     }
 
     [Theory]
@@ -140,7 +205,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     public async Task A_picture_that_is_scanned_clears_in_an_open_preview_by_itself(string code, string editor, LiveItemKind kind)
     {
         UseLanguage(code);
-        Previews("<span class=\"mention mention-blocked mention-blocked-image\" data-scan=\"Scanning\">hero.png</span>");
+        Previews(Blocked(ScanState.Scanning));
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find(editor).Input("![hero.png](hasana:attachment/31)");
         pane.Find($"{editor}-preview").Click();
@@ -299,4 +364,6 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+    private static string Blocked(ScanState scan) => $"{BlockedFileMarkup.OpeningTagOf(scan, true)}hero.png{BlockedFileMarkup.CLOSING_TAG}";
 }

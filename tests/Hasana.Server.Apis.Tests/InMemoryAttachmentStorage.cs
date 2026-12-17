@@ -11,11 +11,18 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>The keys something is kept under.</summary>
     public IReadOnlyCollection<string> Keys => _files.Keys.ToList();
 
+    /// <summary>How many of the next deletes fail.</summary>
+    public int FailingDeletes { get; set; }
+
     /// <summary>Whether content is kept under <paramref name="key" />.</summary>
     public bool Contains(string key) => _files.ContainsKey(key);
 
     /// <summary>Removes every stored file between isolated tests.</summary>
-    public void Clear() => _files.Clear();
+    public void Clear()
+    {
+        _files.Clear();
+        FailingDeletes = 0;
+    }
 
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
@@ -32,6 +39,12 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
+        if (FailingDeletes > 0)
+        {
+            FailingDeletes--;
+            throw new IOException("Delete failed.");
+        }
+
         _files.TryRemove(key, out _);
         return Task.CompletedTask;
     }

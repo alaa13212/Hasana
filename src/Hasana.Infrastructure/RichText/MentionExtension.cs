@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Domain.Attachments;
 using Markdig;
 using Markdig.Renderers;
@@ -57,10 +58,9 @@ internal sealed class MentionExtension : IMarkdownExtension
         /// <summary>The name of a file that is not ready and where it stands, with no address.</summary>
         private static void WriteBlocked(HtmlRenderer renderer, LinkedItem file)
         {
-            renderer.Write(file.File == AttachmentDisplay.Image ? "<span class=\"mention mention-blocked mention-blocked-image\"" : "<span class=\"mention mention-blocked\"");
-            renderer.Write(" data-scan=\"").Write(file.Scan.ToString()).Write("\">");
+            renderer.Write(BlockedFileMarkup.OpeningTagOf(file.Scan, file.File == AttachmentDisplay.Image));
             renderer.WriteEscape(file.Text);
-            renderer.Write("</span>");
+            renderer.Write(BlockedFileMarkup.CLOSING_TAG);
         }
 
         /// <summary>A link that opens the file beside the page, holding the picture itself when it is shown in place.</summary>

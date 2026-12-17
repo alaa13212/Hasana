@@ -11,11 +11,17 @@ internal sealed class StubChangeFeed : IChangeFeed
     /// <summary>The items being watched now.</summary>
     public IEnumerable<LiveItem> Watching => _watches.Select(watch => watch.Item);
 
-    public Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
+    /// <summary>While set, a watch starts only once this completes.</summary>
+    public TaskCompletionSource? Held { get; set; }
+
+    public async Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
     {
+        if (Held is { } held)
+            await held.Task;
+
         (LiveItem, Func<Task>) watch = (item, onChanged);
         _watches.Add(watch);
-        return Task.FromResult<IAsyncDisposable>(new Stop(() => _watches.Remove(watch)));
+        return new Stop(() => _watches.Remove(watch));
     }
 
     /// <summary>Runs the callbacks of everyone watching <paramref name="item" />, as a live update would.</summary>

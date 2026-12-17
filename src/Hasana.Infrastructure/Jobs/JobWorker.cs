@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
 using Hasana.Domain.Jobs;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,25 +7,32 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Jobs;
 
-/// <summary>Runs queued jobs one at a time in this process.</summary>
+/// <summary>Runs queued jobs in this process, one at a time in each lane: the malware scans beside all other jobs.</summary>
 internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<JobWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(1);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private static readonly JobLane SCAN_LANE = new(JobRunner<ScanAttachment>.Type, false);
+
+    private static readonly JobLane MAIN_LANE = SCAN_LANE with { IsExcluding = true };
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(RunLaneAsync(MAIN_LANE, stoppingToken), RunLaneAsync(SCAN_LANE, stoppingToken));
+
+    private async Task RunLaneAsync(JobLane lane, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (!await TryRunNextAsync(stoppingToken))
+            if (!await TryRunNextAsync(lane, stoppingToken))
                 await Task.Delay(POLL_INTERVAL, clock, stoppingToken);
         }
     }
 
-    private async Task<bool> TryRunNextAsync(CancellationToken stoppingToken)
+    private async Task<bool> TryRunNextAsync(JobLane lane, CancellationToken stoppingToken)
     {
         await using AsyncServiceScope scope = scopes.CreateAsyncScope();
         IJobLeases leases = scope.ServiceProvider.GetRequiredService<IJobLeases>();
-        Job? job = await TryClaimNextAsync(leases, stoppingToken);
+        Job? job = await TryClaimNextAsync(leases, lane, stoppingToken);
         if (job is null)
             return false;
 
@@ -49,11 +57,11 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
         return true;
     }
 
-    private async Task<Job?> TryClaimNextAsync(IJobLeases leases, CancellationToken stoppingToken)
+    private async Task<Job?> TryClaimNextAsync(IJobLeases leases, JobLane lane, CancellationToken stoppingToken)
     {
         try
         {
-            return await leases.ClaimNextAsync(stoppingToken);
+            return await leases.ClaimNextAsync(lane, stoppingToken);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {

@@ -12,15 +12,23 @@ namespace Hasana.Infrastructure.Attachments;
 /// <summary>Has a waiting file scanned and records the answer; deletes the content of an infected one and tells whoever uploaded it.</summary>
 internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
 {
-    /// <summary>The wait before a file that got no answer is tried again.</summary>
+    /// <summary>How often a file is tried before a refusal or missing content leaves it unscannable.</summary>
+    private const int MAX_REFUSALS = 3;
+
+    /// <summary>The wait before a file is tried again.</summary>
     private static readonly TimeSpan RETRY_DELAY = TimeSpan.FromMinutes(1);
 
     public async Task HandleAsync(ScanAttachment job, CancellationToken cancellationToken)
     {
         try
         {
-            if (!await TryFinishAsync(job.Key, cancellationToken))
+            if (!await TryFinishAsync(job, cancellationToken))
                 await RetryAsync(job, cancellationToken);
+        }
+        catch (ScanRefusedException refusal)
+        {
+            logger.LogWarning("Malware scanning: a file was not scanned and is tried again. Key={Key} Reason={Reason}", job.Key, refusal.Message);
+            await RetryAsync(job with { Refusals = job.Refusals + 1 }, cancellationToken);
         }
         catch (Exception failure) when (!cancellationToken.IsCancellationRequested)
         {
@@ -33,18 +41,19 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     private Task RetryAsync(ScanAttachment job, CancellationToken cancellationToken) =>
         jobs.EnqueueAtAsync(job, clock.GetUtcNow() + RETRY_DELAY, cancellationToken);
 
-    /// <summary>Whether nothing is left to do for the file under <paramref name="key" />; false while it waits for scanning to be turned on.</summary>
-    private async Task<bool> TryFinishAsync(string key, CancellationToken cancellationToken)
+    /// <summary>Whether nothing is left to do for the job's file; false while it waits for scanning to be turned on.</summary>
+    private async Task<bool> TryFinishAsync(ScanAttachment job, CancellationToken cancellationToken)
     {
+        string key = job.Key;
         IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey == key);
         var found = await rows.Select(attachment => new { attachment.TaskId, attachment.Scan }).ToListAsync(cancellationToken);
         bool isInfected = found.Any(row => row.Scan == ScanState.Infected);
         if (found.Any(row => row.Scan == ScanState.Scanning))
         {
-            if (!settings.IsScanning)
+            if (!settings.IsEnabled)
                 return false;
 
-            ScanState state = await ScanAsync(key, cancellationToken);
+            ScanState state = await ScanAsync(job, cancellationToken);
             await changes.ChangeTasksAsync(found.Select(row => row.TaskId).Distinct().ToArray(), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
             isInfected = state == ScanState.Infected;
         }
@@ -55,14 +64,22 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
         return true;
     }
 
-    private async Task<ScanState> ScanAsync(string key, CancellationToken cancellationToken)
+    private async Task<ScanState> ScanAsync(ScanAttachment job, CancellationToken cancellationToken)
     {
-        await using Stream content = await storage.OpenAsync(key, cancellationToken) ?? throw new IOException($"Nothing is stored under {key}.");
-        ScanState state = await scanner.ScanAsync(content, cancellationToken);
-        if (state == ScanState.Unscannable)
-            logger.LogWarning("Malware scanning: ClamAV refused to check a file, which stays blocked. Key={Key}. Raise ClamAV's StreamMaxLength, MaxFileSize and MaxScanSize to at least Hasana__UploadCeilingMegabytes.", key);
+        try
+        {
+            await using Stream content = await storage.OpenAsync(job.Key, cancellationToken) ?? throw new ScanRefusedException("The content is missing from storage.");
+            ScanState state = await scanner.ScanAsync(content, cancellationToken);
+            if (state == ScanState.Unscannable)
+                logger.LogWarning("Malware scanning: ClamAV refused to check a file, which stays blocked. Key={Key}. Raise ClamAV's StreamMaxLength, MaxFileSize and MaxScanSize to at least Hasana__UploadCeilingMegabytes.", job.Key);
 
-        return state;
+            return state;
+        }
+        catch (ScanRefusedException refusal) when (job.Refusals + 1 >= MAX_REFUSALS)
+        {
+            logger.LogWarning("Malware scanning: a file could not be scanned and stays blocked. Key={Key} Reason={Reason}", job.Key, refusal.Message);
+            return ScanState.Unscannable;
+        }
     }
 
     private async Task RecordAsync(IQueryable<Attachment> rows, ScanState state, CancellationToken cancellationToken)

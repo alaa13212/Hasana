@@ -185,7 +185,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
                 Size = attachment.Size,
-                Scan = attachment.StorageKey is not null && scanning.IsScanning ? ScanState.Scanning : ScanState.Ready,
+                Scan = attachment.StorageKey is not null && scanning.IsEnabled ? ScanState.Scanning : ScanState.Ready,
                 IsDraft = place.IsForComment,
                 AddedById = session.RequirePersonId(),
                 AddedAt = clock.GetUtcNow(),

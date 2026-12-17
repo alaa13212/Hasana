@@ -12,6 +12,7 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings) : IMalwareScan
     private const string CLEAN_REPLY = "OK";
     private const string FOUND_REPLY = "FOUND";
     private const string SIZE_LIMIT_REPLY = "size limit exceeded";
+    private const string ERROR_REPLY = "ERROR";
 
     /// <summary>What names a finding that says only that a file is over one of the daemon's scan limits.</summary>
     private const string SCAN_LIMIT_FINDING = "Heuristics.Limits.Exceeded";
@@ -43,13 +44,12 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings) : IMalwareScan
         }
         catch (IOException)
         {
-            return StateOf(await reply);
         }
 
         return StateOf(await reply);
     }
 
-    /// <summary>Sends the content in chunks, stopping when the daemon answers before the end.</summary>
+    /// <summary>Sends the content to the daemon.</summary>
     private static async Task SendAsync(Transfer transfer, CancellationToken cancellationToken)
     {
         (Stream content, Stream daemon, Task reply) = transfer;
@@ -90,9 +90,13 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings) : IMalwareScan
         if (reply.EndsWith(FOUND_REPLY, StringComparison.Ordinal))
             return reply.Contains(SCAN_LIMIT_FINDING, StringComparison.Ordinal) ? ScanState.Unscannable : ScanState.Infected;
 
-        return reply.EndsWith(CLEAN_REPLY, StringComparison.Ordinal)
-            ? ScanState.Ready
-            : throw new IOException($"ClamAV did not say whether the file is clean: '{reply}'.");
+        if (reply.EndsWith(CLEAN_REPLY, StringComparison.Ordinal))
+            return ScanState.Ready;
+
+        if (reply.EndsWith(ERROR_REPLY, StringComparison.Ordinal))
+            throw new ScanRefusedException($"ClamAV answered '{reply}'.");
+
+        throw new IOException($"ClamAV did not say whether the file is clean: '{reply}'.");
     }
 
     private readonly record struct Transfer(Stream Content, Stream Daemon, Task Reply);

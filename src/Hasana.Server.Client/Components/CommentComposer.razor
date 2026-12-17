@@ -12,18 +12,15 @@
 @using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.LiveUpdates
 @inject ICommentService Comments
 @inject IAttachmentService Attachments
 @inject IDraftService Drafts
 @inject TimeProvider Clock
 @inject IBrowserDocument Document
+@inject IChangeFeed LiveFeed
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Me is not null)
-{
-    <LiveWatch Item="@(new LiveItem(LiveItemKind.Drafts, Me.Id))" OnChanged="DraftChangedAsync"/>
-}
-<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="RefreshPreviewAsync"/>
 <DraftNotes IdPrefix="comment-draft" Kind="DraftKind.Comment" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
 <fieldset class="contents" disabled="@(!_keeper.CanTakeTyping)">
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
@@ -70,6 +67,7 @@
 @code {
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
+    private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
     private RichTextField? _editor;
     private IReadOnlyDictionary<long, ScanState> _blocked = new Dictionary<long, ScanState>();
@@ -91,13 +89,22 @@
 
     private AttachmentPlace Place => new() { TaskId = TaskId, IsForComment = true };
 
-    public async ValueTask DisposeAsync() => await _keeper.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _watches.DisposeAsync();
+        await _keeper.DisposeAsync();
+    }
 
     protected override async Task OnInitializedAsync()
     {
         _form.TaskId = TaskId;
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Comment };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _watches = new LiveWatches(LiveFeed);
+        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshPreviewAsync));
+        if (Me is not null)
+            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
+
         await _keeper.RestoreAsync();
         await ReadScansAsync();
     }

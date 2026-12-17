@@ -15,19 +15,16 @@
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.LiveUpdates
 @inject ITaskService TaskService
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
 @inject TimeProvider Clock
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
+@inject IChangeFeed LiveFeed
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="RefreshAsync"/>
-@if (Me is not null)
-{
-    <LiveWatch Item="@(new LiveItem(LiveItemKind.Drafts, Me.Id))" OnChanged="DraftChangedAsync"/>
-}
 @if (_parent is { Id: var watchedParentId })
 {
     <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, watchedParentId))" OnChanged="RefreshAsync"/>
@@ -256,6 +253,7 @@
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
     private readonly LiveGuard<string> _descriptionGuard = new();
+    private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
     private bool _isDraftOutdated;
     private TaskFeed? _feed;
@@ -319,6 +317,7 @@
 
     public override async ValueTask DisposeAsync()
     {
+        await _watches.DisposeAsync();
         await _keeper.DisposeAsync();
         await base.DisposeAsync();
     }
@@ -328,6 +327,11 @@
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _isNamePending = SelectName;
+        _watches = new LiveWatches(LiveFeed);
+        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
+        if (Me is not null)
+            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
+
         if (!await FetchAsync())
             return;
 

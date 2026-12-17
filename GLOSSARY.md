@@ -294,7 +294,7 @@ A file or a link to an outside service (such as Google Drive) on a task, comment
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Malware scan**:
-The check ClamAV makes of each file uploaded while the install names one; files uploaded before are never scanned. Until it answers, the file shows as scanning and is blocked, and comments, tasks and rounds go up with it all the same; with no answer, or with scanning turned off while it waits, it is tried again until there is one. An infected file's content is deleted at once, its entry stays listed as blocked, and only whoever uploaded it is told. A file ClamAV refuses to check, such as one over its size limit, stays blocked as "Could not be scanned". No answer changes a review, its verdicts or the Activity history. Logos are not scanned.
+The check ClamAV makes of each file uploaded while the install names one; files uploaded before are never scanned. Until it answers, the file shows as scanning and is blocked, and comments, tasks and rounds go up with it all the same; with no answer, or with scanning turned off while it waits, it is tried again until there is one. An infected file's content is deleted at once, its entry stays listed as blocked, and only whoever uploaded it is told. A file over ClamAV's size limit stays blocked as "Could not be scanned". A file ClamAV answers with an error for, or whose content is missing from storage, is tried three times and then stays blocked the same way. No answer changes a review, its verdicts or the Activity history. Logos are not scanned.
 _Avoid_: Virus check, quarantine
 
 **Draft**:

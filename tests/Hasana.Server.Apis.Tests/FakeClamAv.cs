@@ -13,37 +13,66 @@ internal sealed class FakeClamAv : IDisposable
     /// <summary>Content the fake finds malware in.</summary>
     public const string INFECTED = "EICAR";
 
-    /// <summary>Content over the fake's stream size limit.</summary>
-    public const string OVERSIZE = "OVERSIZE";
+    /// <summary>The size over which the fake stops reading, says so and hangs up.</summary>
+    public const int STREAM_LIMIT = 1024 * 1024;
+
+    /// <summary>Content the fake fails to check every time.</summary>
+    public const string FAILING = "BROKEN";
+
+    /// <summary>Content the fake answers with words no ClamAV says.</summary>
+    public const string GARBLED = "GARBLED";
 
     /// <summary>Content over a scan limit of a daemon that reports those.</summary>
     public const string OVER_SCAN_LIMIT = "DEEP";
 
     private const string COMMAND = "zINSTREAM\0";
+    private const string ERROR = "stream: Can't allocate memory ERROR";
 
-    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+    private readonly TaskCompletionSource _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly int _port;
+    private TcpListener _listener = new(IPAddress.Loopback, 0);
 
     /// <summary>Whether it hangs up without an answer, as an unreachable daemon.</summary>
     public bool IsDown { get; set; }
 
-    public string Address => $"127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}";
+    /// <summary>How many of the next streams it fails to check.</summary>
+    public int ErrorsLeft { get; set; }
+
+    /// <summary>While set, a received stream is answered only once this completes.</summary>
+    public TaskCompletionSource? Held { get; set; }
+
+    /// <summary>Completes once a whole stream arrived.</summary>
+    public Task Received => _received.Task;
+
+    public string Address => $"127.0.0.1:{_port}";
 
     public FakeClamAv()
     {
         _listener.Start();
-        _ = AcceptAsync();
+        _port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+        _ = AcceptAsync(_listener);
+    }
+
+    /// <summary>Refuses connections until <see cref="Accept" />.</summary>
+    public void Refuse() => _listener.Stop();
+
+    public void Accept()
+    {
+        _listener = new TcpListener(IPAddress.Loopback, _port);
+        _listener.Start();
+        _ = AcceptAsync(_listener);
     }
 
     public void Dispose() => _listener.Stop();
 
-    private async Task AcceptAsync()
+    private async Task AcceptAsync(TcpListener listener)
     {
         while (true)
         {
             TcpClient client;
             try
             {
-                client = await _listener.AcceptTcpClientAsync();
+                client = await listener.AcceptTcpClientAsync();
             }
             catch (Exception stopped) when (stopped is SocketException or ObjectDisposedException)
             {
@@ -62,21 +91,40 @@ internal sealed class FakeClamAv : IDisposable
                 return;
 
             NetworkStream stream = client.GetStream();
-            await stream.ReadExactlyAsync(new byte[COMMAND.Length]);
-            string content = Encoding.UTF8.GetString(await ReadContentAsync(stream));
-            string reply = content.Contains(INFECTED) ? "stream: Eicar-Signature FOUND"
-                : content.Contains(OVERSIZE) ? "INSTREAM size limit exceeded. ERROR"
-                : content.Contains(OVER_SCAN_LIMIT) ? "stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND"
-                : "stream: OK";
+            byte[] command = new byte[COMMAND.Length];
+            await stream.ReadExactlyAsync(command);
+            string reply = Encoding.ASCII.GetString(command) != COMMAND ? "UNKNOWN COMMAND"
+                : await ReadContentAsync(stream) is { } content ? await ReplyToAsync(Encoding.UTF8.GetString(content))
+                : "INSTREAM size limit exceeded. ERROR";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(reply + "\0"));
         }
     }
 
-    private static async Task<byte[]> ReadContentAsync(NetworkStream stream)
+    private async Task<string> ReplyToAsync(string content)
+    {
+        _received.TrySetResult();
+        if (Held is { } held)
+            await held.Task;
+
+        if (ErrorsLeft > 0)
+        {
+            ErrorsLeft--;
+            return ERROR;
+        }
+
+        return content.Contains(INFECTED) ? "stream: Eicar-Signature FOUND"
+            : content.Contains(OVER_SCAN_LIMIT) ? "stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND"
+            : content.Contains(FAILING) ? ERROR
+            : content.Contains(GARBLED) ? "HTTP/1.1 400 Bad Request"
+            : "stream: OK";
+    }
+
+    /// <summary>The streamed content; null once it is over <see cref="STREAM_LIMIT" />, with the rest left unread.</summary>
+    private static async Task<byte[]?> ReadContentAsync(NetworkStream stream)
     {
         using MemoryStream content = new();
         byte[] length = new byte[sizeof(int)];
-        while (true)
+        while (content.Length <= STREAM_LIMIT)
         {
             await stream.ReadExactlyAsync(length);
             byte[] chunk = new byte[BinaryPrimitives.ReadInt32BigEndian(length)];
@@ -86,5 +134,7 @@ internal sealed class FakeClamAv : IDisposable
             await stream.ReadExactlyAsync(chunk);
             content.Write(chunk);
         }
+
+        return null;
     }
 }
