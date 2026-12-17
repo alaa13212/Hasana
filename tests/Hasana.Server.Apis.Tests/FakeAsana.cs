@@ -1,0 +1,122 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Web;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>
+///     Asana answering Hasana's HTTP calls in-process with recorded replies, among them its rate-limit reply: the workspace, its
+///     two projects, their tasks and the files attached to them.
+/// </summary>
+internal sealed class FakeAsana : HttpMessageHandler
+{
+    public const string TOKEN = "1/1200000000000001:aaaabbbbccccdddd";
+    public const string SECOND_TOKEN = "1/1200000000000002:eeeeffff00001111";
+
+    private const string API_PATH = "/api/1.0/";
+    private const string DOWNLOAD_HOST = "asanausercontent.example";
+
+    private readonly ConcurrentDictionary<string, TimeSpan> _limits = new();
+    private readonly ConcurrentQueue<string> _asked = new();
+
+    /// <summary>The tokens Asana takes.</summary>
+    public ConcurrentDictionary<string, bool> Tokens { get; } = new() { [TOKEN] = true, [SECOND_TOKEN] = true };
+
+    /// <summary>The content of each attached file.</summary>
+    public ConcurrentDictionary<string, string> Files { get; } = new() { ["3001"] = "a picture", ["3003"] = "the plan" };
+
+    /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
+    public ConcurrentDictionary<string, string> Changed { get; } = new();
+
+    /// <summary>Whether Asana answers every call with a server error.</summary>
+    public bool IsDown { get; set; }
+
+    /// <summary>Every path asked, in order: below the API's root for the API, the whole address for a download.</summary>
+    public IReadOnlyList<string> Asked => _asked.ToList();
+
+    /// <summary>The token each call to the API carried, in order.</summary>
+    public ConcurrentQueue<string> Used { get; } = new();
+
+    /// <summary>Answers the next call for <paramref name="path" /> with the rate-limit reply, asking to wait <paramref name="retryAfter" />.</summary>
+    public void Limit(string path, TimeSpan retryAfter) => _limits[path] = retryAfter;
+
+    /// <summary>How many times <paramref name="path" /> was asked.</summary>
+    public int TimesAsked(string path) => _asked.Count(asked => asked == path);
+
+    public void Reset()
+    {
+        _limits.Clear();
+        _asked.Clear();
+        Used.Clear();
+        Changed.Clear();
+        IsDown = false;
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(Answer(request));
+
+    private static HttpResponseMessage Reply(HttpStatusCode status, string json) =>
+        new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private static string? Recorded(string name)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Payloads", $"asana-{name}.json");
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
+    private HttpResponseMessage Answer(HttpRequestMessage request)
+    {
+        Uri address = request.RequestUri!;
+        if (address.Host == DOWNLOAD_HOST)
+        {
+            _asked.Enqueue(address.AbsoluteUri);
+            string file = Files[address.Segments[^1]];
+            return request.Headers.Authorization is null
+                ? new HttpResponseMessage { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(file)) }
+                : Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
+        }
+
+        System.Collections.Specialized.NameValueCollection query = HttpUtility.ParseQueryString(address.Query);
+        string asked = address.AbsolutePath[API_PATH.Length..];
+        if (query["parent"] is { } parent)
+            asked = $"{asked}/{parent}";
+
+        _asked.Enqueue(asked);
+        AuthenticationHeaderValue? token = request.Headers.Authorization;
+        Used.Enqueue(token?.Parameter ?? string.Empty);
+        if (token?.Parameter is not { } sent || !Tokens.ContainsKey(sent))
+            return Reply(HttpStatusCode.Unauthorized, Recorded("not-authorized")!);
+        if (IsDown)
+            return Reply(HttpStatusCode.ServiceUnavailable, """{"errors":[]}""");
+
+        if (_limits.TryRemove(asked, out TimeSpan retryAfter))
+        {
+            HttpResponseMessage limited = Reply(HttpStatusCode.TooManyRequests, Recorded("rate-limited")!);
+            limited.Headers.RetryAfter = new RetryConditionHeaderValue(retryAfter);
+            return limited;
+        }
+
+        if (Changed.TryGetValue(asked, out string? changed))
+            return Reply(HttpStatusCode.OK, changed);
+        if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))
+            return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
+
+        string json = Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
+        return Reply(HttpStatusCode.OK, json);
+    }
+
+    /// <summary>The name of the recording of what <paramref name="path" /> asks for.</summary>
+    private static string NameOf(string[] path, string? offset) => path switch
+    {
+        ["workspaces"] => "workspaces",
+        ["workspaces", var workspace, "workspace_memberships"] => $"memberships-{workspace}",
+        ["workspaces", var workspace, var list] => offset is null ? $"{list}-{workspace}" : $"{list}-{workspace}-{offset}",
+        ["projects", var project] => $"project-{project}",
+        ["projects", var project, var list] => $"{list}-{project}",
+        ["tasks", var task, var list] => $"{list}-{task}",
+        ["attachments", var task] when task.StartsWith('2') => $"attachments-{task}",
+        ["attachments", var attachment] => $"attachment-{attachment}",
+        _ => "missing",
+    };
+}

@@ -144,4 +144,10 @@
   <data name="FileInfected" xml:space="preserve">
     <value>وُجد برنامج ضار في الملف {4} الذي رفعته إلى {1}، فحُظر الملف</value>
   </data>
+  <data name="CrawlFinished" xml:space="preserve">
+    <value>اكتمل الزحف على Asana</value>
+  </data>
+  <data name="CrawlFailed" xml:space="preserve">
+    <value>تعذّر إكمال الزحف على Asana</value>
+  </data>
 </root>

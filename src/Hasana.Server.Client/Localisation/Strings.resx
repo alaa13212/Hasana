@@ -3267,4 +3267,130 @@
   <data name="SignInToOrganisation" xml:space="preserve">
     <value>Sign in to {0} on Hasana</value>
   </data>
+  <data name="ImportFromAsana" xml:space="preserve">
+    <value>Import from Asana</value>
+  </data>
+  <data name="AsanaToken" xml:space="preserve">
+    <value>Asana token</value>
+  </data>
+  <data name="AsanaTokenHint" xml:space="preserve">
+    <value>A personal access token from the Asana developer console. It is stored encrypted.</value>
+  </data>
+  <data name="AsanaTokenSaved" xml:space="preserve">
+    <value>The token ending {0} was saved by {1} on {2:g}.</value>
+  </data>
+  <data name="AsanaReplaceToken" xml:space="preserve">
+    <value>Replace token</value>
+  </data>
+  <data name="AsanaWorkspace" xml:space="preserve">
+    <value>Asana workspace</value>
+  </data>
+  <data name="AsanaNoWorkspaces" xml:space="preserve">
+    <value>The token sees no workspace.</value>
+  </data>
+  <data name="AsanaChooseWorkspace" xml:space="preserve">
+    <value>Choose</value>
+  </data>
+  <data name="AsanaChosenWorkspace" xml:space="preserve">
+    <value>Chosen</value>
+  </data>
+  <data name="AsanaCrawl" xml:space="preserve">
+    <value>Crawl</value>
+  </data>
+  <data name="AsanaStartCrawl" xml:space="preserve">
+    <value>Start crawl</value>
+  </data>
+  <data name="AsanaCrawlAgain" xml:space="preserve">
+    <value>Crawl again</value>
+  </data>
+  <data name="AsanaStopCrawl" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="AsanaFetchedOf" xml:space="preserve">
+    <value>{0} of {1} items fetched</value>
+  </data>
+  <data name="AsanaMinutesLeft" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="AsanaWaitsUntil" xml:space="preserve">
+    <value>Asana asked us to wait. The crawl goes on at {0:t}.</value>
+  </data>
+  <data name="AsanaDeleteAll" xml:space="preserve">
+    <value>Delete all raw crawl data</value>
+  </data>
+  <data name="AsanaDeleteAllMessage" xml:space="preserve">
+    <value>Every item and file the crawl stored is deleted. This cannot be undone.</value>
+  </data>
+  <data name="AsanaProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="AsanaNoProjects" xml:space="preserve">
+    <value>The workspace has no projects.</value>
+  </data>
+  <data name="AsanaUnavailable" xml:space="preserve">
+    <value>Asana does not show it</value>
+  </data>
+  <data name="AsanaProjectItems" xml:space="preserve">
+    <value>{0} stored, {1} waiting</value>
+  </data>
+  <data name="AsanaDelete" xml:space="preserve">
+    <value>Delete data</value>
+  </data>
+  <data name="AsanaDeleteMessage" xml:space="preserve">
+    <value>The raw crawl data of {0} is deleted. This cannot be undone.</value>
+  </data>
+  <data name="CrawlStateNotStarted" xml:space="preserve">
+    <value>Not started</value>
+  </data>
+  <data name="CrawlStateRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="CrawlStateStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="CrawlStateFinished" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="CrawlStateFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="CrawlProblemTokenRefused" xml:space="preserve">
+    <value>Asana refused the token. Save a new one and crawl again.</value>
+  </data>
+  <data name="CrawlProblemAsanaUnreachable" xml:space="preserve">
+    <value>Asana kept not answering. Crawl again to go on.</value>
+  </data>
+  <data name="CrawlProblemItemNotKept" xml:space="preserve">
+    <value>An item could not be stored. Check the file storage, then crawl again.</value>
+  </data>
+  <data name="RefusalMissingAsanaToken" xml:space="preserve">
+    <value>Paste an Asana token.</value>
+  </data>
+  <data name="RefusalAsanaTokenRefused" xml:space="preserve">
+    <value>Asana refused the token.</value>
+  </data>
+  <data name="RefusalAsanaUnreachable" xml:space="preserve">
+    <value>Asana could not be reached. Try again shortly.</value>
+  </data>
+  <data name="RefusalAsanaWorkspaceUnseen" xml:space="preserve">
+    <value>The token cannot see that Asana workspace.</value>
+  </data>
+  <data name="RefusalAsanaNotReady" xml:space="preserve">
+    <value>Save a token and choose a workspace first.</value>
+  </data>
+  <data name="RefusalCrawlRunning" xml:space="preserve">
+    <value>A crawl is running. Stop it first.</value>
+  </data>
+  <data name="RefusalRawCrawlHeld" xml:space="preserve">
+    <value>Delete the raw crawl data before choosing another workspace.</value>
+  </data>
+  <data name="RefusalUnknownAsanaProject" xml:space="preserve">
+    <value>That Asana project does not exist.</value>
+  </data>
+  <data name="Archived" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
 </root>

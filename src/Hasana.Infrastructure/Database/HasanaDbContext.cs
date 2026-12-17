@@ -4,6 +4,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Jobs;
@@ -29,6 +30,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     private const string UNACCENT_EXTENSION = "unaccent";
 
     public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<AsanaImport> AsanaImports => Set<AsanaImport>();
+
+    public DbSet<AsanaProject> AsanaProjects => Set<AsanaProject>();
+
+    public DbSet<RawItem> RawItems => Set<RawItem>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
 

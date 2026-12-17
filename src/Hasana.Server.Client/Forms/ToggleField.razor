@@ -2,7 +2,16 @@
 
 <label class="label gap-2 py-1" for="@Id">
     <InputCheckbox id="@Id" class="@($"toggle toggle-primary {Class}")" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
-    <span class="text-base-content">@Label</span>
+    <span class="text-base-content">
+        @if (IsTypedLabel)
+        {
+            <UserText Text="@Label"/>
+        }
+        else
+        {
+            @Label
+        }
+    </span>
 </label>
 
 @code {
@@ -13,6 +22,10 @@
     /// <summary>The words that name the choice.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>Whether the words are ones a person typed, such as a project's name, rather than Hasana's.</summary>
+    [Parameter]
+    public bool IsTypedLabel { get; set; }
 
     /// <summary>Extra classes for the switch, such as a smaller size.</summary>
     [Parameter]

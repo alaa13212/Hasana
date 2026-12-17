@@ -26,13 +26,13 @@ public sealed class InboxItem
 
     public NoticeKind Kind { get; set; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, or for a reminder of a date the round's Author.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl whoever started it, or for a reminder of a date the round's Author.</summary>
     public long ActorId { get; set; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
     public bool IsByAgent { get; set; }
 
-    /// <summary>The task the notice is about; null for a notice about a new connection or a departure.</summary>
+    /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; set; }
 
     /// <summary>The id of the new connection the notice is about; null for any other kind.</summary>

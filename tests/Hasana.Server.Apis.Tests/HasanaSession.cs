@@ -25,6 +25,8 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     public FakeGitHub GitHub => _server.GitHub;
 
+    public FakeAsana Asana => _server.Asana;
+
     public RoutedAgentClientDocuments Documents => _server.Documents;
 
     public string Database => _server.ConnectionString;

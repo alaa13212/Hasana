@@ -128,4 +128,10 @@ public enum NoticeKind
 
     /// <summary>A file the recipient uploaded was found to hold malware.</summary>
     FileInfected,
+
+    /// <summary>The crawl of Asana finished.</summary>
+    CrawlFinished,
+
+    /// <summary>The crawl of Asana failed.</summary>
+    CrawlFailed,
 }

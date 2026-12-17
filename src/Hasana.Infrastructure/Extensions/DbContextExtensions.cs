@@ -6,6 +6,9 @@ namespace Hasana.Infrastructure.Extensions;
 
 internal static class DbContextExtensions
 {
+    /// <summary>The advisory lock that keeps changes to the import from Asana and its Raw crawl apart.</summary>
+    private const long IMPORT_LOCK_KEY = 0x48_41_53_41_4E_49;
+
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
@@ -78,6 +81,10 @@ internal static class DbContextExtensions
     /// <summary>As <see cref="ChangeHoldingAsync" />, while no connection is being made from a code.</summary>
     public static Task ChangeWhileNobodyConnectsAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})", change);
+
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the import from Asana.</summary>
+    public static Task ChangeHoldingImportAsync(this DbContext db, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({IMPORT_LOCK_KEY})", change);
 
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>

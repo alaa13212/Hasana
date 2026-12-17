@@ -1,0 +1,81 @@
+using Bunit;
+using Hasana.Application.Import;
+using Hasana.Domain.Import;
+using Hasana.Server.Client.Pages;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class ImportPageTests : LocalisedContextBase
+{
+    private static readonly AsanaImportView READY = new(
+        new SavedAsanaToken("dddd", "Sara Nasser", new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)),
+        new AsanaWorkspace("100", "Alnoor"),
+        [
+            new AsanaProjectView(1, "Spring release", false, true, false, 12, 0),
+            new AsanaProjectView(2, "Old site", true, false, false, 0, 0),
+        ],
+        new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
+
+    private static readonly AsanaImportView RUNNING = READY with { Crawl = new CrawlView(CrawlState.Running, 12, 30, 4, null, null, null, true) };
+
+    [Theory]
+    [InlineData("en", "The token ending dddd", "Crawl again")]
+    [InlineData("ar", "المنتهي بـ", "الزحف مرة أخرى")]
+    public void An_admin_sees_the_saved_token_the_projects_and_their_downloads(string code, string saved, string again)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY);
+
+        Assert.Contains(saved, Plain(page.Find("#asana-token-saved").TextContent));
+        Assert.Equal(again, page.Find("#start-crawl").TextContent.Trim());
+        Assert.Equal("raw-crawl/1", page.Find("#download-1").GetAttribute("href"));
+        Assert.Empty(page.FindAll("#download-2"));
+        Assert.True(page.Find("#include-1").HasAttribute("checked"));
+        Assert.False(page.Find("#include-2").HasAttribute("checked"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_running_crawl_shows_progress_and_the_estimate_and_offers_only_to_stop(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, RUNNING);
+
+        Assert.Equal(("12", "42"), (page.Find("#crawl-progress").GetAttribute("value"), page.Find("#crawl-progress").GetAttribute("max")));
+        Assert.Contains("4", page.Find("#crawl-estimate").TextContent);
+        Assert.Empty(page.FindAll("#start-crawl, #delete-1, #delete-raw-crawl"));
+        page.Find("#stop-crawl").Click();
+        Assert.Single(Server.CallsTo<IAsanaImportService>(service => service.StopCrawlAsync(default)));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_pastes_a_token_unticks_a_project_and_deletes_data(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY);
+
+        page.Find("#asana-token-input").Change("1/2:pasted");
+        page.Find("#asana-token-form").Submit();
+        page.Find("#include-1").Change(false);
+        page.Find("#delete-1-confirm").Click();
+
+        Assert.Equal("1/2:pasted", Assert.Single(Server.Sent<IAsanaImportService, AsanaTokenForm>(service => service.SaveTokenAsync(default!, default))).Token);
+        AsanaProjectChoice choice = Assert.Single(Server.Sent<IAsanaImportService, AsanaProjectChoice>(service => service.IncludeProjectAsync(default!, default)));
+        Assert.Equal((1L, false), (choice.ProjectId, choice.IsIncluded));
+        Assert.Equal(1L, Assert.Single(Server.Sent<IAsanaImportService, RawCrawlDeletion>(service => service.DeleteRawCrawlAsync(default!, default))).ProjectId);
+    }
+
+    private static string Plain(string text) => text.Replace("\u2068", "").Replace("\u2069", "");
+
+    private IRenderedComponent<ImportPage> Show(string code, AsanaImportView view)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), view);
+        Server.Answer<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), [new AsanaWorkspace("100", "Alnoor")]);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.SaveTokenAsync(default!, default), view);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.IncludeProjectAsync(default!, default), view);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.StopCrawlAsync(default), view);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.DeleteRawCrawlAsync(default!, default), view);
+        return Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+    }
+}

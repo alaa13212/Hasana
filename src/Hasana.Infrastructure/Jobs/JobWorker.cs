@@ -1,25 +1,28 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
 using Hasana.Domain.Jobs;
+using Hasana.Infrastructure.Import;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Jobs;
 
-/// <summary>Runs queued jobs in this process, one at a time in each lane: the malware scans beside all other jobs.</summary>
+/// <summary>Runs queued jobs in this process, one at a time in each lane: the malware scans and the crawl of Asana beside all other jobs.</summary>
 internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<JobWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(1);
 
-    private static readonly JobLane SCAN_LANE = new(JobRunner<ScanAttachment>.Type, false);
+    private static readonly JobLane SCAN_LANE = new([JobRunner<ScanAttachment>.Type], false);
 
-    private static readonly JobLane MAIN_LANE = SCAN_LANE with { IsExcluding = true };
+    private static readonly JobLane CRAWL_LANE = new([JobRunner<CrawlSlice>.Type], false);
+
+    private static readonly JobLane MAIN_LANE = new([JobRunner<ScanAttachment>.Type, JobRunner<CrawlSlice>.Type], true);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using CancellationTokenSource lanes = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        await Task.WhenAll(RunLaneAsync(MAIN_LANE, lanes), RunLaneAsync(SCAN_LANE, lanes));
+        await Task.WhenAll(RunLaneAsync(MAIN_LANE, lanes), RunLaneAsync(SCAN_LANE, lanes), RunLaneAsync(CRAWL_LANE, lanes));
     }
 
     /// <summary>Runs the lane's jobs until <paramref name="lanes" /> is cancelled, which it does itself when it ends.</summary>

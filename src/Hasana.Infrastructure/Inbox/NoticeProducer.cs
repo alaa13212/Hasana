@@ -27,6 +27,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             await channel.DeliverAsync(notice, [person], cancellationToken);
     }
 
+    public async Task ProduceCrawlEndedAsync(NoticeKind kind, long starterId, CancellationToken cancellationToken)
+    {
+        long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
+        Notice notice = new() { Kind = kind, ActorId = starterId, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
+    }
+
     public async Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.FileInfected, ActorId = file.AddedById, TaskId = file.TaskId, FileName = file.Name, At = clock.GetUtcNow() };
