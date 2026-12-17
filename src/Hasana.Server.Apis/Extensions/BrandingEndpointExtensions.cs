@@ -89,7 +89,7 @@ public static class BrandingEndpointExtensions
     {
         using CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted);
         wait.CancelAfter(BRANDING_WAIT);
-        return await http.RequestServices.GetRequiredService<IOrganisationBrandingService>().GetAsync(wait.Token).WaitAsync(wait.Token);
+        return await http.RequestServices.GetRequiredService<IOrganisationBrandingService>().GetAsync(wait.Token);
     }
 
     /// <summary><paramref name="page" /> with the brand style sheet and icons of <paramref name="branding" />.</summary>

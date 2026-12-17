@@ -10,7 +10,11 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
+using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
@@ -402,12 +406,22 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         Assert.Contains("<style id=\"brand-style\"></style>", await response.Content.ReadAsStringAsync(Ct));
     }
 
+    /// <summary>
+    ///     The read is over before the page is served: a query still running when its request ends puts its connection back in
+    ///     the pool mid-read, and the next user of it waits for ever.
+    /// </summary>
     [Fact]
     public async Task The_page_loads_with_Hasanas_own_look_when_the_database_never_answers()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
-        await SetUpAsync(server);
-        await using NpgsqlConnection holder = new(server.Database);
+        LingeringQueryStop queries = new();
+        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
+        await using HasanaServer server = new(database.ConnectionString, builder =>
+        {
+            HasanaServer.WebOnly(builder);
+            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(queries)));
+        });
+        await server.Api<ISetupService>(new CookieContainer()).SetUpAsync(SetupTests.Form(), Ct);
+        await using NpgsqlConnection holder = new(database.ConnectionString);
         await holder.OpenAsync(Ct);
         await using NpgsqlTransaction transaction = await holder.BeginTransactionAsync(Ct);
         await using NpgsqlCommand hold = new("LOCK TABLE organisations IN ACCESS EXCLUSIVE MODE", holder, transaction);
@@ -418,6 +432,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("<style id=\"brand-style\"></style>", await response.Content.ReadAsStringAsync(Ct));
+        Assert.True(queries.HasStopped);
     }
 
     private static byte[] Png(int width, int height)
