@@ -13,7 +13,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class ObjectStorageContainers : IAsyncLifetime
 {
     /// <summary>The name of the bucket and of the container.</summary>
-    private const string PLACE = "hasana";
+    private const string BUCKET_NAME = "hasana";
 
     private const string ACCESS_KEY = "hasana-test";
     private const string SECRET_KEY = "hasana-test-secret";
@@ -35,7 +35,7 @@ public sealed class ObjectStorageContainers : IAsyncLifetime
     public IReadOnlyDictionary<string, string?> S3 => new Dictionary<string, string?>
     {
         [AttachmentStorageSettings.KIND_KEY] = "s3",
-        [S3StorageSettings.BUCKET_KEY] = PLACE,
+        [S3StorageSettings.BUCKET_KEY] = BUCKET_NAME,
         [S3StorageSettings.SERVICE_URL_KEY] = $"http://{_s3.Hostname}:{_s3.GetMappedPublicPort(S3_PORT)}",
         [S3StorageSettings.ACCESS_KEY_KEY] = ACCESS_KEY,
         [S3StorageSettings.SECRET_KEY_KEY] = SECRET_KEY,
@@ -45,7 +45,7 @@ public sealed class ObjectStorageContainers : IAsyncLifetime
     public IReadOnlyDictionary<string, string?> AzureBlob => new Dictionary<string, string?>
     {
         [AttachmentStorageSettings.KIND_KEY] = "azureblob",
-        [AzureBlobStorageSettings.CONTAINER_KEY] = PLACE,
+        [AzureBlobStorageSettings.CONTAINER_KEY] = BUCKET_NAME,
         [AzureBlobStorageSettings.CONNECTION_STRING_KEY] = _azurite.GetConnectionString(),
     };
 
@@ -55,8 +55,8 @@ public sealed class ObjectStorageContainers : IAsyncLifetime
     {
         await Task.WhenAll(_s3.StartAsync(), _azurite.StartAsync());
         S3StorageSettings bucket = S3StorageSettings.Read(Configuration(S3));
-        await bucket.Client.PutBucketAsync(PLACE);
-        await new BlobContainerClient(_azurite.GetConnectionString(), PLACE).CreateAsync();
+        await bucket.Client.PutBucketAsync(BUCKET_NAME);
+        await new BlobContainerClient(_azurite.GetConnectionString(), BUCKET_NAME).CreateAsync();
     }
 
     public async ValueTask DisposeAsync() => await Task.WhenAll(_s3.DisposeAsync().AsTask(), _azurite.DisposeAsync().AsTask());

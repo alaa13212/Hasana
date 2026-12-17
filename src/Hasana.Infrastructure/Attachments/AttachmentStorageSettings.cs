@@ -1,3 +1,4 @@
+using Hasana.Infrastructure.Extensions;
 using Microsoft.Extensions.Configuration;
 
 namespace Hasana.Infrastructure.Attachments;
@@ -20,9 +21,10 @@ internal sealed record AttachmentStorageSettings(string Folder)
         if (string.IsNullOrWhiteSpace(value))
             return AttachmentStorageKind.Local;
 
-        return Enum.TryParse(value, true, out AttachmentStorageKind kind) && Enum.IsDefined(kind)
-            ? kind
-            : throw new InvalidOperationException($"Set Hasana__Storage to local, s3 or azureblob, not {value}.");
+        string? name = Enum.GetNames<AttachmentStorageKind>().SingleOrDefault(known => known.Equals(value, StringComparison.OrdinalIgnoreCase));
+        return name is null
+            ? throw new InvalidOperationException($"Set {KIND_KEY.ToEnvironmentName()} to local, s3 or azureblob, not {value}.")
+            : Enum.Parse<AttachmentStorageKind>(name);
     }
 
     public static AttachmentStorageSettings Read(IConfiguration configuration)

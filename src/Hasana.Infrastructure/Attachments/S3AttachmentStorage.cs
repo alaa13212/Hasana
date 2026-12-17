@@ -15,7 +15,6 @@ internal sealed class S3AttachmentStorage(S3StorageSettings settings, TimeProvid
     private const string ACCESS_DENIED = "AccessDenied";
     private const string TEMPORARY_FILE_PREFIX = "hasana-";
     private const int BUFFER_SIZE = 81_920;
-    private const string NOT_STORED = "private, no-store";
 
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
@@ -70,19 +69,16 @@ internal sealed class S3AttachmentStorage(S3StorageSettings settings, TimeProvid
             {
                 ContentType = download.ContentType,
                 ContentDisposition = download.Disposition,
-                CacheControl = NOT_STORED,
+                CacheControl = AttachmentDownload.CACHE_CONTROL,
             },
         };
-        return new AttachmentSource(null, new Uri(await settings.LinkClient.GetPreSignedURLAsync(request)));
+        return AttachmentSource.At(new Uri(await settings.LinkClient.GetPreSignedURLAsync(request)));
     }
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken) =>
         settings.Client.DeleteObjectAsync(settings.Bucket, key.ToStoredPath(), cancellationToken);
 
-    /// <summary>
-    ///     The object asked for; null when there is none. A store asked without the right to list the bucket refuses a missing object
-    ///     instead of naming it missing, so a refusal is null too.
-    /// </summary>
+    /// <summary>The object asked for; null when there is none or the store refuses the read.</summary>
     private async Task<GetObjectResponse?> GetAsync(GetObjectRequest request, CancellationToken cancellationToken)
     {
         try

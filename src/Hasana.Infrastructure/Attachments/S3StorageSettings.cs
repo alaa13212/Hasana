@@ -28,15 +28,15 @@ internal sealed record S3StorageSettings(string Bucket, IAmazonS3 Client, IAmazo
     {
         string bucket = configuration.RequireSetting(BUCKET_KEY);
         Uri? service = configuration.FindAddressSetting(SERVICE_URL_KEY);
-        Uri? shared = configuration.FindAddressSetting(PUBLIC_URL_KEY);
+        Uri? publicAddress = configuration.FindAddressSetting(PUBLIC_URL_KEY);
         string? region = configuration.FindSetting(REGION_KEY);
         if (service is null && region is null)
             throw new InvalidOperationException($"Set {REGION_KEY.ToEnvironmentName()}, or {SERVICE_URL_KEY.ToEnvironmentName()} for a store other than AWS.");
 
         AWSCredentials? keys = ReadKeys(configuration);
         IAmazonS3 client = Connect(keys, new Endpoint(service, region));
-        Uri? linked = shared ?? service;
-        return new S3StorageSettings(bucket, client, shared is null ? client : Connect(keys, new Endpoint(shared, region)), linked?.Scheme != Uri.UriSchemeHttp);
+        Uri? linkAddress = publicAddress ?? service;
+        return new S3StorageSettings(bucket, client, publicAddress is null ? client : Connect(keys, new Endpoint(publicAddress, region)), linkAddress?.Scheme != Uri.UriSchemeHttp);
     }
 
     /// <summary>The access key and secret; null when the install gives neither, so the host's own identity signs in.</summary>

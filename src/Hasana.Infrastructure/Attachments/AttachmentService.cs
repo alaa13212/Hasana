@@ -70,7 +70,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         AttachmentMedia media = AttachmentMedia.Of(found.Name);
         string disposition = found.Name.ToContentDisposition(media.Display);
         AttachmentSource? source = await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
-        return source is null ? null : new AttachmentContent(found.Name, media, disposition, source);
+        return source is null ? null : new AttachmentContent(media, disposition, source);
     }
 
     public async Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken)

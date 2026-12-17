@@ -18,6 +18,8 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
 {
     private const string UNREACHABLE = "http://127.0.0.1:1";
 
+    private static readonly HttpClient BROWSER = new();
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -32,8 +34,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
 
         Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
         Assert.True(answer.Headers.CacheControl!.NoStore);
-        using HttpClient browser = new();
-        using HttpResponseMessage file = await browser.GetAsync(answer.Headers.Location, Ct);
+        using HttpResponseMessage file = await BROWSER.GetAsync(answer.Headers.Location, Ct);
         Assert.Equal([7, 8, 9], await file.Content.ReadAsByteArrayAsync(Ct));
         Assert.Equal(("image/png", "inline"), (file.Content.Headers.ContentType!.MediaType, file.Content.Headers.ContentDisposition!.DispositionType));
 
@@ -67,6 +68,8 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
 
     [Theory]
     [InlineData("Hasana__Storage", "Hasana:Storage=ftp")]
+    [InlineData("Hasana__Storage", "Hasana:Storage=1")]
+    [InlineData("Hasana__AzureBlob__AccountUrl", "Hasana:Storage=azureblob;Hasana:AzureBlob:Container=files;Hasana:AzureBlob:AccountUrl=http://account.example")]
     [InlineData("Hasana__S3__Bucket", "Hasana:Storage=s3")]
     [InlineData("Hasana__S3__Region", "Hasana:Storage=s3;Hasana:S3:Bucket=files")]
     [InlineData("Hasana__S3__SecretKey", "Hasana:Storage=s3;Hasana:S3:Bucket=files;Hasana:S3:Region=eu-west-1;Hasana:S3:AccessKey=key")]

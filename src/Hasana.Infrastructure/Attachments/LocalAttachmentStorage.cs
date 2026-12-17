@@ -36,7 +36,7 @@ internal sealed class LocalAttachmentStorage(AttachmentStorageSettings settings)
     }
 
     public async Task<AttachmentSource?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken) =>
-        await OpenAsync(download.Key, cancellationToken) is { } content ? new AttachmentSource(content, null) : null;
+        await OpenAsync(download.Key, cancellationToken) is { } content ? AttachmentSource.Of(content) : null;
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {

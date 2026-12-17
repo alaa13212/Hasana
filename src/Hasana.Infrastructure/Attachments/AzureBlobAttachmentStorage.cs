@@ -11,7 +11,6 @@ namespace Hasana.Infrastructure.Attachments;
 internal sealed class AzureBlobAttachmentStorage(AzureBlobStorageSettings settings, TimeProvider clock) : IAttachmentStorage
 {
     private const string BLOB_RESOURCE = "b";
-    private const string NOT_STORED = "private, no-store";
 
     /// <summary>How long a key that signs links for the host's identity is asked for.</summary>
     private static readonly TimeSpan DELEGATION_LIFETIME = TimeSpan.FromHours(6);
@@ -52,13 +51,13 @@ internal sealed class AzureBlobAttachmentStorage(AzureBlobStorageSettings settin
             Resource = BLOB_RESOURCE,
             ContentType = download.ContentType,
             ContentDisposition = download.Disposition,
-            CacheControl = NOT_STORED,
+            CacheControl = AttachmentDownload.CACHE_CONTROL,
         };
         if (blob.CanGenerateSasUri)
-            return new AttachmentSource(null, blob.GenerateSasUri(link));
+            return AttachmentSource.At(blob.GenerateSasUri(link));
 
         BlobUriBuilder address = new(blob.Uri) { Sas = link.ToSasQueryParameters(await GetDelegationAsync(cancellationToken), blob.AccountName) };
-        return new AttachmentSource(null, address.ToUri());
+        return AttachmentSource.At(address.ToUri());
     }
 
     public async Task DeleteAsync(string key, CancellationToken cancellationToken)

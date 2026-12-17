@@ -27,6 +27,9 @@ internal sealed record AzureBlobStorageSettings(BlobServiceClient Account, BlobC
         {
             Uri address = configuration.FindAddressSetting(ACCOUNT_URL_KEY)
                           ?? throw new InvalidOperationException($"Set {CONNECTION_STRING_KEY.ToEnvironmentName()}, or {ACCOUNT_URL_KEY.ToEnvironmentName()} to sign in with the host's identity.");
+            if (address.Scheme != Uri.UriSchemeHttps)
+                throw new InvalidOperationException($"Set {ACCOUNT_URL_KEY.ToEnvironmentName()} to an https address, not {address}.");
+
             return new BlobServiceClient(address, new DefaultAzureCredential());
         }
 
