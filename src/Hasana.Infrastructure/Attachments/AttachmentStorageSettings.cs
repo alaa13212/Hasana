@@ -10,6 +10,21 @@ internal sealed record AttachmentStorageSettings(string Folder)
 
     public const string DEFAULT_FOLDER = "attachments";
 
+    /// <summary>The install configuration key of the storage backend, set in the environment as <c>Hasana__Storage</c>.</summary>
+    public const string KIND_KEY = "Hasana:Storage";
+
+    /// <summary>The storage backend the install names, local disk when it names none; refuses an unknown one.</summary>
+    public static AttachmentStorageKind ReadKind(IConfiguration configuration)
+    {
+        string? value = configuration[KIND_KEY];
+        if (string.IsNullOrWhiteSpace(value))
+            return AttachmentStorageKind.Local;
+
+        return Enum.TryParse(value, true, out AttachmentStorageKind kind) && Enum.IsDefined(kind)
+            ? kind
+            : throw new InvalidOperationException($"Set Hasana__Storage to local, s3 or azureblob, not {value}.");
+    }
+
     public static AttachmentStorageSettings Read(IConfiguration configuration)
     {
         string? folder = configuration[KEY];

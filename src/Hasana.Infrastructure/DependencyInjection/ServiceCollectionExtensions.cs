@@ -163,8 +163,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IRichText, RichTextService>();
-        services.AddSingleton(AttachmentStorageSettings.Read(configuration));
-        services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
+        AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddScoped<IAttachmentContentService, AttachmentService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
@@ -192,6 +191,27 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;
+    }
+
+    private static void AddAttachmentStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        switch (AttachmentStorageSettings.ReadKind(configuration))
+        {
+            case AttachmentStorageKind.S3:
+                services.AddSingleton(S3StorageSettings.Read(configuration));
+                services.AddSingleton<IAttachmentStorage, S3AttachmentStorage>();
+                services.AddHostedService<AttachmentStorageCheck>();
+                return;
+            case AttachmentStorageKind.AzureBlob:
+                services.AddSingleton(AzureBlobStorageSettings.Read(configuration));
+                services.AddSingleton<IAttachmentStorage, AzureBlobAttachmentStorage>();
+                services.AddHostedService<AttachmentStorageCheck>();
+                return;
+            default:
+                services.AddSingleton(AttachmentStorageSettings.Read(configuration));
+                services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
+                return;
+        }
     }
 
     private static void AddGitHub(IServiceCollection services)

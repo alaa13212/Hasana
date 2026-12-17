@@ -9,6 +9,9 @@ public interface IAttachmentStorage
     /// <summary>The content kept under <paramref name="key" />, in a stream that can seek; null when there is none.</summary>
     Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken);
 
+    /// <summary>Where the file <paramref name="download" /> names is read from; null when there is none.</summary>
+    Task<AttachmentSource?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken);
+
     /// <summary>Forgets the content kept under <paramref name="key" />, if any.</summary>
     Task DeleteAsync(string key, CancellationToken cancellationToken);
 }

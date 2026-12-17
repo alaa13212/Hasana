@@ -1,0 +1,170 @@
+using System.Collections.Concurrent;
+using System.Net;
+using Hasana.Application.Attachments;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Attachments;
+using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>An install whose configuration puts attached files in object storage, over HTTP.</summary>
+public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, ObjectStorageContainers containers)
+{
+    private const string UNREACHABLE = "http://127.0.0.1:1";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_download_checks_the_right_to_read_then_redirects_to_a_signed_link(bool isS3)
+    {
+        await using Install install = await Install.StartAsync(postgres, isS3 ? containers.S3 : containers.AzureBlob);
+        long attachment = await install.UploadAsync("hero.png", [7, 8, 9]);
+
+        using HttpResponseMessage answer = await install.DownloadAsync(attachment, install.Owner);
+
+        Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+        Assert.True(answer.Headers.CacheControl!.NoStore);
+        using HttpClient browser = new();
+        using HttpResponseMessage file = await browser.GetAsync(answer.Headers.Location, Ct);
+        Assert.Equal([7, 8, 9], await file.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal(("image/png", "inline"), (file.Content.Headers.ContentType!.MediaType, file.Content.Headers.ContentDisposition!.DispositionType));
+
+        using HttpResponseMessage stranger = await install.DownloadAsync(attachment, install.Outsider);
+        Assert.Equal((HttpStatusCode.NotFound, null), (stranger.StatusCode, stranger.Headers.Location));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_file_that_is_not_in_the_storage_is_not_found(bool isS3)
+    {
+        await using Install install = await Install.StartAsync(postgres, isS3 ? containers.S3 : containers.AzureBlob);
+        long attachment = await install.UploadAsync("hero.png", [1]);
+        await install.ForgetFileAsync(attachment);
+
+        using HttpResponseMessage answer = await install.DownloadAsync(attachment, install.Owner);
+
+        Assert.Equal((HttpStatusCode.NotFound, null), (answer.StatusCode, answer.Headers.Location));
+    }
+
+    [Fact]
+    public async Task Storage_that_cannot_be_reached_does_not_stop_the_start_and_is_logged()
+    {
+        Dictionary<string, string?> settings = new(containers.S3) { [S3StorageSettings.SERVICE_URL_KEY] = UNREACHABLE };
+        await using Install install = await Install.StartAsync(postgres, settings);
+
+        await install.Log.WaitForAsync("Attachment storage cannot be used", Ct);
+        await Assert.ThrowsAnyAsync<Exception>(() => install.UploadAsync("hero.png", [1]));
+    }
+
+    [Theory]
+    [InlineData("Hasana__Storage", "Hasana:Storage=ftp")]
+    [InlineData("Hasana__S3__Bucket", "Hasana:Storage=s3")]
+    [InlineData("Hasana__S3__Region", "Hasana:Storage=s3;Hasana:S3:Bucket=files")]
+    [InlineData("Hasana__S3__SecretKey", "Hasana:Storage=s3;Hasana:S3:Bucket=files;Hasana:S3:Region=eu-west-1;Hasana:S3:AccessKey=key")]
+    [InlineData("Hasana__S3__ServiceUrl", "Hasana:Storage=s3;Hasana:S3:Bucket=files;Hasana:S3:ServiceUrl=minio:9000")]
+    [InlineData("Hasana__AzureBlob__Container", "Hasana:Storage=azureblob")]
+    [InlineData("Hasana__AzureBlob__ConnectionString", "Hasana:Storage=azureblob;Hasana:AzureBlob:Container=files")]
+    [InlineData("Hasana__AzureBlob__ConnectionString", "Hasana:Storage=azureblob;Hasana:AzureBlob:Container=files;Hasana:AzureBlob:ConnectionString=nonsense")]
+    public async Task Wrong_configuration_stops_the_start_and_names_the_setting(string named, string settings)
+    {
+        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
+        await using HasanaServer server = new(database.ConnectionString, builder =>
+        {
+            HasanaServer.WebOnly(builder);
+            foreach (string[] setting in settings.Split(';').Select(pair => pair.Split('=', 2)))
+                builder.UseSetting(setting[0], setting[1]);
+        });
+
+        InvalidOperationException stopped = Assert.Throws<InvalidOperationException>(() => server.CreateClient());
+
+        Assert.Contains(named, stopped.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A set-up server that keeps its files where its configuration says, with one task in a private project.</summary>
+    private sealed class Install : IAsyncDisposable
+    {
+        private TestWorkspace _workspace = null!;
+        private long _task;
+
+        public Logged Log { get; } = new();
+
+        public TestWorkspace.Member Owner { get; private set; } = null!;
+
+        public TestWorkspace.Member Outsider { get; private set; } = null!;
+
+        public static async Task<Install> StartAsync(PostgresContainer postgres, IReadOnlyDictionary<string, string?> settings)
+        {
+            Install install = new();
+            install._workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+            {
+                HasanaServer.WebOnly(builder);
+                foreach ((string key, string? value) in settings)
+                    builder.UseSetting(key, value);
+
+                builder.ConfigureLogging(logging => logging.AddProvider(install.Log));
+                builder.ConfigureTestServices(services => services.Remove(services.Single(service => service.ImplementationInstance is InMemoryAttachmentStorage)));
+            });
+            install._workspace.Server.Clock.SetUtcNow(TimeProvider.System.GetUtcNow());
+            install.Outsider = await install._workspace.AddPersonAsync("Omar Said");
+            long team = await install._workspace.CreateTeamAsync("Art");
+            install.Owner = await install._workspace.AddPersonToAsync("Mona Al-Saud", (team, TeamRole.Lead));
+            long project = await install.Owner.CreateProjectAsync("Film", (team, ProjectVisibility.Private));
+            install._task = await install.Owner.QuickAddAsync(project, "Poster");
+            return install;
+        }
+
+        public Task<long> UploadAsync(string name, byte[] content) =>
+            new AttachmentCalls(_workspace, Owner).UploadAsync(new AttachmentPlace { TaskId = _task }, (name, new ByteArrayContent(content)));
+
+        public Task<HttpResponseMessage> DownloadAsync(long attachment, TestWorkspace.Member member) => new AttachmentCalls(_workspace, member).DownloadAsync(attachment);
+
+        /// <summary>Takes the file of an attachment out of the storage, as a file that was never moved to it.</summary>
+        public async Task ForgetFileAsync(long attachment)
+        {
+            await using HasanaDbContext db = _workspace.OpenDatabase();
+            string key = (await db.Attachments.Where(row => row.Id == attachment).Select(row => row.StorageKey).SingleAsync(Ct))!;
+            await _workspace.Server.Services.GetRequiredService<IAttachmentStorage>().DeleteAsync(key, Ct);
+        }
+
+        public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+    }
+
+    /// <summary>What a server logged.</summary>
+    private sealed class Logged : ILoggerProvider
+    {
+        private readonly ConcurrentQueue<string> _messages = new();
+
+        public ILogger CreateLogger(string categoryName) => new Sink(_messages);
+
+        public async Task WaitForAsync(string text, CancellationToken cancellationToken)
+        {
+            using CancellationTokenSource patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            patience.CancelAfter(TimeSpan.FromMinutes(2));
+            while (!_messages.Any(message => message.Contains(text, StringComparison.Ordinal)))
+                await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, patience.Token);
+        }
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Sink(ConcurrentQueue<string> messages) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+                messages.Enqueue(formatter(state, exception));
+        }
+    }
+}

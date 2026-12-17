@@ -64,10 +64,13 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         Attachment? found = await db.ReadableAttachments(scope).AsNoTracking()
             .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null, cancellationToken);
-        if (found is null || await storage.OpenAsync(found.StorageKey!, cancellationToken) is not { } content)
+        if (found is null)
             return null;
 
-        return new AttachmentContent(found.Name, AttachmentMedia.Of(found.Name), content);
+        AttachmentMedia media = AttachmentMedia.Of(found.Name);
+        string disposition = found.Name.ToContentDisposition(media.Display);
+        AttachmentSource? source = await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
+        return source is null ? null : new AttachmentContent(found.Name, media, disposition, source);
     }
 
     public async Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken)

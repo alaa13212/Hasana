@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Net.Http.Headers;
 
 namespace Hasana.Server.Apis.Extensions;
 
@@ -15,8 +14,6 @@ public static class AttachmentEndpointExtensions
 {
     private const string NO_SNIFF = "nosniff";
     private const string NOT_STORED = "private, no-store";
-    private const string INLINE = "inline";
-    private const string AS_DOWNLOAD = "attachment";
 
     /// <summary>What a shown picture, audio or video may load: itself only, and no scripts.</summary>
     private const string SHOWN_POLICY = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'";
@@ -70,17 +67,21 @@ public static class AttachmentEndpointExtensions
         if (await attachments.OpenAsync(id, http.RequestAborted) is not { } file)
             return Results.NotFound();
 
-        bool isDownloaded = file.Media.Display == AttachmentDisplay.Download;
-        ContentDispositionHeaderValue disposition = new(isDownloaded ? AS_DOWNLOAD : INLINE);
-        disposition.SetHttpFileName(file.Name);
         IHeaderDictionary headers = http.Response.Headers;
-        headers.ContentDisposition = disposition.ToString();
+        if (file.Source.Link is { } link)
+        {
+            headers.CacheControl = NOT_STORED;
+            return Results.Redirect(link.AbsoluteUri);
+        }
+
+        bool isDownloaded = file.Media.Display == AttachmentDisplay.Download;
+        headers.ContentDisposition = file.Disposition;
         headers.XContentTypeOptions = NO_SNIFF;
         headers.CacheControl = NOT_STORED;
         if (!file.Media.IsPdf)
             headers.ContentSecurityPolicy = isDownloaded ? DOWNLOAD_POLICY : SHOWN_POLICY;
 
-        return Results.Stream(file.Content, file.Media.ContentType, enableRangeProcessing: true);
+        return Results.Stream(file.Source.Content!, file.Media.ContentType, enableRangeProcessing: true);
     }
 
     /// <summary>The place the query names; null when it names no task.</summary>
