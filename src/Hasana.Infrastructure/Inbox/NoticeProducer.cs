@@ -1,4 +1,5 @@
 using Hasana.Domain.Agents;
+using Hasana.Domain.Attachments;
 using Hasana.Application.Inbox;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
@@ -24,6 +25,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         Person person = await db.People.AsNoTracking().SingleAsync(candidate => candidate.Id == connection.PersonId, cancellationToken);
         foreach (INoticeChannel channel in channels)
             await channel.DeliverAsync(notice, [person], cancellationToken);
+    }
+
+    public async Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.FileInfected, ActorId = file.AddedById, TaskId = file.TaskId, FileName = file.Name, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, [file.AddedById], ShouldIncludeActor: true)], cancellationToken);
     }
 
     public async Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken)

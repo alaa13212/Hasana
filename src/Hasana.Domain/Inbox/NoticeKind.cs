@@ -125,4 +125,7 @@ public enum NoticeKind
 
     /// <summary>A pull request the recipient submitted, is assigned or asked for was closed unmerged.</summary>
     PullRequestClosed,
+
+    /// <summary>A file the recipient uploaded was found to hold malware.</summary>
+    FileInfected,
 }

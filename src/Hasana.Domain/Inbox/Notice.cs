@@ -8,7 +8,7 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, or for a reminder of a date the round's Author.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, or for a reminder of a date the round's Author.</summary>
     public required long ActorId { get; init; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -27,4 +27,7 @@ public sealed record Notice
 
     /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
+
+    /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
+    public string? FileName { get; init; }
 }

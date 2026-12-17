@@ -11,14 +11,15 @@ internal sealed class JobLeases(HasanaDbContext db, TimeProvider clock, ILogger<
     public const int MAX_ATTEMPTS = 5;
     public static readonly TimeSpan LEASE = TimeSpan.FromMinutes(5);
 
-    /// <summary>The next due job, now claimed by this worker, or null when none is due.</summary>
-    public async Task<Job?> ClaimNextAsync(CancellationToken cancellationToken)
+    /// <summary>The next due job of the lane, now claimed by this worker, or null when none is due.</summary>
+    public async Task<Job?> ClaimNextAsync(JobLane lane, CancellationToken cancellationToken)
     {
         while (true)
         {
             DateTimeOffset now = clock.GetUtcNow();
             Job? due = await db.Jobs
                 .AsNoTracking()
+                .Where(job => (job.Type == lane.Type) != lane.IsExcluding)
                 .Where(job => job.FailedAt == null && job.RunAt <= now && (job.LeasedUntil == null || job.LeasedUntil <= now))
                 .OrderBy(job => job.RunAt)
                 .ThenBy(job => job.Id)

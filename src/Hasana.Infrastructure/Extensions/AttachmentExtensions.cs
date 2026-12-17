@@ -14,7 +14,7 @@ internal static class AttachmentExtensions
         .OrderBy(attachment => attachment.Id)
         .Select(attachment => new AttachmentView(attachment.Id, attachment.Name, attachment.Url, attachment.Size,
             attachment.Url is null && AttachmentMedia.Of(attachment.Name).Display == AttachmentDisplay.Image,
-            PersonSummary.From(attachment.AddedBy), attachment.AddedAt, canRemove(attachment), attachment.CommentId))
+            PersonSummary.From(attachment.AddedBy), attachment.AddedAt, canRemove(attachment), attachment.CommentId, attachment.Scan))
         .ToList();
 
     /// <summary>A link attachment to the address of <paramref name="form" />, titled by its name or, when that is blank, by the address.</summary>

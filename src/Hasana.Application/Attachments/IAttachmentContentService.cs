@@ -12,6 +12,6 @@ public interface IAttachmentContentService
     /// <exception cref="RefusedException">The file is over the attachment size limit, or the place does not take it from the caller.</exception>
     Task<long> AddAsync(NewAttachment file, CancellationToken cancellationToken);
 
-    /// <summary>The file of the attachment with <paramref name="attachmentId" />; null when the caller may read none by that id.</summary>
+    /// <summary>The file of the attachment with <paramref name="attachmentId" />; null when the caller may read none by that id or it is not ready.</summary>
     Task<AttachmentContent?> OpenAsync(long attachmentId, CancellationToken cancellationToken);
 }

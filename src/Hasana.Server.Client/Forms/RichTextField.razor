@@ -46,6 +46,9 @@
 </div>
 
 @code {
+    /// <summary>How the server's HTML marks a file that is still being scanned.</summary>
+    private static readonly string SCANNING_MARK = BlockedFileMarkup.ScanMarkOf(ScanState.Scanning);
+
     private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
 
     private ElementReference _textArea;
@@ -117,6 +120,16 @@
 
     public void Dispose() => _watching?.Dispose();
 
+    /// <summary>Reads an open preview again while a file in it is still being scanned.</summary>
+    public async Task RefreshPreviewAsync()
+    {
+        if (!_isPreview || !_html.Contains(SCANNING_MARK, StringComparison.Ordinal))
+            return;
+
+        await RenderPreviewAsync();
+        StateHasChanged();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (ImagePlace is null || _isPreview || _textArea.Id == _watched)
@@ -181,6 +194,12 @@
 
     private async Task PreviewAsync()
     {
+        await RenderPreviewAsync();
+        _isPreview = true;
+    }
+
+    private async Task RenderPreviewAsync()
+    {
         _refusal = null;
         try
         {
@@ -190,7 +209,5 @@
         {
             _refusal = refused.Reason;
         }
-
-        _isPreview = true;
     }
 }

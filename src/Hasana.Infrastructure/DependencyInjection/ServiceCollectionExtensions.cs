@@ -167,6 +167,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddScoped<IAttachmentContentService, AttachmentService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
+        services.AddSingleton(MalwareScanSettings.Read(configuration));
+        services.AddSingleton<IMalwareScanner, ClamAvScanner>();
+        services.AddJob<ScanAttachment, ScanAttachmentHandler>();
         services.AddScoped<IDeletionRights, DeletionRights>();
         services.AddScoped<IDeletedContainers, DeletedContainers>();
         services.AddScoped<ITaskRemoval, TaskRemoval>();

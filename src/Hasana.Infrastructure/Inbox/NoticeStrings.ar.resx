@@ -141,4 +141,7 @@
   <data name="PullRequestClosed" xml:space="preserve">
     <value>أُغلق طلب السحب في {1} دون دمج</value>
   </data>
+  <data name="FileInfected" xml:space="preserve">
+    <value>وُجد برنامج ضار في الملف {4} الذي رفعته إلى {1}، فحُظر الملف</value>
+  </data>
 </root>

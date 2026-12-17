@@ -63,6 +63,12 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server.</summary>
     public IChangeFeed ChangeFeed(CookieContainer cookies) => _server.ChangeFeed(cookies);
 
+    /// <summary>The live updates of a browser holding <paramref name="cookies" /> behind a proxy that lets no transport through.</summary>
+    public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => _server.ChangeFeedWithoutTransport(cookies);
+
+    /// <summary>The live updates of a browser holding <paramref name="cookies" /> whose connection drops once started.</summary>
+    public IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies) => _server.ChangeFeedDroppingAfterStart(cookies);
+
     /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
     public HubConnection Connect(CookieContainer cookies) => _server.Connect(cookies);
 

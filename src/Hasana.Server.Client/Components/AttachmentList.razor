@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Attachments
+@using Hasana.Domain.Attachments
 @using Hasana.Server.Client.Formatting
 @inject IAttachmentService Attachments
 @inject IFormatter Formatter
@@ -11,7 +12,7 @@
         @foreach (AttachmentView attachment in Items)
         {
             <li @key="attachment.Id" id="@Id-@attachment.Id" class="attachment">
-                @if (attachment.IsImage)
+                @if (attachment.IsImage && attachment.Scan == ScanState.Ready)
                 {
                     <img class="attachment-thumb" src="@attachment.Address" alt="" loading="lazy"/>
                 }
@@ -22,7 +23,15 @@
                     </span>
                 }
                 <div class="flex min-w-0 grow flex-col">
-                    <a class="link attachment-name" href="@attachment.Address" target="_blank" rel="noopener"><UserText Text="@attachment.Name"/></a>
+                    @if (attachment.Scan == ScanState.Ready)
+                    {
+                        <a class="link attachment-name" href="@attachment.Address" target="_blank" rel="noopener"><UserText Text="@attachment.Name"/></a>
+                    }
+                    else
+                    {
+                        <span class="attachment-name"><UserText Text="@attachment.Name"/></span>
+                        <ScanBadge Scan="attachment.Scan"/>
+                    }
                     <span class="text-muted flex flex-wrap gap-x-2 text-xs">
                         @if (attachment.Url is null)
                         {

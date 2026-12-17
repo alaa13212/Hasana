@@ -141,4 +141,7 @@
   <data name="PullRequestClosed" xml:space="preserve">
     <value>The pull request on {1} was closed without merging</value>
   </data>
+  <data name="FileInfected" xml:space="preserve">
+    <value>Malware was found in {4}, which you uploaded to {1}. The file is blocked</value>
+  </data>
 </root>

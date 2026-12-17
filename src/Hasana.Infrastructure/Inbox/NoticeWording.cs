@@ -2,5 +2,5 @@ using Hasana.Domain.Inbox;
 
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>What a notice names, to be worded: its kind, who produced it, the task and, for a team mention, the team, for a new connection, its client, and whether a description holds the mention.</summary>
-internal readonly record struct NoticeWording(NoticeKind Kind, string Actor, string? Task, string? Team, bool IsInDescription, string? Client = null);
+/// <summary>What a notice names, to be worded: its kind, who produced it, the task and, for a team mention, the team, for a new connection, its client, for an infected file, its name, and whether a description holds the mention.</summary>
+internal readonly record struct NoticeWording(NoticeKind Kind, string Actor, string? Task, string? Team, bool IsInDescription, string? Client = null, string? File = null);

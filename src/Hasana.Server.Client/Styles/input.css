@@ -167,6 +167,15 @@
         font-weight: 600;
     }
 
+    .rich-text .mention-blocked-image {
+        display: block;
+        inline-size: fit-content;
+        max-inline-size: 100%;
+        border: 1px dashed var(--color-base-300);
+        border-radius: var(--radius-field);
+        padding: 2rem 1rem;
+    }
+
     .rich-text blockquote {
         border-inline-start: 4px solid var(--color-base-300);
         padding-inline-start: 1rem;
@@ -462,7 +471,7 @@
         flex: none;
     }
 
-    .avatar-initials::before {
+    .avatar-initials[data-initials]::before {
         content: attr(data-initials);
     }
 

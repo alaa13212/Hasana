@@ -6,6 +6,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Inbox;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,6 +58,25 @@ public sealed class InboxPageTests : LocalisedContextBase
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Empty(page.FindAll("#inbox-item-5 [data-initials]"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void An_infected_file_shows_a_file_icon_in_place_of_a_persons_avatar(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
+        [
+            new InboxItemView(6, NoticeKind.FileInfected, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,
+                "Malware was found in virus.exe", DefaultServerAnswers.POSTED, true),
+        ]);
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Empty(page.FindAll("#inbox-item-6 [data-initials]"));
+        IRenderedComponent<Icon> file = Render<Icon>(parameters => parameters.Add(icon => icon.Name, IconName.File));
+        Assert.Equal(file.Find("svg").InnerHtml, page.Find("#inbox-item-6 .avatar-initials svg").InnerHtml);
     }
 
     [Theory]

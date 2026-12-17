@@ -28,13 +28,9 @@
 
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
-                    @if (item.Kind == NoticeKind.DueDateExtendedPastRequested)
+                    @if (IconOf(item.Kind) is { } icon)
                     {
-                        <span class="avatar-initials inline-flex items-center justify-center" aria-hidden="true"><Icon Name="IconName.Pause" Class="size-4"/></span>
-                    }
-                    else if (item.Kind is NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed)
-                    {
-                        <span class="avatar-initials inline-flex items-center justify-center" aria-hidden="true"><Icon Name="IconName.Link" Class="size-4"/></span>
+                        <span class="avatar-initials" aria-hidden="true"><Icon Name="icon" Class="size-4"/></span>
                     }
                     else
                     {
@@ -130,6 +126,15 @@
         InboxView.TeamIntake => InboxQueue.TeamIntake,
         InboxView.ReviewsForMe => InboxQueue.ReviewsForMe,
         InboxView.Activity => InboxQueue.Activity,
+        _ => null,
+    };
+
+    /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
+    private static IconName? IconOf(NoticeKind kind) => kind switch
+    {
+        NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
+        NoticeKind.FileInfected => IconName.File,
+        NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
     };
 

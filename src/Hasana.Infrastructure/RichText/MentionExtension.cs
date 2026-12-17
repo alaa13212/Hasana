@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Domain.Attachments;
 using Markdig;
 using Markdig.Renderers;
@@ -19,7 +20,8 @@ internal sealed class MentionExtension : IMarkdownExtension
     }
 
     /// <summary>
-    ///     Writes a mention as a link when the item has a page, otherwise as a span, always with its name escaped. A private item is an
+    ///     Writes a mention as a link when the item has a page, otherwise as a span, always with its name escaped. A file that is not ready is a span of
+    ///     the class <c>mention-blocked</c> with where it stands in <c>data-scan</c>. A private item is an
     ///     empty span of the classes <c>mention mention-private</c> with its kind in <c>data-kind</c>, for the page to fill in with words.
     /// </summary>
     private sealed class MentionRenderer : HtmlObjectRenderer<MentionInline>
@@ -29,6 +31,12 @@ internal sealed class MentionExtension : IMarkdownExtension
             if (obj.Item.PrivateKind is { } kind)
             {
                 renderer.Write("<span class=\"mention mention-private\" data-kind=\"").Write(kind.ToString().ToLowerInvariant()).Write("\"></span>");
+                return;
+            }
+
+            if (obj.Item.Scan != ScanState.Ready)
+            {
+                WriteBlocked(renderer, obj.Item);
                 return;
             }
 
@@ -45,6 +53,14 @@ internal sealed class MentionExtension : IMarkdownExtension
 
             renderer.WriteEscape(obj.Item.Text);
             renderer.Write(obj.Item.Address is null ? "</span>" : "</a>");
+        }
+
+        /// <summary>The name of a file that is not ready and where it stands, with no address.</summary>
+        private static void WriteBlocked(HtmlRenderer renderer, LinkedItem file)
+        {
+            renderer.Write(BlockedFileMarkup.OpeningTagOf(file.Scan, file.File == AttachmentDisplay.Image));
+            renderer.WriteEscape(file.Text);
+            renderer.Write(BlockedFileMarkup.CLOSING_TAG);
         }
 
         /// <summary>A link that opens the file beside the page, holding the picture itself when it is shown in place.</summary>

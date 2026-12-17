@@ -2,14 +2,18 @@ using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Drafts;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -22,9 +26,11 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
     private readonly StubBrowserFiles _files = new();
     private readonly StubBrowserTextArea _textAreas = new();
+    private readonly StubChangeFeed _changes = new();
 
     public AttachmentScreenTests()
     {
+        Services.AddSingleton<IChangeFeed>(_changes);
         Services.AddSingleton<IBrowserFiles>(_files);
         Services.AddSingleton<IBrowserTextArea>(_textAreas);
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
@@ -78,6 +84,137 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Server.Refuse<IAttachmentService>(service => service.RemoveAsync(0, default), Refusal.AttachmentChangeNotAllowed);
         pane.Find("#remove-task-files-1").Click();
         Assert.Contains("Only the comment's author can remove this.", pane.Find("#task-attachments").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Scanning for malware", "Blocked: malware found", "Could not be scanned")]
+    [InlineData("ar", "جارٍ الفحص من البرامج الضارة", "محظور: وُجد برنامج ضار", "تعذّر فحصه")]
+    public void A_file_that_is_not_ready_is_named_and_marked_with_no_way_to_open_it(string code, string scanning, string infected, string unscannable)
+    {
+        UseLanguage(code);
+        Attached(File(1, ("hero.png", true)) with { Scan = ScanState.Scanning }, File(2, ("virus.exe", false)) with { Scan = ScanState.Infected },
+            File(3, ("huge.mov", false)) with { Scan = ScanState.Unscannable });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#task-files a"));
+        Assert.Empty(pane.FindAll("#task-files img"));
+        Assert.Equal([scanning, infected, unscannable], pane.FindAll("#task-files .scan-state").Select(badge => badge.TextContent.Trim()));
+        Assert.Equal(3, pane.FindAll("#task-files [id^=remove-task-files-]").Count);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Scanning for malware")]
+    [InlineData("ar", "جارٍ الفحص من البرامج الضارة")]
+    public void A_picture_in_text_that_is_not_ready_holds_its_place_with_its_name_and_why(string code, string scanning)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<RichHtml> text = Render<RichHtml>(parameters => parameters.Add(html => html.Html,
+            $"<p>{Blocked(ScanState.Scanning)}</p>"));
+
+        Assert.Equal($"hero.png {scanning}", text.Find(".mention-blocked-image").TextContent);
+    }
+
+    [Theory]
+    [InlineData(ScanState.Scanning, "badge-ghost")]
+    [InlineData(ScanState.Infected, "badge-error")]
+    [InlineData(ScanState.Unscannable, "badge-error")]
+    public void A_file_that_is_not_ready_looks_the_same_in_text_as_in_the_list(ScanState scan, string colour)
+    {
+        UseLanguage("en");
+        Attached(File(1, ("hero.png", true)) with { Scan = scan });
+
+        IRenderedComponent<TaskPane> pane = Show();
+        IRenderedComponent<RichHtml> text = Render<RichHtml>(parameters => parameters.Add(html => html.Html, Blocked(scan)));
+
+        Assert.Contains(colour, pane.Find("#task-files .scan-state").ClassList);
+        Assert.Contains(colour, text.Find(".scan-state").ClassList);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task Somebody_who_goes_back_to_writing_while_the_preview_is_read_again_stays_there(string code)
+    {
+        UseLanguage(code);
+        Previews(Blocked(ScanState.Scanning));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#task-description").Input("![hero.png](hasana:attachment/31)");
+        pane.Find("#task-description-preview").Click();
+        TaskCompletionSource<string> reread = Server.HoldNext<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default));
+
+        Task raised = pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForAssertion(() => Assert.Equal(2, Server.CallsTo<ITaskService>(service => service.PreviewDescriptionAsync(default!, default)).Count));
+        pane.Find("#task-description-write").Click();
+        reread.SetResult("<p>Done</p>");
+        await raised;
+
+        Assert.NotNull(pane.Find("textarea#task-description"));
+    }
+
+    [Fact]
+    public void The_pane_reads_the_task_only_once_it_hears_of_changes_to_it()
+    {
+        UseLanguage("en");
+        _changes.Held = new TaskCompletionSource();
+
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)));
+
+        _changes.Held.SetResult();
+        pane.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default))));
+    }
+
+    [Fact]
+    public void The_composer_reads_its_draft_only_once_it_hears_of_changes()
+    {
+        UseLanguage("en");
+        _changes.Held = new TaskCompletionSource();
+
+        IRenderedComponent<CommentComposer> composer = Render<CommentComposer>(parameters => parameters
+            .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null));
+        Assert.Empty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default!, default)));
+
+        _changes.Held.SetResult();
+        composer.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default!, default))));
+    }
+
+    [Theory]
+    [InlineData("en", "Scanning for malware")]
+    [InlineData("ar", "جارٍ الفحص من البرامج الضارة")]
+    public void A_file_picked_for_a_comment_is_marked_while_it_is_scanned(string code, string scanning)
+    {
+        UseLanguage(code);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        Server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default),
+            new Dictionary<long, ScanState> { [31] = ScanState.Scanning });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#comment-attach-file").Change("hero.png");
+
+        Assert.Equal(scanning, pane.Find("#comment-file-31 .scan-state").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "#task-description", LiveItemKind.Task)]
+    [InlineData("en", "#comment-body", LiveItemKind.Drafts)]
+    [InlineData("ar", "#comment-body", LiveItemKind.Task)]
+    [InlineData("ar", "#task-description", LiveItemKind.Task)]
+    public async Task A_picture_that_is_scanned_clears_in_an_open_preview_by_itself(string code, string editor, LiveItemKind kind)
+    {
+        UseLanguage(code);
+        Previews(Blocked(ScanState.Scanning));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(editor).Input("![hero.png](hasana:attachment/31)");
+        pane.Find($"{editor}-preview").Click();
+
+        Previews("<img src=\"/api/v1/attachments/31\" alt=\"hero.png\">");
+        long id = kind == LiveItemKind.Task ? TASK : DefaultServerAnswers.ADMIN.Id;
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(kind, id)));
+
+        Assert.NotNull(pane.Find($"{editor}-rendered img"));
     }
 
     [Theory]
@@ -220,5 +357,13 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
     }
 
-    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
+    private void Previews(string html)
+    {
+        Server.Answer<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default), html);
+        Server.Answer<ICommentService, string>(service => service.PreviewCommentAsync(default!, default), html);
+    }
+
+    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+    private static string Blocked(ScanState scan) => $"{BlockedFileMarkup.OpeningTagOf(scan, true)}hero.png{BlockedFileMarkup.CLOSING_TAG}";
 }

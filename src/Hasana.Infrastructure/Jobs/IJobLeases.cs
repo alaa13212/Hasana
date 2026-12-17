@@ -5,8 +5,8 @@ namespace Hasana.Infrastructure.Jobs;
 /// <summary>Claims due jobs for a worker for a limited time and records how each claimed job ended.</summary>
 internal interface IJobLeases
 {
-    /// <summary>The next due job, now claimed by this worker, or null when none is due.</summary>
-    Task<Job?> ClaimNextAsync(CancellationToken cancellationToken);
+    /// <summary>The next due job of the lane, now claimed by this worker, or null when none is due.</summary>
+    Task<Job?> ClaimNextAsync(JobLane lane, CancellationToken cancellationToken);
 
     /// <summary>Removes a claimed job that succeeded.</summary>
     Task CompleteAsync(Job claimed);
