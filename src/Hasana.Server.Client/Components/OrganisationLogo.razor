@@ -1,0 +1,30 @@
+@using Hasana.Application.Branding
+@inject IStringLocalizer<Strings> Localizer
+
+<picture class="contents">
+    @if (DarkLogoId is { } dark)
+    {
+        <source media="(prefers-color-scheme: dark)" srcset="@BrandingRoutes.LogoPathOf(dark)"/>
+    }
+    <img class="@($"organisation-logo {Class}".TrimEnd())" src="@BrandingRoutes.LogoPathOf(LogoId)" alt="@(IsAlone ? Localizer["LogoOf", Name] : string.Empty)"/>
+</picture>
+
+@code {
+    [Parameter, EditorRequired]
+    public long LogoId { get; set; }
+
+    /// <summary>The logo shown in place of the main one in the dark mode; null to show the main one in both.</summary>
+    [Parameter]
+    public long? DarkLogoId { get; set; }
+
+    /// <summary>The organisation's name.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Whether no written name stands beside the logo, so a screen reader needs one.</summary>
+    [Parameter]
+    public bool IsAlone { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+}

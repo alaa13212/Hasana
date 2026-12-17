@@ -4,6 +4,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.AuthenticatorCodes;
+using Hasana.Application.Branding;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
@@ -249,6 +250,8 @@ internal static class DefaultServerAnswers
 
         server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
+        server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding());
+        server.Answer<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default));
         server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default), Array.Empty<SettingChange>());
 
         server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));

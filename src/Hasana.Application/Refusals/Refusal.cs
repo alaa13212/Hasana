@@ -656,4 +656,25 @@ public enum Refusal
 
     /// <summary>GitHub decides the pull request, so nobody is named to review it while GitHub can be read.</summary>
     GitHubDecidesReview,
+
+    /// <summary>A brand colour is not written as <c>#rrggbb</c>.</summary>
+    InvalidBrandColour,
+
+    /// <summary>The light mode brand colour has too little contrast against the page.</summary>
+    LowContrastBrandColour,
+
+    /// <summary>The dark mode brand colour has too little contrast against the page.</summary>
+    LowContrastDarkBrandColour,
+
+    /// <summary>Only one of the two brand colours is set.</summary>
+    IncompleteBrandColours,
+
+    /// <summary>The logo is not a PNG or SVG picture.</summary>
+    InvalidLogo,
+
+    /// <summary>The logo is larger than a logo may be.</summary>
+    LogoTooLarge,
+
+    /// <summary>A dark logo is set without a main logo.</summary>
+    DarkLogoWithoutLogo,
 }

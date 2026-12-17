@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217124929_AddMalwareScanning";
+    public override string LastMigrationId => "20261217143958_AddOrganisationBranding";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -977,6 +977,48 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("jobs");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Organisations.BrandLogo", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("content_type");
+
+                b.Property<string>("EmailKey")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("email_key");
+
+                b.Property<string>("FaviconKey")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("favicon_key");
+
+                b.Property<string>("HomeIconKey")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("home_icon_key");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("key");
+
+                b.HasKey("Id")
+                    .HasName("pk_brand_logos");
+
+                b.ToTable("brand_logos");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Organisations.Organisation", b =>
             {
                 b.Property<int>("Id")
@@ -990,6 +1032,20 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("BacklogCompletionWindowDays")
                     .HasColumnType("integer")
                     .HasColumnName("backlog_completion_window_days");
+
+                b.Property<string>("Colour")
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("colour");
+
+                b.Property<string>("DarkColour")
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("dark_colour");
+
+                b.Property<long?>("DarkLogoId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("dark_logo_id");
 
                 b.Property<string>("DefaultLanguage")
                     .IsRequired()
@@ -1005,6 +1061,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsAuthenticatorCodeRequired")
                     .HasColumnType("boolean")
                     .HasColumnName("is_authenticator_code_required");
+
+                b.Property<long?>("LogoId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("logo_id");
 
                 b.Property<int>("MemberCapacity")
                     .HasColumnType("integer")
@@ -1039,6 +1099,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_organisations");
+
+                b.HasIndex("DarkLogoId")
+                    .HasDatabaseName("ix_organisations_dark_logo_id");
+
+                b.HasIndex("LogoId")
+                    .HasDatabaseName("ix_organisations_logo_id");
 
                 b.ToTable("organisations");
             });
@@ -3136,6 +3202,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("InvitedBy");
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Organisations.Organisation", b =>
+            {
+                b.HasOne("Hasana.Domain.Organisations.BrandLogo", "DarkLogo")
+                    .WithMany()
+                    .HasForeignKey("DarkLogoId")
+                    .HasConstraintName("fk_organisations_brand_logos_dark_logo_id");
+
+                b.HasOne("Hasana.Domain.Organisations.BrandLogo", "Logo")
+                    .WithMany()
+                    .HasForeignKey("LogoId")
+                    .HasConstraintName("fk_organisations_brand_logos_logo_id");
+
+                b.Navigation("DarkLogo");
+
+                b.Navigation("Logo");
             });
 
         modelBuilder.Entity("Hasana.Domain.Organisations.OrganisationSettingChange", b =>

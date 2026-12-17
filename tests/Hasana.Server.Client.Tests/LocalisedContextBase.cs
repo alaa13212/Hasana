@@ -24,6 +24,9 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary>The fake remote server backing every generated service proxy in this test.</summary>
     protected FakeRemoteServer Server { get; } = new();
 
+    /// <summary>The browser's side of branding in this test.</summary>
+    private protected StubBrowserBranding Branding { get; } = new();
+
     protected LocalisedContextBase()
     {
         Services.AddServerClient();
@@ -32,6 +35,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddApplicationClient();
         Services.AddSingleton<IChangeFeed, StubChangeFeed>();
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserBranding>(Branding);
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }

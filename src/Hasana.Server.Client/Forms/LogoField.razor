@@ -1,0 +1,111 @@
+@using Hasana.Application.Branding
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Organisations
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserBranding Browser
+@inject IStringLocalizer<Strings> Localizer
+
+<fieldset class="fieldset">
+    <label class="label text-base-content" for="@Id">@Label</label>
+    <div class="flex flex-wrap items-center gap-3">
+        @if (Address is { } address)
+        {
+            <span class="logo-preview" data-mode="@Mode"><img id="@($"{Id}-preview")" src="@address" alt="@Label"/></span>
+        }
+        <input type="file" id="@Id" class="file-input min-w-0 max-w-full" accept=".png,.svg,image/png,image/svg+xml" disabled="@IsDisabled"
+               aria-label="@Localizer["ChooseLogo"]" aria-describedby="@($"{Id}-hint")" @ref="_input" @onchange="PickAsync"/>
+        @if (Address is not null)
+        {
+            <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm" Text="@RemoveText" OnClick="RemoveAsync"/>
+        }
+    </div>
+    <p id="@($"{Id}-hint")" class="label whitespace-normal">@Hint</p>
+    @if (_refusal is { } refusal)
+    {
+        <p id="@($"{Id}-refusal")" class="text-sm text-error" role="alert">@Localizer.Name(refusal)</p>
+    }
+</fieldset>
+
+@code {
+    private ElementReference _input;
+    private PickedLogo? _picked;
+    private Refusal? _refusal;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string RemoveText { get; set; } = string.Empty;
+
+    /// <summary>The mode whose page background the preview stands on.</summary>
+    [Parameter, EditorRequired]
+    public ColourMode Mode { get; set; }
+
+    /// <summary>The logo saved now; null for none.</summary>
+    [Parameter]
+    public long? CurrentId { get; set; }
+
+    /// <summary>The new logo picked, to upload on saving; null for none.</summary>
+    [Parameter]
+    public LogoUpload? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<LogoUpload?> ValueChanged { get; set; }
+
+    /// <summary>Whether saving removes the logo there is.</summary>
+    [Parameter]
+    public bool IsRemoved { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> IsRemovedChanged { get; set; }
+
+    [Parameter]
+    public bool IsDisabled { get; set; }
+
+    /// <summary>What the preview shows: the picked file, else the saved logo unless it is to be removed.</summary>
+    private string? Address
+    {
+        get
+        {
+            if (Value is not null)
+                return _picked?.Preview;
+
+            return CurrentId is { } id && !IsRemoved ? BrandingRoutes.LogoPathOf(id) : null;
+        }
+    }
+
+    private async Task PickAsync()
+    {
+        if (await Browser.ReadLogoAsync(_input) is not { } picked)
+            return;
+
+        _refusal = picked.Refusal;
+        if (picked.Upload is null)
+            return;
+
+        _picked = picked;
+        await ValueChanged.InvokeAsync(picked.Upload);
+        await IsRemovedChanged.InvokeAsync(false);
+    }
+
+    /// <summary>Drops the picked file, or else marks the saved logo for removal.</summary>
+    private async Task RemoveAsync()
+    {
+        _refusal = null;
+        if (Value is not null)
+        {
+            _picked = null;
+            await ValueChanged.InvokeAsync(null);
+            return;
+        }
+
+        await IsRemovedChanged.InvokeAsync(true);
+    }
+}

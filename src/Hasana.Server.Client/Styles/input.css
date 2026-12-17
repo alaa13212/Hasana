@@ -88,6 +88,19 @@
         -webkit-font-smoothing: antialiased;
     }
 
+    /* Hasana's own green, which its mark and Approved keep whatever the organisation's brand colour. */
+    :root {
+        --color-hasana: oklch(47% 0.085 172);
+        --color-hasana-content: oklch(98.5% 0.01 172);
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --color-hasana: oklch(70% 0.1 172);
+            --color-hasana-content: oklch(18% 0.03 172);
+        }
+    }
+
     body {
         font-variant-numeric: tabular-nums;
         background: var(--color-base-100);
@@ -371,9 +384,68 @@
         inline-size: 1.75rem;
         block-size: 1.75rem;
         border-radius: 0.5rem;
-        background: var(--color-primary);
-        color: var(--color-primary-content);
+        background: var(--color-hasana);
+        color: var(--color-hasana-content);
         flex: none;
+    }
+
+    .brand-block {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        min-inline-size: 0;
+    }
+
+    .brand-organisation {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .organisation-logo {
+        flex: none;
+        max-block-size: 1.75rem;
+        max-inline-size: 6rem;
+        object-fit: contain;
+    }
+
+    .logo-preview {
+        display: grid;
+        place-items: center;
+        inline-size: 9rem;
+        block-size: 4rem;
+        padding: 0.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: #ffffff;
+    }
+
+    .logo-preview[data-mode=Dark] {
+        background: #171a1c;
+    }
+
+    .logo-preview img {
+        max-block-size: 2.9rem;
+        max-inline-size: 7.8rem;
+        object-fit: contain;
+    }
+
+    .change-logo {
+        display: inline-block;
+        max-block-size: 2rem;
+        max-inline-size: 8rem;
+        object-fit: contain;
+    }
+
+    .colour-swatch {
+        inline-size: 2.75rem;
+        block-size: 2.25rem;
+        flex: none;
+        cursor: pointer;
     }
 
     .app-nav {
@@ -948,7 +1020,7 @@
     .status-badge[data-status=ChangesRequested] { --status-dot: var(--color-accent); }
     .status-badge[data-status=ReviewRejected] { --status-dot: var(--color-error); }
     .status-badge[data-status=Done] { --status-dot: var(--color-success); }
-    .status-badge[data-status=Approved] { --status-dot: var(--color-primary); }
+    .status-badge[data-status=Approved] { --status-dot: var(--color-hasana); }
     .status-badge[data-status=Rejected] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
 
     /* The project's list: one table-like surface of sections and rows. */
@@ -1265,7 +1337,7 @@
     .check-circle[data-status=ChangesRequested] { --check-colour: var(--color-accent); }
     .check-circle[data-status=ReviewRejected] { --check-colour: var(--color-error); }
     .check-circle[data-status=Done] { --check-colour: var(--color-success); }
-    .check-circle[data-status=Approved] { --check-colour: var(--color-primary); }
+    .check-circle[data-status=Approved] { --check-colour: var(--color-hasana); }
     .check-circle[data-status=Rejected] { --check-colour: color-mix(in oklab, var(--color-base-content) 45%, transparent); }
 
     .check-circle:disabled {

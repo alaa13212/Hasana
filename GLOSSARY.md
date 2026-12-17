@@ -37,8 +37,14 @@ The largest file a member may attach; an organisation setting that never exceeds
 The largest attachment size limit an install allows, set in install configuration.
 
 **Organisation branding**:
-The organisation's name, logo and brand colour, shown beside the Hasana name wherever people see the product; Hasana itself is never renamed.
+The organisation's name, logo and brand colour, shown beside the Hasana name wherever people see the product, before sign-in too; Hasana itself is never renamed. Its changes are in the Change list.
 _Avoid_: White-label, theme
+
+**Logo**:
+The organisation's PNG or SVG picture, at most 1 MB, with an optional dark version shown in dark mode. The browser tab and home-screen icons and the picture emails carry are made from it. Replaced logos are kept for the Change list.
+
+**Brand colour**:
+The colour that replaces Hasana's green on primary buttons and links, one for light and one for dark mode, set together or not at all; each must contrast at least 4.5 to 1 with the page of its mode. The Hasana mark and status colours never change.
 
 **Install configuration**:
 What whoever runs an install sets outside Hasana: database, email, file storage, malware scanner and upload ceiling; never organisation state.

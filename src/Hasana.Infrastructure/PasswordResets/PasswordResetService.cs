@@ -17,6 +17,7 @@ internal sealed class PasswordResetService(
     IPasswordLinkCompletion completion,
     IEmailSender sender,
     IEmailWriter writer,
+    IEmailBranding branding,
     TimeProvider clock,
     ILogger<PasswordResetService> logger) : IPasswordResetService
 {
@@ -38,9 +39,10 @@ internal sealed class PasswordResetService(
         reset.ExpiresAt = clock.GetUtcNow() + PasswordResetLink.LIFETIME;
         await db.SaveChangesAsync(cancellationToken);
 
+        EmailBrand brand = await branding.ReadAsync(cancellationToken);
         try
         {
-            await sender.SendAsync(writer.PasswordReset(person, token.Value), cancellationToken);
+            await sender.SendAsync(writer.PasswordReset(new PasswordResetEmail(person, token.Value, brand)), cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

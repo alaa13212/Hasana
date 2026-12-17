@@ -1,0 +1,56 @@
+@using System.Linq.Expressions
+@using Hasana.Domain.Organisations
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-col gap-1">
+    <div class="flex items-end gap-2">
+        <input type="color" id="@($"{Id}-picker")" class="colour-swatch" aria-label="@Localizer["PickColour", Label]" value="@Picked" @onchange="PickAsync"/>
+        <div class="flex min-w-0 flex-1 flex-col">
+            <TextField Id="@Id" Label="@Label" Direction="TextDirection.Ltr" MaxLength="BrandColour.HEX_LENGTH" Placeholder="#rrggbb"
+                       Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+        </div>
+    </div>
+    @if (Refused is { } colour)
+    {
+        BrandColour shade = colour.ReadableShadeIn(Mode);
+        <div id="@($"{Id}-contrast")" class="flex flex-wrap items-center gap-2 text-sm text-error" role="alert">
+            <span>@Localizer["ColourContrast", Measured(colour), BrandColour.MIN_CONTRAST]</span>
+            <ActionButton Id="@($"{Id}-use-shade")" Class="btn-sm" Text="@Localizer["UseShade", shade.Hex]" OnClick="() => ValueChanged.InvokeAsync(shade.Hex)"/>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The text input's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the colour.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The mode whose page background the colour has to read against.</summary>
+    [Parameter, EditorRequired]
+    public ColourMode Mode { get; set; }
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The form property the colour goes to.</summary>
+    [Parameter]
+    public Expression<Func<string?>> ValueExpression { get; set; } = null!;
+
+    /// <summary>The colour the picker starts at: the one written, else the page background's opposite.</summary>
+    private string Picked => BrandColour.Parse(Value)?.Hex ?? BrandColour.BackgroundOf(Mode).TextColour().Hex;
+
+    /// <summary>The colour written, when it does not read; null otherwise.</summary>
+    private BrandColour? Refused => BrandColour.Parse(Value) is { } colour && !colour.IsReadableIn(Mode) ? colour : null;
+
+    /// <summary>The contrast cut, not rounded, to one decimal.</summary>
+    private double Measured(BrandColour colour) => Math.Floor(colour.ContrastWith(BrandColour.BackgroundOf(Mode)) * 10) / 10;
+
+    private Task PickAsync(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString());
+}

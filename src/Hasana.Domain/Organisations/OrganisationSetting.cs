@@ -10,4 +10,9 @@ public enum OrganisationSetting
     AuthenticatorCodeRequirement,
     TeamSource,
     GroupMapping,
+    OrganisationName,
+    Logo,
+    DarkLogo,
+    BrandColour,
+    DarkBrandColour,
 }

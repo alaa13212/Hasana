@@ -3183,4 +3183,88 @@
   <data name="ScanStateUnscannable" xml:space="preserve">
     <value>Could not be scanned</value>
   </data>
+  <data name="RefusalInvalidBrandColour" xml:space="preserve">
+    <value>Write the colour as # and six digits, such as #1f6feb.</value>
+  </data>
+  <data name="RefusalLowContrastBrandColour" xml:space="preserve">
+    <value>This colour is too faint on the light page.</value>
+  </data>
+  <data name="RefusalLowContrastDarkBrandColour" xml:space="preserve">
+    <value>This colour is too faint on the dark page.</value>
+  </data>
+  <data name="RefusalIncompleteBrandColours" xml:space="preserve">
+    <value>Set both colours, or neither.</value>
+  </data>
+  <data name="RefusalInvalidLogo" xml:space="preserve">
+    <value>Choose a PNG or SVG picture.</value>
+  </data>
+  <data name="RefusalLogoTooLarge" xml:space="preserve">
+    <value>A logo is at most 1 MB.</value>
+  </data>
+  <data name="RefusalDarkLogoWithoutLogo" xml:space="preserve">
+    <value>Add a logo before a dark logo.</value>
+  </data>
+  <data name="OrganisationSettingOrganisationName" xml:space="preserve">
+    <value>Organisation name</value>
+  </data>
+  <data name="OrganisationSettingLogo" xml:space="preserve">
+    <value>Logo</value>
+  </data>
+  <data name="OrganisationSettingDarkLogo" xml:space="preserve">
+    <value>Dark logo</value>
+  </data>
+  <data name="OrganisationSettingBrandColour" xml:space="preserve">
+    <value>Brand colour</value>
+  </data>
+  <data name="OrganisationSettingDarkBrandColour" xml:space="preserve">
+    <value>Dark mode brand colour</value>
+  </data>
+  <data name="Branding" xml:space="preserve">
+    <value>Branding</value>
+  </data>
+  <data name="LogoHint" xml:space="preserve">
+    <value>PNG or SVG, up to 1 MB.</value>
+  </data>
+  <data name="DarkLogoHint" xml:space="preserve">
+    <value>Optional. Without one, the logo shows in dark mode too.</value>
+  </data>
+  <data name="ChooseLogo" xml:space="preserve">
+    <value>Choose a file</value>
+  </data>
+  <data name="RemoveLogo" xml:space="preserve">
+    <value>Remove logo</value>
+  </data>
+  <data name="RemoveDarkLogo" xml:space="preserve">
+    <value>Remove dark logo</value>
+  </data>
+  <data name="LogoOf" xml:space="preserve">
+    <value>{0} logo</value>
+  </data>
+  <data name="LightModeColour" xml:space="preserve">
+    <value>Light mode colour</value>
+  </data>
+  <data name="DarkModeColour" xml:space="preserve">
+    <value>Dark mode colour</value>
+  </data>
+  <data name="PickColour" xml:space="preserve">
+    <value>Pick the {0}</value>
+  </data>
+  <data name="ColourContrast" xml:space="preserve">
+    <value>Contrast {0} to 1. At least {1} to 1 is needed.</value>
+  </data>
+  <data name="UseShade" xml:space="preserve">
+    <value>Use {0}</value>
+  </data>
+  <data name="RemoveColours" xml:space="preserve">
+    <value>Use Hasana's colour</value>
+  </data>
+  <data name="SaveBranding" xml:space="preserve">
+    <value>Save branding</value>
+  </data>
+  <data name="NoValue" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SignInToOrganisation" xml:space="preserve">
+    <value>Sign in to {0} on Hasana</value>
+  </data>
 </root>

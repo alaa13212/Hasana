@@ -38,4 +38,13 @@
 يعمل الرابط لمدة {2} دقيقة. إن لم تطلب ذلك فتجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.
 </value>
   </data>
+  <data name="InviteButton" xml:space="preserve">
+    <value>تعيين كلمة المرور</value>
+  </data>
+  <data name="PasswordResetButton" xml:space="preserve">
+    <value>اختيار كلمة مرور جديدة</value>
+  </data>
+  <data name="SenderName" xml:space="preserve">
+    <value>{0} على Hasana</value>
+  </data>
 </root>

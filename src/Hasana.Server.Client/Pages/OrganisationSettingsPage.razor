@@ -38,6 +38,8 @@
             <p class="text-success" role="status">@Localizer["ChangesSaved"]</p>
         }
 
+        <BrandingSection OnSaved="LoadChangesAsync"/>
+
         <PageSection Id="change-list" Heading="@Localizer["ChangeList"]">
             <SettingChangeList Changes="_changes"/>
         </PageSection>
@@ -76,9 +78,11 @@
 
     private async Task ShowSavedAsync()
     {
-        _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
+        await LoadChangesAsync();
         _isSaved = true;
     }
+
+    private async Task LoadChangesAsync() => _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
 
     private string ReasonLabel(int number) => Localizer["ReasonNumber", number];
 }

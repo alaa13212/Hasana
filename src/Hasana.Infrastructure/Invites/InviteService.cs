@@ -20,6 +20,7 @@ internal sealed class InviteService(
     ICurrentSession session,
     IEmailSender sender,
     IEmailWriter writer,
+    IEmailBranding branding,
     TimeProvider clock,
     ILogger<InviteService> logger) : IInviteService
 {
@@ -114,7 +115,8 @@ internal sealed class InviteService(
         invite.ExpiresAt = now + InviteLink.LIFETIME;
         await db.SaveChangesAsync(cancellationToken);
 
-        bool isEmailed = await TryEmailAsync(new InviteEmail(invite.Person, organisation.Name, token.Value, organisation.DefaultLanguage), cancellationToken);
+        EmailBrand brand = await branding.ReadAsync(cancellationToken);
+        bool isEmailed = await TryEmailAsync(new InviteEmail(invite.Person, brand, token.Value, organisation.DefaultLanguage), cancellationToken);
         return new SentInvite(invite.Id, token.Value, isEmailed);
     }
 
