@@ -408,7 +408,8 @@
 
     .organisation-logo {
         flex: none;
-        max-block-size: 1.75rem;
+        block-size: 1.75rem;
+        inline-size: auto;
         max-inline-size: 6rem;
         object-fit: contain;
     }
