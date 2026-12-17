@@ -487,10 +487,4 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(files, _workspace.Server.Files.Keys.Count);
     }
-
-    /// <summary>Content that cannot tell its length before it is read.</summary>
-    private sealed class UnmeasuredStream(byte[] content) : MemoryStream(content)
-    {
-        public override bool CanSeek => false;
-    }
 }

@@ -67,20 +67,17 @@ public static class AttachmentEndpointExtensions
             return Results.NotFound();
 
         IHeaderDictionary headers = http.Response.Headers;
-        if (file.Source.Link is { } link)
-        {
-            headers.CacheControl = AttachmentDownload.CACHE_CONTROL;
-            return Results.Redirect(link.AbsoluteUri);
-        }
+        headers.CacheControl = AttachmentDownload.CACHE_CONTROL;
+        if (file.Source is AttachmentLink link)
+            return Results.Redirect(link.Address.AbsoluteUri);
 
         bool isDownloaded = file.Media.Display == AttachmentDisplay.Download;
         headers.ContentDisposition = file.Disposition;
         headers.XContentTypeOptions = NO_SNIFF;
-        headers.CacheControl = AttachmentDownload.CACHE_CONTROL;
         if (!file.Media.IsPdf)
             headers.ContentSecurityPolicy = isDownloaded ? DOWNLOAD_POLICY : SHOWN_POLICY;
 
-        return Results.Stream(file.Source.Content!, file.Media.ContentType, enableRangeProcessing: true);
+        return Results.Stream(((AttachmentStream)file.Source).Content, file.Media.ContentType, enableRangeProcessing: true);
     }
 
     /// <summary>The place the query names; null when it names no task.</summary>

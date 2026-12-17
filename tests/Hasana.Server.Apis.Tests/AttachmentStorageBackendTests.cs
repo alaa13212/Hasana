@@ -1,10 +1,15 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
+using Amazon.S3;
+using Amazon.S3.Model;
 using Hasana.Application.Attachments;
+using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Organisations;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +72,21 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public async Task An_upload_over_the_limit_is_refused_as_too_large_when_the_storage_fails_to_clean_up(int ceiling)
+    {
+        Dictionary<string, string?> settings = new(containers.S3) { [UploadCeiling.KEY] = ceiling.ToString(CultureInfo.InvariantCulture) };
+        await using Install install = await Install.StartAsync(postgres, new Setup(settings, services =>
+        {
+            S3StorageSettings bucket = S3StorageSettings.Read(ObjectStorageContainers.Configuration(settings));
+            services.AddSingleton(bucket with { Client = new CleanupRefusingClient(settings) });
+        }));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AttachmentTooLarge, () => install.UploadUnmeasuredAsync("take.mov", new byte[ceiling * 1024 * 1024 + 1]));
+    }
+
+    [Theory]
     [InlineData("Hasana__Storage", "Hasana:Storage=ftp")]
     [InlineData("Hasana__Storage", "Hasana:Storage=1")]
     [InlineData("Hasana__AzureBlob__AccountUrl", "Hasana:Storage=azureblob;Hasana:AzureBlob:Container=files;Hasana:AzureBlob:AccountUrl=http://account.example")]
@@ -92,6 +112,19 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
         Assert.Contains(named, stopped.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>An S3 client that may neither abort a multipart upload nor delete an object.</summary>
+    private sealed class CleanupRefusingClient(IReadOnlyDictionary<string, string?> settings) : AmazonS3Client(
+        settings[S3StorageSettings.ACCESS_KEY_KEY],
+        settings[S3StorageSettings.SECRET_KEY_KEY],
+        new AmazonS3Config { ServiceURL = settings[S3StorageSettings.SERVICE_URL_KEY], ForcePathStyle = true, AuthenticationRegion = "us-east-1" })
+    {
+        public override Task<AbortMultipartUploadResponse> AbortMultipartUploadAsync(AbortMultipartUploadRequest request, CancellationToken cancellationToken = default) =>
+            throw new AmazonS3Exception("Access denied.");
+
+        public override Task<DeleteObjectResponse> DeleteObjectAsync(string bucketName, string key, CancellationToken cancellationToken = default) =>
+            throw new AmazonS3Exception("Access denied.");
+    }
+
     /// <summary>A set-up server that keeps its files where its configuration says, with one task in a private project.</summary>
     private sealed class Install : IAsyncDisposable
     {
@@ -104,17 +137,20 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
 
         public TestWorkspace.Member Outsider { get; private set; } = null!;
 
-        public static async Task<Install> StartAsync(PostgresContainer postgres, IReadOnlyDictionary<string, string?> settings)
+        public static Task<Install> StartAsync(PostgresContainer postgres, IReadOnlyDictionary<string, string?> settings) => StartAsync(postgres, new Setup(settings, _ => { }));
+
+        public static async Task<Install> StartAsync(PostgresContainer postgres, Setup setup)
         {
             Install install = new();
             install._workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
             {
                 HasanaServer.WebOnly(builder);
-                foreach ((string key, string? value) in settings)
+                foreach ((string key, string? value) in setup.Settings)
                     builder.UseSetting(key, value);
 
                 builder.ConfigureLogging(logging => logging.AddProvider(install.Log));
                 builder.ConfigureTestServices(services => services.Remove(services.Single(service => service.ImplementationInstance is InMemoryAttachmentStorage)));
+                builder.ConfigureTestServices(setup.Replace);
             });
             install._workspace.Server.Clock.SetUtcNow(TimeProvider.System.GetUtcNow());
             install.Outsider = await install._workspace.AddPersonAsync("Omar Said");
@@ -127,6 +163,10 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
 
         public Task<long> UploadAsync(string name, byte[] content) =>
             new AttachmentCalls(_workspace, Owner).UploadAsync(new AttachmentPlace { TaskId = _task }, (name, new ByteArrayContent(content)));
+
+        /// <summary>Uploads without saying the length beforehand.</summary>
+        public Task<long> UploadUnmeasuredAsync(string name, byte[] content) =>
+            new AttachmentCalls(_workspace, Owner).UploadAsync(new AttachmentPlace { TaskId = _task }, (name, new StreamContent(new UnmeasuredStream(content))));
 
         public Task<HttpResponseMessage> DownloadAsync(long attachment, TestWorkspace.Member member) => new AttachmentCalls(_workspace, member).DownloadAsync(attachment);
 
@@ -170,4 +210,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
                 messages.Enqueue(formatter(state, exception));
         }
     }
+
+    /// <summary>The install configuration a server starts with, and the services a test puts in place of its own.</summary>
+    private readonly record struct Setup(IReadOnlyDictionary<string, string?> Settings, Action<IServiceCollection> Replace);
 }

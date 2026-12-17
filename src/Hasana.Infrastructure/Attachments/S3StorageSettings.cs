@@ -39,7 +39,7 @@ internal sealed record S3StorageSettings(string Bucket, IAmazonS3 Client, IAmazo
         return new S3StorageSettings(bucket, client, publicAddress is null ? client : Connect(keys, new Endpoint(publicAddress, region)), linkAddress?.Scheme != Uri.UriSchemeHttp);
     }
 
-    /// <summary>The access key and secret; null when the install gives neither, so the host's own identity signs in.</summary>
+    /// <summary>The access key and secret; null when the install gives neither.</summary>
     private static BasicAWSCredentials? ReadKeys(IConfiguration configuration)
     {
         if (configuration.FindSetting(ACCESS_KEY_KEY) is null && configuration.FindSetting(SECRET_KEY_KEY) is null)

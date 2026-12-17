@@ -34,6 +34,8 @@ Install configuration is set in the environment:
 | `Hasana__PublicUrl` | `Hasana__Email__PublicUrl`, else the address of each request | The address people and agents open Hasana at, such as `https://hasana.example.com`. Agents' tokens are bound to it. Set it behind a reverse proxy that terminates TLS, where requests would otherwise read as `http`. |
 | `Hasana__SecretKey` | none | At least 32 random characters, such as the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, so a sign-in provider can be connected only once it is set. Keep it with your database backups: without it, a stored secret cannot be read. |
 
+If the sign-in provider fails and nobody can sign in, `docker compose run --rm hasana admin-link [email] [address]` prints a one-time link that signs in the workspace admin with that email, or the first workspace admin. Give your Hasana address, such as `https://hasana.example.com/`, to print the whole link; without it, open the printed path on your Hasana address. The link works within an hour.
+
 ### File storage
 
 With `s3` or `azureblob`, create the bucket or container yourself and keep it private; Hasana needs the right to read, write and delete files in it, nothing more. Uploads pass through Hasana. A download is checked by Hasana, then redirected to a link that the storage serves for that one file for 60 minutes, so browsers must reach the storage. Web and worker containers must use the same settings. A wrong or missing setting stops the start; storage that cannot be reached is logged, and file actions fail until it is back. Changing `Hasana__Storage` moves no files.
@@ -50,8 +52,6 @@ With `s3` or `azureblob`, create the bucket or container yourself and keep it pr
 | `Hasana__AzureBlob__AccountUrl` | Used without a connection string, the account's own blob address such as `https://account.blob.core.windows.net`, not a custom domain: Hasana signs in as the host, such as by a managed identity. To sign download links, the identity also needs the Storage Blob Delegator role on the storage account. |
 
 On S3, add a lifecycle rule that aborts incomplete multipart uploads, which a container stopped during a large upload leaves behind.
-
-If the sign-in provider fails and nobody can sign in, `docker compose run --rm hasana admin-link [email] [address]` prints a one-time link that signs in the workspace admin with that email, or the first workspace admin. Give your Hasana address, such as `https://hasana.example.com/`, to print the whole link; without it, open the printed path on your Hasana address. The link works within an hour.
 
 ## Connect an AI agent
 

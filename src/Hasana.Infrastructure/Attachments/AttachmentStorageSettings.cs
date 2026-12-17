@@ -17,8 +17,7 @@ internal sealed record AttachmentStorageSettings(string Folder)
     /// <summary>The storage backend the install names, local disk when it names none; refuses an unknown one.</summary>
     public static AttachmentStorageKind ReadKind(IConfiguration configuration)
     {
-        string? value = configuration[KIND_KEY];
-        if (string.IsNullOrWhiteSpace(value))
+        if (configuration.FindSetting(KIND_KEY) is not { } value)
             return AttachmentStorageKind.Local;
 
         string? name = Enum.GetNames<AttachmentStorageKind>().SingleOrDefault(known => known.Equals(value, StringComparison.OrdinalIgnoreCase));
@@ -27,9 +26,6 @@ internal sealed record AttachmentStorageSettings(string Folder)
             : Enum.Parse<AttachmentStorageKind>(name);
     }
 
-    public static AttachmentStorageSettings Read(IConfiguration configuration)
-    {
-        string? folder = configuration[KEY];
-        return new AttachmentStorageSettings(Path.GetFullPath(string.IsNullOrWhiteSpace(folder) ? DEFAULT_FOLDER : folder));
-    }
+    public static AttachmentStorageSettings Read(IConfiguration configuration) =>
+        new(Path.GetFullPath(configuration.FindSetting(KEY) ?? DEFAULT_FOLDER));
 }

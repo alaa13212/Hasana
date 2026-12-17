@@ -20,13 +20,13 @@ using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
-    private const string KEY_FORMAT = "N";
 
     /// <summary>How long an upload for a comment waits to be posted, unless a draft holds it.</summary>
     private static readonly TimeSpan DRAFT_LIFETIME = TimeSpan.FromDays(1);
@@ -44,18 +44,22 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         if (file.Length > limit)
             throw new RefusedException(Refusal.AttachmentTooLarge);
 
-        string key = Guid.NewGuid().ToString(KEY_FORMAT);
+        string key = StorageKeyExtensions.NewStorageKey();
         await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), clock.GetUtcNow() + DRAFT_LIFETIME, cancellationToken);
+        await using LimitedStream content = new(file.Content, limit);
         try
         {
-            await using LimitedStream content = new(file.Content, limit);
             await storage.SaveAsync(key, content, cancellationToken);
             return await AttachAsync(file.Place, new Attachment { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count }, cancellationToken);
         }
-        catch
+        catch (Exception failure)
         {
-            await storage.DeleteAsync(key, CancellationToken.None);
-            throw;
+            await DropContentAsync(key);
+            if (!content.IsOverLimit || failure is RefusedException)
+                throw;
+
+            logger.LogWarning(failure, "Attachment storage: abandoning {Key}, an upload over the size limit, failed. Check the right to abort multipart uploads.", key);
+            throw new RefusedException(Refusal.AttachmentTooLarge);
         }
     }
 
@@ -69,7 +73,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
         AttachmentMedia media = AttachmentMedia.Of(found.Name);
         string disposition = found.Name.ToContentDisposition(media.Display);
-        AttachmentSource? source = await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
+        AttachmentSourceBase? source = await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
         return source is null ? null : new AttachmentContent(media, disposition, source);
     }
 
@@ -97,6 +101,19 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             if (attachment is { IsDraft: true, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
         }, cancellationToken);
+    }
+
+    /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
+    private async Task DropContentAsync(string key)
+    {
+        try
+        {
+            await storage.DeleteAsync(key, CancellationToken.None);
+        }
+        catch (Exception failure)
+        {
+            logger.LogWarning(failure, "Attachment storage: deleting {Key} after a failed upload failed; the ReleaseAttachmentContent job deletes it.", key);
+        }
     }
 
     /// <summary>Takes <paramref name="attachment" /> off the place it is on, once the caller may; its task's row is held.</summary>

@@ -20,29 +20,14 @@ internal sealed class AzureBlobAttachmentStorage(AzureBlobStorageSettings settin
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken) =>
         await BlobOf(key).UploadAsync(content, true, cancellationToken);
 
-    public async Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await BlobOf(key).OpenReadAsync(cancellationToken: cancellationToken);
-        }
-        catch (RequestFailedException missing) when (missing.ErrorCode == BlobErrorCode.BlobNotFound)
-        {
-            return null;
-        }
-    }
+    public async Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken) =>
+        await UnlessMissingAsync(BlobOf(key).OpenReadAsync(cancellationToken: cancellationToken));
 
-    public async Task<AttachmentSource?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken)
+    public async Task<AttachmentSourceBase?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken)
     {
         BlobClient blob = BlobOf(download.Key);
-        try
-        {
-            await blob.GetPropertiesAsync(cancellationToken: cancellationToken);
-        }
-        catch (RequestFailedException missing) when (missing.ErrorCode == BlobErrorCode.BlobNotFound)
-        {
+        if (await UnlessMissingAsync(blob.GetPropertiesAsync(cancellationToken: cancellationToken)) is null)
             return null;
-        }
 
         BlobSasBuilder link = new(BlobSasPermissions.Read, clock.GetUtcNow().Add(AttachmentDownload.LINK_LIFETIME))
         {
@@ -54,20 +39,25 @@ internal sealed class AzureBlobAttachmentStorage(AzureBlobStorageSettings settin
             CacheControl = AttachmentDownload.CACHE_CONTROL,
         };
         if (blob.CanGenerateSasUri)
-            return AttachmentSource.At(blob.GenerateSasUri(link));
+            return new AttachmentLink(blob.GenerateSasUri(link));
 
         BlobUriBuilder address = new(blob.Uri) { Sas = link.ToSasQueryParameters(await GetDelegationAsync(cancellationToken), blob.AccountName) };
-        return AttachmentSource.At(address.ToUri());
+        return new AttachmentLink(address.ToUri());
     }
 
-    public async Task DeleteAsync(string key, CancellationToken cancellationToken)
+    public async Task DeleteAsync(string key, CancellationToken cancellationToken) =>
+        await UnlessMissingAsync(BlobOf(key).DeleteAsync(cancellationToken: cancellationToken));
+
+    /// <summary>What <paramref name="asked" /> answers; null when there is no such blob.</summary>
+    private static async Task<T?> UnlessMissingAsync<T>(Task<T> asked) where T : class
     {
         try
         {
-            await BlobOf(key).DeleteAsync(cancellationToken: cancellationToken);
+            return await asked;
         }
         catch (RequestFailedException missing) when (missing.ErrorCode == BlobErrorCode.BlobNotFound)
         {
+            return null;
         }
     }
 

@@ -45,7 +45,7 @@ internal sealed class S3AttachmentStorage(S3StorageSettings settings, TimeProvid
         return copy;
     }
 
-    public async Task<AttachmentSource?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken)
+    public async Task<AttachmentSourceBase?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken)
     {
         string path = download.Key.ToStoredPath();
         try
@@ -56,7 +56,6 @@ internal sealed class S3AttachmentStorage(S3StorageSettings settings, TimeProvid
         }
         catch (AmazonS3Exception empty) when (empty.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
         {
-            logger.LogDebug("Attachment storage: object {Key} in bucket {Bucket} is empty.", path, settings.Bucket);
         }
 
         GetPreSignedUrlRequest request = new()
@@ -72,7 +71,7 @@ internal sealed class S3AttachmentStorage(S3StorageSettings settings, TimeProvid
                 CacheControl = AttachmentDownload.CACHE_CONTROL,
             },
         };
-        return AttachmentSource.At(new Uri(await settings.LinkClient.GetPreSignedURLAsync(request)));
+        return new AttachmentLink(new Uri(await settings.LinkClient.GetPreSignedURLAsync(request)));
     }
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken) =>

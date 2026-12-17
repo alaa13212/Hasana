@@ -1,4 +1,5 @@
 using Hasana.Application.Attachments;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -8,14 +9,12 @@ namespace Hasana.Infrastructure.Attachments;
 /// <summary>Asks the storage for one change as the process starts, and logs an error when it cannot be made.</summary>
 internal sealed class AttachmentStorageCheck(IAttachmentStorage storage, IConfiguration configuration, ILogger<AttachmentStorageCheck> logger) : BackgroundService
 {
-    private const string KEY_FORMAT = "N";
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
         try
         {
-            await storage.DeleteAsync(Guid.NewGuid().ToString(KEY_FORMAT), stoppingToken);
+            await storage.DeleteAsync(StorageKeyExtensions.NewStorageKey(), stoppingToken);
         }
         catch (Exception unreachable) when (!stoppingToken.IsCancellationRequested)
         {
