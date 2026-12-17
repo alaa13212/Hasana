@@ -9,10 +9,7 @@ public sealed class TaskDescriptionForm
 {
     public long TaskId { get; set; }
 
-    /// <summary>
-    ///     The description as Markdown; the server keeps it as written but for the names in its mentions, and counts its length without
-    ///     them.
-    /// </summary>
+    /// <summary>The new description as Markdown.</summary>
     [MaxTextLength(Refusal.DescriptionTooLong, TaskItem.MAX_TYPED_DESCRIPTION_LENGTH)]
     public string Description { get; set; } = string.Empty;
 

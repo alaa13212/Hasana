@@ -17,7 +17,6 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Markdig.Syntax;
-using Markdig.Syntax.Inlines;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
@@ -45,37 +44,22 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     public async Task<string> NameForEditingAsync(string markdown, CancellationToken cancellationToken)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
-        Func<MentionKind, LinkInline, string> textOf = await ReadTextsAsync([document], cancellationToken);
-        return document.RewriteMentions(markdown, (kind, link) => textOf(kind, link).EscapeMarkdownLinkText());
+        ReaderMentions mentions = await ReadReaderMentionsAsync([document], cancellationToken);
+        return document.RewriteMentions(markdown, (kind, link) => mentions.TextOf(kind, link).EscapeMarkdownLinkText());
     }
 
     public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<string> texts, int length, CancellationToken cancellationToken)
     {
         MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
-        Func<MentionKind, LinkInline, string> textOf = await ReadTextsAsync(documents, cancellationToken);
-        return documents.Select(document => document.PlainTextNamed(textOf).Trim().CutTo(length)).ToList();
+        ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
+        return documents.Select(document => document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length)).ToList();
     }
 
-    /// <summary>
-    ///     What the brackets of each Hasana link in <paramref name="documents" /> hold for the reader: the item's current name, as
-    ///     <see cref="MentionLink.TextFor" /> writes a person's, or the private words of its kind in their language.
-    /// </summary>
-    private async Task<Func<MentionKind, LinkInline, string>> ReadTextsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken)
-    {
-        Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync(documents, cancellationToken);
-        Func<MentionKind, string> privateWords = await ReadPrivateWordsAsync(cancellationToken);
-        return (kind, link) =>
-        {
-            LinkedItem item = link.ItemOf(kind, items);
-            if (item.PrivateKind is not null || !MentionLink.TryParse(link.Url, out MentionLink target))
-                return privateWords(kind);
-
-            return kind == MentionKind.Person ? target.TextFor(item.Text) : item.Text;
-        };
-    }
+    private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>
+        new(await FindItemsAsync(documents, cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
 
     /// <summary>The words for a private item of each kind, in the reader's language.</summary>
-    private async Task<Func<MentionKind, string>> ReadPrivateWordsAsync(CancellationToken cancellationToken)
+    private async Task<Func<MentionKind, string>> ReadPrivateWordsByKindAsync(CancellationToken cancellationToken)
     {
         long readerId = session.RequirePersonId();
         Language language = await db.People.Where(person => person.Id == readerId).Select(person => person.Language).SingleAsync(cancellationToken);

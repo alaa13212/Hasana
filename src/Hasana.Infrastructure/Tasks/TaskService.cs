@@ -14,12 +14,14 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -56,6 +58,7 @@ internal sealed class TaskService(
     ITaskReviews reviews,
     IPullRequests pullRequests,
     IRichText richText,
+    IMarkdownText markdownText,
     ITeamRights rights,
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
@@ -171,31 +174,28 @@ internal sealed class TaskService(
     public async Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        string description = StoredDescriptionOf(form.Description);
-        string seen = form.PreviousDescription.WithoutMentionNames();
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
+        string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             string previous = task.Description;
             await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
-            if (description == previous)
+            if (description.Value == previous)
                 return;
 
             if (seen != previous)
                 throw new RefusedException(Refusal.DescriptionChanged);
 
-            task.Description = description;
-            await descriptions.RecordAsync(new DescriptionEdit(task, previous, description), cancellationToken);
+            task.Describe(description);
+            await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }
 
     public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
     {
-        if (markdown.Length > TaskItem.MAX_TYPED_DESCRIPTION_LENGTH)
-            throw new RefusedException(Refusal.DescriptionTooLong);
-
-        StoredDescriptionOf(markdown);
-        return await richText.RenderAsync(markdown, cancellationToken);
+        StoredText stored = TextLimit.OF_DESCRIPTION.Store(markdown, markdownText);
+        return await richText.RenderAsync(stored.Value, cancellationToken);
     }
 
     public async Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
@@ -303,13 +303,6 @@ internal sealed class TaskService(
             .ToListAsync(cancellationToken);
         long me = session.RequirePersonId();
         return attachments.ToViews(attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
-    }
-
-    /// <summary>The description as it is stored; refuses with <see cref="Refusal.DescriptionTooLong" /> when that is too long.</summary>
-    private static string StoredDescriptionOf(string typed)
-    {
-        string stored = typed.WithoutMentionNames();
-        return stored.Length <= TaskItem.MAX_DESCRIPTION_LENGTH ? stored : throw new RefusedException(Refusal.DescriptionTooLong);
     }
 
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);

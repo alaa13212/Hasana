@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ public sealed class Draft
     public DraftKind Kind { get; set; }
 
     /// <summary>The text as Markdown, kept as typed but for the names in its mentions.</summary>
-    [StringLength(MAX_TEXT_LENGTH)] public string Text { get; set; } = string.Empty;
+    [StringLength(MAX_TEXT_LENGTH)] public string Text { get; private set; } = string.Empty;
 
     /// <summary>The task's description when the draft was started, which a description draft is compared with; empty for a comment draft.</summary>
     [StringLength(MAX_TEXT_LENGTH)] public string BasedOn { get; set; } = string.Empty;
@@ -44,4 +45,6 @@ public sealed class Draft
 
     /// <summary>The files uploaded for a comment draft.</summary>
     public List<Attachment> Attachments { get; set; } = [];
+
+    public void Write(StoredText text) => Text = text.Value;
 }

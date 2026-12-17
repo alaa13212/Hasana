@@ -27,7 +27,7 @@ public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
     public bool IsByAgent { get; set; }
 
     /// <summary>The comment as Markdown, kept as written but for the names in its mentions.</summary>
-    [StringLength(MAX_BODY_LENGTH)] public string Body { get; set; } = string.Empty;
+    [StringLength(MAX_BODY_LENGTH)] public string Body { get; private set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -41,6 +41,8 @@ public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
     public List<Mention> Mentions { get; set; } = [];
 
     public List<Attachment> Attachments { get; set; } = [];
+
+    public void Write(StoredText body) => Body = body.Value;
 
     /// <summary>Folds the body into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(markdown.TextOf(Body));

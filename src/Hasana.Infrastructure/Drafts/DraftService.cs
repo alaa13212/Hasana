@@ -6,6 +6,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
@@ -17,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Drafts;
 
-internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDraftClearing clearing, IVisibility visibility, ICurrentSession session, IRichText richText, TimeProvider clock) : IDraftService
+internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDraftClearing clearing, IVisibility visibility, ICurrentSession session, IRichText richText, IMarkdownText markdown, TimeProvider clock) : IDraftService
 {
     private const int EXCERPT_LENGTH = 160;
 
@@ -39,17 +40,12 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        if (form.Text.Length <= MaxTypedLengthOf(form.Kind))
-            form.Text = form.Text.WithoutMentionNames();
-
-        if (form.Text.Length > MaxLengthOf(form.Kind))
-            throw new RefusedException(form.Kind == DraftKind.Description ? Refusal.DescriptionTooLong : Refusal.CommentTooLong);
-
+        StoredText text = LimitOf(form.Kind).Store(form.Text, markdown);
         if (session.IsAgent)
             throw new RefusedException(Refusal.UnknownTask);
 
         long version = 0;
-        await changes.ChangeTasksAsync([form.TaskId], async () => version = await KeepAsync(form, cancellationToken), cancellationToken);
+        await changes.ChangeTasksAsync([form.TaskId], async () => version = await KeepAsync(form, text, cancellationToken), cancellationToken);
         return version;
     }
 
@@ -92,29 +88,27 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         return listed.Zip(excerpts, (draft, excerpt) => DraftSummary.From(new ListedDraft(draft, readable[draft.TaskId], excerpt))).ToList();
     }
 
-    private static int MaxTypedLengthOf(DraftKind kind) => kind == DraftKind.Description ? TaskItem.MAX_TYPED_DESCRIPTION_LENGTH : Comment.MAX_TYPED_BODY_LENGTH;
-
-    private static int MaxLengthOf(DraftKind kind) => kind == DraftKind.Description ? TaskItem.MAX_DESCRIPTION_LENGTH : Comment.MAX_BODY_LENGTH;
+    private static TextLimit LimitOf(DraftKind kind) => kind == DraftKind.Description ? TextLimit.OF_DESCRIPTION : TextLimit.OF_COMMENT;
 
     private static Content ContentOf(Draft draft) => new(draft.Kind, draft.Text, draft.Attachments.Count + draft.Links.Count);
 
     private static bool IsChanged(Draft draft, Save save) =>
         draft.Version == 0
-        || draft.Text != save.Form.Text
+        || draft.Text != save.Text.Value
         || !draft.Attachments.Select(file => file.Id).Order().SequenceEqual(save.Files.Select(file => file.Id).Order())
         || !draft.Links.Select(link => (link.Url, link.Name)).SequenceEqual(save.Links.Select(link => (link.Url, link.Name)));
 
     /// <summary>Keeps or removes the caller's draft, with the task rows held; answers the version it stands at, or 0.</summary>
-    private async Task<long> KeepAsync(SaveDraftForm form, CancellationToken cancellationToken)
+    private async Task<long> KeepAsync(SaveDraftForm form, StoredText text, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
         await db.HoldPersonAsync(me, cancellationToken);
         TaskItem task = await RequireTaskAsync(form.TaskId, form.Kind, cancellationToken);
         Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, new DraftQuery { TaskId = form.TaskId, Kind = form.Kind }).SingleOrDefaultAsync(cancellationToken);
         bool isComment = form.Kind == DraftKind.Comment;
-        Save save = new(form, isComment ? await FindFilesAsync(form, draft?.Id, cancellationToken) : [],
+        Save save = new(text, isComment ? await FindFilesAsync(form, draft?.Id, cancellationToken) : [],
             isComment ? form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList() : []);
-        if (new Content(form.Kind, form.Text, save.Files.Count + save.Links.Count).IsNothingOn(task))
+        if (new Content(form.Kind, text.Value, save.Files.Count + save.Links.Count).IsNothingOn(task))
         {
             if (draft is not null)
                 await clearing.RemoveAsync(draft, cancellationToken);
@@ -142,7 +136,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
 
         if (isChanged)
         {
-            draft.Text = form.Text;
+            draft.Write(save.Text);
             draft.Links = save.Links;
             draft.Version++;
             draft.UpdatedAt = clock.GetUtcNow();
@@ -186,5 +180,5 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
     }
 
     /// <summary>A save of a draft: what the caller sent, the task, and the files and links that stand.</summary>
-    private readonly record struct Save(SaveDraftForm Form, List<Attachment> Files, List<DraftLink> Links);
+    private readonly record struct Save(StoredText Text, List<Attachment> Files, List<DraftLink> Links);
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
@@ -51,6 +52,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
             await db.SaveChangesAsync(Ct);
         }
 
+        await StartSecretIdsApartAsync();
         long project = await _mona.CreateProjectAsync("Spring release", art);
         _task = await _mona.QuickAddAsync(project, "Sketch the hero");
         _secretProject = await _mona.CreateProjectAsync(SECRET_PROJECT, (air, ProjectVisibility.Private));
@@ -73,8 +75,8 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
         string sent = JsonSerializer.Serialize(detail) + JsonSerializer.Serialize(comments);
         Assert.DoesNotContain("eppelin", sent);
         Assert.DoesNotContain("hasana:", sent);
-        Assert.DoesNotContain($"/projects/{_secretProject}", sent);
-        Assert.DoesNotContain($"attachments/{_secretFile}", sent);
+        foreach (long id in new[] { _secretProject, _secretTask, _secretFile })
+            Assert.DoesNotContain(id.ToString(CultureInfo.InvariantCulture), sent);
         Assert.Contains("mention-private", detail.DescriptionHtml);
     }
 
@@ -109,6 +111,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     [InlineData("# [**SECRET** `SECRET`](hasana:task/7)", "# [](hasana:task/7)")]
     [InlineData("[SECRET](hasana:task/SECRET)", "[](hasana:task/0)")]
     [InlineData("[see][docs]\n\n[docs]: https://example.com/?ref=hasana:task/1", "[see][docs]\n\n[docs]: https://example.com/?ref=hasana:task/1")]
+    [InlineData("[see][docs]\n\n[docs]: https://example.com \"hasana:task/7\"", "[see][docs]\n\n[docs]: https://example.com \"hasana:task/7\"")]
     [InlineData("`[a](hasana:task/7)` [b](https://example.com \"c\")\n\n    [d](hasana:task/7)", "`[a](hasana:task/7)` [b](https://example.com \"c\")\n\n    [d](hasana:task/7)")]
     public async Task A_stored_description_comment_and_draft_hold_no_name_or_title_of_a_mention(string typed, string stored)
     {
@@ -165,6 +168,57 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
 
         Assert.Single(await HistoryAsync(), entry => entry.Kind == ActivityKind.DescriptionChanged);
         Assert.Equal(notices, await NoticeCountAsync());
+    }
+
+    [Fact]
+    public async Task Renaming_a_mentioned_item_while_the_description_is_open_leaves_the_unchanged_save_without_entry_or_notice()
+    {
+        await _mona.DescribeAsync(_task, $"[x](hasana:task/{_secretTask}) [x](hasana:person/{_huda.Id})");
+        string opened = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Description;
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
+        int notices = await NoticeCountAsync();
+
+        await _mona.RenameAsync(_secretTask, "Renamed");
+        await SaveAsync(_mona, (opened, opened));
+
+        Assert.Single(await HistoryAsync(), entry => entry.Kind == ActivityKind.DescriptionChanged);
+        Assert.Equal(notices, await NoticeCountAsync());
+    }
+
+    [Fact]
+    public async Task View_changes_leaves_out_a_change_to_bracket_text()
+    {
+        await _mona.DescribeAsync(_task, $"[x](hasana:task/{_secretTask})\n\nFirst");
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
+        await _mona.DescribeAsync(_task, $"[other](hasana:task/{_secretTask})\n\nSecond");
+        ActivityView latest = (await HistoryAsync()).Where(entry => entry.Kind == ActivityKind.DescriptionChanged).MaxBy(entry => entry.At)!;
+
+        DescriptionDiff diff = await _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetDescriptionChangesAsync(_task, latest.RevisionId!.Value, Ct);
+
+        string changed = JsonSerializer.Serialize(diff.Lines.Where(line => line.Kind != DiffKind.Same));
+        Assert.Contains("Second", changed);
+        Assert.DoesNotContain("eppelin", changed);
+        Assert.DoesNotContain("other", JsonSerializer.Serialize(diff));
+    }
+
+    [Theory]
+    [InlineData("![shot](hasana:attachment/{0})", true)]
+    [InlineData("[shot](hasana:attachment/{0})\n\n![](hasana:attachment/{0})", true)]
+    [InlineData("See ![shot](hasana:attachment/{0})", false)]
+    [InlineData("[x](hasana:task/{1}) ![shot](hasana:attachment/{0})", false)]
+    public async Task A_deleted_comment_of_only_its_own_files_keeps_the_note_in_both_places(string typed, bool isWordless)
+    {
+        long file = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _task, IsForComment = true }, "hero.png");
+        long other = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _task, IsForComment = true }, "other.png");
+        string body = string.Format(CultureInfo.InvariantCulture, typed, file, _secretTask);
+        long comment = await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body, AttachmentIds = [file, other] }, Ct);
+        await new AttachmentCalls(_workspace, _mona).Service.RemoveAsync(other, Ct);
+        await Comments(_mona).DeleteCommentAsync(comment, Ct);
+
+        IReadOnlyList<DeletedItem> deleted = await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).GetDeletedAsync(Ct);
+
+        Assert.Equal(isWordless, deleted.Single(item => item.Kind == DeletedKind.Comment).Name.Length == 0);
+        Assert.Equal(isWordless, deleted.Single(item => item.Kind == DeletedKind.Attachment).DeletedWithin!.Name.Length == 0);
     }
 
     [Fact]
@@ -226,6 +280,14 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
 
         Assert.Contains(deleted, item => item.Name == $"Ask #{_secretTask} Renamed");
         Assert.Equal($"See #{_secretTask} Renamed", deleted.Single(item => item.Kind == DeletedKind.Attachment).DeletedWithin!.Name);
+    }
+
+    /// <summary>Numbers what is made next in the millions, so an id is not found by chance in a response.</summary>
+    private async Task StartSecretIdsApartAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE projects ALTER COLUMN id RESTART WITH 7310001; ALTER TABLE tasks ALTER COLUMN id RESTART WITH 8420001; ALTER TABLE attachments ALTER COLUMN id RESTART WITH 9530001;", Ct);
     }
 
     private string Secrets() => $"[{SECRET_TASK}](hasana:task/{_secretTask}) [{SECRET_PROJECT}](hasana:project/{_secretProject}) ![{SECRET_FILE}](hasana:attachment/{_secretFile})";

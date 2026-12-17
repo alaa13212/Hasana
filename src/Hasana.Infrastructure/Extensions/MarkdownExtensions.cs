@@ -83,6 +83,20 @@ internal static class MarkdownExtensions
         return text.ToString();
     }
 
+    /// <summary>Whether <paramref name="markdown" /> says anything besides showing or linking the files of <paramref name="fileIds" />.</summary>
+    public static bool HasWordsBesides(this string markdown, IReadOnlyCollection<long> fileIds)
+    {
+        MarkdownDocument document = markdown.ParseMarkdown();
+        foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
+        {
+            if (MentionLink.TryParse(link.Url, out MentionLink target) && target.Kind == MentionKind.Attachment && fileIds.Contains(target.Id))
+                link.Remove();
+        }
+
+        return document.Descendants<LinkInline>().Any(link => MentionLink.TryParseKind(link.Url, out _))
+               || !string.IsNullOrWhiteSpace(document.PlainText(isMentionKept: true));
+    }
+
     /// <summary>The ids of the attachments the document links to or shows, each once.</summary>
     public static long[] AttachmentIds(this MarkdownDocument document) => document.Descendants<LinkInline>()
         .Select(link => MentionLink.TryParse(link.Url, out MentionLink target) && target.Kind == MentionKind.Attachment ? target.Id : 0)
@@ -126,14 +140,14 @@ internal static class MarkdownExtensions
     ///     <paramref name="markdown" /> with every Hasana link written as an inline link or image of its address around the text
     ///     <paramref name="textOf" /> answers, so it has no title, and every link definition that holds a Hasana address left out.
     /// </summary>
-    public static string RewriteMentions(this MarkdownDocument document, string markdown, Func<MentionKind, LinkInline, string> textOf) =>
+    public static string RewriteMentions(this MarkdownDocument document, string markdown, MentionText textOf) =>
         document.ReplaceMentions(markdown, (kind, link) => $"{(link.IsImage ? "!" : string.Empty)}[{textOf(kind, link)}]({AddressOf(kind, link)})");
 
     /// <summary><paramref name="markdown" /> as it is stored: no Hasana link keeps the text in its brackets or a title.</summary>
     public static string WithoutMentionNames(this string markdown) => markdown.ParseMarkdown().RewriteMentions(markdown, (_, _) => string.Empty);
 
     /// <summary>The plain text of the document, with every Hasana link reading as the text <paramref name="textOf" /> answers.</summary>
-    public static string PlainTextNamed(this MarkdownDocument document, Func<MentionKind, LinkInline, string> textOf)
+    public static string PlainTextNamed(this MarkdownDocument document, MentionText textOf)
     {
         foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
         {
@@ -150,7 +164,7 @@ internal static class MarkdownExtensions
     private static string AddressOf(MentionKind kind, LinkInline link) =>
         (MentionLink.TryParse(link.Url, out MentionLink target) ? target : new MentionLink(kind, 0)).ToAddress();
 
-    private static string ReplaceMentions(this MarkdownDocument document, string markdown, Func<MentionKind, LinkInline, string> replacementOf)
+    private static string ReplaceMentions(this MarkdownDocument document, string markdown, MentionText replacementOf)
     {
         List<SpanReplacement> found = new();
         foreach (LinkInline link in document.Descendants<LinkInline>())
