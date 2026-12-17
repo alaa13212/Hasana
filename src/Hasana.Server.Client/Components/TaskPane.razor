@@ -206,7 +206,7 @@
                                 <RichTextView Html="@task.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" class="task-description rich-text"/>
                             </div>
                         }
-                        <RichTextField Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
+                        <RichTextField @ref="_descriptionEditor" Id="task-description" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
                                        ImagePlace="@(new AttachmentPlace { TaskId = TaskId })" OnImageSent="ReloadPaneAsync" @bind-Value="_description.Description"/>
                     </FormSection>
                 </RefusalForm>
@@ -259,6 +259,7 @@
     private DraftKeeper _keeper = null!;
     private bool _isDraftOutdated;
     private TaskFeed? _feed;
+    private RichTextField? _descriptionEditor;
     private TaskDetail? _task;
     private TaskDetail? _parent;
     private IReadOnlyList<PersonSummary> _people = [];
@@ -373,6 +374,9 @@
         bool couldEdit = _task is { CanEdit: true };
         if (!await FetchAsync())
             return;
+
+        if (_descriptionEditor is not null)
+            await _descriptionEditor.RefreshPreviewAsync();
 
         if (wasMissing)
         {

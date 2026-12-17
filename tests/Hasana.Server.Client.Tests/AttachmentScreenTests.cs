@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -11,6 +12,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -23,9 +25,11 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
     private readonly StubBrowserFiles _files = new();
     private readonly StubBrowserTextArea _textAreas = new();
+    private readonly StubChangeFeed _changes = new();
 
     public AttachmentScreenTests()
     {
+        Services.AddSingleton<IChangeFeed>(_changes);
         Services.AddSingleton<IBrowserFiles>(_files);
         Services.AddSingleton<IBrowserTextArea>(_textAreas);
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
@@ -126,6 +130,24 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         pane.Find("#comment-attach-file").Change("hero.png");
 
         Assert.Equal(scanning, pane.Find("#comment-file-31 .scan-state").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("#task-description", LiveItemKind.Task)]
+    [InlineData("#comment-body", LiveItemKind.Drafts)]
+    public async Task A_picture_that_is_scanned_clears_in_an_open_preview_by_itself(string editor, LiveItemKind kind)
+    {
+        UseLanguage("en");
+        Previews("<span class=\"mention mention-blocked mention-blocked-image\" data-scan=\"Scanning\">hero.png</span>");
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(editor).Input("![hero.png](hasana:attachment/31)");
+        pane.Find($"{editor}-preview").Click();
+
+        Previews("<img src=\"/api/v1/attachments/31\" alt=\"hero.png\">");
+        long id = kind == LiveItemKind.Task ? TASK : DefaultServerAnswers.ADMIN.Id;
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(kind, id)));
+
+        Assert.NotNull(pane.Find($"{editor}-rendered img"));
     }
 
     [Theory]
@@ -268,5 +290,11 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
     }
 
-    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
+    private void Previews(string html)
+    {
+        Server.Answer<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default), html);
+        Server.Answer<ICommentService, string>(service => service.PreviewCommentAsync(default!, default), html);
+    }
+
+    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
 }

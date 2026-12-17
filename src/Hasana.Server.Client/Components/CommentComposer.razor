@@ -27,7 +27,7 @@
 <fieldset class="contents" disabled="@(!_keeper.CanTakeTyping)">
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
     <FormSection>
-        <RichTextField Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
+        <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
                        ImagePlace="Place" OnImageSent="KeepImageAsync" @bind-Value="_form.Body"/>
         <MentionPicker ProjectId="ProjectId" OnPicked="Mention"/>
     </FormSection>
@@ -70,6 +70,7 @@
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
     private DraftKeeper _keeper = null!;
+    private RichTextField? _editor;
     private IReadOnlyDictionary<long, ScanState> _blocked = new Dictionary<long, ScanState>();
 
     /// <summary>The id of the task the comment is written on.</summary>
@@ -154,6 +155,8 @@
     {
         await _keeper.FollowAsync();
         await ReadScansAsync();
+        if (_editor is not null)
+            await _editor.RefreshPreviewAsync();
     }
 
     private async Task ReadScansAsync()
