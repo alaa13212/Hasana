@@ -68,12 +68,17 @@ public sealed class LanguageTests
         Assert.DoesNotMatch(ARABIC_INDIC_DIGITS, date + number);
     }
 
-    [Fact]
-    public void Arabic_keeps_its_own_number_separators()
+    [Theory]
+    [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
+    public void Every_language_writes_the_same_number_separators_on_every_platform(string code)
     {
-        NumberFormatInfo arabic = Language.ARABIC.CreateCulture().NumberFormat;
+        CultureInfo culture = Language.Find(code)!.CreateCulture();
 
-        Assert.Equal(CultureInfo.GetCultureInfo("ar").NumberFormat.NumberDecimalSeparator, arabic.NumberDecimalSeparator);
+        NumberFormatInfo format = culture.NumberFormat;
+
+        Assert.Equal("1,000.4", 1000.4.ToString("N1", culture));
+        Assert.Equal((".", ","), (format.PercentDecimalSeparator, format.PercentGroupSeparator));
+        Assert.Equal((".", ","), (format.CurrencyDecimalSeparator, format.CurrencyGroupSeparator));
     }
 
     [Theory]

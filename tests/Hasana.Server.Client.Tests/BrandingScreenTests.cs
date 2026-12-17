@@ -52,7 +52,7 @@ public sealed class BrandingScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Branding", "Contrast 1.4 to 1. At least 4.5 to 1 is needed.")]
-    [InlineData("ar", "الهوية البصرية", "التباين 1\u066B4 إلى 1، والمطلوب 4\u066B5 إلى 1 على الأقل.")]
+    [InlineData("ar", "الهوية البصرية", "التباين 1.4 إلى 1، والمطلوب 4.5 إلى 1 على الأقل.")]
     public void A_faint_colour_shows_its_contrast_and_a_shade_to_take_with_one_click(string code, string heading, string contrast)
     {
         UseLanguage(code);
