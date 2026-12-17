@@ -256,6 +256,7 @@
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
     private bool _isDraftOutdated;
+    private string _storedDescription = string.Empty;
     private TaskFeed? _feed;
     private RichTextField? _descriptionEditor;
     private TaskDetail? _task;
@@ -403,7 +404,7 @@
         if (!_task.CanEdit)
             _keeper.Stop();
 
-        if (_task.Description == _description.PreviousDescription)
+        if (_task.StoredDescription == _storedDescription)
             return;
 
         if (_descriptionGuard.ShouldFill(_task.Description, _description.Description))
@@ -414,6 +415,7 @@
         else
         {
             _description.PreviousDescription = _task.Description;
+            _storedDescription = _task.StoredDescription;
             _isDescriptionOvertaken = true;
             _isDraftOutdated = false;
         }
@@ -496,6 +498,7 @@
         _description.Description = _task.Description;
         _description.PreviousDescription = _task.Description;
         _descriptionGuard.Filled(_task.Description);
+        _storedDescription = _task.StoredDescription;
         _isDescriptionOvertaken = false;
     }
 

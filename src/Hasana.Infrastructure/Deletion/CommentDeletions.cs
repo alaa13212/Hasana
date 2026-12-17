@@ -4,12 +4,13 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted comments.</summary>
-internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes, ITaskRemoval removal, IDeletedContainers containers) : IDeletedKindHandler
+internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
 {
     /// <summary>How many characters of a comment the deleted list shows.</summary>
     public const int EXCERPT_LENGTH = 80;
@@ -23,7 +24,7 @@ internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes,
             .Select(comment => new
             {
                 comment.Id,
-                Body = comment.Body.Length > EXCERPT_LENGTH ? comment.Body.Substring(0, EXCERPT_LENGTH) : comment.Body,
+                comment.Body,
                 comment.TaskId,
                 Within = comment.Task.Name,
                 comment.Task.ProjectId,
@@ -32,7 +33,8 @@ internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes,
             })
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.TaskId).Distinct().ToArray(), cancellationToken);
-        return rows.Select(row => DeletedItem.From(Kind, new DeletedRow(row.Id, row.Body, row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) })).ToList();
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => row.Body).ToList(), EXCERPT_LENGTH, cancellationToken);
+        return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedRow(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) })).ToList();
     }
 
     public async Task RestoreAsync(long id, CancellationToken cancellationToken)

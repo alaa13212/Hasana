@@ -112,26 +112,57 @@ internal static class MarkdownExtensions
     ///     <paramref name="names" /> or, for a private item, by the mark of its kind, and every link definition that holds a Hasana address
     ///     left out. <paramref name="document" /> is the syntax tree of <paramref name="markdown" />.
     /// </summary>
-    public static string NameMentions(this MarkdownDocument document, string markdown, MentionNames names) =>
-        ReplaceSpans(markdown, Outermost(MentionReplacements(document, names)));
-
-    private static List<SpanReplacement> MentionReplacements(MarkdownDocument document, MentionNames names)
+    public static string NameMentions(this MarkdownDocument document, string markdown, MentionNames names)
     {
         Mentioned mentioned = new(names.Items);
+        return document.ReplaceMentions(markdown, (kind, link) =>
+        {
+            LinkedItem item = mentioned.Show(kind, link);
+            return item.PrivateKind is null ? names.Marks.NameStart + item.Text + names.Marks.NameEnd : names.Marks.Of(kind);
+        });
+    }
+
+    /// <summary>
+    ///     <paramref name="markdown" /> with every Hasana link written as an inline link or image of its address around the text
+    ///     <paramref name="textOf" /> answers, so it has no title, and every link definition that holds a Hasana address left out.
+    /// </summary>
+    public static string RewriteMentions(this MarkdownDocument document, string markdown, Func<MentionKind, LinkInline, string> textOf) =>
+        document.ReplaceMentions(markdown, (kind, link) => $"{(link.IsImage ? "!" : string.Empty)}[{textOf(kind, link)}]({AddressOf(kind, link)})");
+
+    /// <summary><paramref name="markdown" /> as it is stored: no Hasana link keeps the text in its brackets or a title.</summary>
+    public static string WithoutMentionNames(this string markdown) => markdown.ParseMarkdown().RewriteMentions(markdown, (_, _) => string.Empty);
+
+    /// <summary>The plain text of the document, with every Hasana link reading as the text <paramref name="textOf" /> answers.</summary>
+    public static string PlainTextNamed(this MarkdownDocument document, Func<MentionKind, LinkInline, string> textOf)
+    {
+        foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
+        {
+            if (MentionLink.TryParseKind(link.Url, out MentionKind kind))
+                link.ReplaceBy(new LiteralInline(textOf(kind, link)), false);
+        }
+
+        return document.PlainText(isMentionKept: true);
+    }
+
+    /// <summary>What the link shows of an item in <paramref name="items" />; a private item when it shows none.</summary>
+    public static LinkedItem ItemOf(this LinkInline link, MentionKind kind, IReadOnlyDictionary<MentionLink, LinkedItem> items) => new Mentioned(items).Show(kind, link);
+
+    private static string AddressOf(MentionKind kind, LinkInline link) =>
+        (MentionLink.TryParse(link.Url, out MentionLink target) ? target : new MentionLink(kind, 0)).ToAddress();
+
+    private static string ReplaceMentions(this MarkdownDocument document, string markdown, Func<MentionKind, LinkInline, string> replacementOf)
+    {
         List<SpanReplacement> found = new();
         foreach (LinkInline link in document.Descendants<LinkInline>())
         {
-            if (!MentionLink.TryParseKind(link.Url, out MentionKind kind))
-                continue;
-
-            LinkedItem item = mentioned.Show(kind, link);
-            found.Add(new SpanReplacement(link.Span, item.PrivateKind is null ? names.Marks.NameStart + item.Text + names.Marks.NameEnd : names.Marks.Of(kind)));
+            if (MentionLink.TryParseKind(link.Url, out MentionKind kind))
+                found.Add(new SpanReplacement(link.Span, replacementOf(kind, link)));
         }
 
         foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url)))
             found.Add(new SpanReplacement(definition.Span, string.Empty));
 
-        return found;
+        return ReplaceSpans(markdown, Outermost(found));
     }
 
     private static List<SpanReplacement> Outermost(List<SpanReplacement> found)

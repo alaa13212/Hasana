@@ -306,7 +306,7 @@ public sealed class DeletionTests(PostgresContainer postgres) : IAsyncLifetime
         await _adminDeletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Comment, Id = mine }, Ct);
         await monaComments.RestoreCommentAsync(other, Ct);
 
-        Assert.Equal(["Mine", "Second"], (await monaComments.GetCommentsAsync(task, Ct)).Where(view => !view.IsDeleted).Select(view => view.Body));
+        Assert.Equal(["<p>Mine</p>\n", "<p>Second</p>\n"], (await monaComments.GetCommentsAsync(task, Ct)).Where(view => !view.IsDeleted).Select(view => view.BodyHtml));
         Assert.Empty(await _adminDeletion.GetDeletedAsync(Ct));
     }
 

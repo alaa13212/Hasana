@@ -140,8 +140,8 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
     [
-        new CommentView(1, HUDA_AL_HARBI, "Looks **good**", "<p>Looks <strong>good</strong></p>", POSTED, false, false),
-        new CommentView(2, MONA_AL_SAUD, "Mine", "<p>Mine</p>", POSTED.AddHours(1), false, true),
+        new CommentView(1, HUDA_AL_HARBI, "<p>Looks <strong>good</strong></p>", POSTED, false, false),
+        new CommentView(2, MONA_AL_SAUD, "<p>Mine</p>", POSTED.AddHours(1), false, true),
     ];
 
     public static readonly IReadOnlyList<InboxItemView> INBOX_ITEMS =

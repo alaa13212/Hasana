@@ -85,7 +85,8 @@ internal sealed class TaskService(
 
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
         DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
-        return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
+        return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name,
+            canChange ? await richText.NameForEditingAsync(task.Description, cancellationToken) : string.Empty,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             canChange, subtasks,
             SummaryOf(task.Assignee), await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
@@ -106,7 +107,7 @@ internal sealed class TaskService(
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
-            task.PendingTypeName);
+            task.PendingTypeName, canChange ? task.Description : string.Empty);
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -170,27 +171,30 @@ internal sealed class TaskService(
     public async Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        string description = StoredDescriptionOf(form.Description);
+        string seen = form.PreviousDescription.WithoutMentionNames();
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             string previous = task.Description;
             await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
-            if (form.Description == previous)
+            if (description == previous)
                 return;
 
-            if (form.PreviousDescription != previous)
+            if (seen != previous)
                 throw new RefusedException(Refusal.DescriptionChanged);
 
-            task.Description = form.Description;
-            await descriptions.RecordAsync(new DescriptionEdit(task, previous, form.Description), cancellationToken);
+            task.Description = description;
+            await descriptions.RecordAsync(new DescriptionEdit(task, previous, description), cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }
 
     public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
     {
-        if (markdown.Length > TaskItem.MAX_DESCRIPTION_LENGTH)
+        if (markdown.Length > TaskItem.MAX_TYPED_DESCRIPTION_LENGTH)
             throw new RefusedException(Refusal.DescriptionTooLong);
 
+        StoredDescriptionOf(markdown);
         return await richText.RenderAsync(markdown, cancellationToken);
     }
 
@@ -299,6 +303,13 @@ internal sealed class TaskService(
             .ToListAsync(cancellationToken);
         long me = session.RequirePersonId();
         return attachments.ToViews(attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
+    }
+
+    /// <summary>The description as it is stored; refuses with <see cref="Refusal.DescriptionTooLong" /> when that is too long.</summary>
+    private static string StoredDescriptionOf(string typed)
+    {
+        string stored = typed.WithoutMentionNames();
+        return stored.Length <= TaskItem.MAX_DESCRIPTION_LENGTH ? stored : throw new RefusedException(Refusal.DescriptionTooLong);
     }
 
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);

@@ -14,6 +14,9 @@ public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
 {
     public const int MAX_BODY_LENGTH = 20_000;
 
+    /// <summary>The longest comment as a person sends it, with the names in its mentions.</summary>
+    public const int MAX_TYPED_BODY_LENGTH = MAX_BODY_LENGTH * 40;
+
     public long Id { get; set; }
 
     public long TaskId { get; set; }
@@ -23,7 +26,7 @@ public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
     /// <summary>Whether the author's agent wrote the comment for them.</summary>
     public bool IsByAgent { get; set; }
 
-    /// <summary>The comment as Markdown, kept as written.</summary>
+    /// <summary>The comment as Markdown, kept as written but for the names in its mentions.</summary>
     [StringLength(MAX_BODY_LENGTH)] public string Body { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }

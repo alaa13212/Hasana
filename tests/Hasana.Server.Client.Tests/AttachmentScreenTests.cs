@@ -307,6 +307,20 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Equal("See  and ![x](hasana:attachment/311)", pane.Find("#comment-body").GetAttribute("value"));
     }
 
+    [Fact]
+    public void A_file_taken_off_leaves_the_text_also_where_its_name_holds_escaped_brackets()
+    {
+        UseLanguage("en");
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#comment-attach-file").Change("hero.png");
+        pane.Find("#comment-body").Input("See ![hero \\[2\\].png](hasana:attachment/31) now");
+
+        pane.Find("#drop-comment-file-31").Click();
+
+        Assert.Equal("See  now", pane.Find("#comment-body").GetAttribute("value"));
+    }
+
     [Theory]
     [InlineData("en", "Approved before the attachments changed", "attached hero.png to the review")]
     [InlineData("ar", "وافق قبل تغيّر المرفقات", "أرفق hero.png بالمراجعة")]

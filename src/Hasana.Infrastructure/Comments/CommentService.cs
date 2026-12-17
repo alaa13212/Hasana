@@ -30,7 +30,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
         foreach (Comment comment in comments)
         {
             string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(new CommentView(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), comment.Body, html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me,
+            views.Add(new CommentView(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me,
                 comment.IsDeleted ? [] : comment.Attachments.ToViews(_ => comment.AuthorId == me)));
         }
 
@@ -52,6 +52,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(new NewCommentForm { Body = markdown });
+        CommentText.StoredOf(markdown);
         return await richText.RenderAsync(markdown, cancellationToken);
     }
 

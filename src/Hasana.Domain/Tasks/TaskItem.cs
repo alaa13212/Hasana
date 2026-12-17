@@ -23,6 +23,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     public const int MAX_DESCRIPTION_LENGTH = 100_000;
 
+    /// <summary>The longest description as a person sends it, with the names in its mentions.</summary>
+    public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * 40;
+
     public long Id { get; set; }
 
     /// <summary>The id of the project that owns the task, whose team's rights govern it; a subtask belongs to its parent's project.</summary>

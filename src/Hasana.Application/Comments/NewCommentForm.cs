@@ -12,7 +12,7 @@ public sealed class NewCommentForm : ICompositeForm
     public long TaskId { get; set; }
 
     [NotBlank(Refusal.MissingComment, Unless = nameof(HasAttachments))]
-    [MaxTextLength(Refusal.CommentTooLong, Comment.MAX_BODY_LENGTH)]
+    [MaxTextLength(Refusal.CommentTooLong, Comment.MAX_TYPED_BODY_LENGTH)]
     public string Body { get; set; } = string.Empty;
 
     /// <summary>The ids of the files the caller uploaded for this comment.</summary>

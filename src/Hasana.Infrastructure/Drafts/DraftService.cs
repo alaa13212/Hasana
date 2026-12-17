@@ -11,12 +11,13 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Drafts;
 
-internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDraftClearing clearing, IVisibility visibility, ICurrentSession session, TimeProvider clock) : IDraftService
+internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDraftClearing clearing, IVisibility visibility, ICurrentSession session, IRichText richText, TimeProvider clock) : IDraftService
 {
     private const int EXCERPT_LENGTH = 160;
 
@@ -29,12 +30,18 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         long me = session.RequirePersonId();
         Draft? draft = await db.Drafts.AsNoTracking().Include(item => item.Attachments)
             .Of(me, query).SingleOrDefaultAsync(cancellationToken);
-        return new FoundDraft(draft is null || ContentOf(draft).IsNothingOn(task) ? null : DraftView.From(draft, task));
+        if (draft is null || ContentOf(draft).IsNothingOn(task))
+            return new FoundDraft(null);
+
+        return new FoundDraft(DraftView.From(draft, task) with { Text = await richText.NameForEditingAsync(draft.Text, cancellationToken) });
     }
 
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        if (form.Text.Length <= MaxTypedLengthOf(form.Kind))
+            form.Text = form.Text.WithoutMentionNames();
+
         if (form.Text.Length > MaxLengthOf(form.Kind))
             throw new RefusedException(form.Kind == DraftKind.Description ? Refusal.DescriptionTooLong : Refusal.CommentTooLong);
 
@@ -72,22 +79,22 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         long[] taskIds = drafts.Select(item => item.TaskId).Distinct().ToArray();
         Dictionary<long, TaskItem> readable = await db.Tasks.AsNoTracking().Include(task => task.Project).Where(scope.Tasks).Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
-        List<DraftSummary> summaries = new();
+        List<Draft> listed = new();
         foreach (Draft draft in drafts)
         {
             if (!readable.TryGetValue(draft.TaskId, out TaskItem? task) || ContentOf(draft).IsNothingOn(task) || (draft.Kind == DraftKind.Description && !await tasks.CanChangeAsync(task, cancellationToken)))
                 continue;
 
-            summaries.Add(DraftSummary.From(new ListedDraft(draft, task, ExcerptOf(draft))));
+            listed.Add(draft);
         }
 
-        return summaries;
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(listed.Select(draft => draft.Text).ToList(), EXCERPT_LENGTH, cancellationToken);
+        return listed.Zip(excerpts, (draft, excerpt) => DraftSummary.From(new ListedDraft(draft, readable[draft.TaskId], excerpt))).ToList();
     }
 
-    private static int MaxLengthOf(DraftKind kind) => kind == DraftKind.Description ? TaskItem.MAX_DESCRIPTION_LENGTH : Comment.MAX_BODY_LENGTH;
+    private static int MaxTypedLengthOf(DraftKind kind) => kind == DraftKind.Description ? TaskItem.MAX_TYPED_DESCRIPTION_LENGTH : Comment.MAX_TYPED_BODY_LENGTH;
 
-    /// <summary>The start of the draft's text in plain words, a mention reading as its own words.</summary>
-    private static string ExcerptOf(Draft draft) => draft.Text.ParseMarkdown().PlainText(isMentionKept: true).Trim().CutTo(EXCERPT_LENGTH);
+    private static int MaxLengthOf(DraftKind kind) => kind == DraftKind.Description ? TaskItem.MAX_DESCRIPTION_LENGTH : Comment.MAX_BODY_LENGTH;
 
     private static Content ContentOf(Draft draft) => new(draft.Kind, draft.Text, draft.Attachments.Count + draft.Links.Count);
 

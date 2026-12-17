@@ -8,7 +8,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>A task as its pane shows it, its subtasks by section with those in no section first; <c>ProjectName</c> is null when the caller may not read the owning project, <c>RequestChain</c> while nobody handed the task off; <c>IsToReassign</c> when the open task's assignee has left its team.</summary>
+/// <summary>A task as its pane shows it, its subtasks by section with those in no section first; <c>ProjectName</c> is null when the caller may not read the owning project, <c>RequestChain</c> while nobody handed the task off; <c>IsToReassign</c> when the open task's assignee has left its team; the descriptions are empty for who may not change it, and only <c>StoredDescription</c> leaves out mention names.</summary>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects, is the assignee, or leads or dispatches the assignee team.</param>
 /// <param name="CanReturn">Whether the caller is the assignee and the task is open.</param>
 public sealed record TaskDetail(
@@ -50,7 +50,8 @@ public sealed record TaskDetail(
     bool IsLate = false,
     bool CanDelete = false,
     DuePauseView? Pause = null,
-    string? StatusName = null)
+    string? StatusName = null,
+    string StoredDescription = "")
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

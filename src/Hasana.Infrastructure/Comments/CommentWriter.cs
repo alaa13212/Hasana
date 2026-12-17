@@ -17,7 +17,7 @@ internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices,
     public async Task<Comment> AddAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), IsByAgent = session.IsAgent, Body = form.Body.Trim(), CreatedAt = clock.GetUtcNow() };
+        Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), IsByAgent = session.IsAgent, Body = CommentText.StoredOf(form.Body), CreatedAt = clock.GetUtcNow() };
         added.Mentions.AddRange(added.Body.Mentions().Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);

@@ -236,7 +236,7 @@ Text with formatting, such as a task's description, stored as CommonMark Markdow
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
 _Avoid_: Tag, @-name
 
 **Comment**:
@@ -304,7 +304,7 @@ The check ClamAV makes of each file uploaded while the install names one; files 
 _Avoid_: Virus check, quarantine
 
 **Draft**:
-Text a person has typed in a task's description or in a new comment, with the files and links added to that comment, and not yet saved or posted. It is kept on the server for them alone, autosaved and restored on any of their devices, never searched, and never seen by an Agent. A person has at most one of each on a task, and the latest autosave wins. It goes when it is saved or posted, thrown away (which asks first) or cleared back to nothing or to the saved description, and never expires. It is hidden while its author cannot read the task, a description draft also while they may not change it, and returns with that right. The Home page lists them.
+Text a person has typed in a task's description or in a new comment, with the files and links added to that comment, and not yet saved or posted. It is kept on the server for them alone, autosaved and restored on any of their devices, never searched, and never seen by an Agent. A person has at most one of each on a task, and the latest autosave wins. It goes when it is saved or posted, thrown away (which asks first) or cleared back to nothing or to the saved description, and never expires. It is hidden while its author cannot read the task, a description draft also while they may not change it, and returns with that right. A restored draft names its Mentions for its author as the editor does. The Home page lists them.
 _Avoid_: Unsaved changes, Autosave
 
 **Deleted**:

@@ -435,11 +435,49 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
 
         Assert.Equal("Rig the villain", pane.Find("#task-description").GetAttribute("value"));
         Assert.Empty(pane.FindAll("#task-description-changed"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task A_renamed_mention_raises_no_note_that_the_description_changed(string code)
+    {
+        UseLanguage(code);
+        TaskDetail opened = DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "[Old](hasana:task/7)", StoredDescription = "[](hasana:task/7)" };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), opened);
+        IRenderedComponent<TaskPane> pane = Show(21);
+        pane.Find("#task-description").Input("[Old](hasana:task/7) typed");
+
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), opened with { Description = "[New](hasana:task/7)" });
+        await ChangeElsewhereAsync(pane, 21);
+
+        Assert.Empty(pane.FindAll("#task-description-changed"));
+        Assert.Equal("[Old](hasana:task/7) typed", pane.Find("#task-description").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task The_editor_comes_and_goes_with_the_right_to_change_the_task()
+    {
+        UseLanguage("en");
+        TaskDetail reading = DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, Description = string.Empty };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), reading);
+        IRenderedComponent<TaskPane> pane = Show(21);
+        Assert.Empty(pane.FindAll("#task-description"));
+        Assert.NotEmpty(pane.FindAll(".task-description"));
+
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            reading with { CanEdit = true, Description = "Rig it", StoredDescription = "Rig it" });
+        await ChangeElsewhereAsync(pane, 21);
+        Assert.Equal("Rig it", pane.Find("#task-description").GetAttribute("value"));
+
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), reading);
+        await ChangeElsewhereAsync(pane, 21);
+        Assert.Empty(pane.FindAll("#task-description"));
     }
 
     [Theory]
@@ -452,7 +490,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#task-description").Input("Rig the sidekick");
 
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
 
         Assert.Equal(note, pane.Find("#task-description-changed p").TextContent.Trim());
@@ -477,7 +515,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#task-description").Input("Rig the sidekick");
         Server.Refuse<ITaskService>(service => service.DescribeTaskAsync(default!, default), Refusal.DescriptionChanged);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
 
         pane.Find("#task-form").Submit();
 
@@ -502,7 +540,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.Find("#task-description").Input("Rig the sidekick");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
 
         pane.Find("#task-name").Change("Rig the villain");

@@ -58,6 +58,14 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
         return false;
     }
 
+    /// <summary>What the link's brackets hold for an item called <paramref name="name" />: a person's after an @, a task's after its number.</summary>
+    public string TextFor(string name) => Kind switch
+    {
+        MentionKind.Person => $"@{name}",
+        MentionKind.Task => $"#{Id.ToInvariantString()} {name}",
+        _ => name,
+    };
+
     /// <summary>The address that names the item, such as <c>hasana:task/118</c>.</summary>
     public string ToAddress() => $"{SCHEME}{Kind.ToString().ToLowerInvariant()}{SEPARATOR}{Id.ToInvariantString()}";
 }
