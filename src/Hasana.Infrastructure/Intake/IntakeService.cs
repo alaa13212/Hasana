@@ -68,7 +68,7 @@ internal sealed class IntakeService(
             .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
         ILookup<long, ReassignmentRow> toReassign = leftBehind.ToLookup(task => task.AssigneeTeamId!.Value,
-            task => new ReassignmentRow(task.Id, task.Name, task.Status, PersonSummary.From(task.Assignee!)));
+            task => new ReassignmentRow(task.Id, task.Name, task.Status, PersonSummary.From(task.Assignee!), task.PendingTypeName));
         TeamLoads loads = await ReadTeamLoadsAsync(shown, calendar, cancellationToken);
         return shown.Select(team => new IntakeGroup(
             team.Id,
@@ -261,7 +261,7 @@ internal sealed class IntakeService(
             task.Requester is null ? null : PersonSummary.From(task.Requester),
             task.SuggestedAssignee is null ? null : PersonSummary.From(task.SuggestedAssignee),
             task.RequestedDate,
-            isPastTriageTarget);
+            isPastTriageTarget, task.PendingTypeName);
 
     private sealed record TaskLoadCounts(long PersonId, int OpenTasks, int DueThisWeek, int InReview);
 

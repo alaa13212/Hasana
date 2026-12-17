@@ -38,6 +38,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     public WorkStatus Status { get; set; }
 
+    /// <summary>The name of the Review type shown in place of the status while the task waits on a typed review; null otherwise.</summary>
+    [StringLength(ReviewType.MAX_NAME_LENGTH)] public string? PendingTypeName { get; set; }
+
     /// <summary>The id of its parent's section a subtask sits in; null for no section, and for a task in a project's list.</summary>
     public long? SectionId { get; set; }
 
@@ -170,20 +173,34 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     ///     The people the task passed through: its Requester, whoever handed it off, then its assignee, nobody twice in a row. Needs
     ///     <see cref="Requester" />, <see cref="Assignee" /> and <see cref="HandOffs" /> with their people loaded.
     /// </summary>
-    public IReadOnlyList<Person> RequestChain()
-    {
-        List<Person> chain = new();
-        foreach (Person person in HandOffs.OrderBy(handOff => handOff.Id).Select(handOff => handOff.Person).Prepend(Requester).Append(Assignee).OfType<Person>())
-        {
-            if (chain.LastOrDefault()?.Id != person.Id)
-                chain.Add(person);
-        }
-
-        return chain;
-    }
+    public IReadOnlyList<Person> RequestChain() =>
+        HandOffs.OrderBy(handOff => handOff.Id).Select(handOff => handOff.Person).Prepend(Requester).Append(Assignee).OfType<Person>().WithoutRepeats(person => person.Id);
 
     /// <summary>The one just before the assignee in <see cref="RequestChain" />; null while the task has no assignee or the chain starts with them.</summary>
     public Person? PersonBeforeAssignee() => Assignee is null ? null : RequestChain().SkipLast(1).LastOrDefault();
+
+    /// <summary>The id of the one just before the assignee in the Request chain of <paramref name="handOffs" />; null for none.</summary>
+    public long? PersonIdBeforeAssignee(IEnumerable<HandOff> handOffs) => AssigneeId is { } assigneeId ? PersonIdBefore(assigneeId, handOffs) : null;
+
+    /// <summary>
+    ///     The id of the one just before the last place of <paramref name="personId" /> in the Request chain of <paramref name="handOffs" />,
+    ///     or just before the assignee when the person has nobody before them there; null for none.
+    /// </summary>
+    public long? PersonIdBefore(long personId, IEnumerable<HandOff> handOffs)
+    {
+        List<long> chain = handOffs.OrderBy(handOff => handOff.Id).Select(handOff => (long?)handOff.PersonId).Prepend(RequesterId).Append(AssigneeId)
+            .OfType<long>()
+            .WithoutRepeats(id => id);
+        int place = chain.LastIndexOf(personId);
+        if (place > 0)
+            return chain[place - 1];
+
+        return AssigneeId is not null && chain.Count >= 2 ? chain[^2] : null;
+    }
+
+    /// <summary>The hand-off among <paramref name="handOffs" /> of the one just before the assignee; null when they handed nothing off.</summary>
+    public HandOff? HandOffBeforeAssignee(IReadOnlyList<HandOff> handOffs) =>
+        PersonIdBeforeAssignee(handOffs) is { } beforeId ? handOffs.Where(handOff => handOff.PersonId == beforeId).MaxBy(handOff => handOff.Id) : null;
 
     /// <summary>Whether <paramref name="personId" /> may set, change or clear the Requested date: on an open task, only the Requester once one exists, else anyone who may change the task.</summary>
     public bool MayChangeRequestedDate(long personId, bool canChangeTask) =>

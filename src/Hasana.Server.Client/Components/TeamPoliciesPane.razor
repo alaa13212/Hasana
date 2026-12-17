@@ -83,10 +83,7 @@
                 </dl>
             }
 
-            <section id="team-review-types-slot" class="flex flex-col gap-1 rounded-box border border-dashed border-base-300 p-4">
-                <h3 class="font-semibold">@Localizer["ReviewTypes"]</h3>
-                <p class="text-muted text-sm">@Localizer["ReviewTypesSlotNote"]</p>
-            </section>
+            <ReviewTypesSection TeamId="TeamId" Types="_policies.ReviewTypes" CanEdit="CanEdit" OnChanged="LoadAsync"/>
 
             <PageSection Id="team-policy-changes" Heading="@Localizer["ChangeList"]">
                 <TeamPolicyChangeList Changes="_policies.Changes"/>

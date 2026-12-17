@@ -27,6 +27,9 @@ public sealed class ReviewVerdict : IWorkRecord, ISearchable
     /// <summary>The revision of the round when the verdict was given.</summary>
     public int Revision { get; set; }
 
+    /// <summary>Whether it is an Approve the task had already returned on, which no other round counts.</summary>
+    public bool IsBeforeReturn { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 

@@ -60,7 +60,7 @@
                             <span class="font-medium"><UserText Text="@person.Name"/></span>
                             @if (step.Verdict is { } verdict)
                             {
-                                <VerdictBadge Verdict="verdict.Verdict"/>
+                                <VerdictBadge Verdict="verdict.Verdict" Names="step.Names"/>
                             }
                             else
                             {

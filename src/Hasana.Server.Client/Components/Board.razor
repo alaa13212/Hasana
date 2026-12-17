@@ -92,7 +92,7 @@
                     </button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <StatusBadge Status="task.Status"/>
+                    <StatusBadge Status="task.Status" TypeName="@task.StatusName"/>
                     @if (task.IsToReassign)
                     {
                         <ReassignmentFlag/>

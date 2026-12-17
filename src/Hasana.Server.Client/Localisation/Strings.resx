@@ -2559,9 +2559,6 @@
   <data name="ReviewTypes" xml:space="preserve">
     <value>Review types</value>
   </data>
-  <data name="ReviewTypesSlotNote" xml:space="preserve">
-    <value>Review types for this team will appear here.</value>
-  </data>
   <data name="NoPolicyChanges" xml:space="preserve">
     <value>No policy changes recorded yet.</value>
   </data>
@@ -2909,5 +2906,101 @@
   </data>
   <data name="PauseWaitingOnFirst" xml:space="preserve">
     <value>Waiting on</value>
+  </data>
+  <data name="ActivityReturnedOnApproval" xml:space="preserve">
+    <value>approved the work, so the task returned to {0}</value>
+  </data>
+  <data name="ActivityReturnedOnApprovalToIntake" xml:space="preserve">
+    <value>approved the work, so the task returned to the intake of {0}</value>
+  </data>
+  <data name="ReviewTypeOfTeam" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ReviewTypeName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="ApproveVerdictName" xml:space="preserve">
+    <value>Name of the Approve verdict</value>
+  </data>
+  <data name="RequestChangesVerdictName" xml:space="preserve">
+    <value>Name of the Request changes verdict</value>
+  </data>
+  <data name="RejectVerdictName" xml:space="preserve">
+    <value>Name of the Reject verdict</value>
+  </data>
+  <data name="HideReject" xml:space="preserve">
+    <value>Leave Reject out</value>
+  </data>
+  <data name="DefaultReviewerLabel" xml:space="preserve">
+    <value>Asks by default</value>
+  </data>
+  <data name="DefaultReviewerPersonBefore" xml:space="preserve">
+    <value>The person before the assignee</value>
+  </data>
+  <data name="DefaultReviewerTeam" xml:space="preserve">
+    <value>Their team</value>
+  </data>
+  <data name="ReviewTypeDueDays" xml:space="preserve">
+    <value>Working days until it is due</value>
+  </data>
+  <data name="NoReviewTypes" xml:space="preserve">
+    <value>No review types yet.</value>
+  </data>
+  <data name="ReviewTypeFrom" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="NewReviewType" xml:space="preserve">
+    <value>New review type</value>
+  </data>
+  <data name="ChangeReviewType" xml:space="preserve">
+    <value>Change review type</value>
+  </data>
+  <data name="RemoveReviewType" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="RemoveReviewTypeConfirm" xml:space="preserve">
+    <value>{0} will no longer be offered. Reviews already asked with it stay as they are.</value>
+  </data>
+  <data name="NoReviewType" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="TeamPolicyReviewTypes" xml:space="preserve">
+    <value>Review types</value>
+  </data>
+  <data name="RefusalUnknownReviewType" xml:space="preserve">
+    <value>This review type is not offered on this task.</value>
+  </data>
+  <data name="RefusalDuplicateReviewTypeName" xml:space="preserve">
+    <value>The team already has a review type with this name.</value>
+  </data>
+  <data name="RefusalMissingReviewTypeName" xml:space="preserve">
+    <value>Name the review type.</value>
+  </data>
+  <data name="RefusalReviewTypeNameTooLong" xml:space="preserve">
+    <value>The name is too long.</value>
+  </data>
+  <data name="RefusalVerdictNameTooLong" xml:space="preserve">
+    <value>The verdict name is too long.</value>
+  </data>
+  <data name="RefusalInvalidReviewDueDays" xml:space="preserve">
+    <value>Enter a whole number of working days, at least 1.</value>
+  </data>
+  <data name="RefusalRejectNotOffered" xml:space="preserve">
+    <value>This review has no Reject verdict.</value>
+  </data>
+  <data name="RefusalUnknownReviewKind" xml:space="preserve">
+    <value>Pick one of the listed choices.</value>
+  </data>
+  <data name="RevisionVerdictName" xml:space="preserve">
+    <value>Name of "None of these, revise"</value>
+  </data>
+  <data name="DeclineVerdictName" xml:space="preserve">
+    <value>Name of "Decline the proposal"</value>
+  </data>
+  <data name="HideDecline" xml:space="preserve">
+    <value>Leave "Decline the proposal" out</value>
+  </data>
+  <data name="RefusalDeclineNotOffered" xml:space="preserve">
+    <value>This request cannot be declined.</value>
   </data>
 </root>

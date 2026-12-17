@@ -4,13 +4,13 @@
 
 <div class="@($"dropdown {(_isOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscape">
     <button id="task-status" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="true" aria-expanded="@(_isOpen ? "true" : "false")"
-            aria-label="@Localizer["ChangeStatus", Localizer.Name(Status)]" @onclick="() => _isOpen = !_isOpen">
-        <StatusBadge Status="Status"/>
+            aria-label="@Localizer["ChangeStatus", TypeName ?? Localizer.Name(Status)]" @onclick="() => _isOpen = !_isOpen">
+        <StatusBadge Status="Status" TypeName="@TypeName"/>
         <Icon Name="IconName.ChevronDown" Class="size-3.5"/>
     </button>
     @if (_isOpen)
     {
-        <StatusMenu IdPrefix="picker-" TaskId="TaskId" Status="Status" IsReviewed="IsReviewed" OnPick="OnStatus" OnClose="Close"/>
+        <StatusMenu IdPrefix="picker-" TaskId="TaskId" Status="Status" TypeName="@TypeName" IsReviewed="IsReviewed" OnPick="OnStatus" OnClose="Close"/>
     }
 </div>
 
@@ -24,6 +24,10 @@
     /// <summary>The status the task has now.</summary>
     [Parameter, EditorRequired]
     public WorkStatus Status { get; set; }
+
+    /// <summary>The name of the Review type shown in place of the status; null for none.</summary>
+    [Parameter]
+    public string? TypeName { get; set; }
 
     /// <summary>Whether the task has a review.</summary>
     [Parameter]

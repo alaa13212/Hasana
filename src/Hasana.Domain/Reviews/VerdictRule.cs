@@ -54,16 +54,20 @@ public static class VerdictRule
         return isCountWrong ? ReviewRequestDenial.ApprovalCount : null;
     }
 
+    /// <summary>Whether deliverables, each optional or not as <paramref name="areOptional" /> says, have one that holds their review up.</summary>
+    public static bool HasRequired(IEnumerable<bool> areOptional) => areOptional.Any(isOptional => !isOptional);
+
     /// <summary>Why the deliverables cannot make up a review, or null when they can.</summary>
     public static ReviewRequestDenial? Check(IReadOnlyList<DeliverableTerms> deliverables)
     {
-        if (deliverables.All(deliverable => deliverable.IsOptional))
+        if (!HasRequired(deliverables.Select(deliverable => deliverable.IsOptional)))
             return ReviewRequestDenial.NoRequiredDeliverable;
 
-        if (deliverables.Count > 1 && deliverables.Any(deliverable => deliverable.Name.Length == 0))
+        List<DeliverableTerms> untyped = deliverables.Where(deliverable => !deliverable.IsTyped).ToList();
+        if (untyped.Count > 1 && untyped.Any(deliverable => deliverable.Name.Length == 0))
             return ReviewRequestDenial.UnnamedDeliverable;
 
-        bool isNamedTwice = deliverables.Select(deliverable => deliverable.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != deliverables.Count;
+        bool isNamedTwice = untyped.Select(deliverable => deliverable.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != untyped.Count;
         return isNamedTwice ? ReviewRequestDenial.DeliverableTwice : null;
     }
 

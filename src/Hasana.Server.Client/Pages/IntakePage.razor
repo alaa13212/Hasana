@@ -31,7 +31,7 @@
                             <ItemList TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Items="group.ToReassign" EmptyText="@string.Empty" ItemId="@(row => $"reassign-task-{row.Id}")"
                                       ItemClass="row => RowClass(row.Id)">
                                 <ItemTemplate Context="row">
-                                    <TaskListRow Name="@row.Name" Status="row.Status" Href="@PathOf(TeamId, row.Id)" IsOpen="row.Id == TaskId">
+                                    <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@PathOf(TeamId, row.Id)" IsOpen="row.Id == TaskId">
                                         <span class="reassign-assignee">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</span>
                                     </TaskListRow>
                                 </ItemTemplate>
@@ -43,7 +43,7 @@
                         <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer["NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
                                   ItemClass="row => RowClass(row.Id)">
                             <ItemTemplate Context="row">
-                                <TaskListRow Name="@row.Name" Status="row.Status" Href="@PathOf(TeamId, row.Id)" IsOpen="row.Id == TaskId">
+                                <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@PathOf(TeamId, row.Id)" IsOpen="row.Id == TaskId">
                                     @if (row.Requester is { } requester)
                                     {
                                         <span class="intake-requester">@Localizer.WithUserText("RequestedBy", requester.Name)</span>

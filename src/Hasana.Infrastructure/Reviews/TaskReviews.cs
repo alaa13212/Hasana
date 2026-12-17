@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IWorkingCalendarService calendars, TimeProvider clock) : ITaskReviews
+internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
 {
     public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
         db.WorkReviews
@@ -32,7 +32,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             .OrderBy(decision => decision.Id)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
-        return new TaskReviewState(review, decisions, task.Project.ShouldCompleteOnApproval);
+        return new TaskReviewState(review, decisions, task.Project.ShouldCompleteOnApproval) { Return = await types.ReadReturnAsync(task, cancellationToken) };
     }
 
     public async Task<IReadOnlyList<DecisionRequestView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
@@ -89,13 +89,14 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
     {
         DecisionRights rights = decision.RightsFor(viewer);
         return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
-            decision.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == decision.CurrentRound)).ToList(),
+            decision.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == decision.CurrentRound) with { Names = decision.Outcomes }).ToList(),
             rights.CanAnswer,
             rights.CanChange,
             rights.CanAskAgain,
             rights.CanWithdraw,
             rights.CanAttach,
-            rights.CanRoute);
+            rights.CanRoute,
+            TypeName: decision.TypeName);
     }
 
     private static DecisionRoundView ViewOf(DecisionRound round, bool canRemove) =>
@@ -123,7 +124,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             rights.CanAnswer,
             rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
             deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
-            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate);
+            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts);
     }
 
     private static ReviewRoundView ViewOf(ReviewRound round, bool canRemove) =>

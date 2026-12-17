@@ -6,7 +6,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm @key="_verdict" Id="@($"verdict-form-{DeliverableId}")" Model="_verdict" Send="SendAsync" SubmitText="@Localizer["SendVerdict"]" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
-    <ChoiceChips TValue="Verdict" Id="@($"verdict-choice-{DeliverableId}")" Label="@Localizer["VerdictChoice"]" Items="VERDICTS" ItemText="verdict => Localizer.Name(verdict)"
+    <ChoiceChips TValue="Verdict" Id="@($"verdict-choice-{DeliverableId}")" Label="@Localizer["VerdictChoice"]" Items="Offered" ItemText="VerdictText"
                  IsPicked="verdict => verdict == _verdict.Verdict" ValueChanged="verdict => _verdict.Verdict = verdict"/>
     <TextField Id="@($"verdict-comment-{DeliverableId}")" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
 </RefusalForm>
@@ -15,6 +15,12 @@
     private static readonly IReadOnlyList<Verdict> VERDICTS = Enum.GetValues<Verdict>();
 
     private VerdictForm _verdict = new();
+
+    /// <summary>The team's words for the verdicts; null for Hasana's.</summary>
+    [Parameter]
+    public VerdictNames? Names { get; set; }
+
+    private IReadOnlyList<Verdict> Offered => Names is { IsRejectHidden: true } ? VERDICTS.Where(verdict => verdict != Verdict.Reject).ToList() : VERDICTS;
 
     /// <summary>The id of the task reviewed.</summary>
     [Parameter, EditorRequired]
@@ -35,6 +41,8 @@
     /// <summary>Runs once the server took the verdict, or when what was answered has changed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    private string VerdictText(Verdict verdict) => Localizer.Name(verdict, Names?.Of(verdict));
 
     private Task SendAsync(VerdictForm verdict)
     {

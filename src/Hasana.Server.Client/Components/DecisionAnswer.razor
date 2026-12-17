@@ -1,5 +1,6 @@
 @using Hasana.Application.Decisions
 @using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex flex-col gap-0.5 text-sm">
@@ -13,7 +14,9 @@
     }
     else
     {
-        <p class="font-medium">@Localizer[Round.Outcome == DecisionOutcome.Declined ? "ProposalDeclined" : "RevisionAsked"]</p>
+        <p class="font-medium">
+            <UserText Text="@Localizer.WordOr(Round.Names?.Of(Round.Outcome!.Value), Round.Outcome == DecisionOutcome.Declined ? "ProposalDeclined" : "RevisionAsked")"/>
+        </p>
     }
     @if (IsExplained && Round.Outcome != DecisionOutcome.Answered && Round.Answer.Length > 0)
     {

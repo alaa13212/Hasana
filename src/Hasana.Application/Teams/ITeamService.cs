@@ -45,4 +45,13 @@ public interface ITeamService
     ///     team's lead or a lead above may (<see cref="Refusal.TeamPolicyChangeNotAllowed" />).
     /// </summary>
     Task ChangePoliciesAsync(TeamPoliciesForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Adds a Review type to a team, or changes one of its own, and lists it in the team's policy change list; only the team's lead or
+    ///     a lead above may (<see cref="Refusal.TeamPolicyChangeNotAllowed" />).
+    /// </summary>
+    Task SaveReviewTypeAsync(ReviewTypeForm form, CancellationToken cancellationToken);
+
+    /// <summary>Removes a Review type of a team, under the same rule; reviews asked with it stay as they are.</summary>
+    Task RemoveReviewTypeAsync(long teamId, long reviewTypeId, CancellationToken cancellationToken);
 }

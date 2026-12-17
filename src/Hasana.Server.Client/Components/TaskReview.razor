@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using System.Text.Json
+@using Hasana.Application.SignIn
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
@@ -18,10 +19,19 @@
         @foreach (DeliverableView deliverable in review.Deliverables)
         {
             <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(review.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
-                @if (deliverable.Name.Length > 0)
+                @if (deliverable.Name.Length > 0 || review.Deliverables.Count > 1)
                 {
                     <div class="flex flex-wrap items-center gap-2">
-                        <h4 class="text-sm font-semibold"><UserText Text="@deliverable.Name"/></h4>
+                        <h4 class="text-sm font-semibold">
+                            @if (deliverable.Name.Length > 0)
+                            {
+                                <UserText Text="@deliverable.Name"/>
+                            }
+                            else
+                            {
+                                @Localizer.Name(ReviewKind.WorkReview)
+                            }
+                        </h4>
                         @if (deliverable.IsOptional)
                         {
                             <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
@@ -54,7 +64,7 @@
                                 }
                                 @if (decided is not null || isFromEarlierRound || (asked is not null && !deliverable.IsOver))
                                 {
-                                    <VerdictBadge Verdict="decided ?? asked?.Standing"/>
+                                    <VerdictBadge Verdict="decided ?? asked?.Standing" Names="deliverable.Verdicts"/>
                                 }
                                 @if (isFromEarlierRound)
                                 {
@@ -101,7 +111,7 @@
                 }
                 @if (deliverable.CanAnswer)
                 {
-                    <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" OnAccepted="OnChanged"/>
+                    <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
                 }
                 @if (deliverable.CanRoute || deliverable.CanHand || deliverable.CanDecline)
                 {
@@ -177,6 +187,9 @@
     private ReviewRequestOptions _options = new([], [], []);
     private readonly LiveGuard<string> _guard = new();
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     /// <summary>The task whose review is shown.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
@@ -229,9 +242,10 @@
         List<DeliverableForm> standing = review.Deliverables.Select(deliverable => new DeliverableForm
         {
             Id = deliverable.Id,
+            TypeId = deliverable.TypeId,
             Name = deliverable.Name,
             IsOptional = deliverable.IsOptional,
-            ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).ToList(),
+            ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
             TeamId = deliverable.Team?.Id,
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,

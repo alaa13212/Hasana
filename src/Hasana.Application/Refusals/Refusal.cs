@@ -357,7 +357,7 @@ public enum Refusal
     /// <summary>Every deliverable of a review is optional, or it has none.</summary>
     NoRequiredDeliverable,
 
-    /// <summary>A review with several deliverables names each of them.</summary>
+    /// <summary>A review with several deliverables asked without a Review type names each of them.</summary>
     MissingDeliverableName,
 
     /// <summary>Two deliverables of a review have the same name, case ignored.</summary>
@@ -593,4 +593,31 @@ public enum Refusal
 
     /// <summary>A task whose work was rejected is not marked Done until a new round is approved.</summary>
     RejectedWorkNotCompleted,
+
+    /// <summary>The Review type is not one the task offers the caller.</summary>
+    UnknownReviewType,
+
+    /// <summary>The team already has a Review type of that name.</summary>
+    DuplicateReviewTypeName,
+
+    /// <summary>A Review type has no name.</summary>
+    MissingReviewTypeName,
+
+    /// <summary>A Review type's name is too long.</summary>
+    ReviewTypeNameTooLong,
+
+    /// <summary>A verdict name is too long.</summary>
+    VerdictNameTooLong,
+
+    /// <summary>A Review type's due date is not a whole number of working days, at least 1.</summary>
+    InvalidReviewDueDays,
+
+    /// <summary>The Review type leaves Reject out.</summary>
+    RejectNotOffered,
+
+    /// <summary>The Review type names no kind or default reviewer Hasana knows.</summary>
+    UnknownReviewKind,
+
+    /// <summary>The Review type leaves declining the proposal out.</summary>
+    DeclineNotOffered,
 }

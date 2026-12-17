@@ -1,0 +1,53 @@
+@using Hasana.Application.Teams
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="text-muted text-sm">
+    @Localizer.Name(Type.Kind)
+    @if (Type.Kind == ReviewKind.WorkReview)
+    {
+        @Separator
+        <UserText Text="@Localizer.Name(Verdict.Approve, Type.Verdicts.Approve)"/>
+        <span> / </span>
+        <UserText Text="@Localizer.Name(Verdict.RequestChanges, Type.Verdicts.RequestChanges)"/>
+        @if (!Type.Verdicts.IsRejectHidden)
+        {
+            <span> / </span>
+            <UserText Text="@Localizer.Name(Verdict.Reject, Type.Verdicts.Reject)"/>
+        }
+    }
+    else
+    {
+        @Separator
+        <UserText Text="@Localizer.Name(DecisionOutcome.RevisionAsked, Type.Outcomes.RevisionAsked)"/>
+        @if (!Type.Outcomes.IsDeclineHidden)
+        {
+            <span> / </span>
+            <UserText Text="@Localizer.Name(DecisionOutcome.Declined, Type.Outcomes.Declined)"/>
+        }
+    }
+    @Separator @Localizer.Name(Type.DefaultReviewer)
+    @Separator @Localizer["WorkingDaysCount", Type.DueWorkingDays]
+    @if (Type.Kind == ReviewKind.WorkReview)
+    {
+        @Separator @Localizer.Name(Type.Rule)
+        @if (Type.ApprovalsAsked is { } asked)
+        {
+            <span> (@asked)</span>
+        }
+    }
+    else if (Type.IsRequired)
+    {
+        @Separator @Localizer["DecisionRequired"]
+    }
+</span>
+
+@code {
+    /// <summary>The type summed up.</summary>
+    [Parameter, EditorRequired]
+    public ReviewTypeRecord Type { get; set; } = null!;
+
+    private RenderFragment Separator => @<span class="mx-1">@Localizer["DetailSeparator"]</span>;
+
+}

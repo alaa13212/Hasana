@@ -7,4 +7,5 @@ public enum TeamPolicy
     MembersMayClaim,
     Dispatchers,
     TriageTarget,
+    ReviewTypes,
 }

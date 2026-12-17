@@ -6,7 +6,7 @@
 
 <RefusalForm Id="@($"decide-form-{Decision.Id}")" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" OnAccepted="OnAccepted">
     <ChoiceChips TValue="DecisionOutcome" Id="@($"decide-outcome-{Decision.Id}")" Label="@Localizer["DecisionOutcomeLabel"]" Items="Outcomes"
-                 ItemText="outcome => Localizer.Name(outcome)" IsPicked="outcome => outcome == _answer.Outcome" ValueChanged="outcome => _answer.Outcome = outcome"/>
+                 ItemText="OutcomeText" IsPicked="outcome => outcome == _answer.Outcome" ValueChanged="outcome => _answer.Outcome = outcome"/>
     @if (_answer.IsPick)
     {
         <ChoiceChips TValue="long" Id="@($"decide-option-{Decision.Id}")" Label="@Localizer["Options"]" Items="OptionIds" ItemText="OptionName"
@@ -33,9 +33,13 @@
 
     private IReadOnlyList<long> OptionIds => Decision.Rounds[^1].Options.Select(option => option.Id).ToList();
 
-    private IReadOnlyList<DecisionOutcome> Outcomes => Enum.GetValues<DecisionOutcome>().Where(outcome => outcome != DecisionOutcome.OptionPicked || OptionIds.Count > 0).ToList();
+    private IReadOnlyList<DecisionOutcome> Outcomes => Enum.GetValues<DecisionOutcome>()
+        .Where(outcome => (outcome != DecisionOutcome.OptionPicked || OptionIds.Count > 0) && (outcome != DecisionOutcome.Declined || Decision.Rounds[^1].Names?.IsDeclineHidden != true))
+        .ToList();
 
     private string AnswerLabel => _answer.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "VerdictCommentLabel";
+
+    private string OutcomeText(DecisionOutcome outcome) => Localizer.Name(outcome, Decision.Rounds[^1].Names?.Of(outcome));
 
     protected override void OnParametersSet()
     {

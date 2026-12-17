@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IWorkingCalendarService calendars, IReviewFollowUp followUp, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
+internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IReviewTypes types, ITeamRights rights, IWorkingCalendarService calendars, IReviewFollowUp followUp, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
 {
     public async Task AskAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
@@ -34,8 +34,17 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (sentBack is not null)
                 sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
-            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerDue.WorkingDays, cancellationToken), clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId), form, cancellationToken);
+            TypeOffer? offer = sentBack is null && form.TypeId is { } typeId ? await types.RequireOfferedAsync(new TypeChoice(task, typeId, ReviewKind.DecisionRequest), cancellationToken) : null;
+            DateOnly defaultAnswerBy = await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerDue.WorkingDays ?? offer?.Type.DueWorkingDays, cancellationToken);
+            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, defaultAnswerBy, clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId ?? offer?.PersonBeforeId), form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
+            if (offer?.Type is { } type)
+            {
+                request.TypeId = type.Id;
+                request.TypeName = type.Name;
+                request.Outcomes = type.Outcomes with { };
+            }
+
             if (sentBack is null)
                 task.DecisionRequests.Add(request);
 
@@ -144,6 +153,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         DecisionDenial.NotWaiting => Refusal.DecisionNotWaiting,
         DecisionDenial.Changed => Refusal.DecisionChanged,
         DecisionDenial.UnknownOption => Refusal.UnknownOption,
+        DecisionDenial.DeclineNotOffered => Refusal.DeclineNotOffered,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 
@@ -187,7 +197,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if ((await reviewers.ReadEligibleAsync(asking.Task, cancellationToken)).All(person => person.Id != deciderId))
                 throw new RefusedException(Refusal.GuestCannotDecide);
 
-            if (deciderId != asking.KeptDeciderId && (await reviewers.ReadDirectCandidatesAsync(asking.Task, asking.AuthorId, cancellationToken)).All(person => person.Id != deciderId))
+            if (deciderId != asking.AllowedDeciderId && (await reviewers.ReadDirectCandidatesAsync(asking.Task, asking.AuthorId, cancellationToken)).All(person => person.Id != deciderId))
                 throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
         }
 
@@ -200,6 +210,6 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         return new DecisionTerms(form.Question.Trim(), form.Context.Trim(), options, form.DeciderId, due, form.TeamId);
     }
 
-    /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, when that date last started and any kept decider.</summary>
-    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset StartedAt, long? KeptDeciderId = null);
+    /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, when that date last started and any decider allowed beside those the Author may name: the kept one, or the person a type asks.</summary>
+    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset StartedAt, long? AllowedDeciderId = null);
 }

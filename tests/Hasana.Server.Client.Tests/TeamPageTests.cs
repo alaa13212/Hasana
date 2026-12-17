@@ -236,14 +236,15 @@ public sealed class TeamPageTests : LocalisedContextBase
                 true,
                 4,
                 [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
-                [new PolicyChange { Policy = TeamPolicy.WhoAssignsInsideTeam, From = ["False"], To = ["True"], ChangedBy = changedBy, ChangedAt = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero) }]));
+                [new PolicyChange { Policy = TeamPolicy.WhoAssignsInsideTeam, From = ["False"], To = ["True"], ChangedBy = changedBy, ChangedAt = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero) }],
+                []));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
         page.Find("#team-policies-button").Click();
 
         Assert.Equal(heading, page.Find("#team-policies-pane h2").TextContent);
         Assert.NotNull(page.Find("#team-policies-readonly"));
-        Assert.Equal(reviewTypes, page.Find("#team-review-types-slot h3").TextContent);
+        Assert.Equal(reviewTypes, page.Find("#team-review-types h2").TextContent);
         Assert.Contains(policyLabel, page.Find("#team-policy-changes").TextContent);
         Assert.Contains(changedBy, page.Find("#team-policy-changes").TextContent);
         Assert.Empty(page.FindAll("#team-policies-form"));
@@ -300,6 +301,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 false,
                 2,
                 [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
+                [],
                 []));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);

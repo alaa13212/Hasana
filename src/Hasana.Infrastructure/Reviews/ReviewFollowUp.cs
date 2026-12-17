@@ -1,4 +1,6 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.SignIn;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
@@ -12,29 +14,56 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IReviewFollowUp
 {
     public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
         activity.Record(task, transition.Activity);
+        task.PendingTypeName = transition.Reviews.PendingTypeName(task.Status);
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
         bool isPaused = transition.IsAwaited && !task.IsClosed;
-        if (pause is null)
-        {
-            if (isPaused)
-                db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
-
-            return;
-        }
-
-        if (!isPaused)
+        if (pause is null && isPaused)
+            db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
+        else if (pause is not null && !isPaused)
             await ResumeAsync(new Resumption(task, pause, transition.IsCalledOff), cancellationToken);
+
+        if (transition.Return is { } back)
+            await ReturnAsync(task, back, cancellationToken);
     }
 
     public async Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken)
     {
         if (await FindOpenAsync(task.Id, cancellationToken) is { } pause)
             pause.DueDateChangedAt = clock.GetUtcNow();
+    }
+
+    /// <summary>
+    ///     Gives the task back to the person who handed it off, or to their team's Intake when they are deactivated or no longer in it,
+    ///     and closes their link of the Request chain and every later one.
+    /// </summary>
+    private async Task ReturnAsync(TaskItem task, ChainReturn back, CancellationToken cancellationToken)
+    {
+        db.HandOffs.RemoveRange(await db.HandOffs.Where(handOff => handOff.TaskId == task.Id && handOff.Id >= back.HandOffId).ToListAsync(cancellationToken));
+        await db.HoldPersonSharedAsync(back.PersonId, cancellationToken);
+        bool isThere = await db.TeamMemberships.AnyAsync(membership => membership.PersonId == back.PersonId && membership.TeamId == back.TeamId
+                                                                       && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null, cancellationToken);
+        if (!isThere)
+        {
+            string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
+            activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId));
+            await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
+            task.Place(new AssignmentPlacement(back.TeamId));
+            task.EnterIntake(clock.GetUtcNow());
+            return;
+        }
+
+        activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApproval, TargetId: back.PersonId));
+        if (back.PersonId != session.PersonId && await db.TaskFollowers.FindAsync([task.Id, back.PersonId], cancellationToken) is null)
+            db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = back.PersonId });
+
+        await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);
+        task.Place(new AssignmentPlacement(back.TeamId, back.PersonId));
+        task.LeaveIntake();
     }
 
     private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>

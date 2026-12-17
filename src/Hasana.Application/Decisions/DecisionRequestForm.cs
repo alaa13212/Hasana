@@ -13,6 +13,9 @@ public sealed class DecisionRequestForm : ICompositeForm
     /// <summary>The id of the request changed or asked again; null for a new one.</summary>
     public long? DecisionRequestId { get; set; }
 
+    /// <summary>The Review type a new request is asked with; null for none.</summary>
+    public long? TypeId { get; set; }
+
     [NotBlank(Refusal.MissingQuestion)]
     [MaxTextLength(Refusal.QuestionTooLong, DecisionRound.MAX_QUESTION_LENGTH)]
     public string Question { get; set; } = string.Empty;

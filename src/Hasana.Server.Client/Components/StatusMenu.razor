@@ -8,7 +8,7 @@
     {
         <button id="@($"{IdPrefix}status-{TaskId}-{status}")" type="button" class="@($"btn btn-ghost btn-sm justify-start {(status == Status ? "btn-active" : null)}")"
                 aria-current="@(status == Status ? "true" : null)" @onclick="() => PickAsync(status)">
-            <StatusBadge Status="status"/>
+            <StatusBadge Status="status" TypeName="@(status == Status ? TypeName : null)"/>
         </button>
     }
 </div>
@@ -31,6 +31,10 @@
     /// <summary>Whether the task has a review, which leaves out the statuses only a review gives.</summary>
     [Parameter]
     public bool IsReviewed { get; set; }
+
+    /// <summary>The name of the Review type the current status shows; null for none.</summary>
+    [Parameter]
+    public string? TypeName { get; set; }
 
     /// <summary>Runs with the status picked, unless it is the one the task has.</summary>
     [Parameter]

@@ -23,8 +23,18 @@
         TeamPolicy.MembersMayClaim => Words(Localizer[bool.Parse(value[0]) ? "SettingOn" : "SettingOff"]),
         TeamPolicy.TriageTarget => Words(Localizer["WorkingDaysCount", value[0].ParseInvariant<int>()]),
         TeamPolicy.Dispatchers => Dispatchers(value),
+        TeamPolicy.ReviewTypes => ReviewType(value),
         _ => throw new ArgumentOutOfRangeException(nameof(policy), policy, "No words write this policy's value."),
     };
+
+    private RenderFragment ReviewType(IReadOnlyList<string> value)
+    {
+        if (value.Count == 0)
+            return Words(Localizer["NoReviewType"]);
+
+        ReviewTypeRecord type = ReviewTypeRecord.From(value);
+        return @<span class="flex flex-col items-start"><UserText Text="@type.Name"/><ReviewTypeSummary Type="type"/></span>;
+    }
 
     private RenderFragment Words(string text) => @<span dir="auto">@text</span>;
 

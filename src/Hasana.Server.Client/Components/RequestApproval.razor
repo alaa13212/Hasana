@@ -1,8 +1,10 @@
+@using Hasana.Application.SignIn
 @using Hasana.Application.Decisions
 @using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IDecisionRequestService DecisionRequestService
@@ -10,35 +12,46 @@
 
 @if (IsOffered)
 {
-    <FormDialog TModel="object" Id="request-approval" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm self-start"
-                Model="IsDecision ? _decision : _review" Send="SendAsync" OnAccepted="AcceptedAsync">
-        <Header>
-            @if (Detail.Review is null)
-            {
-                <ChoiceChips TValue="ReviewKind" Id="review-kind" Label="@Localizer["ReviewKindLabel"]" Items="KINDS" ItemText="Localizer.Name"
-                             IsPicked="kind => kind == _kind" ValueChanged="kind => _kind = kind"/>
-            }
-        </Header>
-        <ChildContent>
-            @if (IsDecision)
-            {
-                <DecisionFields Form="_decision" Deciders="_options.Candidates" Teams="_options.Teams ?? []"/>
-            }
-            else
-            {
-                <ReviewRequestFields Request="_review" Options="_options"/>
-            }
-        </ChildContent>
-    </FormDialog>
+    <div class="flex flex-wrap items-center gap-2">
+        <FormDialog TModel="object" Id="request-approval" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm"
+                    Model="Model" Send="SendAsync" OnAccepted="AcceptedAsync" OnClosed="Forget">
+            <Header>
+                @if (Choices.Count > 1)
+                {
+                    <ChoiceChips TValue="Choice" Id="review-kind" Label="@Localizer["ReviewKindLabel"]" Items="Choices" ItemText="TextOf" ItemKey="KeyOf"
+                                 IsPicked="choice => choice == Picked" ValueChanged="Pick"/>
+                }
+            </Header>
+            <ChildContent>
+                @if (Model is DecisionRequestForm decision)
+                {
+                    <DecisionFields @key="decision" Form="decision" Deciders="_options.Candidates" Teams="_options.Teams ?? []"/>
+                }
+                else
+                {
+                    <ReviewRequestFields @key="Model" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null"/>
+                }
+            </ChildContent>
+        </FormDialog>
+        @foreach (Choice choice in Choices.Where(choice => choice.TypeId is not null))
+        {
+            <button @key="choice" id="ask-type-@choice.TypeId" type="button" class="btn btn-ghost btn-sm" commandfor="request-approval" command="show-modal"
+                    @onclick="() => Pick(choice)">
+                <UserText Text="@TextOf(choice)"/>
+            </button>
+        }
+    </div>
 }
 
 @code {
-    private static readonly IReadOnlyList<ReviewKind> KINDS = Enum.GetValues<ReviewKind>();
-
     private readonly RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
     private DecisionRequestForm _decision = new();
     private ReviewRequestOptions _options = new([], []);
-    private ReviewKind _kind;
+    private Choice? _choice;
+    private object? _typed;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     /// <summary>The task asked about.</summary>
     [Parameter, EditorRequired]
@@ -50,8 +63,16 @@
 
     private bool IsOffered => Detail.CanEdit && !Detail.Status.IsClosed();
 
-    /// <summary>Whether the dialog asks a Decision request, the only kind left once the task has a Work review.</summary>
-    private bool IsDecision => _kind == ReviewKind.DecisionRequest || Detail.Review is not null;
+    /// <summary>The kinds left to ask, then the Review types the task offers that do not already wait.</summary>
+    private IReadOnlyList<Choice> Choices =>
+    [
+        .. Enum.GetValues<ReviewKind>().Where(kind => kind != ReviewKind.WorkReview || Detail.Review is null).Select(kind => new Choice(kind)),
+        .. (_options.Types ?? []).Where(type => !type.IsPending).Select(type => new Choice(type.Kind, type.Id)),
+    ];
+
+    private Choice Picked => _choice is { } choice && Choices.Contains(choice) ? choice : Choices[0];
+
+    private object Model => _typed is not null && Picked.TypeId is not null ? _typed : Picked.Kind == ReviewKind.DecisionRequest ? _decision : _review;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -66,6 +87,65 @@
         {
             _options = new([], []);
         }
+    }
+
+    private void Pick(Choice choice)
+    {
+        _choice = choice;
+        OfferedReviewType? type = (_options.Types ?? []).FirstOrDefault(offered => offered.Id == choice.TypeId);
+        _typed = type is null ? null : type.Kind == ReviewKind.DecisionRequest ? DecisionOf(type) : ReviewOf(type);
+    }
+
+    private static DecisionRequestForm DecisionOf(OfferedReviewType type) => new()
+    {
+        TypeId = type.Id,
+        Question = type.Name,
+        DeciderId = type.ReviewerId,
+        TeamId = type.TeamId,
+        AnswerBy = type.DueDate,
+        IsRequired = type.IsRequired,
+    };
+
+    /// <summary>The form a Work review type starts from: the defaults of the type, or what the task's deliverable of that type asks now.</summary>
+    private RequestApprovalForm ReviewOf(OfferedReviewType type)
+    {
+        DeliverableView? asked = Detail.Review?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == type.Id);
+        DeliverableForm part = asked is null
+            ? new DeliverableForm
+            {
+                ReviewerIds = type.ReviewerId is { } reviewerId ? [reviewerId] : [],
+                TeamId = type.TeamId,
+                Rule = type.Rule,
+                ApprovalsAsked = type.ApprovalsAsked,
+            }
+            : new DeliverableForm
+            {
+                Name = asked.Name,
+                IsOptional = asked.IsOptional,
+                ReviewerIds = asked.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
+                TeamId = asked.Team?.Id,
+                Rule = asked.Rule,
+                ApprovalsAsked = asked.ApprovalsAsked,
+            };
+        part.TypeId = type.Id;
+        part.DueDate = type.DueDate;
+        return new RequestApprovalForm { Deliverables = [part] };
+    }
+
+    private string TextOf(Choice choice)
+    {
+        if ((_options.Types ?? []).FirstOrDefault(type => type.Id == choice.TypeId) is not { } offered)
+            return Localizer.Name(choice.Kind);
+
+        return offered.TeamName is null ? offered.Name : Localizer["ReviewTypeOfTeam", offered.Name, offered.TeamName];
+    }
+
+    private static string KeyOf(Choice choice) => choice.TypeId is { } typeId ? $"type-{typeId}" : choice.Kind.ToString();
+
+    private void Forget()
+    {
+        _choice = null;
+        _typed = null;
     }
 
     private Task SendAsync(object request)
@@ -84,6 +164,10 @@
     private async Task AcceptedAsync()
     {
         _decision = new DecisionRequestForm();
+        Forget();
         await OnChanged.InvokeAsync();
     }
+
+    /// <summary>One thing the dialog asks: a kind of review, or a Review type of that kind.</summary>
+    private sealed record Choice(ReviewKind Kind, long? TypeId = null);
 }

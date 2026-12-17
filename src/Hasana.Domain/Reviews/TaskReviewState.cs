@@ -16,7 +16,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     public bool IsAwaited => Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
 
     /// <summary>
-    ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves and
+    ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves (unless that approval returned the task along its Request chain) and
     ///     no required decision is open, else Awaiting decision while a decider is waited on, else that of the Work review, else In progress.
     /// </summary>
     public WorkStatus Status
@@ -36,6 +36,28 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
 
             return work is null or WorkStatus.Approved ? WorkStatus.InProgress : work.Value;
         }
+    }
+
+    /// <summary>The hand-off the task returns along if the Work review is approved now; null when nobody handed it off.</summary>
+    public ChainReturn? Return { get; init; }
+
+    /// <summary>Whether the Work review stands approved.</summary>
+    public bool IsWorkApproved => Work is { Outcome: ReviewOutcome.Approved, IsStanding: true };
+
+    /// <summary>
+    ///     The name of the one Review type that all a task in <paramref name="status" /> waits for was asked with, which shows in place of
+    ///     In review or Awaiting decision; null otherwise.
+    /// </summary>
+    public string? PendingTypeName(WorkStatus status)
+    {
+        List<string> names = status switch
+        {
+            WorkStatus.InReview when Work is not null => Work.Deliverables.Where(deliverable => deliverable is { IsOptional: false, IsPending: true })
+                .Select(deliverable => deliverable.TypeName).Distinct().ToList(),
+            WorkStatus.AwaitingDecision => DecisionRequests.Where(decision => decision.IsWaiting).Select(decision => decision.TypeName).Distinct().ToList(),
+            _ => [],
+        };
+        return names is [{ Length: > 0 } name] ? name : null;
     }
 
     /// <summary>Why a person may not set <paramref name="status" /> by hand, or null when they may.</summary>

@@ -17,6 +17,9 @@ public sealed class WorkReview : ITaskScoped
     [ConcurrencyCheck]
     public int Version { get; set; }
 
+    /// <summary>When the task returned along its Request chain on this approval, which then completes nothing; null otherwise.</summary>
+    public DateTimeOffset? ReturnedAt { get; set; }
+
     public List<Deliverable> Deliverables { get; set; } = new();
 
     public TaskItem Task { get; set; } = null!;
@@ -63,7 +66,7 @@ public sealed class WorkReview : ITaskScoped
     public WorkStatus StatusWhen(bool isCompletedByApproval)
     {
         ReviewOutcome outcome = Outcome;
-        if (outcome == ReviewOutcome.Approved && !isCompletedByApproval)
+        if (outcome == ReviewOutcome.Approved && (!isCompletedByApproval || ReturnedAt is not null))
             return WorkStatus.InProgress;
 
         return IsWithdrawn ? WorkStatus.InProgress : VerdictRule.StatusOf(outcome);
@@ -79,6 +82,9 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Starts the next round of one of the deliverables.</summary>
     public void Submit(Deliverable deliverable, RoundStart start)
     {
+        if (!deliverable.IsOptional)
+            ReturnedAt = null;
+
         deliverable.Rounds.Add(new ReviewRound
         {
             Number = deliverable.Rounds.Count + 1,
@@ -107,6 +113,20 @@ public sealed class WorkReview : ITaskScoped
     {
         Deliverables.Remove(deliverable);
         Version++;
+    }
+
+    /// <summary>
+    ///     Notes that the review has just been approved: when someone <paramref name="chainReturn" /> names is among those who approved,
+    ///     the task returns at <paramref name="now" /> and the Approves given so far count in no later round.
+    /// </summary>
+    public void Approve(ChainReturn? chainReturn, DateTimeOffset now)
+    {
+        ReturnedAt = chainReturn is not null && Required.Any(deliverable => deliverable.ApprovedBy.Any(chainReturn.Approvers.Contains)) ? now : null;
+        if (ReturnedAt is null)
+            return;
+
+        foreach (ReviewVerdict verdict in Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Where(verdict => verdict.Kind == Verdict.Approve))
+            verdict.IsBeforeReturn = true;
     }
 
     /// <summary>Adds a verdict <see cref="Deliverable.Check" /> allows to the deliverable's current round.</summary>
@@ -169,8 +189,19 @@ public sealed class WorkReview : ITaskScoped
     public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>
         !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
-        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId)) ? ReviewActionDenial.AuthorCannotReview :
+        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId) && (ReturnedAt is null || deliverable.IsPending || deliverable.IsRequiredReviewer(viewer.PersonId)))
+            ? ReviewActionDenial.AuthorCannotReview :
         null;
+
+    /// <summary>
+    ///     Why <paramref name="viewer" /> may not ask again for one of the deliverables, naming its reviewers anew, or null when they may:
+    ///     being its reviewer stops them only while the review has not returned the task.
+    /// </summary>
+    public ReviewActionDenial? CheckAskAgain(Deliverable deliverable, ReviewViewer viewer)
+    {
+        ReviewActionDenial? denial = deliverable.CheckResubmit(viewer);
+        return denial == ReviewActionDenial.AuthorCannotReview && ReturnedAt is not null ? null : denial;
+    }
 
     /// <summary>Why <paramref name="viewer" /> may not cancel this review, or null when they may.</summary>
     public ReviewActionDenial? CheckCancel(ReviewViewer viewer) =>

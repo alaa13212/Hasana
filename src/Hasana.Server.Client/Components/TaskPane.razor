@@ -106,11 +106,11 @@
                 <PageSection Heading="@Localizer["Status"]" HeadingLevel="3" Class="task-property">
                     @if (task.CanEdit)
                     {
-                        <StatusPicker TaskId="TaskId" Status="task.Status" IsReviewed="task.Review is not null" OnStatus="SetStatusAsync"/>
+                        <StatusPicker TaskId="TaskId" Status="task.Status" TypeName="@task.StatusName" IsReviewed="task.Review is not null" OnStatus="SetStatusAsync"/>
                     }
                     else
                     {
-                        <StatusBadge Status="task.Status"/>
+                        <StatusBadge Status="task.Status" TypeName="@task.StatusName"/>
                     }
                 </PageSection>
                 <PageSection Heading="@Localizer["Assignee"]" HeadingLevel="3" Class="task-property">
@@ -360,7 +360,7 @@
         await Elements.SelectTextAsync(NAME_ID);
     }
 
-    private static TaskRow RowOf(TaskDetail task) => new(task.Id, task.Name, task.Status, task.Subtasks.Count, task.Assignee, task.Review is not null);
+    private static TaskRow RowOf(TaskDetail task) => new(task.Id, task.Name, task.Status, task.Subtasks.Count, task.Assignee, task.Review is not null, StatusName: task.StatusName);
 
     /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
     private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>

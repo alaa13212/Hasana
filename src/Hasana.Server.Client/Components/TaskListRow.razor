@@ -7,7 +7,7 @@
         <p class="text-muted text-sm flex flex-wrap gap-x-3">@ChildContent</p>
     }
 </div>
-<StatusBadge Status="Status"/>
+<StatusBadge Status="Status" TypeName="@StatusName"/>
 
 @code {
     /// <summary>The task's name.</summary>
@@ -17,6 +17,10 @@
     /// <summary>The task's status.</summary>
     [Parameter, EditorRequired]
     public WorkStatus Status { get; set; }
+
+    /// <summary>The name of the Review type shown in place of the status; null for none.</summary>
+    [Parameter]
+    public string? StatusName { get; set; }
 
     /// <summary>The address that opens the task beside the list.</summary>
     [Parameter, EditorRequired]

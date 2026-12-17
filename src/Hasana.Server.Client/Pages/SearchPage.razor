@@ -44,7 +44,7 @@
 
                 <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@SeeAllOf(SearchKind.Task)" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
                     <ItemTemplate Context="task">
-                        <TaskListRow Name="@task.Name" Status="task.Status" Href="@SearchPage.PathOf(Text, ShownKind, task.Id)" IsOpen="task.Id == _openTaskId">
+                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@SearchPage.PathOf(Text, ShownKind, task.Id)" IsOpen="task.Id == _openTaskId">
                             @if (task.ProjectName is not null)
                             {
                                 <UserText Text="@task.ProjectName"/>

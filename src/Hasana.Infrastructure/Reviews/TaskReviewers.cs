@@ -128,24 +128,6 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
         return await db.Teams.Where(team => team.Id == validation.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
     }
 
-    private async Task<long?> PersonBeforeInChainAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
-    {
-        List<long> handOffs = await db.HandOffs.AsNoTracking()
-            .Where(handOff => handOff.TaskId == task.Id)
-            .OrderBy(handOff => handOff.Id)
-            .Select(handOff => handOff.PersonId)
-            .ToListAsync(cancellationToken);
-        List<long> chain = new();
-        foreach (long? id in handOffs.Select(personId => (long?)personId).Prepend(task.RequesterId).Append(task.AssigneeId))
-        {
-            if (id is { } personId && chain.LastOrDefault() != personId)
-                chain.Add(personId);
-        }
-
-        int authorIndex = chain.IndexOf(authorId);
-        if (authorIndex > 0)
-            return chain[authorIndex - 1];
-
-        return task.AssigneeId is not null && chain.Count >= 2 ? chain[^2] : null;
-    }
+    private async Task<long?> PersonBeforeInChainAsync(TaskItem task, long authorId, CancellationToken cancellationToken) =>
+        task.PersonIdBefore(authorId, await db.HandOffs.AsNoTracking().Where(handOff => handOff.TaskId == task.Id).ToListAsync(cancellationToken));
 }
