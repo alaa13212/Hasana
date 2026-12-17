@@ -270,7 +270,8 @@
         font-size: 0.875rem;
     }
 
-    .attach-file:focus-within {
+    .attach-file:focus-within,
+    .logo-pick:focus-within {
         outline: 2px solid var(--color-primary);
     }
 
@@ -414,7 +415,7 @@
         object-fit: contain;
     }
 
-    /* The file input lies over the whole button, so a file dropped on it is picked. */
+    /* A button that picks a logo file, or takes one dropped on it. */
     .logo-pick {
         position: relative;
         block-size: 4rem;
@@ -427,10 +428,6 @@
         inline-size: 100%;
         opacity: 0;
         cursor: pointer;
-    }
-
-    .logo-pick:focus-within {
-        outline: 2px solid var(--color-primary);
     }
 
     .logo-preview {

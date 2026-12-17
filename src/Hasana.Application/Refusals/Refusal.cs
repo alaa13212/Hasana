@@ -212,7 +212,7 @@ public enum Refusal
     /// <summary>The custom field kind is not Text, Number or Dropdown.</summary>
     UnknownFieldKind,
 
-    /// <summary>A Dropdown has no options, an option is blank or too long, two options share a name, or another kind has options.</summary>
+    /// <summary>A Dropdown has no options, an option is blank, too long or holds a control character, two options share a name, or another kind has options.</summary>
     InvalidFieldOptions,
 
     /// <summary>No custom field has this id.</summary>

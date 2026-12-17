@@ -29,7 +29,8 @@ internal sealed class EmailBranding(HasanaDbContext db, IAttachmentStorage stora
         {
             using CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             wait.CancelAfter(LOGO_WAIT);
-            return await Task.Run(() => ReadStoredAsync(key, wait.Token), wait.Token).WaitAsync(wait.Token);
+            CancellationToken token = wait.Token;
+            return await Task.Run(() => ReadStoredAsync(key, token), token).WaitAsync(token);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

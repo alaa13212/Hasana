@@ -100,6 +100,21 @@ public sealed class BrandingScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_emptied_colour_is_no_longer_the_admins_own()
+    {
+        AnswerBranding(new OrganisationBranding { Name = "Al-Noor" });
+        IRenderedComponent<BrandingSection> section = Render<BrandingSection>();
+        section.Find("#colour").Change("#0b5cad");
+        section.Find("#colour").Change("");
+        section.Find("#dark-colour").Change("#ff8a80");
+        string? first = section.Find("#colour").GetAttribute("value");
+
+        section.Find("#dark-colour").Change("#8ab4f8");
+
+        Assert.NotEqual(first, section.Find("#colour").GetAttribute("value"));
+    }
+
+    [Fact]
     public void A_saved_matching_shade_still_follows()
     {
         string shade = BrandColour.Parse("#b00020")!.Value.ReadableShadeIn(ColourMode.Dark).Hex;

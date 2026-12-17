@@ -11,6 +11,7 @@ using Hasana.Application.Setup;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -346,8 +347,10 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         Assert.Equal((Refusal.MissingOrganisationName, Refusal.MissingOrganisationName), (atSetup.Reason, here.Reason));
     }
 
-    [Fact]
-    public async Task Invites_and_password_resets_go_without_the_logo_when_storage_never_answers()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Invites_and_password_resets_go_without_the_logo_when_storage_fails_or_never_answers(bool isSilent)
     {
         Outbox outbox = new();
         await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
@@ -356,7 +359,8 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         SetupForm setup = SetupTests.Form();
         await server.Api<ISetupService>(browser).SetUpAsync(setup, Ct);
         await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form => form.Logo = Logo(PNG)), Ct);
-        server.Files.IsSilent = true;
+        server.Files.IsSilent = isSilent;
+        server.Files.IsFailing = !isSilent;
 
         SentInvite sent = await server.Api<IInviteService>(browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = "omar@alnoor.example" }, Ct);
         await server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = setup.AdminEmail }, Ct);
@@ -393,6 +397,24 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         using HttpClient visitor = server.CreateClient();
 
         using HttpResponseMessage response = await visitor.GetAsync(address, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<style id=\"brand-style\"></style>", await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task The_page_loads_with_Hasanas_own_look_when_the_database_never_answers()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await SetUpAsync(server);
+        await using NpgsqlConnection holder = new(server.Database);
+        await holder.OpenAsync(Ct);
+        await using NpgsqlTransaction transaction = await holder.BeginTransactionAsync(Ct);
+        await using NpgsqlCommand hold = new("LOCK TABLE organisations IN ACCESS EXCLUSIVE MODE", holder, transaction);
+        await hold.ExecuteNonQueryAsync(Ct);
+        using HttpClient visitor = server.CreateClient();
+
+        using HttpResponseMessage response = await visitor.GetAsync("/sign-in", Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("<style id=\"brand-style\"></style>", await response.Content.ReadAsStringAsync(Ct));

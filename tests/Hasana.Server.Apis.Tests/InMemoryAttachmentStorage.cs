@@ -17,6 +17,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>Whether it takes a request for content and never answers it.</summary>
     public bool IsSilent { get; set; }
 
+    /// <summary>Whether a request for content fails.</summary>
+    public bool IsFailing { get; set; }
+
     /// <summary>How many times content was asked for.</summary>
     public int Opens { get; private set; }
 
@@ -29,6 +32,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         _files.Clear();
         FailingDeletes = 0;
         IsSilent = false;
+        IsFailing = false;
         Opens = 0;
     }
 
@@ -42,6 +46,8 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     public Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken)
     {
         Opens++;
+        if (IsFailing)
+            throw new IOException("Open failed.");
         if (IsSilent)
             return new TaskCompletionSource<Stream?>().Task;
 

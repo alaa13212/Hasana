@@ -88,7 +88,7 @@
     private void ChangeColour(string? colour)
     {
         _form!.Colour = colour;
-        _isColourChosen = true;
+        _isColourChosen = !string.IsNullOrEmpty(colour);
         if (!_isDarkColourChosen || string.IsNullOrEmpty(_form.DarkColour))
             _form.DarkColour = Matched(_form.DarkColour, colour, ColourMode.Dark);
     }
@@ -96,7 +96,7 @@
     private void ChangeDarkColour(string? colour)
     {
         _form!.DarkColour = colour;
-        _isDarkColourChosen = true;
+        _isDarkColourChosen = !string.IsNullOrEmpty(colour);
         if (!_isColourChosen || string.IsNullOrEmpty(_form.Colour))
             _form.Colour = Matched(_form.Colour, colour, ColourMode.Light);
     }
