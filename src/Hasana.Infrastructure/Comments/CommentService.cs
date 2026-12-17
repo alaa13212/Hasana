@@ -53,7 +53,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(new NewCommentForm { Body = markdown });
-        StoredText stored = (TextLimit.OF_COMMENT with { IsTrimmed = true }).Store(markdown, markdownText);
+        StoredText stored = TextLimit.OF_POSTED_COMMENT.Store(markdown, markdownText);
         return await richText.RenderAsync(stored.Value, cancellationToken);
     }
 

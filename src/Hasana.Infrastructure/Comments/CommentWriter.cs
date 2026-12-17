@@ -20,7 +20,7 @@ internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices,
     {
         RefusalRules.Enforce(form);
         Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), IsByAgent = session.IsAgent, CreatedAt = clock.GetUtcNow() };
-        added.Write((TextLimit.OF_COMMENT with { IsTrimmed = true }).Store(form.Body, markdown));
+        added.Write(TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown));
         added.Mentions.AddRange(added.Body.Mentions().Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);

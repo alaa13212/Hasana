@@ -179,6 +179,6 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
             Kind == DraftKind.Description ? Text.Length == 0 || Text == task.Description : string.IsNullOrWhiteSpace(Text) && FileAndLinkCount == 0;
     }
 
-    /// <summary>A save of a draft: what the caller sent, the task, and the files and links that stand.</summary>
+    /// <summary>A save of a draft: its text as stored, and the files and links that stand.</summary>
     private readonly record struct Save(StoredText Text, List<Attachment> Files, List<DraftLink> Links);
 }

@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Search;
 
-/// <summary>Reads the text a person sees in Markdown.</summary>
+/// <summary>Reads Markdown as the rest of Hasana does.</summary>
 public interface IMarkdownText
 {
     /// <summary>The text of <paramref name="markdown" /> without its mentions and inline attachments.</summary>
