@@ -31,11 +31,20 @@ The link works for {3} days.
   <data name="PasswordResetBody" xml:space="preserve">
     <value>Hello {0},
 
-Someone asked to reset the password you sign in to Hasana with. Open this link to choose a new password:
+Someone asked to reset the password you sign in to {3} on Hasana with. Open this link to choose a new password:
 
 {1}
 
 The link works for {2} minutes. If you didn't ask, ignore this email and your password stays the same.
 </value>
+  </data>
+  <data name="InviteButton" xml:space="preserve">
+    <value>Set your password</value>
+  </data>
+  <data name="PasswordResetButton" xml:space="preserve">
+    <value>Choose a new password</value>
+  </data>
+  <data name="SenderName" xml:space="preserve">
+    <value>{0} on Hasana</value>
   </data>
 </root>

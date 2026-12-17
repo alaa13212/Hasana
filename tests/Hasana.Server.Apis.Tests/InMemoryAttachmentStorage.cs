@@ -14,6 +14,15 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>How many of the next deletes fail.</summary>
     public int FailingDeletes { get; set; }
 
+    /// <summary>Whether it takes a request for content and never answers it.</summary>
+    public bool IsSilent { get; set; }
+
+    /// <summary>Whether a request for content fails.</summary>
+    public bool IsFailing { get; set; }
+
+    /// <summary>How many times content was asked for.</summary>
+    public int Opens { get; private set; }
+
     /// <summary>Whether content is kept under <paramref name="key" />.</summary>
     public bool Contains(string key) => _files.ContainsKey(key);
 
@@ -22,6 +31,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     {
         _files.Clear();
         FailingDeletes = 0;
+        IsSilent = false;
+        IsFailing = false;
+        Opens = 0;
     }
 
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
@@ -31,8 +43,16 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         _files[key] = copy.ToArray();
     }
 
-    public Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken) =>
-        Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content, false) : null);
+    public Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken)
+    {
+        Opens++;
+        if (IsFailing)
+            throw new IOException("Open failed.");
+        if (IsSilent)
+            return new TaskCompletionSource<Stream?>().Task;
+
+        return Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content, false) : null);
+    }
 
     public async Task<AttachmentSourceBase?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken) =>
         await OpenAsync(download.Key, cancellationToken) is { } content ? new AttachmentStream(content) : null;

@@ -2,12 +2,22 @@
 @layout EntryLayout
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Branding
+@using Hasana.Server.Client.Extensions
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
+@inject IBrandingState Branding
 @inject IStringLocalizer<Strings> Localizer
 
 <SignInGate Route="@ROUTE" Context="state">
-    <PageHeading Text="@Localizer["SignIn"]"/>
+    @if (Branding.Current.Name is { Length: > 0 } organisation)
+    {
+        <PageHeading Text="@Localizer["SignInToOrganisation", organisation]" Title="@Localizer.WithUserText("SignInToOrganisation", organisation)"/>
+    }
+    else
+    {
+        <PageHeading Text="@Localizer["SignIn"]"/>
+    }
 
     @if (state.IsProviderConnected)
     {
@@ -42,6 +52,8 @@
 
     private readonly PasswordSignIn _signIn = new();
     private bool _isCodeAsked;
+
+    protected override Task OnInitializedAsync() => Branding.LoadAsync();
 
     private Task SignInAsync(PasswordSignIn signIn) => SignInService.SignInAsync(signIn, CancellationToken.None);
 

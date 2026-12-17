@@ -45,13 +45,22 @@ public sealed class Language
     public static Language Resolve(string? picked, CultureInfo browser) =>
         Find(picked) ?? Find(browser.TwoLetterISOLanguageName) ?? WORKSPACE_DEFAULT;
 
-    /// <summary>The culture this language formats with: Western digits and the Gregorian calendar.</summary>
+    /// <summary>
+    /// The culture this language formats with: the Gregorian calendar, and Western digits with a point for
+    /// decimals and a comma between thousands. Platforms' culture data disagree on these, so they are set here.
+    /// </summary>
     public CultureInfo CreateCulture()
     {
         CultureInfo culture = new(Code);
         culture.DateTimeFormat.Calendar = new GregorianCalendar();
         culture.NumberFormat.NativeDigits = CultureInfo.InvariantCulture.NumberFormat.NativeDigits;
         culture.NumberFormat.DigitSubstitution = DigitShapes.None;
+        culture.NumberFormat.NumberDecimalSeparator = ".";
+        culture.NumberFormat.NumberGroupSeparator = ",";
+        culture.NumberFormat.PercentDecimalSeparator = ".";
+        culture.NumberFormat.PercentGroupSeparator = ",";
+        culture.NumberFormat.CurrencyDecimalSeparator = ".";
+        culture.NumberFormat.CurrencyGroupSeparator = ",";
         if (_shortDatePattern is not null)
             culture.DateTimeFormat.ShortDatePattern = _shortDatePattern;
 

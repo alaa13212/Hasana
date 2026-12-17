@@ -1,5 +1,6 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.Formatting;
+using Hasana.Server.Client.Branding;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
@@ -30,6 +31,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBrowserFiles, BrowserFiles>();
         services.AddSingleton<IFormatter, Formatter>();
         services.AddScoped<IPinnedProjects, PinnedProjects>();
+        services.AddSingleton<IBrowserBranding, BrowserBranding>();
+        services.AddScoped<IBrandingState, BrandingState>();
         services.AddSingleton<IPendingAgentRequest, PendingAgentRequest>();
         services.AddSingleton<LanguageSelection>();
         services.AddSingleton<IChangeFeed>(provider =>

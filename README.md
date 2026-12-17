@@ -23,8 +23,8 @@ Install configuration is set in the environment:
 | `Hasana__ClamAv` | none | The host and port of a ClamAV daemon, such as `clamav:3310`; turns on malware scanning. See [Malware scanning](#malware-scanning). |
 | `Hasana__Redis` | none | A Redis address such as `redis:6379`. Live updates reach people on the container they are connected to; set it when you run several web containers or a separate worker, so a change made on one reaches people on the others. Optional: one container needs only PostgreSQL. |
 | `Hasana__MigrateOnStart` | `true` | `false` stops migrating on start, so you migrate on your own schedule with `docker compose run --rm hasana migrate`, which applies pending migrations and exits. |
-| `Hasana__Storage` | `local` | Where attached files are kept: `local` disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`). See [File storage](#file-storage). |
-| `Hasana__AttachmentsPath` | `/var/lib/hasana/attachments` in the image | With `local` storage, the folder attached files are kept in; `docker compose` keeps it in the `attachments` volume. Web and worker containers must share it. Back it up with the database, the database first. |
+| `Hasana__Storage` | `local` | Where attached files and logos are kept: `local` disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`). See [File storage](#file-storage). |
+| `Hasana__AttachmentsPath` | `/var/lib/hasana/attachments` in the image | With `local` storage, the folder attached files and logos are kept in; `docker compose` keeps it in the `attachments` volume. Web and worker containers must share it. Back it up with the database, the database first. |
 | `Hasana__UploadCeilingMegabytes` | `100` | The largest attachment size limit, in megabytes, any organisation setting may allow. Lowering it lowers a larger limit with it. |
 | `Hasana__Email__SmtpHost` | none | The SMTP server that sends invites and password reset links. Without it Hasana sends no email: invites are copied links and passwords cannot be reset by email. |
 | `Hasana__Email__SmtpPort` | `587` | The SMTP server's port. |
@@ -39,7 +39,7 @@ If the sign-in provider fails and nobody can sign in, `docker compose run --rm h
 
 ### File storage
 
-With `s3` or `azureblob`, create the bucket or container yourself and keep it private; Hasana needs the right to read, write and delete files in it, nothing more. Uploads pass through Hasana. A download is checked by Hasana, then redirected to a link that the storage serves for that one file for 60 minutes, so browsers must reach the storage. Web and worker containers must use the same settings. A wrong or missing setting stops the start; storage that cannot be reached is logged, and file actions fail until it is back. Changing `Hasana__Storage` moves no files.
+With `s3` or `azureblob`, create the bucket or container yourself and keep it private; Hasana needs the right to read, write and delete files in it, nothing more. Logos are kept there too. Uploads pass through Hasana, and Hasana streams logos itself. A download of an attached file is checked by Hasana, then redirected to a link that the storage serves for that one file for 60 minutes, so browsers must reach the storage. Web and worker containers must use the same settings. A wrong or missing setting stops the start; storage that cannot be reached is logged, and file actions fail until it is back. Changing `Hasana__Storage` moves no files.
 
 | Variable | Meaning |
 |---|---|

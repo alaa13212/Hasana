@@ -1,0 +1,28 @@
+@inherits BrandedComponentBase
+
+<div class="@($"brand-block {Class}".TrimEnd())">
+    <span class="brand @NameClass">
+        <span class="brand-mark" aria-hidden="true"><Icon Name="IconName.Check" Class="size-4"/></span>
+        Hasana
+    </span>
+    @if (Branding.Name.Length > 0)
+    {
+        <span class="brand-organisation">
+            @if (Branding.LogoId is { } logo)
+            {
+                <OrganisationLogo LogoId="logo" DarkLogoId="Branding.DarkLogoId" Name="@Branding.Name"/>
+            }
+            <span class="min-w-0"><UserText Text="@Branding.Name"/></span>
+        </span>
+    }
+</div>
+
+@code {
+    /// <summary>Classes added around the whole.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Classes added to Hasana's mark and name, such as their size.</summary>
+    [Parameter]
+    public string? NameClass { get; set; }
+}

@@ -65,6 +65,8 @@ using Hasana.Application.Agents;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.Teams;
 using Hasana.Infrastructure.TeamSources;
+using Hasana.Application.Branding;
+using Hasana.Infrastructure.Branding;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -103,6 +105,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IChangeActor, ChangeActor>();
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<ISetupService, SetupService>();
+        services.AddScoped<IOrganisationBrandingService, OrganisationBrandingService>();
+        services.AddScoped<IBrandLogoContentService, OrganisationBrandingService>();
+        services.AddJob<ReleaseLogoFile, ReleaseLogoFileHandler>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IWorkingCalendarService, WorkingCalendarService>();
         services.AddScoped<IPasswordLinkCompletion, PasswordLinkCompletion>();
@@ -112,6 +117,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(EmailSettings.Read(configuration));
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IEmailWriter, EmailWriter>();
+        services.AddScoped<IEmailBranding, EmailBranding>();
         services.TryAddScoped<IPendingProviderSignIn, NoPendingProviderSignIn>();
         services.AddSingleton<IOrganisationSecrets, OrganisationSecrets>();
         services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME);

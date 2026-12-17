@@ -1,0 +1,16 @@
+@inherits BrandedComponentBase
+
+@if (Branding.LogoId is { } logo)
+{
+    <span class="@Class"><OrganisationLogo LogoId="logo" DarkLogoId="Branding.DarkLogoId" Name="@Branding.Name" IsAlone="true"/></span>
+}
+else if (Branding.Name.Length > 0)
+{
+    <span class="@($"max-w-24 truncate text-sm font-semibold {Class}")"><UserText Text="@Branding.Name"/></span>
+}
+
+@code {
+    /// <summary>Classes added around the logo or name.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

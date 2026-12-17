@@ -15,7 +15,7 @@ The single shared space of an organisation's install, holding all its teams, pro
 One organisation's recorded choices for running Hasana: its settings, sign-in provider, hosting and migration plan; kept with that organisation, not in the product.
 
 **Organisation setting**:
-A workspace-wide rule with a default that only workspace admins change, such as the work week or member capacity; one value for the whole workspace.
+A workspace-wide rule with a default that only workspace admins change, such as the work week or member capacity, or a part of the Organisation branding; one value for the whole workspace.
 _Avoid_: Preference, config
 
 **Change list**:
@@ -37,8 +37,14 @@ The largest file a member may attach; an organisation setting that never exceeds
 The largest attachment size limit an install allows, set in install configuration.
 
 **Organisation branding**:
-The organisation's name, logo and brand colour, shown beside the Hasana name wherever people see the product; Hasana itself is never renamed.
+The organisation's name, logo and brand colour, shown beside the Hasana name wherever people see the product, before sign-in too; Hasana itself is never renamed. Its changes are in the Change list.
 _Avoid_: White-label, theme
+
+**Logo**:
+The organisation's PNG or SVG picture, at most 1 MB, with an optional dark version shown in dark mode. The browser tab and home-screen icons and the picture emails carry are made from it. Replaced logos are kept for the Change list.
+
+**Brand colour**:
+The colour that replaces Hasana's green on primary buttons and links, one for light and one for dark mode, set together or not at all; each must contrast at least 4.5 to 1 with the page of its mode. The Hasana mark and status colours never change.
 
 **Install configuration**:
 What whoever runs an install sets outside Hasana: database, email, file storage, malware scanner and upload ceiling; never organisation state.

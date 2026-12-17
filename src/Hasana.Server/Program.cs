@@ -30,7 +30,8 @@ if (role.ShouldServePages)
     app.MapAttachments();
     app.MapGitHubWebhooks();
     app.MapAgents();
-    app.MapFallbackToFile("index.html");
+    app.MapBrandLogos();
+    app.MapBrandedPage();
 }
 
 await app.RunAsync();

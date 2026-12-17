@@ -1,5 +1,6 @@
 @using Hasana.Domain.Organisations
 @using Hasana.Domain.Teams
+@using Hasana.Application.Branding
 @using Hasana.Application.Settings
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
@@ -27,8 +28,26 @@
         OrganisationSetting.AuthenticatorCodeRequirement => Switch(value),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => Words(MappingText(value)),
+        OrganisationSetting.OrganisationName => Typed(value[0]),
+        OrganisationSetting.Logo or OrganisationSetting.DarkLogo => Logo(setting, value),
+        OrganisationSetting.BrandColour or OrganisationSetting.DarkBrandColour => Colour(value),
         _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "No words write this setting's value."),
     };
+
+    private RenderFragment Logo(OrganisationSetting setting, IReadOnlyList<string> value) => value.Count == 0
+        ? Words(Localizer["NoValue"])
+        : @<span class="logo-preview" data-mode="@(setting == OrganisationSetting.DarkLogo ? ColourMode.Dark : ColourMode.Light)">
+              <img class="change-logo" src="@BrandingRoutes.LogoPathOf(value[0].ParseInvariant<long>())" alt="@Localizer.Name(setting)"/>
+          </span>;
+
+    private RenderFragment Colour(IReadOnlyList<string> value) => value.Count == 0
+        ? Words(Localizer["NoValue"])
+        : @<span class="inline-flex items-center gap-2">
+              <svg class="size-4 rounded" viewBox="0 0 1 1" aria-hidden="true"><rect width="1" height="1" fill="@value[0]"/></svg>
+              <span dir="ltr">@value[0]</span>
+          </span>;
+
+    private RenderFragment Typed(string text) => @<span><UserText Text="@text"/></span>;
 
     private RenderFragment Words(string text) => @<span dir="auto">@text</span>;
 

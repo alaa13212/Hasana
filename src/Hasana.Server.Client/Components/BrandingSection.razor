@@ -1,0 +1,119 @@
+@using Hasana.Application.Branding
+@using Hasana.Domain.Organisations
+@using Hasana.Server.Client.Branding
+@using Hasana.Server.Client.Extensions
+@inject IBrandingState State
+@inject IOrganisationBrandingService BrandingService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="branding" Heading="@Localizer["Branding"]">
+    @if (_form is null)
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+    else
+    {
+        <RefusalForm Id="branding-form" Model="_form" Send="SendAsync" SubmitText="@Localizer["SaveBranding"]" OnAccepted="ShowSavedAsync">
+            <TextField Id="organisation-name" Label="@Localizer.Name(OrganisationSetting.OrganisationName)" @bind-Value="_form.Name"/>
+            <LogoField Id="logo" Label="@Localizer.Name(OrganisationSetting.Logo)" Hint="@Localizer["LogoHint"]" RemoveText="@Localizer["RemoveLogo"]" Mode="ColourMode.Light"
+                       CurrentId="_saved.LogoId" Value="_form.Logo" ValueChanged="ChangeLogo" @bind-IsRemoved="_form.ShouldRemoveLogo"/>
+            <LogoField Id="dark-logo" Label="@Localizer.Name(OrganisationSetting.DarkLogo)" Hint="@Localizer["DarkLogoHint"]" RemoveText="@Localizer["RemoveDarkLogo"]" Mode="ColourMode.Dark"
+                       CurrentId="@(_form.ShouldRemoveLogo ? null : _saved.DarkLogoId)" IsDisabled="!HasLogo" @bind-Value="_form.DarkLogo" @bind-IsRemoved="_form.ShouldRemoveDarkLogo"/>
+            <BrandColourField Id="colour" Label="@Localizer["LightModeColour"]" Mode="ColourMode.Light" ValueExpression="() => _form.Colour"
+                              Value="@_form.Colour" ValueChanged="ChangeColour"/>
+            <BrandColourField Id="dark-colour" Label="@Localizer["DarkModeColour"]" Mode="ColourMode.Dark" ValueExpression="() => _form.DarkColour"
+                              Value="@_form.DarkColour" ValueChanged="ChangeDarkColour"/>
+            @if (_form.Colour is { Length: > 0 } || _form.DarkColour is { Length: > 0 })
+            {
+                <ActionButton Id="remove-colours" Class="btn-ghost btn-sm self-start" Text="@Localizer["RemoveColours"]" OnClick="RemoveColours"/>
+            }
+        </RefusalForm>
+        @if (_isSaved)
+        {
+            <p class="text-success" role="status">@Localizer["ChangesSaved"]</p>
+        }
+    }
+</PageSection>
+
+@code {
+    private BrandingForm? _form;
+    private OrganisationBranding _saved = new();
+    private bool _isSaved;
+
+    /// <summary>Whether the colour of each mode is the admin's own, which the other colour never replaces.</summary>
+    private bool _isColourChosen;
+
+    private bool _isDarkColourChosen;
+
+    /// <summary>Runs after the branding is saved.</summary>
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private bool HasLogo => _form is { ShouldRemoveLogo: false } && (_form.Logo is not null || _saved.LogoId is not null);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _saved = await BrandingService.GetAsync(CancellationToken.None);
+        _form = _saved.ToForm();
+        _isColourChosen = IsChosen(_form.Colour, _form.DarkColour, ColourMode.Light);
+        _isDarkColourChosen = IsChosen(_form.DarkColour, _form.Colour, ColourMode.Dark);
+    }
+
+    private Task SendAsync(BrandingForm form)
+    {
+        _isSaved = false;
+        return BrandingService.ChangeAsync(form, CancellationToken.None);
+    }
+
+    private async Task ShowSavedAsync()
+    {
+        await State.ReloadAsync();
+        _saved = State.Current;
+        _form!.Logo = null;
+        _form.DarkLogo = null;
+        _form.ShouldRemoveLogo = false;
+        _form.ShouldRemoveDarkLogo = false;
+        _isSaved = true;
+        await OnSaved.InvokeAsync();
+    }
+
+    /// <summary>Takes the picked main logo; a dark pick goes with it when no main logo is left.</summary>
+    private void ChangeLogo(LogoUpload? logo)
+    {
+        _form!.Logo = logo;
+        if (logo is null && _saved.LogoId is null)
+            _form.DarkLogo = null;
+    }
+
+    private void ChangeColour(string? colour)
+    {
+        _form!.Colour = colour;
+        _isColourChosen = !string.IsNullOrEmpty(colour);
+        if (!_isDarkColourChosen || string.IsNullOrEmpty(_form.DarkColour))
+            _form.DarkColour = Matched(_form.DarkColour, colour, ColourMode.Dark);
+    }
+
+    private void ChangeDarkColour(string? colour)
+    {
+        _form!.DarkColour = colour;
+        _isDarkColourChosen = !string.IsNullOrEmpty(colour);
+        if (!_isColourChosen || string.IsNullOrEmpty(_form.Colour))
+            _form.Colour = Matched(_form.Colour, colour, ColourMode.Light);
+    }
+
+    /// <summary>Whether a saved colour is more than the shade <see cref="Matched" /> fills in from the other one.</summary>
+    private static bool IsChosen(string? colour, string? other, ColourMode mode) =>
+        !string.IsNullOrEmpty(colour) && colour != Matched(null, other, mode);
+
+    /// <summary>The shade of <paramref name="colour" /> that reads in <paramref name="mode" />; <paramref name="other" /> while it is no colour.</summary>
+    private static string? Matched(string? other, string? colour, ColourMode mode) =>
+        BrandColour.Parse(colour) is { } set ? set.ReadableShadeIn(mode).Hex : other;
+
+    private void RemoveColours()
+    {
+        _form!.Colour = null;
+        _form.DarkColour = null;
+        _isColourChosen = false;
+        _isDarkColourChosen = false;
+    }
+}

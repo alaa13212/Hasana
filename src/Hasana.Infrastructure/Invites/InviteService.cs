@@ -20,6 +20,7 @@ internal sealed class InviteService(
     ICurrentSession session,
     IEmailSender sender,
     IEmailWriter writer,
+    IEmailBranding branding,
     TimeProvider clock,
     ILogger<InviteService> logger) : IInviteService
 {
@@ -114,15 +115,17 @@ internal sealed class InviteService(
         invite.ExpiresAt = now + InviteLink.LIFETIME;
         await db.SaveChangesAsync(cancellationToken);
 
-        bool isEmailed = await TryEmailAsync(new InviteEmail(invite.Person, organisation.Name, token.Value, organisation.DefaultLanguage), cancellationToken);
+        bool isEmailed = await TryEmailAsync(brand => new InviteEmail(invite.Person, brand, token.Value, organisation.DefaultLanguage), cancellationToken);
         return new SentInvite(invite.Id, token.Value, isEmailed);
     }
 
-    private async Task<bool> TryEmailAsync(InviteEmail email, CancellationToken cancellationToken)
+    /// <summary>Emails the invite <paramref name="compose" /> makes with the branding, when the install sends email; whether it went.</summary>
+    private async Task<bool> TryEmailAsync(Func<EmailBrand, InviteEmail> compose, CancellationToken cancellationToken)
     {
         if (!sender.CanSend)
             return false;
 
+        InviteEmail email = compose(await branding.ReadAsync(cancellationToken));
         try
         {
             await sender.SendAsync(writer.Invite(email), cancellationToken);

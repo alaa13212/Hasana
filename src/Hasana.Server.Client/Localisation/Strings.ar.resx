@@ -3183,4 +3183,88 @@
   <data name="ScanStateUnscannable" xml:space="preserve">
     <value>تعذّر فحصه</value>
   </data>
+  <data name="RefusalInvalidBrandColour" xml:space="preserve">
+    <value>اكتب اللون على صورة # تتبعها ستة أرقام، مثل ‎#1f6feb.</value>
+  </data>
+  <data name="RefusalLowContrastBrandColour" xml:space="preserve">
+    <value>هذا اللون باهت على الصفحة الفاتحة.</value>
+  </data>
+  <data name="RefusalLowContrastDarkBrandColour" xml:space="preserve">
+    <value>هذا اللون باهت على الصفحة الداكنة.</value>
+  </data>
+  <data name="RefusalIncompleteBrandColours" xml:space="preserve">
+    <value>اختر اللونين معًا أو لا تختر أيًّا منهما.</value>
+  </data>
+  <data name="RefusalInvalidLogo" xml:space="preserve">
+    <value>اختر صورة PNG أو SVG.</value>
+  </data>
+  <data name="RefusalLogoTooLarge" xml:space="preserve">
+    <value>حجم الشعار 1 ميغابايت على الأكثر.</value>
+  </data>
+  <data name="RefusalDarkLogoWithoutLogo" xml:space="preserve">
+    <value>أضف الشعار قبل الشعار الداكن.</value>
+  </data>
+  <data name="OrganisationSettingOrganisationName" xml:space="preserve">
+    <value>اسم المنظمة</value>
+  </data>
+  <data name="OrganisationSettingLogo" xml:space="preserve">
+    <value>الشعار</value>
+  </data>
+  <data name="OrganisationSettingDarkLogo" xml:space="preserve">
+    <value>الشعار الداكن</value>
+  </data>
+  <data name="OrganisationSettingBrandColour" xml:space="preserve">
+    <value>لون العلامة في الوضع الفاتح</value>
+  </data>
+  <data name="OrganisationSettingDarkBrandColour" xml:space="preserve">
+    <value>لون العلامة في الوضع الداكن</value>
+  </data>
+  <data name="Branding" xml:space="preserve">
+    <value>الهوية البصرية</value>
+  </data>
+  <data name="LogoHint" xml:space="preserve">
+    <value>صورة PNG أو SVG لا تتجاوز 1 ميغابايت.</value>
+  </data>
+  <data name="DarkLogoHint" xml:space="preserve">
+    <value>اختياري. من دونه يظهر الشعار نفسه في الوضع الداكن أيضًا.</value>
+  </data>
+  <data name="ChooseLogo" xml:space="preserve">
+    <value>اختر ملفًا</value>
+  </data>
+  <data name="RemoveLogo" xml:space="preserve">
+    <value>إزالة الشعار</value>
+  </data>
+  <data name="RemoveDarkLogo" xml:space="preserve">
+    <value>إزالة الشعار الداكن</value>
+  </data>
+  <data name="LogoOf" xml:space="preserve">
+    <value>شعار {0}</value>
+  </data>
+  <data name="LightModeColour" xml:space="preserve">
+    <value>لون الوضع الفاتح</value>
+  </data>
+  <data name="DarkModeColour" xml:space="preserve">
+    <value>لون الوضع الداكن</value>
+  </data>
+  <data name="PickColour" xml:space="preserve">
+    <value>اختيار {0}</value>
+  </data>
+  <data name="ColourContrast" xml:space="preserve">
+    <value>التباين {0} إلى 1، والمطلوب {1} إلى 1 على الأقل.</value>
+  </data>
+  <data name="UseShade" xml:space="preserve">
+    <value>استخدم {0}</value>
+  </data>
+  <data name="RemoveColours" xml:space="preserve">
+    <value>استخدم لون Hasana</value>
+  </data>
+  <data name="SaveBranding" xml:space="preserve">
+    <value>حفظ الهوية البصرية</value>
+  </data>
+  <data name="NoValue" xml:space="preserve">
+    <value>لا شيء</value>
+  </data>
+  <data name="SignInToOrganisation" xml:space="preserve">
+    <value>تسجيل الدخول إلى {0} على Hasana</value>
+  </data>
 </root>

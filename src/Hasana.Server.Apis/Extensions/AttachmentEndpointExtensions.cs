@@ -12,8 +12,6 @@ namespace Hasana.Server.Apis.Extensions;
 
 public static class AttachmentEndpointExtensions
 {
-    private const string NO_SNIFF = "nosniff";
-
     /// <summary>What a shown picture, audio or video may load: itself only, and no scripts.</summary>
     private const string SHOWN_POLICY = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'";
 
@@ -73,7 +71,7 @@ public static class AttachmentEndpointExtensions
 
         bool isDownloaded = file.Media.Display == AttachmentDisplay.Download;
         headers.ContentDisposition = file.Disposition;
-        headers.XContentTypeOptions = NO_SNIFF;
+        headers.XContentTypeOptions = SecurityHeaderValues.NO_SNIFF;
         if (!file.Media.IsPdf)
             headers.ContentSecurityPolicy = isDownloaded ? DOWNLOAD_POLICY : SHOWN_POLICY;
 

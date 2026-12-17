@@ -5,6 +5,9 @@ public static class DisplayName
 {
     public const int MAX_LENGTH = 200;
 
-    /// <summary>Whether <paramref name="name" /> is not blank and, trimmed, at most <see cref="MAX_LENGTH" /> characters.</summary>
-    public static bool IsValid(string name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MAX_LENGTH;
+    /// <summary>
+    ///     Whether <paramref name="name" /> is not blank and, trimmed, at most <see cref="MAX_LENGTH" /> characters with no
+    ///     control character, such as a line break.
+    /// </summary>
+    public static bool IsValid(string name) => name.Trim() is { Length: > 0 and <= MAX_LENGTH } trimmed && !trimmed.Any(char.IsControl);
 }

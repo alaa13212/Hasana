@@ -32,6 +32,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
 
+    public DbSet<BrandLogo> BrandLogos => Set<BrandLogo>();
+
     public DbSet<OrganisationSettingChange> OrganisationSettingChanges => Set<OrganisationSettingChange>();
 
     public DbSet<Person> People => Set<Person>();

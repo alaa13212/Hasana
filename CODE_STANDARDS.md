@@ -87,7 +87,7 @@ Each layer depends only on the layers below it: Domain, then Application, then I
 
 - Each project has an `AssemblyMarker` type for assembly scanning (`typeof(AssemblyMarker).Assembly`), so scanning never depends on an unrelated type staying where it is.
 - Each project that registers services does it in `DependencyInjection/ServiceCollectionExtensions.cs`, one `Add<Layer>` method the host calls. The host never registers a layer's internals itself.
-- The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand. The bytes of an attached file are the exception: they are streamed to and from endpoints in `Hasana.Server.Apis`, which answer a download from object storage with a redirect to a signed link, with their addresses in `AttachmentRoutes`, and the client calls them from `BrowserFiles`. What an agent's client calls is the other: the OAuth metadata, registration and token endpoints and the MCP endpoint follow their own protocols and are mapped by `MapAgents`. What GitHub calls is one more: its signed webhook deliveries follow GitHub's protocol and are mapped by `MapGitHubWebhooks`.
+- The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand. The bytes of an attached file are the exception: they are streamed to and from endpoints in `Hasana.Server.Apis`, which answer a download from object storage with a redirect to a signed link, with their addresses in `AttachmentRoutes`, and the client calls them from `BrowserFiles`. What an agent's client calls is the other: the OAuth metadata, registration and token endpoints and the MCP endpoint follow their own protocols and are mapped by `MapAgents`. What GitHub calls is one more: its signed webhook deliveries follow GitHub's protocol and are mapped by `MapGitHubWebhooks`. So are logos: browsers read them from the addresses in `BrandingRoutes`, mapped by `MapBrandLogos`.
 
 ## Generics
 
@@ -226,6 +226,7 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **Comments that explain why.** Look for "so that", "because" and "as".
 - **Notices.** Nobody is told twice of one action, or told of a task they can no longer read.
 - **Visibility.** Names, counts, mentions and live updates reveal only what the reader may read.
+- **Helpers that fail or hang.** File storage, the live connection, the scanner or a database read that only dresses a page throws or never answers, and takes the main action down with it. Limit the wait, finish the action without the helper and log it. Test a helper that fails and one that never answers.
 - **Rights.** A right is exactly as wide as the user story's actor: "As an assignee" means every assignee.
 
 ## Logging
@@ -244,5 +245,5 @@ Every screen ships in English and Arabic and works at phone width from its first
 - Show an enum value with `Localizer.Name(value)`, whose key is the enum's name then the value's, such as `RefusalShortPassword` or `TeamRoleLead`. Never write a per-enum lookup.
 - Render text a person typed (task names, descriptions, comments, team, field and tag names) with `<UserText>`: inline for a name, `IsBlock` for a description or comment. Never look it up in `Strings`.
 - Style with Tailwind and daisyUI classes (ADR 0009). Use logical utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s-`); `scripts/check-logical-css.sh` fails CI and pre-commit on physical ones (`ml-`, `pr-`, `left-`, `text-right`, `rounded-l-`...) and on physical properties in `.razor` files and `Styles/`.
-- Format dates and numbers with the current culture. `Language` keeps digits Western and the calendar Gregorian for every language.
+- Format dates and numbers with the current culture. `Language` keeps the calendar Gregorian, digits Western, and numbers, percentages and currency written with a decimal point and a comma between thousands (`1,000.4`) for every language, because browsers and servers disagree on them.
 - Test each screen with bUnit through `LocalisedContextBase`, rendering it in every listed language.

@@ -55,8 +55,47 @@ public sealed class Organisation
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
 
+    /// <summary>The brand colour of the light mode as <c>#rrggbb</c>; null for Hasana's own.</summary>
+    [StringLength(BrandColour.HEX_LENGTH)] public string? Colour { get; set; }
+
+    /// <summary>The brand colour of the dark mode as <c>#rrggbb</c>; null for Hasana's own.</summary>
+    [StringLength(BrandColour.HEX_LENGTH)] public string? DarkColour { get; set; }
+
+    /// <summary>The logo shown, in both modes unless there is a dark one; null for none.</summary>
+    public long? LogoId { get; set; }
+
+    /// <summary>The logo shown in the dark mode in place of <see cref="LogoId" />; null for none.</summary>
+    public long? DarkLogoId { get; set; }
+
+    public BrandLogo? Logo { get; set; }
+
+    public BrandLogo? DarkLogo { get; set; }
+
     /// <summary>The attachment size limit new work follows: the one set, kept within <paramref name="uploadCeilingMegabytes" />.</summary>
     public int AttachmentSizeLimitWithin(int uploadCeilingMegabytes) => Math.Min(AttachmentSizeLimitMegabytes, uploadCeilingMegabytes);
+
+    /// <summary>
+    ///     Sets <paramref name="branding" /> and returns a change list entry, without who or when, for each part that differs. A
+    ///     colour or logo is recorded as no value while there is none.
+    /// </summary>
+    public IReadOnlyList<OrganisationSettingChange> ApplyBranding(BrandingValues branding)
+    {
+        string name = branding.Name.Trim();
+        (OrganisationSetting Setting, string[] From, string[] To)[] values =
+        [
+            (OrganisationSetting.OrganisationName, [Name], [name]),
+            (OrganisationSetting.Logo, Recorded(LogoId), Recorded(branding.LogoId)),
+            (OrganisationSetting.DarkLogo, Recorded(DarkLogoId), Recorded(branding.DarkLogoId)),
+            (OrganisationSetting.BrandColour, Recorded(Colour), Recorded(branding.Colour)),
+            (OrganisationSetting.DarkBrandColour, Recorded(DarkColour), Recorded(branding.DarkColour)),
+        ];
+        Name = name;
+        LogoId = branding.LogoId;
+        DarkLogoId = branding.DarkLogoId;
+        Colour = branding.Colour;
+        DarkColour = branding.DarkColour;
+        return Changes(values);
+    }
 
     /// <summary>
     ///     Sets <paramref name="settings" /> and returns a change list entry, without who or when, for each setting whose
@@ -78,9 +117,15 @@ public sealed class Organisation
         DueDateReasonPresets = presets;
         AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes;
         IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
-        return values
-            .Where(value => !value.From.SequenceEqual(value.To, StringComparer.Ordinal))
-            .Select(value => new OrganisationSettingChange { Setting = value.Setting, From = value.From, To = value.To })
-            .ToList();
+        return Changes(values);
     }
+
+    private static List<OrganisationSettingChange> Changes((OrganisationSetting Setting, string[] From, string[] To)[] values) => values
+        .Where(value => !value.From.SequenceEqual(value.To, StringComparer.Ordinal))
+        .Select(value => new OrganisationSettingChange { Setting = value.Setting, From = value.From, To = value.To })
+        .ToList();
+
+    private static string[] Recorded(string? value) => value is null ? [] : [value];
+
+    private static string[] Recorded(long? id) => id is { } value ? [value.ToInvariantString()] : [];
 }
