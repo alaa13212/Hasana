@@ -1,4 +1,5 @@
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Domain.Reviews;
 
@@ -10,7 +11,7 @@ public readonly record struct RoundStart(long AuthorId, DateTimeOffset At, bool 
     /// <summary>Whether GitHub decides the round.</summary>
     public bool IsMirrored { get; init; }
 
-    /// <summary>Whether an approved pull request waits to be merged.</summary>
+    /// <summary>Whether the round is approved only once its pull request is merged.</summary>
     public bool ShouldRequireMerge { get; init; }
 
     /// <summary>Whether GitHub started the round.</summary>
@@ -18,4 +19,8 @@ public readonly record struct RoundStart(long AuthorId, DateTimeOffset At, bool 
 
     /// <summary>What GitHub says of the pull request as the round starts; null when it was not read.</summary>
     public PullRequestReading? Reading { get; init; }
+
+    /// <summary>The same round decided by GitHub, under the merge rule of <paramref name="project" />.</summary>
+    public RoundStart MirroredIn(Project project, PullRequestReading? reading) =>
+        this with { IsMirrored = true, ShouldRequireMerge = project.ShouldRequireMerge, Reading = reading };
 }

@@ -70,6 +70,11 @@ internal sealed class FakeGitHub : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.BadGateway);
 
         string[] path = request.RequestUri!.AbsolutePath.Trim('/').Split('/');
+        if (path is ["api", "v3", ..])
+            path = path[2..];
+        else if (path is ["api", "graphql"])
+            path = path[1..];
+
         return path switch
         {
             ["app"] => ShouldRefuseKeys ? new HttpResponseMessage(HttpStatusCode.Unauthorized) : Json(new JsonObject { ["slug"] = SLUG }),

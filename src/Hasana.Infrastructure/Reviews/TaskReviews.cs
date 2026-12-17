@@ -4,7 +4,6 @@ using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
-using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -125,21 +124,15 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             rights.CanAnswer,
             rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
             deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
-            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts, PullRequest: ViewOf(deliverable.PullRequest, deliverable));
+            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts, PullRequest: deliverable.PullRequest is null ? null : PullRequestView.From(deliverable));
     }
-
-    private static PullRequestView? ViewOf(PullRequest? pull, Deliverable deliverable) =>
-        pull is null
-            ? null
-            : new PullRequestView(pull.Url, $"{pull.Owner}/{pull.Repository}", pull.Number, pull.Title, pull.State, pull.IsDraft, pull.IsUnreadable,
-                pull.IsAwaitingMerge && deliverable.IsMirrored, deliverable.IsMirrored && !deliverable.IsOver, pull.RequestedNames);
 
     private static ReviewRoundView ViewOf(ReviewRound round, bool canRemove) =>
         new(round.Number, PersonSummary.From(round.Author), round.SubmittedAt,
             round.Verdicts.Select(verdict => new VerdictView(PersonSummary.From(verdict.Reviewer), verdict.Kind, verdict.Comment, verdict.At,
                 verdict.Kind == Verdict.Approve && verdict.Revision < round.Revision)).ToList(),
             round.Attachments.ToViews(_ => canRemove), round.Revision, round.DueDate,
-            round.GitHubReviews.OrderBy(review => review.At).Select(review => new GitHubReviewView(review.Login, review.Kind, review.At)).ToList(),
+            round.GitHubReviews.OrderBy(review => review.At).Select(GitHubReviewView.From).ToList(),
             round.IsStartedByGitHub);
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)

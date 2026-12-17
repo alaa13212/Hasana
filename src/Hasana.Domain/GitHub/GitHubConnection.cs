@@ -32,4 +32,8 @@ public sealed class GitHubConnection
 
     /// <summary>The address to install the app on repositories at.</summary>
     public string InstallAddress => $"{ServerAddress}/{(ServerAddress == PUBLIC_SERVER ? "apps" : "github-apps")}/{Slug}/installations/new";
+
+    /// <summary>Whether <paramref name="url" /> is an address on this server: the same scheme, host and port.</summary>
+    public bool Serves(string url) =>
+        Uri.Compare(new Uri(ServerAddress), new Uri(url), UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
 }

@@ -704,10 +704,6 @@ partial class AddGitHubPullRequests
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<int>("Approvals")
-                    .HasColumnType("integer")
-                    .HasColumnName("approvals");
-
                 b.Property<long>("DeliverableId")
                     .HasColumnType("bigint")
                     .HasColumnName("deliverable_id");

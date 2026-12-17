@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.GitHub;
 
-/// <summary>Reads the open pull requests GitHub decides about again every half hour.</summary>
+/// <summary>Reads the unmerged pull requests GitHub decides about again every half hour.</summary>
 internal sealed class PullRequestPollWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<PullRequestPollWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
 {
     /// <summary>How old a read is when the next check reads again.</summary>
@@ -20,7 +20,7 @@ internal sealed class PullRequestPollWorker(IServiceScopeFactory scopes, TimePro
         HasanaDbContext db = services.GetRequiredService<HasanaDbContext>();
         DateTimeOffset readBefore = _clock.GetUtcNow() - READ_AGE;
         List<long> ids = await db.PullRequests
-            .Where(pull => pull.State == PullRequestState.Open && pull.ReadAt <= readBefore && pull.Deliverable.Review.Task.ClosedAt == null
+            .Where(pull => pull.State != PullRequestState.Merged && pull.ReadAt <= readBefore && pull.Deliverable.Review.Task.ClosedAt == null
                            && pull.Deliverable.Rounds.OrderByDescending(round => round.Number).Take(1).Any(round => round.IsMirrored && round.EndedAt == null))
             .Select(pull => pull.Id)
             .ToListAsync(cancellationToken);

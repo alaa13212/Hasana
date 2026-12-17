@@ -388,9 +388,185 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(PullRequestState.Merged, (await OnlyAsync()).PullRequest!.State);
     }
 
+    [Fact]
+    public async Task Only_review_asked_again_after_a_round_was_sent_back_starts_the_next_one()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        pull.Review("hubot", "CHANGES_REQUESTED");
+        pull.Decision = "CHANGES_REQUESTED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+        pull.Requested.Add("octocat");
+        pull.Requested.Add("hubot");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+
+        await DeliverAsync("pull_request_review.submitted", pull);
+
+        DeliverableView sentBack = await OnlyAsync();
+        Assert.Equal((2, ReviewOutcome.ChangesRequested), (sentBack.Rounds.Count, sentBack.Outcome));
+
+        pull.Requested.Add("octocat");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal((3, ReviewOutcome.Pending), ((await OnlyAsync()).Rounds.Count, (await OnlyAsync()).Outcome));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_reopening_nobody_delivered_is_found_by_reading_again(bool isOpeningTheTask)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.State = "CLOSED";
+        await DeliverAsync("pull_request.closed", pull);
+
+        pull.State = "OPEN";
+
+        if (isOpeningTheTask)
+        {
+            _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(2));
+            await WaitForAsync(async () => (await OnlyAsync()).Rounds.Count == 2, TimeSpan.FromSeconds(1));
+        }
+        else
+            await WaitForAsync(async () => (await OnlyRowStatusAsync()) == WorkStatus.InReview);
+    }
+
+    [Fact]
+    public async Task A_delivery_is_read_even_when_its_sender_hangs_up()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Decision = "APPROVED";
+        int queries = GitHub.Queries;
+        TaskCompletionSource answer = GitHub.Hold();
+        using CancellationTokenSource sender = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        Task<HttpResponseMessage> delivery = PostAsync(new Delivery("pull_request_review.submitted", pull, FakeGitHub.WEBHOOK_SECRET), sender.Token);
+        await WaitForAsync(() => Task.FromResult(GitHub.Queries > queries), TimeSpan.Zero);
+        await sender.CancelAsync();
+        answer.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delivery);
+
+        await WaitForAsync(async () => (await OnlyRowStatusAsync()) == WorkStatus.Approved, TimeSpan.Zero);
+    }
+
+    [Theory]
+    [InlineData("https://github.example.com")]
+    [InlineData("https://github.com.example")]
+    public async Task A_pull_request_of_another_server_than_the_connected_one_is_not_read_there(string server)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        await Settings(_workspace.Admin).SaveKeysAsync(Keys(server), Ct);
+        pull.State = "MERGED";
+        int queries = GitHub.Queries;
+
+        await DeliverAsync("pull_request.closed", pull);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(2));
+        await WaitForAsync(async () => (await OnlyAsync()).PullRequest!.IsUnreadable, TimeSpan.FromSeconds(1));
+
+        DeliverableView kept = await OnlyAsync();
+        Assert.Equal((PullRequestState.Open, ReviewOutcome.Pending), (kept.PullRequest!.State, kept.Outcome));
+        Assert.Equal(queries, GitHub.Queries);
+    }
+
+    [Fact]
+    public async Task Resubmitting_reads_nothing_from_another_server_than_the_pull_requests()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        await Settings(_workspace.Admin).SaveKeysAsync(Keys("https://github.example.com"), Ct);
+        pull.State = "MERGED";
+
+        await ResubmitAsync();
+
+        DeliverableView again = await OnlyAsync();
+        Assert.Equal((2, true, PullRequestState.Open), (again.Rounds.Count, again.PullRequest!.IsUnreadable, again.PullRequest.State));
+    }
+
+    [Fact]
+    public async Task A_pull_request_taken_over_in_Hasana_is_asked_of_no_required_reviewer()
+    {
+        await ConnectAsync();
+        await _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, RequiredReviewerIds = [_sara.Id] }, Ct);
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        GitHub.Uninstalled["alnoor/site"] = true;
+        await DeliverAsync("pull_request.closed", pull);
+
+        await ChangeAsync(new DeliverableForm { Id = (await OnlyAsync()).Id, ReviewerIds = [_lead.Id] });
+
+        DeliverableView taken = await OnlyAsync();
+        Assert.Equal([_lead.Id], taken.Reviewers.Select(reviewer => reviewer.Person.Id));
+
+        await _lead.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = taken.Id, Round = 2, Verdict = Verdict.RequestChanges, Comment = "Again." }, Ct);
+        await ResubmitAsync();
+
+        Assert.Equal([_lead.Id], (await OnlyAsync()).Reviewers.Select(reviewer => reviewer.Person.Id));
+    }
+
+    [Theory]
+    [InlineData("pull_request.approved-without-rule", PullRequestState.Open, ReviewOutcome.Approved)]
+    [InlineData("pull_request.changes-requested", PullRequestState.Open, ReviewOutcome.ChangesRequested)]
+    [InlineData("pull_request.merged", PullRequestState.Merged, ReviewOutcome.Approved)]
+    public async Task A_recorded_GraphQL_reply_is_read_as_GitHub_wrote_it(string reply, PullRequestState state, ReviewOutcome expected)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        JsonNode recorded = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Payloads", $"{reply}.json"), Ct))!;
+        pull.Recorded = recorded["data"]!["p0"]!["pullRequest"]!.AsObject();
+
+        await RequestAsync(Linked(pull));
+
+        DeliverableView read = await OnlyAsync();
+        Assert.Equal((pull.Recorded["title"]!.GetValue<string>(), state, expected), (read.PullRequest!.Title, read.PullRequest.State, read.Outcome));
+        Assert.NotEmpty(read.Rounds[^1].GitHubReviews!);
+    }
+
+    [Fact]
+    public async Task An_open_status_set_by_hand_ends_the_round_GitHub_decides()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.InProgress }, Ct);
+        pull.Decision = "APPROVED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+
+        DeliverableView ended = await OnlyAsync();
+        Assert.Equal((true, ReviewOutcome.Pending), (ended.IsOver, ended.Outcome));
+        Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Where_approval_does_not_complete_an_approved_pull_request_returns_the_task_to_progress()
+    {
+        await ConnectAsync();
+        await _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, ShouldCompleteOnApproval = false }, Ct);
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+
+        pull.Decision = "APPROVED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+
+        Assert.Equal(ReviewOutcome.Approved, (await OnlyAsync()).Outcome);
+        Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
+    }
+
     private IGitHubService Settings(TestWorkspace.Member member) => _workspace.Server.Api<IGitHubService>(member.Browser);
 
-    private static GitHubKeysForm Keys() => new() { AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };
+    private static GitHubKeysForm Keys(string server = "") => new() { ServerAddress = server, AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };
 
     private static DeliverableForm Linked(FakePullRequest pull) => new() { PullRequestUrl = pull.Url };
 
@@ -425,7 +601,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         (await PostAsync(new Delivery(payload, pull, FakeGitHub.WEBHOOK_SECRET))).EnsureSuccessStatusCode();
 
     /// <summary>Posts the recorded payload of <paramref name="delivery" />, pointed at its pull request and signed with its secret.</summary>
-    private async Task<HttpResponseMessage> PostAsync(Delivery delivery)
+    private async Task<HttpResponseMessage> PostAsync(Delivery delivery, CancellationToken? sender = null)
     {
         (string payload, FakePullRequest pull, string secret) = delivery;
         JsonNode body = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Payloads", $"{payload}.json"), Ct))!;
@@ -441,7 +617,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         request.Content = content;
         request.Headers.Add("X-GitHub-Event", payload.Split('.')[0]);
         request.Headers.Add("X-Hub-Signature-256", "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), bytes)));
-        return await client.SendAsync(request, Ct);
+        return await client.SendAsync(request, sender ?? Ct);
     }
 
     /// <summary>Lets the workers run, the clock moving <paramref name="step" /> at a time, until <paramref name="isDone" />.</summary>

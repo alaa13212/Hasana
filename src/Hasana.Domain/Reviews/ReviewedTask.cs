@@ -75,13 +75,8 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         if (isNewRound)
         {
             ReviewRound last = deliverable.CurrentRound;
-            review.Submit(deliverable, new RoundStart(last.AuthorId, now, last.ShouldKeepApprovals, Due: ReviewDue.Again(reading.Calendar, last.DueWorkingDays))
-            {
-                IsMirrored = true,
-                IsStartedByGitHub = true,
-                ShouldRequireMerge = Task.Project.ShouldRequireMerge,
-                Reading = reading,
-            });
+            RoundStart start = new(last.AuthorId, now, last.ShouldKeepApprovals, Due: ReviewDue.Again(reading.Calendar, last.DueWorkingDays)) { IsStartedByGitHub = true };
+            review.Submit(deliverable, start.MirroredIn(Task.Project, reading));
         }
         else
             review.Mirror(deliverable, reading);

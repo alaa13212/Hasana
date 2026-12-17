@@ -43,7 +43,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
     }
 
     public async Task<PullRequestRead> ReadAsync(PullRequest pull, CancellationToken cancellationToken) =>
-        await FindConnectionAsync(cancellationToken) is { } connection
+        await FindConnectionAsync(cancellationToken) is { } connection && connection.Serves(pull.Url)
             ? await ReadAsync(connection, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number), cancellationToken)
             : new PullRequestRead(null, Refusal.GitHubNotConnected);
 
@@ -54,19 +54,24 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
     {
         List<TrackedPull> tracked = await db.PullRequests.AsNoTracking()
             .Where(pull => pullRequestIds.Contains(pull.Id) && pull.Deliverable.Review.Task.ClosedAt == null)
-            .Select(pull => new TrackedPull(pull.Id, pull.Deliverable.Review.TaskId, pull.Owner, pull.Repository, pull.Number))
+            .Select(pull => new TrackedPull(pull.Id, pull.Deliverable.Review.TaskId, pull.Owner, pull.Repository, pull.Number, pull.Url))
             .ToListAsync(cancellationToken);
         if (tracked.Count == 0)
             return;
 
         DateTimeOffset asked = clock.GetUtcNow();
         GitHubConnection? connection = await FindConnectionAsync(cancellationToken);
-        IReadOnlyDictionary<PullRequestAddress, PullRequestRead> reads = connection is null
-            ? tracked.Select(pull => pull.Address).Distinct().ToDictionary(address => address, _ => new PullRequestRead(null, Refusal.GitHubNotConnected))
-            : await client.ReadAsync(CredentialsOf(connection), tracked.Select(pull => pull.Address).ToList(), cancellationToken);
+        List<PullRequestAddress> served = tracked.Where(pull => connection?.Serves(pull.Url) == true).Select(pull => pull.Address).ToList();
+        IReadOnlyDictionary<PullRequestAddress, PullRequestRead> reads = served.Count > 0
+            ? await client.ReadAsync(CredentialsOf(connection!), served, cancellationToken)
+            : new Dictionary<PullRequestAddress, PullRequestRead>();
+        PullRequestRead unconnected = new(null, Refusal.GitHubNotConnected);
         foreach (IGrouping<long, TrackedPull> task in tracked.GroupBy(pull => pull.TaskId))
         {
-            Dictionary<long, PullRequestRead> answered = task.Where(pull => !reads[pull.Address].IsUnanswered).ToDictionary(pull => pull.Id, pull => reads[pull.Address]);
+            Dictionary<long, PullRequestRead> answered = task
+                .Select(pull => (pull.Id, Read: connection?.Serves(pull.Url) == true ? reads[pull.Address] : unconnected))
+                .Where(pull => !pull.Read.IsUnanswered)
+                .ToDictionary(pull => pull.Id, pull => pull.Read);
             if (answered.Count > 0)
                 await changes.ChangeTasksAsync([task.Key], () => TakeOverAsync(new Answers(task.Key, asked, answered), cancellationToken), cancellationToken);
         }
@@ -77,7 +82,10 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
         DateTimeOffset now = clock.GetUtcNow();
         DateTimeOffset staleBefore = now - STALE_AFTER;
         IQueryable<PullRequest> stale = db.PullRequests
-            .Where(pull => pull.Deliverable.Review.TaskId == taskId && pull.State == PullRequestState.Open && pull.ReadAt < staleBefore
+            .Where(pull => pull.Deliverable.Review.TaskId == taskId && pull.ReadAt < staleBefore
+                           && (pull.State == PullRequestState.Open
+                               || (pull.State == PullRequestState.Closed && pull.Deliverable.Review.Task.ClosedAt == null
+                                   && pull.Deliverable.Rounds.OrderByDescending(round => round.Number).Take(1).Any(round => round.IsMirrored && round.EndedAt == null)))
                            && (pull.ReadRequestedAt == null || pull.ReadRequestedAt < staleBefore));
         if (!await stale.AnyAsync(cancellationToken))
             return;
@@ -157,7 +165,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
 
     private readonly record struct Mirroring(TaskItem Task, TaskReviewState Reviews, Deliverable Deliverable, PullRequestSnapshot Snapshot);
 
-    private readonly record struct TrackedPull(long Id, long TaskId, string Owner, string Repository, int Number)
+    private readonly record struct TrackedPull(long Id, long TaskId, string Owner, string Repository, int Number, string Url)
     {
         public PullRequestAddress Address => new(Owner, Repository, Number);
     }

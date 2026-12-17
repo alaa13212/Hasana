@@ -12,6 +12,5 @@ internal sealed class PullRequestConfiguration : IEntityTypeConfiguration<PullRe
     public void Configure(EntityTypeBuilder<PullRequest> builder)
     {
         builder.Property(pull => pull.State).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
-        builder.HasOne(pull => pull.Deliverable).WithOne(deliverable => deliverable.PullRequest).HasForeignKey<PullRequest>(pull => pull.DeliverableId);
     }
 }

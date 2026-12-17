@@ -1,4 +1,5 @@
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
 
@@ -15,4 +16,13 @@ public sealed record PullRequestView(
     bool IsUnreadable,
     bool IsAwaitingMerge,
     bool IsDeciding,
-    IReadOnlyList<string> RequestedNames);
+    IReadOnlyList<string> RequestedNames)
+{
+    /// <summary>The pull request a deliverable is, which it must be.</summary>
+    public static PullRequestView From(Deliverable deliverable)
+    {
+        PullRequest pull = deliverable.PullRequest!;
+        return new PullRequestView(pull.Url, $"{pull.Owner}/{pull.Repository}", pull.Number, pull.Title, pull.State, pull.IsDraft, pull.IsUnreadable,
+            pull.IsAwaitingMerge && deliverable.IsMirrored, deliverable.IsMirrored && !deliverable.IsOver, pull.RequestedNames);
+    }
+}

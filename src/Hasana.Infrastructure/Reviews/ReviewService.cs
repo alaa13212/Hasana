@@ -46,9 +46,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
             long authorId = session.RequirePersonId();
             List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
-            bool isOneOfSeveral = form.Deliverables.Count > 1;
             List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => linked.TryGetValue(deliverable, out LinkedPullRequest? link)
-                ? PullRequestTermsOf(deliverable, isOneOfSeveral ? NameOf(link.Address) : string.Empty)
+                ? PullRequestTermsOf(deliverable, DefaultNameOf(form, link.Address))
                 : TermsOf(deliverable, new Seating(required, authorId))).ToList();
             Require(asked);
             await RequireReviewersAsync(task, new ReviewerSelection(NamedIn(form), TeamsIn(form), authorId, new HashSet<long>()), cancellationToken);
@@ -98,10 +97,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             {
                 Deliverable? existing = review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableForm.Id);
                 DeliverableTerms terms = linked.TryGetValue(deliverableForm, out LinkedPullRequest? link)
-                    ? PullRequestTermsOf(deliverableForm, form.Deliverables.Count > 1 ? NameOf(link.Address) : string.Empty)
+                    ? PullRequestTermsOf(deliverableForm, DefaultNameOf(form, link.Address))
                     : existing is { IsMirrored: true, PullRequest: { } pull } && !IsNamingReviewers(deliverableForm)
-                        ? PullRequestTermsOf(deliverableForm, form.Deliverables.Count > 1 ? NameOf(new PullRequestAddress(pull.Owner, pull.Repository, pull.Number)) : string.Empty)
-                        : TermsOf(deliverableForm, new Seating(required, existing?.CurrentRound.AuthorId ?? personId));
+                        ? PullRequestTermsOf(deliverableForm, DefaultNameOf(form, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number)))
+                        : TermsOf(deliverableForm, new Seating(existing?.PullRequest is null ? required : [], existing?.CurrentRound.AuthorId ?? personId));
                 return (existing, existing is { TypeName.Length: > 0 } ? terms with { Name = existing.Name, IsTyped = true } : terms, deliverableForm);
             }).ToList();
             WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
@@ -209,7 +208,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             }
 
             IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);
-            List<long> required = deliverable.IsOptional ? [] : (await ReadRequiredAsync(task, eligible, cancellationToken)).Where(id => id != authorId).ToList();
+            List<long> required = deliverable.IsOptional || deliverable.PullRequest is not null ? [] : (await ReadRequiredAsync(task, eligible, cancellationToken)).Where(id => id != authorId).ToList();
             List<long> still = deliverable.Reviewers.Select(reviewer => reviewer.PersonId).Where(id => eligible.Any(person => person.Id == id)).Union(required).ToList();
             if (still.Count == 0)
                 throw new RefusedException(Refusal.MissingReviewer);
@@ -372,12 +371,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     {
         (TaskItem task, TaskReviewState state, Deliverable deliverable, PullRequestRead? read) = resubmission;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        RoundStart start = new(session.RequirePersonId(), clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: ReviewDue.Again(calendar, deliverable.CurrentRound.DueWorkingDays))
-        {
-            IsMirrored = true,
-            ShouldRequireMerge = task.Project.ShouldRequireMerge,
-            Reading = read?.Snapshot is { } snapshot ? await pulls.ReadingOfAsync(snapshot, cancellationToken) : null,
-        };
+        PullRequestReading? reading = read?.Snapshot is { } snapshot ? await pulls.ReadingOfAsync(snapshot, cancellationToken) : null;
+        RoundStart start = new RoundStart(session.RequirePersonId(), clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: ReviewDue.Again(calendar, deliverable.CurrentRound.DueWorkingDays))
+            .MirroredIn(task.Project, reading);
         DeliverableTerms terms = new(deliverable.Name, deliverable.IsOptional, [], [], deliverable.Rule, deliverable.ApprovalsAsked);
         ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(deliverable, terms, start));
         if (read is { Snapshot: null, IsUnanswered: false })
@@ -529,12 +525,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     {
         (LinkedPullRequest link, TaskItem task, RoundStart start) = linking;
         deliverable.PullRequest = new PullRequest { Owner = link.Address.Owner, Repository = link.Address.Repository, Number = link.Address.Number, Url = link.Url };
-        return start with
-        {
-            IsMirrored = true,
-            ShouldRequireMerge = task.Project.ShouldRequireMerge,
-            Reading = await pulls.ReadingOfAsync(link.Snapshot, cancellationToken),
-        };
+        return start.MirroredIn(task.Project, await pulls.ReadingOfAsync(link.Snapshot, cancellationToken));
     }
 
     private static DeliverableTerms PullRequestTermsOf(DeliverableForm form, string defaultName)
@@ -546,6 +537,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         string name = form.Name.Trim();
         return new DeliverableTerms(name.Length == 0 ? defaultName : name, form.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
     }
+
+    /// <summary>What a pull request its Author names nothing is called: nothing when it is the only deliverable asked.</summary>
+    private static string DefaultNameOf(RequestApprovalForm form, PullRequestAddress address) => form.Deliverables.Count > 1 ? NameOf(address) : string.Empty;
 
     private static string NameOf(PullRequestAddress address)
     {

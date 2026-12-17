@@ -43,12 +43,9 @@ public sealed class PullRequest : IWorkRecord
     /// <summary>The GitHub names of the people and teams whose review is requested.</summary>
     public List<string> RequestedNames { get; set; } = new();
 
-    /// <summary>How many approvals by people with write access stand.</summary>
-    public int Approvals { get; set; }
-
     public DateTimeOffset ReadAt { get; set; }
 
-    /// <summary>When a read was last queued because the task was opened; null for never.</summary>
+    /// <summary>When a read of it was last queued; null for never.</summary>
     public DateTimeOffset? ReadRequestedAt { get; set; }
 
     public Deliverable Deliverable { get; set; } = null!;

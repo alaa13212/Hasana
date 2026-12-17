@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -181,19 +182,17 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             exp = (now + JWT_LIFETIME).ToUnixTimeSeconds(),
             iss = credentials.AppId.ToInvariantString(),
         });
-        string signed = $"{Encode(Encoding.UTF8.GetBytes(header))}.{Encode(Encoding.UTF8.GetBytes(claims))}";
+        string signed = $"{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(header))}.{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(claims))}";
         using RSA key = RSA.Create();
         try
         {
             key.ImportFromPem(credentials.PrivateKey);
-            return $"{signed}.{Encode(key.SignData(Encoding.ASCII.GetBytes(signed), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))}";
+            return $"{signed}.{Base64Url.EncodeToString(key.SignData(Encoding.ASCII.GetBytes(signed), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))}";
         }
         catch (Exception exception) when (exception is ArgumentException or CryptographicException)
         {
             throw new GitHubException(Refusal.GitHubKeysRefused, "The GitHub App's private key is not a PEM RSA key.", exception);
         }
-
-        static string Encode(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
     private static PullRequestSnapshot SnapshotOf(JsonElement pull, DateTimeOffset askedAt)

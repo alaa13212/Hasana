@@ -114,7 +114,6 @@ internal partial class AddGitHubPullRequests : Migration
                 is_unreadable = table.Column<bool>(type: "boolean", nullable: false),
                 is_awaiting_merge = table.Column<bool>(type: "boolean", nullable: false),
                 requested_names = table.Column<List<string>>(type: "text[]", nullable: false),
-                approvals = table.Column<int>(type: "integer", nullable: false),
                 read_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 read_requested_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },

@@ -26,6 +26,9 @@ internal sealed class FakePullRequest(int number)
     /// <summary><c>APPROVED</c>, <c>CHANGES_REQUESTED</c>, <c>REVIEW_REQUIRED</c> or null when no review is required.</summary>
     public string? Decision { get; set; }
 
+    /// <summary>A recorded reply about a pull request, answered as it is instead of what the test set.</summary>
+    public JsonObject? Recorded { get; set; }
+
     /// <summary>The logins review is requested of.</summary>
     public List<string> Requested { get; } = new();
 
@@ -35,7 +38,7 @@ internal sealed class FakePullRequest(int number)
     /// <summary>Gives the latest review of an app account.</summary>
     public void BotReview(string login, string state) => Give(new Given(string.Empty, login, state, IsBot: true));
 
-    public JsonObject ToJson() => new()
+    public JsonObject ToJson() => Recorded?.DeepClone().AsObject() ?? new JsonObject
     {
         ["title"] = Title,
         ["state"] = State,

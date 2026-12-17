@@ -55,7 +55,7 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded
     /// <summary>What GitHub's state of the pull request comes to on a mirrored round.</summary>
     public ReviewOutcome MirroredOutcome { get; set; }
 
-    /// <summary>Whether an approved pull request waits to be merged.</summary>
+    /// <summary>Whether the round is approved only once its pull request is merged.</summary>
     public bool ShouldRequireMerge { get; set; }
 
     /// <summary>Whether GitHub started the round, not a person.</summary>

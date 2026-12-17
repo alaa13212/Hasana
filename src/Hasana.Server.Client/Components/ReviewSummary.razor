@@ -82,7 +82,7 @@
 
     /// <summary>The pull request that alone says how the line stands; null where reviewers of Hasana's count.</summary>
     private PullRequestView? Decided =>
-        (Only ?? (Review.Deliverables is [var single] ? single : null))?.PullRequest is { IsDeciding: true } pull ? pull : null;
+        (Only ?? (Review.Deliverables is [{ } single] ? single : null))?.PullRequest is { IsDeciding: true } pull ? pull : null;
 
     private IReadOnlyList<string> GitHubObjectors => Outcome != ReviewOutcome.ChangesRequested
         ? []

@@ -13,7 +13,8 @@ internal sealed class GitHubWebhooks(HasanaDbContext db, IOrganisationSecrets se
 {
     private const string SIGNATURE_PREFIX = "sha256=";
 
-    private static readonly string[] TRACKED_EVENTS = ["pull_request", "pull_request_review"];
+    /// <summary>The events the app asks GitHub to deliver.</summary>
+    public static readonly string[] TRACKED_EVENTS = ["pull_request", "pull_request_review"];
 
     public async Task<bool> ReceiveAsync(GitHubDelivery delivery, CancellationToken cancellationToken)
     {
@@ -24,12 +25,12 @@ internal sealed class GitHubWebhooks(HasanaDbContext db, IOrganisationSecrets se
         if (!TRACKED_EVENTS.Contains(delivery.Event) || AddressIn(delivery.Body) is not { } address)
             return true;
 
-        List<long> ids = await db.PullRequests
+        List<PullRequest> tracked = await db.PullRequests.AsNoTracking()
             .Where(pull => pull.Owner == address.Owner && pull.Repository == address.Repository && pull.Number == address.Number)
-            .Select(pull => pull.Id)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(CancellationToken.None);
+        List<long> ids = tracked.Where(pull => connection.Serves(pull.Url)).Select(pull => pull.Id).ToList();
         if (ids.Count > 0)
-            await pulls.RefreshAsync(ids, cancellationToken);
+            await pulls.RefreshAsync(ids, CancellationToken.None);
 
         return true;
     }

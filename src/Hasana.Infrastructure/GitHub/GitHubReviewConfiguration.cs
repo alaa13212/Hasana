@@ -12,6 +12,5 @@ internal sealed class GitHubReviewConfiguration : IEntityTypeConfiguration<GitHu
     public void Configure(EntityTypeBuilder<GitHubReview> builder)
     {
         builder.Property(review => review.Kind).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
-        builder.HasOne(review => review.Round).WithMany(round => round.GitHubReviews);
     }
 }

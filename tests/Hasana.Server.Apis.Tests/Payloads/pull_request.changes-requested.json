@@ -1,0 +1,28 @@
+{
+  "data": {
+    "p0": {
+      "pullRequest": {
+        "title": "A recorded pull request: changes requested",
+        "state": "OPEN",
+        "isDraft": false,
+        "reviewDecision": "CHANGES_REQUESTED",
+        "latestOpinionatedReviews": {
+          "nodes": [
+            {
+              "id": "PRR_recorded1",
+              "state": "CHANGES_REQUESTED",
+              "submittedAt": "2026-12-16T12:45:03Z",
+              "author": {
+                "__typename": "User",
+                "login": "reviewer-1"
+              }
+            }
+          ]
+        },
+        "reviewRequests": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

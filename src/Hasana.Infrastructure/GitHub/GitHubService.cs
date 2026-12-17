@@ -6,6 +6,7 @@ using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -60,7 +61,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
         string organisation = form.Organisation.Trim();
         string owner = organisation.Length == 0 ? string.Empty : $"/organizations/{Uri.EscapeDataString(organisation)}";
         string expiry = (clock.GetUtcNow() + STATE_LIFETIME).ToString("O", CultureInfo.InvariantCulture);
-        string state = Protector().Protect(string.Join('\n', session.RequirePersonId().ToString(CultureInfo.InvariantCulture), expiry, server));
+        string state = Protector().Protect(string.Join('\n', session.RequirePersonId().ToInvariantString(), expiry, server));
         string manifest = JsonSerializer.Serialize(new
         {
             Name = $"Hasana {Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(NAME_SUFFIX_BYTES))}",
@@ -69,7 +70,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
             RedirectUrl = address.Root + GitHubRoutes.SETTINGS_PAGE,
             Public = false,
             DefaultPermissions = new { PullRequests = "read", Metadata = "read" },
-            DefaultEvents = new[] { "pull_request", "pull_request_review" },
+            DefaultEvents = GitHubWebhooks.TRACKED_EVENTS,
         }, MANIFEST_OPTIONS);
         return new GitHubManifest($"{server}{owner}/settings/apps/new?state={Uri.EscapeDataString(state)}", manifest);
     }
@@ -133,8 +134,8 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
             throw new RefusedException(Refusal.GitHubKeysRefused);
         }
 
-        bool isTheirs = parts is [var person, var expiry, _]
-                        && long.Parse(person, CultureInfo.InvariantCulture) == session.RequirePersonId()
+        bool isTheirs = parts is [{ } person, { } expiry, _]
+                        && person.ParseInvariant<long>() == session.RequirePersonId()
                         && DateTimeOffset.Parse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) > clock.GetUtcNow();
         return isTheirs ? parts[2] : throw new RefusedException(Refusal.GitHubKeysRefused);
     }
@@ -142,7 +143,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
     private IDataProtector Protector() => protection.CreateProtector(STATE_PURPOSE);
 
     private GitHubSettings SettingsOf(GitHubConnection? connection) => new(
-        connection is null ? null : new ConnectedGitHubApp(connection.ServerAddress, connection.AppId, connection.Slug, connection.InstallAddress, connection.ShouldCountBotReviews),
+        connection is null ? null : ConnectedGitHubApp.From(connection),
         address.Root + GitHubRoutes.WEBHOOKS);
 
     private static string ServerOf(string typed)
