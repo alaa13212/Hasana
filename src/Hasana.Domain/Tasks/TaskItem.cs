@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Calendar;
@@ -24,7 +25,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public const int MAX_DESCRIPTION_LENGTH = 100_000;
 
     /// <summary>The longest description as a person sends it, with the names in its mentions.</summary>
-    public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * 40;
+    public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
 
     public long Id { get; set; }
 

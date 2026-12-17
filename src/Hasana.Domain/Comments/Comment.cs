@@ -15,7 +15,7 @@ public sealed class Comment : DeletableBase, ITaskScoped, ISearchable
     public const int MAX_BODY_LENGTH = 20_000;
 
     /// <summary>The longest comment as a person sends it, with the names in its mentions.</summary>
-    public const int MAX_TYPED_BODY_LENGTH = MAX_BODY_LENGTH * 40;
+    public const int MAX_TYPED_BODY_LENGTH = MAX_BODY_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
 
     public long Id { get; set; }
 

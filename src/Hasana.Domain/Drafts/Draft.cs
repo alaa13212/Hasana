@@ -21,7 +21,7 @@ public sealed class Draft
 
     public DraftKind Kind { get; set; }
 
-    /// <summary>The text as Markdown, kept as typed.</summary>
+    /// <summary>The text as Markdown, kept as typed but for the names in its mentions.</summary>
     [StringLength(MAX_TEXT_LENGTH)] public string Text { get; set; } = string.Empty;
 
     /// <summary>The task's description when the draft was started, which a description draft is compared with; empty for a comment draft.</summary>

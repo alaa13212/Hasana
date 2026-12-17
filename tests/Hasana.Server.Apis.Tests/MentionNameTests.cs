@@ -108,6 +108,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     [InlineData("| a | b |\n|---|---|\n| [SECRET](hasana:task/7) | x [SECRET](hasana:team/3) |", "| a | b |\n|---|---|\n| [](hasana:task/7) | x [](hasana:team/3) |")]
     [InlineData("# [**SECRET** `SECRET`](hasana:task/7)", "# [](hasana:task/7)")]
     [InlineData("[SECRET](hasana:task/SECRET)", "[](hasana:task/0)")]
+    [InlineData("[see][docs]\n\n[docs]: https://example.com/?ref=hasana:task/1", "[see][docs]\n\n[docs]: https://example.com/?ref=hasana:task/1")]
     [InlineData("`[a](hasana:task/7)` [b](https://example.com \"c\")\n\n    [d](hasana:task/7)", "`[a](hasana:task/7)` [b](https://example.com \"c\")\n\n    [d](hasana:task/7)")]
     public async Task A_stored_description_comment_and_draft_hold_no_name_or_title_of_a_mention(string typed, string stored)
     {

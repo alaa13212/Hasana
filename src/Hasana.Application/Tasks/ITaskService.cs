@@ -22,7 +22,7 @@ public interface ITaskService
     /// <summary>Renames a task, under the same rule as <see cref="AddSubtaskAsync" />; the last name saved stays.</summary>
     Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken);
 
-    /// <summary>Sets a task's description as Markdown, kept as written, under the same rule as <see cref="AddSubtaskAsync" />; those it newly mentions are told.</summary>
+    /// <summary>Sets a task's description as Markdown, kept as written but for the names in its mentions, under the same rule as <see cref="AddSubtaskAsync" />; those it newly mentions are told.</summary>
     /// <remarks>Refuses with <see cref="Refusal.DescriptionChanged" /> when the description is no longer the one the caller last saw.</remarks>
     Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken);
 

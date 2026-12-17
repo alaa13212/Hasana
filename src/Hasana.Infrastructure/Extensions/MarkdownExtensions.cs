@@ -159,7 +159,7 @@ internal static class MarkdownExtensions
                 found.Add(new SpanReplacement(link.Span, replacementOf(kind, link)));
         }
 
-        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url)))
+        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url) && !HasAllowedScheme(definition.Url)))
             found.Add(new SpanReplacement(definition.Span, string.Empty));
 
         return ReplaceSpans(markdown, Outermost(found));

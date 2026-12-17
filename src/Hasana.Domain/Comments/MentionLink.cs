@@ -6,6 +6,9 @@ namespace Hasana.Domain.Comments;
 /// <summary>The item a <c>hasana:</c> address names: its kind and its id.</summary>
 public readonly record struct MentionLink(MentionKind Kind, long Id)
 {
+    /// <summary>How many times its stored length a text may be as a person sends it, with the longest names in its mentions.</summary>
+    public const int TYPED_LENGTH_FACTOR = 64;
+
     private const string SCHEME = "hasana:";
     private const char SEPARATOR = '/';
 
