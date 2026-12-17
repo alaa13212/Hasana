@@ -61,7 +61,7 @@ public sealed class ReviewerRoutingDomainTests
     public void Decision_request_routing_clears_team_and_sets_decider()
     {
         DecisionRequest request = new();
-        request.Ask(new DecisionTerms("Which way?", string.Empty, [], null, new DateOnly(2026, 12, 5), TEAM), new DecisionStart(MONA, NOW));
+        request.Ask(new DecisionTerms("Which way?", string.Empty, [], null, new ReviewDue(new DateOnly(2026, 12, 5), ReviewDue.DEFAULT_WORKING_DAYS), TEAM), new DecisionStart(MONA, NOW));
 
         Assert.Equal(ReviewActionDenial.RouteNotAllowed, request.CheckRoute(new ReviewViewer(SARA, false, false), OMAR));
         Assert.Equal(ReviewActionDenial.AuthorCannotDecide, request.CheckRoute(new ReviewViewer(SARA, false, false, true), MONA));

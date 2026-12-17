@@ -12,7 +12,7 @@ public sealed record DecisionRoundView(
     PersonSummary? Decider,
     string Question,
     string Context,
-    DateOnly AnswerBy,
+    ReviewDue AnswerDue,
     IReadOnlyList<DecisionOptionView> Options,
     DateTimeOffset AskedAt,
     DecisionOutcome? Outcome = null,

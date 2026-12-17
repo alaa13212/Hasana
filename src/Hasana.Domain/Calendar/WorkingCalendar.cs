@@ -7,6 +7,9 @@ public sealed class WorkingCalendar
     private readonly HashSet<DayOfWeek> _workWeek;
     private readonly TimeZoneInfo _timeZone;
 
+    /// <summary>The moment it is now, in UTC.</summary>
+    public DateTimeOffset Now => _clock.GetUtcNow();
+
     /// <summary>The date it is now in the organisation's time zone.</summary>
     public DateOnly Today => DayOf(_clock.GetUtcNow());
 
@@ -32,6 +35,16 @@ public sealed class WorkingCalendar
         DateTime midnight = day.ToDateTime(TimeOnly.MinValue);
         TimeSpan offset = _timeZone.GetUtcOffset(midnight);
         return midnight - DateTime.MinValue < offset ? DateTimeOffset.MinValue : new DateTimeOffset(midnight, offset).ToUniversalTime();
+    }
+
+    /// <summary>The last working day before <paramref name="day" />.</summary>
+    public DateOnly WorkingDayBefore(DateOnly day)
+    {
+        DateOnly before = day.AddDays(-1);
+        while (!IsWorkingDay(before))
+            before = before.AddDays(-1);
+
+        return before;
     }
 
     /// <summary>

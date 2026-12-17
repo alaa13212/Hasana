@@ -24,4 +24,7 @@ public sealed record DeliverableView(
     TeamSummary? Team = null,
     bool CanDecline = false,
     bool CanHand = false,
-    bool CanRoute = false);
+    bool CanRoute = false,
+    bool IsPending = false,
+    DateOnly? DueDate = null,
+    bool IsLate = false);

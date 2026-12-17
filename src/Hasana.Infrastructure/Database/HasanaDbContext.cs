@@ -83,6 +83,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<HandOff> HandOffs => Set<HandOff>();
 
+    public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
+
     public DbSet<Comment> Comments => Set<Comment>();
 
     public DbSet<Mention> Mentions => Set<Mention>();
@@ -131,6 +133,9 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         Tasks.Where(task => task.ClosedAt == null && task.AssigneeId != null && task.AssigneeTeamId != null
                             && (task.Assignee!.DeactivatedAt != null
                                 || !TeamMemberships.Any(membership => membership.TeamId == task.AssigneeTeamId && membership.PersonId == task.AssigneeId)));
+
+    /// <summary>The Due date pauses still running.</summary>
+    public IQueryable<DueDatePause> OpenDueDatePauses => DueDatePauses.Where(pause => pause.ResumedAt == null);
 
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);

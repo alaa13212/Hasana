@@ -1,5 +1,6 @@
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
+@using Hasana.Application.Teams
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -57,44 +58,61 @@
         }
     }
 
-    private IEnumerable<(PersonSummary Person, DeliverableView Deliverable)> Waiting =>
-        Spoken.Where(deliverable => deliverable.Outcome == ReviewOutcome.Pending && !deliverable.IsOver)
-            .SelectMany(deliverable => deliverable.WaitingOn.Select(person => (person, deliverable)));
+    private IEnumerable<(Named Who, DeliverableView Deliverable)> Waiting
+    {
+        get
+        {
+            List<DeliverableView> waiting = Spoken.Where(deliverable => deliverable.Outcome == ReviewOutcome.Pending && !deliverable.IsOver).ToList();
+            return waiting.SelectMany(deliverable => deliverable.WaitingOn.Select(person => (new Named(person), deliverable)))
+                .Concat(waiting.Where(deliverable => deliverable.Team is not null)
+                    .Select(deliverable => (new Named(null, deliverable.Team), deliverable)));
+        }
+    }
 
     /// <summary>Who gave the verdict that decided the outcome, in a current round.</summary>
-    private IEnumerable<(PersonSummary Person, DeliverableView Deliverable)> Objectors
+    private IEnumerable<(Named Who, DeliverableView Deliverable)> Objectors
     {
         get
         {
             Verdict deciding = Outcome == ReviewOutcome.Rejected ? Verdict.Reject : Verdict.RequestChanges;
             return Spoken.SelectMany(deliverable => deliverable.Rounds[^1].Verdicts
                 .Where(verdict => verdict.Verdict == deciding)
-                .Select(verdict => (verdict.Reviewer, deliverable)));
+                .Select(verdict => (new Named(verdict.Reviewer), deliverable)));
         }
     }
 
-    /// <summary>The people, each with the deliverables they answer for in brackets when the line speaks of named ones.</summary>
-    private RenderFragment Names(IEnumerable<(PersonSummary Person, DeliverableView Deliverable)> answering)
+    /// <summary>The people and teams, each with the deliverables they answer for in brackets when the line speaks of named ones.</summary>
+    private RenderFragment Names(IEnumerable<(Named Who, DeliverableView Deliverable)> answering)
     {
-        List<(PersonSummary Person, string Deliverables)> people = answering
-            .GroupBy(pair => pair.Person, pair => Only is null ? pair.Deliverable.Name : string.Empty)
+        List<(Named Who, string Deliverables)> names = answering
+            .GroupBy(pair => pair.Who, pair => Only is null ? pair.Deliverable.Name : string.Empty)
             .Select(group => (group.Key, string.Join(Localizer["ListSeparator"], group.Where(name => name.Length > 0).Distinct())))
             .ToList();
-        if (people.All(person => person.Deliverables.Length == 0))
+
+        if (names.All(name => name.Deliverables.Length == 0))
         {
-            IReadOnlyList<PersonSummary> named = people.Select(person => person.Person).ToList();
-            return @<NameList People="named"/>;
+            IReadOnlyList<PersonSummary> people = names.Where(name => !name.Who.IsTeam).Select(name => name.Who.Person!).ToList();
+            IReadOnlyList<TeamSummary> teams = names.Where(name => name.Who.IsTeam).Select(name => name.Who.Team!).ToList();
+            return @<NameList People="people" Teams="teams"/>;
         }
 
         return @<text>
-            @foreach ((int index, (PersonSummary person, string deliverables)) in people.Index())
+            @foreach ((int index, (Named who, string deliverables)) in names.Index())
             {
                 @if (index > 0)
                 {
                     @Localizer["ListSeparator"]
                 }
-                <span><UserText Text="@person.Name"/> (<UserText Text="@deliverables"/>)</span>
+                <span><UserText Text="@who.Name"/> (<UserText Text="@deliverables"/>)</span>
             }
         </text>;
+    }
+
+    /// <summary>A person or a team the line names.</summary>
+    private readonly record struct Named(PersonSummary? Person, TeamSummary? Team = null)
+    {
+        public bool IsTeam => Team is not null;
+
+        public string Name => Person?.Name ?? Team!.Name;
     }
 }

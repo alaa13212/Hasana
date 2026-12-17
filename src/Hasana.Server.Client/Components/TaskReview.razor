@@ -6,8 +6,10 @@
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Reviews
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
+@inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Detail.Review is { } review)
@@ -42,6 +44,10 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
                                 <UserText Text="@person.Name"/>
+                                @if (deliverable.IsLate && deliverable.WaitingOn.Any(waited => waited.Id == person.Id))
+                                {
+                                    <LateBadge/>
+                                }
                                 @if (asked is { IsRequired: true })
                                 {
                                     <span class="badge badge-outline badge-sm">@Localizer["RequiredReviewer"]</span>
@@ -75,7 +81,17 @@
 
                 @if (deliverable.Team is { } team)
                 {
-                    <p id="deliverable-team-@deliverable.Id" class="text-sm font-medium">@Localizer.WithUserText("WaitingForTeamToRoute", team.Name)</p>
+                    <p id="deliverable-team-@deliverable.Id" class="flex flex-wrap items-center gap-2 text-sm font-medium">
+                        <span>@Localizer.WithUserText("WaitingForTeamToRoute", team.Name)</span>
+                        @if (deliverable.IsLate)
+                        {
+                            <LateBadge/>
+                        }
+                    </p>
+                }
+                @if (deliverable is { IsPending: true, DueDate: { } due })
+                {
+                    <p id="deliverable-due-@deliverable.Id" class="text-muted text-sm">@Localizer["ReviewDueOn", due.ToShortDate()]</p>
                 }
                 <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
                 @if (deliverable.CanAttach)
@@ -93,7 +109,7 @@
                         @if (deliverable.CanRoute)
                         {
                             RouteDeliverableForm routeForm = RouteFormFor(deliverable.Id);
-                            <FormDialog Id="@($"route-review-{deliverable.Id}")" Title="@Localizer["RouteReview"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="btn-primary btn-sm"
+                            <FormDialog Id="@($"route-review-{deliverable.Id}")" Title="@Localizer["RouteReview"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="@($"{ActionClass} btn-sm")"
                                         Model="routeForm" Send="form => RouteAsync(deliverable.Id, form)" OnAccepted="OnChanged">
                                 <OptionField TValue="long?" Id="@($"route-review-target-{deliverable.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds(deliverable.Id)"
                                              ItemText="id => CandidateText(_routeCandidates.GetValueOrDefault(deliverable.Id), id)" @bind-Value="routeForm.TargetId"/>
@@ -121,13 +137,20 @@
                 }
                 @if (deliverable.CanResubmit)
                 {
-                    <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="btn-primary btn-sm self-start" Text="@Localizer["ResubmitReview"]"
+                    <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="@($"{ActionClass} btn-sm self-start")" Text="@Localizer["ResubmitReview"]"
                                   OnClick="() => ResubmitAsync(deliverable.Id)"/>
                 }
             </div>
         }
 
         <RefusalAlert Refusal="Refusal"/>
+        @if (IsChoosingAfterRejection)
+        {
+            <div class="flex flex-wrap items-center gap-2">
+                <ActionButton Id="close-rejected" Class="btn-error btn-sm" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(WorkStatus.Rejected)"/>
+                <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => SetStatusAsync(WorkStatus.InProgress)"/>
+            </div>
+        }
         <div class="flex flex-wrap items-center gap-2">
             @if (review.CanChange)
             {
@@ -157,6 +180,12 @@
     /// <summary>The task whose review is shown.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Whether rejected work waits for the caller to close it or rework it.</summary>
+    private bool IsChoosingAfterRejection => Detail is { Status: WorkStatus.ReviewRejected, CanEdit: true };
+
+    /// <summary>How the review's other actions look: quiet while the two choices after a rejection show.</summary>
+    private string ActionClass => IsChoosingAfterRejection ? "btn-ghost" : "btn-primary";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -206,6 +235,7 @@
             TeamId = deliverable.Team?.Id,
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
+            DueDate = deliverable.DueDate,
         }).ToList();
         if (_guard.ShouldFill(Print(standing), Print(_request.Deliverables)))
             _request.Deliverables = standing;
@@ -271,6 +301,9 @@
         _guard.Forget();
         return OnChanged.InvokeAsync();
     }
+
+    private Task SetStatusAsync(WorkStatus status) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = Detail.Id, Status = status }, CancellationToken.None));
 
     private Task CancelAsync() => ActAsync(() => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
 

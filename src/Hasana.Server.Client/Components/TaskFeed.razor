@@ -79,6 +79,10 @@
                         }
                         else if (step.Verdict is null)
                         {
+                            @if (step.Round.DueDate is { } due)
+                            {
+                                <p class="text-muted text-sm">@Localizer["ReviewDueOn", due.ToShortDate()]</p>
+                            }
                             <AttachmentList Id="@($"feed-round-files-{step.Round.Number}-{entry.At.Ticks}")" Items="step.Round.Attachments ?? []" IsReadOnly="true"/>
                         }
                     </div>
@@ -102,6 +106,7 @@
                         }
                         else
                         {
+                            <p class="text-muted text-sm">@Localizer["AnswerByDate", asked.Round.AnswerDue.Date.ToShortDate()]</p>
                             <DecisionDetails Round="asked.Round"/>
                             <AttachmentList Id="@($"feed-decision-files-{asked.Round.Number}-{entry.At.Ticks}")" Items="asked.Round.Attachments ?? []" IsReadOnly="true"/>
                         }

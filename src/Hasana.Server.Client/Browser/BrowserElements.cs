@@ -11,6 +11,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string SUBMIT_ON_ENTER = "submitOnEnter";
     private const string FOCUS = "focus";
     private const string CLOSE_DIALOG = "closeDialog";
+    private const string SCROLL_INTO_VIEW = "scrollIntoView";
     private const string ENABLE_RESIZING = "enableResizing";
 
     public Task SelectTextAsync(string elementId) => CallAsync(SELECT_TEXT, elementId);
@@ -18,6 +19,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task SubmitOnEnterAsync(string elementId) => CallAsync(SUBMIT_ON_ENTER, elementId);
 
     public Task FocusAsync(string elementId) => CallAsync(FOCUS, elementId);
+
+    public Task ScrollIntoViewAsync(string elementId) => CallAsync(SCROLL_INTO_VIEW, elementId);
 
     public Task CloseDialogAsync(string elementId) => CallAsync(CLOSE_DIALOG, elementId);
 

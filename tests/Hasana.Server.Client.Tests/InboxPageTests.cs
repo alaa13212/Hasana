@@ -44,6 +44,21 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Equal(ConnectedAgentsPage.ROUTE, navigation.History.First().Uri);
     }
 
+    [Fact]
+    public void A_Due_date_moved_by_waiting_shows_no_persons_avatar()
+    {
+        UseLanguage("en");
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
+        [
+            new InboxItemView(5, NoticeKind.DueDateExtendedPastRequested, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,
+                "Waiting moved the Due date", DefaultServerAnswers.POSTED, true),
+        ]);
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Empty(page.FindAll("#inbox-item-5 [data-initials]"));
+    }
+
     [Theory]
     [InlineData("en", "Inbox", "Assigned to me", "Team intake", "Reviews for me", "Activity", "Snoozed", "Archive", "Mark all as seen", "Archive", "Snooze")]
     [InlineData("ar", "الوارد", "المسندة إليّ", "طلبات الفريق", "مراجعات بانتظاري", "النشاط", "المؤجلة", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]

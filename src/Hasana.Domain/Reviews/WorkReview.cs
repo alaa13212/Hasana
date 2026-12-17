@@ -49,6 +49,14 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether a deliverable that is not optional has a round nothing ended.</summary>
     public bool IsStanding => Required.Any(deliverable => !deliverable.IsOver);
 
+    /// <summary>Whether a deliverable that is not optional is with the assignee: sent back, or left without an answer while others wait.</summary>
+    public bool IsBackWithAssignee =>
+        Required.Any(deliverable => !deliverable.IsOver && deliverable.IsSentBack)
+        || (IsWaiting && Required.Any(deliverable => deliverable.IsPending ? deliverable.HasNobodyToAnswer : deliverable.Outcome != ReviewOutcome.Approved));
+
+    /// <summary>Whether a deliverable that is not optional was rejected and not approved since.</summary>
+    public bool HasOpenRejection => Required.Any(deliverable => deliverable.HasOpenRejection);
+
     private IEnumerable<Deliverable> Required => Deliverables.Where(deliverable => !deliverable.IsOptional);
 
     /// <summary>The status the review gives its task, in a project whose approval completes it when <paramref name="isCompletedByApproval" />.</summary>
@@ -78,6 +86,9 @@ public sealed class WorkReview : ITaskScoped
             SubmittedAt = start.At,
             EndedAt = start.IsEnded ? start.At : null,
             ShouldKeepApprovals = start.ShouldKeepApprovals,
+            DueDate = start.Due.Date,
+            DueWorkingDays = start.Due.WorkingDays,
+            DueStartedAt = start.At,
         });
         Version++;
     }
@@ -85,6 +96,9 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Asks <paramref name="terms" /> of one of the deliverables instead.</summary>
     public void Change(Deliverable deliverable, DeliverableTerms terms)
     {
+        if (deliverable.TeamId != terms.TeamId)
+            deliverable.CurrentRound.ForgetTeamReminders();
+
         deliverable.Apply(terms);
         Version++;
     }

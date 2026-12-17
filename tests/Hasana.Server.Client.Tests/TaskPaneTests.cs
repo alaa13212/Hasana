@@ -568,7 +568,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         PersonSummary sara = DefaultServerAnswers.SARA;
         ReviewRoundView reviewRound = new(1, sara, asked, [], [], 1);
         DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [], [sara], [reviewRound]);
-        DecisionRoundView decisionRound = new(1, sara, sara, "Ship?", string.Empty, new DateOnly(2026, 12, 3), [], asked, null, string.Empty);
+        DecisionRoundView decisionRound = new(1, sara, sara, "Ship?", string.Empty, new(new DateOnly(2026, 12, 3), 2), [], asked, null, string.Empty);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with
             {

@@ -48,7 +48,8 @@ public sealed record TaskDetail(
     bool CanEditRequestedDate = false,
     bool CanEditDueDate = false,
     bool IsLate = false,
-    bool CanDelete = false)
+    bool CanDelete = false,
+    DuePauseView? Pause = null)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

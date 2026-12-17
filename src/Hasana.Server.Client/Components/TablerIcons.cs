@@ -37,6 +37,7 @@ public static class TablerIcons
         [IconName.ChevronRight] = ["M9 6l6 6l-6 6"],
         [IconName.Close] = ["M18 6l-12 12", "M6 6l12 12"],
         [IconName.Clock] = ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 7v5l3 3"],
+        [IconName.Pause] = ["M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z", "M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"],
         [IconName.Checks] = ["M7 12l5 5l10 -10", "M2 12l5 5m5 -5l5 -5"],
         [IconName.ArrowBackUp] = ["M9 14l-4 -4l4 -4", "M5 10h11a4 4 0 1 1 0 8h-1"],
         [IconName.ExclamationMark] = ["M12 19v.01", "M12 15v-10"],

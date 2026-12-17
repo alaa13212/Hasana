@@ -667,6 +667,16 @@
         font-size: 0.875rem;
     }
 
+    /* In a dialog the calendar takes its place in the flow, above the backdrop that closes it. */
+    .modal-box .date-picker {
+        align-items: flex-start;
+    }
+
+    .modal-box .dropdown-content.date-menu {
+        position: relative;
+        inset: auto;
+    }
+
     /* One deliverable of several, set apart from the others. */
     .deliverable {
         display: flex;
@@ -855,7 +865,7 @@
         }
     }
 
-    .badge:not(.badge-neutral, .badge-ghost, .badge-primary) {
+    .badge:not(.badge-neutral, .badge-ghost, .badge-primary, .badge-error) {
         border-color: transparent;
         background: var(--color-base-200);
         font-weight: 500;

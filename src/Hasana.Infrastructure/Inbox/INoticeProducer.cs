@@ -59,6 +59,12 @@ internal interface INoticeProducer
     /// <summary>Tells the Requester of a Due date change and the assignee team's leads once the Due date passes the Requested date.</summary>
     Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells the Requester of <paramref name="task" /> and the assignee team's leads, the caller too, that waiting moved its Due date past the
+    ///     Requested date.
+    /// </summary>
+    Task ProduceDueDateExtendedAsync(TaskItem task, CancellationToken cancellationToken);
+
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that <paramref name="task" /> passed the triage target.</summary>
     Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
@@ -70,6 +76,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the new reviewer and the deliverable's Author that a reviewer handed the review to a teammate.</summary>
     Task ProduceReviewHandedAsync(TaskItem task, ReviewHandOffNotice handOff, CancellationToken cancellationToken);
+
+    /// <summary>Sends <paramref name="reminders" /> of review and decision dates on <paramref name="task" />, each person getting one of a kind.</summary>
+    Task ProduceRemindersAsync(TaskItem task, IReadOnlyList<Reminder> reminders, CancellationToken cancellationToken);
 
     /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);

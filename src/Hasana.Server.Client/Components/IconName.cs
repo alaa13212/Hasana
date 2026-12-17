@@ -57,6 +57,8 @@ public enum IconName
 
     Clock,
 
+    Pause,
+
     Checks,
 
     ArrowBackUp,

@@ -38,6 +38,7 @@ internal sealed class IntakeService(
     ITaskReviews reviews,
     ICommentWriter comments,
     IActivityLog activity,
+    IReviewFollowUp followUp,
     INoticeProducer notices,
     IWorkingCalendarService calendars,
     ITeamRights rights,
@@ -53,7 +54,7 @@ internal sealed class IntakeService(
 
         List<Team> shown = InTreeOrder(teams, teams.Single(team => team.Id == teamId)).ToList();
         long[] teamIds = shown.Select(team => team.Id).ToArray();
-        WorkingCalendar calendar = new(await calendars.GetCalendarSettingsAsync(cancellationToken), clock);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
             .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value))
@@ -170,7 +171,7 @@ internal sealed class IntakeService(
     {
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         ReviewTransition transition = new ReviewedTask(task, state).SetStatusByHand(WorkStatus.Rejected, clock.GetUtcNow());
-        activity.Record(task, transition.Activity);
+        await followUp.ApplyAsync(task, transition, cancellationToken);
     }
 
     private async Task<TeamLoads> ReadTeamLoadsAsync(IReadOnlyList<Team> shown, WorkingCalendar calendar, CancellationToken cancellationToken)

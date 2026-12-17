@@ -33,7 +33,10 @@ public interface ITaskService
     Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
     /// <summary>Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />, ending the review rounds and Decision requests it overrides.</summary>
-    /// <remarks>Refuses with <see cref="Refusal.StatusSetByReview" /> or <see cref="Refusal.RequiredDecisionOpen" />.</remarks>
+    /// <remarks>
+    ///     Refuses with <see cref="Refusal.StatusSetByReview" />, <see cref="Refusal.RequiredDecisionOpen" /> or
+    ///     <see cref="Refusal.RejectedWorkNotCompleted" />.
+    /// </remarks>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>

@@ -1,0 +1,62 @@
+using Hasana.Application.Calendar;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Reviews;
+
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, TimeProvider clock) : IReviewFollowUp
+{
+    public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
+    {
+        activity.Record(task, transition.Activity);
+        DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
+        bool isPaused = transition.IsAwaited && !task.IsClosed;
+        if (pause is null)
+        {
+            if (isPaused)
+                db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
+
+            return;
+        }
+
+        if (!isPaused)
+            await ResumeAsync(new Resumption(task, pause, transition.IsCalledOff), cancellationToken);
+    }
+
+    public async Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        if (await FindOpenAsync(task.Id, cancellationToken) is { } pause)
+            pause.DueDateChangedAt = clock.GetUtcNow();
+    }
+
+    private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>
+        db.OpenDueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId, cancellationToken);
+
+    /// <summary>Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off.</summary>
+    private async Task ResumeAsync(Resumption resumption, CancellationToken cancellationToken)
+    {
+        (TaskItem task, DueDatePause pause, bool isCalledOff) = resumption;
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        int days = pause.Resume(calendar, isCalledOff ? 0 : DueDatePause.LEAST_DAYS_WHEN_ANSWERED);
+        if (task.IsClosed || days == 0)
+            return;
+
+        DueDateChange change = task.ExtendDueDate(days, calendar);
+        if (change.From != change.To)
+            activity.Record(task, new ActivityChange(ActivityKind.DueDateExtended, change.From.ToIsoDate(), change.To.ToIsoDate()));
+
+        if (change.DidPassRequested)
+            await notices.ProduceDueDateExtendedAsync(task, cancellationToken);
+    }
+
+    /// <summary>A pause of a task to end, and whether what was asked was called off.</summary>
+    private readonly record struct Resumption(TaskItem Task, DueDatePause Pause, bool IsCalledOff);
+}

@@ -28,7 +28,14 @@
 
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
-                    <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name"/>
+                    @if (item.Kind == NoticeKind.DueDateExtendedPastRequested)
+                    {
+                        <span class="avatar-initials inline-flex items-center justify-center" aria-hidden="true"><Icon Name="IconName.Pause" Class="size-4"/></span>
+                    }
+                    else
+                    {
+                        <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name"/>
+                    }
                     <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                         <a id="@($"inbox-open-{item.Id}")" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@PathOf(Shown, item.Id)"
                            aria-current="@(item.Id == Item ? "true" : null)">@item.Text</a>

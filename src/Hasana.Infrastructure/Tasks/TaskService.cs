@@ -1,7 +1,9 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
+using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
@@ -14,6 +16,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -41,6 +44,7 @@ internal sealed class TaskService(
     ITaskAccess tasks,
     ITaskFacets facets,
     IActivityLog activity,
+    IReviewFollowUp followUp,
     IDescriptionHistory descriptions,
     IDraftClearing drafts,
     INoticeProducer notices,
@@ -66,14 +70,16 @@ internal sealed class TaskService(
         await db.HandOffs.Include(handOff => handOff.Person).Where(handOff => handOff.TaskId == taskId).LoadAsync(cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         bool isReadThroughProject = await db.Tasks.Where(scope.TasksThroughProjects).AnyAsync(item => item.Id == taskId, cancellationToken);
-        CalendarSettings calendarSettings = await calendar.GetCalendarSettingsAsync(cancellationToken);
-        WorkingCalendar workingCalendar = new(calendarSettings, clock);
+        WorkingCalendar workingCalendar = await calendar.ReadCalendarAsync(clock, cancellationToken);
         List<SectionView> subtasks = await ReadSubtasksAsync(taskId, new TaskRowsReader(scope, workingCalendar.Today), cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
+        WorkReviewView? review = await reviews.ReadAsync(task, canChange, cancellationToken);
+        IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
+        DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             canChange, subtasks,
@@ -83,17 +89,18 @@ internal sealed class TaskService(
             isReadThroughProject && scope.CanWorkOnProjects,
             task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
             SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, callerId) && !task.IsClosed,
-            await reviews.ReadAsync(task, canChange, cancellationToken),
+            review,
             new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
             task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()),
-            await reviews.ReadDecisionsAsync(task, canChange, cancellationToken),
+            decisions,
             await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
             await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
             task.RequestedDate, task.DueDate, task.OriginalDueDate, task.ManualPushCount,
             task.MayChangeRequestedDate(callerId, canChange),
             task.MayChangeDueDate(callerId, teamRights),
-            !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
-            await deletionRights.MayDeleteTaskAsync(task, cancellationToken));
+            pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
+            await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
+            pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -192,7 +199,9 @@ internal sealed class TaskService(
 
             state.CheckManualStatus(form.Status).ThrowIfDenied();
             ReviewTransition transition = new ReviewedTask(task, state).SetStatusByHand(form.Status, clock.GetUtcNow());
-            activity.Record(task, transition.Activity);
+            await followUp.ApplyAsync(task, transition, cancellationToken);
+            if (task.Status == WorkStatus.Rejected && state.Work is { HasOpenRejection: true })
+                await notices.ProduceToRequesterAsync(task, NoticeKind.ClosedAsRejected, cancellationToken);
         }, cancellationToken);
     }
 
@@ -269,6 +278,7 @@ internal sealed class TaskService(
 
             DueDateChange change = task.ChangeDueDate(form.DueDate);
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, change.From.ToIsoDate(), change.To.ToIsoDate(), Reason: reason));
+            await followUp.NoteDueDateChangedAsync(task, cancellationToken);
             await notices.ProduceDueDateChangeAsync(task, change, cancellationToken);
         }, cancellationToken);
     }

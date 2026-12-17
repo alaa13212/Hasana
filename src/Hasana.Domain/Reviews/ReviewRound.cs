@@ -1,4 +1,5 @@
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +7,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>One submission of a deliverable for review, with the verdicts given on it.</summary>
 [Index(nameof(DeliverableId), nameof(Number), IsUnique = true)]
-public sealed class ReviewRound : IWorkRecord
+public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded
 {
     public long Id { get; set; }
 
@@ -29,6 +30,24 @@ public sealed class ReviewRound : IWorkRecord
     /// <summary>How many times its attachments changed; an Approve given before the last change is stale.</summary>
     public int Revision { get; set; }
 
+    /// <summary>The date a reviewer should give a verdict by.</summary>
+    public DateOnly DueDate { get; set; }
+
+    /// <summary>How many working days <see cref="DueDate" /> allows, which a later round gets again.</summary>
+    public int DueWorkingDays { get; set; }
+
+    /// <summary>When <see cref="DueDate" /> last started: on submission, or when it was started over.</summary>
+    public DateTimeOffset DueStartedAt { get; set; }
+
+    /// <summary>The date the unrouted team was last reminded is near; null until it is.</summary>
+    public DateOnly? TeamDueSoonRemindedFor { get; set; }
+
+    /// <summary>The date the unrouted team was last told has passed; null until it is.</summary>
+    public DateOnly? TeamLateRemindedFor { get; set; }
+
+    /// <summary>The date the Author was last told has passed; null until they are.</summary>
+    public DateOnly? AuthorLateRemindedFor { get; set; }
+
     public List<ReviewVerdict> Verdicts { get; set; } = new();
 
     public List<Attachment> Attachments { get; set; } = new();
@@ -36,4 +55,38 @@ public sealed class ReviewRound : IWorkRecord
     public Deliverable Deliverable { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
+
+    DateOnly? IReminded.DueSoonRemindedFor
+    {
+        get => TeamDueSoonRemindedFor;
+        set => TeamDueSoonRemindedFor = value;
+    }
+
+    DateOnly? IReminded.LateRemindedFor
+    {
+        get => TeamLateRemindedFor;
+        set => TeamLateRemindedFor = value;
+    }
+
+    /// <summary>Takes the date verdicts are wanted by.</summary>
+    public void SetDue(ReviewDue due)
+    {
+        DueDate = due.Date;
+        DueWorkingDays = due.WorkingDays;
+    }
+
+    /// <summary>Gives whoever is asked now the same working days again, from today.</summary>
+    public void StartDueOver(WorkingCalendar calendar)
+    {
+        SetDue(ReviewDue.Again(calendar, DueWorkingDays));
+        DueStartedAt = calendar.Now;
+        ForgetTeamReminders();
+    }
+
+    /// <summary>Forgets that a team was reminded of the date, for a team newly asked.</summary>
+    public void ForgetTeamReminders()
+    {
+        TeamDueSoonRemindedFor = null;
+        TeamLateRemindedFor = null;
+    }
 }

@@ -77,4 +77,43 @@ public enum NoticeKind
 
     /// <summary>A reviewer declined to review the recipient's submission.</summary>
     ReviewDeclined,
+
+    /// <summary>The recipient's verdict is wanted by the next working day.</summary>
+    ReviewDueSoon,
+
+    /// <summary>The date the recipient's verdict was wanted by has passed.</summary>
+    ReviewLate,
+
+    /// <summary>A review the recipient asked for passed its date.</summary>
+    ReviewLateForAuthor,
+
+    /// <summary>A review an unrouted team led or dispatched by the recipient is asked for is due by the next working day.</summary>
+    TeamReviewDueSoon,
+
+    /// <summary>A review an unrouted team led or dispatched by the recipient is asked for passed its date.</summary>
+    TeamReviewLate,
+
+    /// <summary>The recipient's decision is wanted by the next working day.</summary>
+    DecisionDueSoon,
+
+    /// <summary>The date the recipient's decision was wanted by has passed.</summary>
+    DecisionLate,
+
+    /// <summary>A Decision request the recipient asked passed its date.</summary>
+    DecisionLateForAuthor,
+
+    /// <summary>A decision an unrouted team led or dispatched by the recipient is asked for is due by the next working day.</summary>
+    TeamDecisionDueSoon,
+
+    /// <summary>A decision an unrouted team led or dispatched by the recipient is asked for passed its date.</summary>
+    TeamDecisionLate,
+
+    /// <summary>The work of a task the recipient asked for was rejected by its review.</summary>
+    WorkRejected,
+
+    /// <summary>A task the recipient asked for, its work rejected by its review, was closed as Rejected.</summary>
+    ClosedAsRejected,
+
+    /// <summary>Waiting on reviewers or a decider moved the Due date of a task the recipient asked for, or of their team, past the Requested date.</summary>
+    DueDateExtendedPastRequested,
 }

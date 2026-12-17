@@ -1,13 +1,15 @@
+using Hasana.Application.Calendar;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -17,7 +19,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IActivityLog activity, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IReviewService
+internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IReviewFollowUp followUp, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IReviewService
 {
     public async Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
@@ -39,15 +41,16 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             WorkReview added = new() { TaskId = task.Id };
             db.WorkReviews.Add(added);
             DateTimeOffset now = clock.GetUtcNow();
-            foreach (DeliverableTerms terms in asked)
+            WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+            foreach ((DeliverableForm deliverableForm, DeliverableTerms terms) in form.Deliverables.Zip(asked))
             {
                 Deliverable deliverable = new();
                 deliverable.Apply(terms);
-                added.Add(deliverable, new RoundStart(authorId, now, task.Project.ShouldCountStaleApprovals));
+                added.Add(deliverable, new RoundStart(authorId, now, task.Project.ShouldCountStaleApprovals, Due: DueOf(deliverableForm, calendar)));
             }
 
             ReviewTransition transition = new ReviewedTask(task, state).RequestWork(added, now);
-            activity.Record(task, transition.Activity);
+            await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewRequestedAsync(task, asked.SelectMany(terms => terms.ReviewerIds).Distinct().ToList(), cancellationToken);
             foreach (long teamId in asked.Select(terms => terms.TeamId).OfType<long>().Distinct())
                 await notices.ProduceTeamReviewRequestedAsync(task, teamId, cancellationToken);
@@ -74,11 +77,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 throw new RefusedException(Refusal.UnknownDeliverable);
 
             List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
-            List<(Deliverable? Existing, DeliverableTerms Terms)> asked = form.Deliverables.Select(deliverableForm =>
+            List<(Deliverable? Existing, DeliverableTerms Terms, DeliverableForm Form)> asked = form.Deliverables.Select(deliverableForm =>
             {
                 Deliverable? existing = review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableForm.Id);
-                return (existing, TermsOf(deliverableForm, new Seating(required, existing?.CurrentRound.AuthorId ?? personId)));
+                return (existing, TermsOf(deliverableForm, new Seating(required, existing?.CurrentRound.AuthorId ?? personId)), deliverableForm);
             }).ToList();
+            WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             Require(asked.Select(pair => pair.Terms).ToList());
             List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id)).ToList();
             if (removed.Any(deliverable => deliverable.HasVerdicts))
@@ -99,20 +103,24 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 foreach (Deliverable deliverable in removed)
                     review.Remove(deliverable);
 
-                foreach ((Deliverable? existing, DeliverableTerms terms) in asked)
+                foreach ((Deliverable? existing, DeliverableTerms terms, DeliverableForm deliverableForm) in asked)
                 {
                     if (existing is not null)
                     {
                         review.Change(existing, terms);
+                        ReviewRound round = existing.CurrentRound;
+                        if (deliverableForm.DueDate is { } date && date != round.DueDate)
+                            round.SetDue(ReviewDue.On(calendar, (round.DueStartedAt, date)));
+
                         continue;
                     }
 
                     Deliverable added = new();
                     added.Apply(terms);
-                    review.Add(added, new RoundStart(personId, now, task.Project.ShouldCountStaleApprovals, isWithdrawn));
+                    review.Add(added, new RoundStart(personId, now, task.Project.ShouldCountStaleApprovals, isWithdrawn, DueOf(deliverableForm, calendar)));
                 }
             }, now);
-            activity.Record(task, transition.Activity);
+            await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
             List<long> told = review.Deliverables.Where(deliverable => !deliverable.IsOver)
@@ -133,7 +141,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         review.CheckCancel(new ReviewViewer(session.RequirePersonId(), CanChange: true, task.IsClosed)).ThrowIfDenied();
 
         ReviewTransition transition = new ReviewedTask(task, state).CancelWork(clock.GetUtcNow());
-        activity.Record(task, transition.Activity);
+        await followUp.ApplyAsync(task, transition, cancellationToken);
     }, cancellationToken);
 
     public Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken) => changes.ChangeTaskAsync(form.TaskId, async task =>
@@ -151,11 +159,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.MissingReviewer);
 
         int? approvalsAsked = deliverable.Rule == ApprovalRule.AtLeast && deliverable.ApprovalsAsked is { } asked ? Math.Min(asked, still.Count) : deliverable.ApprovalsAsked;
+        ReviewDue due = ReviewDue.Again(await calendars.ReadCalendarAsync(clock, cancellationToken), deliverable.CurrentRound.DueWorkingDays);
         ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(
             deliverable,
             new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, approvalsAsked),
-            new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals)));
-        activity.Record(task, transition.Activity);
+            new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: due)));
+        await followUp.ApplyAsync(task, transition, cancellationToken);
 
         await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.ToList(), cancellationToken);
     }, cancellationToken);
@@ -174,9 +183,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
             ReviewVerdict verdict = new() { ReviewerId = personId, Kind = form.Verdict, Comment = form.Comment.Trim(), At = clock.GetUtcNow() };
             ReviewTransition transition = new ReviewedTask(task, state).GiveVerdict(deliverable, verdict);
-            activity.Record(task, transition.Activity);
+            await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await notices.ProduceVerdictAsync(task, verdict, cancellationToken);
+            if (verdict.Kind == Verdict.Reject && transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected
+                && task.RequesterId != task.AssigneeId)
+                await notices.ProduceToRequesterAsync(task, NoticeKind.WorkRejected, cancellationToken);
         }, cancellationToken);
     }
 
@@ -197,7 +209,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 new RoutingValidation(deliverable.TeamId!.Value, deliverable.CurrentRound.AuthorId, targetId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
                 cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName));
-            activity.Record(task, transition.Activity);
+            deliverable.CurrentRound.StartDueOver(await calendars.ReadCalendarAsync(clock, cancellationToken));
+            await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewRequestedAsync(task, [targetId], cancellationToken);
         }, cancellationToken);
     }
@@ -226,7 +239,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
             ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId));
-            activity.Record(task, transition.Activity);
+            await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewHandedAsync(task, new ReviewHandOffNotice(deliverable.CurrentRound.AuthorId, targetId), cancellationToken);
         }, cancellationToken);
     }
@@ -244,7 +257,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 throw new RefusedException(RefusalOf(denial));
 
             ReviewTransition transition = new ReviewedTask(task, state).DeclineWork(deliverable, new ReviewDeclining(callerId, form.Comment.Trim(), clock.GetUtcNow()));
-            activity.Record(task, transition.Activity);
+            await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewDeclinedAsync(task, deliverable.CurrentRound.AuthorId, cancellationToken);
         }, cancellationToken);
     }
@@ -294,6 +307,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             new HandTarget(callerId, seat.TeamId, deliverable.CurrentRound.AuthorId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
             cancellationToken);
     }
+
+    private static ReviewDue DueOf(DeliverableForm form, WorkingCalendar calendar) =>
+        form.DueDate is { } date ? ReviewDue.On(calendar, (calendar.Now, date)) : ReviewDue.In(calendar, ReviewDue.DEFAULT_WORKING_DAYS);
 
     private static List<long> NamedIn(RequestApprovalForm form) => form.Deliverables.SelectMany(deliverable => deliverable.ReviewerIds).Distinct().ToList();
 

@@ -28,16 +28,16 @@
     </PageSection>
 }
 
-@if (Detail.CanEditDueDate || Detail.DueDate is not null)
+@if (Detail.CanEditDueDate || Detail.DueDate is not null || Detail.Pause is not null)
 {
     <PageSection Heading="@Localizer["DueDate"]" HeadingLevel="3" Class="task-property">
         <div class="flex flex-wrap items-center gap-2">
-            <span id="task-due-date" class="text-sm @(Detail.IsLate ? "text-error font-medium" : null)">
+            <span id="task-due-date" class="text-sm @(Detail.IsLate ? "text-error font-medium" : Detail.Pause is not null ? "text-muted" : null)">
                 @(Detail.DueDate is { } due ? due.ToShortDate() : Localizer["NoDueDate"].Value)
             </span>
             @if (Detail.IsLate)
             {
-                <span id="task-late-badge" class="badge badge-error badge-sm">@Localizer["Late"]</span>
+                <LateBadge Id="task-late-badge"/>
             }
             @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
             {
@@ -51,6 +51,10 @@
                 </FormDialog>
             }
         </div>
+        @if (Detail.Pause is { } pause)
+        {
+            <DuePauseLine Pause="pause"/>
+        }
     </PageSection>
 }
 

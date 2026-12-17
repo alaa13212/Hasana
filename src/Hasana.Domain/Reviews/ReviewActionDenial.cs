@@ -17,4 +17,5 @@ public enum ReviewActionDenial
     NotTeamRouted,
     RouteNotAllowed,
     AlreadyReviewer,
+    RejectedWorkNotCompleted,
 }

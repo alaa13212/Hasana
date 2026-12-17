@@ -6,6 +6,7 @@ using Hasana.Domain.Localisation;
 using Hasana.RemoteService;
 using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Browser;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 
@@ -30,6 +31,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<IRemoteServiceInvoker>(Server);
         Services.AddApplicationClient();
         Services.AddSingleton<IChangeFeed, StubChangeFeed>();
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }

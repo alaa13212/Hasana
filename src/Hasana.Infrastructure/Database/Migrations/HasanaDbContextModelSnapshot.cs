@@ -16,7 +16,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216025926_AddDrafts";
+    public override string LastMigrationId => "20261216155707_AddDueDatePausesAndReviewDueDates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1280,6 +1280,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("answer_by");
 
+                b.Property<DateTimeOffset>("AnswerStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("answer_started_at");
+
+                b.Property<int>("AnswerWorkingDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("answer_working_days");
+
                 b.Property<DateTimeOffset>("AskedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("asked_at");
@@ -1287,6 +1295,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("AuthorId")
                     .HasColumnType("bigint")
                     .HasColumnName("author_id");
+
+                b.Property<DateOnly?>("AuthorLateRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("author_late_reminded_for");
 
                 b.Property<string>("Context")
                     .IsRequired()
@@ -1302,9 +1314,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("decider_id");
 
+                b.Property<DateOnly?>("DueSoonRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("due_soon_reminded_for");
+
                 b.Property<DateTimeOffset?>("EndedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
+
+                b.Property<DateOnly?>("LateRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("late_reminded_for");
 
                 b.Property<int>("Number")
                     .HasColumnType("integer")
@@ -1417,9 +1437,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
 
+                b.Property<DateOnly?>("DueSoonRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("due_soon_reminded_for");
+
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
+
+                b.Property<DateOnly?>("LateRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("late_reminded_for");
 
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
@@ -1450,9 +1478,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("author_id");
 
+                b.Property<DateOnly?>("AuthorLateRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("author_late_reminded_for");
+
                 b.Property<long>("DeliverableId")
                     .HasColumnType("bigint")
                     .HasColumnName("deliverable_id");
+
+                b.Property<DateOnly>("DueDate")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date");
+
+                b.Property<DateTimeOffset>("DueStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_started_at");
+
+                b.Property<int>("DueWorkingDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("due_working_days");
 
                 b.Property<DateTimeOffset?>("EndedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1473,6 +1517,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("SubmittedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("submitted_at");
+
+                b.Property<DateOnly?>("TeamDueSoonRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("team_due_soon_reminded_for");
+
+                b.Property<DateOnly?>("TeamLateRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("team_late_reminded_for");
 
                 b.HasKey("Id")
                     .HasName("pk_review_rounds");
@@ -1725,6 +1777,44 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_custom_field_options_custom_field_id_position");
 
                 b.ToTable("custom_field_options");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.DueDatePause", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("DueDateChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_date_changed_at");
+
+                b.Property<int?>("LateDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("late_days");
+
+                b.Property<DateTimeOffset>("PausedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paused_at");
+
+                b.Property<DateTimeOffset?>("ResumedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("resumed_at");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_due_date_pauses");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_due_date_pauses_task_id");
+
+                b.ToTable("due_date_pauses");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
@@ -2948,6 +3038,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_custom_field_options_custom_fields_custom_field_id");
 
                 b.Navigation("CustomField");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.DueDatePause", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_due_date_pauses_tasks_task_id");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>

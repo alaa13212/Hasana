@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,7 +43,7 @@ public sealed class DecisionRequest : ITaskScoped
     /// <summary>Starts the next round, asking <paramref name="terms" />.</summary>
     public void Ask(DecisionTerms terms, DecisionStart start)
     {
-        DecisionRound round = new() { Number = Rounds.Count + 1, AuthorId = start.AuthorId, AskedAt = start.At };
+        DecisionRound round = new() { Number = Rounds.Count + 1, AuthorId = start.AuthorId, AskedAt = start.At, AnswerStartedAt = start.At };
         Rounds.Add(round);
         Change(terms);
     }
@@ -50,11 +52,16 @@ public sealed class DecisionRequest : ITaskScoped
     public void Change(DecisionTerms terms)
     {
         DecisionRound round = CurrentRound;
+        if (round.DeciderId != terms.DeciderId || round.TeamId != terms.TeamId)
+            round.ForgetReminders();
+
+        if (round.AnswerBy != terms.AnswerDue.Date)
+            round.SetAnswerDue(terms.AnswerDue);
+
         round.Question = terms.Question;
         round.Context = terms.Context;
         round.DeciderId = terms.DeciderId;
         round.TeamId = terms.TeamId;
-        round.AnswerBy = terms.AnswerBy;
         List<DecisionOption> before = round.Options.ToList();
         round.Options.Clear();
         foreach ((int index, DecisionOptionTerms option) in terms.Options.Index())
@@ -79,6 +86,38 @@ public sealed class DecisionRequest : ITaskScoped
 
         IsRequired = isRequired;
         Version++;
+    }
+
+    /// <summary>Gives whoever is asked now the same working days again, from today.</summary>
+    public void StartAnswerByOver(WorkingCalendar calendar)
+    {
+        CurrentRound.SetAnswerDue(ReviewDue.Again(calendar, CurrentRound.AnswerWorkingDays));
+        CurrentRound.AnswerStartedAt = calendar.Now;
+        Version++;
+    }
+
+    /// <summary>Whether the date the answer is wanted by passed while the decider is waited on.</summary>
+    public bool IsAnswerLate(DateOnly today) => IsWaiting && today > CurrentRound.AnswerBy;
+
+    /// <summary>The reminders of the answer-by date not yet sent, which it notes as sent.</summary>
+    public IReadOnlyList<Reminder> TakeReminders(WorkingCalendar calendar)
+    {
+        DecisionRound round = CurrentRound;
+        if (!IsWaiting || ReminderWindow.Of(round.AnswerBy, calendar) is not { } window)
+            return [];
+
+        List<Reminder> reminders = new();
+        if (window.Take(round))
+        {
+            reminders.Add(round.TeamId is { } teamId
+                ? new Reminder(window.IsLate ? NoticeKind.TeamDecisionLate : NoticeKind.TeamDecisionDueSoon, round.AuthorId, TeamId: teamId)
+                : new Reminder(window.IsLate ? NoticeKind.DecisionLate : NoticeKind.DecisionDueSoon, round.AuthorId, round.DeciderId));
+        }
+
+        if (window.TakeForAuthor(round))
+            reminders.Add(new Reminder(NoticeKind.DecisionLateForAuthor, round.AuthorId, round.AuthorId));
+
+        return reminders;
     }
 
     /// <summary>Why the decision is not taken, or null when it is.</summary>
@@ -146,6 +185,7 @@ public sealed class DecisionRequest : ITaskScoped
         long teamId = CurrentRound.TeamId!.Value;
         CurrentRound.TeamId = null;
         CurrentRound.DeciderId = targetId;
+        CurrentRound.ForgetReminders();
         Version++;
         return teamId;
     }

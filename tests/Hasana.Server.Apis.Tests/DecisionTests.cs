@@ -65,7 +65,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         DecisionRoundView round = Assert.Single(decision.Rounds);
         Assert.Equal((WorkStatus.AwaitingDecision, true, true, true, false), (detail.Status, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided));
         Assert.Equal(("Which style?", "The store ships with the season.", "Mona Al-Saud", "Omar Salem", new DateOnly(2027, 3, 4)),
-            (round.Question, round.Context, round.Author.Name, round.Decider!.Name, round.AnswerBy));
+            (round.Question, round.Context, round.Author.Name, round.Decider!.Name, round.AnswerDue.Date));
         Assert.Equal([("Flat", "Ships sooner"), ("Painted", "")], round.Options.Select(option => (option.Name, option.TradeOff)));
         Assert.Equal((false, true, true), (decision.CanAnswer, decision.CanChange, decision.CanWithdraw));
         Assert.True((await OnlyAsync(_omar)).CanAnswer);
@@ -77,17 +77,17 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         await AskAsync(_sara);
         DecisionRequestView asked = await OnlyAsync(_mona);
         DateOnly today = DateOnly.FromDateTime(HasanaServer.START.UtcDateTime);
-        Assert.InRange(asked.Rounds[0].AnswerBy, today.AddDays(2), today.AddDays(4));
+        Assert.InRange(asked.Rounds[0].AnswerDue.Date, today.AddDays(2), today.AddDays(4));
 
         DecisionRequestForm change = Form(_sara);
         change.DecisionRequestId = asked.Id;
         change.AnswerBy = today.AddDays(30);
         await _mona.DecisionRequests.ChangeAsync(change, Ct);
-        Assert.Equal(today.AddDays(30), (await OnlyAsync(_mona)).Rounds[0].AnswerBy);
+        Assert.Equal(today.AddDays(30), (await OnlyAsync(_mona)).Rounds[0].AnswerDue.Date);
 
         change.AnswerBy = null;
         await _mona.DecisionRequests.ChangeAsync(change, Ct);
-        Assert.Equal(today.AddDays(30), (await OnlyAsync(_mona)).Rounds[0].AnswerBy);
+        Assert.Equal(today.AddDays(30), (await OnlyAsync(_mona)).Rounds[0].AnswerDue.Date);
     }
 
     [Fact]

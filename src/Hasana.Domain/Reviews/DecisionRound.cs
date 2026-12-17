@@ -10,11 +10,8 @@ namespace Hasana.Domain.Reviews;
 /// <summary>One asking of a Decision request: what was asked, of whom, and what they answered.</summary>
 [Index(nameof(RequestId), nameof(Number), IsUnique = true)]
 [Index(nameof(DeciderId))]
-public sealed class DecisionRound : IWorkRecord, ISearchable
+public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthorReminded
 {
-    /// <summary>How many working days ahead a decision is wanted by when no date is named.</summary>
-    public const int DEFAULT_ANSWER_WORKING_DAYS = 2;
-
     public const int MAX_QUESTION_LENGTH = 500;
 
     public const int MAX_CONTEXT_LENGTH = 5_000;
@@ -45,6 +42,21 @@ public sealed class DecisionRound : IWorkRecord, ISearchable
     /// <summary>The date a decision is wanted by.</summary>
     public DateOnly AnswerBy { get; set; }
 
+    /// <summary>How many working days <see cref="AnswerBy" /> allows, which a later round gets again.</summary>
+    public int AnswerWorkingDays { get; set; }
+
+    /// <summary>When <see cref="AnswerBy" /> last started: on asking, or when it was started over.</summary>
+    public DateTimeOffset AnswerStartedAt { get; set; }
+
+    /// <summary>The date the decider or unrouted team was last reminded is near; null until they are.</summary>
+    public DateOnly? DueSoonRemindedFor { get; set; }
+
+    /// <summary>The date the decider or unrouted team was last told has passed; null until they are.</summary>
+    public DateOnly? LateRemindedFor { get; set; }
+
+    /// <summary>The date the Author was last told has passed; null until they are.</summary>
+    public DateOnly? AuthorLateRemindedFor { get; set; }
+
     public DateTimeOffset AskedAt { get; set; }
 
     /// <summary>When the request was withdrawn during this round; null while it stands.</summary>
@@ -72,6 +84,23 @@ public sealed class DecisionRound : IWorkRecord, ISearchable
     public Person? Decider { get; set; }
 
     public Team? Team { get; set; }
+
+    /// <summary><see cref="AnswerBy" /> with the working days it allows.</summary>
+    public ReviewDue AnswerDue => new(AnswerBy, AnswerWorkingDays);
+
+    /// <summary>Takes the date a decision is wanted by.</summary>
+    public void SetAnswerDue(ReviewDue due)
+    {
+        AnswerBy = due.Date;
+        AnswerWorkingDays = due.WorkingDays;
+    }
+
+    /// <summary>Forgets who was reminded of the date, for someone newly asked.</summary>
+    public void ForgetReminders()
+    {
+        DueSoonRemindedFor = null;
+        LateRemindedFor = null;
+    }
 
     /// <summary>Folds the question, context and answer into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Question, Context, Answer);

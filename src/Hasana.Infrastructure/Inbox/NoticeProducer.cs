@@ -96,6 +96,14 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync(deliveries, cancellationToken);
     }
 
+    public async Task ProduceDueDateExtendedAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        long[] leads = await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken);
+        long[] recipients = task.RequesterId is { } requesterId ? leads.Append(requesterId).Distinct().ToArray() : leads;
+        Notice notice = new() { Kind = NoticeKind.DueDateExtendedPastRequested, ActorId = session.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
+    }
+
     public async Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
     {
         long[] recipients = await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken);
@@ -148,6 +156,23 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             new Delivery(new Notice { Kind = NoticeKind.ReviewRequested, ActorId = actorId, TaskId = task.Id, At = now }, [handOff.NewReviewerId]),
             new Delivery(new Notice { Kind = NoticeKind.ReviewHanded, ActorId = actorId, TaskId = task.Id, At = now }, [handOff.AuthorId]),
         ], cancellationToken);
+    }
+
+    public async Task ProduceRemindersAsync(TaskItem task, IReadOnlyList<Reminder> reminders, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        HashSet<(NoticeKind Kind, long PersonId)> told = [];
+        List<Delivery> deliveries = [];
+        foreach (Reminder reminder in reminders)
+        {
+            long[] recipients = reminder.TeamId is { } teamId
+                ? await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken)
+                : [reminder.PersonId!.Value];
+            Notice notice = new() { Kind = reminder.Kind, ActorId = reminder.AuthorId, TaskId = task.Id, At = now, TeamId = reminder.TeamId };
+            deliveries.Add(new Delivery(notice, recipients.Where(personId => told.Add((reminder.Kind, personId))).ToArray(), ShouldIncludeActor: true));
+        }
+
+        await DeliverAsync(deliveries, cancellationToken);
     }
 
     public async Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
