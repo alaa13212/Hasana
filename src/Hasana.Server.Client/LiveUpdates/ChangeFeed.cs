@@ -1,5 +1,4 @@
 using Hasana.Application.LiveUpdates;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Hasana.Server.Client.LiveUpdates;
@@ -177,9 +176,9 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
         {
             await connection.InvokeAsync(method, item);
         }
-        catch (HubException exception)
+        catch (Exception exception)
         {
-            logger.LogWarning(exception, "Live updates: the hub refused {Method} for {Kind} {Id}", method, item.Kind, item.Id);
+            logger.LogWarning(exception, "Live updates: {Method} for {Kind} {Id} failed", method, item.Kind, item.Id);
         }
     }
 

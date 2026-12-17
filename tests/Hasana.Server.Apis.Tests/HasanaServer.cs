@@ -108,6 +108,12 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// </summary>
     public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => FeedOf(() => Connect(cookies, new BlockedTransportHandler(Server.CreateHandler())));
 
+    /// <summary>
+    ///     The live updates of a browser holding <paramref name="cookies" /> whose connection starts and then fails on the
+    ///     first request it sends to the hub.
+    /// </summary>
+    public IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies) => FeedOf(() => Connect(cookies, new DroppingHandler(Server.CreateHandler())));
+
     /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
     public HubConnection Connect(CookieContainer cookies) => Connect(cookies, Server.CreateHandler());
 
@@ -249,11 +255,11 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
 
     private ChangeFeed FeedOf(Func<HubConnection> connect) => new(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), connect, NullLogger<ChangeFeed>.Instance);
 
-    private HubConnection Connect(CookieContainer cookies, HttpMessageHandler server) => new HubConnectionBuilder()
+    private HubConnection Connect(CookieContainer cookies, HttpMessageHandler transport) => new HubConnectionBuilder()
         .WithUrl(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), options =>
         {
             options.Transports = HttpTransportType.LongPolling;
-            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = server };
+            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = transport };
         })
         .Build();
 
@@ -272,6 +278,18 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             request.Method == HttpMethod.Get ? throw new HttpRequestException("The proxy refused the transport.") : base.SendAsync(request, cancellationToken);
+    }
+
+    private sealed class DroppingHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        private const int REQUESTS_TO_START = 2;
+
+        private int _posts;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            request.Method == HttpMethod.Post && Interlocked.Increment(ref _posts) > REQUESTS_TO_START
+                ? throw new HttpRequestException("The connection dropped.")
+                : base.SendAsync(request, cancellationToken);
     }
 
     private sealed class SilentPublisher : IChangePublisher

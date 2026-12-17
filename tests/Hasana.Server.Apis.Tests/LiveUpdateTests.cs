@@ -564,6 +564,14 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), new ChangeSignal().SignalAsync);
     }
 
+    [Fact]
+    public async Task Watching_succeeds_when_the_connection_drops_once_started()
+    {
+        IChangeFeed feed = _workspace.Server.ChangeFeedDroppingAfterStart(_omar.Browser);
+
+        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), new ChangeSignal().SignalAsync);
+    }
+
     [Theory]
     [MemberData(nameof(ChangeReachCases))]
     public async Task Each_kind_of_change_reaches_the_screens_that_show_it(ChangeKind kind)
