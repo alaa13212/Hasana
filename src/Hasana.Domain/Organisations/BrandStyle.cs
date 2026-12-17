@@ -3,7 +3,7 @@ namespace Hasana.Domain.Organisations;
 /// <summary>The style sheet that gives the interface an organisation's brand colours in both modes.</summary>
 public static class BrandStyle
 {
-    private const string LINKS = "a.link:not(.list-row *,.task-table *,.board-card *){color:var(--color-primary)}";
+    private const string LINKS = "a.link:not(.list-row *,.task-table *,.board-card *,.alert *){color:var(--color-primary)}";
 
     /// <summary>The rules for the colours given as <c>#rrggbb</c>; empty, which leaves Hasana's own colour, unless both are.</summary>
     public static string Css(string? light, string? dark)

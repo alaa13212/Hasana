@@ -16,7 +16,7 @@
         <RefusalForm Id="branding-form" Model="_form" Send="SendAsync" SubmitText="@Localizer["SaveBranding"]" OnAccepted="ShowSavedAsync">
             <TextField Id="organisation-name" Label="@Localizer.Name(OrganisationSetting.OrganisationName)" @bind-Value="_form.Name"/>
             <LogoField Id="logo" Label="@Localizer.Name(OrganisationSetting.Logo)" Hint="@Localizer["LogoHint"]" RemoveText="@Localizer["RemoveLogo"]" Mode="ColourMode.Light"
-                       CurrentId="_saved.LogoId" @bind-Value="_form.Logo" @bind-IsRemoved="_form.ShouldRemoveLogo"/>
+                       CurrentId="_saved.LogoId" Value="_form.Logo" ValueChanged="ChangeLogo" @bind-IsRemoved="_form.ShouldRemoveLogo"/>
             <LogoField Id="dark-logo" Label="@Localizer.Name(OrganisationSetting.DarkLogo)" Hint="@Localizer["DarkLogoHint"]" RemoveText="@Localizer["RemoveDarkLogo"]" Mode="ColourMode.Dark"
                        CurrentId="@(_form.ShouldRemoveLogo ? null : _saved.DarkLogoId)" IsDisabled="!HasLogo" @bind-Value="_form.DarkLogo" @bind-IsRemoved="_form.ShouldRemoveDarkLogo"/>
             <BrandColourField Id="colour" Label="@Localizer["LightModeColour"]" Mode="ColourMode.Light" ValueExpression="() => _form.Colour"
@@ -62,15 +62,20 @@
     {
         await State.ReloadAsync();
         _saved = State.Current;
-        _form!.Name = _saved.Name;
-        _form.Colour = _saved.Colour;
-        _form.DarkColour = _saved.DarkColour;
-        _form.Logo = null;
+        _form!.Logo = null;
         _form.DarkLogo = null;
         _form.ShouldRemoveLogo = false;
         _form.ShouldRemoveDarkLogo = false;
         _isSaved = true;
         await OnSaved.InvokeAsync();
+    }
+
+    /// <summary>Takes the picked main logo; a dark pick goes with it when no main logo is left.</summary>
+    private void ChangeLogo(LogoUpload? logo)
+    {
+        _form!.Logo = logo;
+        if (logo is null && _saved.LogoId is null)
+            _form.DarkLogo = null;
     }
 
     private void ChangeColour(string? colour)

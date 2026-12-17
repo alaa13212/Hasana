@@ -13,7 +13,6 @@ internal sealed class BrowserBranding(IJSRuntime js) : IBrowserBranding
     private const string MODULE = "./js/branding.js";
     private const string READ_LOGO = "readLogo";
     private const string APPLY = "apply";
-    private const string DEFAULT_ICON = "icon-192.png";
 
     public async Task<PickedLogo?> ReadLogoAsync(ElementReference input)
     {
@@ -34,8 +33,8 @@ internal sealed class BrowserBranding(IJSRuntime js) : IBrowserBranding
         object page = new
         {
             Css = BrandStyle.Css(branding.Colour, branding.DarkColour),
-            Favicon = branding.LogoId is { } favicon ? BrandingRoutes.LogoPathOf(favicon, LogoImage.Favicon) : DEFAULT_ICON,
-            HomeIcon = branding.LogoId is { } icon ? BrandingRoutes.LogoPathOf(icon, LogoImage.HomeIcon) : DEFAULT_ICON,
+            Favicon = branding.LogoId is { } favicon ? BrandingRoutes.LogoPathOf(favicon, LogoImage.Favicon) : BrandingRoutes.DEFAULT_ICON,
+            HomeIcon = branding.LogoId is { } icon ? BrandingRoutes.LogoPathOf(icon, LogoImage.HomeIcon) : BrandingRoutes.DEFAULT_ICON,
         };
         try
         {

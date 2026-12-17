@@ -37,8 +37,8 @@ internal sealed class OrganisationBrandingService(HasanaDbContext db, ICurrentPe
         LogoUpload? upload = form.ShouldRemoveLogo ? null : form.Logo;
         LogoUpload? darkUpload = form.ShouldRemoveLogo || form.ShouldRemoveDarkLogo ? null : form.DarkLogo;
         RequirePictures(upload, darkUpload);
-        BrandLogo? logo = upload is null ? null : await KeepAsync(upload, true, cancellationToken);
-        BrandLogo? darkLogo = darkUpload is null ? null : await KeepAsync(darkUpload, false, cancellationToken);
+        BrandLogo? logo = upload is null ? null : await KeepAsync(upload, isMain: true, cancellationToken);
+        BrandLogo? darkLogo = darkUpload is null ? null : await KeepAsync(darkUpload, isMain: false, cancellationToken);
 
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         Organisation organisation = await db.Organisations.FromSql($"SELECT * FROM organisations FOR UPDATE").SingleAsync(cancellationToken);

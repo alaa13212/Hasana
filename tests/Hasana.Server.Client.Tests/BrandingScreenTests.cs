@@ -105,6 +105,21 @@ public sealed class BrandingScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Removing_a_picked_main_logo_drops_the_picked_dark_one_too()
+    {
+        AnswerBranding(new OrganisationBranding { Name = "Al-Noor" });
+        Branding.Picked = new PickedLogo(new LogoUpload { Content = [1] }, PREVIEW);
+        IRenderedComponent<BrandingSection> section = Render<BrandingSection>();
+        section.Find("#logo").Change("logo.png");
+        section.Find("#dark-logo").Change("dark.png");
+
+        section.Find("#logo-remove").Click();
+        section.Find("#branding-form").Submit();
+
+        Assert.Null(Assert.Single(Server.Sent<IOrganisationBrandingService, BrandingForm>(service => service.ChangeAsync(default!, default))).DarkLogo);
+    }
+
+    [Fact]
     public void Removing_the_saved_logo_is_sent_with_the_save()
     {
         AnswerBranding(new OrganisationBranding { Name = "Al-Noor", LogoId = 7, DarkLogoId = 8 });

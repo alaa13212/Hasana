@@ -21,10 +21,9 @@ public static class BrandingEndpointExtensions
     private const string PAGE_CACHE = "no-cache";
     private const string PAGE = "index.html";
     private const string PAGE_TYPE = "text/html; charset=utf-8";
-    private const string DEFAULT_ICON = "icon-192.png";
     private const string STYLE_SLOT = "<style id=\"brand-style\"></style>";
-    private const string FAVICON_SLOT = $"rel=\"icon\" type=\"image/png\" href=\"{DEFAULT_ICON}\"";
-    private const string HOME_ICON_SLOT = $"rel=\"apple-touch-icon\" href=\"{DEFAULT_ICON}\"";
+    private const string FAVICON_SLOT = $"rel=\"icon\" type=\"image/png\" href=\"{BrandingRoutes.DEFAULT_ICON}\"";
+    private const string HOME_ICON_SLOT = $"rel=\"apple-touch-icon\" href=\"{BrandingRoutes.DEFAULT_ICON}\"";
 
     /// <summary>Maps the logos' addresses, open to everyone who reaches the sign-in page.</summary>
     public static IEndpointRouteBuilder MapBrandLogos(this IEndpointRouteBuilder endpoints)
@@ -68,8 +67,8 @@ public static class BrandingEndpointExtensions
         page = page.Replace(STYLE_SLOT, $"<style id=\"brand-style\">{BrandStyle.Css(branding.Colour, branding.DarkColour)}</style>");
         if (branding.LogoId is { } logoId)
         {
-            page = page.Replace(FAVICON_SLOT, FAVICON_SLOT.Replace(DEFAULT_ICON, BrandingRoutes.LogoPathOf(logoId, LogoImage.Favicon)))
-                .Replace(HOME_ICON_SLOT, HOME_ICON_SLOT.Replace(DEFAULT_ICON, BrandingRoutes.LogoPathOf(logoId, LogoImage.HomeIcon)));
+            page = page.Replace(FAVICON_SLOT, FAVICON_SLOT.Replace(BrandingRoutes.DEFAULT_ICON, BrandingRoutes.LogoPathOf(logoId, LogoImage.Favicon)))
+                .Replace(HOME_ICON_SLOT, HOME_ICON_SLOT.Replace(BrandingRoutes.DEFAULT_ICON, BrandingRoutes.LogoPathOf(logoId, LogoImage.HomeIcon)));
         }
 
         http.Response.Headers.CacheControl = PAGE_CACHE;

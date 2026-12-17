@@ -2,6 +2,8 @@ const EMAIL = { width: 480, height: 144 };
 const FAVICON = 64;
 const HOME_ICON = 180;
 const VECTOR_SIZE = 512;
+const UNSIZED = { width: 300, height: 150 };
+const HOME_ICON_BACKGROUND = "#ffffff";
 
 /**
  * The file picked in input, with the PNG pictures drawn from it, and forgets the pick. A file over sizeLimit is not read; one
@@ -26,7 +28,7 @@ export async function readLogo(input, sizeLimit) {
             content,
             emailPng: fitted(picture, EMAIL, isPng),
             favicon: squared(picture, FAVICON),
-            homeIcon: squared(picture, HOME_ICON, "#ffffff"),
+            homeIcon: squared(picture, HOME_ICON, HOME_ICON_BACKGROUND),
             preview: `data:${type};base64,${content}`,
         };
     } catch {
@@ -41,13 +43,13 @@ export function apply({ css, favicon, homeIcon }) {
     document.getElementById("brand-home-icon").href = homeIcon;
 }
 
-/** An SVG with a size of its own, large enough to draw sharply, as some browsers draw none without one. */
+/** An SVG with a size of its own, large enough to draw sharply. */
 function sized(bytes, type) {
     const document = new DOMParser().parseFromString(new TextDecoder().decode(bytes), type);
     const root = document.documentElement;
     const box = root.viewBox?.baseVal;
-    const width = box?.width || parseFloat(root.getAttribute("width")) || 300;
-    const height = box?.height || parseFloat(root.getAttribute("height")) || 150;
+    const width = box?.width || parseFloat(root.getAttribute("width")) || UNSIZED.width;
+    const height = box?.height || parseFloat(root.getAttribute("height")) || UNSIZED.height;
     const scale = VECTOR_SIZE / Math.max(width, height);
     if (!box?.width)
         root.setAttribute("viewBox", `0 0 ${width} ${height}`);

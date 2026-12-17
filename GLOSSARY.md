@@ -15,7 +15,7 @@ The single shared space of an organisation's install, holding all its teams, pro
 One organisation's recorded choices for running Hasana: its settings, sign-in provider, hosting and migration plan; kept with that organisation, not in the product.
 
 **Organisation setting**:
-A workspace-wide rule with a default that only workspace admins change, such as the work week or member capacity; one value for the whole workspace.
+A workspace-wide rule with a default that only workspace admins change, such as the work week or member capacity, or a part of the Organisation branding; one value for the whole workspace.
 _Avoid_: Preference, config
 
 **Change list**:
