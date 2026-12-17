@@ -13,7 +13,6 @@ using Hasana.Domain.Organisations;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
