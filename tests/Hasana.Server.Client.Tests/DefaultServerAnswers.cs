@@ -25,6 +25,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Inbox;
@@ -364,6 +365,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), SIZE_LIMIT);
         server.Answer<IAttachmentService, long>(service => service.AddLinkAsync(default!, default), 1L);
         server.Answer<IAttachmentService>(service => service.RemoveAsync(0, default));
+        server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new Dictionary<long, ScanState>());
 
         server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), new ReviewRequestOptions([OMAR, SARA], []));
         server.Answer<IReviewService>(service => service.RequestApprovalAsync(default!, default));

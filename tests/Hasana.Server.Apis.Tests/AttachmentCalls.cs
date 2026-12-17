@@ -9,11 +9,13 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Sends, reads and takes off attached files over HTTP, as a member's browser does.</summary>
-internal sealed class AttachmentCalls(TestWorkspace workspace, TestWorkspace.Member member)
+internal sealed class AttachmentCalls(TestWorkspace workspace, TestWorkspace.Member member, HasanaServer? server = null)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public HttpClient Client => workspace.Server.CreateDefaultClient(new CookieContainerHandler(member.Browser));
+    public HttpClient Client => server is null
+        ? workspace.Server.CreateDefaultClient(new CookieContainerHandler(member.Browser))
+        : server.CreateDefaultClient(new CookieContainerHandler(member.Browser));
 
     public IAttachmentService Service => workspace.Server.Api<IAttachmentService>(member.Browser);
 

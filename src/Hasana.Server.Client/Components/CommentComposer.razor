@@ -5,6 +5,7 @@
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Attachments
 @using Hasana.Domain.Drafts
 @using Hasana.Server.Client.Drafts
 @using Hasana.Domain.Comments
@@ -27,7 +28,7 @@
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
     <FormSection>
         <RichTextField Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
-                       ImagePlace="Place" OnImageSent="Keep" @bind-Value="_form.Body"/>
+                       ImagePlace="Place" OnImageSent="KeepImageAsync" @bind-Value="_form.Body"/>
         <MentionPicker ProjectId="ProjectId" OnPicked="Mention"/>
     </FormSection>
 </RefusalForm>
@@ -39,6 +40,10 @@
             {
                 <li @key="file.Id" id="comment-file-@file.Id" class="attachment-chip">
                     <UserText Text="@file.Name"/>
+                    @if (_blocked.TryGetValue(file.Id!.Value, out ScanState scan))
+                    {
+                        <ScanBadge Scan="scan"/>
+                    }
                     <ActionButton Id="@($"drop-comment-file-{file.Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", file.Name]"
                                   AriaLabel="@Localizer["RemoveAttachment", file.Name]" OnClick="() => DropAsync(file)"/>
                 </li>
@@ -53,7 +58,7 @@
             }
         </ul>
     }
-    <AttachmentAdder Id="comment-attach" Place="Place" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="StateHasChanged"/>
+    <AttachmentAdder Id="comment-attach" Place="Place" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="ReadScansAsync"/>
     @if (_keeper.Version > 0 || _keeper.NotKept is not null)
     {
         <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
@@ -65,6 +70,7 @@
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
     private DraftKeeper _keeper = null!;
+    private IReadOnlyDictionary<long, ScanState> _blocked = new Dictionary<long, ScanState>();
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -91,6 +97,7 @@
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Comment };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         await _keeper.RestoreAsync();
+        await ReadScansAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -142,8 +149,24 @@
         Links = [.. _form.Links],
     };
 
-    /// <summary>Shows what another tab or device did to the draft.</summary>
-    private Task DraftChangedAsync() => _keeper.FollowAsync();
+    /// <summary>Shows what another tab or device did to the draft, and where the scans of its files stand.</summary>
+    private async Task DraftChangedAsync()
+    {
+        await _keeper.FollowAsync();
+        await ReadScansAsync();
+    }
+
+    private async Task ReadScansAsync()
+    {
+        if (_files.Count > 0)
+            _blocked = await Attachments.GetBlockedAsync([.. _form.AttachmentIds], CancellationToken.None);
+    }
+
+    private Task KeepImageAsync(SentFile file)
+    {
+        Keep(file);
+        return ReadScansAsync();
+    }
 
     private void RemoveLink(NewLinkForm link) => _form.Links.Remove(link);
 

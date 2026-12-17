@@ -24,7 +24,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -35,6 +35,13 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     {
         Organisation organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
         return organisation.AttachmentSizeLimitWithin(ceiling.Megabytes) * BYTES_PER_MEGABYTE;
+    }
+
+    public async Task<IReadOnlyDictionary<long, ScanState>> GetBlockedAsync(long[] attachmentIds, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await db.ReadableAttachments(scope).Where(attachment => attachmentIds.Contains(attachment.Id) && attachment.Scan != ScanState.Ready)
+            .ToDictionaryAsync(attachment => attachment.Id, attachment => attachment.Scan, cancellationToken);
     }
 
     public async Task<long> AddAsync(NewAttachment file, CancellationToken cancellationToken)
@@ -67,7 +74,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         Attachment? found = await db.ReadableAttachments(scope).AsNoTracking()
-            .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null, cancellationToken);
+            .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null && attachment.Scan == ScanState.Ready, cancellationToken);
         if (found is null)
             return null;
 
@@ -178,6 +185,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
                 Size = attachment.Size,
+                Scan = attachment.StorageKey is not null && scanning.IsScanning ? ScanState.Scanning : ScanState.Ready,
                 IsDraft = place.IsForComment,
                 AddedById = session.RequirePersonId(),
                 AddedAt = clock.GetUtcNow(),
@@ -198,6 +206,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             else if (!place.IsForComment)
                 activity.Record(spot.Task, new ActivityChange(ActivityKind.AttachmentAdded, To: added.Name));
             saved = added;
+            if (added is { Scan: ScanState.Scanning, StorageKey: { } key })
+                await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
         }, cancellationToken);
         return saved!.Id;
     }

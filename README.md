@@ -20,6 +20,7 @@ Install configuration is set in the environment:
 |---|---|---|
 | `ConnectionStrings__Hasana` | none | The PostgreSQL connection string. |
 | `Hasana__Role` | `all` | `all` serves pages and runs background jobs; `web` runs no jobs; `worker` serves no pages. Background jobs queue in PostgreSQL, so a large install can run the same image as web and worker containers with no broker. |
+| `Hasana__ClamAv` | none | The host and port of a ClamAV daemon, such as `clamav:3310`; turns on malware scanning. See [Malware scanning](#malware-scanning). |
 | `Hasana__Redis` | none | A Redis address such as `redis:6379`. Live updates reach people on the container they are connected to; set it when you run several web containers so a change made on one reaches people on the others. Optional: one container needs only PostgreSQL. |
 | `Hasana__MigrateOnStart` | `true` | `false` stops migrating on start, so you migrate on your own schedule with `docker compose run --rm hasana migrate`, which applies pending migrations and exits. |
 | `Hasana__Storage` | `local` | Where attached files are kept: `local` disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`). See [File storage](#file-storage). |
@@ -52,6 +53,10 @@ With `s3` or `azureblob`, create the bucket or container yourself and keep it pr
 | `Hasana__AzureBlob__AccountUrl` | Used without a connection string, the account's own blob address such as `https://account.blob.core.windows.net`, not a custom domain: Hasana signs in as the host, such as by a managed identity. To sign download links, the identity also needs the Storage Blob Delegator role on the storage account. |
 
 On S3, add a lifecycle rule that aborts incomplete multipart uploads, which a container stopped during a large upload leaves behind.
+
+### Malware scanning
+
+With `Hasana__ClamAv` set, each new upload is blocked as scanning until a background job has had ClamAV check it; files uploaded before stay downloadable and are not scanned. Web and worker containers must use the same setting. While ClamAV cannot be reached the files wait and are tried every minute, and turning scanning off leaves waiting files blocked until it is on again. Set ClamAV's `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` to at least `Hasana__UploadCeilingMegabytes`: a file over the stream limit stays blocked as "Could not be scanned". Set `AlertExceedsMax yes` too, or ClamAV can call a file over its other limits clean without reading all of it.
 
 ## Connect an AI agent
 

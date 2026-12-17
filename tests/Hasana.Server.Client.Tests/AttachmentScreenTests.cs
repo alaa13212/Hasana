@@ -7,6 +7,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -78,6 +79,53 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Server.Refuse<IAttachmentService>(service => service.RemoveAsync(0, default), Refusal.AttachmentChangeNotAllowed);
         pane.Find("#remove-task-files-1").Click();
         Assert.Contains("Only the comment's author can remove this.", pane.Find("#task-attachments").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Scanning for malware", "Blocked: malware found", "Could not be scanned")]
+    [InlineData("ar", "جارٍ الفحص من البرامج الضارة", "محظور: وُجد برنامج ضار", "تعذّر فحصه")]
+    public void A_file_that_is_not_ready_is_named_and_marked_with_no_way_to_open_it(string code, string scanning, string infected, string unscannable)
+    {
+        UseLanguage(code);
+        Attached(File(1, ("hero.png", true)) with { Scan = ScanState.Scanning }, File(2, ("virus.exe", false)) with { Scan = ScanState.Infected },
+            File(3, ("huge.mov", false)) with { Scan = ScanState.Unscannable });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#task-files a"));
+        Assert.Empty(pane.FindAll("#task-files img"));
+        Assert.Equal([scanning, infected, unscannable], pane.FindAll("#task-files .scan-state").Select(badge => badge.TextContent.Trim()));
+        Assert.Equal(3, pane.FindAll("#task-files [id^=remove-task-files-]").Count);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Scanning for malware")]
+    [InlineData("ar", "جارٍ الفحص من البرامج الضارة")]
+    public void A_picture_in_text_that_is_not_ready_holds_its_place_with_its_name_and_why(string code, string scanning)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<RichHtml> text = Render<RichHtml>(parameters => parameters.Add(html => html.Html,
+            "<p><span class=\"mention mention-blocked mention-blocked-image\" data-scan=\"Scanning\">hero.png</span></p>"));
+
+        Assert.Equal($"hero.png {scanning}", text.Find(".mention-blocked-image").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Scanning for malware")]
+    [InlineData("ar", "جارٍ الفحص من البرامج الضارة")]
+    public void A_file_picked_for_a_comment_is_marked_while_it_is_scanned(string code, string scanning)
+    {
+        UseLanguage(code);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        Server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default),
+            new Dictionary<long, ScanState> { [31] = ScanState.Scanning });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#comment-attach-file").Change("hero.png");
+
+        Assert.Equal(scanning, pane.Find("#comment-file-31 .scan-state").TextContent.Trim());
     }
 
     [Theory]

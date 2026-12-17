@@ -53,6 +53,8 @@ public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
     /// <summary>The size of a file in bytes; 0 for a link.</summary>
     public long Size { get; set; }
 
+    public ScanState Scan { get; set; }
+
     public long AddedById { get; set; }
 
     public DateTimeOffset AddedAt { get; set; }

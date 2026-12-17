@@ -23,6 +23,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 AgentConnection = notice.AgentConnection,
                 Comment = notice.Comment,
                 TeamId = notice.TeamId,
+                FileName = notice.FileName,
                 CreatedAt = notice.At,
             });
         }

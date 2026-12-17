@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216204833_AddGitHubPullRequests";
+    public override string LastMigrationId => "20261217124929_AddMalwareScanning";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -400,6 +400,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ReviewRoundId")
                     .HasColumnType("bigint")
                     .HasColumnName("review_round_id");
+
+                b.Property<int>("Scan")
+                    .HasColumnType("integer")
+                    .HasColumnName("scan");
 
                 b.Property<string>("SearchText")
                     .IsRequired()
@@ -810,6 +814,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<string>("FileName")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("file_name");
 
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")

@@ -32,6 +32,10 @@
                     {
                         <span class="avatar-initials inline-flex items-center justify-center" aria-hidden="true"><Icon Name="IconName.Pause" Class="size-4"/></span>
                     }
+                    else if (item.Kind == NoticeKind.FileInfected)
+                    {
+                        <span class="avatar-initials inline-flex items-center justify-center" aria-hidden="true"><Icon Name="IconName.File" Class="size-4"/></span>
+                    }
                     else if (item.Kind is NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed)
                     {
                         <span class="avatar-initials inline-flex items-center justify-center" aria-hidden="true"><Icon Name="IconName.Link" Class="size-4"/></span>

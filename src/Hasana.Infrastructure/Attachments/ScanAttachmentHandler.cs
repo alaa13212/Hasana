@@ -1,0 +1,77 @@
+using Hasana.Application.Attachments;
+using Hasana.Application.Jobs;
+using Hasana.Domain.Attachments;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Inbox;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Hasana.Infrastructure.Attachments;
+
+/// <summary>Has a waiting file scanned and records the answer; deletes the content of an infected one and tells whoever uploaded it.</summary>
+internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
+{
+    /// <summary>The wait before a file that got no answer is tried again.</summary>
+    private static readonly TimeSpan RETRY_DELAY = TimeSpan.FromMinutes(1);
+
+    public async Task HandleAsync(ScanAttachment job, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!await TryFinishAsync(job.Key, cancellationToken))
+                await RetryAsync(job, cancellationToken);
+        }
+        catch (Exception failure) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(failure, "Malware scanning: a file could not be finished and is tried again. Key={Key}. Check that ClamAV answers at Hasana__ClamAv and that file storage can be read and written.", job.Key);
+            db.ChangeTracker.Clear();
+            await RetryAsync(job, cancellationToken);
+        }
+    }
+
+    private Task RetryAsync(ScanAttachment job, CancellationToken cancellationToken) =>
+        jobs.EnqueueAtAsync(job, clock.GetUtcNow() + RETRY_DELAY, cancellationToken);
+
+    /// <summary>Whether nothing is left to do for the file under <paramref name="key" />; false while it waits for scanning to be turned on.</summary>
+    private async Task<bool> TryFinishAsync(string key, CancellationToken cancellationToken)
+    {
+        IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey == key);
+        var found = await rows.Select(attachment => new { attachment.TaskId, attachment.Scan }).ToListAsync(cancellationToken);
+        bool isInfected = found.Any(row => row.Scan == ScanState.Infected);
+        if (found.Any(row => row.Scan == ScanState.Scanning))
+        {
+            if (!settings.IsScanning)
+                return false;
+
+            ScanState state = await ScanAsync(key, cancellationToken);
+            await changes.ChangeTasksAsync(found.Select(row => row.TaskId).Distinct().ToArray(), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
+            isInfected = state == ScanState.Infected;
+        }
+
+        if (isInfected)
+            await storage.DeleteAsync(key, cancellationToken);
+
+        return true;
+    }
+
+    private async Task<ScanState> ScanAsync(string key, CancellationToken cancellationToken)
+    {
+        await using Stream content = await storage.OpenAsync(key, cancellationToken) ?? throw new IOException($"Nothing is stored under {key}.");
+        ScanState state = await scanner.ScanAsync(content, cancellationToken);
+        if (state == ScanState.Unscannable)
+            logger.LogWarning("Malware scanning: ClamAV refused to check a file, which stays blocked. Key={Key}. Raise ClamAV's StreamMaxLength, MaxFileSize and MaxScanSize to at least Hasana__UploadCeilingMegabytes.", key);
+
+        return state;
+    }
+
+    private async Task RecordAsync(IQueryable<Attachment> rows, ScanState state, CancellationToken cancellationToken)
+    {
+        foreach (Attachment attachment in await rows.Where(attachment => attachment.Scan == ScanState.Scanning).ToListAsync(cancellationToken))
+        {
+            attachment.Scan = state;
+            if (state == ScanState.Infected)
+                await notices.ProduceFileInfectedAsync(attachment, cancellationToken);
+        }
+    }
+}

@@ -1,0 +1,11 @@
+@using Hasana.Domain.Attachments
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="badge badge-sm self-start @(Scan == ScanState.Scanning ? "badge-ghost" : "badge-error") scan-state">@Localizer.Name(Scan)</span>
+
+@code {
+    /// <summary>Where the file that is not ready stands.</summary>
+    [Parameter, EditorRequired]
+    public ScanState Scan { get; set; }
+}

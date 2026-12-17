@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
@@ -24,7 +26,7 @@ public sealed class InboxItem
 
     public NoticeKind Kind { get; set; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, or for a reminder of a date the round's Author.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, or for a reminder of a date the round's Author.</summary>
     public long ActorId { get; set; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -41,6 +43,9 @@ public sealed class InboxItem
 
     /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
+
+    /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
+    [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

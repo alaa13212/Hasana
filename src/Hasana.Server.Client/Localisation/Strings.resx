@@ -3171,4 +3171,16 @@
   <data name="RefusalGitHubDecidesReview" xml:space="preserve">
     <value>GitHub decides this pull request, so no reviewers are named here.</value>
   </data>
+  <data name="ScanStateReady" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="ScanStateScanning" xml:space="preserve">
+    <value>Scanning for malware</value>
+  </data>
+  <data name="ScanStateInfected" xml:space="preserve">
+    <value>Blocked: malware found</value>
+  </data>
+  <data name="ScanStateUnscannable" xml:space="preserve">
+    <value>Could not be scanned</value>
+  </data>
 </root>

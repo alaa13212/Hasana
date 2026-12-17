@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Domain.Attachments;
 
 namespace Hasana.Application.Attachments;
 
@@ -13,7 +14,8 @@ public sealed record AttachmentView(
     PersonSummary AddedBy,
     DateTimeOffset AddedAt,
     bool CanRemove = false,
-    long? CommentId = null)
+    long? CommentId = null,
+    ScanState Scan = ScanState.Ready)
 {
     /// <summary>Where the file is read from, or where the link leads.</summary>
     public string Address => Url ?? AttachmentRoutes.ContentPathOf(Id);

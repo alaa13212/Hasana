@@ -69,7 +69,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         foreach (Attachment attachment in found)
         {
             items[new MentionLink(MentionKind.Attachment, attachment.Id)] = new LinkedItem(attachment.Name, attachment.Url ?? AttachmentRoutes.ContentPathOf(attachment.Id),
-                File: attachment.Url is null ? AttachmentMedia.Of(attachment.Name).Display : AttachmentDisplay.Browser);
+                File: attachment.Url is null ? AttachmentMedia.Of(attachment.Name).Display : AttachmentDisplay.Browser, Scan: attachment.Scan);
         }
     }
 

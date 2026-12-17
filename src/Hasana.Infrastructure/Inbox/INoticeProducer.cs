@@ -1,4 +1,5 @@
 using Hasana.Domain.Agents;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
@@ -82,6 +83,9 @@ internal interface INoticeProducer
 
     /// <summary>Sends <paramref name="reminders" /> of review and decision dates on <paramref name="task" />, each person getting one of a kind.</summary>
     Task ProduceRemindersAsync(TaskItem task, IReadOnlyList<Reminder> reminders, CancellationToken cancellationToken);
+
+    /// <summary>Tells whoever uploaded <paramref name="file" />, and nobody else, that malware was found in it.</summary>
+    Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken);
 
     /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
