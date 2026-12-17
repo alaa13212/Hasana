@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 namespace Hasana.Server.Client.LiveUpdates;
 
 /// <summary>The live updates of one browser.</summary>
-/// <param name="hubUrl">The hub's address, which <paramref name="logger" /> names when the hub cannot be reached.</param>
+/// <param name="hubUrl">The hub's address, which <paramref name="logger" /> names when the connection fails to start.</param>
 /// <param name="connect">Builds the connection to the hub.</param>
 public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
 {
@@ -153,7 +153,7 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
         }
     }
 
-    /// <summary>Starts the connection; false when the hub cannot be reached.</summary>
+    /// <summary>Starts the connection; false when it fails to start.</summary>
     private async Task<bool> TryStartAsync(HubConnection connection)
     {
         try
@@ -161,9 +161,9 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
             await connection.StartAsync();
             return true;
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception)
         {
-            logger.LogWarning(exception, "Live updates: the hub at {HubUrl} could not be reached, so this page will not update until it is reloaded", hubUrl);
+            logger.LogWarning(exception, "Live updates: the connection to the hub at {HubUrl} failed to start, so this page will not update until it is reloaded", hubUrl);
             return false;
         }
     }

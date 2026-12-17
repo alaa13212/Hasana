@@ -556,6 +556,14 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         await secondSignal.WaitAsync();
     }
 
+    [Fact]
+    public async Task Watching_succeeds_when_no_transport_reaches_the_hub()
+    {
+        IChangeFeed feed = _workspace.Server.ChangeFeedWithoutTransport(_omar.Browser);
+
+        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), new ChangeSignal().SignalAsync);
+    }
+
     [Theory]
     [MemberData(nameof(ChangeReachCases))]
     public async Task Each_kind_of_change_reaches_the_screens_that_show_it(ChangeKind kind)

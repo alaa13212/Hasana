@@ -100,16 +100,16 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     }
 
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
-    public IChangeFeed ChangeFeed(CookieContainer cookies) => new ChangeFeed(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), () => Connect(cookies), NullLogger<ChangeFeed>.Instance);
+    public IChangeFeed ChangeFeed(CookieContainer cookies) => FeedOf(() => Connect(cookies));
+
+    /// <summary>
+    ///     The live updates of a browser holding <paramref name="cookies" /> whose connection negotiates with the hub and
+    ///     then fails on every transport, as behind a proxy that lets none through.
+    /// </summary>
+    public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => FeedOf(() => Connect(cookies, new BlockedTransportHandler(Server.CreateHandler())));
 
     /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
-    public HubConnection Connect(CookieContainer cookies) => new HubConnectionBuilder()
-        .WithUrl(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), options =>
-        {
-            options.Transports = HttpTransportType.LongPolling;
-            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = Server.CreateHandler() };
-        })
-        .Build();
+    public HubConnection Connect(CookieContainer cookies) => Connect(cookies, Server.CreateHandler());
 
     /// <summary>Starts a provider sign-in through <paramref name="signIn" />: the address the browser goes to the provider at.</summary>
     public static Task<string> StartProviderSignInAsync(ISignInService signIn) =>
@@ -247,6 +247,16 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         configure?.Invoke(builder);
     }
 
+    private ChangeFeed FeedOf(Func<HubConnection> connect) => new(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), connect, NullLogger<ChangeFeed>.Instance);
+
+    private HubConnection Connect(CookieContainer cookies, HttpMessageHandler server) => new HubConnectionBuilder()
+        .WithUrl(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), options =>
+        {
+            options.Transports = HttpTransportType.LongPolling;
+            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = server };
+        })
+        .Build();
+
     private IServiceScope BuildClientScope(CookieContainer cookies) =>
         TestApiClientFactory.CreateScope(CreateDefaultClient(new CookieContainerHandler(cookies)));
 
@@ -256,6 +266,12 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             scope.Dispose();
 
         _clients.Clear();
+    }
+
+    private sealed class BlockedTransportHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            request.Method == HttpMethod.Get ? throw new HttpRequestException("The proxy refused the transport.") : base.SendAsync(request, cancellationToken);
     }
 
     private sealed class SilentPublisher : IChangePublisher
