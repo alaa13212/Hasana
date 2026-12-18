@@ -8,6 +8,8 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<TaskNode> Childre
 {
     private const string APPROVAL_SUBTYPE = "approval";
 
+    private const string COMMENT_STORY = "comment";
+
     /// <summary>The Asana id of the task.</summary>
     public string Gid => Task["gid"]!.GetValue<string>();
 
@@ -17,11 +19,20 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<TaskNode> Childre
     /// <summary>The Asana id of the user the task is assigned to; null for none.</summary>
     public string? AssigneeGid => Task["assignee"].GidOf();
 
+    /// <summary>The Asana id of the user asked to approve, for an approval; null otherwise.</summary>
+    public string? ApproverGid => IsApproval ? AssigneeGid : null;
+
+    /// <summary>The stories of the task that are comments.</summary>
+    public IEnumerable<JsonObject> Comments => Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY);
+
     /// <summary>The tags Asana lists on the task itself.</summary>
     public IEnumerable<JsonObject> Tags => Task["tags"].RecordsOf();
 
     /// <summary>The node and every node below it.</summary>
     public IEnumerable<TaskNode> WithDescendants() => Children.SelectMany(child => child.WithDescendants()).Prepend(this);
+
+    /// <summary>The Asana ids of the approvers of the node and every node below it.</summary>
+    public IEnumerable<string> ApproverGids() => WithDescendants().Select(node => node.ApproverGid).OfType<string>().Distinct();
 
     /// <summary>The Asana users the task itself names: its assignee, followers and likers, and the authors and likers of its stories.</summary>
     public IEnumerable<AsanaPerson> People()

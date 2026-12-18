@@ -61,9 +61,9 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
 
     private async Task<HashSet<long>> ActiveApproversAsync(List<TaskNode> fresh, BuildScope scope, CancellationToken cancellationToken)
     {
-        long[] approverIds = fresh.SelectMany(node => node.WithDescendants()).Where(node => node.IsApproval).Select(node => node.AssigneeGid)
-            .OfType<string>().Distinct().Where(scope.People.ContainsKey).Select(gid => scope.People[gid]).ToArray();
-        return (await db.People.AsNoTracking().Where(person => approverIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken)).ToHashSet();
+        HashSet<long> approvers = fresh.SelectMany(node => node.ApproverGids()).Where(scope.People.ContainsKey).Select(gid => scope.People[gid]).ToHashSet();
+        approvers.ExceptWith(await db.People.AsNoTracking().Where(person => person.DeactivatedAt != null).Select(person => person.Id).ToListAsync(cancellationToken));
+        return approvers;
     }
 
     private async Task<Dictionary<string, long>> ExistingAsync(List<TaskNode> nodes, CancellationToken cancellationToken)

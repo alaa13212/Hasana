@@ -203,12 +203,61 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
     }
 
     [Fact]
+    public async Task The_view_says_what_keeps_the_import_from_closing()
+    {
+        await _crawl.CrawlAsync();
+        Assert.Null((await _crawl.Import.GetAsync(Ct)).CloseRefusal);
+        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Trial, ProjectIds = [await ProjectIdAsync("Spring release")] }, Ct);
+        await UntilLoadedAsync();
+        Assert.Equal(Refusal.TrialLoaded, (await _crawl.Import.GetAsync(Ct)).CloseRefusal);
+        await Load.RemoveTrialAsync(Ct);
+
+        _workspace.Server.Files.IsSilent = true;
+        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        Assert.Equal(Refusal.ImportRunning, (await _crawl.Import.GetAsync(Ct)).CloseRefusal);
+        await Load.StopAsync(Ct);
+
+        Assert.True((await _crawl.Import.CloseImportAsync(Ct)).IsClosed);
+        Assert.Null((await _crawl.Import.GetAsync(Ct)).CloseRefusal);
+    }
+
+    [Fact]
+    public async Task Closing_the_import_while_a_load_starts_lets_only_one_of_them_win()
+    {
+        await _crawl.CrawlAsync();
+        _workspace.Server.Files.IsSilent = true;
+
+        Task<Refusal?> start = RefusalOfAsync(() => Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct));
+        Task<Refusal?> close = RefusalOfAsync(() => _crawl.Import.CloseImportAsync(Ct));
+        Refusal?[] refused = await Task.WhenAll(start, close);
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        bool isClosed = await db.AsanaImports.AnyAsync(import => import.ClosedAt != null, Ct);
+        bool isLoading = await db.ImportLoads.AnyAsync(Ct);
+        Assert.NotEqual(isClosed, isLoading);
+        Assert.Equal(isClosed ? Refusal.ImportClosed : Refusal.ImportRunning, refused.Single(refusal => refusal is not null));
+    }
+
+    [Fact]
     public async Task Only_a_workspace_admin_closes_the_import()
     {
         await _crawl.CrawlAsync();
         IAsanaImportService lead = _workspace.Server.Api<IAsanaImportService>(_lead.Browser);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => lead.CloseImportAsync(Ct));
+    }
+
+    private static async Task<Refusal?> RefusalOfAsync(Func<Task> call)
+    {
+        try
+        {
+            await call();
+            return null;
+        }
+        catch (RefusedException exception)
+        {
+            return exception.Reason;
+        }
     }
 
     private static ImportLoadForm Later(long project) => new() { Kind = ImportLoadKind.Project, ProjectIds = [project] };

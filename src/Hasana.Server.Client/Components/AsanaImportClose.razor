@@ -1,12 +1,12 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Import
-@using Hasana.Domain.Import
+@using Hasana.Server.Client.Extensions
 @inject IAsanaImportService Import
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="asana-close" Heading="@Localizer["AsanaCloseSection"]">
     <RefusalAlert Refusal="Refusal"/>
-    @if (View.ClosedAt is { } closedAt)
+    @if (View is { IsClosed: true, ClosedAt: { } closedAt })
     {
         <p id="import-closed" class="flex flex-wrap items-center gap-2">
             <span class="badge badge-neutral">@Localizer["AsanaImportClosed"]</span>
@@ -17,9 +17,9 @@
     else
     {
         <p class="text-muted text-sm">@Localizer["AsanaCloseHint"]</p>
-        @if (IsBusy)
+        @if (View.CloseRefusal is { } blocked)
         {
-            <p id="close-blocked" class="text-muted text-sm">@Localizer["AsanaCloseBlocked"]</p>
+            <p id="close-blocked" class="text-muted text-sm">@Localizer.Name(blocked)</p>
         }
         else
         {
@@ -34,8 +34,6 @@
     /// <summary>The import as its page reads it.</summary>
     [Parameter, EditorRequired]
     public AsanaImportView View { get; set; } = null!;
-
-    private bool IsBusy => View.Crawl.State == CrawlState.Running || View.Load is { State: ImportLoadState.Running } || View.Load is { Kind: ImportLoadKind.Trial, State: ImportLoadState.Finished };
 
     private Task CloseAsync() => ActAsync(() => Import.CloseImportAsync(CancellationToken.None));
 }

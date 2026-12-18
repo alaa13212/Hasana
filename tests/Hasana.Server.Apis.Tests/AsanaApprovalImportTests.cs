@@ -1,4 +1,5 @@
 using Hasana.Application.Import;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
@@ -140,6 +141,22 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         Assert.Equal("Needs a bigger logo", (await ReviewOfAsync(db, task)).Deliverables.Single().CurrentRound.Verdicts.Single().Comment);
         Assert.Equal(["**Sign off the layout**\n\nNot my job"], await db.Comments.Where(comment => comment.TaskId == task.Id && comment.Body.StartsWith("**")).Select(comment => comment.Body).ToListAsync(Ct));
         Assert.DoesNotContain(await db.Comments.Select(comment => comment.Body).ToListAsync(Ct), body => body.Contains("bigger logo", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_attachments_of_an_approval_go_to_the_parent_task()
+    {
+        _crawl.Asana.Changed["attachments/2020"] = """
+            {"data":[{"gid":"5101","name":"Layout brief","host":"external","view_url":"https://docs.example.com/layout","created_at":"2025-02-02T09:00:00.000Z"}]}
+            """;
+
+        await LoadAsync(PENDING_SUBTASK);
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
+        Attachment attachment = await db.Attachments.SingleAsync(item => item.Name == "Layout brief", Ct);
+        Assert.Equal(task.Id, attachment.TaskId);
+        Assert.Equal("https://docs.example.com/layout", attachment.Url);
     }
 
     [Fact]

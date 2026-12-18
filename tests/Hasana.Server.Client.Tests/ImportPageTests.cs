@@ -306,9 +306,9 @@ public sealed class ImportPageTests : LocalisedContextBase
     {
         AsanaImportView[] views =
         [
-            RUNNING,
-            READY with { Projects = [CRAWLED], Load = LOAD with { State = ImportLoadState.Running } },
-            READY with { Projects = [CRAWLED], Load = LOAD },
+            RUNNING with { CloseRefusal = Refusal.CrawlRunning },
+            READY with { Projects = [CRAWLED], Load = LOAD with { State = ImportLoadState.Running }, CloseRefusal = Refusal.ImportRunning },
+            READY with { Projects = [CRAWLED], Load = LOAD, CloseRefusal = Refusal.TrialLoaded },
         ];
 
         foreach (AsanaImportView view in views)

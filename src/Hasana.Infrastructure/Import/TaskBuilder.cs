@@ -18,11 +18,9 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private const string KEPT_BY_ASANA = "asana";
 
-    private const string COMMENT_STORY = "comment";
-
     private readonly List<IWorkRecord> _rows = new();
 
-    private readonly ApprovalReview _approvals = new(scope);
+    private readonly ImportedReview _reviews = new(scope);
 
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
@@ -86,7 +84,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         AddTags(task, node);
         AddLikes(task, json);
         AddFieldValues(task, json);
-        AddComments(task, node);
+        AddComments(new CommentBatch(task, node.Comments, null));
         AddAttachments(task, node);
         return task;
     }
@@ -99,7 +97,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         List<TaskNode> approvals = new();
         foreach (TaskNode child in node.Children)
         {
-            if (_approvals.IsMatched(child))
+            if (_reviews.IsMatched(child))
             {
                 approvals.Add(child);
                 AddApprovalComments(parent, child);
@@ -122,7 +120,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         }
 
         if (approvals.Count > 0)
-            _rows.AddRange(_approvals.Build(parent, approvals));
+            _rows.AddRange(_reviews.Build(parent, approvals));
     }
 
     private void AddFollowers(TaskItem task, JsonObject json)
@@ -190,13 +188,11 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         return chosen["name"].AsText() is { } name && field.OptionsByName.TryGetValue(name.Trim().ToLowerInvariant(), out long byName) ? byName : null;
     }
 
-    private void AddComments(TaskItem task, TaskNode node) => AddComments(new CommentBatch(task, node.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY), null));
-
-    /// <summary>Adds the comments of an approval subtask but the one that gave its verdict its words to its parent, each opening with the approval's name in bold.</summary>
+    /// <summary>The comments of an approval that its review does not use, on the approval's parent task.</summary>
     private void AddApprovalComments(TaskItem parent, TaskNode approval)
     {
-        JsonObject? used = ApprovalReview.UsedStory(approval);
-        AddComments(new CommentBatch(parent, approval.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY && !ReferenceEquals(story, used)), ApprovalReview.NameOf(approval)));
+        JsonObject? used = ImportedReview.UsedStory(approval);
+        AddComments(new CommentBatch(parent, approval.Comments.Where(story => !ReferenceEquals(story, used)), ImportedReview.NameOf(approval)));
     }
 
     private void AddComments(CommentBatch batch)

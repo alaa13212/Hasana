@@ -4197,9 +4197,6 @@
   <data name="AsanaCloseHint" xml:space="preserve">
     <value>Close the import when you are done with Asana. It deletes the token and leaves this page read only, apart from downloading and deleting the Raw crawl.</value>
   </data>
-  <data name="AsanaCloseBlocked" xml:space="preserve">
-    <value>Wait for the crawl or the import to end and remove the trial first.</value>
-  </data>
   <data name="AsanaCloseImport" xml:space="preserve">
     <value>Close the import</value>
   </data>

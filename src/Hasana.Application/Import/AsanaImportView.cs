@@ -1,3 +1,5 @@
+using Hasana.Application.Refusals;
+
 namespace Hasana.Application.Import;
 
 /// <summary>The import from Asana as its page shows it: the saved token, the picked workspace, its projects and the crawl.</summary>
@@ -14,6 +16,9 @@ public sealed record AsanaImportView(SavedAsanaToken? Token, AsanaWorkspace? Wor
 
     /// <summary>Whether the import was closed, which leaves the page read only.</summary>
     public bool IsClosed => ClosedAt is not null;
+
+    /// <summary>What keeps an open import from closing now; null when it can close.</summary>
+    public Refusal? CloseRefusal { get; init; }
 
     /// <summary>Whether the workspace has tasks, which a bulk import runs only without.</summary>
     public bool HasTasks { get; init; }

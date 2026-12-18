@@ -4197,9 +4197,6 @@
   <data name="AsanaCloseHint" xml:space="preserve">
     <value>أغلق الاستيراد عند انتهائك من Asana. يحذف الرمز ويجعل هذه الصفحة للقراءة فقط، عدا تنزيل ما جُلب وحذفه.</value>
   </data>
-  <data name="AsanaCloseBlocked" xml:space="preserve">
-    <value>انتظر انتهاء الجلب أو الاستيراد وأزل الاستيراد التجريبي أولًا.</value>
-  </data>
   <data name="AsanaCloseImport" xml:space="preserve">
     <value>أغلق الاستيراد</value>
   </data>
