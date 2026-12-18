@@ -702,6 +702,27 @@ public enum Refusal
     /// <summary>The Asana project does not exist.</summary>
     UnknownAsanaProject,
 
+    /// <summary>The Asana user does not exist.</summary>
+    UnknownAsanaUser,
+
+    /// <summary>The caller may not sign off or send back the project's row.</summary>
+    NotMappingSigner,
+
+    /// <summary>The project's row has no Hasana team yet.</summary>
+    ProjectHasNoTeam,
+
+    /// <summary>No Asana team of that name is without a Hasana team.</summary>
+    UnknownAsanaTeam,
+
+    /// <summary>A row sent back needs a note, at most as long as a note may be.</summary>
+    MissingSendBackNote,
+
+    /// <summary>The arrival is not one a user can arrive with.</summary>
+    UnknownArrival,
+
+    /// <summary>The Asana user has no email or joins a person who has one, so how they arrive cannot change.</summary>
+    AsanaUserArrivalFixed,
+
     /// <summary>The filter is too large or not a filter.</summary>
     InvalidFilter,
 }

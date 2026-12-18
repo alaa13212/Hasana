@@ -156,4 +156,10 @@
   <data name="QuestionAnswered" xml:space="preserve">
     <value>{0} answered the question on {1}</value>
   </data>
+  <data name="MappingAwaitsSignOff" xml:space="preserve">
+    <value>Asana project rows await your sign-off: {6}</value>
+  </data>
+  <data name="MappingSentBack" xml:space="preserve">
+    <value>{0} sent back the Asana mapping of {7}</value>
+  </data>
 </root>

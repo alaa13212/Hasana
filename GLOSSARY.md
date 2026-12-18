@@ -443,8 +443,17 @@ A few Asana projects imported into the live workspace to check the mapping befor
 _Avoid_: Test import, sample import
 
 **Skipped project**:
-An Asana project left out of the bulk import, usually old and untouched, that a workspace admin may import later or leave behind.
+An Asana project a workspace admin unticked before the crawl, so it is neither crawled nor imported; ticking it and crawling again brings it in later, fresh.
 _Avoid_: Ignored project
+
+**Project row**:
+A crawled Asana project's row of the mapping: the Hasana team it goes to, prefilled with the best match of its Asana team's name, and where its sign-off stands. Every crawled project has one; a later crawl adds rows for new projects and keeps the rest.
+
+**Sign-off**:
+A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. Only a workspace admin changes a row's team, which clears its sign-off. It is advisory: it never blocks a trial or bulk import. Each signer has one Inbox notice that counts the rows awaiting them and goes when none do; a row sent back is told to the workspace admins until it is signed or moved.
+
+**People table**:
+The Asana users of the crawl, each joining the Hasana person with the same email (ignoring case) or arriving as a new person who awaits sign-in or an invite, or arrives deactivated. Guests, leavers and users with no email arrive deactivated; one matching a deactivated person stays deactivated.
 
 **Raw crawl**:
 The copy of Asana's data and files exactly as fetched, kept for workspace admins to download, one project at a time with the teams, users, custom fields and tags every project uses, until one of them deletes it. What those projects share goes with the last project's data. A link to a cloud drive is kept without its file.

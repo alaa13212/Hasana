@@ -1,0 +1,25 @@
+@using Hasana.Application.Import
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="asana-unmatched-teams" Heading="@Localizer["AsanaUnmatchedTeams"]">
+    <p class="text-muted text-sm">@Localizer["AsanaUnmatchedHint"]</p>
+    <ItemList TItem="UnmatchedAsanaTeam" Items="Teams" EmptyText="@string.Empty" ItemKey="team => team.Name">
+        <ItemTemplate Context="team">
+            <div class="list-col-grow flex min-w-0 flex-col">
+                <span class="font-medium"><UserText Text="@team.Name"/></span>
+                <span class="text-muted text-sm">@Localizer["AsanaTeamProjects", team.Projects]</span>
+            </div>
+            <ActionButton Id="@($"create-team-{team.Name}")" Class="btn-sm" Text="@Localizer["AsanaCreateTeam"]" OnClick="() => OnCreateTeam.InvokeAsync(new NewMappedTeamForm { AsanaTeamName = team.Name })"/>
+        </ItemTemplate>
+    </ItemList>
+</PageSection>
+
+@code {
+    /// <summary>The Asana teams that still have no Hasana team.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<UnmatchedAsanaTeam> Teams { get; set; } = [];
+
+    /// <summary>Runs with the form that makes a team for one of the Asana teams.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<NewMappedTeamForm> OnCreateTeam { get; set; }
+}

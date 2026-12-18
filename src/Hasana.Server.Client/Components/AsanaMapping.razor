@@ -1,0 +1,65 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Import
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
+@inject IAsanaMappingService Mapping
+@inject ITeamService Teams
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_view is { } view)
+{
+    @if (Person.IsWorkspaceAdmin && view.UnmatchedTeams.Count > 0)
+    {
+        <AsanaUnmatchedTeams Teams="view.UnmatchedTeams" OnCreateTeam="CreateTeamAsync"/>
+    }
+
+    <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnSignOff="SignOffAsync"
+                      OnSentBack="() => ReloadAsync()" OnShowMore="ShowMoreProjectsAsync"/>
+
+    @if (Person.IsWorkspaceAdmin)
+    {
+        <AsanaPeopleTable Users="view.Users" TotalCount="view.UserCount" OnChooseArrival="ChooseArrivalAsync" OnShowMore="ShowMoreUsersAsync"/>
+    }
+}
+
+@code {
+    private readonly AsanaMappingQuery _query = new();
+    private AsanaMappingView? _view;
+    private IReadOnlyList<TeamSummary>? _teams;
+
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override IEnumerable<LiveItem> Watching => [LiveItem.ImportMapping];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _view = await Mapping.GetAsync(_query, cancellationToken);
+        if (Person.IsWorkspaceAdmin)
+            _teams = (await Teams.GetTeamsAsync(cancellationToken)).Teams;
+    }
+
+    private Task ChangeTeamAsync(ProjectTeamChoice choice) => ActAsync(() => Mapping.ChangeTeamAsync(choice, CancellationToken.None));
+
+    private Task SignOffAsync(ProjectSignOff signOff) => ActAsync(() => Mapping.SignOffAsync(signOff, CancellationToken.None));
+
+    private Task CreateTeamAsync(NewMappedTeamForm form) => ActAsync(() => Mapping.CreateTeamAsync(form, CancellationToken.None));
+
+    private Task ChooseArrivalAsync(UserArrivalChoice choice) => ActAsync(() => Mapping.ChooseArrivalAsync(choice, CancellationToken.None));
+
+    private Task ShowMoreProjectsAsync() => ActAsync(() =>
+    {
+        _query.ProjectPages++;
+        return Task.CompletedTask;
+    });
+
+    private Task ShowMoreUsersAsync() => ActAsync(() =>
+    {
+        _query.UserPages++;
+        return Task.CompletedTask;
+    });
+}
