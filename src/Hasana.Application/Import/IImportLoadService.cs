@@ -3,14 +3,14 @@ using Hasana.RemoteService;
 
 namespace Hasana.Application.Import;
 
-/// <summary>Loads the Raw crawl into Hasana, as a trial that can be removed or as the one bulk import; every call refuses anyone but a workspace admin.</summary>
+/// <summary>Loads the Raw crawl into Hasana, as a trial that can be removed, as the one bulk import or later, one project at a time; every call refuses anyone but a workspace admin.</summary>
 [RemoteService]
 public interface IImportLoadService
 {
     /// <summary>
-    ///     Starts a load; refuses with <see cref="Refusal.CrawlNotFinished" /> until a crawl has finished, <see cref="Refusal.CrawlRunning" /> or <see cref="Refusal.ImportRunning" /> while one runs,
-    ///     <see cref="Refusal.TrialLoaded" /> while a trial remains, <see cref="Refusal.WorkspaceHasTasks" /> for a bulk import into a workspace with tasks,
-    ///     <see cref="Refusal.NoImportProjects" /> and <see cref="Refusal.UnknownAsanaProject" /> for a trial of no crawled project, and <see cref="Refusal.ImportProjectsHaveNoTeam" /> while a project it loads has no team.
+    ///     Starts a load; refuses with <see cref="Refusal.CrawlNotFinished" />, <see cref="Refusal.CrawlRunning" />, <see cref="Refusal.ImportRunning" />, <see cref="Refusal.TrialLoaded" />,
+    ///     <see cref="Refusal.WorkspaceHasTasks" /> for a bulk import into a workspace with tasks, <see cref="Refusal.NoImportProjects" />, <see cref="Refusal.UnknownAsanaProject" />,
+    ///     <see cref="Refusal.ImportProjectsHaveNoTeam" />, <see cref="Refusal.BulkNotImported" />, <see cref="Refusal.ProjectImported" /> and <see cref="Refusal.ImportClosed" />.
     /// </summary>
     Task StartAsync(ImportLoadForm form, CancellationToken cancellationToken);
 

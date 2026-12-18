@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hasana.Application.Calendar;
 using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Changes;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, TimeProvider clock) : IProjectLoader
+internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, IWorkingCalendarService calendars, TimeProvider clock) : IProjectLoader
 {
     /// <summary>How many listed tasks, with their subtasks, are added at once.</summary>
     private const int TASKS_PER_BATCH = 100;
@@ -27,6 +28,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
             LoadId = load.LoadId,
             StarterId = load.StarterId,
             Now = clock.GetUtcNow(),
+            Calendar = await calendars.ReadCalendarAsync(clock, cancellationToken),
             ProjectId = structure.Project.Id,
             ProjectGid = asana.Gid,
             TeamId = teamId,

@@ -32,7 +32,7 @@
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-sm">
-                    @if (user.CanChoose && user.Arrival is { } arrival)
+                    @if (user.CanChoose && !IsClosed && user.Arrival is { } arrival)
                     {
                         <OptionPicker TValue="PersonArrival" Id="@($"arrival-{user.UserId}")" Class="select-sm w-44" Label="@Localizer["AsanaArrival"]" IsLabelHidden="true" Items="ARRIVALS"
                                       ItemText="arrivalOption => Localizer.Name(arrivalOption)" Value="arrival"
@@ -62,6 +62,10 @@
     /// <summary>The Asana users of the page read so far.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<AsanaUserRow> Users { get; set; } = [];
+
+    /// <summary>Whether the import was closed, so nobody's arrival changes.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
 
     /// <summary>How many Asana users there are in all.</summary>
     [Parameter, EditorRequired]

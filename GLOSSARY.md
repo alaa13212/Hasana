@@ -458,11 +458,21 @@ _Avoid_: Show more, view all
 The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It refuses while a trial remains or any crawled project has no team.
 
 **Load**:
-One run that builds Hasana rows from the Raw crawl, a trial or the bulk import, one crawled project at a time. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped or failed load removes everything it added; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
+One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped or failed load removes everything it added; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
 
 **Trial import**:
 Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
 _Avoid_: Test import, sample import
+
+**Later import**:
+The load of one crawled project not yet in Hasana, run on its own after the bulk import: a skipped project is ticked, crawled, then imported, fresh. A task already imported through another project only gains this project as another home, its content unchanged. A failed or stopped later import removes what it added; one that finished stays, with no Remove.
+_Avoid_: Re-import, partial import
+
+**Imported approval**:
+An Asana approval subtask whose approver arrives as an active person becomes a Deliverable of a Work review on its parent task, named as the subtask, with the approver as reviewer and the subtask's creator as Author; any other approval stays an ordinary subtask. A pending approval of an open task opens a round, which puts the task In review and pauses its Due date from the import, with the approval's Asana due date as its Review due date, else the default. A decided approval, or any approval of a task that is done, is history only: it keeps its verdict, a Request changes or Reject given without words carrying "Imported from Asana without a comment", and never changes the task's status or Due date. Where another approval of the task is pending, a decided one is optional so it holds nothing up. Imported reviews tell nobody.
+
+**Closed import**:
+The import after a workspace admin closed it, which needs no crawl or load running and no trial standing, and works also before any bulk import. It deletes the token and takes the Inbox notices of the mapping away. Afterwards the import can never be opened again: the page is read only but for downloading and deleting the Raw crawl.
 
 **Skipped project**:
 An Asana project a workspace admin unticked before the crawl, so it is neither crawled nor imported; ticking it and crawling again brings it in later, fresh.

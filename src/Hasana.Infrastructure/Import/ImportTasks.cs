@@ -20,6 +20,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         Dictionary<string, long> existing = await ExistingAsync(nodes, cancellationToken);
         List<TaskNode> fresh = nodes.Where(node => !existing.ContainsKey(node.Gid)).ToList();
         scope.People = await people.EnsureAsync(fresh.SelectMany(node => node.WithDescendants()).SelectMany(node => node.People()).ToList(), cancellationToken);
+        scope.ActiveApprovers = await ActiveApproversAsync(fresh, scope, cancellationToken);
         await tags.EnsureAsync(scope.LoadId, nodes, cancellationToken);
         scope.Tags = tags.TagIds;
         IReadOnlyDictionary<string, StoredFile> copied = await files.CopyAsync(fresh, batch.Items, cancellationToken);
@@ -56,6 +57,13 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         }
 
         return new TaskNode(task, children, await items.ReadAsync(RawItemKind.Stories, gid, cancellationToken) as JsonArray ?? [], await items.ReadAsync(RawItemKind.Attachments, gid, cancellationToken) as JsonArray ?? []);
+    }
+
+    private async Task<HashSet<long>> ActiveApproversAsync(List<TaskNode> fresh, BuildScope scope, CancellationToken cancellationToken)
+    {
+        long[] approverIds = fresh.SelectMany(node => node.WithDescendants()).Where(node => node.IsApproval).Select(node => node.AssigneeGid)
+            .OfType<string>().Distinct().Where(scope.People.ContainsKey).Select(gid => scope.People[gid]).ToArray();
+        return (await db.People.AsNoTracking().Where(person => approverIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     private async Task<Dictionary<string, long>> ExistingAsync(List<TaskNode> nodes, CancellationToken cancellationToken)

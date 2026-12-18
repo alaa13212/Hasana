@@ -8,4 +8,7 @@ public enum ImportLoadKind
 
     /// <summary>Every crawled project, imported once into a workspace with no tasks.</summary>
     Bulk,
+
+    /// <summary>One crawled project not yet imported, brought in after the bulk import; what it adds stays.</summary>
+    Project,
 }

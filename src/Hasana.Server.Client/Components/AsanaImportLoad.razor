@@ -6,7 +6,11 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="asana-import" Heading="@Localizer["AsanaImportSection"]">
-    <p class="text-muted text-sm">@Localizer["AsanaImportHint"]</p>
+    @if (!View.IsClosed)
+    {
+        <p class="text-muted text-sm">@Localizer["AsanaImportHint"]</p>
+    }
+
     <RefusalAlert Refusal="Refusal"/>
     @if (Refusal == Application.Refusals.Refusal.ImportProjectsHaveNoTeam && WithoutTeam.Count > 0)
     {
@@ -39,7 +43,11 @@
         </div>
     }
 
-    @if (IsRunning)
+    @if (View.IsClosed)
+    {
+        <p id="import-closed-note" class="text-muted text-sm">@Localizer["AsanaImportClosedNote"]</p>
+    }
+    else if (IsRunning)
     {
         <ConfirmButton Id="stop-import" Class="btn-outline btn-error self-start" Text="@Localizer["AsanaImportStop"]" Title="@Localizer["AsanaImportStop"]" OnConfirm="StopAsync">
             <Message>@Localizer["AsanaImportStopMessage"]</Message>
@@ -54,6 +62,10 @@
     else if (View.Crawl.State != CrawlState.Finished)
     {
         <p id="import-needs-crawl" class="text-muted text-sm">@Localizer["AsanaImportNeedsCrawl"]</p>
+    }
+    else if (View.HasBulkImport)
+    {
+        <AsanaLaterImport Waiting="Waiting" OnImport="StartLaterAsync"/>
     }
     else
     {
@@ -102,6 +114,8 @@
 
     private IReadOnlyList<AsanaProjectView> Crawled => View.Projects.Where(project => project is { IsCrawled: true, IsIncluded: true, IsUnavailable: false }).ToList();
 
+    private IReadOnlyList<AsanaProjectView> Waiting => Crawled.Where(project => !project.IsImported).ToList();
+
     private IReadOnlyList<AsanaProjectView> WithoutTeam => Crawled.Where(project => !project.HasTeam && (_lastKind == ImportLoadKind.Bulk || _picked.Contains(project.Id))).ToList();
 
     private void TogglePick(AsanaProjectView project)
@@ -118,6 +132,12 @@
             await Loads.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = _picked.ToList() }, CancellationToken.None);
             _picked.Clear();
         });
+    }
+
+    private Task StartLaterAsync(AsanaProjectView project)
+    {
+        _lastKind = ImportLoadKind.Project;
+        return ActAsync(() => Loads.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Project, ProjectIds = [project.Id] }, CancellationToken.None));
     }
 
     private Task StopAsync() => ActAsync(() => Loads.StopAsync(CancellationToken.None));

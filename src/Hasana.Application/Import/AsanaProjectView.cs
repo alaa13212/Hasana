@@ -8,6 +8,9 @@ public sealed record AsanaProjectView(long Id, string Name, bool IsArchived, boo
     /// <summary>Whether a crawl took the project, which gives it a row of the mapping.</summary>
     public bool IsCrawled { get; init; }
 
+    /// <summary>Whether a finished load brought the project into Hasana.</summary>
+    public bool IsImported { get; init; }
+
     /// <summary>Whether the project's row of the mapping has a Hasana team.</summary>
     public bool HasTeam { get; init; }
 

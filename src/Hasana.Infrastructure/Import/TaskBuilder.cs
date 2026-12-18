@@ -11,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Builds the rows of crawled tasks, their subtasks and everything on them, adding nothing to the database.</summary>
+/// <summary>Builds the rows of crawled tasks, their subtasks, the reviews of their approvals and everything on them, adding nothing to the database.</summary>
 internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 {
     private const string SECTION_SUBTYPE = "section";
@@ -21,6 +21,8 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     private const string COMMENT_STORY = "comment";
 
     private readonly List<IWorkRecord> _rows = new();
+
+    private readonly ApprovalReview _approvals = new(scope);
 
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
@@ -94,8 +96,15 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         SubtaskSection? section = null;
         int sectionPosition = 0;
         int position = 0;
+        List<TaskNode> approvals = new();
         foreach (TaskNode child in node.Children)
         {
+            if (_approvals.IsMatched(child))
+            {
+                approvals.Add(child);
+                continue;
+            }
+
             if (child.Task["resource_subtype"].AsText() == SECTION_SUBTYPE)
             {
                 section = new SubtaskSection { Task = parent, Name = child.Task["name"].AsName(DisplayName.MAX_LENGTH), Position = ++sectionPosition };
@@ -109,6 +118,9 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             subtask.Position = ++position;
             AddSubtasks(subtask, child);
         }
+
+        if (approvals.Count > 0)
+            _rows.AddRange(_approvals.Build(parent, approvals));
     }
 
     private void AddFollowers(TaskItem task, JsonObject json)

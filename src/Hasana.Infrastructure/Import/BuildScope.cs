@@ -1,3 +1,5 @@
+using Hasana.Domain.Calendar;
+
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>What building the tasks of one crawled project needs to know: the load, the project made for it and the ids of what the tasks refer to.</summary>
@@ -11,6 +13,8 @@ internal sealed class BuildScope
 
     public required DateTimeOffset Now { get; init; }
 
+    public required WorkingCalendar Calendar { get; init; }
+
     public required long ProjectId { get; init; }
 
     public required string ProjectGid { get; init; }
@@ -23,6 +27,9 @@ internal sealed class BuildScope
 
     /// <summary>The ids of the people by the Asana ids of their users.</summary>
     public IReadOnlyDictionary<string, long> People { get; set; } = new Dictionary<string, long>();
+
+    /// <summary>The ids of the people among those of the approvals of the tasks about to be built who are not deactivated.</summary>
+    public IReadOnlySet<long> ActiveApprovers { get; set; } = new HashSet<long>();
 
     /// <summary>The ids of the tags by their Asana ids.</summary>
     public IReadOnlyDictionary<string, long> Tags { get; set; } = new Dictionary<string, long>();

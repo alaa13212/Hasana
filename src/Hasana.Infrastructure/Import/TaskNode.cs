@@ -9,6 +9,12 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<TaskNode> Childre
     /// <summary>The Asana id of the task.</summary>
     public string Gid => Task["gid"]!.GetValue<string>();
 
+    /// <summary>Whether Asana made the task an approval: a subtask a person is asked to approve, reject or ask changes of.</summary>
+    public bool IsApproval => Task["resource_subtype"].AsText() == "approval";
+
+    /// <summary>The Asana id of the user the task is assigned to; null for none.</summary>
+    public string? AssigneeGid => Task["assignee"].GidOf();
+
     /// <summary>The tags Asana lists on the task itself.</summary>
     public IEnumerable<JsonObject> Tags => Task["tags"].RecordsOf();
 
