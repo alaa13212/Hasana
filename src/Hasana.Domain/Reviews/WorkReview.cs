@@ -157,6 +157,8 @@ public sealed class WorkReview : ITaskScoped
 
         foreach (ReviewVerdict verdict in Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Where(verdict => verdict.Kind == Verdict.Approve))
             verdict.IsBeforeReturn = true;
+
+        NoteStanding();
     }
 
     /// <summary>Adds a verdict <see cref="Deliverable.Check" /> allows to the deliverable's current round.</summary>
@@ -243,6 +245,11 @@ public sealed class WorkReview : ITaskScoped
     private void NoteChange()
     {
         Version++;
+        NoteStanding();
+    }
+
+    private void NoteStanding()
+    {
         State = Outcome switch
         {
             ReviewOutcome.Approved => ReviewState.Approved,

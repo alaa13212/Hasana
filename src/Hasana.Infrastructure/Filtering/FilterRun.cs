@@ -14,7 +14,7 @@ internal sealed record FilterRun(ReadScope Scope, long? ProjectId, WorkingCalend
     /// <summary>The ids <paramref name="condition" /> names; for a team, <see cref="FilterValues.ME" /> is every team of the reader.</summary>
     public List<long> IdsOf(FilterCondition condition)
     {
-        if (FilterFields.ShapeOf(condition).Values != FilterValueType.Team)
+        if (FilterFields.ShapeOf(condition).ValueType != FilterValueType.Team)
             return PeopleOf(condition);
 
         return condition.Values.SelectMany(value => value == FilterValues.ME ? MyTeamIds : [IdOf(value)]).Distinct().ToList();

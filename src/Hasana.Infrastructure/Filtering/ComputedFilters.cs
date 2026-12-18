@@ -29,7 +29,7 @@ internal sealed class ComputedFilters(HasanaDbContext db, IOwedAnswers owedAnswe
 
     public Expression<Func<TaskItem, bool>> StaleApprovals() => task => task.ClosedAt == null && task.Review != null && task.Review.HasStaleApproval;
 
-    public Expression<Func<TaskItem, int>> Rounds()
+    public Expression<Func<TaskItem, int>> LatestRound()
     {
         IQueryable<ReviewRound> reviewed = db.ReviewRounds;
         IQueryable<DecisionRound> decided = db.DecisionRounds;

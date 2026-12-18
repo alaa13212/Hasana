@@ -57,7 +57,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         {
             FilterField.Name or FilterField.Description => Words(condition),
             FilterField.ManualPushCount => Number(condition, task => task.ManualPushCount),
-            FilterField.RoundCount => Number(condition, computed.Rounds()),
+            FilterField.RoundCount => Number(condition, computed.LatestRound()),
             FilterField.ReviewWaitDays => Number(condition, computed.WaitedDays(run)),
             FilterField.DueDate => Dated(dated, Days(task => task.DueDate)),
             FilterField.OriginalDueDate => Dated(dated, Days(task => task.OriginalDueDate)),
@@ -135,18 +135,18 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
             return null;
 
         DateOnly after = range.To < DateOnly.MaxValue ? range.To.AddDays(1) : range.To;
-        return Within(column.Value, new Comparand<Period<T>>(condition.Operator, new Period<T>(column.StartOf(range.From), column.StartOf(after))));
+        return Within(column.Value, new AskedPeriod<T>(condition.Operator, column.StartOf(range.From), column.StartOf(after)));
     }
 
     private static Expression<Func<TaskItem, bool>> Present<T>(Expression<Func<TaskItem, T?>> field) where T : struct =>
         Expression.Lambda<Func<TaskItem, bool>>(Expression.NotEqual(field.Body, Expression.Constant(null, typeof(T?))), field.Parameters);
 
     /// <summary>Whether the field stands as asked against the period.</summary>
-    private static Expression<Func<TaskItem, bool>> Within<T>(Expression<Func<TaskItem, T?>> field, Comparand<Period<T>> asked)
+    private static Expression<Func<TaskItem, bool>> Within<T>(Expression<Func<TaskItem, T?>> field, AskedPeriod<T> asked)
         where T : struct
     {
-        Expression start = Expression.Constant(asked.Value.Start, typeof(T?));
-        Expression end = Expression.Constant(asked.Value.End, typeof(T?));
+        Expression start = Expression.Constant(asked.Start, typeof(T?));
+        Expression end = Expression.Constant(asked.End, typeof(T?));
         Expression notBeforeStart = Expression.GreaterThanOrEqual(field.Body, start);
         Expression beforeEnd = Expression.LessThan(field.Body, end);
         Expression test = asked.Operator switch
@@ -177,8 +177,8 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         return Expression.Lambda<Func<TaskItem, bool>>(test, field.Parameters);
     }
 
-    /// <summary>A value to compare a field with, and how.</summary>
-    private readonly record struct Comparand<T>(FilterOperator Operator, T Value);
+    /// <summary>The time from a start up to, not including, an end, and how a field is to stand against it.</summary>
+    private readonly record struct AskedPeriod<T>(FilterOperator Operator, T Start, T End);
 
     /// <summary>A date field and what its values are at the start of a day.</summary>
     private readonly record struct DateColumn<T>(Expression<Func<TaskItem, T?>> Value, Func<DateOnly, T> StartOf)
@@ -186,7 +186,4 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
 
     /// <summary>A date condition and the calendar it is read on.</summary>
     private readonly record struct DateTest(FilterCondition Condition, WorkingCalendar Calendar);
-
-    /// <summary>The time from a start up to, not including, an end.</summary>
-    private readonly record struct Period<T>(T Start, T End);
 }

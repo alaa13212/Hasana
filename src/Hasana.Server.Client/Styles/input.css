@@ -867,7 +867,11 @@
         overflow-y: auto;
     }
 
-    /* A menu in the panel takes its own room, so that the panel's scrolling never cuts it off. */
+    .search-panel .filter-condition {
+        align-items: flex-start;
+    }
+
+    /* A menu in the panel takes its own room. */
     .search-panel .dropdown > .dropdown-content {
         position: relative;
         inset: auto;

@@ -17,7 +17,7 @@ internal interface IComputedFilters
     Expression<Func<TaskItem, bool>> StaleApprovals();
 
     /// <summary>The number of the latest round of any review or decision of a task, 0 without one.</summary>
-    Expression<Func<TaskItem, int>> Rounds();
+    Expression<Func<TaskItem, int>> LatestRound();
 
     /// <summary>The working days a task's Due date stood paused, all pauses together.</summary>
     Expression<Func<TaskItem, int>> WaitedDays(FilterRun run);

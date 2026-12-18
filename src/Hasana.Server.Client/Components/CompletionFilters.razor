@@ -56,7 +56,6 @@
     </section>
 </div>
 
-
 @code {
     private const string CUSTOM_KEY = "custom";
     private const string ANY_PUSH_KEY = "any";
@@ -118,9 +117,6 @@
     /// <summary>Whether the window is a number of days that is not one of the presets.</summary>
     private bool IsCustom => Detail.Since is null && (_isCustomPicked || !WINDOWS.Contains(Detail.WindowDays));
 
-    protected override async Task OnInitializedAsync() =>
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
-
     /// <summary>Which tasks <paramref name="detail" /> shows by their completion, in words.</summary>
     public static string SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer)
     {
@@ -133,6 +129,9 @@
             : localizer["FilterLastDays", detail.WindowDays];
         return localizer["FilterSummary", filter, window];
     }
+
+    protected override async Task OnInitializedAsync() =>
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
 
     private static bool IsWindowedBy(ProjectDetail detail) => detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
 

@@ -66,7 +66,7 @@
 
     private string First => Condition.Values.FirstOrDefault() ?? string.Empty;
 
-    private IReadOnlyList<ChecklistItem> Items => FilterFields.ShapeOf(Condition).Values switch
+    private IReadOnlyList<ChecklistItem> Items => FilterFields.ShapeOf(Condition).ValueType switch
     {
         FilterValueType.Status => Named<WorkStatus>(),
         FilterValueType.ReviewState => Named<ReviewState>(),

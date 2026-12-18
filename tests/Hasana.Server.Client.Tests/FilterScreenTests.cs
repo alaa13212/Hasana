@@ -154,6 +154,22 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Empty(box.FindAll("#search-panel"));
     }
 
+    [Fact]
+    public void Escape_in_a_menu_of_the_panel_closes_the_menu_and_leaves_the_panel()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        box.Find("#search-box").Click();
+        box.Find("#search-filter-add").Click();
+        box.Find("#search-filter-0-field").Change(box.FindAll("#search-filter-0-field option").Single(option => option.TextContent == "Status").GetAttribute("value"));
+        box.Find("#search-filter-0-values-button").Click();
+
+        box.Find($"#search-filter-0-values-{WorkStatus.ToDo}").KeyDown("Escape");
+
+        Assert.Empty(box.FindAll("#search-filter-0-values-menu"));
+        Assert.Single(box.FindAll("#search-panel"));
+    }
+
     private static string FieldIndex(IRenderedComponent<SearchPage> page, string name) =>
         page.FindAll("#filter-0-field option").Single(option => option.TextContent == name).GetAttribute("value")!;
 

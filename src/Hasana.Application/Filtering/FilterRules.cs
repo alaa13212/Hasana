@@ -58,7 +58,7 @@ public static class FilterRules
         if (condition.Date is { } date && !Enum.IsDefined(date.Kind))
             return false;
 
-        Func<string, bool> isValue = FilterFields.ShapeOf(condition).Values switch
+        Func<string, bool> isValue = FilterFields.ShapeOf(condition).ValueType switch
         {
             FilterValueType.Status => IsName<WorkStatus>,
             FilterValueType.ReviewState => IsName<ReviewState>,
