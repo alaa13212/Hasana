@@ -88,6 +88,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The id of the person whose question to the Requester is unanswered; null while none is.</summary>
     public long? QuestionAskedById { get; set; }
 
+    /// <summary>Whether a deliverable of its Work review sits with its reviewers, or a Decision request of it waits on its decider.</summary>
+    public bool IsWithReviewers { get; set; }
+
     /// <summary>The id of the task whose deletion took this subtask with it; null for a task deleted on its own.</summary>
     public long? DeletedWithTaskId { get; set; }
 
@@ -225,6 +228,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     {
         if (AssigneeId != placement.AssigneeId)
             AssignedAt = placement.AssigneeId is null ? null : now;
+
+        if (placement.AssigneeId is not null && placement.AssigneeId == RequesterId)
+            QuestionAskedById = null;
 
         AssigneeTeamId = placement.TeamId;
         AssigneeId = placement.AssigneeId;

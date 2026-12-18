@@ -111,13 +111,13 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task A_live_Inbox_change_reads_my_tasks_again()
+    public async Task A_live_My_Tasks_change_reads_my_tasks_again()
     {
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = Show();
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
 
-        await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.Inbox, ME)));
+        await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.MyWork, ME)));
 
         page.WaitForAssertion(() => Assert.Empty(page.FindAll("#your-move-tasks > li")));
     }

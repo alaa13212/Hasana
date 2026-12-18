@@ -2,6 +2,8 @@ using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.Teams;
+using Hasana.Application.Deletion;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
@@ -250,6 +252,158 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(new[] { first, second, third }.Order(), Ids((await MineAsync(_mona)).YourMove).Order());
     }
 
+    [Fact]
+    public async Task A_task_keeps_waiting_while_any_deliverable_sits_with_reviewers_and_comes_back_only_once_nothing_does()
+    {
+        long task = await TaskOfAsync(_mona, "Sketch");
+        await _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
+        {
+            TaskId = task,
+            Deliverables =
+            [
+                new DeliverableForm { Name = "Art", ReviewerIds = [_sara.Id] },
+                new DeliverableForm { Name = "Copy", ReviewerIds = [_lead.Id, _sara.Id], Rule = ApprovalRule.All },
+            ],
+        }, Ct);
+        IReadOnlyList<long> deliverables = (await _mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables.Select(deliverable => deliverable.Id).ToList();
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await GiveAsync(_sara, (task, deliverables[0], Verdict.RequestChanges));
+        Assert.Equal([task], Ids((await MineAsync(_mona)).WaitingOnOthers));
+
+        await GiveAsync(_lead, (task, deliverables[1], Verdict.Approve));
+        Assert.Equal([task], Ids((await MineAsync(_mona)).WaitingOnOthers));
+
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await GiveAsync(_sara, (task, deliverables[1], Verdict.RequestChanges));
+
+        Assert.True(Assert.Single((await MineAsync(_mona)).YourMove).IsBack);
+    }
+
+    [Fact]
+    public async Task A_team_review_and_a_team_decision_are_owed_by_its_lead_until_routed_and_by_no_member()
+    {
+        long copy = await _workspace.CreateTeamAsync("Copy");
+        TestWorkspace.Member writer = await _workspace.AddPersonToAsync("Omar Haddad", (copy, TeamRole.Member));
+        TestWorkspace.Member copyLead = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Lead));
+        long reviewed = await TaskOfAsync(_mona, "Reviewed");
+        long decided = await TaskOfAsync(_mona, "Decided");
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = reviewed, Deliverables = [new DeliverableForm { TeamId = copy }] }, Ct);
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = decided, Question = "Which?", TeamId = copy }, Ct);
+
+        MyTasks leads = await MineAsync(copyLead);
+        Assert.Empty((await MineAsync(writer)).YourMove);
+        Assert.Equal([OwedKind.Review, OwedKind.Decision], leads.YourMove.Select(row => row.Owed!.Value).Order());
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(14));
+        Assert.Equal(2, (await Work(copyLead).GetTodayAsync(Ct)).Answers.Count);
+
+        await copyLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = reviewed, DeliverableId = await DeliverableOfAsync(reviewed), TargetId = writer.Id }, Ct);
+
+        Assert.Equal([reviewed], Ids((await MineAsync(writer)).YourMove));
+        Assert.Equal([decided], Ids((await MineAsync(copyLead)).YourMove));
+    }
+
+    [Fact]
+    public async Task Today_lists_two_deliverables_owed_on_one_task_once()
+    {
+        long task = await TaskOfAsync(_mona, "Sketch");
+        await _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
+        {
+            TaskId = task,
+            Deliverables = [new DeliverableForm { Name = "Art", ReviewerIds = [_sara.Id] }, new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] }],
+        }, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(14));
+
+        Assert.Equal([task], (await Work(_sara).GetTodayAsync(Ct)).Answers.Select(answer => answer.TaskId));
+    }
+
+    [Fact]
+    public async Task A_question_stops_waiting_once_the_task_is_assigned_to_its_Requester_and_stays_so_when_reassigned()
+    {
+        long task = await _sara.QuickAddAsync(_project, "Poster");
+        await _sara.AssignTeamAsync(task, _art);
+        await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
+
+        await _lead.AssignAsync(task, _sara.Id);
+        Assert.Equal([task], Ids((await MineAsync(_sara)).YourMove));
+
+        await _lead.AssignAsync(task, _mona.Id);
+        Assert.Equal([task], Ids((await MineAsync(_mona)).YourMove));
+    }
+
+    [Fact]
+    public async Task A_verdict_on_a_task_the_Requester_is_told_of_lands_in_their_Waiting_on_others()
+    {
+        long task = await _huda.QuickAddAsync(_project, "Poster");
+        await _huda.AssignTeamAsync(task, _art);
+        await RequestAsync(task, _sara);
+        await GiveAsync(_sara, (task, await DeliverableOfAsync(task), Verdict.Approve));
+
+        Assert.Contains(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.ReviewApproved);
+    }
+
+    [Fact]
+    public async Task Live_updates_tell_a_person_of_their_My_Tasks_when_they_take_a_task_reorder_or_come_to_owe_an_answer()
+    {
+        long task = await _mona.QuickAddAsync(_project, "Sketch");
+        long other = await TaskOfAsync(_mona, "Other");
+        ChangeSignal mona = new();
+        ChangeSignal sara = new();
+        await using IAsyncDisposable monaWatch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _mona.Id), mona.SignalAsync);
+        await using IAsyncDisposable saraWatch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _sara.Id), sara.SignalAsync);
+
+        await _mona.AssignAsync(task, _mona.Id);
+        await mona.WaitAsync();
+        await sara.AssertNoneAsync();
+
+        await MoveAsync(_mona, (other, null));
+        await mona.WaitAsync();
+
+        await RequestAsync(task, _sara);
+        await sara.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_review_asked_while_the_assignee_reorders_leaves_no_back_mark()
+    {
+        long task = await TaskOfAsync(_mona, "Sketch");
+        long other = await TaskOfAsync(_mona, "Other");
+        await RequestAsync(task, _sara);
+        await GiveAsync(_sara, (task, await DeliverableOfAsync(task), Verdict.RequestChanges));
+        Assert.True((await MineAsync(_mona)).YourMove.Single(row => row.Task.Id == task).IsBack);
+        long deliverable = await DeliverableOfAsync(task);
+
+        await Task.WhenAll(MoveAsync(_mona, (other, null)), _huda.Reviews.ResubmitAsync(new ResubmitForm { TaskId = task, DeliverableId = deliverable }, Ct));
+
+        Assert.False((await MineAsync(_mona)).WaitingOnOthers.Single().IsBack);
+    }
+
+    [Fact]
+    public async Task Live_updates_tell_a_person_of_their_My_Tasks_when_an_answer_stops_or_starts_being_theirs()
+    {
+        long copy = await _workspace.CreateTeamAsync("Copy");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Member));
+        long task = await TaskOfAsync(_mona, "Decided");
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = task, Question = "Which?", DeciderId = _sara.Id }, Ct);
+        long request = (await _mona.Tasks.GetTaskAsync(task, Ct)).DecisionRequests!.Single().Id;
+        ChangeSignal sara = new();
+        ChangeSignal seated = new();
+        await using IAsyncDisposable saraWatch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _sara.Id), sara.SignalAsync);
+        await using IAsyncDisposable linaWatch = await _workspace.Server.ChangeFeed(lina.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, lina.Id), seated.SignalAsync);
+
+        await _mona.DecisionRequests.ChangeAsync(new DecisionRequestForm { TaskId = task, DecisionRequestId = request, Question = "Which?", DeciderId = _huda.Id }, Ct);
+        await sara.WaitAsync();
+
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = copy, PersonId = lina.Id, Role = TeamRole.Lead }, Ct);
+        await seated.WaitAsync();
+
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(task, Ct);
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = task }, Ct);
+        await using IAsyncDisposable again = await _workspace.Server.ChangeFeed(_huda.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _huda.Id), sara.SignalAsync);
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(task, Ct);
+        await sara.WaitAsync();
+    }
+
     private static long[] Ids(IEnumerable<MyTaskRow> rows) => rows.Select(row => row.Task.Id).ToArray();
 
     private IMyWorkService Work(TestWorkspace.Member member) => _workspace.Server.Api<IMyWorkService>(member.Browser);
@@ -270,6 +424,9 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [new DeliverableForm { ReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() }] }, Ct);
 
     private async Task<long> DeliverableOfAsync(long taskId) => (await _mona.Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables[0].Id;
+
+    private Task GiveAsync(TestWorkspace.Member reviewer, (long TaskId, long DeliverableId, Verdict Verdict) verdict) =>
+        reviewer.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = verdict.TaskId, DeliverableId = verdict.DeliverableId, Round = 1, Verdict = verdict.Verdict, Comment = "Note" }, Ct);
 
     private Task CommentAsync(TestWorkspace.Member author, (long TaskId, string Body) comment) =>
         _workspace.Server.Api<ICommentService>(author.Browser).AddCommentAsync(new NewCommentForm { TaskId = comment.TaskId, Body = comment.Body }, Ct);

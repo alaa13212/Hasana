@@ -155,6 +155,37 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Waiting_on_me_leaves_a_task_with_one_deliverable_sent_back_and_another_with_reviewers_to_those_it_waits_for()
+    {
+        long task = await TaskOfAsync(_mona, "Sketch");
+        await _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
+        {
+            TaskId = task,
+            Deliverables = [new DeliverableForm { Name = "Art", ReviewerIds = [_sara.Id] }, new DeliverableForm { Name = "Copy", ReviewerIds = [_lead.Id] }],
+        }, Ct);
+        long art = (await _mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables.Single(deliverable => deliverable.Name == "Art").Id;
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = art, Round = 1, Verdict = Verdict.RequestChanges, Comment = "Darker" }, Ct);
+
+        Assert.Empty(await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.WaitingOnMe)));
+        Assert.Equal([task], await FindAsync(_lead, ReadyFilters.Of(ReadyFilter.WaitingOnMe)));
+        Assert.Equal([task], await FindAsync(_mona, All(Is(FilterField.WhoMustAct, _lead.Id))));
+    }
+
+    [Fact]
+    public async Task Waiting_on_me_counts_a_team_review_as_owed_by_its_lead_and_not_by_its_members()
+    {
+        long copy = await _workspace.CreateTeamAsync("Copy");
+        TestWorkspace.Member writer = await _workspace.AddPersonToAsync("Omar Haddad", (copy, TeamRole.Member));
+        TestWorkspace.Member copyLead = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Lead));
+        long task = await TaskOfAsync(_mona, "Reviewed");
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, Deliverables = [new DeliverableForm { TeamId = copy }] }, Ct);
+
+        Assert.Equal([task], await FindAsync(copyLead, ReadyFilters.Of(ReadyFilter.WaitingOnMe)));
+        Assert.Empty(await FindAsync(writer, ReadyFilters.Of(ReadyFilter.WaitingOnMe)));
+        Assert.Empty(await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.WaitingOnMe)));
+    }
+
+    [Fact]
     public async Task Late_leaves_out_the_review_wait_and_the_waited_days_round_count_and_review_state_filter()
     {
         long late = await TaskOfAsync(_mona, "Late");

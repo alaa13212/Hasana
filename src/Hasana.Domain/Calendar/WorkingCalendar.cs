@@ -83,6 +83,19 @@ public sealed class WorkingCalendar
         return count;
     }
 
+    /// <summary>The moment before which something entered to have waited longer than <paramref name="count" /> working days by today.</summary>
+    public DateTimeOffset WaitedLongerThan(int count)
+    {
+        DateOnly day = Today;
+        for (int counted = 0; counted <= count; day = day.AddDays(-1))
+        {
+            if (IsWorkingDay(day))
+                counted++;
+        }
+
+        return StartOf(day.AddDays(1));
+    }
+
     /// <summary>Whether <paramref name="due" /> has ended in the organisation's time zone.</summary>
     public bool IsLate(DateOnly due) => Today > due;
 

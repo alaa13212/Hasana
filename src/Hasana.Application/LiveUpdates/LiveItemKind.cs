@@ -26,4 +26,7 @@ public enum LiveItemKind
 
     /// <summary>The Inbox of one person, named by the person's id, which only that person watches.</summary>
     Inbox,
+
+    /// <summary>The My Tasks and Today strip of one person, named by the person's id, which only that person watches.</summary>
+    MyWork,
 }

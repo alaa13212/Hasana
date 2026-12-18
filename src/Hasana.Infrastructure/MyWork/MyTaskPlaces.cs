@@ -23,7 +23,7 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
 
     public async Task ArrangeAsync(Arrangement arrangement, CancellationToken cancellationToken)
     {
-        Dictionary<long, MyTaskPlace> places = await db.MyTaskPlaces.Where(place => place.PersonId == arrangement.PersonId)
+        Dictionary<long, MyTaskPlace> places = await db.MyTaskPlaces.Where(place => place.PersonId == arrangement.PersonId && place.Task.ClosedAt == null)
             .ToDictionaryAsync(place => place.TaskId, cancellationToken);
         long top = MyTaskPlace.RankOf(clock.GetUtcNow());
         foreach ((int index, long taskId) in arrangement.TaskIds.Index())
@@ -40,7 +40,11 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
 
     public async Task ForgetBackAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        if (task.AssigneeId is { } personId && await db.MyTaskPlaces.FindAsync([personId, task.Id], cancellationToken) is { } place)
+        if (task.AssigneeId is not { } personId)
+            return;
+
+        await db.HoldPersonSharedAsync(personId, cancellationToken);
+        if (await db.MyTaskPlaces.FindAsync([personId, task.Id], cancellationToken) is { } place)
             place.IsBack = false;
     }
 }

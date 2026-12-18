@@ -1,33 +1,29 @@
 using Hasana.Application.MyWork;
-using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.MyWork;
 
 internal sealed class OwedAnswers(HasanaDbContext db) : IOwedAnswers
 {
-    public async Task<IReadOnlyList<OwedAnswer>> ReadAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken)
+    public async Task<IQueryable<OwedAnswer>> QueryAsync(long personId, CancellationToken cancellationToken)
     {
-        List<Deliverable> deliverables = await db.Deliverables.AsNoTracking()
-            .Include(deliverable => deliverable.Review)
-            .Include(deliverable => deliverable.Reviewers)
-            .Include(deliverable => deliverable.Rounds).ThenInclude(round => round.Verdicts)
-            .Include(deliverable => deliverable.PullRequest)
-            .Where(deliverable => deliverable.Review.Task.ClosedAt == null && deliverable.Reviewers.Any(reviewer => personIds.Contains(reviewer.PersonId)))
-            .AsSplitQuery()
-            .ToListAsync(cancellationToken);
-        List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTracking()
-            .Include(decision => decision.Rounds)
-            .Where(decision => decision.Task.ClosedAt == null
-                               && decision.Rounds.Any(round => round.EndedAt == null && round.Outcome == null && round.DeciderId != null && personIds.Contains(round.DeciderId.Value)))
-            .ToListAsync(cancellationToken);
-        return
-        [
-            .. deliverables.Where(deliverable => personIds.Any(deliverable.IsOwedBy))
-                .Select(deliverable => new OwedAnswer(deliverable.Review.TaskId, OwedKind.Review, deliverable.CurrentRound.DueDate, deliverable.CurrentRound.SubmittedAt)),
-            .. decisions.Where(decision => personIds.Any(decision.IsOwedBy))
-                .Select(decision => new OwedAnswer(decision.TaskId, OwedKind.Decision, decision.CurrentRound.AnswerBy, decision.CurrentRound.AskedAt)),
-        ];
+        long[] teams = await db.ReadRoutedTeamsAsync(personId, cancellationToken);
+        IQueryable<OwedAnswer> reviews =
+            from deliverable in db.Deliverables
+            where deliverable.Review.Task.ClosedAt == null
+                  && (deliverable.Reviewers.Any(reviewer => reviewer.PersonId == personId && reviewer.IsAwaited)
+                      || (deliverable.IsAwaited && deliverable.TeamId != null && teams.Contains(deliverable.TeamId.Value)
+                          && deliverable.Rounds.OrderByDescending(round => round.Number).First().AuthorId != personId))
+            from round in deliverable.Rounds.OrderByDescending(round => round.Number).Take(1)
+            select new OwedAnswer { TaskId = deliverable.Review.TaskId, Kind = OwedKind.Review, DueDate = round.DueDate, AskedAt = round.SubmittedAt };
+        IQueryable<OwedAnswer> decisions =
+            from decision in db.DecisionRequests
+            where decision.Task.ClosedAt == null
+            from round in decision.Rounds
+            where round.EndedAt == null && round.Outcome == null
+                                        && (round.DeciderId == personId || (round.TeamId != null && teams.Contains(round.TeamId.Value) && round.AuthorId != personId))
+            select new OwedAnswer { TaskId = decision.TaskId, Kind = OwedKind.Decision, DueDate = round.AnswerBy, AskedAt = round.AskedAt };
+        return reviews.Concat(decisions);
     }
 }

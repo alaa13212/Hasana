@@ -82,7 +82,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
         await changes.SaveSoFarAsync(cancellationToken);
         await notices.ProduceAnswerAsync(task, comment, cancellationToken);
         task.QuestionAskedById = null;
-        if (!await db.OpenDueDatePauses.AnyAsync(pause => pause.TaskId == task.Id, cancellationToken))
+        if (!task.IsWithReviewers)
             await places.BringBackAsync(task, cancellationToken);
     }
 

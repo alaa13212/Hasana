@@ -12,10 +12,16 @@ internal sealed class ComputedFilters(HasanaDbContext db, IOwedAnswers owedAnswe
 {
     public async Task<Expression<Func<TaskItem, bool>>> WhoMustActAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken)
     {
-        long[] owedIds = (await owedAnswers.ReadAsync(personIds, cancellationToken)).Select(answer => answer.TaskId).Distinct().ToArray();
+        IQueryable<OwedAnswer>? owed = null;
+        foreach (long personId in personIds)
+        {
+            IQueryable<OwedAnswer> ofPerson = await owedAnswers.QueryAsync(personId, cancellationToken);
+            owed = owed is null ? ofPerson : owed.Concat(ofPerson);
+        }
 
+        IQueryable<OwedAnswer> owedByAny = owed ?? Enumerable.Empty<OwedAnswer>().AsQueryable();
         Expression<Func<TaskItem, bool>> assigned = task => task.ClosedAt == null && task.AssigneeId != null && personIds.Contains(task.AssigneeId.Value);
-        Expression<Func<TaskItem, bool>> owes = task => owedIds.Contains(task.Id);
+        Expression<Func<TaskItem, bool>> owes = task => task.ClosedAt == null && owedByAny.Any(answer => answer.TaskId == task.Id);
         Expression<Func<TaskItem, bool>> asked = task => task.ClosedAt == null && task.QuestionAskedById != null && task.RequesterId != null && personIds.Contains(task.RequesterId.Value);
         return assigned.And(TaskWaits.IS_WAITING_ON_OTHERS.Not()).Or(owes).Or(asked);
     }

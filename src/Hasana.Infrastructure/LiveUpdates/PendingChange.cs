@@ -6,5 +6,7 @@ namespace Hasana.Infrastructure.LiveUpdates;
 internal readonly record struct PendingChange(
     object Entity,
     EntityState State,
-    long? OriginalAssigneeTeamId = null,
-    bool IsTaskVisibilityChanged = false);
+    long? OriginalTeamId = null,
+    bool IsTaskVisibilityChanged = false,
+    long? OriginalPersonId = null,
+    bool IsDeactivationChanged = false);

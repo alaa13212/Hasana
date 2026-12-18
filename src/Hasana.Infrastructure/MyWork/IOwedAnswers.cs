@@ -3,6 +3,9 @@ namespace Hasana.Infrastructure.MyWork;
 /// <summary>Finds the reviews and decisions a person owes.</summary>
 internal interface IOwedAnswers
 {
-    /// <summary>Every verdict and decision waited for from the people with <paramref name="personIds" />, on open tasks.</summary>
-    Task<IReadOnlyList<OwedAnswer>> ReadAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken);
+    /// <summary>
+    ///     A query of every verdict and decision waited for on open tasks from the person with <paramref name="personId" />, those of
+    ///     the unrouted teams they route among them; a task may have several.
+    /// </summary>
+    Task<IQueryable<OwedAnswer>> QueryAsync(long personId, CancellationToken cancellationToken);
 }

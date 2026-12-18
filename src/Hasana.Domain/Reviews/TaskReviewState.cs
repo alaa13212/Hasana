@@ -9,6 +9,9 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether a decider's answer is waited for.</summary>
     public bool IsWaitingForDecision => DecisionRequests.Any(decision => decision.IsWaiting);
 
+    /// <summary>Whether any deliverable sits with its reviewers, or a decider's answer is waited for, as <see cref="NoteAwaited" /> last noted the former.</summary>
+    public bool IsWithReviewers => (Work?.Deliverables.Any(deliverable => deliverable.IsAwaited) ?? false) || IsWaitingForDecision;
+
     /// <summary>Whether an open required Decision request keeps the task from being completed.</summary>
     public bool IsHeldByDecision => DecisionRequests.Any(decision => decision.IsRequired && decision.IsOpen);
 
@@ -58,6 +61,13 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
             _ => [],
         };
         return names is [{ Length: > 0 } name] ? name : null;
+    }
+
+    /// <summary>Notes on every deliverable who is waited for.</summary>
+    public void NoteAwaited()
+    {
+        foreach (Deliverable deliverable in Work?.Deliverables ?? [])
+            deliverable.NoteAwaited();
     }
 
     /// <summary>Why a person may not set <paramref name="status" /> by hand, or null when they may.</summary>

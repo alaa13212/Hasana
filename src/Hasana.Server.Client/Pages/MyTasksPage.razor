@@ -89,9 +89,7 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => Me is null
-        ? []
-        : [new(LiveItemKind.Inbox, Me.Id), .. AllRows().Select(row => new LiveItem(LiveItemKind.Task, row.Task.Id))];
+    protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.MyWork, Me.Id)];
 
     /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
@@ -127,7 +125,6 @@
     {
         <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => SetStatusAsync(row, status)"/>
         <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-            @* The title keeps a readable width: on a narrow screen the facts move under it. *@
             <div class="flex min-w-40 flex-1 flex-wrap items-center gap-x-2">
                 <a class="row-link font-medium" href="@PathOf(row.Task.Id).WithFilter(Where)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
                 @if (row.IsBack)

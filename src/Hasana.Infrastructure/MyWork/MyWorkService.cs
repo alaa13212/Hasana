@@ -29,35 +29,40 @@ internal sealed class MyWorkService(
     TimeProvider clock) : IMyWorkService
 {
     private static readonly TimeSpan COMPLETED_SPAN = TimeSpan.FromDays(7);
-    private static readonly TeamRole[] TRIAGING_ROLES = [TeamRole.Lead, TeamRole.Dispatcher];
 
     public async Task<MyTasks> GetMyTasksAsync(MyTasksQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        Board board = await ReadBoardAsync(scope, cancellationToken);
+        IQueryable<OwedAnswer> owedQuery = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
+        Board board = await ReadBoardAsync(scope, owedQuery, cancellationToken);
         DateTimeOffset since = clock.GetUtcNow() - COMPLETED_SPAN;
         Expression<Func<TaskItem, bool>>? passes = await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken);
         IQueryable<TaskItem> passing = db.Tasks.Where(scope.Tasks);
         if (passes is not null)
             passing = passing.Where(passes);
 
-        long[] completed = await passing
-            .Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt >= since)
+        List<long> completed = await passing.Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt >= since)
             .OrderByDescending(task => task.ClosedAt).ThenByDescending(task => task.Id)
             .Select(task => task.Id)
-            .ToArrayAsync(cancellationToken);
-        long[] shown = board.YourMove.Concat(board.Waiting).Concat(completed).ToArray();
-        Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(passing.Where(task => shown.Contains(task.Id)), calendar.Today, cancellationToken))
-            .ToDictionary(row => row.Id);
+            .ToListAsync(cancellationToken);
+        IQueryable<TaskItem> shown = passing
+            .Where(task => (task.AssigneeId == scope.PersonId && (task.ClosedAt == null || task.ClosedAt >= since))
+                           || (task.ClosedAt == null && owedQuery.Any(answer => answer.TaskId == task.Id)));
+        Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(shown, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, shown, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         return new MyTasks(RowsOf(board.YourMove), RowsOf(board.Waiting), RowsOf(completed));
 
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey).Select(taskId =>
         {
-            TaskRow row = read[taskId];
-            OwedAnswer? owed = board.Owed.TryGetValue(taskId, out OwedAnswer answer) ? answer : null;
-            return new MyTaskRow(row, pages.GetValueOrDefault(taskId), row.Assignee?.Id == scope.PersonId, board.Back.Contains(taskId), owed?.Kind, owed?.DueDate);
+            OwedAnswer? owed = board.Owed.GetValueOrDefault(taskId);
+            return MyTaskRow.From(read[taskId], scope.PersonId) with
+            {
+                ProjectId = pages.GetValueOrDefault(taskId),
+                IsBack = board.Back.Contains(taskId),
+                Owed = owed?.Kind,
+                AnswerDue = owed?.DueDate,
+            };
         }).ToList();
     }
 
@@ -66,7 +71,8 @@ internal sealed class MyWorkService(
         long personId = session.RequirePersonId();
         return db.ChangeHoldingPersonAsync(personId, async () =>
         {
-            Board board = await ReadBoardAsync(await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+            ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+            Board board = await ReadBoardAsync(scope, await owedAnswers.QueryAsync(personId, cancellationToken), cancellationToken);
             List<long> order = board.YourMove.ToList();
             if (!order.Remove(form.TaskId))
                 throw new RefusedException(Refusal.UnknownTask);
@@ -82,64 +88,73 @@ internal sealed class MyWorkService(
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         DateOnly today = calendar.Today;
-        List<TodayTask> tasks = await db.Tasks.AsNoTracking().Where(scope.Tasks)
-            .Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt == null && task.DueDate <= today
-                           && !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id))
+        List<TaskItem> due = await AssignedOpen(scope).AsNoTracking()
+            .Where(task => task.DueDate <= today && !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id))
             .OrderBy(task => task.DueDate).ThenBy(task => task.Id)
-            .Select(task => new TodayTask(task.Id, task.Name, task.DueDate!.Value, task.DueDate < today))
             .ToListAsync(cancellationToken);
-        return new TodayView(tasks, await ReadDueAnswersAsync(scope, today, cancellationToken), await ReadLateIntakeAsync(scope, calendar, cancellationToken));
+        return new TodayView(due.Select(task => TodayTask.From(task, today)).ToList(), await ReadDueAnswersAsync(scope, today, cancellationToken),
+            await ReadLateIntakeAsync(scope, calendar, cancellationToken));
     }
+
+    private IQueryable<TaskItem> Assigned(ReadScope scope) => db.Tasks.Where(scope.Tasks).Where(task => task.AssigneeId == scope.PersonId);
+
+    private IQueryable<TaskItem> AssignedOpen(ReadScope scope) => Assigned(scope).Where(task => task.ClosedAt == null);
 
     private async Task<List<TodayAnswer>> ReadDueAnswersAsync(ReadScope scope, DateOnly today, CancellationToken cancellationToken)
     {
-        List<OwedAnswer> due = (await owedAnswers.ReadAsync([scope.PersonId], cancellationToken))
+        IQueryable<OwedAnswer> due = (await owedAnswers.QueryAsync(scope.PersonId, cancellationToken))
             .Where(answer => answer.DueDate <= today)
-            .OrderBy(answer => answer.DueDate).ThenBy(answer => answer.TaskId)
-            .ToList();
-        long[] taskIds = due.Select(answer => answer.TaskId).ToArray();
-        Dictionary<long, string> names = await db.Tasks.Where(scope.Tasks).Where(task => taskIds.Contains(task.Id))
-            .ToDictionaryAsync(task => task.Id, task => task.Name, cancellationToken);
-        return due.Where(answer => names.ContainsKey(answer.TaskId))
-            .Select(answer => new TodayAnswer(answer.TaskId, names[answer.TaskId], answer.Kind, answer.DueDate, answer.DueDate < today))
-            .ToList();
+            .GroupBy(answer => new { answer.TaskId, answer.Kind })
+            .Select(group => new OwedAnswer { TaskId = group.Key.TaskId, Kind = group.Key.Kind, DueDate = group.Min(answer => answer.DueDate), AskedAt = group.Max(answer => answer.AskedAt) });
+        List<DueOnTask> read = await (
+                from answer in due
+                join task in db.Tasks.Where(scope.Tasks) on answer.TaskId equals task.Id
+                orderby answer.DueDate, task.Id, answer.Kind
+                select new DueOnTask(task, answer.Kind, answer.DueDate))
+            .ToListAsync(cancellationToken);
+        return read.Select(item => TodayAnswer.From(item.Task, new OwedDate(item.Kind, item.DueDate, item.DueDate < today))).ToList();
     }
 
     private async Task<List<TodayIntakeItem>> ReadLateIntakeAsync(ReadScope scope, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
-        Dictionary<long, Team> teams = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => membership.PersonId == scope.PersonId && TRIAGING_ROLES.Contains(membership.Role))
+        List<Team> teams = await db.TeamMemberships.AsNoTracking()
+            .Where(membership => membership.PersonId == scope.PersonId && TeamRoutingExtensions.ADDRESSED_ROLES.Contains(membership.Role))
             .Select(membership => membership.Team)
-            .ToDictionaryAsync(team => team.Id, cancellationToken);
-        long[] teamIds = teams.Keys.ToArray();
-        List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
-            .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value))
-            .OrderBy(task => task.IntakeEnteredAt).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
-        return waiting.Where(task => task.IsPastTriageTarget(calendar, teams[task.AssigneeTeamId!.Value].TriageTargetWorkingDays))
-            .Select(task => TodayIntakeItem.From(task, teams[task.AssigneeTeamId!.Value]))
+        List<LateItem> late = [];
+        foreach (Team team in teams)
+        {
+            DateTimeOffset before = calendar.WaitedLongerThan(team.TriageTargetWorkingDays);
+            List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
+                .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId == team.Id && task.IntakeEnteredAt < before)
+                .ToListAsync(cancellationToken);
+            late.AddRange(waiting.Select(task => new LateItem(task, team)));
+        }
+
+        return late.OrderBy(item => item.Task.IntakeEnteredAt).ThenBy(item => item.Task.Id)
+            .Select(item => TodayIntakeItem.From(item.Task, item.Team))
             .ToList();
     }
 
     /// <summary>The caller's open tasks by who must act, in the order they keep them.</summary>
-    private async Task<Board> ReadBoardAsync(ReadScope scope, CancellationToken cancellationToken)
+    private async Task<Board> ReadBoardAsync(ReadScope scope, IQueryable<OwedAnswer> owedQuery, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> mine = db.Tasks.Where(scope.Tasks).Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt == null);
+        IQueryable<TaskItem> mine = AssignedOpen(scope);
+        IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks)
+            .Where(task => task.ClosedAt == null && (task.AssigneeId == scope.PersonId || owedQuery.Any(answer => answer.TaskId == task.Id)));
         Dictionary<long, DateTimeOffset> arrived = await mine.ToDictionaryAsync(task => task.Id, task => task.AssignedAt ?? task.CreatedAt, cancellationToken);
         HashSet<long> waiting = (await mine.Where(TaskWaits.IS_WAITING_ON_OTHERS).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        List<OwedAnswer> answers = (await owedAnswers.ReadAsync([scope.PersonId], cancellationToken)).ToList();
-        long[] owedIds = answers.Select(answer => answer.TaskId).Distinct().ToArray();
-        HashSet<long> readable = (await db.Tasks.Where(scope.Tasks).Where(task => owedIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        Dictionary<long, OwedAnswer> owed = answers.Where(answer => readable.Contains(answer.TaskId))
-            .GroupBy(answer => answer.TaskId)
-            .ToDictionary(group => group.Key, group => group.MinBy(answer => answer.DueDate));
+        List<OwedAnswer> answers = await owedQuery.Where(answer => db.Tasks.Where(scope.Tasks).Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
+        Dictionary<long, OwedAnswer> owed = answers.GroupBy(answer => answer.TaskId)
+            .ToDictionary(group => group.Key, group => group.MinBy(answer => answer.DueDate)!);
         foreach ((long taskId, OwedAnswer answer) in owed)
         {
             if (!arrived.TryGetValue(taskId, out DateTimeOffset at) || answer.AskedAt > at)
                 arrived[taskId] = answer.AskedAt;
         }
 
-        Dictionary<long, MyTaskPlace> kept = await db.MyTaskPlaces.AsNoTracking().Where(place => place.PersonId == scope.PersonId)
+        Dictionary<long, MyTaskPlace> kept = await db.MyTaskPlaces.AsNoTracking()
+            .Where(place => place.PersonId == scope.PersonId && open.Any(task => task.Id == place.TaskId))
             .ToDictionaryAsync(place => place.TaskId, cancellationToken);
         List<long> ordered = arrived.Keys.OrderBy(RankOf).ThenByDescending(taskId => taskId).ToList();
         return new Board(
@@ -152,4 +167,8 @@ internal sealed class MyWorkService(
     }
 
     private sealed record Board(List<long> YourMove, List<long> Waiting, Dictionary<long, OwedAnswer> Owed, HashSet<long> Back);
+
+    private sealed record DueOnTask(TaskItem Task, OwedKind Kind, DateOnly DueDate);
+
+    private sealed record LateItem(TaskItem Task, Team Team);
 }
