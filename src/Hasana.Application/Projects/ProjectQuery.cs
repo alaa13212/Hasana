@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Projects;
@@ -26,6 +27,9 @@ public sealed class ProjectQuery
 
     /// <summary>The smallest manual Due date push count to include; null for any count.</summary>
     public int? MinManualPushCount { get; set; }
+
+    /// <summary>The filter builder's conditions, on top of the completion filter; null for none.</summary>
+    public FilterGroup? Where { get; set; }
 
     /// <summary>How to order tasks in each section.</summary>
     public TaskSort Sort { get; set; }

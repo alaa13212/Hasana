@@ -1,0 +1,112 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Calendar
+@using Hasana.Application.Filtering
+@using Hasana.Domain.Calendar
+@inject ITaskFilterService Filters
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="filter-builder" class="flex flex-col gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+        <button id="filter-builder-toggle" type="button" class="btn btn-sm btn-ghost" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="ToggleAsync">
+            <Icon Name="IconName.Filter" Class="size-4"/>
+            @(Count == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", Count])
+        </button>
+        @ChildContent
+        @if (!string.IsNullOrEmpty(Text))
+        {
+            <ActionButton Id="filter-clear" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
+        }
+    </div>
+    <RefusalAlert Refusal="Refusal"/>
+    @if (!string.IsNullOrEmpty(Text) && _filter is null)
+    {
+        <p id="filter-unreadable" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
+    }
+    @if (_isOpen && _choices is not null && _calendar is not null)
+    {
+        <div id="filter-builder-panel" class="rounded-box border border-base-300 bg-base-100 p-3">
+            <FilterGroupEditor Id="filter" Group="_filter ?? _empty" Choices="_choices" Calendar="_calendar" IsInProject="ProjectId is not null" OnChanged="ChangeAsync"/>
+        </div>
+    }
+</div>
+
+@code {
+    private FilterGroup? _filter;
+    private FilterGroup _empty = new();
+    private FilterChoices? _choices;
+    private WorkingCalendar? _calendar;
+    private string? _readText;
+    private bool _isOpen;
+    private bool _wasShown;
+
+    /// <summary>The filter as the page's address writes it; null for none.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>The project the page shows, whose sections, tags and Custom fields are offered; null for every readable one.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    /// <summary>Runs with the filter to write into the address, null for none.</summary>
+    [Parameter]
+    public EventCallback<string?> TextChanged { get; set; }
+
+    /// <summary>Whether the builder shows open from the start.</summary>
+    [Parameter]
+    public bool IsOpenAtFirst { get; set; }
+
+    /// <summary>What stands beside the builder's button.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private int Count => CountOf(_filter);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_readText != Text)
+        {
+            _readText = Text;
+            _filter = FilterAddress.Read(Text);
+            if (_filter is null)
+                _empty = new FilterGroup();
+        }
+
+        if (_wasShown)
+            return;
+
+        _wasShown = true;
+        _isOpen = IsOpenAtFirst || _filter is not null;
+        if (_isOpen)
+            await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
+        _choices = await Filters.GetChoicesAsync(ProjectId, cancellationToken);
+    }
+
+    private static int CountOf(FilterGroup? group) => group is null ? 0 : group.Conditions.Count + group.Groups.Sum(CountOf);
+
+    private Task ToggleAsync()
+    {
+        _isOpen = !_isOpen;
+        return _isOpen ? LoadAsync() : Task.CompletedTask;
+    }
+
+    private Task ChangeAsync()
+    {
+        string? written = FilterAddress.Write(_filter ?? _empty);
+        return TextChanged.InvokeAsync(written);
+    }
+
+    private Task ClearAsync()
+    {
+        _filter = null;
+        _empty = new FilterGroup();
+        return TextChanged.InvokeAsync(null);
+    }
+}

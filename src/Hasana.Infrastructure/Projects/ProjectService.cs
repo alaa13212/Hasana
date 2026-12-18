@@ -15,6 +15,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Sections;
 using Hasana.Infrastructure.Tasks;
@@ -22,7 +23,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, ITaskFiltering filtering, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -76,6 +77,10 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         if (query.MinManualPushCount is { } minPushes)
             homes = homes.Where(home => home.Task.ManualPushCount >= minPushes);
 
+        ReadScope readScope = await visibility.GetScopeAsync(cancellationToken);
+        if (await filtering.CompileAsync(new FilterRequest(query.Where, readScope, project.Id), cancellationToken) is { } passes)
+            homes = homes.WherePart(home => home.Task, passes);
+
         IOrderedQueryable<TaskHome> ordered = (query.Sort, query.IsSortDescending) switch
         {
             (TaskSort.DueDate, false) => homes.OrderBy(home => home.Task.DueDate == null).ThenBy(home => home.Task.DueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
@@ -94,7 +99,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .ThenBy(section => section.Id)
             .Select(section => new TaskRowsSection(section.Id, section.Name))
             .ToListAsync(cancellationToken);
-        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(await visibility.GetScopeAsync(cancellationToken), (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
+        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(readScope, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
             await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views,
             await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken),

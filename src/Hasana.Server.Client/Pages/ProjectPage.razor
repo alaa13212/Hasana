@@ -1,5 +1,6 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits ActingComponentBase
+@using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Deletion
 @using Hasana.Application.Projects
@@ -60,10 +61,12 @@ else
 
             <RefusalAlert Refusal="Refusal"/>
 
+            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
+
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId)">@Localizer["ViewList"]</a>
-                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId)">@Localizer["ViewBoard"]</a>
+                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId).WithFilter(Where)">@Localizer["ViewList"]</a>
+                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId).WithFilter(Where)">@Localizer["ViewBoard"]</a>
                 </div>
                 <FilterMenu Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
                             OnGroupDone="GroupDone" OnOriginalDueFrom="OriginalDueFromAsync" OnOriginalDueTo="OriginalDueToAsync"
@@ -138,6 +141,10 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
     public long? OpenTask { get; set; }
 
+    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
+    public string? Where { get; set; }
+
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
         : _detail is not null ? [new(LiveItemKind.Project, ProjectId)]
@@ -171,6 +178,7 @@ else
             MinManualPushCount = _minManualPushCount,
             Sort = _sort,
             IsSortDescending = _isSortDescending,
+            Where = FilterAddress.Read(Where),
         }, cancellationToken);
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
@@ -219,6 +227,8 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
+
+    private void WriteFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, filter), replace: true);
 
     private Task OriginalDueFromAsync(DateOnly? from)
     {

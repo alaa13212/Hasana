@@ -240,7 +240,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
     private IMyWorkService Work(TestWorkspace.Member member) => _workspace.Server.Api<IMyWorkService>(member.Browser);
 
-    private Task<MyTasks> MineAsync(TestWorkspace.Member member) => Work(member).GetMyTasksAsync(Ct);
+    private Task<MyTasks> MineAsync(TestWorkspace.Member member) => Work(member).GetMyTasksAsync(new MyTasksQuery(), Ct);
 
     private Task MoveAsync(TestWorkspace.Member member, (long TaskId, long? Before) move) =>
         Work(member).MoveAsync(new MoveMyTaskForm { TaskId = move.TaskId, BeforeTaskId = move.Before }, Ct);

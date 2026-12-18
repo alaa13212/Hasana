@@ -677,4 +677,7 @@ public enum Refusal
 
     /// <summary>A dark logo is set without a main logo.</summary>
     DarkLogoWithoutLogo,
+
+    /// <summary>The filter is too large or not a filter.</summary>
+    InvalidFilter,
 }

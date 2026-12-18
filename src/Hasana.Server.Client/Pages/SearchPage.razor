@@ -1,6 +1,7 @@
 @attribute [Route(SearchPage.ROUTE)]
 @inherits ActingComponentBase
 @using System.Web
+@using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
@@ -15,7 +16,16 @@
     <ChildContent>
         <PageHeading Text="@Localizer["Search"]"/>
 
-        @if (string.IsNullOrWhiteSpace(Text))
+        <div id="ready-filters" class="flex flex-wrap items-center gap-2" role="group" aria-label="@Localizer["ReadyFilters"]">
+            @foreach (ReadyFilter ready in READY_FILTERS)
+            {
+                <a id="@($"ready-{ready}")" class="@ReadyClass(ready)" aria-current="@(IsShowing(ready) ? "true" : null)"
+                   href="@SearchPage.PathOf(Text).WithFilter(WrittenOf(ready))">@Localizer.Name(ready)</a>
+            }
+        </div>
+        <FilterBuilder Text="@Where" TextChanged="WriteFilter" IsOpenAtFirst="true"/>
+
+        @if (string.IsNullOrWhiteSpace(Text) && !IsFiltered)
         {
             <p id="search-hint" class="text-muted">@Localizer["SearchHint"]</p>
         }
@@ -32,19 +42,28 @@
             }
             else
             {
-                @if (ShownKind is not null)
+                @if (ShownKind is not null && !IsFiltered)
                 {
-                    <a id="search-all-results" class="link text-sm" href="@SearchPage.PathOf(Text)">@Localizer["AllResults"]</a>
+                    <a id="search-all-results" class="link text-sm" href="@SearchPage.PathOf(Text).WithFilter(Where)">@Localizer["AllResults"]</a>
                 }
 
                 @if (_results.IsEmpty && !_isLoading)
                 {
-                    <p id="search-empty" class="text-muted">@Localizer.WithUserText("NoSearchResults", Text)</p>
+                    <p id="search-empty" class="text-muted">
+                        @if (IsFiltered)
+                        {
+                            @Localizer["NoFilterResults"]
+                        }
+                        else
+                        {
+                            @Localizer.WithUserText("NoSearchResults", Text ?? string.Empty)
+                        }
+                    </p>
                 }
 
-                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@SeeAllOf(SearchKind.Task)" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
+                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsFiltered ? null : SeeAllOf(SearchKind.Task))" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
                     <ItemTemplate Context="task">
-                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@SearchPage.PathOf(Text, ShownKind, task.Id)" IsOpen="task.Id == _openTaskId">
+                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@SearchPage.PathOf(Text, ShownKind, task.Id).WithFilter(Where)" IsOpen="task.Id == _openTaskId">
                             @if (task.ProjectName is not null)
                             {
                                 <UserText Text="@task.ProjectName"/>
@@ -100,7 +119,10 @@
     private const string KIND_QUERY = "kind";
     private const string TASK_QUERY = "task";
 
+    private static readonly IReadOnlyList<ReadyFilter> READY_FILTERS = Enum.GetValues<ReadyFilter>();
+
     private SearchResults? _results;
+    private string? _loadedFilter;
     private bool _isLoading;
     private long _searchCount;
     private string? _loadedText;
@@ -118,6 +140,12 @@
     /// <summary>The id of the task the address opens beside the results; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
+
+    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
+    public string? Where { get; set; }
+
+    private bool IsFiltered => FilterAddress.Read(Where) is not null;
 
     private SearchKind? ShownKind => ParseKind(Kind);
 
@@ -142,18 +170,23 @@
     /// <summary>The words the page open in <paramref name="navigation" /> searches for.</summary>
     public static string TextOf(NavigationManager navigation) => HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[TEXT_QUERY] ?? string.Empty;
 
+    /// <summary>The filter the search page open in <paramref name="navigation" /> shows, as its address writes it; null on any other page.</summary>
+    public static string? FilterOf(NavigationManager navigation) => IsSearching(navigation) ? HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[FilterAddress.QUERY] : null;
+
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
         _openTaskId = OpenTask;
-        if (_loadedText == Text && _loadedKind == ShownKind)
+        if (_loadedText == Text && _loadedKind == ShownKind && _loadedFilter == Where)
             return;
 
         _loadedText = Text;
         _loadedKind = ShownKind;
+        _loadedFilter = Where;
         long search = ++_searchCount;
-        if (string.IsNullOrWhiteSpace(Text))
+        if (string.IsNullOrWhiteSpace(Text) && !IsFiltered)
         {
+            _results = null;
             _isLoading = false;
             return;
         }
@@ -169,7 +202,7 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _results = await Search.SearchAsync(new SearchForm { Text = Text ?? string.Empty, Kind = ShownKind }, cancellationToken);
+        _results = await Search.SearchAsync(new SearchForm { Text = Text ?? string.Empty, Kind = ShownKind, Where = FilterAddress.Read(Where) }, cancellationToken);
 
     private static SearchKind? ParseKind(string? kind) => Enum.TryParse(kind, true, out SearchKind parsed) && Enum.IsDefined(parsed) ? parsed : null;
 
@@ -177,5 +210,13 @@
 
     private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
 
-    private void Close() => Navigation.NavigateTo(PathOf(Text, ShownKind));
+    private void Close() => Navigation.NavigateTo(PathOf(Text, ShownKind).WithFilter(Where));
+
+    private static string? WrittenOf(ReadyFilter ready) => FilterAddress.Write(ReadyFilters.Of(ready));
+
+    private bool IsShowing(ReadyFilter ready) => FilterAddress.Write(FilterAddress.Read(Where)) == WrittenOf(ready);
+
+    private string ReadyClass(ReadyFilter ready) => IsShowing(ready) ? "btn btn-sm btn-primary" : "btn btn-sm";
+
+    private void WriteFilter(string? filter) => Navigation.NavigateTo(SearchPage.PathOf(Text).WithFilter(filter), replace: true);
 }

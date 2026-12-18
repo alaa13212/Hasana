@@ -1,0 +1,305 @@
+using Hasana.Application.Attachments;
+using Hasana.Application.Filtering;
+using Hasana.Application.Intake;
+using Hasana.Application.MyWork;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
+using Hasana.Application.Search;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _sara = null!;
+    private TestWorkspace.Member _lead = null!;
+    private TestWorkspace.Member _huda = null!;
+    private long _art;
+    private long _project;
+
+    private DateOnly Today => DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime);
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _art = await _workspace.CreateTeamAsync("Art");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
+        _lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+        _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task And_and_or_groups_combine_conditions_and_a_condition_still_missing_its_value_is_ignored()
+    {
+        long cape = await TaskOfAsync(_mona, "Rig the cape");
+        long walk = await TaskOfAsync(_mona, "Judge the walk");
+        long boots = await TaskOfAsync(_sara, "Paint the boots");
+
+        FilterGroup either = Any(Is(FilterField.Assignee, _sara.Id), Says(FilterField.Name, "cape"));
+        FilterGroup both = new()
+        {
+            Conditions = [Is(FilterField.Assignee, _mona.Id), new FilterCondition { Field = FilterField.DueDate, Operator = FilterOperator.Is }],
+            Groups = [Any(Says(FilterField.Name, "walk"), Says(FilterField.Name, "boots"))],
+        };
+        FilterGroup neither = All(new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.IsNot, Values = ["me"] });
+
+        Assert.Equal(Sorted(cape, boots), await FindAsync(_mona, either));
+        Assert.Equal([walk], await FindAsync(_mona, both));
+        Assert.Equal([boots], await FindAsync(_mona, neither));
+        Assert.Equal(Sorted(cape, walk, boots), await FindAsync(_mona, All(Says(FilterField.Name, ""))));
+        Assert.Equal(Sorted(cape, walk, boots), await FindAsync(_mona, All(new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is })));
+    }
+
+    [Fact]
+    public async Task Relative_dates_follow_today_and_the_working_week()
+    {
+        long sunday = await TaskOfAsync(_mona, "Sunday");
+        long saturday = await TaskOfAsync(_mona, "Saturday");
+        long next = await TaskOfAsync(_mona, "Next week");
+        long none = await TaskOfAsync(_mona, "Undated");
+        DateOnly weekStart = Today.AddDays(-(int)Today.DayOfWeek);
+        await SetDueAsync(sunday, weekStart);
+        await SetDueAsync(saturday, weekStart.AddDays(6));
+        await SetDueAsync(next, weekStart.AddDays(7));
+
+        Assert.Equal(Sorted(sunday, saturday), await FindAsync(_mona, All(Due(FilterOperator.Is, new FilterDate { Kind = RelativeDay.ThisWeek }))));
+        Assert.Equal([next], await FindAsync(_mona, All(Due(FilterOperator.Is, new FilterDate { Kind = RelativeDay.NextWeek }))));
+        Assert.Equal([next], await FindAsync(_mona, All(Due(FilterOperator.After, new FilterDate { Kind = RelativeDay.ThisWeek }))));
+        Assert.Equal(Sorted(next, saturday), await FindAsync(_mona, All(Due(FilterOperator.OnOrAfter, new FilterDate { Kind = RelativeDay.DaysAhead, Count = weekStart.AddDays(6).DayNumber - Today.DayNumber }))));
+        Assert.Equal([none], await FindAsync(_mona, All(new FilterCondition { Field = FilterField.DueDate, Operator = FilterOperator.IsEmpty })));
+        Assert.Equal(Sorted(sunday, saturday, next, none), await FindAsync(_mona, All(new FilterCondition { Field = FilterField.CreatedOn, Operator = FilterOperator.Is, Date = new FilterDate { Kind = RelativeDay.ThisMonth } })));
+    }
+
+    [Fact]
+    public async Task Custom_fields_of_one_name_and_kind_are_one_filter_across_the_projects_I_read_and_tags_and_followers_filter()
+    {
+        long other = await _mona.CreateProjectAsync("Autumn release", _art);
+        long first = await DropdownAsync((_project, "Size"), "Falcon", "Hawk");
+        long second = await DropdownAsync((other, "size"), "falcon", "Eagle");
+        long spring = await TaskOfAsync(_mona, "Spring");
+        long autumn = await _mona.QuickAddAsync(other, "Autumn");
+        long plain = await TaskOfAsync(_mona, "Plain");
+        await SetOptionAsync(spring, (_project, first, "Falcon"));
+        await SetOptionAsync(autumn, (other, second, "falcon"));
+        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = plain, Name = "Urgent" }, Ct);
+        await _sara.Followers.FollowTaskAsync(autumn, Ct);
+
+        FilterChoices choices = await Filters(_mona).GetChoicesAsync(null, Ct);
+        FilterCustomField size = Assert.Single(choices.Fields);
+        FilterChoices inside = await Filters(_mona).GetChoicesAsync(other, Ct);
+        TagSummary tag = Assert.Single(choices.Tags);
+        FilterCondition falcon = new() { Field = FilterField.CustomField, Operator = FilterOperator.Is, CustomName = "SIZE", CustomKind = CustomFieldKind.Dropdown, Values = ["FALCON"] };
+
+        Assert.Equal("Size", size.Name);
+        Assert.Equal(["Falcon", "Hawk", "Eagle"], size.Options);
+        Assert.Equal(["falcon", "Eagle"], Assert.Single(inside.Fields).Options);
+        Assert.Empty(inside.Tags);
+        Assert.Empty(inside.Projects);
+        Assert.Equal(Sorted(spring, autumn), await FindAsync(_mona, All(falcon)));
+        Assert.Equal([plain], await FindAsync(_mona, All(Is(FilterField.Tag, tag.Id))));
+        Assert.Equal([autumn], await FindAsync(_mona, All(Is(FilterField.Follower, _sara.Id))));
+        Assert.Equal([autumn], await FindAsync(_mona, All(Is(FilterField.Project, other))));
+        Assert.Equal([spring], await InProjectAsync(_mona, new ProjectQuery { ProjectId = _project, Where = All(falcon) }));
+    }
+
+    [Fact]
+    public async Task A_private_projects_fields_are_not_offered_or_matched_for_someone_who_cannot_read_it()
+    {
+        long secret = await _lead.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long outsiderTeam = await _workspace.CreateTeamAsync("Audio");
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Aziz", (outsiderTeam, TeamRole.Member));
+        long field = await DropdownAsync((secret, "Mood"), "Dark");
+        long task = await TaskOfAsync(_mona, "Shared");
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = secret }, Ct);
+        await SetOptionAsync(task, (secret, field, "Dark"));
+        FilterCondition mood = new() { Field = FilterField.CustomField, Operator = FilterOperator.Is, CustomName = "Mood", CustomKind = CustomFieldKind.Dropdown, Values = ["Dark"] };
+
+        Assert.Empty((await Filters(outsider).GetChoicesAsync(null, Ct)).Fields);
+        Assert.Empty(await FindAsync(outsider, All(mood)));
+        Assert.Empty(await FindAsync(outsider, All(Is(FilterField.Project, secret))));
+        Assert.Equal([task], await FindAsync(_mona, All(mood)));
+    }
+
+    [Fact]
+    public async Task Waiting_on_me_is_my_move_my_owed_answers_and_questions_to_me_but_not_Intake()
+    {
+        long mine = await TaskOfAsync(_mona, "Mine");
+        long paused = await TaskOfAsync(_mona, "Paused");
+        await RequestAsync(paused, _sara);
+        long owed = await TaskOfAsync(_sara, "Owed");
+        await RequestAsync(owed, _mona);
+        long decide = await TaskOfAsync(_sara, "Decide");
+        await _sara.DecisionRequests.AskAsync(new() { TaskId = decide, Question = "Which?", DeciderId = _mona.Id }, Ct);
+        long asked = await _mona.QuickAddAsync(_project, "Asked of me");
+        await _mona.AssignTeamAsync(asked, _art);
+        await Intake(_lead).AskRequesterAsync(new AskRequesterForm { TaskId = asked, Question = "Which size?" }, Ct);
+
+        Assert.Equal(Sorted(mine, owed, decide, asked), await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.WaitingOnMe)));
+        Assert.Equal([asked], await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.RequestedByMe)));
+        Assert.Equal([asked], await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.InMyTeamsIntake)));
+    }
+
+    [Fact]
+    public async Task Late_leaves_out_the_review_wait_and_the_waited_days_round_count_and_review_state_filter()
+    {
+        long late = await TaskOfAsync(_mona, "Late");
+        long waiting = await TaskOfAsync(_mona, "Waiting");
+        long plain = await TaskOfAsync(_mona, "Plain");
+        await RequestAsync(waiting, _sara);
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
+        await SetDueAsync(late, Today.AddDays(-1));
+        await SetDueAsync(waiting, Today.AddDays(-1));
+
+        Assert.Equal([late], await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.Late)));
+        Assert.Equal([waiting], await FindAsync(_mona, All(Number(FilterField.ReviewWaitDays, (FilterOperator.AtLeast, 5)))));
+        Assert.Equal(Sorted(late, plain), await FindAsync(_mona, All(Number(FilterField.ReviewWaitDays, (FilterOperator.Is, 0)))));
+        Assert.Equal([waiting], await FindAsync(_mona, All(Number(FilterField.RoundCount, (FilterOperator.Is, 1)))));
+        Assert.Equal([waiting], await FindAsync(_mona, All(Fixed(FilterField.ReviewState, nameof(ReviewState.Waiting)))));
+        Assert.Equal(Sorted(late, plain), await FindAsync(_mona, All(Fixed(FilterField.ReviewState, nameof(ReviewState.NotAsked)))));
+        Assert.Equal([waiting], await FindAsync(_mona, All(Is(FilterField.Reviewer, _sara.Id))));
+
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = waiting, DeliverableId = await DeliverableOfAsync(waiting), Round = 1, Verdict = Verdict.RequestChanges, Comment = "Darker" }, Ct);
+
+        Assert.Equal([waiting], await FindAsync(_mona, All(Fixed(FilterField.ReviewState, nameof(ReviewState.ChangesRequested)))));
+        Assert.Equal([waiting], await FindAsync(_mona, All(Fixed(FilterField.Status, nameof(WorkStatus.ChangesRequested)))));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stale_approvals_finds_an_approval_gone_stale_on_the_current_round_only_where_it_does_not_count(bool isKept)
+    {
+        await _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, ShouldCompleteOnApproval = false, ShouldCountStaleApprovals = isKept }, Ct);
+        long task = await TaskOfAsync(_mona, "Sketch");
+        await RequestAsync(task, _sara, _lead);
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await DeliverableOfAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
+        Assert.Empty(await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.StaleApprovals)));
+
+        DeliverableView deliverable = (await _mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables[0];
+        await new AttachmentCalls(_workspace, _mona).Service.AddLinkAsync(
+            new NewLinkForm { Place = new AttachmentPlace { TaskId = task, DeliverableId = deliverable.Id, Round = 1 }, Url = "https://drive.example/hero" }, Ct);
+
+        Assert.Equal(isKept ? [] : [task], await FindAsync(_mona, ReadyFilters.Of(ReadyFilter.StaleApprovals)));
+    }
+
+    [Fact]
+    public async Task Due_versus_Requested_date_has_three_values()
+    {
+        long after = await TaskOfAsync(_mona, "After");
+        long within = await TaskOfAsync(_mona, "Within");
+        long unasked = await TaskOfAsync(_mona, "Unasked");
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            await db.Tasks.Where(task => task.Id == after).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.DueDate, Today.AddDays(2)).SetProperty(task => task.RequestedDate, Today), Ct);
+            await db.Tasks.Where(task => task.Id == within).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.DueDate, Today).SetProperty(task => task.RequestedDate, Today), Ct);
+        }
+
+        Assert.Equal([after], await FindAsync(_mona, All(Fixed(FilterField.DueVersusRequested, nameof(DueVersusRequested.DueAfterRequested)))));
+        Assert.Equal([within], await FindAsync(_mona, All(Fixed(FilterField.DueVersusRequested, nameof(DueVersusRequested.DueOnOrBeforeRequested)))));
+        Assert.Equal([unasked], await FindAsync(_mona, All(Fixed(FilterField.DueVersusRequested, nameof(DueVersusRequested.NoRequestedDate)))));
+    }
+
+    [Fact]
+    public async Task A_project_page_and_My_Tasks_are_narrowed_and_search_combines_words_with_the_filter()
+    {
+        long cape = await TaskOfAsync(_mona, "Rig the cape");
+        long boots = await TaskOfAsync(_mona, "Rig the boots");
+        long done = await TaskOfAsync(_mona, "Done cape");
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
+        FilterGroup filter = All(Says(FilterField.Name, "cape"));
+
+        MyTasks mine = await _workspace.Server.Api<IMyWorkService>(_mona.Browser).GetMyTasksAsync(new MyTasksQuery { Where = filter }, Ct);
+        SearchResults found = await Search(_mona).SearchAsync(new SearchForm { Text = "rig", Where = filter }, Ct);
+
+        Assert.Equal(Sorted(cape, done), await InProjectAsync(_mona, new ProjectQuery { ProjectId = _project, Where = filter }));
+        Assert.Equal([cape], mine.YourMove.Select(row => row.Task.Id));
+        Assert.Equal([done], mine.CompletedThisWeek.Select(row => row.Task.Id));
+        Assert.Equal([cape], found.Tasks.Items.Select(task => task.Id));
+        Assert.Equal(0, found.Projects.Total);
+        _ = boots;
+    }
+
+    [Fact]
+    public async Task A_filter_too_large_or_with_a_comparison_its_field_does_not_take_is_refused()
+    {
+        FilterGroup deep = All();
+        deep.Groups = [new FilterGroup { Groups = [new FilterGroup { Groups = [new FilterGroup()] }] }];
+        FilterGroup wrong = All(new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Before });
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => FindAsync(_mona, deep));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => FindAsync(_mona, wrong));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => FindAsync(_mona, All(Fixed(FilterField.Status, "Nope"))));
+    }
+
+    private static long[] Sorted(params long[] ids) => ids.Order().ToArray();
+
+    private static FilterGroup All(params FilterCondition[] conditions) => new() { Conditions = [.. conditions] };
+
+    private static FilterGroup Any(params FilterCondition[] conditions) => new() { IsAny = true, Conditions = [.. conditions] };
+
+    private static FilterCondition Is(FilterField field, long id) => new() { Field = field, Operator = FilterOperator.Is, Values = [id.ToString()] };
+
+    private static FilterCondition Says(FilterField field, string words) => new() { Field = field, Operator = FilterOperator.Contains, Values = [words] };
+
+    private static FilterCondition Fixed(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
+
+    private static FilterCondition Number(FilterField field, (FilterOperator Operator, int Value) test) => new() { Field = field, Operator = test.Operator, Values = [test.Value.ToString()] };
+
+    private static FilterCondition Due(FilterOperator filterOperator, FilterDate date) =>
+        new() { Field = FilterField.DueDate, Operator = filterOperator, Date = date };
+
+    private ITaskFilterService Filters(TestWorkspace.Member member) => _workspace.Server.Api<ITaskFilterService>(member.Browser);
+
+    private ISearchService Search(TestWorkspace.Member member) => _workspace.Server.Api<ISearchService>(member.Browser);
+
+    private IIntakeService Intake(TestWorkspace.Member member) => _workspace.Server.Api<IIntakeService>(member.Browser);
+
+    private async Task<long[]> FindAsync(TestWorkspace.Member member, FilterGroup filter) =>
+        (await Search(member).SearchAsync(new SearchForm { Where = filter }, Ct)).Tasks.Items.Select(task => task.Id).Order().ToArray();
+
+    private async Task<long[]> InProjectAsync(TestWorkspace.Member member, ProjectQuery query) =>
+        (await member.Projects.GetProjectAsync(query, Ct)).Sections
+        .SelectMany(section => section.Tasks).Select(task => task.Id).Order().ToArray();
+
+    private async Task<long> TaskOfAsync(TestWorkspace.Member assignee, string name)
+    {
+        long task = await assignee.QuickAddAsync(_project, name);
+        await assignee.AssignAsync(task, assignee.Id);
+        return task;
+    }
+
+    private Task RequestAsync(long taskId, params TestWorkspace.Member[] reviewers) =>
+        _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [new DeliverableForm { ReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() }] }, Ct);
+
+    private async Task<long> DeliverableOfAsync(long taskId) => (await _mona.Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables[0].Id;
+
+    private Task<long> DropdownAsync((long ProjectId, string Name) field, params string[] options) =>
+        _lead.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = field.ProjectId, Name = field.Name, Kind = CustomFieldKind.Dropdown, OptionNames = options }, Ct);
+
+    private async Task SetOptionAsync(long taskId, (long ProjectId, long FieldId, string Option) value)
+    {
+        CustomFieldSummary field = (await _lead.Fields.GetProjectFieldsAsync(value.ProjectId, Ct)).Single(item => item.Id == value.FieldId);
+        await _lead.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = taskId, FieldId = field.Id, OptionId = field.Options.Single(option => option.Name == value.Option).Id }, Ct);
+    }
+
+    private async Task SetDueAsync(long taskId, DateOnly due)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.Tasks.Where(task => task.Id == taskId).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.DueDate, due), Ct);
+    }
+}

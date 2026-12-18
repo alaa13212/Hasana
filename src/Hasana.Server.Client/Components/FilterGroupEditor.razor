@@ -1,0 +1,90 @@
+@using Hasana.Application.Filtering
+@using Hasana.Domain.Calendar
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="filter-group flex flex-col gap-2">
+    <ChoiceChips TValue="bool" Id="@($"{Id}-match")" Label="@Localizer["FilterMatchLabel"]" Items="MATCHES" ItemText="MatchText" IsPicked="isAny => isAny == Group.IsAny"
+                 ValueChanged="MatchAsync"/>
+    @for (int index = 0; index < Group.Conditions.Count; index++)
+    {
+        FilterCondition condition = Group.Conditions[index];
+        <FilterConditionRow @key="condition" Id="@($"{Id}-{index}")" Condition="condition" Choices="Choices" Calendar="Calendar" IsInProject="IsInProject" OnChanged="OnChanged"
+                            OnRemove="() => RemoveAsync(condition)"/>
+    }
+    @for (int index = 0; index < Group.Groups.Count; index++)
+    {
+        FilterGroup inner = Group.Groups[index];
+        <div @key="inner" class="filter-inner rounded-box border border-base-300 p-2">
+            <FilterGroupEditor Id="@($"{Id}-g{index}")" Group="inner" Choices="Choices" Calendar="Calendar" IsInProject="IsInProject" Depth="Depth + 1" OnChanged="OnChanged"/>
+            <ActionButton Id="@($"{Id}-g{index}-remove")" Class="btn-ghost btn-sm" Text="@Localizer["FilterRemoveGroup"]" OnClick="() => RemoveGroupAsync(inner)"/>
+        </div>
+    }
+    <div class="flex flex-wrap gap-2">
+        <ActionButton Id="@($"{Id}-add")" Class="btn-sm" Text="@Localizer["FilterAddCondition"]" OnClick="AddAsync"/>
+        @if (Depth < FilterRules.MAX_DEPTH)
+        {
+            <ActionButton Id="@($"{Id}-add-group")" Class="btn-ghost btn-sm" Text="@Localizer["FilterAddGroup"]" OnClick="AddGroupAsync"/>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<bool> MATCHES = [false, true];
+
+    /// <summary>The group's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public FilterGroup Group { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public FilterChoices Choices { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    /// <summary>Whether the page shows one project.</summary>
+    [Parameter]
+    public bool IsInProject { get; set; }
+
+    /// <summary>How deep the group is nested, the outermost being 1.</summary>
+    [Parameter]
+    public int Depth { get; set; } = 1;
+
+    /// <summary>Runs once the group or anything in it was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private string MatchText(bool isAny) => Localizer[isAny ? "FilterMatchAny" : "FilterMatchAll"];
+
+    private Task MatchAsync(bool isAny)
+    {
+        Group.IsAny = isAny;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task AddAsync()
+    {
+        Group.Conditions.Add(new FilterCondition { Field = FilterField.Name });
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task AddGroupAsync()
+    {
+        Group.Groups.Add(new FilterGroup { IsAny = !Group.IsAny, Conditions = [new FilterCondition { Field = FilterField.Name }] });
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveAsync(FilterCondition condition)
+    {
+        Group.Conditions.Remove(condition);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveGroupAsync(FilterGroup inner)
+    {
+        Group.Groups.Remove(inner);
+        return OnChanged.InvokeAsync();
+    }
+}

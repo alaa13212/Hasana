@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.About;
@@ -44,6 +45,7 @@ using Hasana.Infrastructure.Email;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Application.MyWork;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Invites;
@@ -173,6 +175,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskPlaces, MyTaskPlaces>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
+        services.AddScoped<IComputedFilters, ComputedFilters>();
+        services.AddScoped<IFieldFilters, FieldFilters>();
+        services.AddScoped<ITaskFiltering, TaskFiltering>();
+        services.AddScoped<ITaskFilterService, TaskFilterService>();
         services.AddScoped<IRichText, RichTextService>();
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();

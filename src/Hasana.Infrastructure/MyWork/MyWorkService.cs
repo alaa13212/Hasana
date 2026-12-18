@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Application.Calendar;
 using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
@@ -10,6 +11,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,24 +25,30 @@ internal sealed class MyWorkService(
     IWorkingCalendarService calendars,
     IMyTaskPlaces places,
     ICurrentSession session,
+    ITaskFiltering filtering,
     TimeProvider clock) : IMyWorkService
 {
     private static readonly TimeSpan COMPLETED_SPAN = TimeSpan.FromDays(7);
     private static readonly TeamRole[] TRIAGING_ROLES = [TeamRole.Lead, TeamRole.Dispatcher];
 
-    public async Task<MyTasks> GetMyTasksAsync(CancellationToken cancellationToken)
+    public async Task<MyTasks> GetMyTasksAsync(MyTasksQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         Board board = await ReadBoardAsync(scope, cancellationToken);
         DateTimeOffset since = clock.GetUtcNow() - COMPLETED_SPAN;
-        long[] completed = await db.Tasks.Where(scope.Tasks)
+        Expression<Func<TaskItem, bool>>? passes = await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken);
+        IQueryable<TaskItem> passing = db.Tasks.Where(scope.Tasks);
+        if (passes is not null)
+            passing = passing.Where(passes);
+
+        long[] completed = await passing
             .Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt >= since)
             .OrderByDescending(task => task.ClosedAt).ThenByDescending(task => task.Id)
             .Select(task => task.Id)
             .ToArrayAsync(cancellationToken);
         long[] shown = board.YourMove.Concat(board.Waiting).Concat(completed).ToArray();
-        Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(db.Tasks.Where(scope.Tasks).Where(task => shown.Contains(task.Id)), calendar.Today, cancellationToken))
+        Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(passing.Where(task => shown.Contains(task.Id)), calendar.Today, cancellationToken))
             .ToDictionary(row => row.Id);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, shown, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         return new MyTasks(RowsOf(board.YourMove), RowsOf(board.Waiting), RowsOf(completed));

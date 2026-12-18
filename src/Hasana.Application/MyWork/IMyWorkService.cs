@@ -8,9 +8,9 @@ public interface IMyWorkService
 {
     /// <summary>
     ///     The caller's My Tasks: the tasks assigned to them and those whose review or decision they owe, grouped by who must act,
-    ///     with the ones assigned to them and completed in the last 7 days.
+    ///     with the ones assigned to them and completed in the last 7 days. <paramref name="query" /> narrows every group.
     /// </summary>
-    Task<MyTasks> GetMyTasksAsync(CancellationToken cancellationToken);
+    Task<MyTasks> GetMyTasksAsync(MyTasksQuery query, CancellationToken cancellationToken);
 
     /// <summary>Moves a task of the caller's Your move to another place in it. Refuses with <see cref="Refusal.UnknownTask" />.</summary>
     Task MoveAsync(MoveMyTaskForm form, CancellationToken cancellationToken);

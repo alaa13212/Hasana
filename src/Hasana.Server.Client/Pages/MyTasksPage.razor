@@ -1,5 +1,6 @@
 @attribute [Route(MyTasksPage.ROUTE)]
 @inherits ActingComponentBase
+@using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
@@ -21,6 +22,8 @@
 
         <RefusalAlert Refusal="Refusal"/>
 
+        <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+
         @if (_mine is null)
         {
             <p>@Localizer["Loading"]</p>
@@ -29,12 +32,15 @@
         {
             <PageSection Id="your-move" Heading="@Localizer["YourMove"]" Class="max-w-4xl">
                 <div id="your-move-list" data-drag-by-handle @ref="_yourMove">
-                    <ItemList TItem="MyTaskRow" Id="your-move-tasks" Items="_mine.YourMove" EmptyText="@Localizer["NothingYourMove"]" ItemId="RowId"
+                    <ItemList TItem="MyTaskRow" Id="your-move-tasks" Items="_mine.YourMove" EmptyText="@EmptyText("NothingYourMove")" ItemId="RowId"
                               ItemKey="row => row.Task.Id" DragId="row => row.Task.Id" ItemClass="RowClass">
                         <ItemTemplate Context="row">
-                            <span class="task-tools">
-                                <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
-                            </span>
+                            @if (!IsFiltered)
+                            {
+                                <span class="task-tools">
+                                    <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
+                                </span>
+                            }
                             @RowBody(row)
                         </ItemTemplate>
                     </ItemList>
@@ -42,14 +48,14 @@
             </PageSection>
 
             <FoldedSection Id="waiting-on-others" Heading="@Localizer["WaitingOnOthersCount", _mine.WaitingOnOthers.Count]">
-                <ItemList TItem="MyTaskRow" Id="waiting-tasks" Items="_mine.WaitingOnOthers" EmptyText="@Localizer["NothingWaiting"]" ItemId="RowId"
+                <ItemList TItem="MyTaskRow" Id="waiting-tasks" Items="_mine.WaitingOnOthers" EmptyText="@EmptyText("NothingWaiting")" ItemId="RowId"
                           ItemKey="row => row.Task.Id" ItemClass="RowClass">
                     <ItemTemplate Context="row">@RowBody(row)</ItemTemplate>
                 </ItemList>
             </FoldedSection>
 
             <PageSection Id="completed-this-week" Heading="@Localizer["CompletedThisWeek"]" Class="max-w-4xl">
-                <ItemList TItem="MyTaskRow" Id="completed-tasks" Items="_mine.CompletedThisWeek" EmptyText="@Localizer["NothingCompletedThisWeek"]" ItemId="RowId"
+                <ItemList TItem="MyTaskRow" Id="completed-tasks" Items="_mine.CompletedThisWeek" EmptyText="@EmptyText("NothingCompletedThisWeek")" ItemId="RowId"
                           ItemKey="row => row.Task.Id" ItemClass="RowClass">
                     <ItemTemplate Context="row">@RowBody(row)</ItemTemplate>
                 </ItemList>
@@ -71,12 +77,17 @@
     private const string TASK_QUERY = "task";
 
     private MyTasks? _mine;
+    private string? _readFilter;
     private ElementReference _yourMove;
     private ListDragging? _dragging;
 
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
+
+    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
+    public string? Where { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -96,14 +107,24 @@
         await base.DisposeAsync();
     }
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private bool IsFiltered => FilterAddress.Read(Where) is not null;
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _mine = await MyWork.GetMyTasksAsync(cancellationToken);
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_mine is not null && _readFilter == Where)
+            return;
+
+        _readFilter = Where;
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = FilterAddress.Read(Where) }, cancellationToken);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _dragging ??= new ListDragging(Dragging, DropAsync);
-        await _dragging.FollowAsync(_yourMove, _mine is { YourMove.Count: > 0 } ? "your-move" : string.Empty);
+        await _dragging.FollowAsync(_yourMove, _mine is { YourMove.Count: > 0 } && !IsFiltered ? "your-move" : string.Empty);
     }
 
     private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
@@ -114,7 +135,7 @@
     {
         <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => SetStatusAsync(row, status)"/>
         <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-2">
-            <a class="row-link font-medium" href="@PathOf(row.Task.Id)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
+            <a class="row-link font-medium" href="@PathOf(row.Task.Id).WithFilter(Where)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
             @if (row.IsBack)
             {
                 <span class="badge badge-primary badge-sm back-mark">@Localizer["BackToYou"]</span>
@@ -134,9 +155,13 @@
     private string RowClass(MyTaskRow row) =>
         $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)}";
 
-    private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId));
+    private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId).WithFilter(Where));
 
-    private void Close() => Navigation.NavigateTo(ROUTE);
+    private void Close() => Navigation.NavigateTo(ROUTE.WithFilter(Where));
+
+    private string EmptyText(string unfiltered) => Localizer[IsFiltered ? "NothingMatchesFilter" : unfiltered];
+
+    private void WriteFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, filter), replace: true);
 
     private Task SetStatusAsync(MyTaskRow row, WorkStatus status) =>
         ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = row.Task.Id, Status = status }, CancellationToken.None));

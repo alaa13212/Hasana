@@ -3,6 +3,8 @@ namespace Hasana.Domain.Calendar;
 /// <summary>Working days in the organisation's work week and time zone.</summary>
 public sealed class WorkingCalendar
 {
+    private const int DAYS_IN_WEEK = 7;
+
     private readonly TimeProvider _clock;
     private readonly HashSet<DayOfWeek> _workWeek;
     private readonly TimeZoneInfo _timeZone;
@@ -84,15 +86,19 @@ public sealed class WorkingCalendar
     /// <summary>Whether <paramref name="due" /> has ended in the organisation's time zone.</summary>
     public bool IsLate(DateOnly due) => Today > due;
 
+    /// <summary>The first day of the week <paramref name="day" /> falls in, which starts on Sunday when that is a working day, else on Monday.</summary>
+    public DateOnly StartOfWeek(DateOnly day)
+    {
+        DayOfWeek first = _workWeek.Contains(DayOfWeek.Sunday) ? DayOfWeek.Sunday : DayOfWeek.Monday;
+        return day.AddDays(-(((int)day.DayOfWeek - (int)first + DAYS_IN_WEEK) % DAYS_IN_WEEK));
+    }
+
     /// <summary>The last working day of the current week in the organisation's time zone.</summary>
     public DateOnly LastWorkingDayOfWeek()
     {
         DateOnly today = Today;
-        int daysToWeekEnd = _workWeek.Contains(DayOfWeek.Sunday)
-            ? 6 - (int)today.DayOfWeek
-            : (7 - (int)today.DayOfWeek) % 7;
-        DateOnly day = today.AddDays(daysToWeekEnd);
-        for (int step = 0; step < 7; step++)
+        DateOnly day = StartOfWeek(today).AddDays(DAYS_IN_WEEK - 1);
+        for (int step = 0; step < DAYS_IN_WEEK; step++)
         {
             if (IsWorkingDay(day))
                 return day;

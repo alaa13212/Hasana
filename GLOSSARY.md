@@ -324,7 +324,7 @@ A member's own list of notices, split into queues, each with a badge counting on
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict or decision they owe, grouped into Your move, Waiting on others (folded) and Completed this week, the tasks assigned to them that closed in the last 7 days.
 
 **Your move**:
-The part of My Tasks where the member must act: every task they owe a verdict or decision on, and every open task assigned to them that does not wait on others. They drag it into their own order; a task newly assigned or newly asked of them arrives on top. A task that returns from waiting, because a verdict arrived or its Requester answered, goes to the top marked "Back to you" until it is moved or waits again.
+The part of My Tasks where the member must act: every task they owe a verdict or decision on, and every open task assigned to them that does not wait on others. They drag it into their own order, except while a Filter narrows the page; a task newly assigned or newly asked of them arrives on top. A task that returns from waiting, because a verdict arrived or its Requester answered, goes to the top marked "Back to you" until it is moved or waits again.
 
 **Waiting on others** (tasks):
 The part of My Tasks holding the tasks assigned to the member whose Due date is paused by a Work review or Decision request, or whose Requester has not yet answered Ask requester.
@@ -420,6 +420,14 @@ _Avoid_: Index text
 **Search result**:
 A task, subtask, project, team or person that search found, shown grouped by kind with its total. Comments, attachments and tags are never results of their own.
 _Avoid_: Hit, match
+
+**Filter**:
+The conditions that narrow the tasks of a project's List and Board, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field.
+_Avoid_: Query, saved search
+
+**Ready-made filter**:
+A Filter offered on the search page: Waiting on me (tasks in Your move, and Ask requester questions to me), Requested by me, In my team's intake (the Intakes of every team I am a member of), Late (excluding review wait) (open, past the Due date and not paused) and Stale approvals (open reviews whose current round holds a Stale approval that does not count).
+_Avoid_: Preset, smart filter
 
 **See all**:
 The link under a group with more results than the preview shows, opening that one kind with up to 100 results.

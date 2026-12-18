@@ -1,0 +1,50 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<DropdownMenu ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Filter" ButtonText="@Summary" IsTextShown="true" ButtonClass="btn-outline max-w-60 truncate"
+              AriaLabel="@($"{Label}: {Summary}")" IsStartAligned="true" ContentClass="checklist-menu w-64 p-2" @bind-IsOpen="_isOpen">
+    @foreach (ChecklistItem item in Items)
+    {
+        <label @key="item.Key" class="label cursor-pointer justify-start gap-2 whitespace-normal py-1 text-base-content">
+            <input type="checkbox" id="@($"{Id}-{item.Key}")" class="checkbox checkbox-sm" checked="@Value.Contains(item.Key)" @onchange="() => ToggleAsync(item.Key)"/>
+            <span dir="auto">@item.Text</span>
+        </label>
+    }
+    @if (Items.Count == 0)
+    {
+        <p class="text-muted text-sm">@Localizer["NothingToPick"]</p>
+    }
+</DropdownMenu>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>The id the button's, the menu's and each checkbox's ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The choices, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChecklistItem> Items { get; set; } = [];
+
+    /// <summary>The keys of the picked choices.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<List<string>> ValueChanged { get; set; }
+
+    private string Summary
+    {
+        get
+        {
+            string picked = string.Join(", ", Items.Where(item => Value.Contains(item.Key)).Select(item => item.Text));
+            return picked.Length == 0 ? Localizer["PickValues"] : picked;
+        }
+    }
+
+    private Task ToggleAsync(string key) => ValueChanged.InvokeAsync(Value.Contains(key) ? Value.Where(value => value != key).ToList() : [.. Value, key]);
+}

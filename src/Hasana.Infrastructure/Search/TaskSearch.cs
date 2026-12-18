@@ -13,15 +13,25 @@ internal sealed class TaskSearch(HasanaDbContext db)
 {
     private static readonly ConstructorInfo FOUND_TASK = typeof(FoundTask).GetConstructor([typeof(long), typeof(bool)])!;
 
-    /// <summary>The tasks <paramref name="scope" /> may read that have every one of <paramref name="terms" />, each with whether the words are in its name.</summary>
-    public IQueryable<FoundTask> Find(ReadScope scope, IReadOnlyList<SearchTerm> terms)
+    /// <summary>
+    ///     The tasks the searcher of <paramref name="request" /> may read that pass its filter and have every one of its words, each with
+    ///     whether the words are in its name.
+    /// </summary>
+    public IQueryable<FoundTask> Find(SearchRequest request)
     {
+        (ReadScope scope, IReadOnlyList<SearchTerm> terms) = (request.Scope, request.Terms);
         IQueryable<TaskItem> found = db.Tasks.Where(scope.Tasks);
+        if (request.Passes is { } passes)
+            found = found.Where(passes);
+
         foreach (SearchTerm term in terms)
         {
             IQueryable<long> ids = IdsOfTasksWith(term, scope);
             found = found.Where(task => ids.Contains(task.Id));
         }
+
+        if (terms.Count == 0)
+            return found.Select(task => new FoundTask(task.Id, false));
 
         Expression<Func<TaskItem, bool>> isNamed = SearchExtensions.MatchesAll<TaskItem>(task => task.NameSearchText, terms);
         ParameterExpression task = isNamed.Parameters[0];

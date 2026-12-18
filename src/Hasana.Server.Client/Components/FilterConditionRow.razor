@@ -1,0 +1,91 @@
+@using Hasana.Application.Filtering
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="filter-condition flex flex-wrap items-center gap-2">
+    <OptionPicker TValue="FilterFieldOption" Id="@($"{Id}-field")" Label="@Localizer["FilterFieldLabel"]" IsLabelHidden="true" Items="Fields" ItemText="FieldText"
+                  Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
+    <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="FilterFields.OperatorsOf(Condition)"
+                  ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="PickOperatorAsync" Class="select-sm w-auto"/>
+    <FilterValueEditor Id="@Id" Condition="Condition" Choices="Choices" Calendar="Calendar" OnChanged="OnChanged"/>
+    <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm btn-square ms-auto" Icon="IconName.Close" Text="@Localizer["FilterRemove"]" AriaLabel="@Localizer["FilterRemove"]"
+                  OnClick="OnRemove"/>
+</div>
+
+@code {
+    /// <summary>The fields offered away from a project; a project's own page offers its sections instead of projects.</summary>
+    private static readonly IReadOnlyList<FilterField> BUILT_IN = Enum.GetValues<FilterField>().Where(field => field != FilterField.CustomField).ToList();
+
+    /// <summary>The row's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public FilterCondition Condition { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public FilterChoices Choices { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    /// <summary>Whether the page shows one project.</summary>
+    [Parameter]
+    public bool IsInProject { get; set; }
+
+    /// <summary>Runs once the condition was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>Runs when the person takes the condition out.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    private FilterFieldOption Current => Condition.Field == FilterField.CustomField
+        ? Fields.FirstOrDefault(option => option.CustomKind == Condition.CustomKind && string.Equals(option.CustomName, Condition.CustomName, StringComparison.OrdinalIgnoreCase))
+          ?? new FilterFieldOption(FilterField.CustomField, Condition.CustomName, Condition.CustomKind)
+        : new FilterFieldOption(Condition.Field);
+
+    private IReadOnlyList<FilterFieldOption> Fields
+    {
+        get
+        {
+            List<FilterFieldOption> fields = BUILT_IN.Where(built => built != (IsInProject ? FilterField.Project : FilterField.Section))
+                .Select(built => new FilterFieldOption(built))
+                .Concat(Choices.Fields.Select(custom => new FilterFieldOption(FilterField.CustomField, custom.Name, custom.Kind)))
+                .ToList();
+            if (Condition.Field == FilterField.CustomField && !fields.Any(option => option.CustomKind == Condition.CustomKind && string.Equals(option.CustomName, Condition.CustomName, StringComparison.OrdinalIgnoreCase)))
+                fields.Add(new FilterFieldOption(FilterField.CustomField, Condition.CustomName, Condition.CustomKind));
+
+            return fields;
+        }
+    }
+
+    private string FieldText(FilterFieldOption option)
+    {
+        if (option.Field != FilterField.CustomField)
+            return Localizer.Name(option.Field);
+
+        bool isShared = Choices.Fields.Count(field => string.Equals(field.Name, option.CustomName, StringComparison.OrdinalIgnoreCase)) > 1;
+        return isShared && option.CustomKind is { } kind ? Localizer["FilterFieldOfKind", option.CustomName ?? string.Empty, Localizer.Name(kind)] : option.CustomName ?? string.Empty;
+    }
+
+    private Task PickFieldAsync(FilterFieldOption option)
+    {
+        Condition.Field = option.Field;
+        Condition.CustomName = option.CustomName;
+        Condition.CustomKind = option.CustomKind;
+        Condition.Operator = FilterFields.OperatorsOf(Condition)[0];
+        Condition.Values = FilterFields.KindOf(Condition) == FilterFieldKind.Flag ? [FilterValues.YES] : [];
+        Condition.Date = FilterFields.KindOf(Condition) == FilterFieldKind.Date ? new FilterDate() : null;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickOperatorAsync(FilterOperator filterOperator)
+    {
+        Condition.Operator = filterOperator;
+        return OnChanged.InvokeAsync();
+    }
+}
