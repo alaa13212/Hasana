@@ -72,6 +72,24 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task Operators_typed_in_the_words_filter_like_chips_and_a_value_naming_nobody_stays_words()
+    {
+        long mine = await _mona.QuickAddAsync(_spring, "Rig mine");
+        long theirs = await _mona.QuickAddAsync(_spring, "Rig theirs");
+        await _mona.AssignAsync(mine, _mona.Id);
+        await _mona.AssignAsync(theirs, _lina.Id);
+
+        SearchResults typed = await SearchAsync(_mona, new SearchForm { Text = "assignee:me is:open rig" });
+        SearchResults operatorOnly = await SearchAsync(_mona, new SearchForm { Text = "assignee:me" });
+        SearchResults unmatched = await SearchAsync(_mona, new SearchForm { Text = "assignee:nobody rig" });
+
+        Assert.Equal([mine], typed.Tasks.Items.Select(task => task.Id));
+        Assert.Equal([mine], operatorOnly.Tasks.Items.Select(task => task.Id));
+        Assert.Equal(0, operatorOnly.Projects.Total + operatorOnly.Teams.Total + operatorOnly.People.Total);
+        Assert.Empty(unmatched.Tasks.Items);
+    }
+
+    [Fact]
     public async Task A_scope_and_a_filter_both_have_to_hold()
     {
         long mine = await _mona.QuickAddAsync(_spring, "Mine");

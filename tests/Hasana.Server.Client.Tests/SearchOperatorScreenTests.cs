@@ -141,7 +141,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         SearchQuery query = SearchAddress.Read(new Uri(Navigation.Uri).Query);
         Assert.Equal(("assignee:zzz", null), (query.Text, query.Where));
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
-        Assert.Equal(searchedAsWords, page.Find("#search-operator-hint").TextContent);
+        Assert.Equal(searchedAsWords, page.Find(".search-operator-hint").TextContent);
     }
 
     [Theory]
@@ -243,16 +243,40 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_scope_alone_runs_no_search_and_says_what_to_type()
+    public void A_scope_alone_lists_the_places_tasks_and_has_a_link()
     {
         UseLanguage("en");
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery(string.Empty, Scope: SearchScope.Read("team:3"))));
 
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        Assert.Equal("Type words or an operator to search here.", page.Find("#search-operators-hint").TextContent);
-        Assert.Empty(Server.CallsTo<ISearchService>(service => service.SearchAsync(default!, default)));
-        Assert.Empty(page.FindAll("#search-copy-link"));
+        SearchForm form = Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)));
+        Assert.Equal(("", "team:3"), (form.Text, form.Scope!.Write()));
+        Assert.Empty(page.FindAll("#search-operators-hint"));
+        Assert.Single(page.FindAll("#search-copy-link"));
+    }
+
+    [Fact]
+    public void Typed_operators_in_a_link_become_chips_and_a_filter()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("assignee:me is:open rig")));
+
+        Render<SearchPage>();
+
+        SearchForm form = Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)));
+        Assert.Equal(("rig", 2), (form.Text, form.Where!.Conditions.Count));
+    }
+
+    [Fact]
+    public void Each_value_never_picked_has_its_own_hint()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("assignee:zzz project:yyy")));
+
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        Assert.Equal(2, page.FindAll(".search-operator-hint").Count);
     }
 
     [Theory]

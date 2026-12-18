@@ -7,26 +7,23 @@
     }
     else
     {
-        <ul aria-label="@Localizer["SearchSuggestions"]" class="flex flex-col gap-0.5">
-            @for (int index = 0; index < Items.Count; index++)
-            {
-                int at = index;
-                SuggestedValue item = Items[at];
-                <li>
-                    <button id="@($"search-suggestion-{at}")" type="button" aria-current="@(at == Highlighted ? "true" : null)" class="@($"btn btn-ghost h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(at == Highlighted ? "bg-base-200" : null)}")" @onclick="() => OnPick.InvokeAsync(item)">
-                        <span class="font-medium"><UserText Text="@item.Text"/></span>
-                        @if (item.Detail is not null)
-                        {
-                            <span class="text-muted truncate text-sm"><UserText Text="@item.Detail"/></span>
-                        }
-                    </button>
-                </li>
-            }
-        </ul>
+        <ItemList TItem="SuggestedValue" Items="Items" Label="@Localizer["SearchSuggestions"]" IsPlain="true" EmptyText="@string.Empty">
+            <ItemTemplate Context="item">
+                <ActionButton Text="@item.Text" Id="@($"search-suggestion-{_listed.IndexOf(item)}")" aria-current="@(IsHighlighted(item) ? "true" : null)" Class="@ButtonClass(item)" OnClick="() => OnPick.InvokeAsync(item)">
+                    <span class="font-medium"><UserText Text="@item.Text"/></span>
+                    @if (item.Detail is not null)
+                    {
+                        <span class="text-muted truncate text-sm"><UserText Text="@item.Detail"/></span>
+                    }
+                </ActionButton>
+            </ItemTemplate>
+        </ItemList>
     }
 </div>
 
 @code {
+    private List<SuggestedValue> _listed = [];
+
     /// <summary>The values that may be picked.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<SuggestedValue> Items { get; set; } = [];
@@ -42,4 +39,10 @@
     /// <summary>Runs with the value the person picked.</summary>
     [Parameter, EditorRequired]
     public EventCallback<SuggestedValue> OnPick { get; set; }
+
+    protected override void OnParametersSet() => _listed = Items.ToList();
+
+    private bool IsHighlighted(SuggestedValue item) => _listed.IndexOf(item) == Highlighted;
+
+    private string ButtonClass(SuggestedValue item) => $"btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(IsHighlighted(item) ? "bg-base-200" : null)}";
 }

@@ -17,9 +17,30 @@ public static class SearchOperators
     private const char QUOTE = '"';
     private const string DAYS_SUFFIX = "d";
     private const string ISO_DATE = "yyyy-MM-dd";
+    private const char AHEAD_SIGN = '+';
+    private const char AGO_SIGN = '-';
 
     private static readonly WorkStatus[] OPEN_STATUSES_EXCLUDED = [WorkStatus.Done, WorkStatus.Approved, WorkStatus.Rejected];
     private static readonly WorkStatus[] DONE_STATUSES = [WorkStatus.Done, WorkStatus.Approved];
+
+    private static readonly Dictionary<string, Func<FilterCondition>> STATUS_CONDITIONS = new()
+    {
+        [OPEN] = () => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.IsNot, Values = OPEN_STATUSES_EXCLUDED.Select(status => status.ToString()).ToList() },
+        [DONE] = () => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = DONE_STATUSES.Select(status => status.ToString()).ToList() },
+    };
+
+    private static readonly Dictionary<SearchOperator, OperatorKind> KINDS = new()
+    {
+        [SearchOperator.Assignee] = new(FilterField.Assignee, FilterValueType.Person),
+        [SearchOperator.Requester] = new(FilterField.Requester, FilterValueType.Person),
+        [SearchOperator.Follower] = new(FilterField.Follower, FilterValueType.Person),
+        [SearchOperator.Reviewer] = new(FilterField.Reviewer, FilterValueType.Person),
+        [SearchOperator.Team] = new(FilterField.AssigneeTeam, FilterValueType.Team),
+        [SearchOperator.Project] = new(FilterField.Project, FilterValueType.Project),
+        [SearchOperator.Section] = new(FilterField.Section, FilterValueType.Section),
+        [SearchOperator.Tag] = new(FilterField.Tag, FilterValueType.Tag),
+        [SearchOperator.Due] = new(FilterField.DueDate, null),
+    };
 
     private static readonly Dictionary<string, RelativeDay> PERIODS = new()
     {
@@ -36,6 +57,9 @@ public static class SearchOperators
 
     /// <summary>Every operator.</summary>
     public static IReadOnlyList<SearchOperator> All { get; } = Enum.GetValues<SearchOperator>();
+
+    /// <summary>The operators by their English names.</summary>
+    public static IReadOnlyDictionary<string, SearchOperator> EnglishNames { get; } = NamesWith([]);
 
     /// <summary>The name that always works for <paramref name="searchOperator" />, in English.</summary>
     public static string EnglishNameOf(SearchOperator searchOperator) => searchOperator.ToString().ToLowerInvariant();
@@ -54,35 +78,15 @@ public static class SearchOperators
     }
 
     /// <summary>The filter field the operator tests; null for an operator that names more than one.</summary>
-    public static FilterField? FieldOf(SearchOperator searchOperator) => searchOperator switch
-    {
-        SearchOperator.Assignee => FilterField.Assignee,
-        SearchOperator.Requester => FilterField.Requester,
-        SearchOperator.Follower => FilterField.Follower,
-        SearchOperator.Reviewer => FilterField.Reviewer,
-        SearchOperator.Team => FilterField.AssigneeTeam,
-        SearchOperator.Project => FilterField.Project,
-        SearchOperator.Section => FilterField.Section,
-        SearchOperator.Tag => FilterField.Tag,
-        SearchOperator.Due => FilterField.DueDate,
-        _ => null,
-    };
+    public static FilterField? FieldOf(SearchOperator searchOperator) => KINDS.TryGetValue(searchOperator, out OperatorKind kind) ? kind.Field : null;
 
     /// <summary>What the value of <paramref name="searchOperator" /> names, or null when it is one of <see cref="StaticValuesOf" />.</summary>
-    public static FilterValueType? NamedTypeOf(SearchOperator searchOperator) => searchOperator switch
-    {
-        SearchOperator.Assignee or SearchOperator.Requester or SearchOperator.Follower or SearchOperator.Reviewer => FilterValueType.Person,
-        SearchOperator.Team => FilterValueType.Team,
-        SearchOperator.Project => FilterValueType.Project,
-        SearchOperator.Section => FilterValueType.Section,
-        SearchOperator.Tag => FilterValueType.Tag,
-        _ => null,
-    };
+    public static FilterValueType? NamedTypeOf(SearchOperator searchOperator) => KINDS.TryGetValue(searchOperator, out OperatorKind kind) ? kind.Named : null;
 
     /// <summary>The values that need no lookup: those of <see cref="SearchOperator.Is" /> and <see cref="SearchOperator.Due" />, and <see cref="FilterValues.ME" /> for people and teams.</summary>
     public static IReadOnlyList<string> StaticValuesOf(SearchOperator searchOperator) => searchOperator switch
     {
-        SearchOperator.Is => [OPEN, DONE],
+        SearchOperator.Is => STATUS_CONDITIONS.Keys.ToList(),
         SearchOperator.Due => PERIODS.Keys.ToList(),
         _ when NamedTypeOf(searchOperator) is FilterValueType.Person or FilterValueType.Team => [FilterValues.ME],
         _ => [],
@@ -92,15 +96,15 @@ public static class SearchOperators
     public static string? ValueOf(FilterCondition condition)
     {
         if (condition.Field == FilterField.Status)
-            return new[] { OPEN, DONE }.FirstOrDefault(value => IsSame(StatusCondition(value)!, condition));
+            return STATUS_CONDITIONS.Keys.FirstOrDefault(value => IsSame(StatusCondition(value)!, condition));
 
         if (condition.Field != FilterField.DueDate || condition.Operator != FilterOperator.Is || condition.Date is not { } date)
             return null;
 
         return date.Kind switch
         {
-            RelativeDay.DaysAhead => $"+{date.Count}{DAYS_SUFFIX}",
-            RelativeDay.DaysAgo => $"-{date.Count}{DAYS_SUFFIX}",
+            RelativeDay.DaysAhead => $"{AHEAD_SIGN}{date.Count}{DAYS_SUFFIX}",
+            RelativeDay.DaysAgo => $"{AGO_SIGN}{date.Count}{DAYS_SUFFIX}",
             RelativeDay.On => date.On?.ToString(ISO_DATE, CultureInfo.InvariantCulture),
             _ => PERIODS.FirstOrDefault(period => period.Value == date.Kind).Key,
         };
@@ -163,8 +167,7 @@ public static class SearchOperators
     public static SearchTyped ExtractSettled(string text, IReadOnlyDictionary<string, SearchOperator> names) => Split(new Tokenized(text, Tokens(text, names), text.Length));
 
     /// <summary><paramref name="text" /> without <paramref name="token" /> and the extra spaces that leaves.</summary>
-    public static string Without(string text, SearchToken token) =>
-        string.Join(' ', text.Remove(token.Start, token.Length).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    public static string Without(string text, SearchToken token) => Squeezed(text.Remove(token.Start, token.Length));
 
     private static SearchTyped Split(Tokenized typed)
     {
@@ -180,8 +183,10 @@ public static class SearchOperators
         }
 
         string words = taken.AsEnumerable().Reverse().Aggregate(typed.Text, (rest, token) => rest.Remove(token.Start, token.Length));
-        return new SearchTyped(string.Join(' ', words.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), conditions);
+        return new SearchTyped(Squeezed(words), conditions);
     }
+
+    private static string Squeezed(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static (string Value, int End) ValueAt(string text, int start)
     {
@@ -203,12 +208,7 @@ public static class SearchOperators
     private static FilterCondition NamedCondition(SearchOperator searchOperator, string value) =>
         new() { Field = FieldOf(searchOperator)!.Value, Operator = FilterOperator.Is, Values = [value] };
 
-    private static FilterCondition? StatusCondition(string value) => value switch
-    {
-        OPEN => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.IsNot, Values = OPEN_STATUSES_EXCLUDED.Select(status => status.ToString()).ToList() },
-        DONE => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = DONE_STATUSES.Select(status => status.ToString()).ToList() },
-        _ => null,
-    };
+    private static FilterCondition? StatusCondition(string value) => STATUS_CONDITIONS.TryGetValue(value, out Func<FilterCondition>? make) ? make() : null;
 
     private static FilterCondition? DueCondition(string value)
     {
@@ -224,14 +224,17 @@ public static class SearchOperators
         if (DateOnly.TryParseExact(value, ISO_DATE, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day))
             return new FilterDate { Kind = RelativeDay.On, On = day };
 
-        bool isCount = value.Length > 2 && value[0] is '+' or '-' && value.EndsWith(DAYS_SUFFIX, StringComparison.Ordinal)
+        bool isCount = value.Length > 2 && value[0] is AHEAD_SIGN or AGO_SIGN && value.EndsWith(DAYS_SUFFIX, StringComparison.Ordinal)
                                        && int.TryParse(value[1..^1], NumberStyles.None, CultureInfo.InvariantCulture, out _);
         if (!isCount)
             return null;
 
         int count = Math.Min(int.Parse(value[1..^1], NumberStyles.None, CultureInfo.InvariantCulture), FilterDate.MAX_COUNT);
-        return new FilterDate { Kind = value[0] == '+' ? RelativeDay.DaysAhead : RelativeDay.DaysAgo, Count = count };
+        return new FilterDate { Kind = value[0] == AHEAD_SIGN ? RelativeDay.DaysAhead : RelativeDay.DaysAgo, Count = count };
     }
+
+    /// <summary>The filter field an operator tests and what its value names; either is null when it has none.</summary>
+    private readonly record struct OperatorKind(FilterField? Field, FilterValueType? Named);
 
     /// <summary>Typed text with its tokens; those that end before <c>SettledEnd</c> are done being typed.</summary>
     private readonly record struct Tokenized(string Text, IReadOnlyList<SearchToken> Found, int SettledEnd);

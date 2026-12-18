@@ -50,4 +50,14 @@ public sealed class SearchAddressTests
         Assert.Equal(("rig", null, null, null), (read.Text, read.Kind, read.Where, read.Scope));
         Assert.False(read.IsTasksOnly);
     }
+
+    [Fact]
+    public void Operators_typed_in_the_words_of_an_address_become_conditions_and_a_value_naming_nobody_stays_words()
+    {
+        SearchQuery read = SearchAddress.Read("?q=assignee%3Ame%20is%3Aopen%20project%3Ax%20rig");
+
+        Assert.Equal("project:x rig", read.Text);
+        Assert.Equal([FilterField.Assignee, FilterField.Status], read.Where!.Conditions.Select(condition => condition.Field));
+        Assert.True(read.IsTasksOnly);
+    }
 }

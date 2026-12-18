@@ -1,5 +1,4 @@
 @using Hasana.Application.Filtering
-@using Hasana.Application.Refusals
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
 @inject NavigationManager Navigation
@@ -12,7 +11,7 @@
     <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}")" @onsubmit="Submit">
         <label class="input input-sm h-auto min-h-8 w-full flex-wrap gap-1 rounded-3xl bg-base-200 py-0.5">
             <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
-            <SearchChips Scope="Scope" Where="Where" Names="_names" OnRemoveScope="RemoveScope" OnRemoveCondition="RemoveCondition" OnClearFilter="ClearFilter"/>
+            <SearchChips Scope="Scope" Where="Where" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveCondition="RemoveCondition" OnClearFilter="ClearFilter"/>
             <input id="search-box" type="search" class="w-auto min-w-20 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
                    aria-label="@Localizer["Search"]" value="@_text" @oninput="Typed" @onclick="Open"/>
         </label>
@@ -20,11 +19,11 @@
     @if (IsOverlaid)
     {
         <MenuBackdrop OnClick="Close"/>
-        @if (_active is not null)
+        @if (_suggestions.Active is { } active)
         {
-            @if (_areSuggestionsLoaded)
+            @if (_suggestions.IsLoaded)
             {
-                <SearchSuggestionList Items="_suggestions" Highlighted="_highlighted" Typed="@_active.Value" OnPick="Pick"/>
+                <SearchSuggestionList Items="_suggestions.Items" Highlighted="_suggestions.Highlighted" Typed="@active.Value" OnPick="Pick"/>
             }
         }
         else
@@ -41,20 +40,14 @@
 @code {
     private static readonly TimeSpan TYPING_PAUSE = TimeSpan.FromMilliseconds(300);
 
+    private SearchNameLookup _names = null!;
+    private SearchValueSuggestions _suggestions = null!;
     private SearchQuery _query = new(string.Empty);
     private string _text = string.Empty;
     private string? _draft;
     private bool _isPanelOpen;
     private SearchScope? _place;
     private bool _isPlaceDismissed;
-    private SearchNames? _names;
-    private string? _namesKey;
-    private long _namesVersion;
-    private SearchToken? _active;
-    private IReadOnlyList<SuggestedValue> _suggestions = [];
-    private bool _areSuggestionsLoaded;
-    private int _highlighted = -1;
-    private long _suggestionsVersion;
     private CancellationTokenSource? _typing;
 
     private IReadOnlyDictionary<string, SearchOperator> OperatorNames => SearchOperatorNames.Of(Localizer);
@@ -65,7 +58,7 @@
 
     private FilterGroup? Where => IsSearching ? _query.Where : null;
 
-    private bool IsOverlaid => _isPanelOpen || (_active is not null && _areSuggestionsLoaded);
+    private bool IsOverlaid => _isPanelOpen || _suggestions.IsShown;
 
     public void Dispose()
     {
@@ -75,6 +68,8 @@
 
     protected override void OnInitialized()
     {
+        _names = new SearchNameLookup(Searching);
+        _suggestions = new SearchValueSuggestions(Searching, Localizer);
         Navigation.LocationChanged += ReadLocation;
         ReadLocation(this, new LocationChangedEventArgs(Navigation.Uri, false));
     }
@@ -91,36 +86,15 @@
         _place = place;
         _isPanelOpen = false;
         _draft = null;
-        ClearSuggestions();
+        _suggestions.Clear();
         StateHasChanged();
         _ = InvokeAsync(NameChipsAsync);
     }
 
-    /// <summary>Asks what the chips are called, once their filter or scope is not the one already named.</summary>
     private async Task NameChipsAsync()
     {
-        string key = $"{FilterAddress.Write(Where)}|{Scope?.Write()}";
-        if (key == _namesKey)
-            return;
-
-        _namesKey = key;
-        _names = null;
-        long version = ++_namesVersion;
-        if (Where is null && Scope is null)
-            return;
-
-        try
-        {
-            SearchNames names = await Searching.NameAsync(new SearchNameForm { Where = Where, Scope = Scope }, CancellationToken.None);
-            if (version != _namesVersion)
-                return;
-
-            _names = names;
+        if (await _names.LoadAsync(Where, Scope))
             StateHasChanged();
-        }
-        catch (RefusedException)
-        {
-        }
     }
 
     /// <summary>Searches once typing has paused, or suggests values while an operator is being typed.</summary>
@@ -129,10 +103,7 @@
         _text = args.Value?.ToString() ?? string.Empty;
         CancelTyping();
         _typing = new CancellationTokenSource();
-        _active = SearchOperators.Tokens(_text, OperatorNames).LastOrDefault(token => token.End == _text.Length);
-        _highlighted = -1;
-        _suggestions = _active is null ? [] : StaticSuggestions(_active);
-        _areSuggestionsLoaded = _active is not null && SearchOperators.NamedTypeOf(_active.Operator) is null;
+        _suggestions.Start(SearchOperators.Tokens(_text, OperatorNames).LastOrDefault(token => token.End == _text.Length));
         try
         {
             await Task.Delay(TYPING_PAUSE, Clock, _typing.Token);
@@ -142,70 +113,32 @@
             return;
         }
 
-        if (_active is null)
+        if (_suggestions.Active is not { } active)
             Search(false);
         else
-            await SuggestAsync(_active);
+            await SuggestAsync(active);
     }
 
     private async Task SuggestAsync(SearchToken token)
     {
-        if (SearchOperators.NamedTypeOf(token.Operator) is null)
-            return;
-
-        long version = ++_suggestionsVersion;
-        List<SuggestedValue> items = StaticSuggestions(token).ToList();
-        SearchSuggestForm form = new() { Operator = token.Operator, Text = token.Value, ProjectId = Scope is { Kind: SearchScopeKind.Project } project ? project.Id : null };
-        try
-        {
-            IReadOnlyList<SearchSuggestion> found = await Searching.SuggestAsync(form, CancellationToken.None);
-            items.AddRange(found.Select(suggestion => new SuggestedValue(suggestion.Name, suggestion.Detail, SearchOperators.ConditionOf(token.Operator, suggestion.Id))));
-        }
-        catch (RefusedException)
-        {
-        }
-
-        if (version != _suggestionsVersion)
-            return;
-
-        _suggestions = items;
-        _areSuggestionsLoaded = true;
-        StateHasChanged();
+        if (await _suggestions.LoadAsync(token, Scope))
+            StateHasChanged();
     }
-
-    /// <summary>The values of <paramref name="token" />'s operator that need no lookup and whose words have what was typed.</summary>
-    private IReadOnlyList<SuggestedValue> StaticSuggestions(SearchToken token)
-    {
-        string typed = token.Value.ToLowerInvariant();
-        return SearchOperators.StaticValuesOf(token.Operator)
-            .Select(key => (Key: key, Text: StaticText(token.Operator, key)))
-            .Where(value => typed.Length == 0 || value.Key.Contains(typed, StringComparison.Ordinal) || value.Text.Contains(typed, StringComparison.CurrentCultureIgnoreCase))
-            .Select(value => new SuggestedValue(value.Text, null, SearchOperators.ConditionOf(token.Operator, value.Key)!))
-            .ToList();
-    }
-
-    private string StaticText(SearchOperator searchOperator, string key) => searchOperator switch
-    {
-        SearchOperator.Is => Localizer[key == SearchOperators.OPEN ? "SearchValueOpen" : "SearchValueDone"],
-        SearchOperator.Due => Localizer.Name(SearchOperators.PeriodOf(key)!.Value),
-        _ => Localizer[SearchOperators.NamedTypeOf(searchOperator) == FilterValueType.Team ? "FilterMyTeams" : "FilterMe"],
-    };
 
     /// <summary>Searches now for the words in the box, the operators typed in them whose value needs no lookup becoming chips.</summary>
     private void Search(bool isFinal)
     {
         CancelTyping();
         SearchTyped typed = isFinal ? SearchOperators.Extract(_text, OperatorNames) : SearchOperators.ExtractSettled(_text, OperatorNames);
-        FilterGroup? where = _draft is null ? Where : FilterAddress.Read(_draft);
-        Show(new SearchQuery(typed.Words, typed.Conditions.Count == 0 ? where : (where ?? new FilterGroup()).With(typed.Conditions), Scope, _query.Kind));
+        Show(new SearchQuery(typed.Words, typed.Within(_draft is null ? Where : FilterAddress.Read(_draft)), Scope, _query.Kind));
     }
 
     private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query), replace: IsSearching);
 
     private void Submit()
     {
-        if (_active is not null && _highlighted >= 0 && _highlighted < _suggestions.Count)
-            Pick(_suggestions[_highlighted]);
+        if (_suggestions.HighlightedItem is { } highlighted)
+            Pick(highlighted);
         else
             Search(true);
     }
@@ -213,7 +146,7 @@
     /// <summary>Makes a chip of the value picked, taking the operator typed out of the words.</summary>
     private void Pick(SuggestedValue value)
     {
-        string words = _active is null ? _text : SearchOperators.Without(_text, _active);
+        string words = _suggestions.Active is { } active ? SearchOperators.Without(_text, active) : _text;
         CancelTyping();
         Show(new SearchQuery(words, (Where ?? new FilterGroup()).With([value.Condition]), Scope, _query.Kind));
     }
@@ -240,25 +173,15 @@
     private void Close()
     {
         _isPanelOpen = false;
-        ClearSuggestions();
-    }
-
-    private void ClearSuggestions()
-    {
-        _active = null;
-        _suggestions = [];
-        _highlighted = -1;
-        _suggestionsVersion++;
+        _suggestions.Clear();
     }
 
     private void OnKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Escape")
+        if (args.Key == KeyNames.ESCAPE)
             Close();
-        else if (args.Key == "ArrowDown")
-            _highlighted = Math.Min(_highlighted + 1, _suggestions.Count - 1);
-        else if (args.Key == "ArrowUp")
-            _highlighted = Math.Max(_highlighted - 1, 0);
+        else if (args.Key is KeyNames.ARROW_DOWN or KeyNames.ARROW_UP)
+            _suggestions.Move(args.Key == KeyNames.ARROW_UP);
     }
 
     private void Draft(string? filter) => _draft = filter;

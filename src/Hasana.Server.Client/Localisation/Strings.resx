@@ -3804,9 +3804,6 @@
   <data name="SearchHintOperators" xml:space="preserve">
     <value>Try assignee:me, is:open or due:today.</value>
   </data>
-  <data name="SearchHintScoped" xml:space="preserve">
-    <value>Type words or an operator to search here.</value>
-  </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>Copy link</value>
   </data>

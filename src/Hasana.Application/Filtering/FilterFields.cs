@@ -12,6 +12,9 @@ public static class FilterFields
     private static readonly FilterFieldShape PERSON = new(FilterFieldKind.Choice, FilterValueType.Person);
     private static readonly FilterFieldShape TEAM = new(FilterFieldKind.Choice, FilterValueType.Team);
 
+    /// <summary>The kinds of thing whose ids a filter holds and whose names can be looked up.</summary>
+    public static IReadOnlyList<FilterValueType> NamedTypes { get; } = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag];
+
     /// <summary>What the field of <paramref name="condition" /> takes.</summary>
     public static FilterFieldShape ShapeOf(FilterCondition condition) => condition.Field switch
     {

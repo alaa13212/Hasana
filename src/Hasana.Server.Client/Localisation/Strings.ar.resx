@@ -3804,9 +3804,6 @@
   <data name="SearchHintOperators" xml:space="preserve">
     <value>جرّب assignee:me أو is:open أو due:today.</value>
   </data>
-  <data name="SearchHintScoped" xml:space="preserve">
-    <value>اكتب كلمات أو معاملاً للبحث هنا.</value>
-  </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>نسخ الرابط</value>
   </data>

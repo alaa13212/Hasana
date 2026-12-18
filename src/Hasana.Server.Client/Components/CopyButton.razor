@@ -2,9 +2,7 @@
 @inject IBrowserClipboard Clipboard
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@Id" type="button" class="@($"btn {Class}")" @onclick="CopyAsync">
-    @(_isCopied ? Localizer["Copied"] : Text)
-</button>
+<ActionButton Id="@Id" Class="@Class" Text="@(_isCopied ? Localizer["Copied"] : Text)" OnClick="CopyAsync"/>
 
 @code {
     private bool _isCopied;

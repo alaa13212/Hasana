@@ -22,19 +22,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, ISearchSuggester suggester, ISearchNamer namer) : ISearchService
 {
     public async Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(form.Text);
-        if (terms.Count == 0 && form.Where is null && form.Scope is null)
+        SearchTyped typed = SearchOperators.Extract(form.Text, SearchOperators.EnglishNames);
+        FilterGroup? where = typed.Within(form.Where);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(typed.Words);
+        if (terms.Count == 0 && where is null && form.Scope is null)
             return SearchResults.Empty;
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        if (form.Where is not null || form.Scope is not null)
+        if (where is not null || form.Scope is not null)
         {
-            Expression<Func<TaskItem, bool>> passes = await filtering.CompileAsync(new FilterRequest(form.Where, scope), cancellationToken) ?? (_ => true);
+            Expression<Func<TaskItem, bool>> passes = await filtering.CompileAsync(new FilterRequest(where, scope), cancellationToken) ?? (_ => true);
             if (form.Scope is { } place)
             {
                 if (await ScopeFilterAsync(place, cancellationToken) is not { } inPlace)
@@ -57,13 +59,13 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
     public async Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        return await new SearchSuggester(db).SuggestAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+        return await suggester.SuggestAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
     }
 
     public async Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken)
     {
         FilterRules.Enforce(form.Where);
-        return await new SearchNamer(db).NameAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+        return await namer.NameAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
     }
 
     /// <summary>The filter that holds the tasks of <paramref name="place" />, a team's being those of the team and every team below it; null when the place does not exist.</summary>

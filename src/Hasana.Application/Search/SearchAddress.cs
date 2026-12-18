@@ -1,5 +1,6 @@
 using System.Web;
 using Hasana.Application.Filtering;
+using Hasana.Domain.Extensions;
 
 namespace Hasana.Application.Search;
 
@@ -38,7 +39,16 @@ public static class SearchAddress
     public static SearchQuery Read(string? queryString)
     {
         System.Collections.Specialized.NameValueCollection values = HttpUtility.ParseQueryString(queryString ?? string.Empty);
-        SearchKind? kind = Enum.TryParse(values[KIND_QUERY], true, out SearchKind parsed) && Enum.IsDefined(parsed) ? parsed : null;
-        return new SearchQuery(values[TEXT_QUERY] ?? string.Empty, FilterAddress.Read(values[FilterAddress.QUERY]), SearchScope.Read(values[SCOPE_QUERY]), kind);
+        return Read(new SearchAddressParts(values[TEXT_QUERY], values[FilterAddress.QUERY], values[SCOPE_QUERY], values[KIND_QUERY]));
+    }
+
+    /// <summary>
+    ///     The search the parameters of an address hold; what they name wrongly is left out. The operators typed in the words, such as <c>assignee:me</c>,
+    ///     become conditions of the filter, and a value that names nobody stays in the words.
+    /// </summary>
+    public static SearchQuery Read(SearchAddressParts parts)
+    {
+        SearchTyped typed = SearchOperators.Extract(parts.Text ?? string.Empty, SearchOperators.EnglishNames);
+        return new SearchQuery(typed.Words, typed.Within(FilterAddress.Read(parts.Filter)), SearchScope.Read(parts.Scope), EnumParser.ReadDefined<SearchKind>(parts.Kind));
     }
 }

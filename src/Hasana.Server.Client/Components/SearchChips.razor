@@ -9,7 +9,7 @@
 @if (Scope is { } scope)
 {
     string key = $"SearchScopeKind{scope.Kind}";
-    string place = NameOf(scope.Kind == SearchScopeKind.Project ? FilterValueType.Project : FilterValueType.Team, scope.Id);
+    string place = NameOf(scope.ValueType, scope.Id);
     <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", Localizer[key, place]]" OnRemove="OnRemoveScope">
         <span id="search-chip-scope">@Localizer.WithUserText(key, place)</span>
     </SearchChip>
@@ -38,7 +38,8 @@
 }
 
 @code {
-    private const string UNKNOWN = "\u2026";
+    private const string UNKNOWN_NAME = "\u2026";
+    private const string DATE_FORMAT = "d MMM yyyy";
 
     /// <summary>The place the search is limited to; null for none.</summary>
     [Parameter]
@@ -80,7 +81,7 @@
     {
         string? typed = SearchOperators.ValueOf(condition);
         if (typed is SearchOperators.OPEN or SearchOperators.DONE)
-            return Localizer[typed == SearchOperators.OPEN ? "SearchValueOpen" : "SearchValueDone"];
+            return Localizer.StaticValue(SearchOperator.Is, typed);
 
         if (condition.Date is { } date)
             return DateText(date, typed);
@@ -99,7 +100,7 @@
     private string DateText(FilterDate date, string? typed) => date.Kind switch
     {
         RelativeDay.DaysAgo or RelativeDay.DaysAhead => $"{Localizer.Name(date.Kind)} {typed ?? date.Count.ToString(CultureInfo.InvariantCulture)}",
-        RelativeDay.On => date.On?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? string.Empty,
+        RelativeDay.On => date.On?.ToString(DATE_FORMAT, CultureInfo.CurrentCulture) ?? string.Empty,
         _ => Localizer.Name(date.Kind),
     };
 
@@ -109,7 +110,7 @@
     {
         FilterValueType type = FilterFields.ShapeOf(condition).ValueType;
         if (value == FilterValues.ME)
-            return Localizer[type == FilterValueType.Team ? "FilterMyTeams" : "FilterMe"];
+            return Localizer.Me(type);
 
         return long.TryParse(value, out long id) ? NameOf(type, id) : value;
     }
@@ -117,7 +118,7 @@
     private string NameOf(FilterValueType type, long id)
     {
         if (Names is null)
-            return UNKNOWN;
+            return UNKNOWN_NAME;
 
         return Names.NameOf(type, id) ?? Localizer[type == FilterValueType.Project ? "SearchPrivate" : "FilterUnavailable"];
     }

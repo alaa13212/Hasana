@@ -1,14 +1,13 @@
 using Hasana.Application.Filtering;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Views;
 
 internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
 {
-    private static readonly FilterValueType[] NAMED_TYPES = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag];
-
     public async Task MarkAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken)
     {
         if (filter is null)
@@ -16,8 +15,8 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
 
         List<FilterCondition> conditions = filter.AllConditions().ToList();
         Dictionary<FilterValueType, HashSet<long>> live = new();
-        foreach (FilterValueType type in NAMED_TYPES)
-            live[type] = await LiveIdsAsync(new Wanted(type, IdsOf(conditions, type)), projectId, cancellationToken);
+        foreach (FilterValueType type in FilterFields.NamedTypes)
+            live[type] = await LiveIdsAsync(new Wanted(type, filter.NamedIds(type)), projectId, cancellationToken);
 
         Live found = new(live, await LiveFieldsAsync(conditions, projectId, cancellationToken));
         foreach (FilterCondition condition in conditions)
@@ -32,26 +31,13 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
         return found.Ids.TryGetValue(FilterFields.ShapeOf(condition).ValueType, out HashSet<long>? ids) && condition.NamedIds().Any(id => !ids.Contains(id));
     }
 
-    private static List<long> IdsOf(List<FilterCondition> conditions, FilterValueType type) => conditions
-        .Where(condition => condition.Field != FilterField.CustomField && FilterFields.ShapeOf(condition).ValueType == type)
-        .SelectMany(condition => condition.NamedIds())
-        .Distinct()
-        .ToList();
-
     private async Task<HashSet<long>> LiveIdsAsync(Wanted wanted, long? projectId, CancellationToken cancellationToken)
     {
         (FilterValueType type, List<long> ids) = wanted;
         if (ids.Count == 0)
             return [];
 
-        IQueryable<long> existing = type switch
-        {
-            FilterValueType.Person => db.People.Where(person => person.DeactivatedAt == null).Select(person => person.Id),
-            FilterValueType.Team => db.Teams.Select(team => team.Id),
-            FilterValueType.Project => db.Projects.Select(project => project.Id),
-            FilterValueType.Section => db.Sections.Select(section => section.Id),
-            _ => db.ProjectTags.Where(listing => projectId == null || listing.ProjectId == projectId).Select(listing => listing.TagId),
-        };
+        IQueryable<long> existing = db.NamedThings(type, new ThingBounds(null, projectId)).Select(thing => thing.Id);
         return (await existing.Where(id => ids.Contains(id)).Distinct().ToListAsync(cancellationToken)).ToHashSet();
     }
 
