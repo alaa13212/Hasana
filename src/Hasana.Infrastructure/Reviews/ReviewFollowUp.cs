@@ -23,21 +23,24 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     {
         activity.Record(task, transition.Activity);
         task.PendingTypeName = transition.Reviews.PendingTypeName(task.Status);
+        bool didAwait = task.IsWithReviewers;
+        transition.Reviews.NoteAwaited();
+        task.IsWithReviewers = transition.Reviews.IsWithReviewers && !task.IsClosed;
+        if (task.IsWithReviewers && !didAwait)
+            await places.ForgetBackAsync(task, cancellationToken);
+
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
         bool isPaused = transition.IsAwaited && !task.IsClosed;
         if (pause is null && isPaused)
-        {
             db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
-            await places.ForgetBackAsync(task, cancellationToken);
-        }
         else if (pause is not null && !isPaused)
             await ResumeAsync(new Resumption(task, pause, transition.IsCalledOff), cancellationToken);
 
         if (transition.Return is { } back)
             await ReturnAsync(task, back, cancellationToken);
 
-        bool isBack = pause is not null && !isPaused && !transition.IsCalledOff && !task.IsClosed && task.QuestionAskedById is null;
-        if (isBack)
+        bool hasLeftWaiting = didAwait && !task.IsWithReviewers && !task.IsClosed;
+        if (hasLeftWaiting && !transition.IsCalledOff && !await IsAskingAsync(task, cancellationToken))
             await places.BringBackAsync(task, cancellationToken);
 
         bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();
@@ -79,6 +82,9 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         task.Place(new AssignmentPlacement(back.TeamId, back.PersonId), clock.GetUtcNow());
         task.LeaveIntake();
     }
+
+    private async Task<bool> IsAskingAsync(TaskItem task, CancellationToken cancellationToken) =>
+        task.QuestionAskedById is not null && await db.People.AnyAsync(person => person.Id == task.RequesterId && person.DeactivatedAt == null, cancellationToken);
 
     private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>
         db.OpenDueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId, cancellationToken);

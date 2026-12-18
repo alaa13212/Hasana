@@ -35,6 +35,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>The team asked to route this deliverable to a teammate; null when no team waits to route.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>Whether the deliverable sits with its reviewers, or with the team asked to route it, as <see cref="NoteAwaited" /> last noted.</summary>
+    public bool IsAwaited { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
@@ -146,6 +149,15 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>Whether the deliverable waits for a verdict of <paramref name="personId" />.</summary>
     public bool IsOwedBy(long personId) => IsPending && !HasNobodyToAnswer && WaitingOn.Contains(personId);
+
+    /// <summary>Notes on the deliverable and each of its reviewers whether an answer is waited for from them.</summary>
+    public void NoteAwaited()
+    {
+        IsAwaited = IsPending && !HasNobodyToAnswer;
+        HashSet<long> waiting = IsAwaited ? WaitingOn.ToHashSet() : [];
+        foreach (ReviewReviewer reviewer in Reviewers)
+            reviewer.IsAwaited = waiting.Contains(reviewer.PersonId);
+    }
 
     /// <summary>Whether the Review due date passed while the current round waits for someone.</summary>
     public bool IsReviewLate(DateOnly today) => IsPending && !HasNobodyToAnswer && today > CurrentRound.DueDate;

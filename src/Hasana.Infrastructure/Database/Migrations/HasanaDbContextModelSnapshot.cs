@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217234214_AddMyTasks";
+    public override string LastMigrationId => "20261218013134_AddMyTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1675,6 +1675,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("approvals_asked");
 
+                b.Property<bool>("IsAwaited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_awaited");
+
                 b.Property<bool>("IsOptional")
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
@@ -1766,6 +1770,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("DueSoonRemindedFor")
                     .HasColumnType("date")
                     .HasColumnName("due_soon_reminded_for");
+
+                b.Property<bool>("IsAwaited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_awaited");
 
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
@@ -2578,6 +2586,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("IntakeEnteredAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
+
+                b.Property<bool>("IsWithReviewers")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_with_reviewers");
 
                 b.Property<int>("ManualPushCount")
                     .HasColumnType("integer")

@@ -1673,6 +1673,10 @@ partial class AddMyTasks
                     .HasColumnType("integer")
                     .HasColumnName("approvals_asked");
 
+                b.Property<bool>("IsAwaited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_awaited");
+
                 b.Property<bool>("IsOptional")
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
@@ -1764,6 +1768,10 @@ partial class AddMyTasks
                 b.Property<DateOnly?>("DueSoonRemindedFor")
                     .HasColumnType("date")
                     .HasColumnName("due_soon_reminded_for");
+
+                b.Property<bool>("IsAwaited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_awaited");
 
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
@@ -2576,6 +2584,10 @@ partial class AddMyTasks
                 b.Property<DateTimeOffset?>("IntakeEnteredAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
+
+                b.Property<bool>("IsWithReviewers")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_with_reviewers");
 
                 b.Property<int>("ManualPushCount")
                     .HasColumnType("integer")

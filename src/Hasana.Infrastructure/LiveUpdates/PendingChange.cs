@@ -7,4 +7,5 @@ internal readonly record struct PendingChange(
     object Entity,
     EntityState State,
     long? OriginalAssigneeTeamId = null,
-    bool IsTaskVisibilityChanged = false);
+    bool IsTaskVisibilityChanged = false,
+    long? OriginalAssigneeId = null);

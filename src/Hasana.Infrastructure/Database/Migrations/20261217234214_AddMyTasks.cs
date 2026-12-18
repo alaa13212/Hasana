@@ -17,11 +17,32 @@ internal partial class AddMyTasks : Migration
             type: "timestamp with time zone",
             nullable: true);
 
+        migrationBuilder.AddColumn<bool>(
+            name: "is_with_reviewers",
+            table: "tasks",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.AddColumn<long>(
             name: "question_asked_by_id",
             table: "tasks",
             type: "bigint",
             nullable: true);
+
+        migrationBuilder.AddColumn<bool>(
+            name: "is_awaited",
+            table: "review_reviewers",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
+        migrationBuilder.AddColumn<bool>(
+            name: "is_awaited",
+            table: "deliverables",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
 
         migrationBuilder.CreateTable(
             name: "my_task_places",
@@ -66,7 +87,19 @@ internal partial class AddMyTasks : Migration
             table: "tasks");
 
         migrationBuilder.DropColumn(
+            name: "is_with_reviewers",
+            table: "tasks");
+
+        migrationBuilder.DropColumn(
             name: "question_asked_by_id",
             table: "tasks");
+
+        migrationBuilder.DropColumn(
+            name: "is_awaited",
+            table: "review_reviewers");
+
+        migrationBuilder.DropColumn(
+            name: "is_awaited",
+            table: "deliverables");
     }
 }
