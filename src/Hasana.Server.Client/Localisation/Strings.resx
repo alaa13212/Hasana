@@ -3378,6 +3378,27 @@
   <data name="RefusalUnknownAsanaProject" xml:space="preserve">
     <value>That Asana project does not exist.</value>
   </data>
+  <data name="RefusalUnknownAsanaUser" xml:space="preserve">
+    <value>That Asana user does not exist.</value>
+  </data>
+  <data name="RefusalNotMappingSigner" xml:space="preserve">
+    <value>Only the lead who signs this project off may do that.</value>
+  </data>
+  <data name="RefusalProjectHasNoTeam" xml:space="preserve">
+    <value>Choose a team for the project first.</value>
+  </data>
+  <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
+    <value>No Asana team of that name is waiting for a team.</value>
+  </data>
+  <data name="RefusalMissingSendBackNote" xml:space="preserve">
+    <value>Write a note, at most 1,000 characters, to send the row back.</value>
+  </data>
+  <data name="RefusalUnknownArrival" xml:space="preserve">
+    <value>Choose how the person arrives.</value>
+  </data>
+  <data name="RefusalAsanaUserArrivalFixed" xml:space="preserve">
+    <value>This person has no email, or joins a person who has, so how they arrive cannot change.</value>
+  </data>
   <data name="Archived" xml:space="preserve">
     <value>Archived</value>
   </data>

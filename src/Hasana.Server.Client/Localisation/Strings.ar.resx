@@ -3378,6 +3378,27 @@
   <data name="RefusalUnknownAsanaProject" xml:space="preserve">
     <value>مشروع Asana هذا غير موجود.</value>
   </data>
+  <data name="RefusalUnknownAsanaUser" xml:space="preserve">
+    <value>مستخدم Asana غير موجود.</value>
+  </data>
+  <data name="RefusalNotMappingSigner" xml:space="preserve">
+    <value>القائد المسؤول عن اعتماد هذا المشروع وحده يستطيع ذلك.</value>
+  </data>
+  <data name="RefusalProjectHasNoTeam" xml:space="preserve">
+    <value>اختر فريقًا للمشروع أولًا.</value>
+  </data>
+  <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
+    <value>لا يوجد فريق Asana بهذا الاسم ينتظر فريقًا.</value>
+  </data>
+  <data name="RefusalMissingSendBackNote" xml:space="preserve">
+    <value>اكتب ملاحظة لا تتجاوز ١٠٠٠ حرف لإعادة الصف.</value>
+  </data>
+  <data name="RefusalUnknownArrival" xml:space="preserve">
+    <value>اختر طريقة انضمام الشخص.</value>
+  </data>
+  <data name="RefusalAsanaUserArrivalFixed" xml:space="preserve">
+    <value>ليس لهذا الشخص بريد إلكتروني أو أنه ينضم إلى شخص له بريد، فلا تتغير طريقة انضمامه.</value>
+  </data>
   <data name="Archived" xml:space="preserve">
     <value>مؤرشف</value>
   </data>

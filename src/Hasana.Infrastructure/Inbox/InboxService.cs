@@ -98,7 +98,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         InboxItem item = placed.Item;
         return new InboxItemView(item.Id, item.Kind, PersonSummary.Of(item.Actor, item.IsByAgent), item.TaskId, placed.ProjectId,
             writer.Write(new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
-                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems), language), item.CreatedAt, item.IsNew, item.SnoozedUntil, item.TeamId);
+                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.ProjectName), language), item.CreatedAt, item.IsNew, item.SnoozedUntil, item.TeamId);
     }
 
     /// <summary>The caller's items about no task or tasks they may read, and comments that stand, archived and snoozed ones too.</summary>

@@ -8,7 +8,7 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl whoever started it, or for a reminder of a date the round's Author.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, for a row sent back the signer, or for a reminder of a date the round's Author.</summary>
     public required long ActorId { get; init; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -39,6 +39,12 @@ public sealed record Notice
 
     /// <summary>How many items Asana did not share with a finished crawl; null when it shared all and for any other kind.</summary>
     public int? RefusedItems { get; init; }
+
+    /// <summary>How many rows of the Asana project mapping await the recipient; null for any other kind.</summary>
+    public int? MappingRows { get; init; }
+
+    /// <summary>The name of the Asana project whose row was sent back; null for any other kind.</summary>
+    public string? ProjectName { get; init; }
 
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>
     public NoticeStake StakeOf(long personId) =>

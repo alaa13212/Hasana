@@ -138,7 +138,7 @@
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
         NoticeKind.FileInfected => IconName.File,
-        NoticeKind.CrawlFinished or NoticeKind.CrawlFailed => IconName.Archive,
+        NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack => IconName.Archive,
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
     };
@@ -195,7 +195,7 @@
     private static string PageOf(InboxItemView item) => item switch
     {
         { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
-        { Kind: NoticeKind.CrawlFinished or NoticeKind.CrawlFailed } => RawCrawlRoutes.PAGE,
+        { Kind: NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack } => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };
 

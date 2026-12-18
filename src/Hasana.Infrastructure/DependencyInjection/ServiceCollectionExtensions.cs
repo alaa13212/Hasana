@@ -257,6 +257,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAsanaClient, AsanaClient>();
         services.AddScoped<IRawCrawlItems, RawCrawlItems>();
         services.AddScoped<IAsanaImportService, AsanaImportService>();
+        services.AddScoped<IAsanaMappingService, AsanaMappingService>();
+        services.AddScoped<IMappingSigners, MappingSigners>();
+        services.AddScoped<IMappingRows, MappingRows>();
         services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
         services.AddJob<CrawlSlice, CrawlSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();

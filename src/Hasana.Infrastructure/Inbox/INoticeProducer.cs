@@ -14,6 +14,12 @@ internal interface INoticeProducer
     /// <summary>Tells every workspace admin how a crawl of Asana ended.</summary>
     Task ProduceCrawlEndedAsync(CrawlEnding ending, CancellationToken cancellationToken);
 
+    /// <summary>Tells each signer that as many rows of the Asana project mapping await their sign-off as <paramref name="awaiting" /> counts for them, one notice for all their rows.</summary>
+    Task ProduceMappingAwaitsSignOffAsync(MappingAwaiting awaiting, CancellationToken cancellationToken);
+
+    /// <summary>Tells every workspace admin, apart from the signer, that the signer sent a row of the Asana project mapping back.</summary>
+    Task ProduceMappingSentBackAsync(MappingSentBack sentBack, CancellationToken cancellationToken);
+
     /// <summary>Tells the person of <paramref name="connection" />, which is saved with the notice, that it was made.</summary>
     Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken);
 
