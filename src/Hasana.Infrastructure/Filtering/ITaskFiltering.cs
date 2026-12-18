@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Application.Refusals;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Filtering;
@@ -8,7 +9,7 @@ internal interface ITaskFiltering
 {
     /// <summary>
     ///     The tasks that pass the filter of <paramref name="request" />, to be applied on top of what the reader may read; null when
-    ///     it asks nothing. Refuses with <see cref="Hasana.Application.Refusals.Refusal.InvalidFilter" />.
+    ///     it asks nothing. Refuses with <see cref="Refusal.InvalidFilter" />.
     /// </summary>
     Task<Expression<Func<TaskItem, bool>>?> CompileAsync(FilterRequest request, CancellationToken cancellationToken);
 }
