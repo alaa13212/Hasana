@@ -23,4 +23,7 @@ public enum LiveItemKind
 
     /// <summary>The drafts of one person, named by the person's id, which only that person watches.</summary>
     Drafts,
+
+    /// <summary>The Inbox of one person, named by the person's id, which only that person watches.</summary>
+    Inbox,
 }

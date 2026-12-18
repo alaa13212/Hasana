@@ -3267,4 +3267,58 @@
   <data name="SignInToOrganisation" xml:space="preserve">
     <value>Sign in to {0} on Hasana</value>
   </data>
+  <data name="MyTasks" xml:space="preserve">
+    <value>My tasks</value>
+  </data>
+  <data name="YourMove" xml:space="preserve">
+    <value>Your move</value>
+  </data>
+  <data name="WaitingOnOthersCount" xml:space="preserve">
+    <value>Waiting on others ({0})</value>
+  </data>
+  <data name="CompletedThisWeek" xml:space="preserve">
+    <value>Completed this week</value>
+  </data>
+  <data name="NothingYourMove" xml:space="preserve">
+    <value>Nothing is your move.</value>
+  </data>
+  <data name="NothingWaiting" xml:space="preserve">
+    <value>Nothing waits on others.</value>
+  </data>
+  <data name="NothingCompletedThisWeek" xml:space="preserve">
+    <value>Nothing completed in the last 7 days.</value>
+  </data>
+  <data name="BackToYou" xml:space="preserve">
+    <value>Back to you</value>
+  </data>
+  <data name="OwedReviewBy" xml:space="preserve">
+    <value>Your review is due {0}</value>
+  </data>
+  <data name="OwedDecisionBy" xml:space="preserve">
+    <value>Your decision is due {0}</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="NothingToday" xml:space="preserve">
+    <value>Nothing needs you today.</value>
+  </data>
+  <data name="TodayLateTask" xml:space="preserve">
+    <value>Your task, late</value>
+  </data>
+  <data name="TodayDueTask" xml:space="preserve">
+    <value>Your task, due today</value>
+  </data>
+  <data name="TodayIntake" xml:space="preserve">
+    <value>Intake past target</value>
+  </data>
+  <data name="OwedKindReview" xml:space="preserve">
+    <value>Review you owe</value>
+  </data>
+  <data name="OwedKindDecision" xml:space="preserve">
+    <value>Decision you owe</value>
+  </data>
+  <data name="InboxViewWaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
 </root>

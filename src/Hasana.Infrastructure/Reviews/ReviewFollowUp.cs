@@ -12,11 +12,12 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.MyWork;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IChangeActor actor, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, TimeProvider clock) : IReviewFollowUp
 {
     public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
@@ -25,12 +26,19 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
         bool isPaused = transition.IsAwaited && !task.IsClosed;
         if (pause is null && isPaused)
+        {
             db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
+            await places.ForgetBackAsync(task, cancellationToken);
+        }
         else if (pause is not null && !isPaused)
             await ResumeAsync(new Resumption(task, pause, transition.IsCalledOff), cancellationToken);
 
         if (transition.Return is { } back)
             await ReturnAsync(task, back, cancellationToken);
+
+        bool isBack = pause is not null && !isPaused && !transition.IsCalledOff && !task.IsClosed && task.QuestionAskedById is null;
+        if (isBack)
+            await places.BringBackAsync(task, cancellationToken);
 
         bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();
         if (isReopened && (transition.Reviews.Work?.Deliverables.Any(deliverable => deliverable.PullRequest is not null) ?? false))
@@ -58,7 +66,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId));
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
-            task.Place(new AssignmentPlacement(back.TeamId));
+            task.Place(new AssignmentPlacement(back.TeamId), clock.GetUtcNow());
             task.EnterIntake(clock.GetUtcNow());
             return;
         }
@@ -68,7 +76,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = back.PersonId });
 
         await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);
-        task.Place(new AssignmentPlacement(back.TeamId, back.PersonId));
+        task.Place(new AssignmentPlacement(back.TeamId, back.PersonId), clock.GetUtcNow());
         task.LeaveIntake();
     }
 

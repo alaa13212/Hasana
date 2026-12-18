@@ -13,6 +13,20 @@ namespace Hasana.Domain.Inbox;
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
 public sealed class InboxItem
 {
+    private static readonly NoticeKind[] REQUESTER_WAITS_FOR =
+    [
+        NoticeKind.QuestionAsked, NoticeKind.Declined, NoticeKind.MergedAsDuplicate, NoticeKind.DueDateChanged, NoticeKind.DueDateExtendedPastRequested,
+        NoticeKind.WorkRejected, NoticeKind.ClosedAsRejected, NoticeKind.PullRequestClosed, NoticeKind.DecisionMade, NoticeKind.DecisionRevisionAsked,
+        NoticeKind.ProposalDeclined,
+    ];
+
+    private static readonly NoticeKind[] ASSIGNEE_WAITS_FOR =
+    [
+        NoticeKind.ReviewApproved, NoticeKind.ReviewChangesRequested, NoticeKind.ReviewRejected, NoticeKind.ReviewCommented, NoticeKind.ReviewHanded,
+        NoticeKind.ReviewDeclined, NoticeKind.DecisionMade, NoticeKind.DecisionRevisionAsked, NoticeKind.ProposalDeclined, NoticeKind.PullRequestApproved,
+        NoticeKind.PullRequestChangesRequested, NoticeKind.PullRequestClosed, NoticeKind.QuestionAnswered,
+    ];
+
     private static readonly TimeSpan THREE_HOURS = TimeSpan.FromHours(3);
     private static readonly TimeSpan ONE_DAY = TimeSpan.FromDays(1);
     private static readonly TimeSpan ONE_WEEK = TimeSpan.FromDays(7);
@@ -76,13 +90,14 @@ public sealed class InboxItem
     /// <summary>Whether the item is about a mention in the task's description.</summary>
     public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
 
-    /// <summary>The queue a notice of <paramref name="kind" /> lands in.</summary>
-    public static InboxQueue QueueOf(NoticeKind kind) => kind switch
+    /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
+    public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake) => kind switch
     {
         NoticeKind.Assigned => InboxQueue.AssignedToMe,
         NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested
             or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate => InboxQueue.TeamIntake,
         NoticeKind.ReviewRequested or NoticeKind.DecisionRequested or NoticeKind.ReviewDueSoon or NoticeKind.ReviewLate or NoticeKind.DecisionDueSoon or NoticeKind.DecisionLate => InboxQueue.ReviewsForMe,
+        _ when (stake.IsRequester && REQUESTER_WAITS_FOR.Contains(kind)) || (stake.IsAssignee && ASSIGNEE_WAITS_FOR.Contains(kind)) => InboxQueue.WaitingOnOthers,
         _ => InboxQueue.Activity,
     };
 

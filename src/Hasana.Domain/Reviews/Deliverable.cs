@@ -144,6 +144,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             ? asked
             : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
 
+    /// <summary>Whether the deliverable waits for a verdict of <paramref name="personId" />.</summary>
+    public bool IsOwedBy(long personId) => IsPending && !HasNobodyToAnswer && WaitingOn.Contains(personId);
+
     /// <summary>Whether the Review due date passed while the current round waits for someone.</summary>
     public bool IsReviewLate(DateOnly today) => IsPending && !HasNobodyToAnswer && today > CurrentRound.DueDate;
 

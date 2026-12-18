@@ -144,4 +144,7 @@
   <data name="FileInfected" xml:space="preserve">
     <value>Malware was found in {4}, which you uploaded to {1}. The file is blocked</value>
   </data>
+  <data name="QuestionAnswered" xml:space="preserve">
+    <value>{0} answered the question on {1}</value>
+  </data>
 </root>

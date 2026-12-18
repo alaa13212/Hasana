@@ -144,4 +144,7 @@
   <data name="FileInfected" xml:space="preserve">
     <value>وُجد برنامج ضار في الملف {4} الذي رفعته إلى {1}، فحُظر الملف</value>
   </data>
+  <data name="QuestionAnswered" xml:space="preserve">
+    <value>أجاب {0} عن السؤال المطروح على المهمة {1}</value>
+  </data>
 </root>

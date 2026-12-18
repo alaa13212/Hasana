@@ -5,6 +5,9 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
@@ -15,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, INoticeProducer notices, IMyTaskPlaces places, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -41,9 +44,10 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         Comment? added = null;
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async _ =>
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             added = await writer.AddAsync(form, cancellationToken);
+            await AnswerAsync(task, added, cancellationToken);
             await drafts.ClearAsync(form.TaskId, DraftKind.Comment, cancellationToken);
         }, cancellationToken);
         return added!.Id;
@@ -68,6 +72,19 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             if (comment.IsDeleted)
                 comment.Restore();
         }, cancellationToken);
+
+    /// <summary>Takes a comment of the Requester as the answer to an open question, which brings the task back to its assignee.</summary>
+    private async Task AnswerAsync(TaskItem task, Comment comment, CancellationToken cancellationToken)
+    {
+        if (task.QuestionAskedById is null || task.RequesterId != comment.AuthorId)
+            return;
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        await notices.ProduceAnswerAsync(task, comment, cancellationToken);
+        task.QuestionAskedById = null;
+        if (!await db.OpenDueDatePauses.AnyAsync(pause => pause.TaskId == task.Id, cancellationToken))
+            await places.BringBackAsync(task, cancellationToken);
+    }
 
     /// <summary>Changes a comment the caller wrote, refused as <see cref="FindOwnAsync" /> refuses.</summary>
     private async Task ChangeOwnAsync(long commentId, Action<Comment> change, CancellationToken cancellationToken)

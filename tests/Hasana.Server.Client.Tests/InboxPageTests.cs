@@ -32,10 +32,10 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.Activity
-                ? [.. DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind) == queue),
+                ? [.. DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue),
                    new InboxItemView(4, NoticeKind.AgentConnected, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,
                        "Desk helper was connected to your account", DefaultServerAnswers.POSTED, true)]
-                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToArray());
+                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
         navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity, 4));
 
@@ -80,16 +80,16 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Inbox", "Assigned to me", "Team intake", "Reviews for me", "Activity", "Snoozed", "Archive", "Mark all as seen", "Archive", "Snooze")]
-    [InlineData("ar", "الوارد", "المسندة إليّ", "طلبات الفريق", "مراجعات بانتظاري", "النشاط", "المؤجلة", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
-    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string teamIntake, string reviews, string activity, string snoozed, string archived, string markSeen, string archive, string snooze)
+    [InlineData("en", "Inbox", "Assigned to me", "Team intake", "Reviews for me", "Waiting on others", "Activity", "Snoozed", "Archive", "Mark all as seen", "Archive", "Snooze")]
+    [InlineData("ar", "الوارد", "المسندة إليّ", "طلبات الفريق", "مراجعات بانتظاري", "بانتظار الآخرين", "النشاط", "المؤجلة", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
+    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string teamIntake, string reviews, string waiting, string activity, string snoozed, string archived, string markSeen, string archive, string snooze)
     {
         UseLanguage(code);
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
-        Assert.Equal([assigned, teamIntake, reviews, activity, snoozed, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
+        Assert.Equal([assigned, teamIntake, reviews, waiting, activity, snoozed, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
         Assert.Equal(markSeen, page.Find("#mark-seen").TextContent);
         Assert.Equal(archive, page.Find("#archive-1").TextContent.Trim());
         Assert.Equal(snooze, page.Find("#snooze-1").TextContent.Trim());
@@ -118,7 +118,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         {
             bool isSeen = Server.CallsTo<IInboxService>(service => service.MarkSeenAsync(0, default)).Count > 0;
             InboxItemView[] items = [DefaultServerAnswers.INBOX_ITEMS[0], DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2] with { IsNew = !isSeen }];
-            return Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, items.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToArray();
+            return Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, items.Count(item => InboxItem.QueueOf(item.Kind, default) == queue && item.IsNew))).ToArray();
         });
         IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.Activity, 3));
 
@@ -313,7 +313,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.TeamIntake
                 ? [new InboxItemView(5, NoticeKind.LeftTeam, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, null, "Omar Salem left Art", DefaultServerAnswers.POSTED, true, TeamId: 1)]
-                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToArray());
+                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
         Show(InboxPage.PathOf(InboxView.TeamIntake, 5));

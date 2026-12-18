@@ -249,7 +249,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
 
         foreach (TestWorkspace.Member told in new[] { _huda, _lead })
         {
-            InboxItemView notice = Assert.Single(await ItemsAsync(told, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDateExtendedPastRequested && item.TaskId == task);
+            InboxItemView notice = Assert.Single(await ItemsAsync(told, told == _huda ? InboxQueue.WaitingOnOthers : InboxQueue.Activity), item => item.Kind == NoticeKind.DueDateExtendedPastRequested && item.TaskId == task);
             Assert.DoesNotContain("Sara", notice.Text);
         }
     }
@@ -268,7 +268,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await RequestAsync(ender);
         await VerdictAsync(ender, Verdict.RequestChanges);
 
-        Assert.Single(await ItemsAsync(ender, InboxQueue.Activity), item => item.Kind == NoticeKind.DueDateExtendedPastRequested);
+        Assert.Single(await ItemsAsync(ender, isLead ? InboxQueue.Activity : InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.DueDateExtendedPastRequested);
     }
 
     [Theory]
@@ -386,15 +386,15 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await RequestAsync(_sara);
         await VerdictAsync(_sara, Verdict.Reject);
         Assert.Equal(WorkStatus.ReviewRejected, (await DetailAsync()).Status);
-        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.WorkRejected);
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.WorkRejected);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.RejectedWorkNotCompleted, () => StatusAsync(WorkStatus.Done));
         await StatusAsync(WorkStatus.InProgress);
         await TestWorkspace.AssertRefusedAsync(Refusal.RejectedWorkNotCompleted, () => StatusAsync(WorkStatus.Done));
-        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.WorkRejected);
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.WorkRejected);
 
         await StatusAsync(WorkStatus.Rejected);
-        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.ClosedAsRejected);
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.ClosedAsRejected);
     }
 
     [Fact]
@@ -415,7 +415,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await _mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = video.Id }, Ct);
 
         Assert.Equal(WorkStatus.ReviewRejected, (await DetailAsync()).Status);
-        Assert.Single(await ItemsAsync(_huda, InboxQueue.Activity), item => item.Kind == NoticeKind.WorkRejected);
+        Assert.Single(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.WorkRejected);
     }
 
     [Fact]

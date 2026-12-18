@@ -43,6 +43,8 @@ using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Email;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Application.MyWork;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Invites;
 using Hasana.Infrastructure.Jobs;
@@ -168,6 +170,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxService, InboxService>();
+        services.AddScoped<IMyTaskPlaces, MyTaskPlaces>();
+        services.AddScoped<IOwedAnswers, OwedAnswers>();
+        services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IRichText, RichTextService>();
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();

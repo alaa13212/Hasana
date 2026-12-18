@@ -50,7 +50,7 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
         LiveItemKind.Intake => intake.GetIntakeAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.ProjectFields => fields.GetProjectFieldsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.ProjectTags => tags.GetProjectTagsAsync(item.Id, Context.ConnectionAborted),
-        LiveItemKind.Drafts when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,
+        LiveItemKind.Drafts or LiveItemKind.Inbox when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,
         _ => throw new HubException(WATCH_REFUSED),
     };
 }

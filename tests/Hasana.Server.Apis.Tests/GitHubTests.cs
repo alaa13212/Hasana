@@ -595,7 +595,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task<IReadOnlyList<ActivityView>> FeedAsync() => _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
 
-    private Task<IReadOnlyList<InboxItemView>> ItemsAsync(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
+    private Task<IReadOnlyList<InboxItemView>> ItemsAsync(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct);
 
     private async Task DeliverAsync(string payload, FakePullRequest pull) =>
         (await PostAsync(new Delivery(payload, pull, FakeGitHub.WEBHOOK_SECRET))).EnsureSuccessStatusCode();

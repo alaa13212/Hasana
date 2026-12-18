@@ -49,6 +49,9 @@ public sealed class DecisionRequest : ITaskScoped
     /// <summary>Whether a decision is recorded.</summary>
     public bool IsDecided => CurrentRound.Outcome is DecisionOutcome.OptionPicked or DecisionOutcome.Answered or DecisionOutcome.Declined;
 
+    /// <summary>Whether the request waits for the decision of <paramref name="personId" />.</summary>
+    public bool IsOwedBy(long personId) => IsWaiting && CurrentRound.DeciderId == personId;
+
     /// <summary>Starts the next round, asking <paramref name="terms" />.</summary>
     public void Ask(DecisionTerms terms, DecisionStart start)
     {

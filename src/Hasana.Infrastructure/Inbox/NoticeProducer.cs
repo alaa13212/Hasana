@@ -83,6 +83,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, [task.RequesterId!.Value])], cancellationToken);
     }
 
+    public async Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken)
+    {
+        long[] told = new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Distinct()
+            .Where(personId => !answer.Mentions.Any(mention => mention.Kind == MentionKind.Person && mention.TargetId == personId))
+            .ToArray();
+        Notice notice = new() { Kind = NoticeKind.QuestionAnswered, ActorId = answer.AuthorId, TaskId = task.Id, At = answer.CreatedAt, Comment = answer };
+        await DeliverAsync([new Delivery(notice, told)], cancellationToken);
+    }
+
     public async Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken)
     {
         long actorId = actor.RequirePersonId();
@@ -292,13 +301,14 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         List<Person> active = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Id) && person.DeactivatedAt == null).ToListAsync(cancellationToken);
         foreach (Delivery delivery in deliveries)
         {
+            TaskItem? task = delivery.Notice.TaskId is { } taskId ? await db.Tasks.FindAsync([taskId], cancellationToken) : null;
             List<Person> recipients = active.Where(person => (delivery.ShouldIncludeActor || person.Id != delivery.Notice.ActorId) && delivery.PersonIds.Contains(person.Id)).ToList();
             if (recipients.Count == 0)
                 continue;
 
             bool isByAgent = !delivery.ShouldIncludeActor && actor.IsAgent && delivery.Notice.ActorId == actor.PersonId;
             foreach (INoticeChannel channel in channels)
-                await channel.DeliverAsync(delivery.Notice with { IsByAgent = isByAgent }, recipients, cancellationToken);
+                await channel.DeliverAsync(delivery.Notice with { IsByAgent = isByAgent, RequesterId = task?.RequesterId, AssigneeId = task?.AssigneeId }, recipients, cancellationToken);
         }
     }
 

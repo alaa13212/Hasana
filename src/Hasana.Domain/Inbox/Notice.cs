@@ -17,6 +17,12 @@ public sealed record Notice
     /// <summary>The task the notice is about; null for a notice about a new connection or a departure.</summary>
     public long? TaskId { get; init; }
 
+    /// <summary>The id of the task's Requester when the notice was produced; null for none.</summary>
+    public long? RequesterId { get; init; }
+
+    /// <summary>The id of the task's assignee when the notice was produced; null for none.</summary>
+    public long? AssigneeId { get; init; }
+
     /// <summary>The new connection the notice is about, which may not be saved yet; null for any other kind.</summary>
     public AgentConnection? AgentConnection { get; init; }
 

@@ -501,7 +501,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
 
         await VerdictAsync(_omar, (verdict, "Words"));
 
-        InboxItemView item = Assert.Single(await Inbox(_sara).GetItemsAsync(InboxQueue.Activity, Ct));
+        InboxItemView item = Assert.Single(await Inbox(_sara).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct));
         Assert.Equal((kind, _task, text), (item.Kind, item.TaskId, item.Text));
         Assert.Empty(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
         Assert.Empty(await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct));

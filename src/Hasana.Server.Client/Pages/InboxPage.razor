@@ -1,6 +1,8 @@
 @attribute [Route(InboxPage.ROUTE)]
 @inherits ActingComponentBase
 @using Hasana.Application.Inbox
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Inbox
 @inject IInboxService Inbox
 @inject NavigationManager Navigation
@@ -125,6 +127,7 @@
         InboxView.AssignedToMe => InboxQueue.AssignedToMe,
         InboxView.TeamIntake => InboxQueue.TeamIntake,
         InboxView.ReviewsForMe => InboxQueue.ReviewsForMe,
+        InboxView.WaitingOnOthers => InboxQueue.WaitingOnOthers,
         InboxView.Activity => InboxQueue.Activity,
         _ => null,
     };
@@ -137,6 +140,13 @@
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
     };
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null
+        ? []
+        : [new(LiveItemKind.Inbox, Me.Id), .. (_items ?? []).Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id))];
 
     protected override async Task OnParametersSetAsync()
     {

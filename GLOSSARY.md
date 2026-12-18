@@ -141,7 +141,7 @@ _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that ke
 What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
 
 **Ask requester**:
-Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake.
+Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake. The question is unanswered, and the task waits on the Requester, until the Requester comments on it or the task closes; the answer is told to the assignee and whoever asked.
 
 **Decline**:
 Turning an Intake item down with a reason; the task becomes Rejected and its Requester is told.
@@ -280,7 +280,7 @@ A person who receives a task's updates and reads it whatever its projects' visib
 _Avoid_: Collaborator
 
 **Live-update watch**:
-A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags or their own drafts is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags their own drafts or their own Inbox is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
@@ -320,8 +320,20 @@ _Avoid_: Notification, alert
 **Inbox**:
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
+**My Tasks**:
+A member's own page of the tasks assigned to them and the tasks whose Work review verdict or decision they owe, grouped into Your move, Waiting on others (folded) and Completed this week, the tasks assigned to them that closed in the last 7 days.
+
+**Your move**:
+The part of My Tasks where the member must act: every task they owe a verdict or decision on, and every open task assigned to them that does not wait on others. They drag it into their own order; a task newly assigned or newly asked of them arrives on top. A task that returns from waiting, because a verdict arrived or its Requester answered, goes to the top marked "Back to you" until it is moved or waits again.
+
+**Waiting on others** (tasks):
+The part of My Tasks holding the tasks assigned to the member whose Due date is paused by a Work review or Decision request, or whose Requester has not yet answered Ask requester.
+
+**Today strip**:
+The list at the top of Home of what the member should see to today: their tasks late or due today (not paused ones), the verdicts and decisions they owe that are due today or overdue, and the items past the Triage target in the Intake of teams they lead or dispatch for directly.
+
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, for unrouted team reviews and Decision requests, for items past the Triage target, for the dates of unrouted team reviews and decisions, and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision and reminders of their dates, and Activity for new agent connections of their own, files they uploaded that were found infected, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, for questions, Declines, merges and Due date changes on a task they requested, and for Due dates passing the Requested date on a task in a team they lead, for late reviews and Decision requests they asked for, and for rejected work on a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, for unrouted team reviews and Decision requests, for items past the Triage target, for the dates of unrouted team reviews and decisions, and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision and reminders of their dates, Waiting on others for what happens on a task they requested (questions, Declines, merges, rejected work, Due date changes, decisions and a closed Pull request) and for verdicts, decisions, Pull request reviews and answers on a task assigned to them, and Activity for everything else, such as new agent connections of their own, files they uploaded that were found infected, mentions of them or of a team they lead or dispatch, decisions and answers they asked for on another's task, Due dates passing the Requested date on a task in a team they lead, and late reviews and Decision requests they asked for.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.

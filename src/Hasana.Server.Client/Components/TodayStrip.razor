@@ -1,0 +1,70 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.MyWork
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
+@inject IMyWorkService MyWork
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="today" Heading="@Localizer["Today"]" Class="max-w-3xl">
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="Line" Id="today-list" Items="_lines" EmptyText="@Localizer["NothingToday"]" ItemKey="line => line.Id" ItemId="line => line.Id" ItemClass="@(_ => "row-linked")">
+        <ItemTemplate Context="line">
+            <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                <a class="row-link font-medium" href="@line.Href"><UserText Text="@line.Name"/></a>
+                <p class="text-muted text-sm flex flex-wrap items-center gap-x-2">
+                    <span>@line.What</span>
+                    @if (line.TeamName is { } team)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <UserText Text="@team"/>
+                    }
+                    @if (line.DueDate is { } due)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <span>@due.ToShortDate()</span>
+                    }
+                </p>
+            </div>
+            @if (line.IsLate)
+            {
+                <LateBadge/>
+            }
+        </ItemTemplate>
+    </ItemList>
+</PageSection>
+
+@code {
+    private IReadOnlyList<Line>? _lines;
+    private TodayView? _view;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null || _view is null
+        ? []
+        :
+        [
+            new(LiveItemKind.Inbox, Me.Id),
+            .. _view.Tasks.Select(task => task.TaskId).Concat(_view.Answers.Select(answer => answer.TaskId)).Distinct().Select(id => new LiveItem(LiveItemKind.Task, id)),
+            .. _view.Intake.Select(item => item.TeamId).Distinct().Select(id => new LiveItem(LiveItemKind.Intake, id)),
+        ];
+
+    /// <summary>Reads the strip again after the task beside it changed.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _view = await MyWork.GetTodayAsync(cancellationToken);
+        _lines =
+        [
+            .. _view.Tasks.Select(task => new Line($"today-task-{task.TaskId}", task.Name, Home.PathOf(task.TaskId), Localizer[task.IsLate ? "TodayLateTask" : "TodayDueTask"], task.DueDate, task.IsLate)),
+            .. _view.Answers.Select(answer => new Line($"today-{answer.Kind.ToString().ToLowerInvariant()}-{answer.TaskId}", answer.Name, Home.PathOf(answer.TaskId), Localizer.Name(answer.Kind), answer.DueDate, answer.IsLate)),
+            .. _view.Intake.Select(item => new Line($"today-intake-{item.TaskId}", item.Name, IntakePage.PathOf(item.TeamId, item.TaskId), Localizer["TodayIntake"], null, true, item.TeamName)),
+        ];
+    }
+
+    private sealed record Line(string Id, string Name, string Href, string What, DateOnly? DueDate, bool IsLate, string? TeamName = null);
+}

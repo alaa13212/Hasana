@@ -508,7 +508,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         await DecideAsync(_omar, DecisionOutcome.Declined);
 
         Assert.Equal(NoticeKind.ProposalDeclined, Assert.Single(await ItemsAsync(_mona, InboxQueue.Activity)).Kind);
-        Assert.Equal(NoticeKind.ProposalDeclined, Assert.Single(await ItemsAsync(_sara, InboxQueue.Activity)).Kind);
+        Assert.Equal(NoticeKind.ProposalDeclined, Assert.Single(await ItemsAsync(_sara, InboxQueue.WaitingOnOthers)).Kind);
         Assert.Empty(await ItemsAsync(_omar, InboxQueue.Activity));
     }
 

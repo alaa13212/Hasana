@@ -64,6 +64,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
+    public DbSet<MyTaskPlace> MyTaskPlaces => Set<MyTaskPlace>();
+
     public DbSet<SubtaskSection> SubtaskSections => Set<SubtaskSection>();
 
     public DbSet<TaskHome> TaskHomes => Set<TaskHome>();

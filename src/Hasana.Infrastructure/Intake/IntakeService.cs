@@ -91,6 +91,8 @@ internal sealed class IntakeService(
             Comment question = await comments.AddAsync(new NewCommentForm { TaskId = task.Id, Body = form.Question }, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.AskedRequester));
+            long asker = session.RequirePersonId();
+            task.QuestionAskedById = task.RequesterId == asker ? null : asker;
             await notices.ProduceQuestionAsync(task, question, cancellationToken);
         }, cancellationToken);
     }
