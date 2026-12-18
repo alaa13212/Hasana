@@ -1,8 +1,8 @@
 @using System.Linq.Expressions
 
-<label class="label gap-2 py-1" for="@Id">
-    <InputCheckbox id="@Id" class="@($"toggle toggle-primary {Class}")" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
-    <span class="text-base-content">
+<label class="label max-w-full gap-2 py-1 whitespace-normal" for="@Id">
+    <InputCheckbox id="@Id" class="@($"toggle toggle-primary shrink-0 {Class}")" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+    <span class="text-base-content min-w-0 wrap-anywhere">
         @if (IsTypedLabel)
         {
             <UserText Text="@Label"/>

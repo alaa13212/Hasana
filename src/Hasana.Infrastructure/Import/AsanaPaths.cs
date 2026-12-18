@@ -8,11 +8,11 @@ internal static class AsanaPaths
 {
     public const string WORKSPACES = "workspaces";
 
-    private const string TASK_FIELDS = "name,resource_subtype,approval_status,notes,html_notes,assignee.name,completed,completed_at,completed_by.name,created_at,created_by.name,"
+    private const string TASK_FIELDS = "name,resource_subtype,approval_status,notes,html_notes,assignee.name,completed,completed_at,completed_by.name,created_at,created_by,created_by.name,"
                                        + "modified_at,due_on,due_at,start_on,likes.user.name,num_likes,num_subtasks,parent.name,memberships.project.name,memberships.section.name,"
                                        + "tags.name,followers.name,custom_fields,permalink_url,dependencies";
 
-    private const string PROJECT_FIELDS = "name,notes,html_notes,archived,color,created_at,modified_at,due_on,start_on,completed,completed_at,owner.name,team.name,members.name,"
+    private const string PROJECT_FIELDS = "name,notes,html_notes,archived,color,created_at,modified_at,due_on,start_on,completed,completed_at,owner,owner.name,team.name,members.name,"
                                           + "custom_field_settings.custom_field.name,privacy_setting";
 
     private const string STORY_FIELDS = "type,resource_subtype,text,html_text,created_at,created_by.name,likes.user.name,num_likes,is_pinned";
@@ -24,7 +24,7 @@ internal static class AsanaPaths
     {
         RawItemKind.Projects => Fields($"workspaces/{gid}/projects", "name,archived"),
         RawItemKind.Teams => Fields($"workspaces/{gid}/teams", "name,description,visibility"),
-        RawItemKind.Users => Fields($"workspaces/{gid}/users", "name,email,photo"),
+        RawItemKind.Users => Fields($"users?workspace={gid}", "name,email,photo"),
         RawItemKind.WorkspaceMemberships => Fields($"workspaces/{gid}/workspace_memberships", "user.name,is_active,is_guest,is_admin"),
         RawItemKind.CustomFields => Fields($"workspaces/{gid}/custom_fields", "name,type,description,enum_options.name,enum_options.color,enum_options.enabled,precision"),
         RawItemKind.Tags => Fields($"workspaces/{gid}/tags", "name,color"),

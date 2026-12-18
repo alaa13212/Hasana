@@ -100,34 +100,38 @@
                 <PageSection Id="asana-projects" Heading="@Localizer["AsanaProjects"]">
                     <ItemList TItem="AsanaProjectView" Items="_view.Projects" EmptyText="@Localizer["AsanaNoProjects"]" ItemKey="project => project.Id" ItemId="@(project => $"asana-project-{project.Id}")">
                         <ItemTemplate Context="project">
-                            <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                                <ToggleField Id="@($"include-{project.Id}")" Label="@project.Name" IsTypedLabel="true" Value="project.IsIncluded"
-                                             ValueChanged="isIncluded => IncludeAsync(project, isIncluded)" ValueExpression="() => project.IsIncluded"/>
-                                <p class="text-muted flex flex-wrap items-center gap-2 text-sm">
-                                    @if (project.IsArchived)
+                            <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-2">
+                                <div class="flex min-w-0 grow basis-60 flex-col gap-1">
+                                    <ToggleField Id="@($"include-{project.Id}")" Label="@project.Name" IsTypedLabel="true" Value="project.IsIncluded"
+                                                 ValueChanged="isIncluded => IncludeAsync(project, isIncluded)" ValueExpression="() => project.IsIncluded"/>
+                                    <p class="text-muted flex flex-wrap items-center gap-2 text-sm">
+                                        @if (project.IsArchived)
+                                        {
+                                            <span class="badge badge-ghost badge-sm">@Localizer["Archived"]</span>
+                                        }
+                                        @if (project.IsUnavailable)
+                                        {
+                                            <span class="badge badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
+                                        }
+                                        @if (project.StoredItems > 0 || project.WaitingItems > 0)
+                                        {
+                                            <span>@Localizer["AsanaProjectItems", project.StoredItems, project.WaitingItems]</span>
+                                        }
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    @if (project.StoredItems > 0)
                                     {
-                                        <span class="badge badge-ghost badge-sm">@Localizer["Archived"]</span>
+                                        <a id="@($"download-{project.Id}")" class="btn btn-sm" href="@RawCrawlRoutes.PathOf(project.Id)" download>@Localizer["Download"]</a>
+                                        @if (!IsRunning)
+                                        {
+                                            <ConfirmButton Id="@($"delete-{project.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaDelete"]" Title="@Localizer["AsanaDelete"]" OnConfirm="() => DeleteAsync(project.Id)">
+                                                <Message>@Localizer.WithUserText("AsanaDeleteMessage", project.Name)</Message>
+                                            </ConfirmButton>
+                                        }
                                     }
-                                    @if (project.IsUnavailable)
-                                    {
-                                        <span class="badge badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
-                                    }
-                                    @if (project.StoredItems > 0 || project.WaitingItems > 0)
-                                    {
-                                        <span>@Localizer["AsanaProjectItems", project.StoredItems, project.WaitingItems]</span>
-                                    }
-                                </p>
+                                </div>
                             </div>
-                            @if (project.StoredItems > 0)
-                            {
-                                <a id="@($"download-{project.Id}")" class="btn btn-sm" href="@RawCrawlRoutes.PathOf(project.Id)" download>@Localizer["Download"]</a>
-                                @if (!IsRunning)
-                                {
-                                    <ConfirmButton Id="@($"delete-{project.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaDelete"]" Title="@Localizer["AsanaDelete"]" OnConfirm="() => DeleteAsync(project.Id)">
-                                        <Message>@Localizer.WithUserText("AsanaDeleteMessage", project.Name)</Message>
-                                    </ConfirmButton>
-                                }
-                            }
                         </ItemTemplate>
                     </ItemList>
                 </PageSection>

@@ -81,6 +81,10 @@ internal sealed class FakeAsana : HttpMessageHandler
         string asked = address.AbsolutePath[API_PATH.Length..];
         if (query["parent"] is { } parent)
             asked = $"{asked}/{parent}";
+        if (asked == "users" && query["workspace"] is { } workspaceGid)
+            asked = $"workspaces/{workspaceGid}/users";
+        else if (asked.EndsWith("/users", StringComparison.Ordinal) && query["limit"] is not null)
+            return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
 
         _asked.Enqueue(asked);
         AuthenticationHeaderValue? token = request.Headers.Authorization;
