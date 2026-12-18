@@ -6,7 +6,6 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
@@ -36,6 +35,22 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             At = clock.GetUtcNow(),
         };
         await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
+    }
+
+    public async Task ProduceMappingAwaitsSignOffAsync(MappingAwaiting awaiting, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        List<Delivery> deliveries = awaiting.RowsBySigner.GroupBy(signer => signer.Value, signer => signer.Key)
+            .Select(group => new Delivery(new Notice { Kind = NoticeKind.MappingAwaitsSignOff, ActorId = awaiting.ActorId, MappingRows = group.Key, At = now }, group.ToArray(), awaiting.ShouldIncludeActor))
+            .ToList();
+        await DeliverAsync(deliveries, cancellationToken);
+    }
+
+    public async Task ProduceMappingSentBackAsync(MappingSentBack sentBack, CancellationToken cancellationToken)
+    {
+        long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.MappingSentBack, ActorId = sentBack.SignerId, AsanaProjectId = sentBack.ProjectId, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, admins)], cancellationToken);
     }
 
     public async Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken)
@@ -268,15 +283,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         (await db.ReadRoutersAsync([teamId], exceptPersonId, cancellationToken))[teamId];
 
     /// <summary>The leads of <paramref name="teamId" />, or of the nearest team above it that has one.</summary>
-    private async Task<long[]> TeamLeadsForAsync(long teamId, CancellationToken cancellationToken)
-    {
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        long[] teams = tree.AncestorsOf(teamId).Prepend(teamId).ToArray();
-        List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => teams.Contains(membership.TeamId) && membership.Role == TeamRole.Lead && membership.Person.DeactivatedAt == null)
-            .ToListAsync(cancellationToken);
-        return TeamRoutingExtensions.NearestLeadsOf(teams, seats);
-    }
+    private async Task<long[]> TeamLeadsForAsync(long teamId, CancellationToken cancellationToken) =>
+        (await db.ReadNearestLeadsAsync([teamId], cancellationToken))[teamId];
 
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
     {

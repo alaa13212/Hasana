@@ -37,6 +37,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<AsanaProject> AsanaProjects => Set<AsanaProject>();
 
+    public DbSet<ProjectMapping> ProjectMappings => Set<ProjectMapping>();
+
+    public DbSet<AsanaUser> AsanaUsers => Set<AsanaUser>();
+
     public DbSet<RawItem> RawItems => Set<RawItem>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();

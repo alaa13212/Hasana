@@ -156,4 +156,10 @@
   <data name="QuestionAnswered" xml:space="preserve">
     <value>أجاب {0} عن السؤال المطروح على المهمة {1}</value>
   </data>
+  <data name="MappingAwaitsSignOff" xml:space="preserve">
+    <value>صفوف مشاريع Asana بانتظار اعتمادك: {6}</value>
+  </data>
+  <data name="MappingSentBack" xml:space="preserve">
+    <value>أعاد {0} ربط مشروع Asana ‏{7} للمراجعة</value>
+  </data>
 </root>

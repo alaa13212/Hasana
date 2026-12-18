@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>Fetches the next items of the running crawl into storage and queues the slice after them, later when Asana asks to be left alone.</summary>
-internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IAttachmentStorage storage, IRawCrawlItems items, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<CrawlSliceHandler> logger) : IJobHandler<CrawlSlice>
+internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IAttachmentStorage storage, IRawCrawlItems items, IMappingRows mappingRows, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<CrawlSliceHandler> logger) : IJobHandler<CrawlSlice>
 {
     /// <summary>How many items one job fetches before it leaves the queue to others.</summary>
     private const int ITEMS_PER_SLICE = 20;
@@ -349,6 +349,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         int round = import.Round;
         await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
         await items.RemoveUnusedSharedAsync(cancellationToken);
+        await mappingRows.AddAsync(import.StartedById!.Value, cancellationToken);
         await EndAsync(import, null, cancellationToken);
     }, cancellationToken);
 

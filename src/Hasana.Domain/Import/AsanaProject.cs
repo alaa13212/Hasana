@@ -22,4 +22,7 @@ public sealed class AsanaProject
     public bool IsUnavailable { get; set; }
 
     public List<RawItem> Items { get; set; } = new();
+
+    /// <summary>The project's row of the mapping; null until a crawl that took the project finishes.</summary>
+    public ProjectMapping? Mapping { get; set; }
 }

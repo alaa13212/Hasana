@@ -137,4 +137,10 @@ public enum NoticeKind
 
     /// <summary>The Requester answered a question the recipient asked, or one on a task assigned to the recipient.</summary>
     QuestionAnswered,
+
+    /// <summary>Rows of the Asana project mapping await the recipient's sign-off.</summary>
+    MappingAwaitsSignOff,
+
+    /// <summary>A signer sent a row of the Asana project mapping back.</summary>
+    MappingSentBack,
 }

@@ -132,6 +132,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     [InverseProperty(nameof(TaskAncestor.Task))]
     public List<TaskAncestor> Ancestors { get; set; } = new();
 
+    /// <summary>Every subtask below the task, at any depth.</summary>
+    [InverseProperty(nameof(TaskAncestor.Ancestor))]
+    public List<TaskAncestor> Descendants { get; set; } = new();
+
     public TaskItem? Parent { get; set; }
 
     public SubtaskSection? Section { get; set; }

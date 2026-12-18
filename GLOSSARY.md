@@ -201,7 +201,7 @@ A project a person keeps in their own menu, under Work; a pin is theirs alone an
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee, Followers and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it. The decider of a Decision request reads them in that way from being asked until the request is withdrawn. While a team review or team Decision request is unrouted, that team's leads and Dispatchers (and those of teams above) read the task and its subtasks in the same way.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project; and by its Followers, who read its subtasks at any depth and its parent tasks up to the top, and nothing else of those parents or their projects. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it. The decider of a Decision request reads them in that way from being asked until the request is withdrawn. While a team review or team Decision request is unrouted, that team's leads and Dispatchers (and those of teams above) read the task and its subtasks in the same way.
 
 **Section**:
 A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
@@ -236,11 +236,11 @@ Text with formatting, such as a task's description, stored as CommonMark Markdow
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A saved description or Comment that holds a Mention of a person new to it makes that person a Follower. Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
 _Avoid_: Tag, @-name
 
 **Comment**:
-Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved; its author can delete and restore it, a workspace admin restores anyone's from the deleted list, and a deleted comment shows only to its author.
+Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, and make the people they name Followers; its author can delete and restore it, a workspace admin restores anyone's from the deleted list, and a deleted comment shows only to its author.
 _Avoid_: Reply, Note
 
 **Activity history**:
@@ -276,7 +276,7 @@ The first Due date the team committed to, kept when the Due date is pushed by ha
 The people a task has passed through by hand-off, from its Requester to its assignee, each hand-off adding the one who made it, also when it goes back to a team already there; Forwards, returns, Claims and assignments inside a team or by someone else than the assignee add nobody. The person just before the assignee decides which Review types the task offers. When a Work review is approved and they, or someone of the team they handed the task off from, are among those who approved, the task returns to them instead of completing, and their hand-off link and every later one close; it goes to that team's Intake when they are deactivated or no longer in it. A task nobody handed off completes on approval as the project says, and answering a Decision request returns nothing. A round approved as it is submitted, by Stale approvals, approves the review anew. Once the review has returned the task, its reviewers may ask a Review type again or change the request, so long as they no longer name themselves; one still waited on, or a Required reviewer, does not change it. Nobody approves their own submission.
 
 **Follower**:
-A person who receives a task's updates and reads it whatever its projects' visibility. Anyone who may read a task can follow it or stop, only for themselves; its Requester, whoever is assigned it and whoever hands it off start following it then.
+A person who receives a task's updates and reads it, its subtasks at any depth and its parent tasks up to the top whatever its projects' visibility, however they came to follow. Anyone who may read a task can follow it or stop, only for themselves; its Requester, whoever is assigned it and whoever hands it off start following it then, and so does any active person, a guest too, whom a Mention new to a saved description or Comment names, an agent's save as much as a person's. A Mention kept by a later edit, removed again, in a draft, of a team or of a deactivated person makes nobody follow, and deleting the Comment does not unfollow.
 _Avoid_: Collaborator
 
 **Live-update watch**:
@@ -462,8 +462,17 @@ A few Asana projects imported into the live workspace to check the mapping befor
 _Avoid_: Test import, sample import
 
 **Skipped project**:
-An Asana project left out of the bulk import, usually old and untouched, that a workspace admin may import later or leave behind.
+An Asana project a workspace admin unticked before the crawl, so it is neither crawled nor imported; ticking it and crawling again brings it in later, fresh.
 _Avoid_: Ignored project
+
+**Project row**:
+A crawled Asana project's row of the mapping: the Hasana team it goes to, prefilled with the best match of its Asana team's name, and where its sign-off stands. Every crawled project has one; a later crawl adds rows for new projects and keeps the rest.
+
+**Sign-off**:
+A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. Only a workspace admin changes a row's team, which clears its sign-off. It is advisory: it never blocks a trial or bulk import. Each signer has one Inbox notice that counts the rows awaiting them and goes when none do; a row sent back is told to the workspace admins until it is signed or moved.
+
+**People table**:
+The Asana users of the crawl, each joining the Hasana person with the same email (ignoring case) or arriving as a new person who awaits sign-in or an invite, or arrives deactivated. Guests, leavers and users with no email arrive deactivated; one matching a deactivated person stays deactivated.
 
 **Raw crawl**:
 The copy of Asana's data and files exactly as fetched, kept for workspace admins to download, one project at a time with the teams, users, custom fields and tags every project uses, until one of them deletes it. What those projects share goes with the last project's data. A link to a cloud drive is kept without its file.
