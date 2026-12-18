@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Comments;
 
-/// <summary>A person's like of a comment, kept for a later phase and shown nowhere yet.</summary>
+/// <summary>A person's like of a comment, stored hidden and shown nowhere.</summary>
 [PrimaryKey(nameof(CommentId), nameof(PersonId))]
 [Index(nameof(PersonId))]
 public sealed class CommentLike : IWorkRecord

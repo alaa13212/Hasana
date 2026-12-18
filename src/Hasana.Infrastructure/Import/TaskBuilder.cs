@@ -39,7 +39,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     }
 
     /// <summary>The id of the section of the project that Asana puts the task in; null for none.</summary>
-    public long? SectionOf(JsonObject task)
+    private long? SectionOf(JsonObject task)
     {
         string? sectionGid = task["memberships"].RecordsOf().FirstOrDefault(membership => membership["project"].GidOf() == scope.ProjectGid)?["section"].GidOf();
         return sectionGid is not null && scope.SectionIds.TryGetValue(sectionGid, out long id) ? id : null;

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A person's like of a task, kept for a later phase and shown nowhere yet.</summary>
+/// <summary>A person's like of a task, stored hidden and shown nowhere.</summary>
 [PrimaryKey(nameof(TaskId), nameof(PersonId))]
 [Index(nameof(PersonId))]
 public sealed class TaskLike : ITaskScoped

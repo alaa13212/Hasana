@@ -26,12 +26,6 @@ public sealed class ImportLoad
     /// <summary>The projects the load brings in, in the order it brings them.</summary>
     public List<ImportLoadProject> Projects { get; set; } = new();
 
-    /// <summary>Whether the load is still bringing projects in.</summary>
-    public bool IsRunning => State == ImportLoadState.Running;
-
-    /// <summary>Whether the load leaves everything it added in Hasana.</summary>
-    public bool IsKept => State == ImportLoadState.Finished;
-
     /// <summary>Ends the running load in <paramref name="state" />.</summary>
     public void End(ImportLoadState state, DateTimeOffset now)
     {

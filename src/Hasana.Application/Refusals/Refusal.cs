@@ -723,7 +723,7 @@ public enum Refusal
     /// <summary>The Asana user has no email or joins a person who has one, so how they arrive cannot change.</summary>
     AsanaUserArrivalFixed,
 
-    /// <summary>A load of the crawl into Hasana is running, so nothing of the import changes until it ends.</summary>
+    /// <summary>A load of the crawl into Hasana is running.</summary>
     ImportRunning,
 
     /// <summary>No crawl has finished, so there is nothing to load.</summary>

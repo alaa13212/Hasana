@@ -30,7 +30,7 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
         string[] wanted = arriving.Select(person => person.Email).ToArray();
         Dictionary<string, long> existing = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Email)).ToDictionaryAsync(person => person.Email, person => person.Id, cancellationToken);
         DateTimeOffset now = clock.GetUtcNow();
-        Dictionary<string, Person> made = arriving.Where(person => !existing.ContainsKey(person.Email)).ToDictionary(person => person.Email, person => person.ToNewPerson(now));
+        Dictionary<string, Person> made = arriving.Where(person => !existing.ContainsKey(person.Email)).DistinctBy(person => person.Email).ToDictionary(person => person.Email, person => person.ToNewPerson(now));
         db.People.AddRange(made.Values);
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();

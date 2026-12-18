@@ -4,8 +4,7 @@ namespace Hasana.Infrastructure.Changes;
 internal interface IImportedWork
 {
     /// <summary>
-    ///     Saves new rows of the load with the id <paramref name="loadId" /> with everything attached to them, then forgets them, so a load of any size holds a
-    ///     batch at a time; throws <see cref="Import.ImportEndedException" /> unless the load is running.
+    ///     Saves new rows of the load with the id <paramref name="loadId" /> with everything attached to them, then forgets them; throws <see cref="Import.ImportEndedException" /> unless the load is running.
     /// </summary>
     Task AddAsync(long loadId, IReadOnlyList<object> rows, CancellationToken cancellationToken);
 
