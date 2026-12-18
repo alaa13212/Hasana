@@ -1,6 +1,6 @@
 # Moving from Asana
 
-How an organisation moves its work from Asana to Hasana. A workspace admin runs it on the **Import from Asana** page (`/admin/import`); team leads sign off their teams' projects there. Nothing the import does tells anyone: no notification, no email.
+How an organisation moves its work from Asana to Hasana. A workspace admin runs it on the **Import from Asana** page (`/admin/import`); team leads sign off their teams' projects there. The import tells people almost nothing: nobody is told of the assignments, follows, mentions or comments it brings in, and no email goes out. Workspace admins get one notice when a load finishes or fails, and signers get the sign-off notices described below.
 
 Hasana reads Asana and never writes to it.
 
@@ -51,7 +51,7 @@ Fix what the trial shows (teams, team names, the people table), remove the trial
 
 Pick the week's end. Tell everyone in Asana and by email:
 
-- Asana stops being used for new work from the freeze, until the weekend load is finished.
+- Asana stops being used for new work from the freeze. It stays read-only after the load, until the admin switches it off.
 - Hasana is the place from the Monday that follows.
 - What to do about work done in Asana after the freeze (see [after the load](#after-the-load)).
 
@@ -70,18 +70,18 @@ A failed load removes what it added. Fix the cause (the page shows it; a refused
 
 ## After the load
 
-- **Invites.** No import sends an invite. People who arrive with no sign-in yet appear on the **People** page; an admin sends invites from there, when ready. With a [sign-in provider](sign-in-google-workspace.md), people simply sign in.
+- **Invites.** No import sends an invite. People who arrive with no sign-in yet are on the import page's People from Asana list; an admin sends invites from **Invite people** (`/invites`), when ready. With a [sign-in provider](sign-in-google-workspace.md), people simply sign in.
 - **Work done in Asana after the freeze is redone in Hasana by hand.** There is no second bulk import.
 - **Asana stays read-only until the admin switches it off.** Keep it for reference until you are sure.
 
 ## Later projects
 
-A project you skipped, or created in Asana later, can be imported on its own after the bulk import. Tick it, crawl again, then use **Import a project on its own**. It is imported fresh. A task already imported through another project only gains this project as another home; its content is not changed. A failed or stopped later import removes what it added, but **one that finished stays and cannot be removed.**
+A project you skipped, or created in Asana later, can be imported on its own after the bulk import. Tick it, crawl again, then use **Import** under **Import a project on its own**. It is imported fresh. A task already imported through another project only gains this project as another home; its content is not changed. A failed or stopped later import removes what it added, but **one that finished stays and cannot be removed.**
 
 ## Imported people
 
 - They are never removed by Stop, Remove trial or a failed load. Deactivate one if needed.
-- They cannot sign in until they have a way: sign-in provider, or an invite from the People page.
+- They cannot sign in until they have a way: a sign-in provider, or an invite from **Invite people**.
 
 ## Close the import
 

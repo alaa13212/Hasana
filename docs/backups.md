@@ -33,7 +33,7 @@ Use the store's own tools: versioning or replication of the bucket or container,
 
 ## Restore
 
-Restore into an install running the same Hasana release as the backup, or an older one, never a newer one: a newer database makes an older container refuse to start.
+Restore into an install running the same Hasana release as the backup, or a newer one, which migrates the restored database on start. Never an older one: it refuses to start on a database whose schema is newer than it knows.
 
 1. Stop Hasana, leaving the database up: `docker compose stop hasana`.
 2. Restore the database. To replace an existing one:
@@ -47,7 +47,7 @@ Restore into an install running the same Hasana release as the backup, or an old
 
    ```sh
    docker run --rm -v hasana_attachments:/data -v "$PWD":/backup alpine \
-     sh -c "rm -rf /data/* && tar xzf /backup/attachments-2026-01-01.tar.gz -C /data && chown -R 1654:1654 /data"
+     sh -c "find /data -mindepth 1 -delete && tar xzf /backup/attachments-2026-01-01.tar.gz -C /data && chown -R 1654:1654 /data"
    ```
 
    The image runs as the .NET `app` user, whose id is 1654 in current images. Check it with `docker compose run --rm --entrypoint id hasana`, and use that id for `chown`. For S3 or Azure Blob, restore the bucket or container.

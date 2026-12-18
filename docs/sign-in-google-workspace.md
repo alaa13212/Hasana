@@ -53,4 +53,4 @@ Then press **Sign in with it now**, sign in as yourself, and only after that tur
 ## Leavers and teams
 
 - Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end access.
-- Google does not send a groups claim in its ID token, so use **Hasana** as the team source under **Team source**, not the provider's groups.
+- Google does not send a groups claim in its ID token, so choose **Managed in Hasana** under **Team source**, not the provider's groups.
