@@ -1,0 +1,25 @@
+@using Hasana.Application.Filtering
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="ready-filters" class="flex flex-wrap items-center gap-2" role="group" aria-label="@Localizer["ReadyFilters"]">
+    @foreach (ReadyFilter ready in READY_FILTERS)
+    {
+        string? written = FilterAddress.Write(ReadyFilters.Of(ready));
+        bool isShown = written == Shown;
+        <a id="@($"ready-{ready}")" class="@(isShown ? "btn btn-sm btn-primary" : "btn btn-sm")" aria-current="@(isShown ? "true" : null)"
+           href="@SearchPage.PathOf(Text).WithFilter(written)">@Localizer.Name(ready)</a>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<ReadyFilter> READY_FILTERS = Enum.GetValues<ReadyFilter>();
+
+    /// <summary>The words a ready-made filter is searched with.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>The filter now shown, as an address writes it; null for none.</summary>
+    [Parameter]
+    public string? Shown { get; set; }
+}

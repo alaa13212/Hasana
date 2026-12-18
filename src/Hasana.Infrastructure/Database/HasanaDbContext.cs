@@ -4,6 +4,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Jobs;
@@ -16,6 +17,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -29,6 +31,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     private const string UNACCENT_EXTENSION = "unaccent";
 
     public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<AsanaImport> AsanaImports => Set<AsanaImport>();
+
+    public DbSet<AsanaProject> AsanaProjects => Set<AsanaProject>();
+
+    public DbSet<RawItem> RawItems => Set<RawItem>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
 
@@ -63,6 +71,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Section> Sections => Set<Section>();
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
+    public DbSet<MyTaskPlace> MyTaskPlaces => Set<MyTaskPlace>();
 
     public DbSet<SubtaskSection> SubtaskSections => Set<SubtaskSection>();
 
@@ -148,6 +158,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>The Due date pauses still running.</summary>
     public IQueryable<DueDatePause> OpenDueDatePauses => DueDatePauses.Where(pause => pause.ResumedAt == null);
 
+    /// <summary>The open tasks whose Due date is before <paramref name="today" /> and not paused.</summary>
+    public IQueryable<TaskItem> TasksLateOn(DateOnly today) =>
+        Tasks.Where(task => task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id));
+
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
 
@@ -202,6 +216,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         modelBuilder.HasPostgresExtension(TRIGRAM_EXTENSION).HasPostgresExtension(UNACCENT_EXTENSION);
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.Unaccent))!).HasName(SearchFunctions.UNACCENT_NAME);
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.PrefixQuery))!).HasName(SearchFunctions.PREFIX_QUERY_NAME);
+        modelBuilder.HasDbFunction(typeof(CalendarFunctions).GetMethod(nameof(CalendarFunctions.WorkingDays))!).HasName(CalendarFunctions.WORKING_DAYS_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
     }
 }

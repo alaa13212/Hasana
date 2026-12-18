@@ -1,0 +1,121 @@
+@using Hasana.Domain.Extensions
+@using System.Globalization
+@using Hasana.Application.Filtering
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Reviews
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (!FilterFields.IsUnary(Condition.Operator))
+{
+    switch (FilterFields.KindOf(Condition))
+    {
+        case FilterFieldKind.Text:
+            <CommitInput Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" Value="@First" ValueChanged="SetOneAsync" MaxLength="FilterRules.MAX_VALUE_LENGTH" Class="w-48"/>
+            break;
+        case FilterFieldKind.Number:
+            <CommitInput Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" Value="@First" ValueChanged="SetOneAsync" Type="number" Step="any" Class="w-28"/>
+            break;
+        case FilterFieldKind.Date:
+            FilterDate date = Condition.Date ?? new FilterDate();
+            <OptionPicker TValue="RelativeDay" Id="@($"{Id}-day")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Items="DAYS" ItemText="Localizer.Name"
+                          Value="date.Kind" ValueChanged="SetDayAsync" Class="select-sm w-auto"/>
+            @if (date.Kind is RelativeDay.DaysAgo or RelativeDay.DaysAhead)
+            {
+                <CommitInput Id="@($"{Id}-count")" Label="@Localizer["FilterDays"]" Value="@date.Count.ToString(CultureInfo.InvariantCulture)" ValueChanged="SetCountAsync"
+                             Type="number" Class="w-24"/>
+            }
+            else if (date.Kind == RelativeDay.On)
+            {
+                <DatePicker Id="@($"{Id}-date")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Calendar="Calendar" Value="date.On" ValueChanged="SetDateAsync"/>
+            }
+
+            break;
+        case FilterFieldKind.Flag:
+            <OptionPicker TValue="bool" Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Items="FLAGS" ItemText="FlagText"
+                          Value="Condition.IsNo" ValueChanged="SetFlagAsync" Class="select-sm w-auto"/>
+            break;
+        default:
+            <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Items" Value="Condition.Values" ValueChanged="SetAsync"/>
+            break;
+    }
+}
+
+@code {
+    private static readonly IReadOnlyList<RelativeDay> DAYS = Enum.GetValues<RelativeDay>();
+    private static readonly IReadOnlyList<bool> FLAGS = [false, true];
+
+    /// <summary>The id the editor's element ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The condition whose value is set.</summary>
+    [Parameter, EditorRequired]
+    public FilterCondition Condition { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public FilterChoices Choices { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    /// <summary>Runs once the value of <see cref="Condition" /> was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private string First => Condition.Values.FirstOrDefault() ?? string.Empty;
+
+    private IReadOnlyList<ChecklistItem> Items => FilterFields.ShapeOf(Condition).ValueType switch
+    {
+        FilterValueType.Status => Named<WorkStatus>(),
+        FilterValueType.ReviewState => Named<ReviewState>(),
+        FilterValueType.DueVersusRequested => Named<DueVersusRequested>(),
+        FilterValueType.Person => [new(FilterValues.ME, Localizer["FilterMe"]), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
+        FilterValueType.Team => [new(FilterValues.ME, Localizer["FilterMyTeams"]), .. Of(Choices.Teams)],
+        FilterValueType.Project => Of(Choices.Projects),
+        FilterValueType.Section => Of(Choices.Sections),
+        FilterValueType.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
+        _ => Choices.Fields.FirstOrDefault(custom => custom.Kind == Condition.CustomKind && string.Equals(custom.Name, Condition.CustomName, StringComparison.OrdinalIgnoreCase))?
+            .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
+    };
+
+    private static List<ChecklistItem> Of(IEnumerable<FilterChoice> choices) => choices.Select(choice => new ChecklistItem(choice.Id.ToInvariantString(), choice.Name)).ToList();
+
+    private List<ChecklistItem> Named<T>() where T : struct, Enum => Enum.GetValues<T>().Select(value => new ChecklistItem(value.ToString(), Localizer.Name(value))).ToList();
+
+    private string FlagText(bool isNo) => Localizer[isNo ? "FilterNo" : "FilterYes"];
+
+    private Task SetFlagAsync(bool isNo)
+    {
+        Condition.IsNo = isNo;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SetAsync(List<string> values)
+    {
+        Condition.Values = values;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SetOneAsync(string value) => SetAsync(value.Length == 0 ? [] : [value]);
+
+    private Task SetDayAsync(RelativeDay kind)
+    {
+        Condition.Date = new FilterDate { Kind = kind };
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SetCountAsync(string text)
+    {
+        int count = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) ? Math.Min(parsed, FilterDate.MAX_COUNT) : 0;
+        Condition.Date = new FilterDate { Kind = Condition.Date!.Kind, Count = count };
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SetDateAsync(DateOnly? on)
+    {
+        Condition.Date = new FilterDate { Kind = RelativeDay.On, On = on };
+        return OnChanged.InvokeAsync();
+    }
+}

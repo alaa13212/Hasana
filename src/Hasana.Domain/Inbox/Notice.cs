@@ -8,14 +8,20 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, or for a reminder of a date the round's Author.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl whoever started it, or for a reminder of a date the round's Author.</summary>
     public required long ActorId { get; init; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
     public bool IsByAgent { get; init; }
 
-    /// <summary>The task the notice is about; null for a notice about a new connection or a departure.</summary>
+    /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; init; }
+
+    /// <summary>The id of the task's Requester when the notice was produced; null for none.</summary>
+    public long? RequesterId { get; init; }
+
+    /// <summary>The id of the task's assignee when the notice was produced; null for none.</summary>
+    public long? AssigneeId { get; init; }
 
     /// <summary>The new connection the notice is about, which may not be saved yet; null for any other kind.</summary>
     public AgentConnection? AgentConnection { get; init; }
@@ -30,4 +36,11 @@ public sealed record Notice
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     public string? FileName { get; init; }
+
+    /// <summary>How many items Asana did not share with a finished crawl; null when it shared all and for any other kind.</summary>
+    public int? RefusedItems { get; init; }
+
+    /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>
+    public NoticeStake StakeOf(long personId) =>
+        (RequesterId == personId ? NoticeStake.Requester : NoticeStake.None) | (AssigneeId == personId ? NoticeStake.Assignee : NoticeStake.None);
 }

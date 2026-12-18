@@ -123,7 +123,7 @@ internal sealed class TaskHands(
             long teamId = task.AssigningTeamId;
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
             await notices.ProduceLandedAsync(task, teamId, cancellationToken);
-            task.Place(new AssignmentPlacement(teamId));
+            task.Place(new AssignmentPlacement(teamId), clock.GetUtcNow());
             task.EnterIntake(clock.GetUtcNow());
         }, cancellationToken);
     }
@@ -185,7 +185,7 @@ internal sealed class TaskHands(
         }
 
         await RequireDueDateChangeAllowedAsync(task, assignment, cancellationToken);
-        task.Place(placement);
+        task.Place(placement, clock.GetUtcNow());
         task.LeaveIntake();
         await ApplyDueDateOnAssignAsync(task, assignment, cancellationToken);
     }
@@ -239,7 +239,7 @@ internal sealed class TaskHands(
         if (!isLanding)
         {
             if (task.SuggestedAssigneeId != placement.SuggestedAssigneeId)
-                task.Place(placement);
+                task.Place(placement, clock.GetUtcNow());
 
             return;
         }
@@ -259,7 +259,7 @@ internal sealed class TaskHands(
         }
 
         await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
-        task.Place(placement);
+        task.Place(placement, clock.GetUtcNow());
         task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward);
     }
 

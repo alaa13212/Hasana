@@ -25,20 +25,24 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
         ];
     }
 
+    public Task<List<TaskRow>> ReadRowsAsync(IQueryable<TaskItem> tasks, DateOnly today, CancellationToken cancellationToken) =>
+        tasks.Select(RowOf(today)).ToListAsync(cancellationToken);
+
     private Expression<Func<TItem, SectionedRow>> SectionedRowOf<TItem>(TaskRowsSource<TItem> source)
     {
-        DateOnly today = source.Reader.Today;
-        Expression<Func<TaskItem, TaskRow>> rowOf = task => new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id),
-            task.Assignee == null ? null : new PersonSummary(task.Assignee.Id, task.Assignee.Name, task.Assignee.Email), task.Review != null,
-            db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.ManualPushCount,
-            task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id),
-            task.ClosedAt == null && db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName);
+        Expression<Func<TaskItem, TaskRow>> rowOf = RowOf(source.Reader.Today);
         Expression<Func<long?, TaskRow, SectionedRow>> sectionedRowOf = (sectionId, row) => new SectionedRow(sectionId, row);
         ParameterExpression item = source.Task.Parameters[0];
         Expression section = Expression.Invoke(source.SectionId, item);
         Expression row = Expression.Invoke(rowOf, source.Task.Body);
         return Expression.Lambda<Func<TItem, SectionedRow>>(Expression.Invoke(sectionedRowOf, section, row), item);
     }
+
+    private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) => task => new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id),
+            task.Assignee == null ? null : new PersonSummary(task.Assignee.Id, task.Assignee.Name, task.Assignee.Email), task.Review != null,
+            db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.ManualPushCount,
+            db.TasksLateOn(today).Any(late => late.Id == task.Id),
+            task.ClosedAt == null && db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName);
 
     /// <summary>A task row and the id of the section it sits in.</summary>
     private sealed record SectionedRow(long? SectionId, TaskRow Row);

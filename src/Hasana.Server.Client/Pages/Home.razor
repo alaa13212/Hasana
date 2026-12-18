@@ -8,6 +8,8 @@
     <ChildContent>
         <PageHeading Text="Hasana"/>
 
+        <TodayStrip @ref="_today"/>
+
         <DraftList @ref="_drafts"/>
 
         @if (_about is null)
@@ -22,7 +24,7 @@
     <Pane>
         @if (OpenTask is { } taskId)
         {
-            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="RefreshDraftsAsync"/>
+            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync"/>
         }
     </Pane>
 </PaneLayout>
@@ -35,6 +37,7 @@
 
     private AboutInfo? _about;
     private DraftList? _drafts;
+    private TodayStrip? _today;
 
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
@@ -50,5 +53,5 @@
 
     private void Close() => Navigation.NavigateTo(ROUTE);
 
-    private Task RefreshDraftsAsync() => _drafts?.RefreshAsync() ?? Task.CompletedTask;
+    private Task RefreshAsync() => Task.WhenAll(_drafts?.RefreshAsync() ?? Task.CompletedTask, _today?.RefreshAsync() ?? Task.CompletedTask);
 }

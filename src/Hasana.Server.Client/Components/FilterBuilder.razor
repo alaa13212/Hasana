@@ -1,0 +1,159 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Calendar
+@using Hasana.Application.Filtering
+@using Hasana.Domain.Calendar
+@inject ITaskFilterService Filters
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@($"{Id}-builder")" class="flex flex-col gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+        <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="btn btn-sm btn-ghost" aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
+            <Icon Name="IconName.Filter" Class="size-4"/>
+            @ToggleText
+        </button>
+        @if (!string.IsNullOrEmpty(Text))
+        {
+            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
+        }
+    </div>
+    <RefusalAlert Refusal="Refusal"/>
+    @if (!string.IsNullOrEmpty(Text) && _filter is null)
+    {
+        <p id="@($"{Id}-unreadable")" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
+    }
+    @if (_isTooLarge)
+    {
+        <p id="@($"{Id}-too-large")" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
+    }
+    @if (_isOpen)
+    {
+        <div id="@($"{Id}-builder-panel")" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3">
+            @ChildContent
+            @if (_choices is not null && _calendar is not null)
+            {
+                <div class="@(ChildContent is null ? null : "border-t border-base-300 pt-3")">
+                    <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Choices="_choices" Calendar="_calendar" IsInProject="ProjectId is not null" OnChanged="ChangeAsync"/>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private FilterGroup? _filter;
+    private FilterGroup _empty = new();
+    private FilterChoices? _choices;
+    private WorkingCalendar? _calendar;
+    private string? _readText;
+    private bool _isOpen;
+    private bool _wasShown;
+    private bool _isTooLarge;
+
+    /// <summary>The id the builder's element ids start with.</summary>
+    [Parameter]
+    public string Id { get; set; } = "filter";
+
+    /// <summary>The id of the button that opens the builder; one made from <see cref="Id" /> when null.</summary>
+    [Parameter]
+    public string? ToggleId { get; set; }
+
+    /// <summary>What the button says instead of naming the builder, beside the number of conditions.</summary>
+    [Parameter]
+    public string? Summary { get; set; }
+
+    /// <summary>What the button is called for a screen reader; null to read its words.</summary>
+    [Parameter]
+    public string? ToggleLabel { get; set; }
+
+    /// <summary>The filter as the page's address writes it; null for none.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>The project the page shows, whose sections, tags and Custom fields are offered; null for every readable one.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    /// <summary>Runs with the filter to write into the address, null for none.</summary>
+    [Parameter]
+    public EventCallback<string?> TextChanged { get; set; }
+
+    /// <summary>Whether the builder shows open from the start.</summary>
+    [Parameter]
+    public bool IsOpenAtFirst { get; set; }
+
+    /// <summary>What the panel holds above the conditions.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string ToggleText
+    {
+        get
+        {
+            int count = CountOf(_filter);
+            if (Summary is null)
+                return count == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", count];
+
+            return count == 0 ? Summary : Localizer["FilterSummaryCount", Summary, count];
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_readText != Text)
+        {
+            _readText = Text;
+            _filter = FilterAddress.Read(Text);
+            if (_filter is null)
+                _empty = new FilterGroup();
+        }
+
+        if (_wasShown)
+            return;
+
+        _wasShown = true;
+        _isOpen = IsOpenAtFirst || _filter is not null;
+        if (_isOpen)
+            await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
+        _choices = await Filters.GetChoicesAsync(ProjectId, cancellationToken);
+    }
+
+    private static int CountOf(FilterGroup? group) => group is null ? 0 : group.Conditions.Count + group.Groups.Sum(CountOf);
+
+    private Task ToggleAsync()
+    {
+        _isOpen = !_isOpen;
+        return _isOpen ? LoadAsync() : Task.CompletedTask;
+    }
+
+    private Task ChangeAsync()
+    {
+        FilterGroup changed = _filter ?? _empty;
+        _isTooLarge = !FilterRules.IsValid(changed);
+        if (_isTooLarge)
+        {
+            _filter = FilterAddress.Read(Text);
+            _empty = new FilterGroup();
+            return Task.CompletedTask;
+        }
+
+        _filter = changed;
+        _empty = new FilterGroup();
+        _readText = FilterAddress.Write(changed);
+        return TextChanged.InvokeAsync(_readText);
+    }
+
+    private Task ClearAsync()
+    {
+        _filter = null;
+        _empty = new FilterGroup();
+        return TextChanged.InvokeAsync(null);
+    }
+}

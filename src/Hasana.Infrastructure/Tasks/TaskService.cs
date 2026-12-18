@@ -14,12 +14,14 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -56,6 +58,7 @@ internal sealed class TaskService(
     ITaskReviews reviews,
     IPullRequests pullRequests,
     IRichText richText,
+    IMarkdownText markdownText,
     ITeamRights rights,
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
@@ -85,7 +88,8 @@ internal sealed class TaskService(
 
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
         DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
-        return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name, task.Description,
+        return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name,
+            canChange ? await richText.NameForEditingAsync(task.Description, cancellationToken) : string.Empty,
             await richText.RenderAsync(task.Description, cancellationToken), task.Status,
             canChange, subtasks,
             SummaryOf(task.Assignee), await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
@@ -106,7 +110,7 @@ internal sealed class TaskService(
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
-            task.PendingTypeName);
+            task.PendingTypeName, canChange ? task.Description : string.Empty);
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -170,28 +174,28 @@ internal sealed class TaskService(
     public async Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
+        string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             string previous = task.Description;
             await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
-            if (form.Description == previous)
+            if (description.Value == previous)
                 return;
 
-            if (form.PreviousDescription != previous)
+            if (seen != previous)
                 throw new RefusedException(Refusal.DescriptionChanged);
 
-            task.Description = form.Description;
-            await descriptions.RecordAsync(new DescriptionEdit(task, previous, form.Description), cancellationToken);
+            task.Describe(description);
+            await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }
 
     public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
     {
-        if (markdown.Length > TaskItem.MAX_DESCRIPTION_LENGTH)
-            throw new RefusedException(Refusal.DescriptionTooLong);
-
-        return await richText.RenderAsync(markdown, cancellationToken);
+        StoredText stored = TextLimit.OF_DESCRIPTION.Store(markdown, markdownText);
+        return await richText.RenderAsync(stored.Value, cancellationToken);
     }
 
     public async Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)

@@ -48,7 +48,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         IReadOnlyList<CommentView> comments = await _omarComments.GetCommentsAsync(_task, Ct);
 
         Assert.Equal([first, second], comments.Select(comment => comment.Id));
-        Assert.Equal(("Mona Al-Saud", "Looks **good**", HasanaServer.START.AddHours(1)), (comments[0].Author.Name, comments[0].Body, comments[0].CreatedAt));
+        Assert.Equal(("Mona Al-Saud", "<p>Looks <strong>good</strong></p>\n", HasanaServer.START.AddHours(1)), (comments[0].Author.Name, comments[0].BodyHtml, comments[0].CreatedAt));
         Assert.Equal("<p>Looks <strong>good</strong></p>\n", comments[0].BodyHtml);
         Assert.Equal(("Omar Haddad", HasanaServer.START.AddHours(1).AddMinutes(5)), (comments[1].Author.Name, comments[1].CreatedAt));
         Assert.Equal("<p>&lt;script&gt;x&lt;/script&gt; Agreed</p>\n", comments[1].BodyHtml);

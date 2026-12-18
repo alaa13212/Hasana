@@ -35,6 +35,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>The team asked to route this deliverable to a teammate; null when no team waits to route.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>Whether the deliverable sits with its reviewers, or with the team asked to route it, as <see cref="NoteAwaited" /> last noted.</summary>
+    public bool IsAwaited { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
@@ -117,6 +120,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the current round asks for changes or rejects.</summary>
     public bool IsSentBack => Outcome is ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected;
 
+    /// <summary>Whether the current round waits while it holds an Approve that went stale and does not count.</summary>
+    public bool HasStaleApproval =>
+        IsPending && !IsMirrored && Reviewers.Any(reviewer => IsApprovedBeforeChange(reviewer.PersonId) && StandingOf(reviewer.PersonId) != Verdict.Approve);
+
     /// <summary>Whether someone objected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenObjection => Outcome != ReviewOutcome.Approved
                                     && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind is Verdict.RequestChanges or Verdict.Reject)
@@ -143,6 +150,15 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         Rule == ApprovalRule.AtLeast && TeamId is null && ApprovalsAsked is { } asked && asked > Reviewers.Count
             ? asked
             : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
+
+    /// <summary>Notes on the deliverable and each of its reviewers whether an answer is waited for from them.</summary>
+    public void NoteAwaited()
+    {
+        IsAwaited = IsPending && !HasNobodyToAnswer;
+        HashSet<long> waiting = IsAwaited ? WaitingOn.ToHashSet() : [];
+        foreach (ReviewReviewer reviewer in Reviewers)
+            reviewer.IsAwaited = waiting.Contains(reviewer.PersonId);
+    }
 
     /// <summary>Whether the Review due date passed while the current round waits for someone.</summary>
     public bool IsReviewLate(DateOnly today) => IsPending && !HasNobodyToAnswer && today > CurrentRound.DueDate;

@@ -26,13 +26,13 @@ public sealed class InboxItem
 
     public NoticeKind Kind { get; set; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, or for a reminder of a date the round's Author.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl whoever started it, or for a reminder of a date the round's Author.</summary>
     public long ActorId { get; set; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
     public bool IsByAgent { get; set; }
 
-    /// <summary>The task the notice is about; null for a notice about a new connection or a departure.</summary>
+    /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; set; }
 
     /// <summary>The id of the new connection the notice is about; null for any other kind.</summary>
@@ -46,6 +46,9 @@ public sealed class InboxItem
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
+
+    /// <summary>How many items Asana did not share with a finished crawl; null when it shared all and for any other kind.</summary>
+    public int? RefusedItems { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -76,15 +79,12 @@ public sealed class InboxItem
     /// <summary>Whether the item is about a mention in the task's description.</summary>
     public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
 
-    /// <summary>The queue a notice of <paramref name="kind" /> lands in.</summary>
-    public static InboxQueue QueueOf(NoticeKind kind) => kind switch
+    /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
+    public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake)
     {
-        NoticeKind.Assigned => InboxQueue.AssignedToMe,
-        NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested
-            or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate => InboxQueue.TeamIntake,
-        NoticeKind.ReviewRequested or NoticeKind.DecisionRequested or NoticeKind.ReviewDueSoon or NoticeKind.ReviewLate or NoticeKind.DecisionDueSoon or NoticeKind.DecisionLate => InboxQueue.ReviewsForMe,
-        _ => InboxQueue.Activity,
-    };
+        (InboxQueue queue, NoticeStake waiting) = RouteOf(kind);
+        return (stake & waiting) != NoticeStake.None ? InboxQueue.WaitingOnOthers : queue;
+    }
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
     public void MarkSeen(DateTimeOffset now) => SeenAt ??= now;
@@ -105,6 +105,22 @@ public sealed class InboxItem
         SnoozedUntil = null;
         ArchivedAt = null;
     }
+
+    /// <summary>The queue of <paramref name="kind" />, and who gets it in <see cref="InboxQueue.WaitingOnOthers" /> instead.</summary>
+    private static (InboxQueue Queue, NoticeStake Waiting) RouteOf(NoticeKind kind) => kind switch
+    {
+        NoticeKind.Assigned => (InboxQueue.AssignedToMe, NoticeStake.None),
+        NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested
+            or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate => (InboxQueue.TeamIntake, NoticeStake.None),
+        NoticeKind.ReviewRequested or NoticeKind.DecisionRequested or NoticeKind.ReviewDueSoon or NoticeKind.ReviewLate or NoticeKind.DecisionDueSoon
+            or NoticeKind.DecisionLate => (InboxQueue.ReviewsForMe, NoticeStake.None),
+        NoticeKind.ReviewApproved or NoticeKind.ReviewChangesRequested or NoticeKind.ReviewRejected or NoticeKind.ReviewCommented or NoticeKind.ReviewHanded
+            or NoticeKind.ReviewDeclined or NoticeKind.DecisionMade or NoticeKind.DecisionRevisionAsked or NoticeKind.ProposalDeclined or NoticeKind.PullRequestApproved
+            or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed or NoticeKind.QuestionAnswered => (InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee),
+        NoticeKind.QuestionAsked or NoticeKind.Declined or NoticeKind.MergedAsDuplicate or NoticeKind.DueDateChanged or NoticeKind.DueDateExtendedPastRequested
+            or NoticeKind.WorkRejected or NoticeKind.ClosedAsRejected => (InboxQueue.Activity, NoticeStake.Requester),
+        _ => (InboxQueue.Activity, NoticeStake.None),
+    };
 
     private static TimeSpan DurationOf(SnoozePeriod period) => period switch
     {

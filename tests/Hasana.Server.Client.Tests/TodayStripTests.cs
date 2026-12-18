@@ -1,0 +1,54 @@
+using Bunit;
+using Hasana.Application.MyWork;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class TodayStripTests : LocalisedContextBase
+{
+    private static readonly DateOnly TODAY = new(2026, 12, 8);
+
+    public TodayStripTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+    }
+
+    [Theory]
+    [InlineData("en", "Today", "Your task, late", "Decision you owe", "Intake past target")]
+    [InlineData("ar", "اليوم", "مهمتك، متأخرة", "قرار مطلوب منك", "وارد تجاوز المهلة")]
+    public void The_Today_strip_lists_what_to_see_to_at_the_top_of_Home(string code, string title, string late, string decision, string intake)
+    {
+        UseLanguage(code);
+        Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
+            [new TodayTask(11, "Rig the cape", TODAY.AddDays(-1), true)],
+            [new TodayAnswer(12, "Pick a palette", OwedKind.Decision, TODAY, false)],
+            [new TodayIntakeItem(13, "A new prop", 4, "Props")]));
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Equal(title, home.Find("#today h2").TextContent.Trim());
+        Assert.Equal(["today-task-11", "today-decision-12", "today-intake-13"], home.FindAll("#today-list > li").Select(item => item.Id));
+        Assert.Contains(late, home.Find("#today-task-11").TextContent);
+        Assert.Contains(decision, home.Find("#today-decision-12").TextContent);
+        Assert.Contains(intake, home.Find("#today-intake-13").TextContent);
+        Assert.Equal(Home.PathOf(11), home.Find("#today-task-11 a").GetAttribute("href"));
+        Assert.Equal(IntakePage.PathOf(4, 13), home.Find("#today-intake-13 a").GetAttribute("href"));
+        Assert.True(home.Markup.IndexOf("id=\"today\"", StringComparison.Ordinal) < home.Markup.IndexOf("id=\"drafts\"", StringComparison.Ordinal));
+        AssertFitsAPhone(home);
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing needs you today.")]
+    [InlineData("ar", "لا شيء يحتاج إليك اليوم.")]
+    public void An_empty_Today_strip_says_so(string code, string message)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Equal(message, home.Find("#today p.text-muted").TextContent);
+    }
+}

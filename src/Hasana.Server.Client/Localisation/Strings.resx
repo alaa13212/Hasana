@@ -2442,21 +2442,6 @@
   <data name="SortDescending" xml:space="preserve">
     <value>Reverse order</value>
   </data>
-  <data name="OriginalDueFrom" xml:space="preserve">
-    <value>Original due from</value>
-  </data>
-  <data name="OriginalDueTo" xml:space="preserve">
-    <value>Original due to</value>
-  </data>
-  <data name="MinManualPushes" xml:space="preserve">
-    <value>Manual pushes</value>
-  </data>
-  <data name="AnyCount" xml:space="preserve">
-    <value>Any</value>
-  </data>
-  <data name="AtLeastPushes" xml:space="preserve">
-    <value>{0}+</value>
-  </data>
   <data name="ActivityRequestedDateSet" xml:space="preserve">
     <value>set the Requested date to {0}</value>
   </data>
@@ -3266,5 +3251,470 @@
   </data>
   <data name="SignInToOrganisation" xml:space="preserve">
     <value>Sign in to {0} on Hasana</value>
+  </data>
+  <data name="ImportFromAsana" xml:space="preserve">
+    <value>Import from Asana</value>
+  </data>
+  <data name="AsanaToken" xml:space="preserve">
+    <value>Asana token</value>
+  </data>
+  <data name="AsanaTokenHint" xml:space="preserve">
+    <value>A personal access token from the Asana developer console. It is stored encrypted.</value>
+  </data>
+  <data name="AsanaTokenSaved" xml:space="preserve">
+    <value>The token ending {0} was saved by {1} on {2:g}.</value>
+  </data>
+  <data name="AsanaReplaceToken" xml:space="preserve">
+    <value>Replace token</value>
+  </data>
+  <data name="AsanaWorkspace" xml:space="preserve">
+    <value>Asana workspace</value>
+  </data>
+  <data name="AsanaNoWorkspaces" xml:space="preserve">
+    <value>The token sees no workspace.</value>
+  </data>
+  <data name="AsanaChooseWorkspace" xml:space="preserve">
+    <value>Choose</value>
+  </data>
+  <data name="AsanaChosenWorkspace" xml:space="preserve">
+    <value>Chosen</value>
+  </data>
+  <data name="AsanaCrawl" xml:space="preserve">
+    <value>Crawl</value>
+  </data>
+  <data name="AsanaStartCrawl" xml:space="preserve">
+    <value>Start crawl</value>
+  </data>
+  <data name="AsanaCrawlAgain" xml:space="preserve">
+    <value>Crawl again</value>
+  </data>
+  <data name="AsanaStopCrawl" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="AsanaFetchedOf" xml:space="preserve">
+    <value>{0} of {1} items fetched</value>
+  </data>
+  <data name="AsanaRefused" xml:space="preserve">
+    <value>Items {0} did not share: {1}</value>
+  </data>
+  <data name="AsanaUnavailableProjects" xml:space="preserve">
+    <value>Projects {0} did not share:</value>
+  </data>
+  <data name="AsanaMinutesLeft" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="AsanaWaitsUntil" xml:space="preserve">
+    <value>Asana asked us to wait. The crawl goes on at {0:t}.</value>
+  </data>
+  <data name="AsanaDeleteAll" xml:space="preserve">
+    <value>Delete all raw crawl data</value>
+  </data>
+  <data name="AsanaDeleteAllMessage" xml:space="preserve">
+    <value>Every item and file the crawl stored is deleted. This cannot be undone.</value>
+  </data>
+  <data name="AsanaProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="AsanaNoProjects" xml:space="preserve">
+    <value>The workspace has no projects.</value>
+  </data>
+  <data name="AsanaUnavailable" xml:space="preserve">
+    <value>Asana does not show it</value>
+  </data>
+  <data name="AsanaProjectItems" xml:space="preserve">
+    <value>{0} stored, {1} waiting</value>
+  </data>
+  <data name="AsanaDelete" xml:space="preserve">
+    <value>Delete data</value>
+  </data>
+  <data name="AsanaDeleteMessage" xml:space="preserve">
+    <value>The raw crawl data of {0} is deleted. This cannot be undone.</value>
+  </data>
+  <data name="CrawlStateNotStarted" xml:space="preserve">
+    <value>Not started</value>
+  </data>
+  <data name="CrawlStateRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="CrawlStateStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="CrawlStateFinished" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="CrawlStateFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="CrawlProblemTokenRefused" xml:space="preserve">
+    <value>Asana refused the token. Save a new one and crawl again.</value>
+  </data>
+  <data name="CrawlProblemAsanaUnreachable" xml:space="preserve">
+    <value>Asana kept not answering. Crawl again to go on.</value>
+  </data>
+  <data name="CrawlProblemItemNotKept" xml:space="preserve">
+    <value>An item could not be stored. Check the file storage, then crawl again.</value>
+  </data>
+  <data name="RefusalMissingAsanaToken" xml:space="preserve">
+    <value>Paste an Asana token.</value>
+  </data>
+  <data name="RefusalAsanaTokenRefused" xml:space="preserve">
+    <value>Asana refused the token.</value>
+  </data>
+  <data name="RefusalAsanaUnreachable" xml:space="preserve">
+    <value>Asana could not be reached. Try again shortly.</value>
+  </data>
+  <data name="RefusalAsanaWorkspaceUnseen" xml:space="preserve">
+    <value>The token cannot see that Asana workspace.</value>
+  </data>
+  <data name="RefusalAsanaNotReady" xml:space="preserve">
+    <value>Save a token and choose a workspace first.</value>
+  </data>
+  <data name="RefusalCrawlRunning" xml:space="preserve">
+    <value>A crawl is running. Stop it first.</value>
+  </data>
+  <data name="RefusalRawCrawlHeld" xml:space="preserve">
+    <value>Delete the raw crawl data before choosing another workspace.</value>
+  </data>
+  <data name="RefusalUnknownAsanaProject" xml:space="preserve">
+    <value>That Asana project does not exist.</value>
+  </data>
+  <data name="Archived" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="MyTasks" xml:space="preserve">
+    <value>My tasks</value>
+  </data>
+  <data name="YourMove" xml:space="preserve">
+    <value>Your move</value>
+  </data>
+  <data name="WaitingOnOthersCount" xml:space="preserve">
+    <value>Waiting on others ({0})</value>
+  </data>
+  <data name="CompletedThisWeek" xml:space="preserve">
+    <value>Completed this week</value>
+  </data>
+  <data name="NothingYourMove" xml:space="preserve">
+    <value>Nothing is your move.</value>
+  </data>
+  <data name="NothingWaiting" xml:space="preserve">
+    <value>Nothing waits on others.</value>
+  </data>
+  <data name="NothingCompletedThisWeek" xml:space="preserve">
+    <value>Nothing completed in the last 7 days.</value>
+  </data>
+  <data name="BackToYou" xml:space="preserve">
+    <value>Back to you</value>
+  </data>
+  <data name="OwedDue" xml:space="preserve">
+    <value>{0}, due {1}</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="NothingToday" xml:space="preserve">
+    <value>Nothing needs you today.</value>
+  </data>
+  <data name="TodayLateTask" xml:space="preserve">
+    <value>Your task, late</value>
+  </data>
+  <data name="TodayDueTask" xml:space="preserve">
+    <value>Your task, due today</value>
+  </data>
+  <data name="TodayIntake" xml:space="preserve">
+    <value>Intake past target</value>
+  </data>
+  <data name="OwedKindReview" xml:space="preserve">
+    <value>Review you owe</value>
+  </data>
+  <data name="OwedKindDecision" xml:space="preserve">
+    <value>Decision you owe</value>
+  </data>
+  <data name="InboxViewWaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="FilterBuilder" xml:space="preserve">
+    <value>Filter builder</value>
+  </data>
+  <data name="FilterBuilderCount" xml:space="preserve">
+    <value>Filter builder ({0})</value>
+  </data>
+  <data name="FilterClear" xml:space="preserve">
+    <value>Clear filter</value>
+  </data>
+  <data name="FilterUnreadable" xml:space="preserve">
+    <value>This filter can't be read, so everything is shown.</value>
+  </data>
+  <data name="FilterMatchLabel" xml:space="preserve">
+    <value>How the conditions combine</value>
+  </data>
+  <data name="FilterMatchAll" xml:space="preserve">
+    <value>All of these (AND)</value>
+  </data>
+  <data name="FilterMatchAny" xml:space="preserve">
+    <value>Any of these (OR)</value>
+  </data>
+  <data name="FilterAddCondition" xml:space="preserve">
+    <value>Add condition</value>
+  </data>
+  <data name="FilterAddGroup" xml:space="preserve">
+    <value>Add group</value>
+  </data>
+  <data name="FilterRemoveGroup" xml:space="preserve">
+    <value>Remove group</value>
+  </data>
+  <data name="FilterRemove" xml:space="preserve">
+    <value>Remove condition</value>
+  </data>
+  <data name="FilterFieldLabel" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="FilterOperatorLabel" xml:space="preserve">
+    <value>Comparison</value>
+  </data>
+  <data name="FilterValue" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="FilterDays" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="PickValues" xml:space="preserve">
+    <value>Pick…</value>
+  </data>
+  <data name="NothingToPick" xml:space="preserve">
+    <value>Nothing to pick.</value>
+  </data>
+  <data name="FilterMe" xml:space="preserve">
+    <value>Me</value>
+  </data>
+  <data name="FilterMyTeams" xml:space="preserve">
+    <value>My teams</value>
+  </data>
+  <data name="FilterYes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="FilterNo" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="FilterFieldOfKind" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="FilterFieldName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="FilterFieldDescription" xml:space="preserve">
+    <value>Name or description</value>
+  </data>
+  <data name="FilterFieldStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="FilterFieldAssignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="FilterFieldAssigneeTeam" xml:space="preserve">
+    <value>Assignee team</value>
+  </data>
+  <data name="FilterFieldRequester" xml:space="preserve">
+    <value>Requester</value>
+  </data>
+  <data name="FilterFieldFollower" xml:space="preserve">
+    <value>Followers</value>
+  </data>
+  <data name="FilterFieldWhoMustAct" xml:space="preserve">
+    <value>Who must act</value>
+  </data>
+  <data name="FilterFieldReviewState" xml:space="preserve">
+    <value>Review state</value>
+  </data>
+  <data name="FilterFieldReviewer" xml:space="preserve">
+    <value>Reviewer</value>
+  </data>
+  <data name="FilterFieldRoundCount" xml:space="preserve">
+    <value>Round count</value>
+  </data>
+  <data name="FilterFieldReviewWaitDays" xml:space="preserve">
+    <value>Working days waited on review</value>
+  </data>
+  <data name="FilterFieldDueVersusRequested" xml:space="preserve">
+    <value>Due versus Requested date</value>
+  </data>
+  <data name="FilterFieldLate" xml:space="preserve">
+    <value>Late (excluding review wait)</value>
+  </data>
+  <data name="FilterFieldStaleApprovals" xml:space="preserve">
+    <value>Stale approvals</value>
+  </data>
+  <data name="FilterFieldIntake" xml:space="preserve">
+    <value>In the Intake of</value>
+  </data>
+  <data name="FilterFieldProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="FilterFieldSection" xml:space="preserve">
+    <value>Section</value>
+  </data>
+  <data name="FilterFieldTag" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="FilterFieldDueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="FilterFieldOriginalDueDate" xml:space="preserve">
+    <value>Original due date</value>
+  </data>
+  <data name="FilterFieldRequestedDate" xml:space="preserve">
+    <value>Requested date</value>
+  </data>
+  <data name="FilterFieldCreatedOn" xml:space="preserve">
+    <value>Created on</value>
+  </data>
+  <data name="FilterFieldCompletedOn" xml:space="preserve">
+    <value>Completed on</value>
+  </data>
+  <data name="FilterFieldManualPushCount" xml:space="preserve">
+    <value>Manual pushes</value>
+  </data>
+  <data name="FilterFieldCustomField" xml:space="preserve">
+    <value>Custom field</value>
+  </data>
+  <data name="FilterOperatorContains" xml:space="preserve">
+    <value>contains</value>
+  </data>
+  <data name="FilterOperatorDoesNotContain" xml:space="preserve">
+    <value>does not contain</value>
+  </data>
+  <data name="FilterOperatorIs" xml:space="preserve">
+    <value>is</value>
+  </data>
+  <data name="FilterOperatorIsNot" xml:space="preserve">
+    <value>is not</value>
+  </data>
+  <data name="FilterOperatorAtLeast" xml:space="preserve">
+    <value>is at least</value>
+  </data>
+  <data name="FilterOperatorAtMost" xml:space="preserve">
+    <value>is at most</value>
+  </data>
+  <data name="FilterOperatorBefore" xml:space="preserve">
+    <value>is before</value>
+  </data>
+  <data name="FilterOperatorAfter" xml:space="preserve">
+    <value>is after</value>
+  </data>
+  <data name="FilterOperatorOnOrBefore" xml:space="preserve">
+    <value>is on or before</value>
+  </data>
+  <data name="FilterOperatorOnOrAfter" xml:space="preserve">
+    <value>is on or after</value>
+  </data>
+  <data name="FilterOperatorIsEmpty" xml:space="preserve">
+    <value>is empty</value>
+  </data>
+  <data name="FilterOperatorIsNotEmpty" xml:space="preserve">
+    <value>is not empty</value>
+  </data>
+  <data name="RelativeDayOn" xml:space="preserve">
+    <value>A date</value>
+  </data>
+  <data name="RelativeDayToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="RelativeDayYesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="RelativeDayTomorrow" xml:space="preserve">
+    <value>Tomorrow</value>
+  </data>
+  <data name="RelativeDayDaysAgo" xml:space="preserve">
+    <value>Days ago</value>
+  </data>
+  <data name="RelativeDayDaysAhead" xml:space="preserve">
+    <value>Days ahead</value>
+  </data>
+  <data name="RelativeDayThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="RelativeDayLastWeek" xml:space="preserve">
+    <value>Last week</value>
+  </data>
+  <data name="RelativeDayNextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="RelativeDayThisMonth" xml:space="preserve">
+    <value>This month</value>
+  </data>
+  <data name="RelativeDayLastMonth" xml:space="preserve">
+    <value>Last month</value>
+  </data>
+  <data name="RelativeDayNextMonth" xml:space="preserve">
+    <value>Next month</value>
+  </data>
+  <data name="ReviewStateNotAsked" xml:space="preserve">
+    <value>No review asked</value>
+  </data>
+  <data name="ReviewStateWaiting" xml:space="preserve">
+    <value>Waiting for verdicts</value>
+  </data>
+  <data name="ReviewStateChangesRequested" xml:space="preserve">
+    <value>Changes requested</value>
+  </data>
+  <data name="ReviewStateRejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="ReviewStateApproved" xml:space="preserve">
+    <value>Approved</value>
+  </data>
+  <data name="ReviewStateWithdrawn" xml:space="preserve">
+    <value>Request ended</value>
+  </data>
+  <data name="DueVersusRequestedDueAfterRequested" xml:space="preserve">
+    <value>Due after Requested</value>
+  </data>
+  <data name="DueVersusRequestedDueOnOrBeforeRequested" xml:space="preserve">
+    <value>Due on or before Requested</value>
+  </data>
+  <data name="DueVersusRequestedNoRequestedDate" xml:space="preserve">
+    <value>No Requested date</value>
+  </data>
+  <data name="ReadyFilters" xml:space="preserve">
+    <value>Ready-made filters</value>
+  </data>
+  <data name="ReadyFilterWaitingOnMe" xml:space="preserve">
+    <value>Waiting on me</value>
+  </data>
+  <data name="ReadyFilterRequestedByMe" xml:space="preserve">
+    <value>Requested by me</value>
+  </data>
+  <data name="ReadyFilterInMyTeamsIntake" xml:space="preserve">
+    <value>In my team's intake</value>
+  </data>
+  <data name="ReadyFilterLate" xml:space="preserve">
+    <value>Late (excluding review wait)</value>
+  </data>
+  <data name="ReadyFilterStaleApprovals" xml:space="preserve">
+    <value>Stale approvals</value>
+  </data>
+  <data name="NoFilterResults" xml:space="preserve">
+    <value>No tasks match this filter.</value>
+  </data>
+  <data name="NothingMatchesFilter" xml:space="preserve">
+    <value>Nothing here matches the filter.</value>
+  </data>
+  <data name="RefusalInvalidFilter" xml:space="preserve">
+    <value>This filter can't be run.</value>
+  </data>
+  <data name="FilterTooLarge" xml:space="preserve">
+    <value>That is more than one filter holds, so it was left out.</value>
+  </data>
+  <data name="ClearFilterToReorder" xml:space="preserve">
+    <value>Clear the filter to reorder.</value>
+  </data>
+  <data name="FilterShowResults" xml:space="preserve">
+    <value>Show results</value>
+  </data>
+  <data name="FilterSummaryCount" xml:space="preserve">
+    <value>{0} ({1})</value>
   </data>
 </root>

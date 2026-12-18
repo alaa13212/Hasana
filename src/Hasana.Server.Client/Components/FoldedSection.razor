@@ -1,0 +1,24 @@
+<details id="@Id" class="@($"flex flex-col gap-2 {Class}")">
+    <summary class="section-title cursor-pointer py-1">@Heading</summary>
+    <div class="pt-2">
+        @ChildContent
+    </div>
+</details>
+
+@code {
+    /// <summary>The section's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the section, which unfold it.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>What the section holds, hidden until unfolded.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

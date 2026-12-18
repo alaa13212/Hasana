@@ -141,7 +141,7 @@ _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that ke
 What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
 
 **Ask requester**:
-Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake.
+Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake. The question is unanswered, and the task waits on the Requester, until the Requester comments on it or the task closes; a deactivated Requester is not waited on, asking oneself waits on nobody, and assigning the task to its Requester ends the wait. The answer is told to the assignee and whoever asked.
 
 **Decline**:
 Turning an Intake item down with a reason; the task becomes Rejected and its Requester is told.
@@ -236,7 +236,7 @@ Text with formatting, such as a task's description, stored as CommonMark Markdow
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
 _Avoid_: Tag, @-name
 
 **Comment**:
@@ -248,7 +248,7 @@ A task's record of its changes: who created, renamed, described, moved to a stat
 _Avoid_: Audit log, Change list (that is the organisation setting and team policy record)
 
 **Description change**:
-An entry of the Activity history for a task's description, which keeps a Description revision, the description as written before and after it. Saves by one person in one mode (human or Agent) within 5 minutes of the entry's first save fold into it, keeping the first before-text and the latest after-text and the time of the first save; a save by anyone else, in the other mode or later starts a new entry, and an edit back to the entry's before-text removes it. "View changes" on the entry opens a read-only inline diff the server computes for the reader, with the Markdown marks as written, the unchanged stretches folded into one line the reader opens in place, added and removed line breaks and blank lines shown, and every Mention and inline attachment shown as its current name or, when the reader may not read it or it no longer exists, as a private item. A change with nothing the reader can see says so in one sentence, and "Copy earlier text" puts the whole earlier description, resolved the same way, on the clipboard. Earlier descriptions are not searched, and putting old text back is done by editing the description.
+An entry of the Activity history for a task's description, which keeps a Description revision, the description as stored before and after it. Saves by one person in one mode (human or Agent) within 5 minutes of the entry's first save fold into it, keeping the first before-text and the latest after-text and the time of the first save; a save by anyone else, in the other mode or later starts a new entry, and an edit back to the entry's before-text removes it. "View changes" on the entry opens a read-only inline diff the server computes for the reader, with the Markdown marks as written, the unchanged stretches folded into one line the reader opens in place, added and removed line breaks and blank lines shown, and every Mention and inline attachment shown as its current name or, when the reader may not read it or it no longer exists, as a private item. A change with nothing the reader can see says so in one sentence, and "Copy earlier text" puts the whole earlier description, resolved the same way, on the clipboard. Earlier descriptions are not searched, and putting old text back is done by editing the description.
 _Avoid_: Version
 
 **Requester**:
@@ -280,7 +280,7 @@ A person who receives a task's updates and reads it whatever its projects' visib
 _Avoid_: Collaborator
 
 **Live-update watch**:
-A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags or their own drafts is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags, their own drafts, their own Inbox or their own My Tasks or Today strip is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
@@ -304,7 +304,7 @@ The check ClamAV makes of each file uploaded while the install names one; files 
 _Avoid_: Virus check, quarantine
 
 **Draft**:
-Text a person has typed in a task's description or in a new comment, with the files and links added to that comment, and not yet saved or posted. It is kept on the server for them alone, autosaved and restored on any of their devices, never searched, and never seen by an Agent. A person has at most one of each on a task, and the latest autosave wins. It goes when it is saved or posted, thrown away (which asks first) or cleared back to nothing or to the saved description, and never expires. It is hidden while its author cannot read the task, a description draft also while they may not change it, and returns with that right. The Home page lists them.
+Text a person has typed in a task's description or in a new comment, with the files and links added to that comment, and not yet saved or posted. It is kept on the server for them alone, autosaved and restored on any of their devices, never searched, and never seen by an Agent. A person has at most one of each on a task, and the latest autosave wins. It goes when it is saved or posted, thrown away (which asks first) or cleared back to nothing or to the saved description, and never expires. It is hidden while its author cannot read the task, a description draft also while they may not change it, and returns with that right. A restored draft names its Mentions for its author as the editor does. The Home page lists them.
 _Avoid_: Unsaved changes, Autosave
 
 **Deleted**:
@@ -320,8 +320,20 @@ _Avoid_: Notification, alert
 **Inbox**:
 A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
 
+**My Tasks**:
+A member's own page of the tasks assigned to them and the tasks whose Work review verdict or decision they owe, grouped into Your move, Waiting on others (folded) and Completed this week, the tasks assigned to them that closed in the last 7 days.
+
+**Your move**:
+The part of My Tasks where the member must act: every task they owe a verdict or decision on (those of an unrouted team included, when they are asked to route for it: its own lead and Dispatchers, and while it has no lead the leads of the nearest team above with one), and every open task assigned to them that does not wait on others. They drag it into their own order, except while a Filter narrows the page; a task newly assigned or newly asked of them arrives on top. A task that leaves Waiting on others, because nothing sits with reviewers any more, the decision is made or its Requester answered, goes to the top marked "Back to you" until it is moved or waits again; a verdict while others are still awaited only notifies, and a cancelled or withdrawn request marks nothing.
+
+**Waiting on others** (tasks):
+The part of My Tasks holding the tasks assigned to the member while any Deliverable sits with its reviewers, a Decision request waits on its decider, or the Requester has not yet answered Ask requester, even when another Deliverable is back with the assignee. This is wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
+
+**Today strip**:
+The list at the top of Home of what the member should see to today: their tasks late or due today (not paused ones), the verdicts and decisions they owe that are due today or overdue, and the items past the Triage target in the Intake of teams they lead or dispatch for directly.
+
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, for unrouted team reviews and Decision requests, for items past the Triage target, for the dates of unrouted team reviews and decisions, and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision and reminders of their dates, and Activity for new agent connections of their own, files they uploaded that were found infected, mentions of them or of a team they lead or dispatch, for verdicts on a task assigned to them, for decisions on a task assigned to them or asked by them, for questions, Declines, merges and Due date changes on a task they requested, and for Due dates passing the Requested date on a task in a team they lead, for late reviews and Decision requests they asked for, and for rejected work on a task they requested.
+One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, for unrouted team reviews and Decision requests, for items past the Triage target, for the dates of unrouted team reviews and decisions, and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision and reminders of their dates, Waiting on others for what happens on a task they requested (questions, Declines, merges, rejected work, Due date changes, verdicts, decisions, Pull request reviews and answers) and for verdicts, decisions, Pull request reviews and answers on a task assigned to them, and Activity for everything else, such as new agent connections of their own, files they uploaded that were found infected, mentions of them or of a team they lead or dispatch, decisions and answers they asked for on another's task, Due dates passing the Requested date on a task in a team they lead, and late reviews and Decision requests they asked for.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
@@ -398,7 +410,7 @@ The date a reviewer should give a verdict by, one per Deliverable: two Working d
 ## Search
 
 **Search**:
-Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. Matches the searcher cannot open are left out, counts included.
+Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. With a Filter it lists tasks only, and needs no words. Matches the searcher cannot open are left out, counts included.
 _Avoid_: Lookup, find box
 
 **Searched text**:
@@ -408,6 +420,14 @@ _Avoid_: Index text
 **Search result**:
 A task, subtask, project, team or person that search found, shown grouped by kind with its total. Comments, attachments and tags are never results of their own.
 _Avoid_: Hit, match
+
+**Filter**:
+The conditions that narrow the tasks of a project's List and Board, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field.
+_Avoid_: Query, saved search
+
+**Ready-made filter**:
+A Filter offered on the search page: Waiting on me (tasks in Your move, and Ask requester questions to me), Requested by me, In my team's intake (the Intakes of every team I am a member of), Late (excluding review wait) (open, past the Due date and not paused) and Stale approvals (open reviews whose current round holds a Stale approval that does not count).
+_Avoid_: Preset, smart filter
 
 **See all**:
 The link under a group with more results than the preview shows, opening that one kind with up to 100 results.
@@ -427,4 +447,8 @@ An Asana project left out of the bulk import, usually old and untouched, that a 
 _Avoid_: Ignored project
 
 **Raw crawl**:
-The copy of Asana's data and files exactly as fetched, kept for workspace admins to download until one of them deletes it.
+The copy of Asana's data and files exactly as fetched, kept for workspace admins to download, one project at a time with the teams, users, custom fields and tags every project uses, until one of them deletes it. What those projects share goes with the last project's data. A link to a cloud drive is kept without its file.
+
+**Crawl**:
+The fetching of one Asana workspace into the Raw crawl, paced by Asana's rate limit. One runs at a time; any workspace admin may stop it, and crawling again after a stop or a failure skips what is stored, while crawling again after a finished one reads Asana afresh and keeps the files already held. A project unticked is left out. What Asana does not share with the token is counted, and the projects among it are named.
+_Avoid_: Sync, scrape

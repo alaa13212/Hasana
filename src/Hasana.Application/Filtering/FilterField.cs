@@ -1,0 +1,83 @@
+namespace Hasana.Application.Filtering;
+
+/// <summary>What a filter condition looks at.</summary>
+public enum FilterField
+{
+    /// <summary>The task's name.</summary>
+    Name,
+
+    /// <summary>The task's description.</summary>
+    Description,
+
+    /// <summary>The task's status.</summary>
+    Status,
+
+    /// <summary>The person the task is assigned to.</summary>
+    Assignee,
+
+    /// <summary>The team the task is assigned to.</summary>
+    AssigneeTeam,
+
+    /// <summary>The person who asked for the work.</summary>
+    Requester,
+
+    /// <summary>The people who follow the task.</summary>
+    Follower,
+
+    /// <summary>The people whose move is next.</summary>
+    WhoMustAct,
+
+    /// <summary>Where the task's Work review stands.</summary>
+    ReviewState,
+
+    /// <summary>The reviewers of the task's Work review.</summary>
+    Reviewer,
+
+    /// <summary>The number of the latest round of any of the task's reviews.</summary>
+    RoundCount,
+
+    /// <summary>The working days the task's Due date stood paused, all pauses together.</summary>
+    ReviewWaitDays,
+
+    /// <summary>How the Due date stands against the Requested date.</summary>
+    DueVersusRequested,
+
+    /// <summary>Whether the task is late, its wait on reviewers not counted.</summary>
+    Late,
+
+    /// <summary>Whether an Approve on the current round went stale and does not count.</summary>
+    StaleApprovals,
+
+    /// <summary>The team in whose Intake the task waits.</summary>
+    Intake,
+
+    /// <summary>The projects that list the task.</summary>
+    Project,
+
+    /// <summary>The section of a project the task sits in.</summary>
+    Section,
+
+    /// <summary>The task's tags.</summary>
+    Tag,
+
+    /// <summary>The Due date.</summary>
+    DueDate,
+
+    /// <summary>The Original due date.</summary>
+    OriginalDueDate,
+
+    /// <summary>The Requested date.</summary>
+    RequestedDate,
+
+    /// <summary>The day the task was created.</summary>
+    CreatedOn,
+
+    /// <summary>The day the task was completed.</summary>
+    CompletedOn,
+
+    /// <summary>How many times the Due date was pushed by hand.</summary>
+    ManualPushCount,
+
+    /// <summary>A Custom field, named by its name and kind.</summary>
+    CustomField,
+}

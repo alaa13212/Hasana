@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.About;
@@ -42,7 +43,12 @@ using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Email;
 using Hasana.Infrastructure.GitHub;
+using Hasana.Application.Import;
+using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Application.MyWork;
+using Hasana.Infrastructure.Filtering;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Invites;
 using Hasana.Infrastructure.Jobs;
@@ -56,6 +62,7 @@ using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Visibility;
 using Hasana.Infrastructure.RichText;
+using Hasana.Domain.Search;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
@@ -168,6 +175,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxService, InboxService>();
+        services.AddSingleton<IMarkdownText, MarkdownText>();
+        services.AddJob<SnoozeEnd, SnoozeEndHandler>();
+        services.AddScoped<IMyTaskPlaces, MyTaskPlaces>();
+        services.AddScoped<IOwedAnswers, OwedAnswers>();
+        services.AddScoped<IMyWorkService, MyWorkService>();
+        services.AddScoped<IComputedFilters, ComputedFilters>();
+        services.AddScoped<IFieldFilters, FieldFilters>();
+        services.AddScoped<ITaskFiltering, TaskFiltering>();
+        services.AddScoped<ITaskFilterService, TaskFilterService>();
         services.AddScoped<IRichText, RichTextService>();
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();
@@ -189,6 +205,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
         AddGitHub(services);
+        AddAsanaImport(services);
         AddAgents(services);
         if (!shouldRunJobs)
             return services;
@@ -232,6 +249,17 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPullRequests, PullRequests>();
         services.AddScoped<IGitHubWebhooks, GitHubWebhooks>();
         services.AddJob<PullRequestRefresh, PullRequestRefreshHandler>();
+    }
+
+    private static void AddAsanaImport(IServiceCollection services)
+    {
+        services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME);
+        services.AddScoped<IAsanaClient, AsanaClient>();
+        services.AddScoped<IRawCrawlItems, RawCrawlItems>();
+        services.AddScoped<IAsanaImportService, AsanaImportService>();
+        services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
+        services.AddJob<CrawlSlice, CrawlSliceHandler>();
+        services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
     }
 
     private static void AddAgents(IServiceCollection services)

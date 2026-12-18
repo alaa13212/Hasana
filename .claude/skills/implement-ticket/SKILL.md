@@ -5,7 +5,7 @@ description: Implement one Hasana ticket from its branch to an open pull request
 
 # Implement one ticket
 
-You build one ticket yourself; the only subagents you start are the two reviewers in step 4. The task names the ticket, your branch, its base branch and what neighbouring tickets own.
+You build one ticket yourself; the only subagents you start are the two reviewers in step 4, and only on a first build. The task names the ticket, your branch, its base branch and what neighbouring tickets own.
 
 A large ticket is split between two implementers, and the task says which part is yours:
 
@@ -38,12 +38,14 @@ Done when you have a screenshot of each changed page in all three forms.
 
 ## 4. Review your own work
 
+A first build, or a Finish part, is reviewed here. A fix round (review findings, a merge of the base, an owner decision applied) has no review of its own: the coordinator checks each finding against your new commits. Fix with a test where one can catch it, open again each screen a fix touched, then do step 4 of the list below, push as in step 5 and report per finding.
+
 1. Commit everything as one commit, with an imperative sentence as its subject, like `git log`. Every commit runs the whole pre-commit hook, so splitting finished work into several only adds waiting.
-2. Call the Skill tool with `mattpocock-skills:code-review` against `origin/<base>`, with the ticket and its parent spec as the spec. When fixing review findings, review against the commit you started from, with the list of findings as the spec. Start both reviewers on Sonnet when you are Sonnet (`model: "sonnet"`). Tell them to verify each claim in the code, and to skip what the build and hooks enforce.
+2. Call the Skill tool with `mattpocock-skills:code-review` against `origin/<base>`, with the ticket and its parent spec as the spec. Start both reviewers on Sonnet when you are Sonnet (`model: "sonnet"`). Tell them to verify each claim in the code, and to skip what the build and hooks enforce.
 3. Fix every finding that holds, with a test where one can catch it. Open again each screen a fix touched.
 4. Build, run `sh scripts/inspect.sh` and fix what it reports, then commit once more. The push hook runs it too, but there a finding costs another commit and another push.
 
-One round is enough: the coordinator reviews again after you. Done when every finding is fixed, or has a reason for leaving it in your report.
+One round is enough: the coordinator reviews again after you. Done when every finding is fixed, or has a reason for leaving it in your report; for a fix round, when every finding has its answer.
 
 ## 5. Finish
 
@@ -52,4 +54,4 @@ One round is enough: the coordinator reviews again after you. Done when every fi
 
 When fixing review findings, push to the ticket's branch and update its pull request instead.
 
-Report in under 250 words: pull request URL, head SHA, test counts, screenshot paths, what your review found and which findings you left and why, the product choices you made, and anything unfinished or unchecked.
+Report in under 250 words: pull request URL, head SHA, test counts, screenshot paths, what your review found and which findings you left and why (a fix round: each finding, fixed in which commit or left and why), the product choices you made, and anything unfinished or unchecked.

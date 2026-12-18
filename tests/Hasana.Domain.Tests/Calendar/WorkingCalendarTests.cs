@@ -65,6 +65,20 @@ public sealed class WorkingCalendarTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(7)]
+    public void What_has_waited_longer_than_N_working_days_entered_before_the_returned_moment(int days)
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        DateTimeOffset moment = calendar.WaitedLongerThan(days);
+
+        Assert.True(calendar.WorkingDaysBetween(calendar.DayOf(moment.AddSeconds(-1)), calendar.Today) > days);
+        Assert.False(calendar.WorkingDaysBetween(calendar.DayOf(moment), calendar.Today) > days);
+    }
+
+    [Theory]
     [InlineData("2026-12-09", "2026-12-13", 2)]
     [InlineData("2026-12-10", "2026-12-12", 0)]
     [InlineData("2026-12-11", "2026-12-19", 5)]
@@ -165,6 +179,19 @@ public sealed class WorkingCalendarTests
         _clock.SetUtcNow(new DateTimeOffset(Day("2026-12-14").ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero));
 
         Assert.Equal(Day("2026-12-18"), calendar.LastWorkingDayOfWeek());
+    }
+
+    [Theory]
+    [InlineData("2026-12-12", "2026-12-12")]
+    [InlineData("2026-12-16", "2026-12-12")]
+    [InlineData("2026-12-18", "2026-12-12")]
+    public void A_week_starts_on_the_working_day_after_the_days_off(string day, string expected)
+    {
+        WorkingCalendar calendar = new(
+            new CalendarSettings([DayOfWeek.Saturday, DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday], "Asia/Riyadh"),
+            _clock);
+
+        Assert.Equal(Day(expected), calendar.StartOfWeek(Day(day)));
     }
 
     private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);

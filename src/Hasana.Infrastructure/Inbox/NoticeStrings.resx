@@ -144,4 +144,16 @@
   <data name="FileInfected" xml:space="preserve">
     <value>Malware was found in {4}, which you uploaded to {1}. The file is blocked</value>
   </data>
+  <data name="CrawlFinished" xml:space="preserve">
+    <value>The crawl of Asana finished</value>
+  </data>
+  <data name="CrawlFinishedWithRefused" xml:space="preserve">
+    <value>The crawl of Asana finished. Items Asana did not share: {5}</value>
+  </data>
+  <data name="CrawlFailed" xml:space="preserve">
+    <value>The crawl of Asana failed</value>
+  </data>
+  <data name="QuestionAnswered" xml:space="preserve">
+    <value>{0} answered the question on {1}</value>
+  </data>
 </root>

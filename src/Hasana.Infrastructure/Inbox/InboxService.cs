@@ -1,4 +1,5 @@
 using Hasana.Application.Inbox;
+using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, INoticeWriter writer, TimeProvider clock) : IInboxService
+internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, INoticeWriter writer, IJobQueue jobs, TimeProvider clock) : IInboxService
 {
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
@@ -64,7 +65,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         RefusalRules.Enforce(form);
         InboxItem item = await FindAsync(form.ItemId, cancellationToken);
         item.Snooze(clock.GetUtcNow(), form.Period);
-        await db.SaveChangesAsync(cancellationToken);
+        await jobs.EnqueueAtAsync(new SnoozeEnd(item.Id), item.SnoozedUntil!.Value, cancellationToken);
     }
 
     public async Task ArchiveAsync(long itemId, CancellationToken cancellationToken)
@@ -97,7 +98,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         InboxItem item = placed.Item;
         return new InboxItemView(item.Id, item.Kind, PersonSummary.Of(item.Actor, item.IsByAgent), item.TaskId, placed.ProjectId,
             writer.Write(new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
-                item.AgentConnection?.AgentClient.Name, item.FileName), language), item.CreatedAt, item.IsNew, item.SnoozedUntil, item.TeamId);
+                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems), language), item.CreatedAt, item.IsNew, item.SnoozedUntil, item.TeamId);
     }
 
     /// <summary>The caller's items about no task or tasks they may read, and comments that stand, archived and snoozed ones too.</summary>

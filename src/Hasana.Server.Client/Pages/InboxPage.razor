@@ -1,6 +1,9 @@
 @attribute [Route(InboxPage.ROUTE)]
 @inherits ActingComponentBase
+@using Hasana.Application.Import
 @using Hasana.Application.Inbox
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Inbox
 @inject IInboxService Inbox
 @inject NavigationManager Navigation
@@ -125,6 +128,7 @@
         InboxView.AssignedToMe => InboxQueue.AssignedToMe,
         InboxView.TeamIntake => InboxQueue.TeamIntake,
         InboxView.ReviewsForMe => InboxQueue.ReviewsForMe,
+        InboxView.WaitingOnOthers => InboxQueue.WaitingOnOthers,
         InboxView.Activity => InboxQueue.Activity,
         _ => null,
     };
@@ -134,9 +138,17 @@
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
         NoticeKind.FileInfected => IconName.File,
+        NoticeKind.CrawlFinished or NoticeKind.CrawlFailed => IconName.Archive,
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
     };
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null
+        ? []
+        : [new(LiveItemKind.Inbox, Me.Id), .. (_items ?? []).Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id))];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -176,8 +188,16 @@
         if (opened is { IsNew: true } && Queue is not null)
             await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
         if (opened is { TaskId: null })
-            Navigation.NavigateTo(opened is { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } ? IntakePage.PathOf(teamId) : ConnectedAgentsPage.ROUTE);
+            Navigation.NavigateTo(PageOf(opened));
     }
+
+    /// <summary>The page an item about no task opens.</summary>
+    private static string PageOf(InboxItemView item) => item switch
+    {
+        { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
+        { Kind: NoticeKind.CrawlFinished or NoticeKind.CrawlFailed } => RawCrawlRoutes.PAGE,
+        _ => ConnectedAgentsPage.ROUTE,
+    };
 
     private void Close() => Navigation.NavigateTo(PathOf(Shown));
 

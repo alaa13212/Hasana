@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Deletion;
 using Hasana.Application.About;
 using Hasana.Application.Activity;
@@ -13,6 +14,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Invites;
 using Hasana.Application.Localisation;
+using Hasana.Application.MyWork;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
@@ -140,8 +142,8 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
     [
-        new CommentView(1, HUDA_AL_HARBI, "Looks **good**", "<p>Looks <strong>good</strong></p>", POSTED, false, false),
-        new CommentView(2, MONA_AL_SAUD, "Mine", "<p>Mine</p>", POSTED.AddHours(1), false, true),
+        new CommentView(1, HUDA_AL_HARBI, "<p>Looks <strong>good</strong></p>", POSTED, false, false),
+        new CommentView(2, MONA_AL_SAUD, "<p>Mine</p>", POSTED.AddHours(1), false, true),
     ];
 
     public static readonly IReadOnlyList<InboxItemView> INBOX_ITEMS =
@@ -195,9 +197,9 @@ internal static class DefaultServerAnswers
     public static void AnswerInbox(FakeRemoteServer server, IReadOnlyList<InboxItemView> items)
     {
         server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default),
-            Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, items.Count(item => InboxItem.QueueOf(item.Kind) == queue && item.IsNew))).ToArray());
+            Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, items.Count(item => InboxItem.QueueOf(item.Kind, default) == queue && item.IsNew))).ToArray());
         server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
-            queue => items.Where(item => InboxItem.QueueOf(item.Kind) == queue).ToArray());
+            queue => items.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
     }
 
     public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
@@ -305,6 +307,10 @@ internal static class DefaultServerAnswers
 
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
+        server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
+        server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
+        server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
         server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch
         {
             SETUP_TASK => SETUP_TASK_DETAIL,

@@ -77,6 +77,21 @@ public sealed class WorkReviewTests
         Assert.Equal([Verdict.RequestChanges], deliverable.Rounds[0].Verdicts.Select(verdict => verdict.Kind));
     }
 
+    [Fact]
+    public void A_return_that_stops_an_earlier_Approve_counting_changes_where_the_review_stands()
+    {
+        WorkReview review = Requested(ApprovalRule.All, SARA, OMAR);
+        Answer(review, (SARA, Verdict.Approve));
+        Answer(review, (OMAR, Verdict.RequestChanges));
+        review.Submit(review.Deliverables[0], new RoundStart(STRANGER, NOW, ShouldKeepApprovals: true));
+        Answer(review, (OMAR, Verdict.Approve));
+        Assert.Equal(ReviewState.Approved, review.State);
+
+        review.Approve(new ChainReturn(1, STRANGER, 1, new HashSet<long> { SARA }), NOW);
+
+        Assert.Equal(ReviewState.Waiting, review.State);
+    }
+
     [Theory]
     [InlineData(STRANGER, 1, Verdict.Approve, VerdictDenial.NotAReviewer)]
     [InlineData(OMAR, 0, Verdict.Approve, VerdictDenial.RoundOver)]

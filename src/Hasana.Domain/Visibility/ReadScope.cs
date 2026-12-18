@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 
@@ -50,7 +51,7 @@ public sealed class ReadScope
                                                                         || task.DecisionRequests.Any(decision => decision.Rounds.Any(round =>
                                                                             (round.DeciderId == personId || (round.TeamId != null && dispatchedTeamIds.Contains(round.TeamId.Value)))
                                                                             && round.EndedAt == null && round.Number == decision.Rounds.Count)));
-        Tasks = EitherOf(TasksThroughProjects, EitherOf(HeldTasks, awaited));
+        Tasks = TasksThroughProjects.Or(HeldTasks.Or(awaited));
     }
 
     /// <summary>The tasks satisfying <paramref name="tasks" /> and their subtasks at any depth.</summary>
@@ -64,12 +65,6 @@ public sealed class ReadScope
         Expression<Func<IEnumerable<TaskAncestor>, Func<TaskAncestor, bool>, bool>> any = (ancestors, predicate) => ancestors.Any(predicate);
         Expression throughAncestor = Expression.Invoke(any, Expression.Invoke(ancestorsOf, task), isSatisfied);
         return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(Expression.Invoke(tasks, task), throughAncestor), task);
-    }
-
-    private static Expression<Func<TaskItem, bool>> EitherOf(Expression<Func<TaskItem, bool>> first, Expression<Func<TaskItem, bool>> second)
-    {
-        ParameterExpression task = Expression.Parameter(typeof(TaskItem), "task");
-        return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(Expression.Invoke(first, task), Expression.Invoke(second, task)), task);
     }
 
     /// <summary>The tasks that a project satisfying <paramref name="projects" /> owns or lists, and the subtasks of those tasks.</summary>

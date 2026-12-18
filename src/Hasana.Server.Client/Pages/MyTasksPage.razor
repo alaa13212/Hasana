@@ -1,0 +1,184 @@
+@attribute [Route(MyTasksPage.ROUTE)]
+@inherits FilteredPageBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.MyWork
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IMyWorkService MyWork
+@inject ITaskService TaskService
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<PaneLayout>
+    <ChildContent>
+        <PageHeading Text="@Localizer["MyTasks"]"/>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+
+        @if (_mine is null)
+        {
+            <p>@Localizer["Loading"]</p>
+        }
+        else
+        {
+            <PageSection Id="your-move" Heading="@Localizer["YourMove"]" Class="max-w-4xl">
+                @if (IsFiltered && _mine.YourMove.Count > 0)
+                {
+                    <p id="reorder-hint" class="text-muted text-sm">@Localizer["ClearFilterToReorder"]</p>
+                }
+                <div id="your-move-list" data-drag-by-handle @ref="_yourMove">
+                    <ItemList TItem="MyTaskRow" Id="your-move-tasks" Items="_mine.YourMove" EmptyText="@EmptyText("NothingYourMove")" ItemId="RowId"
+                              ItemKey="row => row.Task.Id" DragId="row => row.Task.Id" ItemClass="RowClass">
+                        <ItemTemplate Context="row">
+                            @if (!IsFiltered)
+                            {
+                                <span class="task-tools">
+                                    <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
+                                </span>
+                            }
+                            @RowBody(row)
+                        </ItemTemplate>
+                    </ItemList>
+                </div>
+            </PageSection>
+
+            <FoldedSection Id="waiting-on-others" Class="max-w-4xl" Heading="@Localizer["WaitingOnOthersCount", _mine.WaitingOnOthers.Count]">
+                <ItemList TItem="MyTaskRow" Id="waiting-tasks" Items="_mine.WaitingOnOthers" EmptyText="@EmptyText("NothingWaiting")" ItemId="RowId"
+                          ItemKey="row => row.Task.Id" ItemClass="RowClass">
+                    <ItemTemplate Context="row">@RowBody(row)</ItemTemplate>
+                </ItemList>
+            </FoldedSection>
+
+            <PageSection Id="completed-this-week" Heading="@Localizer["CompletedThisWeek"]" Class="max-w-4xl">
+                <ItemList TItem="MyTaskRow" Id="completed-tasks" Items="_mine.CompletedThisWeek" EmptyText="@EmptyText("NothingCompletedThisWeek")" ItemId="RowId"
+                          ItemKey="row => row.Task.Id" ItemClass="RowClass">
+                    <ItemTemplate Context="row">@RowBody(row)</ItemTemplate>
+                </ItemList>
+            </PageSection>
+        }
+    </ChildContent>
+    <Pane>
+        @if (OpenTask is { } taskId)
+        {
+            <TaskPane @key="taskId" TaskId="taskId" ProjectId="ProjectOf(taskId)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+        }
+    </Pane>
+</PaneLayout>
+
+@code {
+    /// <summary>Where My Tasks lives.</summary>
+    public const string ROUTE = "/my-tasks";
+
+    private const string TASK_QUERY = "task";
+
+    private MyTasks? _mine;
+    private ElementReference _yourMove;
+    private ListDragging? _dragging;
+
+    /// <summary>The id of the task whose pane the address opens; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
+    public long? OpenTask { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.MyWork, Me.Id)];
+
+    /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
+    public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
+
+    public override async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+
+        await base.DisposeAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_mine is null || IsFilterChanged)
+            await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = Filter }, cancellationToken);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _dragging ??= new ListDragging(Dragging, DropAsync);
+        await _dragging.FollowAsync(_yourMove, _mine is { YourMove.Count: > 0 } && !IsFiltered ? "your-move" : string.Empty);
+    }
+
+    private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
+
+    private static string HandleId(MyTaskRow row) => $"my-task-handle-{row.Task.Id}";
+
+    private RenderFragment RowBody(MyTaskRow row) => __builder =>
+    {
+        <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => SetStatusAsync(row, status)"/>
+        <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <div class="flex min-w-40 flex-1 flex-wrap items-center gap-x-2">
+                <a class="row-link font-medium" href="@PathOf(row.Task.Id).WithFilter(Where)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
+                @if (row.IsBack)
+                {
+                    <span class="badge badge-primary badge-sm back-mark">@Localizer["BackToYou"]</span>
+                }
+                @if (row is { Owed: { } owed, AnswerDue: { } due })
+                {
+                    <span class="badge badge-outline badge-sm owed-mark">@Localizer["OwedDue", Localizer.Name(owed), due.ToShortDate()]</span>
+                }
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <TaskRowFacts Task="row.Task"/>
+            </div>
+        </div>
+    };
+
+    private IEnumerable<MyTaskRow> AllRows() => _mine is null ? [] : _mine.YourMove.Concat(_mine.WaitingOnOthers).Concat(_mine.CompletedThisWeek);
+
+    private long? ProjectOf(long taskId) => AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
+
+    private string RowClass(MyTaskRow row) =>
+        $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)}";
+
+    private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId).WithFilter(Where));
+
+    private void Close() => Navigation.NavigateTo(ROUTE.WithFilter(Where));
+
+    private string EmptyText(string unfiltered) => Localizer[IsFiltered ? "NothingMatchesFilter" : unfiltered];
+
+    private Task SetStatusAsync(MyTaskRow row, WorkStatus status) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = row.Task.Id, Status = status }, CancellationToken.None));
+
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
+    {
+        List<long> others = _mine!.YourMove.Select(row => row.Task.Id).Where(id => id != drop.ItemId).ToList();
+        return MoveAsync(drop.ItemId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
+    });
+
+    private async Task NudgeAsync(MyTaskRow row, KeyboardEventArgs args)
+    {
+        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+            return;
+
+        List<long> ids = _mine!.YourMove.Select(item => item.Task.Id).ToList();
+        int target = ids.IndexOf(row.Task.Id) + (args.Key == "ArrowUp" ? -1 : 1);
+        if (target < 0 || target >= ids.Count)
+            return;
+
+        ids.Remove(row.Task.Id);
+        await MoveAsync(row.Task.Id, target < ids.Count ? ids[target] : null);
+        await Elements.FocusAsync(HandleId(row));
+    }
+
+    private Task MoveAsync(long taskId, long? beforeTaskId) =>
+        ActAsync(() => MyWork.MoveAsync(new MoveMyTaskForm { TaskId = taskId, BeforeTaskId = beforeTaskId }, CancellationToken.None));
+}

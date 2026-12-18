@@ -21,6 +21,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     private ITaskActivityService _activity = null!;
     private long _art;
     private long _project;
+    private readonly string _urgent = $"Urgent-{postgres.NextUniqueId()}";
 
     public async ValueTask InitializeAsync()
     {
@@ -149,7 +150,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Adding_and_removing_a_tag_is_recorded_and_tagging_twice_or_removing_a_tag_that_is_not_on_the_task_records_nothing()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        NewTaskTagForm urgent = new() { TaskId = id, Name = "Urgent" };
+        NewTaskTagForm urgent = new() { TaskId = id, Name = _urgent };
         await _mona.Tags.AddNewTagAsync(urgent, Ct);
         await _mona.Tags.AddNewTagAsync(urgent, Ct);
         long tag = (await _mona.Tags.GetProjectTagsAsync(_project, Ct)).Single().Id;
@@ -158,7 +159,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         await _huda.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = id, TagId = tag }, Ct);
 
         IReadOnlyList<ActivityView> history = await _activity.GetActivityAsync(id, Ct);
-        Assert.Equal([(ActivityKind.TagRemoved, "Urgent", null), (ActivityKind.TagAdded, null, "Urgent"), (ActivityKind.Created, null, null)], history.Select(entry => (entry.Kind, entry.From, entry.To)));
+        Assert.Equal([(ActivityKind.TagRemoved, _urgent, null), (ActivityKind.TagAdded, null, _urgent), (ActivityKind.Created, null, null)], history.Select(entry => (entry.Kind, entry.From, entry.To)));
         Assert.Equal("Huda Nasser", history[0].Actor.Name);
     }
 
@@ -217,7 +218,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = _project }, Ct);
-        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = secretTask, OpenedFromProjectId = _project, Name = "Urgent" }, Ct);
+        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = secretTask, OpenedFromProjectId = _project, Name = _urgent }, Ct);
 
         IReadOnlyList<ActivityView> history = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(secretTask, Ct);
 

@@ -19,9 +19,6 @@ public sealed record ProjectDetail(
     DateOnly? Since,
     IReadOnlyList<SectionView> Sections,
     bool IsPinned = false,
-    DateOnly? OriginalDueFrom = null,
-    DateOnly? OriginalDueTo = null,
-    int? MinManualPushCount = null,
     TaskSort Sort = TaskSort.Position,
     bool IsSortDescending = false,
     bool CanDelete = false);

@@ -15,7 +15,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
             db.InboxItems.Add(new InboxItem
             {
                 RecipientId = recipient.Id,
-                Queue = InboxItem.QueueOf(notice.Kind),
+                Queue = InboxItem.QueueOf(notice.Kind, notice.StakeOf(recipient.Id)),
                 Kind = notice.Kind,
                 ActorId = notice.ActorId,
                 IsByAgent = notice.IsByAgent,
@@ -24,6 +24,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 Comment = notice.Comment,
                 TeamId = notice.TeamId,
                 FileName = notice.FileName,
+                RefusedItems = notice.RefusedItems,
                 CreatedAt = notice.At,
             });
         }

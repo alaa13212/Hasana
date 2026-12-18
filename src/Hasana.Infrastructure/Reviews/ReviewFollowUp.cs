@@ -12,16 +12,23 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.MyWork;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IChangeActor actor, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, TimeProvider clock) : IReviewFollowUp
 {
     public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
         activity.Record(task, transition.Activity);
         task.PendingTypeName = transition.Reviews.PendingTypeName(task.Status);
+        bool didAwait = task.IsWithReviewers;
+        transition.Reviews.NoteAwaited();
+        task.IsWithReviewers = transition.Reviews.IsWithReviewers && !task.IsClosed;
+        if (task.IsWithReviewers && !didAwait)
+            await places.ForgetBackAsync(task, cancellationToken);
+
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
         bool isPaused = transition.IsAwaited && !task.IsClosed;
         if (pause is null && isPaused)
@@ -31,6 +38,10 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
 
         if (transition.Return is { } back)
             await ReturnAsync(task, back, cancellationToken);
+
+        bool hasLeftWaiting = didAwait && !task.IsWithReviewers && !task.IsClosed;
+        if (hasLeftWaiting && !transition.IsCalledOff && !await IsAskingAsync(task, cancellationToken))
+            await places.BringBackAsync(task, cancellationToken);
 
         bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();
         if (isReopened && (transition.Reviews.Work?.Deliverables.Any(deliverable => deliverable.PullRequest is not null) ?? false))
@@ -58,7 +69,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId));
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
-            task.Place(new AssignmentPlacement(back.TeamId));
+            task.Place(new AssignmentPlacement(back.TeamId), clock.GetUtcNow());
             task.EnterIntake(clock.GetUtcNow());
             return;
         }
@@ -68,9 +79,12 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = back.PersonId });
 
         await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);
-        task.Place(new AssignmentPlacement(back.TeamId, back.PersonId));
+        task.Place(new AssignmentPlacement(back.TeamId, back.PersonId), clock.GetUtcNow());
         task.LeaveIntake();
     }
+
+    private async Task<bool> IsAskingAsync(TaskItem task, CancellationToken cancellationToken) =>
+        task.QuestionAskedById is not null && await db.People.AnyAsync(person => person.Id == task.RequesterId && person.DeactivatedAt == null, cancellationToken);
 
     private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>
         db.OpenDueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId, cancellationToken);

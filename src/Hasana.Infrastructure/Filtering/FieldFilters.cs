@@ -1,0 +1,133 @@
+using System.Linq.Expressions;
+using Hasana.Application.Filtering;
+using Hasana.Application.Refusals;
+using Hasana.Domain.Search;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+
+namespace Hasana.Infrastructure.Filtering;
+
+internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
+{
+    public Expression<Func<TaskItem, bool>> Choice(FilterCondition condition, FilterRun run)
+    {
+        List<long> ids = run.IdsOf(condition);
+        bool isAny = condition.Operator == FilterOperator.IsNotEmpty;
+        switch (condition.Field)
+        {
+            case FilterField.Assignee:
+                return task => task.AssigneeId != null && (isAny || ids.Contains(task.AssigneeId.Value));
+            case FilterField.AssigneeTeam:
+                return task => task.AssigneeTeamId != null && (isAny || ids.Contains(task.AssigneeTeamId.Value));
+            case FilterField.Requester:
+                return task => task.RequesterId != null && (isAny || ids.Contains(task.RequesterId.Value));
+            case FilterField.Follower:
+                return task => task.Followers.Any(follower => isAny || ids.Contains(follower.PersonId));
+            case FilterField.Reviewer:
+                return task => task.Review != null && task.Review.Deliverables.Any(deliverable => deliverable.Reviewers.Any(reviewer => isAny || ids.Contains(reviewer.PersonId)));
+            case FilterField.Intake:
+                return task => task.ClosedAt == null && task.AssigneeId == null && task.AssigneeTeamId != null && (isAny || ids.Contains(task.AssigneeTeamId.Value));
+            case FilterField.Project:
+                return Listed(Homes(run).Where(home => isAny || ids.Contains(home.ProjectId)));
+            case FilterField.Section:
+                return Listed(Homes(run).Where(home => home.SectionId != null && (isAny || ids.Contains(home.SectionId.Value))));
+            case FilterField.Tag:
+                return Tagged(new WantedIds(ids, isAny), run);
+            default:
+                throw new RefusedException(Refusal.InvalidFilter);
+        }
+    }
+
+    public Expression<Func<TaskItem, bool>>? CustomField(FilterCondition condition, FilterRun run)
+    {
+        if (string.IsNullOrWhiteSpace(condition.CustomName) || condition.CustomKind is not { } kind)
+            return null;
+
+        string name = condition.CustomName.ToLowerInvariant();
+        IQueryable<long> projects = Projects(run);
+        IQueryable<TaskFieldValue> values = db.TaskFieldValues.Where(value =>
+            !value.CustomField.IsOffList && value.CustomField.Kind == kind && value.CustomField.Name.ToLower() == name && projects.Contains(value.CustomField.ProjectId)
+            && db.TaskHomes.Any(home => home.ProjectId == value.CustomField.ProjectId
+                                        && (home.TaskId == value.TaskId || db.TaskAncestors.Any(above => above.TaskId == value.TaskId && above.AncestorId == home.TaskId))));
+        if (Valued(values, condition) is not { } passing)
+            return null;
+
+        IQueryable<long> ids = passing.Select(value => value.TaskId);
+        return task => ids.Contains(task.Id);
+    }
+
+    private static IQueryable<TaskFieldValue>? Valued(IQueryable<TaskFieldValue> values, FilterCondition condition)
+    {
+        CustomFieldKind kind = condition.CustomKind!.Value;
+        if (condition.Operator == FilterOperator.IsNotEmpty)
+        {
+            return kind switch
+            {
+                CustomFieldKind.Number => values.Where(value => value.Number != null),
+                CustomFieldKind.Dropdown => values.Where(value => value.OptionId != null),
+                _ => values.Where(value => value.Text != null && value.Text != ""),
+            };
+        }
+
+        if (kind == CustomFieldKind.Dropdown)
+        {
+            List<string> options = condition.Values.Select(option => option.ToLowerInvariant()).ToList();
+            return values.Where(value => value.Option != null && options.Contains(value.Option.Name.ToLower()));
+        }
+
+        if (kind == CustomFieldKind.Number)
+        {
+            if (condition.Number() is not { } number)
+                return null;
+
+            return condition.Operator switch
+            {
+                FilterOperator.AtLeast => values.Where(value => value.Number >= number),
+                FilterOperator.AtMost => values.Where(value => value.Number <= number),
+                _ => values.Where(value => value.Number == number),
+            };
+        }
+
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(condition.Values[0]);
+        return terms.Count == 0 ? null : values.MatchingAll(value => value.SearchText, terms);
+    }
+
+    /// <summary>The ids of the projects a condition may read: the one the page shows, else every readable one.</summary>
+    private IQueryable<long> Projects(FilterRun run)
+    {
+        IQueryable<long> readable = db.Projects.Where(run.Scope.Projects).Select(project => project.Id);
+        return run.ProjectId is { } projectId ? readable.Where(id => id == projectId) : readable;
+    }
+
+    private IQueryable<TaskHome> Homes(FilterRun run)
+    {
+        IQueryable<long> projects = Projects(run);
+        return db.TaskHomes.Where(home => projects.Contains(home.ProjectId));
+    }
+
+    /// <summary>The tasks of <paramref name="homes" /> and their subtasks at any depth.</summary>
+    private Expression<Func<TaskItem, bool>> Listed(IQueryable<TaskHome> homes)
+    {
+        IQueryable<long> ids = homes.Select(home => home.TaskId)
+            .Union(db.TaskAncestors.Where(above => homes.Any(home => home.TaskId == above.AncestorId)).Select(above => above.TaskId));
+        return task => ids.Contains(task.Id);
+    }
+
+    /// <summary>The tasks showing one of the tags: one a readable project that lists the task lists too.</summary>
+    private Expression<Func<TaskItem, bool>> Tagged(WantedIds wanted, FilterRun run)
+    {
+        (IReadOnlyList<long> tagIds, bool isAny) = wanted;
+        IQueryable<long> projects = Projects(run);
+        IQueryable<long> ids = db.TaskTags
+            .Where(tagged => (isAny || tagIds.Contains(tagged.TagId))
+                             && db.ProjectTags.Any(listed => listed.TagId == tagged.TagId && projects.Contains(listed.ProjectId)
+                                                             && db.TaskHomes.Any(home => home.ProjectId == listed.ProjectId
+                                                                                         && (home.TaskId == tagged.TaskId || db.TaskAncestors.Any(above => above.TaskId == tagged.TaskId && above.AncestorId == home.TaskId)))))
+            .Select(tagged => tagged.TaskId);
+        return task => ids.Contains(task.Id);
+    }
+
+    /// <summary>The ids a condition asks for, or any id at all.</summary>
+    private readonly record struct WantedIds(IReadOnlyList<long> Ids, bool IsAny);
+}

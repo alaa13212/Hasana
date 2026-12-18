@@ -2442,21 +2442,6 @@
   <data name="SortDescending" xml:space="preserve">
     <value>عكس الترتيب</value>
   </data>
-  <data name="OriginalDueFrom" xml:space="preserve">
-    <value>تاريخ الاستحقاق الأصلي من</value>
-  </data>
-  <data name="OriginalDueTo" xml:space="preserve">
-    <value>تاريخ الاستحقاق الأصلي إلى</value>
-  </data>
-  <data name="MinManualPushes" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
-  </data>
-  <data name="AnyCount" xml:space="preserve">
-    <value>الكل</value>
-  </data>
-  <data name="AtLeastPushes" xml:space="preserve">
-    <value>{0}+</value>
-  </data>
   <data name="ActivityRequestedDateSet" xml:space="preserve">
     <value>عيّن التاريخ المطلوب إلى {0}</value>
   </data>
@@ -3266,5 +3251,470 @@
   </data>
   <data name="SignInToOrganisation" xml:space="preserve">
     <value>تسجيل الدخول إلى {0} على Hasana</value>
+  </data>
+  <data name="ImportFromAsana" xml:space="preserve">
+    <value>الاستيراد من Asana</value>
+  </data>
+  <data name="AsanaToken" xml:space="preserve">
+    <value>رمز Asana</value>
+  </data>
+  <data name="AsanaTokenHint" xml:space="preserve">
+    <value>رمز وصول شخصي من لوحة مطوّري Asana. يُحفظ مشفّرًا.</value>
+  </data>
+  <data name="AsanaTokenSaved" xml:space="preserve">
+    <value>حفظ {1} الرمز المنتهي بـ {0} في {2:g}.</value>
+  </data>
+  <data name="AsanaReplaceToken" xml:space="preserve">
+    <value>استبدال الرمز</value>
+  </data>
+  <data name="AsanaWorkspace" xml:space="preserve">
+    <value>مساحة عمل Asana</value>
+  </data>
+  <data name="AsanaNoWorkspaces" xml:space="preserve">
+    <value>لا يرى الرمز أي مساحة عمل.</value>
+  </data>
+  <data name="AsanaChooseWorkspace" xml:space="preserve">
+    <value>اختيار</value>
+  </data>
+  <data name="AsanaChosenWorkspace" xml:space="preserve">
+    <value>المختارة</value>
+  </data>
+  <data name="AsanaCrawl" xml:space="preserve">
+    <value>جلب البيانات من Asana</value>
+  </data>
+  <data name="AsanaStartCrawl" xml:space="preserve">
+    <value>بدء الجلب</value>
+  </data>
+  <data name="AsanaCrawlAgain" xml:space="preserve">
+    <value>الجلب مرة أخرى</value>
+  </data>
+  <data name="AsanaStopCrawl" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="AsanaFetchedOf" xml:space="preserve">
+    <value>جُلب {0} من {1} من العناصر</value>
+  </data>
+  <data name="AsanaRefused" xml:space="preserve">
+    <value>عناصر لم يشاركها {0}: {1}</value>
+  </data>
+  <data name="AsanaUnavailableProjects" xml:space="preserve">
+    <value>مشاريع لم يشاركها {0}:</value>
+  </data>
+  <data name="AsanaMinutesLeft" xml:space="preserve">
+    <value>يتبقى نحو {0} من الدقائق</value>
+  </data>
+  <data name="AsanaWaitsUntil" xml:space="preserve">
+    <value>طلبت Asana الانتظار. يستأنف جلب البيانات عند {0:t}.</value>
+  </data>
+  <data name="AsanaDeleteAll" xml:space="preserve">
+    <value>حذف كل البيانات المجلوبة</value>
+  </data>
+  <data name="AsanaDeleteAllMessage" xml:space="preserve">
+    <value>سيُحذف كل ما جُلب من Asana من عناصر وملفات، ولا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="AsanaProjects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="AsanaNoProjects" xml:space="preserve">
+    <value>لا توجد مشاريع في مساحة العمل.</value>
+  </data>
+  <data name="AsanaUnavailable" xml:space="preserve">
+    <value>لا تعرضه Asana</value>
+  </data>
+  <data name="AsanaProjectItems" xml:space="preserve">
+    <value>المخزّن {0}، وفي الانتظار {1}</value>
+  </data>
+  <data name="AsanaDelete" xml:space="preserve">
+    <value>حذف البيانات</value>
+  </data>
+  <data name="AsanaDeleteMessage" xml:space="preserve">
+    <value>ستُحذف البيانات المجلوبة للمشروع {0}، ولا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="CrawlStateNotStarted" xml:space="preserve">
+    <value>لم يبدأ</value>
+  </data>
+  <data name="CrawlStateRunning" xml:space="preserve">
+    <value>جارٍ</value>
+  </data>
+  <data name="CrawlStateStopped" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="CrawlStateFinished" xml:space="preserve">
+    <value>اكتمل</value>
+  </data>
+  <data name="CrawlStateFailed" xml:space="preserve">
+    <value>تعذّر</value>
+  </data>
+  <data name="CrawlProblemTokenRefused" xml:space="preserve">
+    <value>رفضت Asana الرمز. احفظ رمزًا جديدًا ثم أعد جلب البيانات.</value>
+  </data>
+  <data name="CrawlProblemAsanaUnreachable" xml:space="preserve">
+    <value>لم تستجب Asana مرارًا. أعد جلب البيانات للمتابعة.</value>
+  </data>
+  <data name="CrawlProblemItemNotKept" xml:space="preserve">
+    <value>تعذّر تخزين أحد العناصر. تحقّق من مساحة تخزين الملفات ثم أعد جلب البيانات.</value>
+  </data>
+  <data name="RefusalMissingAsanaToken" xml:space="preserve">
+    <value>الصق رمز Asana.</value>
+  </data>
+  <data name="RefusalAsanaTokenRefused" xml:space="preserve">
+    <value>رفضت Asana الرمز.</value>
+  </data>
+  <data name="RefusalAsanaUnreachable" xml:space="preserve">
+    <value>تعذّر الوصول إلى Asana. حاول بعد قليل.</value>
+  </data>
+  <data name="RefusalAsanaWorkspaceUnseen" xml:space="preserve">
+    <value>لا يرى الرمز مساحة عمل Asana هذه.</value>
+  </data>
+  <data name="RefusalAsanaNotReady" xml:space="preserve">
+    <value>احفظ رمزًا واختر مساحة عمل أولًا.</value>
+  </data>
+  <data name="RefusalCrawlRunning" xml:space="preserve">
+    <value>يجري الآن جلب البيانات من Asana. أوقفه أولًا.</value>
+  </data>
+  <data name="RefusalRawCrawlHeld" xml:space="preserve">
+    <value>احذف البيانات المجلوبة قبل اختيار مساحة عمل أخرى.</value>
+  </data>
+  <data name="RefusalUnknownAsanaProject" xml:space="preserve">
+    <value>مشروع Asana هذا غير موجود.</value>
+  </data>
+  <data name="Archived" xml:space="preserve">
+    <value>مؤرشف</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>تنزيل</value>
+  </data>
+  <data name="MyTasks" xml:space="preserve">
+    <value>مهامي</value>
+  </data>
+  <data name="YourMove" xml:space="preserve">
+    <value>دورك</value>
+  </data>
+  <data name="WaitingOnOthersCount" xml:space="preserve">
+    <value>بانتظار الآخرين ({0})</value>
+  </data>
+  <data name="CompletedThisWeek" xml:space="preserve">
+    <value>المكتمل هذا الأسبوع</value>
+  </data>
+  <data name="NothingYourMove" xml:space="preserve">
+    <value>لا شيء بانتظارك.</value>
+  </data>
+  <data name="NothingWaiting" xml:space="preserve">
+    <value>لا شيء بانتظار الآخرين.</value>
+  </data>
+  <data name="NothingCompletedThisWeek" xml:space="preserve">
+    <value>لم يكتمل شيء خلال الأيام السبعة الماضية.</value>
+  </data>
+  <data name="BackToYou" xml:space="preserve">
+    <value>عادت إليك</value>
+  </data>
+  <data name="OwedDue" xml:space="preserve">
+    <value>{0}، الموعد {1}</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="NothingToday" xml:space="preserve">
+    <value>لا شيء يحتاج إليك اليوم.</value>
+  </data>
+  <data name="TodayLateTask" xml:space="preserve">
+    <value>مهمتك، متأخرة</value>
+  </data>
+  <data name="TodayDueTask" xml:space="preserve">
+    <value>مهمتك، مستحقة اليوم</value>
+  </data>
+  <data name="TodayIntake" xml:space="preserve">
+    <value>وارد تجاوز المهلة</value>
+  </data>
+  <data name="OwedKindReview" xml:space="preserve">
+    <value>مراجعة مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecision" xml:space="preserve">
+    <value>قرار مطلوب منك</value>
+  </data>
+  <data name="InboxViewWaitingOnOthers" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
+  <data name="FilterBuilder" xml:space="preserve">
+    <value>منشئ عوامل التصفية</value>
+  </data>
+  <data name="FilterBuilderCount" xml:space="preserve">
+    <value>منشئ عوامل التصفية ({0})</value>
+  </data>
+  <data name="FilterClear" xml:space="preserve">
+    <value>مسح التصفية</value>
+  </data>
+  <data name="FilterUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة عامل التصفية، لذا يُعرض كل شيء.</value>
+  </data>
+  <data name="FilterMatchLabel" xml:space="preserve">
+    <value>طريقة الجمع بين الشروط</value>
+  </data>
+  <data name="FilterMatchAll" xml:space="preserve">
+    <value>كلها معًا (و)</value>
+  </data>
+  <data name="FilterMatchAny" xml:space="preserve">
+    <value>أيٌّ منها (أو)</value>
+  </data>
+  <data name="FilterAddCondition" xml:space="preserve">
+    <value>إضافة شرط</value>
+  </data>
+  <data name="FilterAddGroup" xml:space="preserve">
+    <value>إضافة مجموعة</value>
+  </data>
+  <data name="FilterRemoveGroup" xml:space="preserve">
+    <value>إزالة المجموعة</value>
+  </data>
+  <data name="FilterRemove" xml:space="preserve">
+    <value>إزالة الشرط</value>
+  </data>
+  <data name="FilterFieldLabel" xml:space="preserve">
+    <value>الحقل</value>
+  </data>
+  <data name="FilterOperatorLabel" xml:space="preserve">
+    <value>المقارنة</value>
+  </data>
+  <data name="FilterValue" xml:space="preserve">
+    <value>القيمة</value>
+  </data>
+  <data name="FilterDays" xml:space="preserve">
+    <value>عدد الأيام</value>
+  </data>
+  <data name="PickValues" xml:space="preserve">
+    <value>اختر…</value>
+  </data>
+  <data name="NothingToPick" xml:space="preserve">
+    <value>لا يوجد ما يُختار.</value>
+  </data>
+  <data name="FilterMe" xml:space="preserve">
+    <value>أنا</value>
+  </data>
+  <data name="FilterMyTeams" xml:space="preserve">
+    <value>فِرقي</value>
+  </data>
+  <data name="FilterYes" xml:space="preserve">
+    <value>نعم</value>
+  </data>
+  <data name="FilterNo" xml:space="preserve">
+    <value>لا</value>
+  </data>
+  <data name="FilterFieldOfKind" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="FilterFieldName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="FilterFieldDescription" xml:space="preserve">
+    <value>الاسم أو الوصف</value>
+  </data>
+  <data name="FilterFieldStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="FilterFieldAssignee" xml:space="preserve">
+    <value>المكلَّف</value>
+  </data>
+  <data name="FilterFieldAssigneeTeam" xml:space="preserve">
+    <value>الفريق المكلَّف</value>
+  </data>
+  <data name="FilterFieldRequester" xml:space="preserve">
+    <value>صاحب الطلب</value>
+  </data>
+  <data name="FilterFieldFollower" xml:space="preserve">
+    <value>المتابعون</value>
+  </data>
+  <data name="FilterFieldWhoMustAct" xml:space="preserve">
+    <value>من عليه التصرّف</value>
+  </data>
+  <data name="FilterFieldReviewState" xml:space="preserve">
+    <value>حالة المراجعة</value>
+  </data>
+  <data name="FilterFieldReviewer" xml:space="preserve">
+    <value>المراجِع</value>
+  </data>
+  <data name="FilterFieldRoundCount" xml:space="preserve">
+    <value>عدد الجولات</value>
+  </data>
+  <data name="FilterFieldReviewWaitDays" xml:space="preserve">
+    <value>أيام العمل في انتظار المراجعة</value>
+  </data>
+  <data name="FilterFieldDueVersusRequested" xml:space="preserve">
+    <value>تاريخ الاستحقاق مقابل التاريخ المطلوب</value>
+  </data>
+  <data name="FilterFieldLate" xml:space="preserve">
+    <value>متأخرة (دون انتظار المراجعة)</value>
+  </data>
+  <data name="FilterFieldStaleApprovals" xml:space="preserve">
+    <value>موافقات قديمة</value>
+  </data>
+  <data name="FilterFieldIntake" xml:space="preserve">
+    <value>في وارد فريق</value>
+  </data>
+  <data name="FilterFieldProject" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="FilterFieldSection" xml:space="preserve">
+    <value>القسم</value>
+  </data>
+  <data name="FilterFieldTag" xml:space="preserve">
+    <value>الوسوم</value>
+  </data>
+  <data name="FilterFieldDueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="FilterFieldOriginalDueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق الأصلي</value>
+  </data>
+  <data name="FilterFieldRequestedDate" xml:space="preserve">
+    <value>التاريخ المطلوب</value>
+  </data>
+  <data name="FilterFieldCreatedOn" xml:space="preserve">
+    <value>تاريخ الإنشاء</value>
+  </data>
+  <data name="FilterFieldCompletedOn" xml:space="preserve">
+    <value>تاريخ الإكمال</value>
+  </data>
+  <data name="FilterFieldManualPushCount" xml:space="preserve">
+    <value>مرات التأجيل اليدوي</value>
+  </data>
+  <data name="FilterFieldCustomField" xml:space="preserve">
+    <value>حقل مخصص</value>
+  </data>
+  <data name="FilterOperatorContains" xml:space="preserve">
+    <value>يحتوي على</value>
+  </data>
+  <data name="FilterOperatorDoesNotContain" xml:space="preserve">
+    <value>لا يحتوي على</value>
+  </data>
+  <data name="FilterOperatorIs" xml:space="preserve">
+    <value>هو</value>
+  </data>
+  <data name="FilterOperatorIsNot" xml:space="preserve">
+    <value>ليس</value>
+  </data>
+  <data name="FilterOperatorAtLeast" xml:space="preserve">
+    <value>لا يقل عن</value>
+  </data>
+  <data name="FilterOperatorAtMost" xml:space="preserve">
+    <value>لا يزيد على</value>
+  </data>
+  <data name="FilterOperatorBefore" xml:space="preserve">
+    <value>قبل</value>
+  </data>
+  <data name="FilterOperatorAfter" xml:space="preserve">
+    <value>بعد</value>
+  </data>
+  <data name="FilterOperatorOnOrBefore" xml:space="preserve">
+    <value>في أو قبل</value>
+  </data>
+  <data name="FilterOperatorOnOrAfter" xml:space="preserve">
+    <value>في أو بعد</value>
+  </data>
+  <data name="FilterOperatorIsEmpty" xml:space="preserve">
+    <value>فارغ</value>
+  </data>
+  <data name="FilterOperatorIsNotEmpty" xml:space="preserve">
+    <value>غير فارغ</value>
+  </data>
+  <data name="RelativeDayOn" xml:space="preserve">
+    <value>تاريخ محدد</value>
+  </data>
+  <data name="RelativeDayToday" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="RelativeDayYesterday" xml:space="preserve">
+    <value>أمس</value>
+  </data>
+  <data name="RelativeDayTomorrow" xml:space="preserve">
+    <value>غدًا</value>
+  </data>
+  <data name="RelativeDayDaysAgo" xml:space="preserve">
+    <value>قبل أيام</value>
+  </data>
+  <data name="RelativeDayDaysAhead" xml:space="preserve">
+    <value>بعد أيام</value>
+  </data>
+  <data name="RelativeDayThisWeek" xml:space="preserve">
+    <value>هذا الأسبوع</value>
+  </data>
+  <data name="RelativeDayLastWeek" xml:space="preserve">
+    <value>الأسبوع الماضي</value>
+  </data>
+  <data name="RelativeDayNextWeek" xml:space="preserve">
+    <value>الأسبوع القادم</value>
+  </data>
+  <data name="RelativeDayThisMonth" xml:space="preserve">
+    <value>هذا الشهر</value>
+  </data>
+  <data name="RelativeDayLastMonth" xml:space="preserve">
+    <value>الشهر الماضي</value>
+  </data>
+  <data name="RelativeDayNextMonth" xml:space="preserve">
+    <value>الشهر القادم</value>
+  </data>
+  <data name="ReviewStateNotAsked" xml:space="preserve">
+    <value>لم تُطلب مراجعة</value>
+  </data>
+  <data name="ReviewStateWaiting" xml:space="preserve">
+    <value>بانتظار الأحكام</value>
+  </data>
+  <data name="ReviewStateChangesRequested" xml:space="preserve">
+    <value>طُلبت تعديلات</value>
+  </data>
+  <data name="ReviewStateRejected" xml:space="preserve">
+    <value>مرفوضة</value>
+  </data>
+  <data name="ReviewStateApproved" xml:space="preserve">
+    <value>معتمدة</value>
+  </data>
+  <data name="ReviewStateWithdrawn" xml:space="preserve">
+    <value>انتهى الطلب</value>
+  </data>
+  <data name="DueVersusRequestedDueAfterRequested" xml:space="preserve">
+    <value>الاستحقاق بعد التاريخ المطلوب</value>
+  </data>
+  <data name="DueVersusRequestedDueOnOrBeforeRequested" xml:space="preserve">
+    <value>الاستحقاق في التاريخ المطلوب أو قبله</value>
+  </data>
+  <data name="DueVersusRequestedNoRequestedDate" xml:space="preserve">
+    <value>لا يوجد تاريخ مطلوب</value>
+  </data>
+  <data name="ReadyFilters" xml:space="preserve">
+    <value>عوامل تصفية جاهزة</value>
+  </data>
+  <data name="ReadyFilterWaitingOnMe" xml:space="preserve">
+    <value>بانتظاري</value>
+  </data>
+  <data name="ReadyFilterRequestedByMe" xml:space="preserve">
+    <value>طلبتُها</value>
+  </data>
+  <data name="ReadyFilterInMyTeamsIntake" xml:space="preserve">
+    <value>في وارد فريقي</value>
+  </data>
+  <data name="ReadyFilterLate" xml:space="preserve">
+    <value>متأخرة (دون انتظار المراجعة)</value>
+  </data>
+  <data name="ReadyFilterStaleApprovals" xml:space="preserve">
+    <value>موافقات قديمة</value>
+  </data>
+  <data name="NoFilterResults" xml:space="preserve">
+    <value>لا توجد مهام تطابق عامل التصفية.</value>
+  </data>
+  <data name="NothingMatchesFilter" xml:space="preserve">
+    <value>لا شيء هنا يطابق عامل التصفية.</value>
+  </data>
+  <data name="RefusalInvalidFilter" xml:space="preserve">
+    <value>لا يمكن تنفيذ عامل التصفية هذا.</value>
+  </data>
+  <data name="FilterTooLarge" xml:space="preserve">
+    <value>هذا أكثر مما يتسع له عامل تصفية واحد، فلم يُضَف.</value>
+  </data>
+  <data name="ClearFilterToReorder" xml:space="preserve">
+    <value>امسح عامل التصفية لإعادة الترتيب.</value>
+  </data>
+  <data name="FilterShowResults" xml:space="preserve">
+    <value>عرض النتائج</value>
+  </data>
+  <data name="FilterSummaryCount" xml:space="preserve">
+    <value>{0} ({1})</value>
   </data>
 </root>

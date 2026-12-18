@@ -1,0 +1,34 @@
+namespace Hasana.Application.Filtering;
+
+/// <summary>What the values of a filter condition are.</summary>
+public enum FilterValueType
+{
+    Words,
+
+    Number,
+
+    Date,
+
+    Flag,
+
+    Status,
+
+    ReviewState,
+
+    DueVersusRequested,
+
+    /// <summary>A person, or the reader.</summary>
+    Person,
+
+    /// <summary>A team, or every team of the reader.</summary>
+    Team,
+
+    Project,
+
+    Section,
+
+    Tag,
+
+    /// <summary>The name of an option of a dropdown Custom field.</summary>
+    Option,
+}
