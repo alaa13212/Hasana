@@ -1,0 +1,314 @@
+using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.Filtering;
+using Hasana.Application.Search;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>Typed operators, their suggestions and chips, the scope chip and the link of a search.</summary>
+public sealed class SearchOperatorScreenTests : LocalisedContextBase
+{
+    private const long MONA = 8;
+    private const long SPRING = 5;
+    private const long ART = 3;
+
+    private readonly FakeTimeProvider _clock = new();
+
+    private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
+
+    public SearchOperatorScreenTests()
+    {
+        Services.AddSingleton<TimeProvider>(_clock);
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames(
+        [
+            new SearchName(FilterValueType.Person, MONA, "Mona Al-Saud"),
+            new SearchName(FilterValueType.Project, SPRING, "Spring release"),
+            new SearchName(FilterValueType.Team, ART, "Art"),
+            new SearchName(FilterValueType.Project, 99, null),
+        ]));
+    }
+
+    [Theory]
+    [InlineData("en", "assignee:me", "Assignee: Me")]
+    [InlineData("ar", "assignee:me", "المكلَّف: أنا")]
+    [InlineData("ar", "المكلف:me", "المكلَّف: أنا")]
+    public void A_typed_operator_with_a_value_that_needs_no_lookup_becomes_a_chip_once_it_is_settled_and_leaves_the_words(string code, string typed, string chip)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input($"fix {typed} bug");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        box.WaitForAssertion(() => Assert.Equal("fix bug", SearchAddress.Read(new Uri(Navigation.Uri).Query).Text));
+        Assert.Equal(FilterField.Assignee, Assert.Single(SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions).Field);
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+    }
+
+    [Theory]
+    [InlineData("en", "Status: Open", "Open", "Done")]
+    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة")]
+    public void The_open_and_done_values_show_as_a_chip_that_says_so(string code, string chip, string open, string done)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("is:");
+
+        Assert.Equal([open, done], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim()));
+        Assert.Empty(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default)));
+        box.Find("#search-suggestion-0").Click();
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+    }
+
+    [Fact]
+    public void Due_values_are_suggested_by_their_words_and_make_a_date_chip()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("due:next");
+        Assert.Equal(["Next week", "Next month"], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim()));
+        box.Find("#search-suggestion-0").Click();
+
+        box.WaitForAssertion(() => Assert.Equal("Due date: Next week", box.Find(".search-chip-filter").TextContent));
+        Assert.Equal(RelativeDay.NextWeek, SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions[0].Date!.Kind);
+    }
+
+    [Fact]
+    public void While_a_name_is_typed_the_matches_are_listed_and_picking_one_makes_the_chip()
+    {
+        UseLanguage("en");
+        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default),
+            [new SearchSuggestion(MONA, "Mona Al-Saud", "mona@alnoor.example"), new SearchSuggestion(9, "Mona Hadi", "hadi@alnoor.example")]);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("fix assignee:mon");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        box.WaitForAssertion(() => Assert.Equal(["Mona Al-Saud", "Mona Hadi"], box.FindAll("#search-suggestions button .font-medium").Select(name => name.TextContent)));
+        SearchSuggestForm sent = Assert.Single(Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default)));
+        Assert.Equal((SearchOperator.Assignee, "mon"), (sent.Operator, sent.Text));
+        Assert.Equal("mona@alnoor.example", box.Find("#search-suggestion-0 .text-muted").TextContent);
+        box.Find("#search-suggestion-0").Click();
+
+        box.WaitForAssertion(() => Assert.Equal("Assignee: Mona Al-Saud", box.Find(".search-chip-filter").TextContent));
+        SearchQuery query = SearchAddress.Read(new Uri(Navigation.Uri).Query);
+        Assert.Equal("fix", query.Text);
+        Assert.Equal([MONA.ToString()], query.Where!.Conditions[0].Values);
+        Assert.Empty(box.FindAll("#search-suggestions"));
+    }
+
+    [Fact]
+    public void The_arrow_keys_and_enter_pick_a_suggestion()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("is:");
+        box.Find("div.relative").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        box.Find("div.relative").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        box.Find("form").Submit();
+
+        box.WaitForAssertion(() => Assert.Equal("Status: Done", box.Find(".search-chip-filter").TextContent));
+        Assert.Equal(["Done", "Approved"], SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions[0].Values);
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing matches “zzz”. It is searched as words.", "“assignee:zzz” was searched as words. Pick a match from the list to filter by it.")]
+    [InlineData("ar", "لا شيء يطابق «zzz». سيُبحث عنه ككلمات.", "بُحث عن «assignee:zzz» ككلمات. اختر نتيجة من القائمة لتصفية بها.")]
+    public void A_value_never_picked_stays_in_the_words_with_a_hint(string code, string noMatch, string searchedAsWords)
+    {
+        UseLanguage(code);
+        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), []);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input("assignee:zzz");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        box.WaitForAssertion(() => Assert.Equal(noMatch, box.Find("#search-no-match").TextContent));
+        box.Find("form").Submit();
+        SearchQuery query = SearchAddress.Read(new Uri(Navigation.Uri).Query);
+        Assert.Equal(("assignee:zzz", null), (query.Text, query.Where));
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        Assert.Equal(searchedAsWords, page.Find("#search-operator-hint").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "/projects/5", "In project: Spring release", "project:5")]
+    [InlineData("en", "/teams/3", "In team: Art", "team:3")]
+    [InlineData("en", "/teams/3/intake", "In Intake: Art", "intake:3")]
+    [InlineData("ar", "/projects/5", "في المشروع: Spring release", "project:5")]
+    [InlineData("ar", "/teams/3", "في الفريق: Art", "team:3")]
+    [InlineData("ar", "/teams/3/intake", "في طلبات الفريق: Art", "intake:3")]
+    public void Searching_from_a_project_team_or_Intake_adds_a_chip_for_that_place_that_the_search_keeps(string code, string path, string chip, string scope)
+    {
+        UseLanguage(code);
+        Navigation.NavigateTo(path);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find("#search-chip-scope").TextContent));
+        box.Find("#search-box").Input("rig");
+        box.Find("form").Submit();
+
+        Assert.Equal(new SearchQuery("rig", Scope: SearchScope.Read(scope)), SearchAddress.Read(new Uri(Navigation.Uri).Query) with { Kind = null });
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find("#search-chip-scope").TextContent));
+    }
+
+    [Fact]
+    public void A_place_chip_is_removable_and_a_search_without_it_covers_everything()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo("/projects/5");
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        box.WaitForAssertion(() => Assert.NotEmpty(box.FindAll("#search-chip-scope")));
+
+        box.Find("#search-chip-scope").ParentElement!.ParentElement!.QuerySelector("button")!.Click();
+        box.Find("#search-box").Input("rig");
+        box.Find("form").Submit();
+
+        Assert.Empty(box.FindAll("#search-chip-scope"));
+        Assert.Null(SearchAddress.Read(new Uri(Navigation.Uri).Query).Scope);
+        Navigation.NavigateTo("/projects/6");
+        box.WaitForAssertion(() => Assert.NotEmpty(box.FindAll("#search-chip-scope")));
+    }
+
+    [Fact]
+    public void Taking_a_chip_off_a_search_changes_it_in_place_and_the_words_stay()
+    {
+        UseLanguage("en");
+        FilterGroup filter = new() { Conditions = [SearchOperators.ConditionOf(SearchOperator.Assignee, MONA), SearchOperators.ConditionOf(SearchOperator.Project, SPRING)] };
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter, SearchScope.Read("team:3"))));
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        box.WaitForAssertion(() => Assert.Equal(["Assignee: Mona Al-Saud", "Project: Spring release"], box.FindAll(".search-chip-filter").Select(chip => chip.TextContent)));
+
+        box.FindAll(".search-chip-filter")[0].ParentElement!.ParentElement!.QuerySelector("button")!.Click();
+
+        SearchQuery query = SearchAddress.Read(new Uri(Navigation.Uri).Query);
+        Assert.Equal(("rig", FilterField.Project), (query.Text, Assert.Single(query.Where!.Conditions).Field));
+        Assert.Equal("team:3", query.Scope!.Write());
+        Assert.True(Navigation.History.First().Options.ReplaceHistoryEntry);
+    }
+
+    [Theory]
+    [InlineData("en", "Project: Private")]
+    [InlineData("ar", "المشروع: خاص")]
+    public void A_project_the_opener_may_not_read_shows_as_a_private_chip(string code, string chip)
+    {
+        UseLanguage(code);
+        FilterGroup filter = new() { Conditions = [SearchOperators.ConditionOf(SearchOperator.Project, 99)] };
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter)));
+
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+    }
+
+    [Fact]
+    public void A_filter_of_groups_is_one_chip_that_clears_it()
+    {
+        UseLanguage("en");
+        FilterGroup filter = new() { Groups = [new FilterGroup { Conditions = [SearchOperators.ConditionOf(SearchOperator.Tag, 1), SearchOperators.ConditionOf(SearchOperator.Tag, 2)] }] };
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter)));
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        Assert.Equal("Advanced filter (2)", box.Find("#search-chip-group").TextContent);
+        box.Find("#search-chip-group").ParentElement!.ParentElement!.QuerySelector("button")!.Click();
+
+        Assert.Null(SearchAddress.Read(new Uri(Navigation.Uri).Query).Where);
+    }
+
+    [Fact]
+    public void A_search_page_with_a_scope_asks_for_the_scope_and_lists_tasks_only()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", Scope: SearchScope.Read("project:5"))));
+
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        SearchForm form = Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)));
+        Assert.Equal(("rig", "project:5"), (form.Text, form.Scope!.Write()));
+        Assert.Empty(page.FindAll("#search-all-results"));
+        Assert.Equal("No tasks match this filter.", page.Find("#search-empty").TextContent);
+    }
+
+    [Fact]
+    public void A_scope_alone_runs_no_search_and_says_what_to_type()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery(string.Empty, Scope: SearchScope.Read("team:3"))));
+
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        Assert.Equal("Type words or an operator to search here.", page.Find("#search-operators-hint").TextContent);
+        Assert.Empty(Server.CallsTo<ISearchService>(service => service.SearchAsync(default!, default)));
+        Assert.Empty(page.FindAll("#search-copy-link"));
+    }
+
+    [Theory]
+    [InlineData("en", "Copy link", "Copied")]
+    [InlineData("ar", "نسخ الرابط", "نُسخ")]
+    public void Copy_link_puts_a_link_that_reopens_the_search_exactly_on_the_clipboard(string code, string copy, string copied)
+    {
+        UseLanguage(code);
+        StubClipboard clipboard = new();
+        Services.AddSingleton<IBrowserClipboard>(clipboard);
+        FilterGroup filter = new() { Conditions = [SearchOperators.ConditionOf(SearchOperator.Assignee, MONA), SearchOperators.ConditionOf(SearchOperator.Is, "done")!] };
+        SearchQuery search = new("rig & cape", filter, SearchScope.Read("intake:3"), SearchKind.Task);
+        Navigation.NavigateTo(SearchAddress.Write(search));
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        Assert.Equal(copy, page.Find("#search-copy-link").TextContent.Trim());
+        page.Find("#search-copy-link").Click();
+
+        string link = Assert.Single(clipboard.Copied);
+        Assert.StartsWith("http://localhost/search?", link);
+        SearchQuery reopened = SearchAddress.Read(new Uri(link).Query);
+        Assert.Equal(("rig & cape", SearchKind.Task, "intake:3"), (reopened.Text, reopened.Kind, reopened.Scope!.Write()));
+        Assert.Equal(FilterAddress.Write(filter), FilterAddress.Write(reopened.Where));
+        Assert.Equal(copied, page.Find("#search-copy-link").TextContent.Trim());
+    }
+
+    [Fact]
+    public void The_ready_made_filters_keep_the_scope()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", Scope: SearchScope.Read("project:5"))));
+
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        Assert.Equal("project:5", SearchAddress.Read(new Uri(new Uri("http://localhost"), page.Find("#ready-Late").GetAttribute("href")).Query).Scope!.Write());
+    }
+
+    [Fact]
+    public void The_box_with_chips_fits_a_phone()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo("/projects/5");
+
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        AssertFitsAPhone(box);
+    }
+
+    private sealed class StubClipboard : IBrowserClipboard
+    {
+        public List<string> Copied { get; } = new();
+
+        public Task<bool> CopyAsync(string text)
+        {
+            Copied.Add(text);
+            return Task.FromResult(true);
+        }
+    }
+}

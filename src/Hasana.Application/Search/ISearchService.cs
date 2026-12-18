@@ -7,9 +7,22 @@ namespace Hasana.Application.Search;
 public interface ISearchService
 {
     /// <summary>
-    ///     Finds tasks and subtasks, projects, teams and people having every word of the form; with a filter, only the tasks passing it, words or none.
+    ///     Finds tasks and subtasks, projects, teams and people having every word of the form; with a filter or a scope, only the tasks passing it, words or none.
     ///     Leaves out, and does not count, what the caller may not read, deleted items, deactivated people and unposted drafts.
     ///     Refuses with <see cref="Refusal.SearchTooLong" /> and <see cref="Refusal.InvalidFilter" />.
     /// </summary>
     Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     What the typed value of an operator may mean: at most <see cref="SearchSuggestForm.MAX_COUNT" /> of the people, teams, projects,
+    ///     sections or tags whose name has the typed words, that the caller may read, in name order. Empty for an operator whose values need no lookup.
+    ///     Refuses with <see cref="Refusal.SearchTooLong" />.
+    /// </summary>
+    Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The names the filter and scope of <paramref name="form" /> give to the people, teams, projects, sections and tags they point at,
+    ///     the name of one that is gone or that the caller may not read left empty. Refuses with <see cref="Refusal.InvalidFilter" />.
+    /// </summary>
+    Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken);
 }

@@ -1,0 +1,45 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="search-suggestions" class="search-panel z-20 flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+    @if (Items.Count == 0)
+    {
+        <p id="search-no-match" class="text-muted px-2 py-1 text-sm">@Localizer["SearchNoMatch", Typed]</p>
+    }
+    else
+    {
+        <ul role="listbox" aria-label="@Localizer["SearchSuggestions"]" class="flex flex-col gap-0.5">
+            @for (int index = 0; index < Items.Count; index++)
+            {
+                int at = index;
+                SuggestedValue item = Items[at];
+                <li role="option" aria-selected="@(at == Highlighted ? "true" : "false")">
+                    <button id="@($"search-suggestion-{at}")" type="button" class="@($"btn btn-ghost h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(at == Highlighted ? "bg-base-200" : null)}")" @onclick="() => OnPick.InvokeAsync(item)">
+                        <span class="font-medium"><UserText Text="@item.Text"/></span>
+                        @if (item.Detail is not null)
+                        {
+                            <span class="text-muted truncate text-sm"><UserText Text="@item.Detail"/></span>
+                        }
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>The values that may be picked.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SuggestedValue> Items { get; set; } = [];
+
+    /// <summary>The index of the value the next Enter picks; -1 for none.</summary>
+    [Parameter]
+    public int Highlighted { get; set; } = -1;
+
+    /// <summary>What was typed after the operator, named when nothing matches it.</summary>
+    [Parameter]
+    public string Typed { get; set; } = string.Empty;
+
+    /// <summary>Runs with the value the person picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<SuggestedValue> OnPick { get; set; }
+}

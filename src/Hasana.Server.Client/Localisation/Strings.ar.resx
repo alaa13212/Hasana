@@ -3738,4 +3738,79 @@
   <data name="FilterUnavailable" xml:space="preserve">
     <value>لم يعد متاحاً</value>
   </data>
+  <data name="SearchOperatorAssignee" xml:space="preserve">
+    <value>المكلف</value>
+  </data>
+  <data name="SearchOperatorRequester" xml:space="preserve">
+    <value>الطالب</value>
+  </data>
+  <data name="SearchOperatorFollower" xml:space="preserve">
+    <value>المتابع</value>
+  </data>
+  <data name="SearchOperatorReviewer" xml:space="preserve">
+    <value>المراجع</value>
+  </data>
+  <data name="SearchOperatorTeam" xml:space="preserve">
+    <value>الفريق</value>
+  </data>
+  <data name="SearchOperatorProject" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="SearchOperatorSection" xml:space="preserve">
+    <value>القسم</value>
+  </data>
+  <data name="SearchOperatorTag" xml:space="preserve">
+    <value>الوسم</value>
+  </data>
+  <data name="SearchOperatorIs" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="SearchOperatorDue" xml:space="preserve">
+    <value>الاستحقاق</value>
+  </data>
+  <data name="SearchValueOpen" xml:space="preserve">
+    <value>مفتوحة</value>
+  </data>
+  <data name="SearchValueDone" xml:space="preserve">
+    <value>مكتملة</value>
+  </data>
+  <data name="SearchScopeKindProject" xml:space="preserve">
+    <value>في المشروع: {0}</value>
+  </data>
+  <data name="SearchScopeKindTeam" xml:space="preserve">
+    <value>في الفريق: {0}</value>
+  </data>
+  <data name="SearchScopeKindIntake" xml:space="preserve">
+    <value>في طلبات الفريق: {0}</value>
+  </data>
+  <data name="SearchPrivate" xml:space="preserve">
+    <value>خاص</value>
+  </data>
+  <data name="SearchChipRemove" xml:space="preserve">
+    <value>إزالة {0}</value>
+  </data>
+  <data name="SearchChipGroup" xml:space="preserve">
+    <value>عامل تصفية متقدم ({0})</value>
+  </data>
+  <data name="SearchChips" xml:space="preserve">
+    <value>عوامل تصفية البحث</value>
+  </data>
+  <data name="SearchSuggestions" xml:space="preserve">
+    <value>اقتراحات</value>
+  </data>
+  <data name="SearchNoMatch" xml:space="preserve">
+    <value>لا شيء يطابق «{0}». سيُبحث عنه ككلمات.</value>
+  </data>
+  <data name="SearchOperatorNotPicked" xml:space="preserve">
+    <value>بُحث عن «{0}» ككلمات. اختر نتيجة من القائمة لتصفية بها.</value>
+  </data>
+  <data name="SearchHintOperators" xml:space="preserve">
+    <value>جرّب assignee:me أو is:open أو due:today.</value>
+  </data>
+  <data name="SearchHintScoped" xml:space="preserve">
+    <value>اكتب كلمات أو معاملاً للبحث هنا.</value>
+  </data>
+  <data name="CopySearchLink" xml:space="preserve">
+    <value>نسخ الرابط</value>
+  </data>
 </root>

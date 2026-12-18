@@ -20,6 +20,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Search;
 using Hasana.Application.Sections;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
@@ -208,6 +209,8 @@ internal static class DefaultServerAnswers
 
     private static void ConfigureIdentityAndAdmin(FakeRemoteServer server)
     {
+        server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([]));
+        server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), []);
         server.Answer<IAboutService, AboutInfo>(service => service.GetAboutAsync(default), new AboutInfo("1.2.3", "Initial"));
 
         server.Answer<ISetupService, SetupOutcome>(service => service.SetUpAsync(default!, default), new SetupOutcome(false));

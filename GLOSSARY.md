@@ -410,8 +410,19 @@ The date a reviewer should give a verdict by, one per Deliverable: two Working d
 ## Search
 
 **Search**:
-Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. With a Filter it lists tasks only, and needs no words. Matches the searcher cannot open are left out, counts included.
+Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. With a Filter or a Search scope it lists tasks only, and needs no words. Matches the searcher cannot open are left out, counts included. Every search has a Search link that reopens it exactly.
 _Avoid_: Lookup, find box
+
+**Search operator**:
+A word and a colon typed in the search box that turns the value after it into a chip of the Filter: `assignee:`, `requester:`, `follower:`, `reviewer:`, `team:` (Assignee team), `project:`, `section:`, `tag:`, `is:open` or `is:done`, and `due:` with a relative day (`today`, `next-week`, `+3d`), a written date or none. English names always work and the interface's language adds its own. For a person, team, project, section or tag, suggestions list the matches the searcher may read and picking one makes the chip; `me` works as in the Filter. A value never picked stays in the words, with a short hint.
+_Avoid_: Prefix, keyword
+
+**Search scope**:
+The place a search is limited to, shown as a removable chip: a project (its tasks with a Home there, subtasks included), a team (tasks whose Assignee team is it or a team below it) or an Intake (the tasks waiting in that team's Intake or those below it). Searching from a project, team or Intake page starts with its chip. Like a Filter it makes the search list tasks only; a scope the searcher may not read finds nothing.
+_Avoid_: Search in, context
+
+**Search link**:
+The address of a search page that holds its words (`q`), Filter (`filter`), Search scope (`scope`, such as `project:12`) and the kind it shows most results of (`kind`), and reopens the search exactly. Its format is not versioned and stays stable for saved searches and an agent's search. A value of it naming a person, team or project the opener may not read shows as a private chip and narrows to nothing they cannot already see.
 
 **Searched text**:
 What search reads of a task: its name, description, comments, verdict comments, deliverable names, Decision questions, contexts, answers, options and trade-offs, text custom field values the searcher may see, and the names of its attachments. Names inside Mentions and inline attachments are not searched.

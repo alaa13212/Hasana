@@ -14,7 +14,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
         if (filter is null)
             return;
 
-        List<FilterCondition> conditions = All(filter).ToList();
+        List<FilterCondition> conditions = filter.AllConditions().ToList();
         Dictionary<FilterValueType, HashSet<long>> live = new();
         foreach (FilterValueType type in NAMED_TYPES)
             live[type] = await LiveIdsAsync(new Wanted(type, IdsOf(conditions, type)), projectId, cancellationToken);
@@ -29,19 +29,12 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
         if (condition.Field == FilterField.CustomField)
             return condition.CustomKind is not { } kind || !found.Fields.Contains(new FieldKey(condition.CustomName?.ToLowerInvariant() ?? string.Empty, kind));
 
-        return found.Ids.TryGetValue(FilterFields.ShapeOf(condition).ValueType, out HashSet<long>? ids) && NamedIds(condition).Any(id => !ids.Contains(id));
+        return found.Ids.TryGetValue(FilterFields.ShapeOf(condition).ValueType, out HashSet<long>? ids) && condition.NamedIds().Any(id => !ids.Contains(id));
     }
-
-    private static IEnumerable<FilterCondition> All(FilterGroup group) => group.Conditions.Concat(group.Groups.SelectMany(All));
-
-    private static List<long> NamedIds(FilterCondition condition) => condition.Values
-        .Where(value => value != FilterValues.ME)
-        .Select(value => long.TryParse(value, out long id) ? id : 0)
-        .ToList();
 
     private static List<long> IdsOf(List<FilterCondition> conditions, FilterValueType type) => conditions
         .Where(condition => condition.Field != FilterField.CustomField && FilterFields.ShapeOf(condition).ValueType == type)
-        .SelectMany(NamedIds)
+        .SelectMany(condition => condition.NamedIds())
         .Distinct()
         .ToList();
 
