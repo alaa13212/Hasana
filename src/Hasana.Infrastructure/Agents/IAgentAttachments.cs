@@ -16,6 +16,6 @@ internal interface IAgentAttachments
     /// <summary>Attaches <paramref name="links" /> at <paramref name="place" />.</summary>
     Task LinkAsync(AttachmentPlace place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken);
 
-    /// <summary>The links as forms for <paramref name="place" />, to check before anything is made.</summary>
-    IReadOnlyList<NewLinkForm> FormsOf(AttachmentPlace place, IReadOnlyList<AgentLink> links);
+    /// <summary>The links as forms for <paramref name="place" />, each checked against the rules.</summary>
+    IReadOnlyList<NewLinkForm> ValidatedFormsOf(AttachmentPlace place, IReadOnlyList<AgentLink> links);
 }

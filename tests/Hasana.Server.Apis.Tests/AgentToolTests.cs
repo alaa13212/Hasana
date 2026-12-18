@@ -1,8 +1,11 @@
 using Hasana.Application.Agents;
+using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Inbox;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -27,6 +30,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     private TestWorkspace.Member _huda = null!;
     private TestWorkspace.Member _omar = null!;
     private long _art;
+    private long _air;
     private long _project;
     private long _task;
     private long _secretTask;
@@ -36,19 +40,19 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     {
         _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
-        long air = await _workspace.CreateTeamAsync("Air");
+        _air = await _workspace.CreateTeamAsync("Air");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
         _huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
         await using (HasanaDbContext db = _workspace.OpenDatabase())
         {
-            db.TeamMemberships.Add(new TeamMembership { TeamId = air, PersonId = _mona.Id, Role = TeamRole.Lead });
+            db.TeamMemberships.Add(new TeamMembership { TeamId = _air, PersonId = _mona.Id, Role = TeamRole.Lead });
             await db.SaveChangesAsync(Ct);
         }
 
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        long secretProject = await _mona.CreateProjectAsync("Zeppelin programme", (air, ProjectVisibility.Private));
+        long secretProject = await _mona.CreateProjectAsync("Zeppelin programme", (_air, ProjectVisibility.Private));
         _secretTask = await _mona.QuickAddAsync(secretProject, SECRET_TASK);
     }
 
@@ -194,15 +198,14 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.DescribeAsync(_task, "First draft.");
         await using McpClient agent = await OpenAsync(_mona);
         AgentTask seen = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
-        await _huda.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Huda's edit.", PreviousDescription = "First draft." }, Ct).ContinueWith(_ => { }, Ct);
         await _mona.DescribeAsync(_task, "Someone else's edit.");
 
-        CallToolResult stale = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, description = "Mine.", descriptionVersion = seen.Description } }), cancellationToken: Ct);
+        CallToolResult stale = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, description = "Mine.", previousDescription = seen.Description } }), cancellationToken: Ct);
         Assert.True(stale.IsError);
         Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
 
         AgentTask fresh = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
-        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "Mine.", descriptionVersion = fresh.Description } });
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "Mine.", previousDescription = fresh.Description } });
         Assert.Equal("Mine.", (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Description);
     }
 
@@ -290,6 +293,58 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await agent.CallOkAsync("add_comment", new { comment = new { taskId = _task, body = $"Over to [Huda](hasana:person/{_huda.Id})." } });
 
         Assert.Contains((await _mona.Tasks.GetTaskAsync(_task, Ct)).Followers, follower => follower.Id == _huda.Id);
+        IReadOnlyList<InboxItemView> told = await _workspace.Server.Api<IInboxService>(_huda.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
+        Assert.Contains(told, item => item is { Kind: NoticeKind.MentionedYou } && item.TaskId == _task);
+    }
+
+    [Fact]
+    public async Task A_task_is_created_as_a_request_to_a_teams_intake_with_its_files_and_links()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        string file = Convert.ToBase64String([1, 2, 3]);
+
+        CreatedItem created = await agent.ReadAsync<CreatedItem>("create_task", new { task = new { projectId = _project, name = "Build the rig", requestToTeamId = _air, files = new[] { new { name = "rig.md", contentBase64 = file } }, links = new[] { new { url = "https://example.com/rig" } } } });
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(created.Id, Ct);
+        Assert.Equal(("Air", null), (detail.AssigneeTeam?.Name, detail.Assignee?.Name));
+        Assert.Equal(_mona.Id, detail.Requester!.Id);
+        Assert.Equal(2, detail.Attachments!.Count);
+    }
+
+    [Fact]
+    public async Task Tags_and_custom_field_values_follow_the_projects_lists()
+    {
+        await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = _project, Name = "Urgent" }, Ct);
+        long note = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Note" }, Ct);
+        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small", "Large"] }, Ct);
+        await using McpClient agent = await OpenAsync(_mona);
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, addTags = new[] { "urgent", "Fresh" }, fields = new object[] { new { fieldId = note, text = "Hello" }, new { fieldId = size, option = "large" } } } });
+
+        AgentTask read = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        Assert.Equal(["Fresh", "Urgent"], read.Tags.Select(tag => tag.Name).Order().ToArray());
+        Assert.Equal(("Hello", "Large"), (read.Fields.Single(field => field.FieldId == note).Value, read.Fields.Single(field => field.FieldId == size).Value));
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, removeTags = new[] { "URGENT" } } });
+        CallToolResult unknown = await agent.CallToolAsync("update_task", McpClientCalls.Args(new { update = new { taskId = _task, fields = new object[] { new { fieldId = 999_999, text = "x" } } } }), cancellationToken: Ct);
+
+        Assert.Equal(["Fresh"], (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Tags.Select(tag => tag.Name).ToArray());
+        Assert.Equal("Refused: FieldNotOnTask.", TextOf(unknown));
+    }
+
+    [Fact]
+    public async Task A_private_project_or_file_in_a_description_reads_as_private_to_an_agent_that_may_not_read_it()
+    {
+        long secretProject = (await _mona.Projects.GetProjectsAsync(Ct)).Single(project => project.Name == "Zeppelin programme").Id;
+        long secretFile = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _secretTask }, "zeppelin.png");
+        await _mona.DescribeAsync(_task, $"[Zeppelin programme](hasana:project/{secretProject}) ![zeppelin.png](hasana:attachment/{secretFile})");
+        await _mona.AssignAsync(_task, _huda.Id);
+        await using McpClient agent = await OpenAsync(_huda, AgentAccess.ReadOnly);
+
+        AgentTask read = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+
+        Assert.Equal($"[Private project](hasana:project/{secretProject}) ![Private attachment](hasana:attachment/{secretFile})", read.Description);
+        Assert.DoesNotContain("eppelin", read.Description);
     }
 
     private async Task Mention(TestWorkspace.Member person) =>

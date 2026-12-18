@@ -11,7 +11,7 @@ internal sealed class AgentReadTools(IAgentReader reader)
     [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
     [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables. " +
                  "Mentions are links such as [Huda](hasana:person/12), named as you may read them now; a private item reads as 'Private task' and the like. " +
-                 "Send the description back as descriptionVersion when you change it.")]
+                 "Send the description back as previousDescription when you change it.")]
     public Task<AgentTask> GetTaskAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);
 
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]

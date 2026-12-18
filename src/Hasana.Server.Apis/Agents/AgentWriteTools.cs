@@ -26,7 +26,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer, ITaskService tasks)
 
     [McpServerTool(Name = "update_task", Title = "Update a task")]
     [Description("Changes a task's name, description, assignee, section, tags and custom field values; what you leave out stays. " +
-                 "A new description needs descriptionVersion, the description get_task gave: a change by someone else since is refused. " +
+                 "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
                  "The assignee must be in the task's team; handing the task to another team is refused. sectionId 0 means no section.")]
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 

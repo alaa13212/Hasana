@@ -39,11 +39,11 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
 
     public async Task LinkAsync(AttachmentPlace place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken)
     {
-        foreach (NewLinkForm form in FormsOf(place, links))
+        foreach (NewLinkForm form in ValidatedFormsOf(place, links))
             await attachments.AddLinkAsync(form, cancellationToken);
     }
 
-    public IReadOnlyList<NewLinkForm> FormsOf(AttachmentPlace place, IReadOnlyList<AgentLink> links)
+    public IReadOnlyList<NewLinkForm> ValidatedFormsOf(AttachmentPlace place, IReadOnlyList<AgentLink> links)
     {
         List<NewLinkForm> forms = links.Select(link => new NewLinkForm { Place = place, Url = link.Url, Name = link.Name ?? string.Empty }).ToList();
         forms.ForEach(RefusalRules.Enforce);

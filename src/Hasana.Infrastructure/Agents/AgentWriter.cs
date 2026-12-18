@@ -5,6 +5,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
@@ -16,7 +17,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         RefusalRules.Enforce(form);
         RefusalRules.Enforce(new TaskDescriptionForm { Description = task.Description ?? string.Empty });
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
-        attachments.FormsOf(new AttachmentPlace(), task.Links ?? []);
+        attachments.ValidatedFormsOf(new AttachmentPlace(), task.Links ?? []);
 
         long id = await tasks.QuickAddAsync(form, cancellationToken);
         if (!string.IsNullOrWhiteSpace(task.Description))
@@ -36,7 +37,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         List<NewSubtaskForm> forms = subtasks.Names.Select(name => new NewSubtaskForm { ParentId = subtasks.ParentId, SectionId = subtasks.SectionId, Name = name }).ToList();
         forms.ForEach(RefusalRules.Enforce);
         IReadOnlyList<TaskRow> siblings = await SectionOfAsync(subtasks.ParentId, subtasks.SectionId, cancellationToken);
-        Neighbour? start = StartOf(siblings, subtasks);
+        Neighbour? start = Locate(siblings, new Placement(subtasks.AfterSubtaskId, subtasks.IsAtStart, false));
 
         List<long> ids = new();
         foreach (NewSubtaskForm form in forms)
@@ -60,12 +61,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         TaskDetail subtask = await tasks.GetTaskAsync(move.SubtaskId, cancellationToken);
         long parentId = subtask.ParentId ?? throw new RefusedException(Refusal.UnknownTask);
         IReadOnlyList<TaskRow> others = (await SectionOfAsync(parentId, move.SectionId, cancellationToken)).Where(row => row.Id != move.SubtaskId).ToList();
-        Neighbour? neighbour = move switch
-        {
-            { AfterSubtaskId: { } after } => others.Any(row => row.Id == after) ? new Neighbour(after, true) : throw new RefusedException(Refusal.NeighbourNotInSection),
-            { IsAtStart: true } => others.Count == 0 ? null : new Neighbour(others[0].Id, false),
-            _ => others.Count == 0 ? null : new Neighbour(others[^1].Id, true),
-        };
+        Neighbour? neighbour = Locate(others, new Placement(move.AfterSubtaskId, move.IsAtStart, true));
         await tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = move.SubtaskId, SectionId = move.SectionId, NeighbourId = neighbour?.Id, IsAfterNeighbour = neighbour?.IsAfter ?? false }, cancellationToken);
     }
 
@@ -104,7 +100,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)
     {
         AttachmentPlace place = new() { TaskId = comment.TaskId };
-        NewCommentForm form = new() { TaskId = comment.TaskId, Body = comment.Body ?? string.Empty, Links = attachments.FormsOf(place, comment.Links ?? []).ToList() };
+        NewCommentForm form = new() { TaskId = comment.TaskId, Body = comment.Body ?? string.Empty, Links = attachments.ValidatedFormsOf(place, comment.Links ?? []).ToList() };
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(comment.Files ?? [], cancellationToken);
         RefusalRules.Enforce(new NewCommentForm { TaskId = form.TaskId, Body = form.Body, Links = form.Links, AttachmentIds = files.Select(_ => 0L).ToList() });
         form.AttachmentIds = (await attachments.StoreAsync(new AttachmentPlace { TaskId = comment.TaskId, IsForComment = true }, files, cancellationToken)).ToList();
@@ -117,7 +113,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             throw new RefusedException(Refusal.InvalidAgentFile);
 
         AttachmentPlace place = new() { TaskId = added.TaskId, DeliverableId = added.DeliverableId, Round = added.Round };
-        attachments.FormsOf(place, added.Links ?? []);
+        attachments.ValidatedFormsOf(place, added.Links ?? []);
         await attachments.StoreAsync(place, await attachments.DecodeAsync(added.Files ?? [], cancellationToken), cancellationToken);
         await attachments.LinkAsync(place, added.Links ?? [], cancellationToken);
     }
@@ -128,13 +124,14 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         {
             TaskId = update.TaskId,
             Description = update.Description,
-            PreviousDescription = update.DescriptionVersion ?? throw new RefusedException(Refusal.DescriptionChanged),
+            PreviousDescription = update.PreviousDescription ?? throw new RefusedException(Refusal.DescriptionChanged),
         };
 
-    private static Neighbour? StartOf(IReadOnlyList<TaskRow> siblings, NewAgentSubtasks subtasks) => subtasks switch
+    private static Neighbour? Locate(IReadOnlyList<TaskRow> others, Placement placement) => placement switch
     {
-        { AfterSubtaskId: { } after } => siblings.Any(row => row.Id == after) ? new Neighbour(after, true) : throw new RefusedException(Refusal.NeighbourNotInSection),
-        { IsAtStart: true } => siblings.Count == 0 ? null : new Neighbour(siblings[0].Id, false),
+        { AfterSubtaskId: { } after } => others.Any(row => row.Id == after) ? new Neighbour(after, true) : throw new RefusedException(Refusal.NeighbourNotInSection),
+        { IsAtStart: true } => others.Count == 0 ? null : new Neighbour(others[0].Id, false),
+        { IsLast: true } => others.Count == 0 ? null : new Neighbour(others[^1].Id, true),
         _ => null,
     };
 
@@ -180,7 +177,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
     {
         foreach (string name in update.RemoveTags ?? [])
         {
-            if (task.Tags.FirstOrDefault(tag => Same(tag.Name, name)) is { } present)
+            if (task.Tags.FirstOrDefault(tag => tag.Name.IsSameName(name)) is { } present)
                 await tags.RemoveTagAsync(new RemoveTagForm { TaskId = task.Id, TagId = present.Id }, cancellationToken);
         }
 
@@ -190,14 +187,14 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         TaskTagChoices choices = await tags.GetTaskTagChoicesAsync(new TaskTagQuery { TaskId = task.Id }, cancellationToken);
         foreach (string name in added)
         {
-            if (choices.Offered.FirstOrDefault(tag => Same(tag.Name, name)) is { } offered)
+            if (choices.Offered.FirstOrDefault(tag => tag.Name.IsSameName(name)) is { } offered)
                 await tags.AddTagAsync(new AddTagForm { TaskId = task.Id, TagId = offered.Id }, cancellationToken);
             else
                 await tags.AddNewTagAsync(new NewTaskTagForm { TaskId = task.Id, Name = name }, cancellationToken);
         }
     }
 
-    private static bool Same(string first, string second) => string.Equals(first.Trim(), second.Trim(), StringComparison.CurrentCultureIgnoreCase);
-
     private sealed record Neighbour(long Id, bool IsAfter);
+
+    private sealed record Placement(long? AfterSubtaskId, bool IsAtStart, bool IsLast);
 }
