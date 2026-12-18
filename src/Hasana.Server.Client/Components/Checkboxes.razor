@@ -1,0 +1,41 @@
+@typeparam TValue
+
+@foreach (TValue item in Items)
+{
+    <label @key="item" class="label @LabelClass">
+        <input id="@($"{Id}-{ItemKey(item)}")" type="checkbox" class="checkbox shrink-0 @BoxClass" checked="@IsPicked(item)" @onchange="() => OnToggle.InvokeAsync(item)"/>
+        @ItemTemplate(item)
+    </label>
+}
+
+@code {
+    /// <summary>The id each checkbox's id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The choices, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>What ends the id of a choice's checkbox.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemKey { get; set; } = null!;
+
+    /// <summary>The words beside a choice's checkbox.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TValue> ItemTemplate { get; set; } = null!;
+
+    /// <summary>Whether a choice is ticked.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, bool> IsPicked { get; set; } = null!;
+
+    /// <summary>Runs with the choice the person ticks or unticks.</summary>
+    [Parameter]
+    public EventCallback<TValue> OnToggle { get; set; }
+
+    [Parameter]
+    public string? LabelClass { get; set; }
+
+    [Parameter]
+    public string? BoxClass { get; set; }
+}

@@ -1,5 +1,5 @@
 @attribute [Route(MyTasksPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits FilteredPageBase
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
@@ -13,7 +13,6 @@
 @inject ITaskService TaskService
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -31,6 +30,10 @@
         else
         {
             <PageSection Id="your-move" Heading="@Localizer["YourMove"]" Class="max-w-4xl">
+                @if (IsFiltered && _mine.YourMove.Count > 0)
+                {
+                    <p id="reorder-hint" class="text-muted text-sm">@Localizer["ClearFilterToReorder"]</p>
+                }
                 <div id="your-move-list" data-drag-by-handle @ref="_yourMove">
                     <ItemList TItem="MyTaskRow" Id="your-move-tasks" Items="_mine.YourMove" EmptyText="@EmptyText("NothingYourMove")" ItemId="RowId"
                               ItemKey="row => row.Task.Id" DragId="row => row.Task.Id" ItemClass="RowClass">
@@ -77,17 +80,12 @@
     private const string TASK_QUERY = "task";
 
     private MyTasks? _mine;
-    private string? _readFilter;
     private ElementReference _yourMove;
     private ListDragging? _dragging;
 
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
-
-    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
-    public string? Where { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -107,19 +105,14 @@
         await base.DisposeAsync();
     }
 
-    private bool IsFiltered => FilterAddress.Read(Where) is not null;
-
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (_mine is not null && _readFilter == Where)
-            return;
-
-        _readFilter = Where;
-        await LoadAsync();
+        if (_mine is null || IsFilterChanged)
+            await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = FilterAddress.Read(Where) }, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = Filter }, cancellationToken);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -160,8 +153,6 @@
     private void Close() => Navigation.NavigateTo(ROUTE.WithFilter(Where));
 
     private string EmptyText(string unfiltered) => Localizer[IsFiltered ? "NothingMatchesFilter" : unfiltered];
-
-    private void WriteFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, filter), replace: true);
 
     private Task SetStatusAsync(MyTaskRow row, WorkStatus status) =>
         ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = row.Task.Id, Status = status }, CancellationToken.None));

@@ -122,21 +122,36 @@ public sealed class FilterScreenTests : LocalisedContextBase
         MyTasksQuery sent = Assert.Single(Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)));
         Assert.NotNull(sent.Where);
         Assert.Empty(page.FindAll("[data-drag-handle]"));
+        Assert.Equal(code == "ar" ? "امسح عامل التصفية لإعادة الترتيب." : "Clear the filter to reorder.", page.Find("#reorder-hint").TextContent.Trim());
         Assert.Contains("filter=", page.Find("#my-task-11 a.row-link").GetAttribute("href"));
         string nothing = code == "ar" ? "لا شيء هنا يطابق عامل التصفية." : "Nothing here matches the filter.";
         Assert.Equal(nothing, page.Find("#completed-this-week p.text-muted").TextContent.Trim());
     }
 
-    [Fact]
-    public void Clicking_the_search_box_opens_the_search_page_with_the_builder()
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Clicking_the_search_box_opens_the_builder_under_it_and_its_results_are_shown_on_the_search_page(string code)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        string before = navigation.Uri;
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
         box.Find("#search-box").Click();
 
-        Assert.EndsWith(SearchPage.ROUTE, navigation.Uri);
+        Assert.Equal(before, navigation.Uri);
+        Assert.Equal(5, box.FindAll("#search-panel #ready-filters a").Count);
+        Assert.True(box.Find("#search-panel-apply").HasAttribute("disabled"));
+
+        box.Find("#search-filter-add").Click();
+        box.Find("#search-filter-0-value").Change("cape");
+        box.Find("#search-panel-apply").Click();
+
+        Assert.Contains(SearchPage.ROUTE, navigation.Uri);
+        Assert.Equal("cape", Assert.Single(FilterAddress.Read(Query(navigation))!.Conditions).Values.Single());
+        Assert.Empty(box.FindAll("#search-panel"));
+        box.Find("#search-box").Click();
+        Assert.Empty(box.FindAll("#search-panel"));
     }
 
     private static string FieldIndex(IRenderedComponent<SearchPage> page, string name) =>

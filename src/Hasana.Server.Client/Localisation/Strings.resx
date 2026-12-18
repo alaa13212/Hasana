@@ -3594,4 +3594,13 @@
   <data name="FilterTooLarge" xml:space="preserve">
     <value>That is more than one filter holds, so it was left out.</value>
   </data>
+  <data name="ClearFilterToReorder" xml:space="preserve">
+    <value>Clear the filter to reorder.</value>
+  </data>
+  <data name="FilterShowResults" xml:space="preserve">
+    <value>Show results</value>
+  </data>
+  <data name="FilterSummaryCount" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
 </root>

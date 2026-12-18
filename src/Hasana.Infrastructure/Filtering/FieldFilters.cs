@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq.Expressions;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
@@ -34,7 +33,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
             case FilterField.Section:
                 return Listed(Homes(run).Where(home => home.SectionId != null && (isAny || ids.Contains(home.SectionId.Value))));
             case FilterField.Tag:
-                return Tagged((ids, isAny), run);
+                return Tagged(new WantedIds(ids, isAny), run);
             default:
                 throw new RefusedException(Refusal.InvalidFilter);
         }
@@ -79,7 +78,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
 
         if (kind == CustomFieldKind.Number)
         {
-            if (!decimal.TryParse(condition.Values[0], NumberStyles.Number, CultureInfo.InvariantCulture, out decimal number))
+            if (condition.Number() is not { } number)
                 return null;
 
             return condition.Operator switch
@@ -116,7 +115,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
     }
 
     /// <summary>The tasks showing one of the tags: one a readable project that lists the task lists too.</summary>
-    private Expression<Func<TaskItem, bool>> Tagged((IReadOnlyList<long> Ids, bool IsAny) wanted, FilterRun run)
+    private Expression<Func<TaskItem, bool>> Tagged(WantedIds wanted, FilterRun run)
     {
         (IReadOnlyList<long> tagIds, bool isAny) = wanted;
         IQueryable<long> projects = Projects(run);
@@ -128,4 +127,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
             .Select(tagged => tagged.TaskId);
         return task => ids.Contains(task.Id);
     }
+
+    /// <summary>The ids a condition asks for, or any id at all.</summary>
+    private readonly record struct WantedIds(IReadOnlyList<long> Ids, bool IsAny);
 }

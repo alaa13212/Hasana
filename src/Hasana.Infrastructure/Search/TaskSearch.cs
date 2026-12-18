@@ -1,5 +1,3 @@
-using System.Linq.Expressions;
-using System.Reflection;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -11,13 +9,11 @@ namespace Hasana.Infrastructure.Search;
 /// <summary>Finds the tasks a person may read that have every word of a search somewhere in their texts.</summary>
 internal sealed class TaskSearch(HasanaDbContext db)
 {
-    private static readonly ConstructorInfo FOUND_TASK = typeof(FoundTask).GetConstructor([typeof(long), typeof(bool)])!;
-
     /// <summary>
-    ///     The tasks the searcher of <paramref name="request" /> may read that pass its filter and have every one of its words, each with
-    ///     whether the words are in its name.
+    ///     The tasks the searcher of <paramref name="request" /> may read that pass its filter and have every one of its words, those with
+    ///     the words in their name first, the newest first among each.
     /// </summary>
-    public IQueryable<FoundTask> Find(SearchRequest request)
+    public IOrderedQueryable<TaskItem> Find(SearchRequest request)
     {
         (ReadScope scope, IReadOnlyList<SearchTerm> terms) = (request.Scope, request.Terms);
         IQueryable<TaskItem> found = db.Tasks.Where(scope.Tasks);
@@ -30,13 +26,9 @@ internal sealed class TaskSearch(HasanaDbContext db)
             found = found.Where(task => ids.Contains(task.Id));
         }
 
-        if (terms.Count == 0)
-            return found.Select(task => new FoundTask(task.Id, false));
-
-        Expression<Func<TaskItem, bool>> isNamed = SearchExtensions.MatchesAll<TaskItem>(task => task.NameSearchText, terms);
-        ParameterExpression task = isNamed.Parameters[0];
-        NewExpression result = Expression.New(FOUND_TASK, Expression.Property(task, nameof(TaskItem.Id)), isNamed.Body);
-        return found.Select(Expression.Lambda<Func<TaskItem, FoundTask>>(result, task));
+        return terms.Count == 0
+            ? found.OrderByDescending(task => task.Id)
+            : found.OrderByDescending(SearchExtensions.MatchesAll<TaskItem>(task => task.NameSearchText, terms)).ThenByDescending(task => task.Id);
     }
 
     /// <summary>The ids of the tasks that have <paramref name="term" /> in one of their texts <paramref name="scope" /> may read.</summary>

@@ -77,7 +77,8 @@
         Condition.CustomName = option.CustomName;
         Condition.CustomKind = option.CustomKind;
         Condition.Operator = FilterFields.OperatorsOf(Condition)[0];
-        Condition.Values = FilterFields.KindOf(Condition) == FilterFieldKind.Flag ? [FilterValues.YES] : [];
+        Condition.Values = [];
+        Condition.IsNo = false;
         Condition.Date = FilterFields.KindOf(Condition) == FilterFieldKind.Date ? new FilterDate() : null;
         return OnChanged.InvokeAsync();
     }

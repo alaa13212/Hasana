@@ -1,5 +1,5 @@
 @attribute [Route(SearchPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits FilteredPageBase
 @using System.Web
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
@@ -9,20 +9,13 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
     <ChildContent>
         <PageHeading Text="@Localizer["Search"]"/>
 
-        <div id="ready-filters" class="flex flex-wrap items-center gap-2" role="group" aria-label="@Localizer["ReadyFilters"]">
-            @foreach (ReadyFilter ready in READY_FILTERS)
-            {
-                <a id="@($"ready-{ready}")" class="@ReadyClass(ready)" aria-current="@(IsShowing(ready) ? "true" : null)"
-                   href="@SearchPage.PathOf(Text).WithFilter(WrittenOf(ready))">@Localizer.Name(ready)</a>
-            }
-        </div>
+        <ReadyFilterLinks Text="@Text" Shown="@FilterAddress.Write(Filter)"/>
         <FilterBuilder Text="@Where" TextChanged="WriteFilter" IsOpenAtFirst="true"/>
 
         @if (string.IsNullOrWhiteSpace(Text) && !IsFiltered)
@@ -119,10 +112,7 @@
     private const string KIND_QUERY = "kind";
     private const string TASK_QUERY = "task";
 
-    private static readonly IReadOnlyList<ReadyFilter> READY_FILTERS = Enum.GetValues<ReadyFilter>();
-
     private SearchResults? _results;
-    private string? _loadedFilter;
     private bool _isLoading;
     private long _searchCount;
     private string? _loadedText;
@@ -140,12 +130,6 @@
     /// <summary>The id of the task the address opens beside the results; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
-
-    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
-    public string? Where { get; set; }
-
-    private bool IsFiltered => FilterAddress.Read(Where) is not null;
 
     private SearchKind? ShownKind => ParseKind(Kind);
 
@@ -177,12 +161,11 @@
     {
         await base.OnParametersSetAsync();
         _openTaskId = OpenTask;
-        if (_loadedText == Text && _loadedKind == ShownKind && _loadedFilter == Where)
+        if (_loadedText == Text && _loadedKind == ShownKind && !IsFilterChanged)
             return;
 
         _loadedText = Text;
         _loadedKind = ShownKind;
-        _loadedFilter = Where;
         long search = ++_searchCount;
         if (string.IsNullOrWhiteSpace(Text) && !IsFiltered)
         {
@@ -202,7 +185,7 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _results = await Search.SearchAsync(new SearchForm { Text = Text ?? string.Empty, Kind = ShownKind, Where = FilterAddress.Read(Where) }, cancellationToken);
+        _results = await Search.SearchAsync(new SearchForm { Text = Text ?? string.Empty, Kind = ShownKind, Where = Filter }, cancellationToken);
 
     private static SearchKind? ParseKind(string? kind) => Enum.TryParse(kind, true, out SearchKind parsed) && Enum.IsDefined(parsed) ? parsed : null;
 
@@ -212,11 +195,5 @@
 
     private void Close() => Navigation.NavigateTo(PathOf(Text, ShownKind).WithFilter(Where));
 
-    private static string? WrittenOf(ReadyFilter ready) => FilterAddress.Write(ReadyFilters.Of(ready));
-
-    private bool IsShowing(ReadyFilter ready) => FilterAddress.Write(FilterAddress.Read(Where)) == WrittenOf(ready);
-
-    private string ReadyClass(ReadyFilter ready) => IsShowing(ready) ? "btn btn-sm btn-primary" : "btn btn-sm";
-
-    private void WriteFilter(string? filter) => Navigation.NavigateTo(SearchPage.PathOf(Text).WithFilter(filter), replace: true);
+    protected override void WriteFilter(string? filter) => Navigation.NavigateTo(SearchPage.PathOf(Text).WithFilter(filter), replace: true);
 }

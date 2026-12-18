@@ -1,5 +1,5 @@
 @attribute [Route(ProjectPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits FilteredPageBase
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Deletion
@@ -12,7 +12,6 @@
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
 @inject IDeletionService Deletion
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -61,16 +60,18 @@ else
 
             <RefusalAlert Refusal="Refusal"/>
 
-            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
+            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                           Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
+                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                   OnGroupDone="GroupDone" OnOriginalDueFrom="OriginalDueFromAsync" OnOriginalDueTo="OriginalDueToAsync"
+                                   OnMinPushCount="MinPushCountAsync" OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
+            </FilterBuilder>
 
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
                     <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId).WithFilter(Where)">@Localizer["ViewList"]</a>
                     <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId).WithFilter(Where)">@Localizer["ViewBoard"]</a>
                 </div>
-                <FilterMenu Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                            OnGroupDone="GroupDone" OnOriginalDueFrom="OriginalDueFromAsync" OnOriginalDueTo="OriginalDueToAsync"
-                            OnMinPushCount="MinPushCountAsync" OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
             </div>
 
             @if (IsBoard)
@@ -80,7 +81,7 @@ else
             }
             else
             {
-                <ListView Detail="detail" IsFiltered="FilterAddress.Read(Where) is not null" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <ListView Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
                           OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 
@@ -141,10 +142,6 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
     public long? OpenTask { get; set; }
 
-    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
-    public string? Where { get; set; }
-
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
         : _detail is not null ? [new(LiveItemKind.Project, ProjectId)]
@@ -178,7 +175,7 @@ else
             MinManualPushCount = _minManualPushCount,
             Sort = _sort,
             IsSortDescending = _isSortDescending,
-            Where = FilterAddress.Read(Where),
+            Where = Filter,
         }, cancellationToken);
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
@@ -227,8 +224,6 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
-
-    private void WriteFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, filter), replace: true);
 
     private Task OriginalDueFromAsync(DateOnly? from)
     {

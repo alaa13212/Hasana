@@ -5,22 +5,39 @@ namespace Hasana.Application.Filtering;
 /// <summary>What each field of a filter takes and how it may be compared.</summary>
 public static class FilterFields
 {
-    /// <summary>The kind of answer <paramref name="condition" /> compares with.</summary>
-    public static FilterFieldKind KindOf(FilterCondition condition) => condition.Field switch
+    private static readonly FilterFieldShape TEXT = new(FilterFieldKind.Text, FilterValueType.Words);
+    private static readonly FilterFieldShape NUMBER = new(FilterFieldKind.Number, FilterValueType.Number);
+    private static readonly FilterFieldShape DATE = new(FilterFieldKind.Date, FilterValueType.Date);
+    private static readonly FilterFieldShape FLAG = new(FilterFieldKind.Flag, FilterValueType.Flag);
+    private static readonly FilterFieldShape PERSON = new(FilterFieldKind.Choice, FilterValueType.Person);
+    private static readonly FilterFieldShape TEAM = new(FilterFieldKind.Choice, FilterValueType.Team);
+
+    /// <summary>What the field of <paramref name="condition" /> takes.</summary>
+    public static FilterFieldShape ShapeOf(FilterCondition condition) => condition.Field switch
     {
-        FilterField.Name or FilterField.Description => FilterFieldKind.Text,
-        FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.ManualPushCount => FilterFieldKind.Number,
-        FilterField.DueDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => FilterFieldKind.Date,
-        FilterField.Late or FilterField.StaleApprovals => FilterFieldKind.Flag,
-        FilterField.Status or FilterField.ReviewState or FilterField.DueVersusRequested or FilterField.WhoMustAct => FilterFieldKind.Fixed,
-        FilterField.CustomField => condition.CustomKind switch
+        FilterField.Name or FilterField.Description => TEXT,
+        FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.ManualPushCount => NUMBER,
+        FilterField.DueDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
+        FilterField.Late or FilterField.StaleApprovals => FLAG,
+        FilterField.Status => new(FilterFieldKind.Fixed, FilterValueType.Status),
+        FilterField.ReviewState => new(FilterFieldKind.Fixed, FilterValueType.ReviewState),
+        FilterField.DueVersusRequested => new(FilterFieldKind.Fixed, FilterValueType.DueVersusRequested),
+        FilterField.WhoMustAct => new(FilterFieldKind.Fixed, FilterValueType.Person),
+        FilterField.Assignee or FilterField.Requester or FilterField.Follower or FilterField.Reviewer => PERSON,
+        FilterField.AssigneeTeam or FilterField.Intake => TEAM,
+        FilterField.Project => new(FilterFieldKind.Choice, FilterValueType.Project),
+        FilterField.Section => new(FilterFieldKind.Choice, FilterValueType.Section),
+        FilterField.Tag => new(FilterFieldKind.Choice, FilterValueType.Tag),
+        _ => condition.CustomKind switch
         {
-            CustomFieldKind.Number => FilterFieldKind.Number,
-            CustomFieldKind.Dropdown => FilterFieldKind.Choice,
-            _ => FilterFieldKind.Text,
+            CustomFieldKind.Number => NUMBER,
+            CustomFieldKind.Dropdown => new(FilterFieldKind.Choice, FilterValueType.Option),
+            _ => TEXT,
         },
-        _ => FilterFieldKind.Choice,
     };
+
+    /// <summary>The kind of answer <paramref name="condition" /> compares with.</summary>
+    public static FilterFieldKind KindOf(FilterCondition condition) => ShapeOf(condition).Kind;
 
     /// <summary>The comparisons offered for <paramref name="condition" />, the default first.</summary>
     public static IReadOnlyList<FilterOperator> OperatorsOf(FilterCondition condition) => KindOf(condition) switch

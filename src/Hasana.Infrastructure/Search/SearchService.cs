@@ -48,14 +48,15 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         if (!request.Includes(SearchKind.Task))
             return SearchGroup<TaskResult>.Empty;
 
-        List<FoundTask> found = await new TaskSearch(db).Find(request).ToListAsync(cancellationToken);
-        long[] shownIds = found.OrderByDescending(task => task.IsNamed).ThenByDescending(task => task.Id).Take(request.Take).Select(task => task.Id).ToArray();
+        IOrderedQueryable<TaskItem> found = new TaskSearch(db).Find(request);
+        int total = await found.CountAsync(cancellationToken);
+        long[] shownIds = await found.Take(request.Take).Select(task => task.Id).ToArrayAsync(cancellationToken);
         Dictionary<long, TaskItem> shown = await db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(request.Scope, shownIds, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
         Dictionary<long, Project> projects = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, cancellationToken);
         List<TaskResult> results = shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id)).Select(id => TaskResult.From(shown[id], pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null)).ToList();
-        return new SearchGroup<TaskResult>(results, found.Count - (shownIds.Length - results.Count));
+        return new SearchGroup<TaskResult>(results, total - (shownIds.Length - results.Count));
     }
 
     private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, CancellationToken cancellationToken)

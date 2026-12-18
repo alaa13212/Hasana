@@ -3594,4 +3594,13 @@
   <data name="FilterTooLarge" xml:space="preserve">
     <value>هذا أكثر مما يتسع له عامل تصفية واحد، فلم يُضَف.</value>
   </data>
+  <data name="ClearFilterToReorder" xml:space="preserve">
+    <value>امسح عامل التصفية لإعادة الترتيب.</value>
+  </data>
+  <data name="FilterShowResults" xml:space="preserve">
+    <value>عرض النتائج</value>
+  </data>
+  <data name="FilterSummaryCount" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
 </root>

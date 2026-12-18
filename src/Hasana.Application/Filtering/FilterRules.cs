@@ -1,10 +1,11 @@
 using System.Globalization;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Filtering;
 
-// ReSharper disable ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract -- a filter read from an address or a request holds null where its types say none.
+// ReSharper disable ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
 
 /// <summary>What makes a filter one that can be run: its size, its comparisons and its values.</summary>
 public static class FilterRules
@@ -57,17 +58,16 @@ public static class FilterRules
         if (condition.Date is { } date && !Enum.IsDefined(date.Kind))
             return false;
 
-        return condition.Field switch
+        Func<string, bool> isValue = FilterFields.ShapeOf(condition).Values switch
         {
-            FilterField.Status => values.All(IsName<WorkStatus>),
-            FilterField.ReviewState => values.All(IsName<ReviewState>),
-            FilterField.DueVersusRequested => values.All(IsName<DueVersusRequested>),
-            FilterField.Late or FilterField.StaleApprovals => values.All(value => value is FilterValues.YES or FilterValues.NO),
-            FilterField.Assignee or FilterField.AssigneeTeam or FilterField.Requester or FilterField.Follower or FilterField.WhoMustAct
-                or FilterField.Reviewer or FilterField.Intake => values.All(value => value == FilterValues.ME || IsId(value)),
-            FilterField.Project or FilterField.Section or FilterField.Tag => values.All(IsId),
-            _ => true,
+            FilterValueType.Status => IsName<WorkStatus>,
+            FilterValueType.ReviewState => IsName<ReviewState>,
+            FilterValueType.DueVersusRequested => IsName<DueVersusRequested>,
+            FilterValueType.Person or FilterValueType.Team => value => value == FilterValues.ME || IsId(value),
+            FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag => IsId,
+            _ => _ => true,
         };
+        return values.All(isValue);
     }
 
     private static bool IsName<T>(string value) where T : struct, Enum => Enum.TryParse(value, out T parsed) && Enum.IsDefined(parsed);

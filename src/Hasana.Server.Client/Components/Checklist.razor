@@ -2,13 +2,12 @@
 
 <DropdownMenu ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Filter" ButtonText="@Summary" IsTextShown="true" ButtonClass="btn-outline max-w-60 truncate"
               AriaLabel="@($"{Label}: {Summary}")" IsStartAligned="true" ContentClass="checklist-menu w-64 p-2" @bind-IsOpen="_isOpen">
-    @foreach (ChecklistItem item in Items)
-    {
-        <label @key="item.Key" class="label cursor-pointer justify-start gap-2 whitespace-normal py-1 text-base-content">
-            <input type="checkbox" id="@($"{Id}-{item.Key}")" class="checkbox checkbox-sm" checked="@Value.Contains(item.Key)" @onchange="() => ToggleAsync(item.Key)"/>
+    <Checkboxes TValue="ChecklistItem" Id="@Id" Items="Items" ItemKey="item => item.Key" IsPicked="item => Value.Contains(item.Key)" OnToggle="item => ToggleAsync(item.Key)"
+                LabelClass="cursor-pointer justify-start gap-2 whitespace-normal py-1 text-base-content" BoxClass="checkbox-sm">
+        <ItemTemplate Context="item">
             <UserText Text="@item.Text"/>
-        </label>
-    }
+        </ItemTemplate>
+    </Checkboxes>
     @if (Items.Count == 0)
     {
         <p class="text-muted text-sm">@Localizer["NothingToPick"]</p>

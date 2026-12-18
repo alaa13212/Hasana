@@ -93,7 +93,7 @@ internal sealed class MyWorkService(
 
     private async Task<List<TodayAnswer>> ReadDueAnswersAsync(ReadScope scope, DateOnly today, CancellationToken cancellationToken)
     {
-        List<OwedAnswer> due = (await owedAnswers.ReadAsync(scope.PersonId, cancellationToken))
+        List<OwedAnswer> due = (await owedAnswers.ReadAsync([scope.PersonId], cancellationToken))
             .Where(answer => answer.DueDate <= today)
             .OrderBy(answer => answer.DueDate).ThenBy(answer => answer.TaskId)
             .ToList();
@@ -127,7 +127,7 @@ internal sealed class MyWorkService(
         IQueryable<TaskItem> mine = db.Tasks.Where(scope.Tasks).Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt == null);
         Dictionary<long, DateTimeOffset> arrived = await mine.ToDictionaryAsync(task => task.Id, task => task.AssignedAt ?? task.CreatedAt, cancellationToken);
         HashSet<long> waiting = (await mine.Where(TaskWaits.IS_WAITING_ON_OTHERS).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        List<OwedAnswer> answers = (await owedAnswers.ReadAsync(scope.PersonId, cancellationToken)).ToList();
+        List<OwedAnswer> answers = (await owedAnswers.ReadAsync([scope.PersonId], cancellationToken)).ToList();
         long[] owedIds = answers.Select(answer => answer.TaskId).Distinct().ToArray();
         HashSet<long> readable = (await db.Tasks.Where(scope.Tasks).Where(task => owedIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         Dictionary<long, OwedAnswer> owed = answers.Where(answer => readable.Contains(answer.TaskId))

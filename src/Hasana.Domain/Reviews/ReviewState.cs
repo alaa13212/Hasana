@@ -1,4 +1,4 @@
-namespace Hasana.Application.Filtering;
+namespace Hasana.Domain.Reviews;
 
 /// <summary>Where a task's Work review stands.</summary>
 public enum ReviewState

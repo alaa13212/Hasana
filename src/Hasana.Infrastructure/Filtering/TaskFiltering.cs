@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq.Expressions;
 using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
@@ -48,29 +47,29 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
     private async Task<Expression<Func<TaskItem, bool>>?> CompileConditionAsync(FilterCondition condition, FilterRun run, CancellationToken cancellationToken)
     {
         if (condition.Operator is FilterOperator.DoesNotContain or FilterOperator.IsNot or FilterOperator.IsEmpty)
-            return (await CompileConditionAsync(Opposite(condition), run, cancellationToken))?.Not();
+            return (await CompileConditionAsync(condition.With(Opposite(condition.Operator)), run, cancellationToken))?.Not();
 
-        if (!FilterFields.IsUnary(condition.Operator) && FilterFields.KindOf(condition) != FilterFieldKind.Date && condition.Values.Count == 0)
+        if (!FilterFields.IsUnary(condition.Operator) && FilterFields.KindOf(condition) is not (FilterFieldKind.Date or FilterFieldKind.Flag) && condition.Values.Count == 0)
             return null;
 
+        DateTest dated = new(condition, run.Calendar);
         return condition.Field switch
         {
             FilterField.Name or FilterField.Description => Words(condition),
-            FilterField.ManualPushCount => Number(condition) is { } count ? Compare(task => task.ManualPushCount, (condition.Operator, (int)count)) : null,
-            FilterField.RoundCount or FilterField.ReviewWaitDays => Number(condition) is { } number
-                ? await computed.CountAsync(new CountTest(condition.Field, condition.Operator, number), run, cancellationToken)
-                : null,
-            FilterField.DueDate => Dates((condition, run.Calendar), task => task.DueDate),
-            FilterField.OriginalDueDate => Dates((condition, run.Calendar), task => task.OriginalDueDate),
-            FilterField.RequestedDate => Dates((condition, run.Calendar), task => task.RequestedDate),
-            FilterField.CreatedOn => Moments((condition, run.Calendar), task => task.CreatedAt),
-            FilterField.CompletedOn => Moments((condition, run.Calendar), task => task.ClosedAt),
+            FilterField.ManualPushCount => Number(condition, task => task.ManualPushCount),
+            FilterField.RoundCount => Number(condition, computed.Rounds()),
+            FilterField.ReviewWaitDays => Number(condition, computed.WaitedDays(run)),
+            FilterField.DueDate => Dated(dated, Days(task => task.DueDate)),
+            FilterField.OriginalDueDate => Dated(dated, Days(task => task.OriginalDueDate)),
+            FilterField.RequestedDate => Dated(dated, Days(task => task.RequestedDate)),
+            FilterField.CreatedOn => Dated(dated, new DateColumn<DateTimeOffset>(task => task.CreatedAt, run.Calendar.StartOf)),
+            FilterField.CompletedOn => Dated(dated, new DateColumn<DateTimeOffset>(task => task.ClosedAt, run.Calendar.StartOf)),
             FilterField.Status => Statuses(condition),
             FilterField.DueVersusRequested => Against(condition),
-            FilterField.ReviewState => await computed.ReviewStateAsync(condition.Values, run, cancellationToken),
+            FilterField.ReviewState => computed.ReviewStates(condition),
             FilterField.WhoMustAct => await computed.WhoMustActAsync(run.PeopleOf(condition), cancellationToken),
             FilterField.Late => Flag(condition, IsLate(run.Calendar.Today)),
-            FilterField.StaleApprovals => Flag(condition, await computed.StaleApprovalsAsync(run, cancellationToken)),
+            FilterField.StaleApprovals => Flag(condition, computed.StaleApprovals()),
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };
@@ -82,19 +81,11 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         return task => late.Contains(task.Id);
     }
 
-    private static FilterCondition Opposite(FilterCondition condition) => new()
+    private static FilterOperator Opposite(FilterOperator negated) => negated switch
     {
-        Field = condition.Field,
-        Operator = condition.Operator switch
-        {
-            FilterOperator.DoesNotContain => FilterOperator.Contains,
-            FilterOperator.IsNot => FilterOperator.Is,
-            _ => FilterOperator.IsNotEmpty,
-        },
-        CustomName = condition.CustomName,
-        CustomKind = condition.CustomKind,
-        Values = condition.Values,
-        Date = condition.Date,
+        FilterOperator.DoesNotContain => FilterOperator.Contains,
+        FilterOperator.IsNot => FilterOperator.Is,
+        _ => FilterOperator.IsNotEmpty,
     };
 
     private static Expression<Func<TaskItem, bool>>? Words(FilterCondition condition)
@@ -113,13 +104,13 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
 
     private static Expression<Func<TaskItem, bool>> Statuses(FilterCondition condition)
     {
-        List<WorkStatus> statuses = condition.Values.Select(Enum.Parse<WorkStatus>).ToList();
+        List<WorkStatus> statuses = condition.Named<WorkStatus>();
         return task => statuses.Contains(task.Status);
     }
 
     private static Expression<Func<TaskItem, bool>> Against(FilterCondition condition)
     {
-        List<DueVersusRequested> wanted = condition.Values.Select(Enum.Parse<DueVersusRequested>).ToList();
+        List<DueVersusRequested> wanted = condition.Named<DueVersusRequested>();
         bool isAfter = wanted.Contains(DueVersusRequested.DueAfterRequested);
         bool isWithin = wanted.Contains(DueVersusRequested.DueOnOrBeforeRequested);
         bool isUnasked = wanted.Contains(DueVersusRequested.NoRequestedDate);
@@ -129,49 +120,36 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
     }
 
     private static Expression<Func<TaskItem, bool>> Flag(FilterCondition condition, Expression<Func<TaskItem, bool>> isSet) =>
-        condition.Values[0] == FilterValues.NO ? isSet.Not() : isSet;
+        condition.IsNo ? isSet.Not() : isSet;
 
-    private static decimal? Number(FilterCondition condition) =>
-        decimal.TryParse(condition.Values.FirstOrDefault(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal number)
-            ? Math.Clamp(number, int.MinValue, int.MaxValue)
-            : null;
+    private static DateColumn<DateOnly> Days(Expression<Func<TaskItem, DateOnly?>> value) => new(value, day => day);
 
-    private static Expression<Func<TaskItem, bool>>? Dates((FilterCondition Condition, WorkingCalendar Calendar) test, Expression<Func<TaskItem, DateOnly?>> field)
+    private static Expression<Func<TaskItem, bool>>? Dated<T>(DateTest test, DateColumn<T> column)
+        where T : struct
     {
         (FilterCondition condition, WorkingCalendar calendar) = test;
         if (condition.Operator == FilterOperator.IsNotEmpty)
-            return Present(field);
+            return Present(column.Value);
 
-        return condition.Date?.RangeIn(calendar) is { } range
-            ? Within(field, (condition.Operator, range.From, DayAfter(range.To)))
-            : null;
+        if (condition.Date?.RangeIn(calendar) is not { } range)
+            return null;
+
+        DateOnly after = range.To < DateOnly.MaxValue ? range.To.AddDays(1) : range.To;
+        return Within(column.Value, new Comparand<Period<T>>(condition.Operator, new Period<T>(column.StartOf(range.From), column.StartOf(after))));
     }
-
-    private static Expression<Func<TaskItem, bool>>? Moments((FilterCondition Condition, WorkingCalendar Calendar) test, Expression<Func<TaskItem, DateTimeOffset?>> field)
-    {
-        (FilterCondition condition, WorkingCalendar calendar) = test;
-        if (condition.Operator == FilterOperator.IsNotEmpty)
-            return Present(field);
-
-        return condition.Date?.RangeIn(calendar) is { } range
-            ? Within(field, (condition.Operator, calendar.StartOf(range.From), calendar.StartOf(DayAfter(range.To))))
-            : null;
-    }
-
-    private static DateOnly DayAfter(DateOnly day) => day < DateOnly.MaxValue ? day.AddDays(1) : day;
 
     private static Expression<Func<TaskItem, bool>> Present<T>(Expression<Func<TaskItem, T?>> field) where T : struct =>
         Expression.Lambda<Func<TaskItem, bool>>(Expression.NotEqual(field.Body, Expression.Constant(null, typeof(T?))), field.Parameters);
 
-    /// <summary>Whether the field stands as asked against the period from its start up to, not including, its end.</summary>
-    private static Expression<Func<TaskItem, bool>> Within<T>(Expression<Func<TaskItem, T?>> field, (FilterOperator Operator, T Start, T End) period)
+    /// <summary>Whether the field stands as asked against the period.</summary>
+    private static Expression<Func<TaskItem, bool>> Within<T>(Expression<Func<TaskItem, T?>> field, Comparand<Period<T>> asked)
         where T : struct
     {
-        Expression start = Expression.Constant(period.Start, typeof(T?));
-        Expression end = Expression.Constant(period.End, typeof(T?));
+        Expression start = Expression.Constant(asked.Value.Start, typeof(T?));
+        Expression end = Expression.Constant(asked.Value.End, typeof(T?));
         Expression notBeforeStart = Expression.GreaterThanOrEqual(field.Body, start);
         Expression beforeEnd = Expression.LessThan(field.Body, end);
-        Expression test = period.Operator switch
+        Expression test = asked.Operator switch
         {
             FilterOperator.Before => Expression.LessThan(field.Body, start),
             FilterOperator.After => Expression.GreaterThanOrEqual(field.Body, end),
@@ -182,15 +160,33 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         return Present(field).And(Expression.Lambda<Func<TaskItem, bool>>(test, field.Parameters));
     }
 
-    private static Expression<Func<TaskItem, bool>> Compare<T>(Expression<Func<TaskItem, T>> field, (FilterOperator Operator, T Value) comparison)
+    /// <summary>The test of a number field; null while the condition misses its number.</summary>
+    private static Expression<Func<TaskItem, bool>>? Number(FilterCondition condition, Expression<Func<TaskItem, int>> field)
     {
-        Expression constant = Expression.Constant(comparison.Value, typeof(T));
-        Expression test = comparison.Operator switch
+        if (condition.Number() is not { } number)
+            return null;
+
+        Expression value = Expression.Convert(field.Body, typeof(decimal));
+        Expression constant = Expression.Constant(number, typeof(decimal));
+        Expression test = condition.Operator switch
         {
-            FilterOperator.AtLeast => Expression.GreaterThanOrEqual(field.Body, constant),
-            FilterOperator.AtMost => Expression.LessThanOrEqual(field.Body, constant),
-            _ => Expression.Equal(field.Body, constant),
+            FilterOperator.AtLeast => Expression.GreaterThanOrEqual(value, constant),
+            FilterOperator.AtMost => Expression.LessThanOrEqual(value, constant),
+            _ => Expression.Equal(value, constant),
         };
         return Expression.Lambda<Func<TaskItem, bool>>(test, field.Parameters);
     }
+
+    /// <summary>A value to compare a field with, and how.</summary>
+    private readonly record struct Comparand<T>(FilterOperator Operator, T Value);
+
+    /// <summary>A date field and what its values are at the start of a day.</summary>
+    private readonly record struct DateColumn<T>(Expression<Func<TaskItem, T?>> Value, Func<DateOnly, T> StartOf)
+        where T : struct;
+
+    /// <summary>A date condition and the calendar it is read on.</summary>
+    private readonly record struct DateTest(FilterCondition Condition, WorkingCalendar Calendar);
+
+    /// <summary>The time from a start up to, not including, an end.</summary>
+    private readonly record struct Period<T>(T Start, T End);
 }

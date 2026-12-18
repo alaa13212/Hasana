@@ -179,6 +179,23 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([waiting], await FindAsync(_mona, All(Fixed(FilterField.Status, nameof(WorkStatus.ChangesRequested)))));
     }
 
+    [Fact]
+    public async Task Waited_days_count_working_days_only_over_review_and_decision_pauses_alike()
+    {
+        await _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, ShouldCompleteOnApproval = false }, Ct);
+        long task = await TaskOfAsync(_mona, "Waiting");
+        await RequestAsync(task, _sara);
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
+        Assert.Equal([task], await FindAsync(_mona, All(Number(FilterField.ReviewWaitDays, (FilterOperator.Is, 5)))));
+
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await DeliverableOfAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
+        await _mona.DecisionRequests.AskAsync(new() { TaskId = task, Question = "Which?", DeciderId = _sara.Id }, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
+
+        Assert.Equal([task], await FindAsync(_mona, All(Number(FilterField.ReviewWaitDays, (FilterOperator.Is, 10)))));
+        Assert.Equal([task], await FindAsync(_mona, All(Number(FilterField.RoundCount, (FilterOperator.AtMost, 1)), Number(FilterField.ReviewWaitDays, (FilterOperator.AtLeast, 10)))));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

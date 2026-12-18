@@ -8,8 +8,7 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu ButtonId="filter-menu" ContentId="filter-panel" ButtonIcon="IconName.Filter" ButtonText="@Summary" IsTextShown="true" AriaLabel="@Localizer["FilterTasks", Summary]"
-              ContentClass="filter-panel w-80 p-4" @bind-IsOpen="_isOpen">
+<div id="filter-panel" class="filter-panel flex flex-col">
     <section>
         <h3>@Localizer["ShowTasks"]</h3>
         <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name" IsPicked="filter => filter == Detail.Filter"
@@ -55,7 +54,8 @@
                          ValueExpression="() => Detail.IsSortDescending"/>
         }
     </section>
-</DropdownMenu>
+</div>
+
 
 @code {
     private const string CUSTOM_KEY = "custom";
@@ -67,10 +67,9 @@
     private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>();
 
     private WorkingCalendar? _calendar;
-    private bool _isOpen;
     private bool _isCustomPicked;
 
-    /// <summary>The project view whose completion filter, window, Original due date filter, manual push count filter and sort order the menu shows.</summary>
+    /// <summary>The project view whose completion filter, window, Original due date filter, manual push count filter and sort order these choices show.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
 
@@ -114,29 +113,28 @@
     [Parameter]
     public EventCallback<bool> OnSortDescending { get; set; }
 
-    private bool IsWindowed => Detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
+    private bool IsWindowed => IsWindowedBy(Detail);
 
     /// <summary>Whether the window is a number of days that is not one of the presets.</summary>
     private bool IsCustom => Detail.Since is null && (_isCustomPicked || !WINDOWS.Contains(Detail.WindowDays));
 
-    /// <summary>What the view shows now, in the words on the button.</summary>
-    private string Summary
-    {
-        get
-        {
-            string filter = Localizer.Name(Detail.Filter);
-            if (!IsWindowed)
-                return filter;
-
-            string window = Detail.Since is { } since
-                ? Localizer["FilterSince", since.ToString("d MMM yyyy", CultureInfo.CurrentCulture)]
-                : Localizer["FilterLastDays", Detail.WindowDays];
-            return Localizer["FilterSummary", filter, window];
-        }
-    }
-
     protected override async Task OnInitializedAsync() =>
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+
+    /// <summary>Which tasks <paramref name="detail" /> shows by their completion, in words.</summary>
+    public static string SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer)
+    {
+        string filter = localizer.Name(detail.Filter);
+        if (!IsWindowedBy(detail))
+            return filter;
+
+        string window = detail.Since is { } since
+            ? localizer["FilterSince", since.ToString("d MMM yyyy", CultureInfo.CurrentCulture)]
+            : localizer["FilterLastDays", detail.WindowDays];
+        return localizer["FilterSummary", filter, window];
+    }
+
+    private static bool IsWindowedBy(ProjectDetail detail) => detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
 
     private static string WindowKey(int? days) => days?.ToString(CultureInfo.InvariantCulture) ?? CUSTOM_KEY;
 

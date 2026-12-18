@@ -2,6 +2,7 @@
 @using System.Globalization
 @using Hasana.Application.Filtering
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -32,8 +33,8 @@
 
             break;
         case FilterFieldKind.Flag:
-            <OptionPicker TValue="string" Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Items="FLAGS" ItemText="FlagText"
-                          Value="@First" ValueChanged="SetOneAsync" Class="select-sm w-auto"/>
+            <OptionPicker TValue="bool" Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Items="FLAGS" ItemText="FlagText"
+                          Value="Condition.IsNo" ValueChanged="SetFlagAsync" Class="select-sm w-auto"/>
             break;
         default:
             <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Items" Value="Condition.Values" ValueChanged="SetAsync"/>
@@ -43,7 +44,7 @@
 
 @code {
     private static readonly IReadOnlyList<RelativeDay> DAYS = Enum.GetValues<RelativeDay>();
-    private static readonly IReadOnlyList<string> FLAGS = [FilterValues.YES, FilterValues.NO];
+    private static readonly IReadOnlyList<bool> FLAGS = [false, true];
 
     /// <summary>The id the editor's element ids start with.</summary>
     [Parameter, EditorRequired]
@@ -65,17 +66,16 @@
 
     private string First => Condition.Values.FirstOrDefault() ?? string.Empty;
 
-    private IReadOnlyList<ChecklistItem> Items => Condition.Field switch
+    private IReadOnlyList<ChecklistItem> Items => FilterFields.ShapeOf(Condition).Values switch
     {
-        FilterField.Status => Named<WorkStatus>(),
-        FilterField.ReviewState => Named<ReviewState>(),
-        FilterField.DueVersusRequested => Named<DueVersusRequested>(),
-        FilterField.Assignee or FilterField.Requester or FilterField.Follower or FilterField.WhoMustAct or FilterField.Reviewer =>
-            [new(FilterValues.ME, Localizer["FilterMe"]), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-        FilterField.AssigneeTeam or FilterField.Intake => [new(FilterValues.ME, Localizer["FilterMyTeams"]), .. Of(Choices.Teams)],
-        FilterField.Project => Of(Choices.Projects),
-        FilterField.Section => Of(Choices.Sections),
-        FilterField.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
+        FilterValueType.Status => Named<WorkStatus>(),
+        FilterValueType.ReviewState => Named<ReviewState>(),
+        FilterValueType.DueVersusRequested => Named<DueVersusRequested>(),
+        FilterValueType.Person => [new(FilterValues.ME, Localizer["FilterMe"]), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
+        FilterValueType.Team => [new(FilterValues.ME, Localizer["FilterMyTeams"]), .. Of(Choices.Teams)],
+        FilterValueType.Project => Of(Choices.Projects),
+        FilterValueType.Section => Of(Choices.Sections),
+        FilterValueType.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
         _ => Choices.Fields.FirstOrDefault(custom => custom.Kind == Condition.CustomKind && string.Equals(custom.Name, Condition.CustomName, StringComparison.OrdinalIgnoreCase))?
             .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
     };
@@ -84,7 +84,13 @@
 
     private List<ChecklistItem> Named<T>() where T : struct, Enum => Enum.GetValues<T>().Select(value => new ChecklistItem(value.ToString(), Localizer.Name(value))).ToList();
 
-    private string FlagText(string flag) => Localizer[flag == FilterValues.YES ? "FilterYes" : "FilterNo"];
+    private string FlagText(bool isNo) => Localizer[isNo ? "FilterNo" : "FilterYes"];
+
+    private Task SetFlagAsync(bool isNo)
+    {
+        Condition.IsNo = isNo;
+        return OnChanged.InvokeAsync();
+    }
 
     private Task SetAsync(List<string> values)
     {

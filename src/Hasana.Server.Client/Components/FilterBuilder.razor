@@ -7,31 +7,36 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="filter-builder" class="flex flex-col gap-2">
+<div id="@($"{Id}-builder")" class="flex flex-col gap-2">
     <div class="flex flex-wrap items-center gap-2">
-        <button id="filter-builder-toggle" type="button" class="btn btn-sm btn-ghost" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="ToggleAsync">
+        <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="btn btn-sm btn-ghost" aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
             <Icon Name="IconName.Filter" Class="size-4"/>
-            @(Count == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", Count])
+            @ToggleText
         </button>
-        @ChildContent
         @if (!string.IsNullOrEmpty(Text))
         {
-            <ActionButton Id="filter-clear" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
+            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
         }
     </div>
     <RefusalAlert Refusal="Refusal"/>
     @if (!string.IsNullOrEmpty(Text) && _filter is null)
     {
-        <p id="filter-unreadable" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
+        <p id="@($"{Id}-unreadable")" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
     }
     @if (_isTooLarge)
     {
-        <p id="filter-too-large" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
+        <p id="@($"{Id}-too-large")" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
     }
-    @if (_isOpen && _choices is not null && _calendar is not null)
+    @if (_isOpen)
     {
-        <div id="filter-builder-panel" class="rounded-box border border-base-300 bg-base-100 p-3">
-            <FilterGroupEditor Id="filter" Group="_filter ?? _empty" Choices="_choices" Calendar="_calendar" IsInProject="ProjectId is not null" OnChanged="ChangeAsync"/>
+        <div id="@($"{Id}-builder-panel")" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3">
+            @ChildContent
+            @if (_choices is not null && _calendar is not null)
+            {
+                <div class="@(ChildContent is null ? null : "border-t border-base-300 pt-3")">
+                    <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Choices="_choices" Calendar="_calendar" IsInProject="ProjectId is not null" OnChanged="ChangeAsync"/>
+                </div>
+            }
         </div>
     }
 </div>
@@ -45,6 +50,22 @@
     private bool _isOpen;
     private bool _wasShown;
     private bool _isTooLarge;
+
+    /// <summary>The id the builder's element ids start with.</summary>
+    [Parameter]
+    public string Id { get; set; } = "filter";
+
+    /// <summary>The id of the button that opens the builder; one made from <see cref="Id" /> when null.</summary>
+    [Parameter]
+    public string? ToggleId { get; set; }
+
+    /// <summary>What the button says instead of naming the builder, beside the number of conditions.</summary>
+    [Parameter]
+    public string? Summary { get; set; }
+
+    /// <summary>What the button is called for a screen reader; null to read its words.</summary>
+    [Parameter]
+    public string? ToggleLabel { get; set; }
 
     /// <summary>The filter as the page's address writes it; null for none.</summary>
     [Parameter]
@@ -62,11 +83,21 @@
     [Parameter]
     public bool IsOpenAtFirst { get; set; }
 
-    /// <summary>What stands beside the builder's button.</summary>
+    /// <summary>What the panel holds above the conditions.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
-    private int Count => CountOf(_filter);
+    private string ToggleText
+    {
+        get
+        {
+            int count = CountOf(_filter);
+            if (Summary is null)
+                return count == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", count];
+
+            return count == 0 ? Summary : Localizer["FilterSummaryCount", Summary, count];
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
