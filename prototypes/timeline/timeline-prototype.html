@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hasana Timeline prototype</title>
+<meta name="claude:search" content="A throwaway prototype of a project Timeline (Gantt) view for a task tracker, on mock data. Three layouts can be switched from a floating bar: a canvas with sections, a Gantt grid, and lanes per person. Bars can be dragged and resized, dependencies drawn, unscheduled tasks dropped onto dates, in English or Arabic, at desktop or phone width.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* PROTOTYPE: throwaway. Timeline prototype for "Timeline prototype" (#186). Mock data, nothing saved. */
+:root{color-scheme:light;
+  --b1:oklch(100% 0 0);--b2:oklch(97.2% 0.003 160);--b3:oklch(91.5% 0.004 160);--ink:oklch(24% 0.012 250);--ink2:oklch(48% 0.012 250);--ink3:oklch(62% 0.01 250);
+  --pri:oklch(47% 0.085 172);--pri-c:oklch(98.5% 0.01 172);--pri-soft:oklch(94% 0.03 172);
+  --warn:oklch(74% 0.15 70);--err:oklch(57% 0.19 25);--err-soft:oklch(95% 0.03 25);--info:oklch(58% 0.14 250);--ok:oklch(58% 0.12 155);
+  --wkend:oklch(97.6% 0.003 250);--grid:oklch(94% 0.004 250);--shadow:0 8px 28px rgb(0 0 0/.14),0 1px 3px rgb(0 0 0/.1);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+  --b1:oklch(21.5% 0.006 250);--b2:oklch(18.5% 0.006 250);--b3:oklch(30% 0.008 250);--ink:oklch(93% 0.006 250);--ink2:oklch(75% 0.008 250);--ink3:oklch(60% 0.008 250);
+  --pri:oklch(70% 0.1 172);--pri-c:oklch(18% 0.03 172);--pri-soft:oklch(30% 0.04 172);--err:oklch(68% 0.17 25);--err-soft:oklch(30% 0.05 25);
+  --wkend:oklch(19.5% 0.006 250);--grid:oklch(26% 0.006 250);--shadow:0 8px 28px rgb(0 0 0/.5)}}
+:root[data-theme=dark]{color-scheme:dark;
+  --b1:oklch(21.5% 0.006 250);--b2:oklch(18.5% 0.006 250);--b3:oklch(30% 0.008 250);--ink:oklch(93% 0.006 250);--ink2:oklch(75% 0.008 250);--ink3:oklch(60% 0.008 250);
+  --pri:oklch(70% 0.1 172);--pri-c:oklch(18% 0.03 172);--pri-soft:oklch(30% 0.04 172);--err:oklch(68% 0.17 25);--err-soft:oklch(30% 0.05 25);
+  --wkend:oklch(19.5% 0.006 250);--grid:oklch(26% 0.006 250);--shadow:0 8px 28px rgb(0 0 0/.5)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--b2);color:var(--ink);font:14px/1.45 Inter,"Noto Sans Arabic","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+#app{height:100%;display:flex;flex-direction:column;background:var(--b1)}
+#app.phone{width:390px;height:min(800px,calc(100% - 70px));margin:10px auto 0;border:1px solid var(--b3);border-radius:22px;overflow:hidden;box-shadow:var(--shadow)}
+.top{display:flex;align-items:center;gap:12px;height:46px;flex:none;padding:0 14px;border-bottom:1px solid var(--b3);background:var(--b2)}
+.create{display:flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border-radius:16px;background:var(--ink);color:var(--b1);font-weight:600;font-size:13px}
+.create i{width:15px;height:15px;border-radius:50%;background:var(--warn);font-style:normal;display:grid;place-items:center;color:#222;font-size:12px}
+.search{flex:1;max-width:420px;margin:0 auto;border:1px solid var(--b3);border-radius:16px;padding:4px 14px;color:var(--ink3);font-size:13px;background:var(--b1)}
+.me{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2)}
+.body{flex:1;display:flex;min-height:0}
+.side{width:210px;flex:none;background:var(--b2);border-inline-end:1px solid var(--b3);padding:12px 8px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.brand{font-weight:700;font-size:18px;padding:0 10px 10px;display:flex;align-items:center;gap:8px}.brand i{width:10px;height:10px;border-radius:50%;background:var(--warn)}
+.nav{padding:5px 10px;border-radius:6px;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.nav.on{background:var(--b1);color:var(--ink);font-weight:600}
+.navh{font-size:11.5px;color:var(--ink3);padding:12px 10px 4px}
+.sq{width:9px;height:9px;border-radius:2px;display:inline-block}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.phead{padding:12px 18px 0;display:flex;flex-direction:column;gap:2px}
+.crumb{font-size:12px;color:var(--ink3)}
+.ptitle{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pico{width:26px;height:26px;border-radius:6px;background:oklch(52% 0.13 285);color:#fff;display:grid;place-items:center;font-weight:700}
+.ptitle h1{font-size:20px;margin:0}
+.chip{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--b2);color:var(--ink2);display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.chip.ok{background:var(--pri-soft);color:var(--pri)}
+.chip b{font-weight:600;color:var(--ink)}
+.chip s{color:var(--ink3)}
+.tabs{display:flex;gap:16px;margin-top:8px;font-size:13px}
+.tabs span{padding:6px 0;color:var(--ink2);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--ink);font-weight:600;border-color:var(--ink)}
+.tools{display:flex;align-items:center;gap:6px;padding:7px 18px;border-block:1px solid var(--b3);background:var(--b2);flex-wrap:wrap;font-size:12.5px}
+.tools .sp{flex:1}
+.btn{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:3px 9px;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.btn.on{background:var(--pri-soft);border-color:transparent;color:var(--pri)}
+.tools select{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:3px 6px}
+.tools label{display:inline-flex;align-items:center;gap:5px;color:var(--ink2)}
+.work{flex:1;display:flex;min-height:0;position:relative}
+.scroll{flex:1;overflow:auto;position:relative;background:var(--b1)}
+.flexrow{display:flex;min-width:max-content}
+.canvas{position:relative;flex:none}
+.hdr{position:sticky;top:0;z-index:6;background:var(--b1);border-bottom:1px solid var(--b3)}
+.hm,.hd{position:relative;height:22px}
+.hm span{position:absolute;top:3px;font-size:12px;font-weight:600;white-space:nowrap;padding-inline:6px}
+.hd span{position:absolute;top:2px;text-align:center;font-size:11px;color:var(--ink3);white-space:nowrap}
+.hd span.today{color:var(--pri);font-weight:700}
+.hd span.we{color:color-mix(in oklch,var(--ink3) 60%,transparent)}
+.pdh{position:relative;height:18px}
+.flag{position:absolute;top:1px;font-size:11px;font-weight:600;padding:0 6px;border-radius:4px;white-space:nowrap;cursor:ew-resize;user-select:none;background:var(--pri);color:var(--pri-c);touch-action:none}
+.flag.tf{background:var(--ink);color:var(--b1)}
+.flag.tf.late{background:var(--err)}
+.flag.first{background:transparent;color:var(--ink3);border:1px dashed var(--ink3);cursor:default}
+.rows{position:relative}
+.row{position:relative;height:34px;border-bottom:1px solid var(--grid)}
+.row.sec{height:32px;background:var(--b2)}
+.row.sec .lbl{position:sticky;inset-inline-start:0;display:inline-flex;align-items:center;gap:6px;height:32px;padding-inline:12px;font-weight:700;font-size:13px}
+.row.sub .lbl{padding-inline-start:28px}
+.vline{position:absolute;top:0;bottom:0;width:0;border-inline-start:2px solid var(--pri);z-index:3;pointer-events:none}
+.vline.tf{border-color:var(--ink);border-inline-start-style:solid;border-inline-start-width:1.5px}
+.vline.tf.late{border-color:var(--err)}
+.vline.first{border-inline-start:1.5px dashed var(--ink3)}
+.vline.pstart{border-inline-start:1.5px solid color-mix(in oklch,var(--pri) 60%,transparent)}
+.wk{position:absolute;top:0;bottom:0;background:var(--wkend);z-index:0}
+.bar{position:absolute;top:6px;height:22px;border-radius:5px;background:oklch(62% 0.1 250);color:#fff;font-size:12px;font-weight:500;display:flex;align-items:center;white-space:nowrap;cursor:grab;z-index:4;touch-action:none;user-select:none;box-shadow:0 1px 2px rgb(0 0 0/.15)}
+.bar .t{overflow:hidden;text-overflow:ellipsis;padding-inline:8px;flex:1}
+.bar.done{opacity:.45}
+.bar.done .t{text-decoration:line-through}
+.bar.ext{background:transparent!important;border:1.5px dashed var(--ink3);color:var(--ink2);cursor:not-allowed;box-shadow:none}
+.bar.locked{cursor:not-allowed}
+.bar.paused{background-image:repeating-linear-gradient(135deg,rgb(255 255 255/.28) 0 4px,transparent 4px 8px)}
+.bar.sel{outline:2px solid var(--ink);outline-offset:1px}
+.bar.late{box-shadow:inset 0 -3px 0 var(--err)}
+.bar .h{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize}
+.bar .h.s{inset-inline-start:-2px}.bar .h.e{inset-inline-end:-2px}
+.bar .lk{position:absolute;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--b1);border:2px solid var(--ink2);inset-inline-end:-18px;cursor:crosshair;opacity:0;transition:opacity .1s}
+.bar:hover .lk,.ms:hover .lk{opacity:1}
+.ms{position:absolute;top:8px;width:18px;height:18px;z-index:4;cursor:grab;touch-action:none;user-select:none}
+.ms i{position:absolute;inset:2px;transform:rotate(45deg);background:var(--ink);border-radius:2px}
+.ms.done i{background:var(--ok)}
+.ms.late i{background:var(--err)}
+.ms .lk{inset-inline-end:-16px}
+.lab{position:absolute;top:8px;font-size:12px;white-space:nowrap;color:var(--ink);z-index:4;pointer-events:none;display:flex;gap:6px;align-items:center}
+.lab .who{color:var(--ink3)}
+.av{width:18px;height:18px;border-radius:50%;color:#fff;font-size:10px;font-weight:700;display:inline-grid;place-items:center;flex:none}
+.badge{font-size:10.5px;padding:0 5px;border-radius:8px;background:var(--b2);color:var(--ink2);border:1px solid var(--b3)}
+.badge.err{background:var(--err-soft);color:var(--err);border-color:transparent}
+svg.arrows{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:visible}
+svg.arrows path.d{fill:none;stroke:var(--ink3);stroke-width:1.5;pointer-events:stroke;cursor:pointer}
+svg.arrows path.d.bad{stroke:var(--err);stroke-width:2}
+svg.arrows path.d.hi{stroke:var(--ink);stroke-width:2.2}
+svg.arrows path.hit{fill:none;stroke:transparent;stroke-width:10;pointer-events:stroke;cursor:pointer}
+.today{position:absolute;top:0;bottom:0;width:2px;background:var(--pri);z-index:3;pointer-events:none;opacity:.8}
+/* Variant B grid */
+.grid{position:sticky;inset-inline-start:0;z-index:7;background:var(--b1);border-inline-end:1px solid var(--b3);flex:none}
+.grid .row{display:flex;align-items:center;font-size:12.5px}
+.grid .c{padding-inline:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid .gh{position:sticky;top:0;z-index:8;background:var(--b1);display:flex;align-items:flex-end;border-bottom:1px solid var(--b3);font-size:11.5px;color:var(--ink3)}
+.grid .gh .c{padding-bottom:6px}
+.caret{width:16px;display:inline-block;color:var(--ink3);cursor:pointer;text-align:center}
+.dot{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--ink3);display:inline-block;flex:none;margin-inline-end:6px}
+.dot.d{background:var(--ok);border-color:var(--ok)}
+.diam{width:10px;height:10px;transform:rotate(45deg);background:var(--ink);display:inline-block;margin-inline:2px 7px;flex:none}
+.drag{cursor:grab;color:var(--ink3);margin-inline-end:4px}
+/* Unscheduled panel */
+.uns{width:230px;flex:none;border-inline-start:1px solid var(--b3);background:var(--b2);padding:10px;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.uns h3{font-size:13px;margin:2px 2px 4px;display:flex;justify-content:space-between}
+.uitem{background:var(--b1);border:1px solid var(--b3);border-radius:6px;padding:6px 8px;font-size:12.5px;display:flex;gap:6px;align-items:center;cursor:grab;touch-action:none;user-select:none}
+.uitem.no{cursor:not-allowed;opacity:.75}
+.uitem small{display:block;color:var(--ink3);font-size:11px}
+.tray{border-top:1px solid var(--b3);background:var(--b2);padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+.tray .uitem{padding:4px 8px}
+.ghost{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--b1);padding:3px 9px;border-radius:5px;font-size:12px;box-shadow:var(--shadow)}
+/* lanes C */
+.lanehd{position:sticky;inset-inline-start:0;display:inline-flex;gap:6px;align-items:center;padding-inline:10px;height:100%;font-weight:600;font-size:12.5px;z-index:5;background:linear-gradient(to var(--endside),var(--b1) 75%,transparent)}
+.row.lane{border-bottom:1px solid var(--b3)}
+/* popovers, toasts */
+.pop{position:fixed;z-index:70;background:var(--b1);border:1px solid var(--b3);border-radius:8px;box-shadow:var(--shadow);padding:12px 14px;width:290px;font-size:12.5px}
+.pop h4{margin:0 0 6px;font-size:14px}
+.pop dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}
+.pop dt{color:var(--ink3)}.pop dd{margin:0}
+.pop .x{position:absolute;top:6px;inset-inline-end:8px;color:var(--ink3);font-size:16px}
+.pop select{border:1px solid var(--b3);border-radius:5px;padding:3px;background:var(--b1);width:100%}
+.toasts{position:fixed;bottom:64px;inset-inline-start:16px;z-index:80;display:flex;flex-direction:column;gap:8px;max-width:440px}
+.toast{background:var(--ink);color:var(--b1);border-radius:8px;padding:10px 12px;font-size:12.5px;box-shadow:var(--shadow)}
+.toast ul{margin:4px 0;padding-inline-start:18px}
+.toast .acts{display:flex;gap:10px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.toast button{text-decoration:underline;font-weight:600}
+.toast select{background:var(--b1);color:var(--ink);border-radius:4px;border:0;padding:2px}
+/* agenda (phone) */
+.agenda{flex:1;overflow:auto;padding:4px 0 80px}
+.agenda h5{margin:0;padding:10px 14px 4px;font-size:12px;color:var(--ink3);position:sticky;top:0;background:var(--b1);z-index:2;border-bottom:1px solid var(--grid)}
+.arow{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;padding:8px 14px;border-bottom:1px solid var(--grid);align-items:center}
+.arow .nm{font-size:13px}
+.arow .dt{font-size:11.5px;color:var(--ink3);grid-column:2}
+.mini{grid-column:1/-1;height:6px;position:relative;background:var(--b2);border-radius:3px}
+.mini i{position:absolute;top:0;bottom:0;border-radius:3px}
+/* prototype switcher */
+.proto{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:22px;padding:5px 8px;font:12px/1.2 Inter,system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35);direction:ltr;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px)}
+.proto button{color:#fff;padding:5px 9px;border-radius:14px}
+.proto button:hover{background:#333}
+.proto .cur{font-weight:700;min-width:130px;text-align:center}
+.proto .seg{display:flex;background:#2a2a2a;border-radius:14px}
+.proto .seg button.on{background:#ffd34d;color:#111}
+.proto .sep{width:1px;height:18px;background:#444}
+.proto button:disabled{opacity:.35;cursor:not-allowed}
+.log{position:fixed;bottom:60px;right:12px;z-index:85;width:340px;max-height:45vh;overflow:auto;background:#111;color:#eee;border-radius:10px;padding:10px 12px;font:12px/1.45 Inter,system-ui,sans-serif;direction:ltr}
+.log h6{margin:0 0 6px;font-size:12px;color:#ffd34d}
+.log li{margin-bottom:4px}
+.note{font-size:11px;color:var(--ink3);padding:6px 18px}
+.phone .side{display:none}
+.phone .top .search,.phone .top .me span{display:none}
+.phone .phead{padding:10px 12px 0}
+.phone .tools{padding:6px 10px}
+.phone .uns{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toasts" id="toasts"></div>
+<div id="layer"></div>
+<script>
+{
+/* ===== Mock data. Day index 0 = Sun 29 Nov 2026. Work week Sun to Thu (Fri, Sat off). Today = Fri 18 Dec 2026. ===== */
+const BASE = new Date(2026, 10, 29), NDAYS = 70, TODAY = 19;
+const MON = {en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ar:['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']};
+const WD = {en:['S','M','T','W','T','F','S'],ar:['ح','ن','ث','ر','خ','ج','س']};
+const PEOPLE = {
+  maha:{en:'You',ar:'أنت',c:'oklch(45% 0.09 160)'}, omar:{en:'Omar',ar:'عمر',c:'oklch(48% 0.14 300)'}, lina:{en:'Lina',ar:'لينا',c:'oklch(52% 0.16 350)'},
+  yousef:{en:'Yousef',ar:'يوسف',c:'oklch(50% 0.13 255)'}, majed:{en:'Majed',ar:'ماجد',c:'oklch(46% 0.14 290)'}, rakan:{en:'Rakan',ar:'راكان',c:'oklch(52% 0.13 50)'},
+  faisal:{en:'Faisal',ar:'فيصل',c:'oklch(50% 0.12 130)'}
+};
+const SECTIONS = [{id:'design',en:'Design',ar:'التصميم'},{id:'client',en:'Client',ar:'الواجهة'},{id:'server',en:'Server',ar:'الخادم'}];
+const D = d => d + 1, J = d => 32 + d; // Dec d, Jan d
+const seed = () => ({
+  tasks: [
+    {id:'t5',sec:'design',en:'Store wireframes',ar:'المخططات الأولية للمتجر',who:'lina',start:D(1),due:D(3),done:true},
+    {id:'t1',sec:'design',en:'Store screen revamp',ar:'تجديد شاشة المتجر',who:'omar',start:D(9),due:D(17)},
+    {id:'t3',sec:'design',en:'Spec gacha banner layout',ar:'مواصفات لافتة السحب',who:'maha',start:null,due:D(9)},
+    {id:'t2',sec:'design',en:'Lobby rework mockups',ar:'نماذج إعادة تصميم الردهة',who:'lina',start:D(13),due:D(17),paused:true,kids:['t2a','t2b']},
+    {id:'t2a',parent:'t2',sec:'design',en:'Lobby header',ar:'ترويسة الردهة',who:'lina',start:D(13),due:D(14),done:true},
+    {id:'t2b',parent:'t2',sec:'design',en:'Rewards panel',ar:'لوحة المكافآت',who:'lina',start:D(15),due:D(17)},
+    {id:'m1',sec:'design',en:'Design sign-off',ar:'اعتماد التصميم',who:'maha',ms:true,start:null,due:D(21)},
+    {id:'t4',sec:'design',en:'Promo tile set',ar:'مجموعة بلاطات العروض',who:'yousef',start:D(20),due:D(24)},
+    {id:'u1',sec:'design',en:'Gift card copy',ar:'نصوص بطاقات الهدايا',who:'lina',start:null,due:null},
+    {id:'u2',sec:'design',en:'Store accessibility pass',ar:'مراجعة إتاحة المتجر',who:'omar',start:null,due:null},
+    {id:'t7',sec:'client',en:'Remove legacy store flag',ar:'إزالة علم المتجر القديم',who:'majed',start:null,due:D(2),done:true},
+    {id:'t6',sec:'client',en:'Implement storefront grid',ar:'تنفيذ شبكة واجهة المتجر',who:'majed',start:D(20),due:D(29)},
+    {id:'t8',sec:'client',en:'Hook up promo tiles',ar:'ربط بلاطات العروض',who:'majed',start:D(30),due:J(3)},
+    {id:'m2',sec:'client',en:'Beta build',ar:'نسخة تجريبية',who:'majed',ms:true,start:null,due:D(31)},
+    {id:'t10',sec:'server',en:'Catalog cache',ar:'ذاكرة الكتالوج المؤقتة',who:'rakan',start:D(6),due:D(8),done:true},
+    {id:'t9',sec:'server',en:'Pricing endpoint v2',ar:'واجهة التسعير الإصدار ٢',who:'faisal',team:'Backend',start:D(14),due:D(22)},
+    {id:'t11',sec:'server',en:'Load test checkout',ar:'اختبار حمل الدفع',who:'rakan',start:J(4),due:J(6),priv:1},
+    {id:'m3',sec:'server',en:'Store launch',ar:'إطلاق المتجر',who:'maha',ms:true,start:null,due:J(7)},
+    {id:'u3',sec:null,en:'Bundle offers',ar:'عروض الحزم',who:null,start:null,due:null,intake:true},
+    {id:'x1',ext:'Payments',en:'Checkout API freeze',ar:'تجميد واجهة الدفع',who:'faisal',team:'Backend',start:J(3),due:J(5)}
+  ],
+  deps: [
+    {from:'t2',to:'m1',type:'FS'},{from:'t1',to:'t4',type:'FS'},{from:'t1',to:'t6',type:'FS'},{from:'t9',to:'t6',type:'FS'},
+    {from:'t4',to:'t8',type:'FS'},{from:'t6',to:'t8',type:'FS'},{from:'t6',to:'m2',type:'FS'},{from:'t8',to:'t11',type:'FS'},
+    {from:'x1',to:'t11',type:'FS'},{from:'t11',to:'m3',type:'FS'}
+  ],
+  project:{start:D(1),tf:J(7),firstTf:D(31),done:false},
+  shifting:'consume', expanded:{t2:true}, showDone:true, showUns:true, zoom:'days', lanes:'person'
+});
+
+/* ===== UI strings ===== */
+const S = {
+  en:{tabs:['Overview','List','Board','Timeline','Workload'],add:'Add task',zoom:'Zoom',days:'Days',weeks:'Weeks',months:'Months',shift:'Shifting',none:'None',maintain:'Maintain buffer',consume:'Consume buffer',show:'Show',all:'All tasks',open:'Incomplete',uns:'Unscheduled',todayBtn:'Today',start:'Start',tf:'Target finish',first:'First',outside:'Outside this project',other:'Other projects',project:'Project',name:'Name',assignee:'Assignee',sd:'Start',dd:'Due',
+    unsHint:'Drag onto the timeline to schedule.',intakeHint:'In Intake: dated once the team commits',noDate:'No date',lanes:'Lanes',person:'Person',section:'Section',priv:'Blocked by a Private task',portfolio:'Arcade portfolio',crumbs:'Store Revamp',ontrack:'On track',
+    paused:'Due date paused while waiting on reviewers',noSection:'No section'},
+  ar:{tabs:['نظرة عامة','القائمة','اللوحة','الخط الزمني','عبء العمل'],add:'إضافة مهمة',zoom:'التكبير',days:'أيام',weeks:'أسابيع',months:'أشهر',shift:'الإزاحة',none:'بلا',maintain:'حفظ الفاصل',consume:'استهلاك الفاصل',show:'عرض',all:'كل المهام',open:'غير المكتملة',uns:'غير مجدولة',todayBtn:'اليوم',start:'البداية',tf:'الإنهاء المستهدف',first:'الأول',outside:'خارج هذا المشروع',other:'مشاريع أخرى',project:'المشروع',name:'الاسم',assignee:'المكلّف',sd:'البداية',dd:'الاستحقاق',
+    unsHint:'اسحبها إلى الخط الزمني لجدولتها.',intakeHint:'في الوارد: تُؤرَّخ حين يلتزم الفريق',noDate:'بلا تاريخ',lanes:'المسارات',person:'الشخص',section:'القسم',priv:'محجوبة بمهمة خاصة',portfolio:'محفظة الألعاب',crumbs:'تجديد المتجر',ontrack:'على المسار',
+    paused:'تاريخ الاستحقاق متوقف بانتظار المراجعين',noSection:'بلا قسم'}
+};
+
+/* ===== State ===== */
+let st = seed(), hist = [], log = [];
+const P = new URLSearchParams(location.search);
+const ui = {variant:P.get('variant')||'A',lang:P.get('lang')||'en',time:P.get('time')||'mirror',width:P.get('width')||'desktop',phone:P.get('phone')||'chart',showLog:false,sel:null,hiDep:null};
+const VARIANTS = {A:'Canvas',B:'Gantt grid',C:'People lanes'};
+const tr = k => S[ui.lang][k];
+const T = id => st.tasks.find(t => t.id === id);
+const nm = t => t[ui.lang];
+const who = k => k ? PEOPLE[k][ui.lang] : '';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date = d => { const x = new Date(BASE); x.setDate(x.getDate() + d); return x; };
+const fmt = d => d == null ? tr('noDate') : (date(d).getDate() + ' ' + MON[ui.lang][date(d).getMonth()]);
+const isWork = d => ((d % 7) + 7) % 7 < 5;
+const nextWork = d => { while (!isWork(d)) d++; return d; };
+const prevWork = d => { while (!isWork(d)) d--; return d; };
+const addWork = (d, n) => { let s = n < 0 ? -1 : 1; while (n !== 0) { d += s; if (isWork(d)) n -= s; } return d; };
+const wlen = t => { if (t.start == null) return 1; let n = 0; for (let d = t.start; d <= t.due; d++) if (isWork(d)) n++; return Math.max(n, 1); };
+const wdiff = (a, b) => { let n = 0, s = b > a ? 1 : -1; for (let d = a; d !== b; d += s) if (isWork(d + s)) n += s; return n; };
+const sd = t => t.start ?? t.due;
+const canChange = t => !t.ext && t.team !== 'Backend';
+const isLate = t => !t.done && t.due != null && t.due < TODAY;
+const say = m => { log.unshift(m); };
+const rtlTime = () => ui.lang === 'ar' && ui.time === 'mirror';
+const dayW = () => ({days: ui.width === 'phone' ? 28 : 34, weeks: 14, months: 5})[st.zoom];
+
+/* ===== Rules ===== */
+function violated(dep) {
+  const a = T(dep.from), b = T(dep.to);
+  if (!a || !b || a.done || b.done || a.due == null || b.due == null) return false;
+  if (dep.type === 'FS') return sd(b) <= a.due;
+  if (dep.type === 'FF') return b.due < a.due;
+  if (dep.type === 'SS') return sd(b) < sd(a);
+  if (dep.type === 'SF') return b.due < sd(a);
+}
+function placeAt(t, s) {
+  if (t.ms || t.start == null) { t.due = nextWork(s); return; }
+  const n = wlen(t); t.start = nextWork(s); t.due = addWork(t.start, n - 1);
+}
+function moveByWork(t, n) {
+  if (t.ms || t.start == null) { t.due = addWork(nextWork(t.due), n); return; }
+  const len = wlen(t); t.start = addWork(nextWork(t.start), n); t.due = addWork(t.start, len - 1);
+}
+function why(t) { return t.done ? 'closed' : t.paused ? 'in a Due date pause' : !canChange(t) ? (t.team + "'s task, you may not change its Due date") : null; }
+function shiftFrom(id, wd, before) {
+  const out = {moved: [], kept: []};
+  if (st.shifting === 'none') return out;
+  const q = [[id, wd]], seen = new Set([id]);
+  while (q.length) {
+    const [cur, n] = q.shift();
+    for (const dep of st.deps.filter(x => x.from === cur)) {
+      const s = T(dep.to); if (!s || seen.has(s.id) || s.due == null) continue;
+      const blockReason = why(s);
+      if (st.shifting === 'consume') {
+        if (!violated(dep)) continue;
+        if (blockReason) { out.kept.push([s, blockReason]); continue; }
+        const o = {start: s.start, due: s.due}; let g = 0;
+        while (violated(dep) && g++ < 300) placeAt(s, sd(s) + 1);
+        seen.add(s.id); out.moved.push([s, o, T(cur)]); q.push([s.id, wdiff(o.due, s.due)]);
+      } else {
+        if (n === 0) continue;
+        if (blockReason) { if (violated(dep)) out.kept.push([s, blockReason]); continue; }
+        const o = {start: s.start, due: s.due}; moveByWork(s, n);
+        seen.add(s.id); out.moved.push([s, o, T(cur)]); q.push([s.id, n]);
+      }
+    }
+  }
+  for (const [s, o, by] of out.moved) {
+    if (!s.ms && s.due > o.due) { s.pushes = (s.pushes || 0) + 1; s.origDue ??= o.due; s.lastReason = 'Shifted by ' + by.en; }
+  }
+  return out;
+}
+function cycle(from, to) { // would from->to create a cycle? (path to ... from)
+  const stack = [to], seen = new Set();
+  while (stack.length) { const c = stack.pop(); if (c === from) return true; if (seen.has(c)) continue; seen.add(c); st.deps.filter(d => d.from === c).forEach(d => stack.push(d.to)); }
+  return false;
+}
+const snap = () => JSON.stringify(st);
+function undo() { if (!hist.length) return; st = JSON.parse(hist.pop()); say('Undo'); render(); }
+
+/* ===== Layout: rows per variant ===== */
+function visible(t) { return st.showDone || !t.done; }
+function buildRows() {
+  const rows = [], v = ui.variant;
+  if (v === 'C') {
+    const r = {type:'lane', key:'project', label:tr('project'), items: st.tasks.filter(t => t.ms && visible(t))};
+    rows.push(...pack(r));
+    const keyOf = t => st.lanes === 'person' ? t.who : t.sec;
+    const groups = st.lanes === 'person' ? Object.keys(PEOPLE) : SECTIONS.map(s => s.id);
+    for (const g of groups) {
+      const items = st.tasks.filter(t => !t.ms && !t.ext && !t.parent && t.due != null && keyOf(t) === g && visible(t));
+      if (!items.length) continue;
+      const label = st.lanes === 'person' ? who(g) : SECTIONS.find(s => s.id === g)[ui.lang];
+      rows.push(...pack({type:'lane', key:g, label, person: st.lanes === 'person' ? g : null, items}));
+    }
+    rows.push(...pack({type:'lane', key:'ext', label:tr('other'), items: st.tasks.filter(t => t.ext)}));
+    return rows;
+  }
+  const inSec = sid => st.tasks.filter(t => t.sec === sid && !t.parent && !t.ext && visible(t) && (v === 'B' || t.due != null));
+  const pushTask = t => {
+    rows.push({type:'task', t});
+    if (t.kids && st.expanded[t.id]) t.kids.map(T).filter(visible).forEach(k => rows.push({type:'task', t:k, sub:true}));
+  };
+  if (v === 'B') st.tasks.filter(t => t.sec === null && !t.ext).forEach(pushTask);
+  for (const s of SECTIONS) { rows.push({type:'sec', label:s[ui.lang], id:s.id}); inSec(s.id).forEach(pushTask); }
+  rows.push({type:'sec', label:tr('outside'), id:'ext'});
+  st.tasks.filter(t => t.ext).forEach(pushTask);
+  return rows;
+}
+function pack(lane) {
+  const subs = [];
+  const items = [...lane.items].sort((a, b) => sd(a) - sd(b));
+  for (const t of items) {
+    const s0 = sd(t), e0 = t.due + (lane.key === 'project' ? 2 : 0);
+    let row = subs.find(r => r.every(o => o.e < s0 - 0 || o.s > e0));
+    if (!row) { row = []; subs.push(row); }
+    row.push({t, s: s0, e: t.due + (t.ms ? 4 : 0)});
+  }
+  if (!subs.length) subs.push([]);
+  return subs.map((r, i) => ({type:'lane', first: i === 0, label: i === 0 ? lane.label : '', person: i === 0 ? lane.person : null, items: r.map(x => x.t), key: lane.key}));
+}
+
+/* ===== Render ===== */
+function av(k) { return k ? `<span class="av" style="background:${PEOPLE[k].c}">${esc(who(k)[0])}</span>` : `<span class="av" style="background:var(--ink3)">?</span>`; }
+function barColor(t) { return t.ext ? '' : PEOPLE[t.who]?.c || 'oklch(60% 0.02 250)'; }
+function render() {
+  const sc = document.querySelector('.scroll'); const keep = sc ? [sc.scrollLeft, sc.scrollTop] : null;
+  document.documentElement.lang = ui.lang; document.documentElement.dir = ui.lang === 'ar' ? 'rtl' : 'ltr';
+  const app = document.getElementById('app');
+  app.className = ui.width === 'phone' ? 'phone' : '';
+  const late = !st.project.done && st.project.tf < TODAY;
+  const tabs = tr('tabs').map((x, i) => `<span class="${i === 3 ? 'on' : ''}">${esc(x)}</span>`).join('');
+  const agenda = ui.width === 'phone' && ui.phone === 'agenda';
+  app.innerHTML = `
+  <div class="top"><span class="create"><i>+</i>${ui.lang === 'ar' ? 'إنشاء' : 'Create'}</span><span class="search">${ui.lang === 'ar' ? 'ابحث في المهام' : 'Search tasks'}</span><span class="me"><span>${ui.lang === 'ar' ? 'مها، قائدة فريق التصميم' : 'Maha, Game Design lead'}</span>${av('maha')}</span></div>
+  <div class="body">
+   <nav class="side"><div class="brand"><i></i>Hasana</div><div class="nav">${ui.lang === 'ar' ? 'مهامي' : 'My tasks'}</div><div class="nav">${ui.lang === 'ar' ? 'الوارد' : 'Inbox'}</div>
+     <div class="navh">${ui.lang === 'ar' ? 'المشاريع' : 'Projects'}</div><div class="nav on"><span class="sq" style="background:oklch(52% 0.13 285)"></span>${esc(tr('crumbs'))}</div><div class="nav"><span class="sq" style="background:oklch(55% 0.13 50)"></span>${ui.lang === 'ar' ? 'قائمة الألعاب' : 'Arcade Backlog'}</div></nav>
+   <section class="main">
+    <div class="phead"><div class="crumb">${esc(tr('portfolio'))}</div>
+      <div class="ptitle"><span class="pico">S</span><h1>${esc(tr('crumbs'))}</h1><span class="chip ok">● ${esc(tr('ontrack'))}</span>
+       <span class="chip">${esc(tr('start'))} <b>${fmt(st.project.start)}</b></span>
+       <span class="chip" style="${late ? 'color:var(--err)' : ''}">${esc(tr('tf'))} <b style="${late ? 'color:var(--err)' : ''}">${fmt(st.project.tf)}</b>${st.project.firstTf !== st.project.tf ? ` <s>${fmt(st.project.firstTf)}</s>` : ''}</span></div>
+      <div class="tabs">${tabs}</div></div>
+    <div class="tools">
+      <button class="btn">+ ${esc(tr('add'))}</button>
+      ${agenda ? '' : `<label>${esc(tr('zoom'))} <select id="zoom">${['days', 'weeks', 'months'].map(z => `<option value="${z}" ${st.zoom === z ? 'selected' : ''}>${esc(tr(z))}</option>`).join('')}</select></label>`}
+      <label>${esc(tr('shift'))} <select id="shifting">${['none', 'maintain', 'consume'].map(z => `<option value="${z}" ${st.shifting === z ? 'selected' : ''}>${esc(tr(z))}</option>`).join('')}</select></label>
+      <label>${esc(tr('show'))} <select id="showdone"><option value="1" ${st.showDone ? 'selected' : ''}>${esc(tr('all'))}</option><option value="0" ${!st.showDone ? 'selected' : ''}>${esc(tr('open'))}</option></select></label>
+      ${ui.variant === 'C' && !agenda ? `<label>${esc(tr('lanes'))} <select id="lanes"><option value="person" ${st.lanes === 'person' ? 'selected' : ''}>${esc(tr('person'))}</option><option value="section" ${st.lanes === 'section' ? 'selected' : ''}>${esc(tr('section'))}</option></select></label>` : ''}
+      <span class="sp"></span>
+      ${ui.variant === 'A' && !agenda && ui.width !== 'phone' ? `<button class="btn ${st.showUns ? 'on' : ''}" id="unsbtn">${esc(tr('uns'))} ${unscheduled().length}</button>` : ''}
+      ${agenda ? '' : `<button class="btn" id="todaybtn">${esc(tr('todayBtn'))}</button>`}
+    </div>
+    <div class="work">${agenda ? renderAgenda() : renderChart()}</div>
+    ${ui.variant === 'C' && !agenda ? renderTray() : ''}
+    ${ui.width === 'phone' && ui.variant === 'A' && !agenda ? renderTray() : ''}
+   </section>
+  </div>`;
+  renderProto();
+  bind();
+  const nsc = document.querySelector('.scroll');
+  if (nsc) { if (keep) { nsc.scrollLeft = keep[0]; nsc.scrollTop = keep[1]; } else scrollToToday(); }
+}
+function unscheduled() { return st.tasks.filter(t => t.due == null && !t.parent && !t.ext); }
+function renderTray() {
+  return `<div class="tray"><b>${esc(tr('uns'))} ${unscheduled().length}</b>${unscheduled().map(t => uitem(t)).join('')}</div>`;
+}
+function uitem(t) {
+  return `<div class="uitem ${t.intake ? 'no' : ''}" data-uns="${t.id}">${av(t.who)}<div>${esc(nm(t))}<small>${t.intake ? esc(tr('intakeHint')) : ''}</small></div></div>`;
+}
+function renderChart() {
+  const W = NDAYS * dayW(), dw = dayW(), rows = buildRows(), rtl = rtlTime();
+  const L = x => `${rtl ? 'right' : 'left'}:${x}px`;
+  const gridW = ui.variant === 'B' ? (ui.width === 'phone' ? 140 : 420) : 0;
+  // header
+  let hm = '', hd = '';
+  for (let d = 0; d < NDAYS; d++) {
+    const dt = date(d);
+    if (dt.getDate() === 1 || d === 0) hm += `<span style="${L(d * dw)}">${MON[ui.lang][dt.getMonth()]} ${dt.getFullYear()}</span>`;
+    if (st.zoom === 'days') hd += `<span class="${d === TODAY ? 'today' : ''} ${isWork(d) ? '' : 'we'}" style="${L(d * dw)};width:${dw}px">${dt.getDate()}<br>${WD[ui.lang][dt.getDay()]}</span>`;
+    else if (st.zoom === 'weeks' && d % 7 === 0) hd += `<span style="${L(d * dw)};width:${dw * 7}px">${dt.getDate()} ${MON[ui.lang][dt.getMonth()]}</span>`;
+  }
+  const p = st.project, late = !p.done && p.tf < TODAY;
+  const flags = `<span class="flag" data-flag="start" style="${L(p.start * dw)}" title="Drag to move">${esc(tr('start'))}</span>`
+    + (p.firstTf !== p.tf ? `<span class="flag first" style="${L(p.firstTf * dw + dw)}">${esc(tr('first'))}</span>` : '')
+    + `<span class="flag tf ${late ? 'late' : ''}" data-flag="tf" style="${L(p.tf * dw + dw)}" title="Drag to move">${esc(tr('tf'))} ⚑</span>`;
+  // body
+  let y = 0, rowHtml = '', pos = {}, items = '';
+  const H = r => r.type === 'sec' ? 32 : 34;
+  for (const r of rows) {
+    const h = H(r);
+    if (r.type === 'sec') rowHtml += `<div class="row sec" style="width:${W}px">${ui.variant === 'A' ? `<span class="lbl">${esc(r.label)}</span>` : ''}</div>`;
+    else if (r.type === 'lane') {
+      rowHtml += `<div class="row lane" style="width:${W}px;${r.first ? 'border-top:1px solid var(--b3)' : 'border-bottom-color:var(--grid)'}">${r.first ? `<span class="lanehd">${r.person ? av(r.person) : ''}${esc(r.label)}</span>` : ''}</div>`;
+      for (const t of r.items) { pos[t.id] = y + h / 2; items += itemHtml(t, y, L, dw, true); }
+    } else {
+      rowHtml += `<div class="row ${r.sub ? 'sub' : ''}" style="width:${W}px"></div>`;
+      if (r.t.due != null) { pos[r.t.id] = y + h / 2; items += itemHtml(r.t, y, L, dw, ui.variant !== 'A'); }
+    }
+    r.y = y; r.h = h; y += h;
+  }
+  const bodyH = Math.max(y, 200);
+  let wk = '';
+  if (st.zoom !== 'months') for (let d = 0; d < NDAYS; d++) if (d % 7 === 5) wk += `<div class="wk" style="${L(d * dw)};width:${dw * 2}px"></div>`;
+  const lines = `<div class="today" style="${L(TODAY * dw + dw / 2)}"></div><div class="vline pstart" style="${L(p.start * dw)}"></div><div class="vline tf ${late ? 'late' : ''}" style="${L(p.tf * dw + dw)}"></div>` + (p.firstTf !== p.tf ? `<div class="vline first" style="${L(p.firstTf * dw + dw)}"></div>` : '');
+  const arrows = arrowsSvg(pos, W, dw, bodyH, rtl);
+  const canvas = `<div class="canvas" id="canvas" style="width:${W}px">
+    <div class="hdr"><div class="hm">${hm}</div><div class="hd" style="height:${st.zoom === 'months' ? 4 : 24}px">${hd}</div><div class="pdh">${flags}</div></div>
+    <div class="rows" id="rows" style="height:${bodyH}px">${wk}${lines}${rowHtml}${items}${arrows}</div></div>`;
+  const grid = ui.variant === 'B' ? gridHtml(rows, gridW) : '';
+  const dirAttr = ui.lang === 'ar' ? (rtl ? 'rtl' : 'ltr') : 'ltr';
+  const uns = ui.variant === 'A' && st.showUns && ui.width !== 'phone' ? `<aside class="uns"><h3>${esc(tr('uns'))}<span class="badge">${unscheduled().length}</span></h3><div class="note" style="padding:0 2px 4px">${esc(tr('unsHint'))}</div>${unscheduled().map(uitem).join('')}</aside>` : '';
+  return `<div class="scroll" dir="${dirAttr}" style="--endside:${dirAttr === 'rtl' ? 'left' : 'right'}"><div class="flexrow">${grid}${canvas}</div></div>${uns}`;
+}
+function itemHtml(t, y, L, dw, inside) {
+  const top = `top:${y + (t.ms ? 8 : 6)}px`;
+  const lateCls = isLate(t) ? 'late' : '';
+  const label = !inside ? `<span class="lab" style="${L(t.due * dw + dw + (t.ms ? 10 : 6) + 14)};top:${y + 8}px">${esc(nm(t))} <span class="who">${esc(who(t.who))}</span>${t.priv ? `<span class="badge err" title="${esc(tr('priv'))}">🔒 1</span>` : ''}${t.pushes ? `<span class="badge">↻ ${t.pushes}</span>` : ''}${t.paused ? `<span class="badge" title="${esc(tr('paused'))}">⏸</span>` : ''}${t.kids ? `<button class="badge" data-exp="${t.id}">${st.expanded[t.id] ? '▾' : '▸'} ${t.kids.length}</button>` : ''}</span>` : '';
+  if (t.ms) return `<div class="ms ${t.done ? 'done' : ''} ${lateCls} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}" data-h="m" style="${L(t.due * dw + dw / 2 - 9)};${top}" title="${esc(nm(t))}"><i></i><span class="lk" data-h="link"></span></div>`
+    + (inside ? `<span class="lab" style="${L(t.due * dw + dw / 2 + 14)};top:${y + 8}px">${esc(nm(t))}</span>` : label);
+  const s = sd(t), w = (t.due - s + 1) * dw;
+  const cls = ['bar', t.done && 'done', t.ext && 'ext', !canChange(t) && !t.ext && 'locked', t.paused && 'paused', lateCls, ui.sel === t.id && 'sel'].filter(Boolean).join(' ');
+  const txt = inside ? `${esc(nm(t))}${t.ext ? ' · ' + esc(t.ext) : ''}` : (t.ext ? esc(t.ext) : '');
+  return `<div class="${cls}" data-id="${t.id}" data-h="m" style="${L(s * dw)};width:${Math.max(w, 10)}px;${top};background:${barColor(t)}" title="${esc(nm(t))}">
+    <span class="h s" data-h="s"></span><span class="t">${txt}</span><span class="h e" data-h="e"></span>${t.ext ? '' : '<span class="lk" data-h="link"></span>'}</div>${label}`;
+}
+function anchor(t, side, dw) { // logical x of start or end edge
+  if (t.ms) return t.due * dw + dw / 2 + (side === 'e' ? 9 : -9);
+  return side === 's' ? sd(t) * dw : (t.due + 1) * dw;
+}
+function arrowsSvg(pos, W, dw, H, rtl) {
+  const X = x => rtl ? W - x : x;
+  let out = '';
+  st.deps.forEach((d, i) => {
+    const a = T(d.from), b = T(d.to);
+    if (pos[a.id] == null || pos[b.id] == null) return;
+    const fromSide = (d.type === 'FS' || d.type === 'FF') ? 'e' : 's', toSide = (d.type === 'FS' || d.type === 'SS') ? 's' : 'e';
+    const x1 = anchor(a, fromSide, dw), x2 = anchor(b, toSide, dw), y1 = pos[a.id], y2 = pos[b.id];
+    const o = 8, out1 = fromSide === 'e' ? x1 + o : x1 - o, in2 = toSide === 's' ? x2 - o : x2 + o;
+    let pts;
+    if ((toSide === 's' && in2 >= out1) || (toSide === 'e' && fromSide === 'e' && false)) pts = [[x1, y1], [out1, y1], [out1, y2], [x2, y2]];
+    else { const ym = y2 + (y2 > y1 ? -17 : 17); pts = [[x1, y1], [out1, y1], [out1, ym], [in2, ym], [in2, y2], [x2, y2]]; }
+    const dstr = 'M' + pts.map(p => X(p[0]) + ' ' + p[1]).join(' L');
+    const bad = violated(d), hi = ui.hiDep === i || (ui.sel && (d.from === ui.sel || d.to === ui.sel));
+    out += `<path class="hit" data-dep="${i}" d="${dstr}"/><path class="d ${bad ? 'bad' : ''} ${hi ? 'hi' : ''}" data-dep="${i}" d="${dstr}" marker-end="url(#${bad ? 'ahb' : 'ah'})"/>`;
+  });
+  return `<svg class="arrows" width="${W}" height="${H}"><defs>
+    <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink3)"/></marker>
+    <marker id="ahb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--err)"/></marker></defs>${out}<path id="linkline" d="" stroke="var(--ink)" stroke-dasharray="4 3" fill="none"/></svg>`;
+}
+function gridHtml(rows, gw) {
+  const phone = ui.width === 'phone';
+  const cols = phone ? [gw] : [200, 80, 70, 70];
+  const head = `<div class="gh" style="height:${(st.zoom === 'months' ? 45 : 65)}px">${(phone ? [tr('name')] : [tr('name'), tr('assignee'), tr('sd'), tr('dd')]).map((h, i) => `<span class="c" style="width:${cols[i]}px">${esc(h)}</span>`).join('')}</div>`;
+  const body = rows.map(r => {
+    if (r.type === 'sec') return `<div class="row sec" style="width:${gw}px"><span class="lbl">${esc(r.label)}</span></div>`;
+    const t = r.t;
+    const mark = t.ms ? '<span class="diam"></span>' : `<span class="dot ${t.done ? 'd' : ''}"></span>`;
+    const caret = t.kids ? `<span class="caret" data-exp="${t.id}">${st.expanded[t.id] ? '▾' : '▸'}</span>` : '<span class="caret"></span>';
+    const drag = t.due == null && !t.intake ? `<span class="drag" data-uns="${t.id}" title="${esc(tr('unsHint'))}">⠿</span>` : '';
+    const name = `<span class="c" style="width:${cols[0]}px;display:flex;align-items:center;${r.sub ? 'padding-inline-start:26px' : ''}">${caret}${drag}${mark}<span style="overflow:hidden;text-overflow:ellipsis;${t.done ? 'text-decoration:line-through;color:var(--ink3)' : ''}">${esc(nm(t))}${t.ext ? ` <span class="badge">${esc(t.ext)}</span>` : ''}</span></span>`;
+    if (phone) return `<div class="row" style="width:${gw}px">${name}</div>`;
+    return `<div class="row" style="width:${gw}px">${name}<span class="c" style="width:80px;display:flex;gap:4px;align-items:center">${av(t.who)}${esc(who(t.who))}</span><span class="c" style="width:70px">${t.ms ? '' : (t.start != null ? fmt(t.start) : '')}</span><span class="c" style="width:70px;${isLate(t) ? 'color:var(--err)' : ''}">${t.due != null ? fmt(t.due) : (t.intake ? '<small>' + esc(ui.lang === 'ar' ? 'الوارد' : 'Intake') + '</small>' : '')}</span></div>`;
+  }).join('');
+  return `<div class="grid" style="width:${gw}px">${head}${body}</div>`;
+}
+function renderAgenda() {
+  const ts = st.tasks.filter(t => t.due != null && !t.parent && visible(t)).sort((a, b) => sd(a) - sd(b));
+  let out = '', wkPrev = null;
+  for (const t of ts) {
+    const wk = Math.floor(sd(t) / 7);
+    if (wk !== wkPrev) { out += `<h5>${ui.lang === 'ar' ? 'أسبوع' : 'Week of'} ${fmt(wk * 7)}</h5>`; wkPrev = wk; }
+    const blockers = st.deps.filter(d => d.to === t.id && violated(d)).length;
+    const s = sd(t), x0 = (s - wk * 7) / 7 * 100, w = Math.min((t.due - s + 1) / 7 * 100, 100 - x0);
+    out += `<div class="arow" data-id="${t.id}" data-h="tap">${t.ms ? '<span class="diam"></span>' : av(t.who)}<span class="nm" style="${t.done ? 'text-decoration:line-through;color:var(--ink3)' : ''}">${esc(nm(t))}${t.ext ? ` <span class="badge">${esc(t.ext)}</span>` : ''}</span>${blockers ? '<span class="badge err">⚠</span>' : '<span></span>'}
+      <span class="dt">${t.start != null && !t.ms ? fmt(t.start) + ' – ' : ''}${fmt(t.due)}${t.due - s > 6 ? ' →' : ''}</span>
+      <span class="mini"><i style="inset-inline-start:${x0}%;width:${Math.max(w, 4)}%;background:${t.ms ? 'var(--ink)' : barColor(t)}"></i></span></div>`;
+  }
+  return `<div class="agenda">${out}<h5>${esc(tr('uns'))}</h5>${unscheduled().map(t => `<div class="arow">${av(t.who)}<span class="nm">${esc(nm(t))}</span><span></span><span class="dt">${t.intake ? esc(tr('intakeHint')) : esc(tr('noDate'))}</span></div>`).join('')}</div>`;
+}
+function renderProto() {
+  let el = document.getElementById('proto');
+  if (!el) { el = document.createElement('div'); el.id = 'proto'; el.className = 'proto'; document.body.appendChild(el); }
+  const seg = (k, opts, dis) => `<span class="seg">${opts.map(([v, l]) => `<button data-p="${k}" data-v="${v}" class="${ui[k] === v ? 'on' : ''}" ${dis ? 'disabled' : ''}>${l}</button>`).join('')}</span>`;
+  el.innerHTML = `<button data-nav="-1" aria-label="Previous variant">←</button><span class="cur">${ui.variant} · ${VARIANTS[ui.variant]}</span><button data-nav="1" aria-label="Next variant">→</button><span class="sep"></span>
+    ${seg('lang', [['en', 'English'], ['ar', 'عربي']])}
+    ${seg('time', [['mirror', 'Time ← (mirrored)'], ['ltr', 'Time → (LTR)']], ui.lang !== 'ar')}
+    ${seg('width', [['desktop', 'Desktop'], ['phone', 'Phone']])}
+    ${ui.width === 'phone' ? seg('phone', [['chart', 'Chart'], ['agenda', 'Agenda']]) : ''}
+    <span class="sep"></span><button data-act="undo" ${hist.length ? '' : 'disabled'}>Undo</button><button data-act="reset">Reset</button><button data-act="log">Log ${log.length}</button>`;
+  let lg = document.getElementById('logp');
+  if (ui.showLog) {
+    if (!lg) { lg = document.createElement('div'); lg.id = 'logp'; lg.className = 'log'; document.body.appendChild(lg); }
+    lg.innerHTML = `<h6>What changed (newest first)</h6><ul>${log.map(m => `<li>${esc(m)}</li>`).join('') || '<li>Nothing yet. Drag a bar, an edge, a flag, or a dot to another bar.</li>'}</ul>`;
+  } else if (lg) lg.remove();
+}
+function scrollToToday() {
+  const sc = document.querySelector('.scroll'), rows = document.getElementById('rows'); if (!sc || !rows) return;
+  const lx = (TODAY - 5) * dayW(); // distance from the time axis start; the sticky grid covers its own width
+  sc.scrollLeft = sc.getAttribute('dir') === 'rtl' ? -lx : lx; // RTL scrollers count negative from the right
+}
+function syncUrl() {
+  try { const q = new URLSearchParams({variant: ui.variant, lang: ui.lang, time: ui.time, width: ui.width, phone: ui.phone}); history.replaceState(null, '', '?' + q); } catch (e) {}
+}
+
+/* ===== Toasts and popovers ===== */
+function toast(html, ms = 9000) {
+  const box = document.getElementById('toasts'), el = document.createElement('div');
+  el.className = 'toast'; el.innerHTML = html; box.prepend(el);
+  while (box.children.length > 3) box.lastChild.remove();
+  el.querySelectorAll('[data-act=undo]').forEach(b => b.onclick = () => { undo(); el.remove(); });
+  el.querySelectorAll('select[data-reason]').forEach(s => s.onchange = () => { const t = T(s.dataset.reason); t.lastReason = s.value || 'No reason'; say(`Reason for ${t.en}'s push: ${t.lastReason}`); });
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
+}
+function closePop() { document.getElementById('layer').innerHTML = ''; }
+function popAt(html, x, y) {
+  const layer = document.getElementById('layer');
+  layer.innerHTML = `<div class="pop" id="pop">${html}<button class="x" data-close>×</button></div>`;
+  const p = document.getElementById('pop');
+  p.style.left = Math.max(8, Math.min(x, innerWidth - 300)) + 'px'; p.style.top = Math.max(8, Math.min(y + 12, innerHeight - p.offsetHeight - 70)) + 'px';
+  p.querySelector('[data-close]').onclick = closePop;
+  return p;
+}
+function taskPop(t, x, y) {
+  const by = st.deps.filter(d => d.to === t.id), bl = st.deps.filter(d => d.from === t.id);
+  const li = (d, other) => `<div>${esc(nm(T(other)))} <span class="badge ${violated(d) ? 'err' : ''}">${d.type}${violated(d) ? ' conflict' : ''}</span></div>`;
+  popAt(`<h4>${t.ms ? '◆ ' : ''}${esc(nm(t))}</h4><dl>
+    <dt>${esc(tr('assignee'))}</dt><dd>${esc(who(t.who)) || '-'}${t.team ? ' · ' + esc(t.team) : ''}</dd>
+    ${t.ms ? `<dt>Date</dt><dd>${fmt(t.due)} (plain date)</dd>` : `<dt>${esc(tr('sd'))}</dt><dd>${t.start != null ? fmt(t.start) : '-'}</dd><dt>${esc(tr('dd'))}</dt><dd>${fmt(t.due)}${t.origDue != null ? ` <s style="color:var(--ink3)">${fmt(t.origDue)}</s>` : ''}</dd>`}
+    ${t.pushes ? `<dt>Pushes</dt><dd>${t.pushes} · ${esc(t.lastReason || '')}</dd>` : ''}
+    ${t.paused ? `<dt>Paused</dt><dd>${esc(tr('paused'))}</dd>` : ''}
+    ${by.length || t.priv ? `<dt>Blocked by</dt><dd>${by.map(d => li(d, d.from)).join('')}${t.priv ? `<div>${esc(ui.lang === 'ar' ? 'مهمة خاصة' : 'Private task')} <span class="badge err">FS, still blocking</span></div>` : ''}</dd>` : ''}
+    ${bl.length ? `<dt>Blocking</dt><dd>${bl.map(d => li(d, d.to)).join('')}</dd>` : ''}
+    </dl><p style="margin:8px 0 0;color:var(--ink3)">Opens the task pane in the real app.</p>`, x, y);
+}
+function depPop(i, x, y) {
+  const d = st.deps[i]; ui.hiDep = i; render();
+  const p = popAt(`<h4>${esc(nm(T(d.from)))} → ${esc(nm(T(d.to)))}</h4>
+    <label>Type <select id="deptype">${[['FS', 'Finish to start'], ['SS', 'Start to start'], ['FF', 'Finish to finish'], ['SF', 'Start to finish']].map(([v, l]) => `<option value="${v}" ${d.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    ${violated(d) ? '<p style="color:var(--err);margin:8px 0 0">Conflict: the dates break this dependency.</p>' : ''}
+    <p style="margin:10px 0 0"><button class="btn" id="deprm">Remove dependency</button></p>`, x, y);
+  p.querySelector('#deptype').onchange = e => { hist.push(snap()); d.type = e.target.value; say(`Dependency ${T(d.from).en} → ${T(d.to).en} set to ${d.type}`); ui.hiDep = null; closePop(); render(); };
+  p.querySelector('#deprm').onclick = () => { hist.push(snap()); st.deps.splice(i, 1); say('Removed a dependency'); ui.hiDep = null; closePop(); render(); };
+}
+
+/* ===== Interaction ===== */
+let drag = null;
+function dayAt(clientX) {
+  const c = document.getElementById('canvas').getBoundingClientRect(), dw = dayW();
+  const lx = rtlTime() ? c.right - clientX : clientX - c.left;
+  return Math.floor(lx / dw);
+}
+function bind() {
+  const q = (s, f) => document.querySelectorAll(s).forEach(f);
+  const on = (id, ev, f) => { const e = document.getElementById(id); if (e) e[ev] = f; };
+  on('zoom', 'onchange', e => { st.zoom = e.target.value; render(); scrollToToday(); });
+  on('shifting', 'onchange', e => { st.shifting = e.target.value; say('Shifting set to ' + e.target.value); render(); });
+  on('showdone', 'onchange', e => { st.showDone = e.target.value === '1'; render(); });
+  on('lanes', 'onchange', e => { st.lanes = e.target.value; render(); });
+  on('unsbtn', 'onclick', () => { st.showUns = !st.showUns; render(); });
+  on('todaybtn', 'onclick', scrollToToday);
+  q('[data-exp]', b => b.onclick = e => { e.stopPropagation(); st.expanded[b.dataset.exp] = !st.expanded[b.dataset.exp]; render(); });
+  q('.bar,.ms', el => el.onpointerdown = e => startDrag(e, el));
+  q('.flag[data-flag]', el => el.onpointerdown = e => { e.preventDefault(); drag = {kind:'flag', which: el.dataset.flag, x0: e.clientX, orig: {...st.project}, before: snap()}; });
+  q('[data-uns]', el => el.onpointerdown = e => {
+    const t = T(el.dataset.uns);
+    if (t.intake) { toast(`${esc(nm(t))}: ${esc(tr('intakeHint'))}. Intake items stay Unscheduled until the team commits a Due date.`, 5000); return; }
+    e.preventDefault(); const g = document.createElement('div'); g.className = 'ghost'; g.textContent = nm(t); document.body.appendChild(g);
+    drag = {kind:'uns', id: t.id, ghost: g}; moveGhost(e);
+  });
+  q('svg.arrows [data-dep]', p => p.onclick = e => { e.stopPropagation(); depPop(+p.dataset.dep, e.clientX, e.clientY); });
+  q('.arow[data-id]', el => el.onclick = e => taskPop(T(el.dataset.id), e.clientX, e.clientY));
+  document.querySelectorAll('#proto [data-nav]').forEach(b => b.onclick = () => cycleVariant(+b.dataset.nav));
+  document.querySelectorAll('#proto [data-p]').forEach(b => b.onclick = () => { ui[b.dataset.p] = b.dataset.v; syncUrl(); closePop(); render(); if (b.dataset.p !== 'phone') scrollToToday(); });
+  document.querySelectorAll('#proto [data-act]').forEach(b => b.onclick = () => {
+    if (b.dataset.act === 'undo') undo();
+    if (b.dataset.act === 'reset') { st = seed(); hist = []; log = []; render(); scrollToToday(); }
+    if (b.dataset.act === 'log') { ui.showLog = !ui.showLog; renderProto(); bind(); }
+  });
+}
+function moveGhost(e) { if (drag?.ghost) { drag.ghost.style.left = e.clientX + 10 + 'px'; drag.ghost.style.top = e.clientY + 10 + 'px'; } }
+function startDrag(e, el) {
+  const t = T(el.dataset.id), h = e.target.dataset.h || 'm';
+  e.preventDefault(); closePop();
+  if (h === 'link') { drag = {kind:'link', id: t.id, x0: e.clientX, y0: e.clientY}; return; }
+  drag = {kind:'bar', id: t.id, h, x0: e.clientX, orig: {start: t.start, due: t.due}, before: snap(), moved: false, el};
+}
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (drag.kind === 'uns') return moveGhost(e);
+  if (drag.kind === 'link') {
+    const r = document.getElementById('rows').getBoundingClientRect(), src = document.querySelector(`[data-id="${drag.id}"]`).getBoundingClientRect();
+    const sx = (rtlTime() ? src.left : src.right) - r.left, sy = src.top + src.height / 2 - r.top;
+    document.getElementById('linkline').setAttribute('d', `M${sx} ${sy} L${e.clientX - r.left} ${e.clientY - r.top}`);
+    return;
+  }
+  const dir = rtlTime() ? -1 : 1, n = Math.round((e.clientX - drag.x0) / dayW()) * dir;
+  if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
+  if (drag.kind === 'flag') {
+    st.project[drag.which] = drag.orig[drag.which] + n; render(); return;
+  }
+  const t = T(drag.id); if (!drag.moved) return;
+  if (!canChange(t)) return;
+  const o = drag.orig;
+  if (t.ms) t.due = o.due + n;
+  else if (drag.h === 'm') { if (o.start != null) t.start = o.start + n; t.due = o.due + n; }
+  else if (drag.h === 's') t.start = Math.min((o.start ?? o.due) + n, o.due);
+  else if (drag.h === 'e') t.due = Math.max(o.due + n, o.start ?? -999);
+  render();
+});
+addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.kind === 'uns') {
+    d.ghost.remove();
+    const c = document.getElementById('canvas'); if (!c) return;
+    const r = document.querySelector('.scroll').getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    hist.push(snap()); const t = T(d.id), day = dayAt(e.clientX); t.due = day; t.start = null;
+    say(`Scheduled ${t.en}: Due date ${fmt(day)} (one day, no start date)`);
+    toast(`Scheduled <b>${esc(nm(t))}</b> on ${fmt(day)}. <div class="acts"><button data-act="undo">Undo</button></div>`); render(); return;
+  }
+  if (d.kind === 'link') {
+    const tgtEl = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bar,.ms');
+    const p = document.getElementById('linkline'); if (p) p.setAttribute('d', '');
+    if (!tgtEl || tgtEl.dataset.id === d.id) return;
+    const to = tgtEl.dataset.id, from = d.id;
+    if (st.deps.some(x => x.from === from && x.to === to)) return;
+    if (cycle(from, to)) { toast(`Refused: <b>${esc(nm(T(to)))}</b> already leads to <b>${esc(nm(T(from)))}</b>, so this would be circular.`, 6000); return; }
+    const cnt = id => st.deps.filter(x => x.from === id || x.to === id).length;
+    if (cnt(from) >= 30 || cnt(to) >= 30) { toast('Refused: a task has at most 30 dependencies and dependents.'); return; }
+    hist.push(snap()); st.deps.push({from, to, type:'FS'});
+    const nd = st.deps[st.deps.length - 1];
+    say(`${T(from).en} now blocks ${T(to).en} (finish to start)`);
+    toast(`<b>${esc(nm(T(from)))}</b> now blocks <b>${esc(nm(T(to)))}</b> (finish to start).${violated(nd) ? ' The dates already conflict: shown in red, nothing moved.' : ''}<div class="acts"><button data-act="undo">Undo</button></div>`);
+    render(); return;
+  }
+  if (d.kind === 'flag') {
+    const p = st.project, o = d.orig;
+    if (p[d.which] === o[d.which]) return;
+    if (p.start >= p.tf) { st = JSON.parse(d.before); render(); toast('Start must be before Target finish.'); return; }
+    hist.push(d.before);
+    if (d.which === 'tf') say(`Target finish moved ${fmt(o.tf)} → ${fmt(p.tf)} (first one kept: ${fmt(p.firstTf)}, no reason asked)`);
+    else say(`Project start moved ${fmt(o.start)} → ${fmt(p.start)}`);
+    render(); return;
+  }
+  const t = T(d.id);
+  if (!d.moved) { ui.sel = ui.sel === t.id ? null : t.id; render(); if (ui.sel) taskPop(t, e.clientX, e.clientY); return; }
+  if (!canChange(t)) { toast(t.ext ? `<b>${esc(nm(t))}</b> lives in ${esc(t.ext)}: change it there.` : `<b>${esc(nm(t))}</b> belongs to ${esc(t.team)}: only its assignee, lead or Dispatchers change its Due date.`, 6000); return; }
+  if (t.due === d.orig.due && t.start === d.orig.start) return;
+  hist.push(d.before);
+  const lines = [];
+  if (t.ms) { say(`Milestone ${t.en} moved ${fmt(d.orig.due)} → ${fmt(t.due)} (plain date, not a push)`); lines.push(`Moved milestone <b>${esc(nm(t))}</b> to ${fmt(t.due)}.`); }
+  else {
+    if (t.due > d.orig.due) { t.pushes = (t.pushes || 0) + 1; t.origDue ??= d.orig.due; t.lastReason = 'No reason'; say(`${t.en}: Due date pushed ${fmt(d.orig.due)} → ${fmt(t.due)} (push ${t.pushes})`); lines.push(`Pushed <b>${esc(nm(t))}</b> to ${fmt(t.due)}. Reason <select data-reason="${t.id}"><option value="">None</option><option>Scope grew</option><option>Waiting on another team</option><option>Other</option></select>`); }
+    else if (t.due !== d.orig.due) { say(`${t.en}: Due date pulled in ${fmt(d.orig.due)} → ${fmt(t.due)}`); lines.push(`Moved <b>${esc(nm(t))}</b> earlier, to ${fmt(t.due)}.`); }
+    if (t.start !== d.orig.start) { say(`${t.en}: start date ${fmt(d.orig.start)} → ${fmt(t.start)} (not a push, nobody told)`); if (t.due === d.orig.due) lines.push(`Start of <b>${esc(nm(t))}</b> now ${fmt(t.start)} (not a push).`); }
+  }
+  const res = shiftFrom(t.id, wdiff(d.orig.due, t.due), d.orig);
+  if (res.moved.length) {
+    lines.push(`Shifted ${res.moved.length} (${esc(tr(st.shifting))}):<ul>${res.moved.map(([s, o]) => `<li>${esc(nm(s))}: ${fmt(o.due)} → ${fmt(s.due)}${s.ms ? ' (milestone)' : s.due > o.due ? ' · push, reason "Shifted by ' + esc(nm(t)) + '"' : ''}</li>`).join('')}</ul>`);
+    res.moved.forEach(([s, o]) => say(`  shifted ${s.en} ${fmt(o.due)} → ${fmt(s.due)}`));
+  }
+  if (res.kept.length) {
+    lines.push(`Kept, conflict shown:<ul>${res.kept.map(([s, w]) => `<li>${esc(nm(s))} (${esc(w)})</li>`).join('')}</ul>`);
+    res.kept.forEach(([s, w]) => say(`  kept ${s.en}: ${w}`));
+  }
+  toast(lines.join('<br>') + '<div class="acts"><button data-act="undo">Undo</button></div>', 12000);
+  render();
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.pop') && !e.target.closest('.bar,.ms,svg.arrows path,.arow')) { if (document.getElementById('pop')) { ui.hiDep = null; closePop(); } } }, true);
+function cycleVariant(n) { const ks = Object.keys(VARIANTS); ui.variant = ks[(ks.indexOf(ui.variant) + n + ks.length) % ks.length]; syncUrl(); closePop(); render(); scrollToToday(); }
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycleVariant(-1); if (e.key === 'ArrowRight') cycleVariant(1);
+  if (e.key === 'Escape') closePop();
+});
+render();
+}
+</script>
+</body>
+</html>
