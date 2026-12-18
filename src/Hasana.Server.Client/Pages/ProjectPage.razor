@@ -2,13 +2,17 @@
 @inherits FilteredPageBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Deletion
+@using Hasana.Application.Filtering
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
+@using Hasana.Application.Views
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
+@using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
+@inject ISavedViewService Views
 @inject ITaskService TaskService
 @inject IDeletionService Deletion
 @inject IStringLocalizer<Strings> Localizer
@@ -72,6 +76,7 @@ else
                     <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId).WithFilter(Where)">@Localizer["ViewList"]</a>
                     <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId).WithFilter(Where)">@Localizer["ViewBoard"]</a>
                 </div>
+                <PageDefaultBar Default="_default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
             </div>
 
             @if (IsBoard)
@@ -114,6 +119,9 @@ else
     private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
 
     private ProjectDetail? _detail;
+    private PageDefault? _default;
+    private string? _defaultAddress;
+    private bool _isDefaultRead;
     private bool _isMenuOpen;
     private TaskFilter? _filter;
     private int? _windowDays;
@@ -153,11 +161,23 @@ else
             ShowAfresh();
 
         await base.OnParametersSetAsync();
+        if (!_isDefaultRead)
+            await ApplyDefaultAsync();
+
         if (OpenTask != _namedTaskId && OpenTask is { } taskId)
             await OpenAsync(taskId, false);
 
         _namedTaskId = OpenTask;
         await LoadAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_defaultAddress is not { } address)
+            return;
+
+        _defaultAddress = null;
+        Navigation.NavigateTo(address, replace: true);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
@@ -185,7 +205,63 @@ else
         _sort = TaskSort.Position;
         _isSortDescending = false;
         _isDoneGrouped = false;
+        _default = null;
+        _isDefaultRead = false;
     }
+
+    private SavedViewTarget Target => new() { Page = SavedViewPage.Project, ProjectId = ProjectId };
+
+    private SavedViewSettings Current => new()
+    {
+        Layout = IsBoard ? ViewLayout.Board : ViewLayout.List,
+        CompletionFilter = _filter,
+        WindowDays = _windowDays,
+        Since = _since,
+        Where = Filter,
+        Sort = _sort,
+        IsSortDescending = _isSortDescending,
+        IsDoneGrouped = _isDoneGrouped,
+    };
+
+    private async Task ReadDefaultAsync() => _default = await Views.TryGetDefaultAsync(Target);
+
+    /// <summary>Reads the project's default and shows the page by it unless the address already names a filter or a view.</summary>
+    private async Task ApplyDefaultAsync()
+    {
+        _isDefaultRead = true;
+        await ReadDefaultAsync();
+        if (_default?.View is not { } view || Where is not null || View is not null)
+            return;
+
+        Show(view.Settings);
+        if (view.Settings.Layout == ViewLayout.Board || view.Settings.Where is not null)
+            _defaultAddress = AddressOf(view.Settings);
+    }
+
+    private Task ResetAsync(SavedViewSettings settings)
+    {
+        Show(settings);
+        Navigation.NavigateTo(AddressOf(settings), replace: true);
+        return LoadAsync();
+    }
+
+    private void Show(SavedViewSettings settings)
+    {
+        _filter = settings.CompletionFilter;
+        _windowDays = settings.WindowDays;
+        _since = settings.Since;
+        _sort = settings.Sort;
+        _isSortDescending = settings.IsSortDescending;
+        _isDoneGrouped = settings.IsDoneGrouped;
+        ApplyFilter(settings.Where);
+    }
+
+    /// <summary>The address of this project's page showing <paramref name="settings" />, keeping a task open.</summary>
+    private string AddressOf(SavedViewSettings settings) => Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        [ProjectLink.VIEW_QUERY] = settings.Layout == ViewLayout.Board ? ProjectLink.BOARD_VIEW : null,
+        [FilterAddress.QUERY] = FilterAddress.Write(settings.Where),
+    });
 
     private bool IsBoard => View == ProjectLink.BOARD_VIEW;
 

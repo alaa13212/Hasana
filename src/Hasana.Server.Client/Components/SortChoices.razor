@@ -1,0 +1,36 @@
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<h3>@Localizer["SortBy"]</h3>
+<ChoiceChips TValue="TaskSort" Id="task-sort" Label="@Localizer["SortBy"]" Items="SORTS" ItemText="SortText" IsPicked="sort => sort == Sort" ValueChanged="OnSort"/>
+@if (Sort != TaskSort.Position)
+{
+    <ToggleField Id="sort-descending" Class="toggle-sm" Label="@Localizer["SortDescending"]" Value="IsDescending" ValueChanged="OnDescending" ValueExpression="() => IsDescending"/>
+}
+
+@code {
+    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>();
+
+    /// <summary>The order the tasks are in now.</summary>
+    [Parameter]
+    public TaskSort Sort { get; set; }
+
+    /// <summary>Whether the order is reversed.</summary>
+    [Parameter]
+    public bool IsDescending { get; set; }
+
+    /// <summary>What the first order is called; null for the section order.</summary>
+    [Parameter]
+    public string? PositionText { get; set; }
+
+    /// <summary>Runs with the order the person picks.</summary>
+    [Parameter]
+    public EventCallback<TaskSort> OnSort { get; set; }
+
+    /// <summary>Runs with whether the order is now reversed.</summary>
+    [Parameter]
+    public EventCallback<bool> OnDescending { get; set; }
+
+    private string SortText(TaskSort sort) => sort == TaskSort.Position && PositionText is not null ? PositionText : Localizer.Name(sort);
+}

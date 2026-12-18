@@ -1,0 +1,260 @@
+using Bunit;
+using Hasana.Application.Filtering;
+using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
+using Hasana.Application.MyWork;
+using Hasana.Application.Projects;
+using Hasana.Application.SignIn;
+using Hasana.Application.Views;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Views;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class SavedDefaultScreenTests : LocalisedContextBase
+{
+    private const long PROJECT = DefaultServerAnswers.LAUNCH;
+    private const long TEAM = 1;
+
+    private static readonly FilterGroup LATE = ReadyFilters.Of(ReadyFilter.Late);
+
+    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    public SavedDefaultScreenTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_project_opens_on_its_default_board_with_its_filter_and_sort(string code)
+    {
+        UseLanguage(code);
+        Serve(new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.DueDate, IsSortDescending = true, IsDoneGrouped = true });
+
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        Assert.NotNull(sent.Where);
+        Assert.Equal(TaskSort.DueDate, sent.Sort);
+        Assert.True(sent.IsSortDescending);
+        Assert.Contains("view=board", Navigation.Uri);
+        Assert.Contains("filter=", Navigation.Uri);
+        Assert.Empty(page.FindAll("#save-default"));
+        Assert.Empty(page.FindAll("#reset-default"));
+    }
+
+    [Fact]
+    public void A_link_that_holds_a_filter_wins_over_the_default()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Layout = ViewLayout.Board, Sort = TaskSort.DueDate });
+        Navigation.NavigateTo(ProjectLink.PathOf(PROJECT).WithFilter(FilterAddress.Write(LATE)));
+
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        Assert.Equal(TaskSort.Position, sent.Sort);
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+        Assert.Single(page.FindAll("#save-default"));
+        Assert.Single(page.FindAll("#reset-default"));
+    }
+
+    [Theory]
+    [InlineData("en", "Save as default", "Reset to default")]
+    [InlineData("ar", "حفظ كافتراضي", "العودة إلى الافتراضي")]
+    public void Someone_who_may_save_sees_both_buttons_once_the_page_differs_and_saving_sends_what_the_page_holds(string code, string save, string reset)
+    {
+        UseLanguage(code);
+        Serve(new SavedViewSettings());
+        Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        Assert.Equal(save, page.Find("#save-default").TextContent.Trim());
+        Assert.Equal(reset, page.Find("#reset-default").TextContent.Trim());
+        page.Find("#save-default").Click();
+
+        SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
+        Assert.Equal(PROJECT, form.Target.ProjectId);
+        Assert.Equal(SavedViewPage.Project, form.Target.Page);
+        Assert.Equal(ViewLayout.Board, form.Settings.Layout);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Someone_who_may_not_save_still_gets_reset()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings(), canSave: false);
+        Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
+
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        Assert.Empty(page.FindAll("#save-default"));
+        Assert.Single(page.FindAll("#reset-default"));
+    }
+
+    [Fact]
+    public void Reset_puts_the_page_back_on_its_default()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Where = LATE });
+        Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT).WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.WaitingOnMe))));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        page.Find("#reset-default").Click();
+
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+        Assert.Equal(FilterAddress.Write(LATE), System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)[FilterAddress.QUERY]);
+        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Where));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_Intake_takes_a_filter_and_a_sort_and_opens_on_its_default(string code)
+    {
+        UseLanguage(code);
+        Serve(new SavedViewSettings { Where = LATE, Sort = TaskSort.DueDate });
+
+        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
+
+        IntakeQuery sent = Assert.Single(Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)));
+        Assert.NotNull(sent.Where);
+        Assert.Equal(TaskSort.DueDate, sent.Sort);
+        Assert.Single(page.FindAll("#filter-builder-toggle"));
+        Assert.Contains("filter=", Navigation.Uri);
+    }
+
+    [Fact]
+    public void Picking_an_Intake_sort_asks_again_and_offers_saving_it()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings());
+        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
+        page.Find("#filter-builder-toggle").Click();
+
+        page.Find("#task-sort-DueDate").Change(true);
+
+        Assert.Equal(TaskSort.DueDate, Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)).Last().Sort);
+        page.Find("#save-default").Click();
+        SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
+        Assert.Equal(SavedViewPage.Intake, form.Target.Page);
+        Assert.Equal(TEAM, form.Target.TeamId);
+        Assert.Equal(TaskSort.DueDate, form.Settings.Sort);
+    }
+
+    [Fact]
+    public void My_Tasks_opens_on_the_callers_default_filter_unless_the_link_names_one()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Where = LATE });
+
+        ShowMyTasks();
+
+        Assert.NotNull(Assert.Single(Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default))).Where);
+        Assert.Contains("filter=", Navigation.Uri);
+    }
+
+    [Fact]
+    public void My_Tasks_saves_the_filter_it_shows()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings());
+        Navigation.NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(LATE)));
+        IRenderedComponent<MyTasksPage> page = ShowMyTasks();
+
+        page.Find("#save-default").Click();
+
+        SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
+        Assert.Equal(SavedViewPage.MyTasks, form.Target.Page);
+        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(form.Settings.Where));
+    }
+
+    [Fact]
+    public void The_Inbox_opens_on_the_default_queue()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Queue = InboxQueue.ReviewsForMe });
+
+        Render<InboxPage>();
+
+        Assert.Equal([InboxQueue.ReviewsForMe], Server.Sent<IInboxService, InboxQueue>(service => service.GetItemsAsync(default, default)));
+    }
+
+    [Fact]
+    public void A_link_to_a_queue_wins_over_the_Inbox_default()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Queue = InboxQueue.ReviewsForMe });
+        Navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity));
+
+        Render<InboxPage>();
+
+        Assert.Equal([InboxQueue.Activity], Server.Sent<IInboxService, InboxQueue>(service => service.GetItemsAsync(default, default)));
+    }
+
+    [Fact]
+    public void The_Inbox_saves_the_queue_it_shows_and_resets_to_the_default_queue()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Queue = InboxQueue.ReviewsForMe });
+        Navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity));
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        page.Find("#save-default").Click();
+        SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
+        Assert.Equal(SavedViewPage.Inbox, form.Target.Page);
+        Assert.Equal(InboxQueue.Activity, form.Settings.Queue);
+
+        page.Find("#reset-default").Click();
+        Assert.Contains("view=reviewsforme", Navigation.Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "No longer available")]
+    [InlineData("ar", "لم يعد متاحاً")]
+    public void The_builder_shows_a_condition_naming_something_gone_as_unavailable(string code, string unavailable)
+    {
+        UseLanguage(code);
+        FilterGroup gone = new() { Conditions = [new FilterCondition { Field = FilterField.Tag, Operator = FilterOperator.Is, Values = ["99"], IsUnavailable = true }] };
+        Serve(new SavedViewSettings());
+        Navigation.NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(gone)));
+
+        IRenderedComponent<MyTasksPage> page = ShowMyTasks();
+
+        Assert.Equal(unavailable, page.Find("#filter-0-unavailable").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_filter_that_reaches_a_closed_builder_opens_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FilterBuilder> builder = Render<FilterBuilder>();
+        Assert.Empty(builder.FindAll("#filter-builder-panel"));
+
+        builder.Render(parameters => parameters.Add(filter => filter.Text, FilterAddress.Write(LATE)));
+
+        Assert.Single(builder.FindAll("#filter-builder-panel"));
+    }
+
+    private void Serve(SavedViewSettings settings, bool canSave = true) => Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),
+        new PageDefault(new SavedViewSummary(1, "Default", true, settings), canSave));
+
+    private IRenderedComponent<ProjectPage> ShowProject() => Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, PROJECT));
+
+    private IRenderedComponent<MyTasksPage> ShowMyTasks() => Render<CascadingValue<SignedInPerson>>(parameters => parameters
+        .Add(value => value.Value, new SignedInPerson(1, "Huda", false))
+        .AddChildContent<MyTasksPage>()).FindComponent<MyTasksPage>();
+}

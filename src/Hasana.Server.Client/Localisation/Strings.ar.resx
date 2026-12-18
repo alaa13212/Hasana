@@ -3726,4 +3726,16 @@
   <data name="FilterSummaryCount" xml:space="preserve">
     <value>{0} ({1})</value>
   </data>
+  <data name="SaveAsDefault" xml:space="preserve">
+    <value>حفظ كافتراضي</value>
+  </data>
+  <data name="ResetToDefault" xml:space="preserve">
+    <value>العودة إلى الافتراضي</value>
+  </data>
+  <data name="IntakeSortOldest" xml:space="preserve">
+    <value>الأقدم أولاً</value>
+  </data>
+  <data name="FilterUnavailable" xml:space="preserve">
+    <value>لم يعد متاحاً</value>
+  </data>
 </root>

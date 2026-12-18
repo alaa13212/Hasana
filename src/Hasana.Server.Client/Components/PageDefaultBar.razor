@@ -1,0 +1,44 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Views
+@inject ISavedViewService Views
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Default is not null && !Baseline.IsSameAs(Current))
+{
+    <div id="page-default" class="flex flex-wrap items-center gap-2">
+        @if (Default.CanSave)
+        {
+            <ActionButton Id="save-default" Class="btn-ghost btn-sm" Text="@Localizer["SaveAsDefault"]" OnClick="SaveAsync"/>
+        }
+        <ActionButton Id="reset-default" Class="btn-ghost btn-sm" Text="@Localizer["ResetToDefault"]" OnClick="ResetAsync"/>
+    </div>
+}
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    /// <summary>The page's default as the server holds it; null while it is not read, so nothing shows.</summary>
+    [Parameter]
+    public PageDefault? Default { get; set; }
+
+    /// <summary>The page the default belongs to.</summary>
+    [Parameter, EditorRequired]
+    public SavedViewTarget Target { get; set; } = null!;
+
+    /// <summary>What the page holds now.</summary>
+    [Parameter, EditorRequired]
+    public SavedViewSettings Current { get; set; } = null!;
+
+    /// <summary>What the page opens on while it has no default.</summary>
+    [Parameter]
+    public SavedViewSettings Fallback { get; set; } = new();
+
+    /// <summary>Runs with the settings the page is to go back to.</summary>
+    [Parameter]
+    public EventCallback<SavedViewSettings> OnReset { get; set; }
+
+    private SavedViewSettings Baseline => Default?.View?.Settings ?? Fallback;
+
+    private Task SaveAsync() => ActAsync(() => Views.SaveDefaultAsync(new SaveDefaultForm { Target = Target, Settings = Current }, CancellationToken.None), shouldReload: false);
+
+    private Task ResetAsync() => OnReset.InvokeAsync(Baseline);
+}

@@ -37,6 +37,13 @@ public abstract class FilteredPageBase : ActingComponentBase
         return base.OnParametersSetAsync();
     }
 
+    /// <summary>Shows <paramref name="filter" /> as the filter now, so a page that puts one there itself reads again only once its address changes.</summary>
+    protected void ApplyFilter(FilterGroup? filter)
+    {
+        Filter = filter;
+        _parsedText = FilterAddress.Write(filter);
+    }
+
     /// <summary>Writes <paramref name="filter" /> into the page's address, in place of the one there.</summary>
     protected virtual void WriteFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, filter), replace: true);
 }

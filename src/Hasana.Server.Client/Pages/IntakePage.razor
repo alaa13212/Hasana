@@ -1,10 +1,14 @@
 @attribute [Route(IntakePage.ROUTE)]
-@inherits ActingComponentBase
+@inherits FilteredPageBase
+@using Hasana.Application.Filtering
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Views
+@using Hasana.Domain.Projects
+@using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IIntakeService Intake
-@inject NavigationManager Navigation
+@inject ISavedViewService Views
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -21,6 +25,15 @@
         {
             <Breadcrumbs Items="Crumbs"/>
             <PageHeading Text="@Localizer["Intake"]"/>
+
+            <FilterBuilder Text="@Where" TextChanged="WriteFilter">
+                <div class="filter-panel flex flex-col">
+                    <section>
+                        <SortChoices Sort="_sort" IsDescending="_isSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                    </section>
+                </div>
+            </FilterBuilder>
+            <PageDefaultBar Default="_default" Target="Target" Current="Current" Fallback="Fallback" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
 
             @foreach (IntakeGroup group in _groups)
             {
@@ -107,6 +120,10 @@
 
     private IReadOnlyList<IntakeGroup>? _groups;
     private long _loaded;
+    private TaskSort _sort;
+    private bool _isSortDescending;
+    private PageDefault? _default;
+    private string? _defaultAddress;
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -134,16 +151,78 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (_loaded == TeamId)
+        if (_loaded != TeamId)
+        {
+            _loaded = TeamId;
+            _groups = null;
+            _sort = TaskSort.Position;
+            _isSortDescending = false;
+            await ApplyDefaultAsync();
+            await LoadAsync();
+            return;
+        }
+
+        if (IsFilterChanged)
+            await LoadAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_defaultAddress is not { } address)
             return;
 
-        _loaded = TeamId;
-        _groups = null;
-        await LoadAsync();
+        _defaultAddress = null;
+        Navigation.NavigateTo(address, replace: true);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId }, cancellationToken);
+        _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = _sort, IsSortDescending = _isSortDescending }, cancellationToken);
+
+    private SavedViewTarget Target => new() { Page = SavedViewPage.Intake, TeamId = TeamId };
+
+    private SavedViewSettings Fallback => new();
+
+    private SavedViewSettings Current => new() { Where = Filter, Sort = _sort, IsSortDescending = _isSortDescending };
+
+    private async Task ReadDefaultAsync() => _default = await Views.TryGetDefaultAsync(Target);
+
+    /// <summary>Reads the team's default and shows the page by it unless the address already names a filter.</summary>
+    private async Task ApplyDefaultAsync()
+    {
+        await ReadDefaultAsync();
+        if (_default?.View is not { } view || Where is not null)
+            return;
+
+        Show(view.Settings);
+        if (view.Settings.Where is not null)
+            _defaultAddress = Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, FilterAddress.Write(view.Settings.Where));
+    }
+
+    private Task ResetAsync(SavedViewSettings settings)
+    {
+        Show(settings);
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, FilterAddress.Write(settings.Where)), replace: true);
+        return LoadAsync();
+    }
+
+    private void Show(SavedViewSettings settings)
+    {
+        _sort = settings.Sort;
+        _isSortDescending = settings.IsSortDescending;
+        ApplyFilter(settings.Where);
+    }
+
+    private Task SortAsync(TaskSort sort)
+    {
+        _sort = sort;
+        return LoadAsync();
+    }
+
+    private Task SortDescendingAsync(bool isDescending)
+    {
+        _isSortDescending = isDescending;
+        return LoadAsync();
+    }
 
     private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
 

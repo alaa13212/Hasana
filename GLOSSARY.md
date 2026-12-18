@@ -430,7 +430,7 @@ The Saved view a page opens on when its address holds no Filter, view or sort. A
 _Avoid_: Saved filter, home view
 
 **Filter**:
-The conditions that narrow the tasks of a project's List and Board, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field.
+The conditions that narrow the tasks of a project's List and Board, a team's Intake, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field.
 _Avoid_: Query, saved search
 
 **Ready-made filter**:

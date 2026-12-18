@@ -3726,4 +3726,16 @@
   <data name="FilterSummaryCount" xml:space="preserve">
     <value>{0} ({1})</value>
   </data>
+  <data name="SaveAsDefault" xml:space="preserve">
+    <value>Save as default</value>
+  </data>
+  <data name="ResetToDefault" xml:space="preserve">
+    <value>Reset to default</value>
+  </data>
+  <data name="IntakeSortOldest" xml:space="preserve">
+    <value>Oldest first</value>
+  </data>
+  <data name="FilterUnavailable" xml:space="preserve">
+    <value>No longer available</value>
+  </data>
 </root>

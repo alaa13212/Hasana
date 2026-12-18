@@ -4,8 +4,12 @@
 @using Hasana.Application.Inbox
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
+@using Hasana.Application.Views
 @using Hasana.Domain.Inbox
+@using Hasana.Domain.Views
+@using Hasana.Server.Client.Extensions
 @inject IInboxService Inbox
+@inject ISavedViewService Views
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -28,6 +32,11 @@
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
+
+            @if (Queue is { } queue)
+            {
+                <PageDefaultBar Default="_default" Target="Target" Current="@(new SavedViewSettings { Queue = queue })" Fallback="Fallback" OnReset="Reset" OnChanged="ReadDefaultAsync"/>
+            }
 
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
@@ -93,6 +102,8 @@
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
     private InboxView? _loaded;
+    private PageDefault? _default;
+    private bool _isDefaultRead;
     private long? _openItemId;
     private long? _openTaskId;
     private long? _openProjectId;
@@ -105,7 +116,13 @@
     [Parameter, SupplyParameterFromQuery(Name = ITEM_QUERY)]
     public long? Item { get; set; }
 
-    private InboxView Shown => Enum.TryParse(View, true, out InboxView view) && Enum.IsDefined(view) ? view : InboxView.AssignedToMe;
+    private InboxView Shown => Enum.TryParse(View, true, out InboxView view) && Enum.IsDefined(view) ? view : OpensOn;
+
+    private InboxView OpensOn => _default?.View?.Settings.Queue is { } queue ? ViewOf(queue) : InboxView.AssignedToMe;
+
+    private static SavedViewTarget Target => new() { Page = SavedViewPage.Inbox };
+
+    private static SavedViewSettings Fallback => new() { Queue = InboxQueue.AssignedToMe };
 
     private InboxQueue? Queue => QueueOf(Shown);
 
@@ -133,6 +150,16 @@
         _ => null,
     };
 
+    /// <summary>The view that shows <paramref name="queue" />.</summary>
+    public static InboxView ViewOf(InboxQueue queue) => queue switch
+    {
+        InboxQueue.TeamIntake => InboxView.TeamIntake,
+        InboxQueue.ReviewsForMe => InboxView.ReviewsForMe,
+        InboxQueue.WaitingOnOthers => InboxView.WaitingOnOthers,
+        InboxQueue.Activity => InboxView.Activity,
+        _ => InboxView.AssignedToMe,
+    };
+
     /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
     private static IconName? IconOf(NoticeKind kind) => kind switch
     {
@@ -153,6 +180,12 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
+        if (!_isDefaultRead)
+        {
+            _isDefaultRead = true;
+            await ReadDefaultAsync();
+        }
+
         if (_loaded != Shown)
         {
             _loaded = Shown;
@@ -173,6 +206,10 @@
             _ => await Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
         };
     }
+
+    private async Task ReadDefaultAsync() => _default = await Views.TryGetDefaultAsync(Target);
+
+    private void Reset(SavedViewSettings settings) => Navigation.NavigateTo(PathOf(ViewOf(settings.Queue ?? InboxQueue.AssignedToMe)), replace: true);
 
     private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";
 
