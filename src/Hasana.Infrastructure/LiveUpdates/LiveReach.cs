@@ -1,6 +1,7 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -151,6 +152,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     {
         switch (change.Entity)
         {
+            case AsanaImport or AsanaProject:
+                reach.Items.Add(LiveItem.Import);
+                break;
             case Project project:
                 reach.Items.Add(LiveItem.ProjectList);
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, project.Id));

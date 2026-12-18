@@ -42,6 +42,8 @@ using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Email;
 using Hasana.Infrastructure.GitHub;
+using Hasana.Application.Import;
+using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Invites;
@@ -191,6 +193,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGroupMemberships, GroupMemberships>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
         AddGitHub(services);
+        AddAsanaImport(services);
         AddAgents(services);
         if (!shouldRunJobs)
             return services;
@@ -234,6 +237,17 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPullRequests, PullRequests>();
         services.AddScoped<IGitHubWebhooks, GitHubWebhooks>();
         services.AddJob<PullRequestRefresh, PullRequestRefreshHandler>();
+    }
+
+    private static void AddAsanaImport(IServiceCollection services)
+    {
+        services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME);
+        services.AddScoped<IAsanaClient, AsanaClient>();
+        services.AddScoped<IRawCrawlItems, RawCrawlItems>();
+        services.AddScoped<IAsanaImportService, AsanaImportService>();
+        services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
+        services.AddJob<CrawlSlice, CrawlSliceHandler>();
+        services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
     }
 
     private static void AddAgents(IServiceCollection services)

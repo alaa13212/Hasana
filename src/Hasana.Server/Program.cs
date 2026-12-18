@@ -28,6 +28,7 @@ if (role.ShouldServePages)
     app.MapRemoteServices().RequireAuthorization();
     app.MapLiveUpdates();
     app.MapAttachments();
+    app.MapRawCrawl();
     app.MapGitHubWebhooks();
     app.MapAgents();
     app.MapBrandLogos();

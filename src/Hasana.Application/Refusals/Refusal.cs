@@ -677,4 +677,28 @@ public enum Refusal
 
     /// <summary>A dark logo is set without a main logo.</summary>
     DarkLogoWithoutLogo,
+
+    /// <summary>No Asana token was pasted, or the text is too long to be one.</summary>
+    MissingAsanaToken,
+
+    /// <summary>Asana refused the token.</summary>
+    AsanaTokenRefused,
+
+    /// <summary>Asana did not answer, or asked to be left alone for a while.</summary>
+    AsanaUnreachable,
+
+    /// <summary>The token cannot see the Asana workspace.</summary>
+    AsanaWorkspaceUnseen,
+
+    /// <summary>The import has no token or no Asana workspace yet.</summary>
+    AsanaNotReady,
+
+    /// <summary>A crawl is running.</summary>
+    CrawlRunning,
+
+    /// <summary>Raw crawl data of another Asana workspace is still kept.</summary>
+    RawCrawlHeld,
+
+    /// <summary>The Asana project does not exist.</summary>
+    UnknownAsanaProject,
 }

@@ -427,4 +427,8 @@ An Asana project left out of the bulk import, usually old and untouched, that a 
 _Avoid_: Ignored project
 
 **Raw crawl**:
-The copy of Asana's data and files exactly as fetched, kept for workspace admins to download until one of them deletes it.
+The copy of Asana's data and files exactly as fetched, kept for workspace admins to download, one project at a time with the teams, users, custom fields and tags every project uses, until one of them deletes it. What those projects share goes with the last project's data. A link to a cloud drive is kept without its file.
+
+**Crawl**:
+The fetching of one Asana workspace into the Raw crawl, paced by Asana's rate limit. One runs at a time; any workspace admin may stop it, and crawling again after a stop or a failure skips what is stored, while crawling again after a finished one reads Asana afresh and keeps the files already held. A project unticked is left out. What Asana does not share with the token is counted, and the projects among it are named.
+_Avoid_: Sync, scrape

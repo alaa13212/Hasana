@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217143958_AddOrganisationBranding";
+    public override string LastMigrationId => "20261218004246_AddAsanaCrawl";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -786,6 +786,224 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("pull_requests");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaImport", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<int>("Failures")
+                    .HasColumnType("integer")
+                    .HasColumnName("failures");
+
+                b.Property<int>("FetchedInRun")
+                    .HasColumnType("integer")
+                    .HasColumnName("fetched_in_run");
+
+                b.Property<int?>("Problem")
+                    .HasColumnType("integer")
+                    .HasColumnName("problem");
+
+                b.Property<int>("Round")
+                    .HasColumnType("integer")
+                    .HasColumnName("round");
+
+                b.Property<int>("Run")
+                    .HasColumnType("integer")
+                    .HasColumnName("run");
+
+                b.Property<int>("Slice")
+                    .HasColumnType("integer")
+                    .HasColumnName("slice");
+
+                b.Property<DateTimeOffset?>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<long?>("StartedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("started_by_id");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("token");
+
+                b.Property<string>("TokenEnding")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)")
+                    .HasColumnName("token_ending");
+
+                b.Property<DateTimeOffset>("TokenSavedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("token_saved_at");
+
+                b.Property<long>("TokenSavedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("token_saved_by_id");
+
+                b.Property<DateTimeOffset?>("WaitsUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("waits_until");
+
+                b.Property<string>("WorkspaceGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("workspace_gid");
+
+                b.Property<string>("WorkspaceName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("workspace_name");
+
+                b.HasKey("Id")
+                    .HasName("pk_asana_imports");
+
+                b.HasIndex("TokenSavedById")
+                    .HasDatabaseName("ix_asana_imports_token_saved_by_id");
+
+                b.ToTable("asana_imports");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaProject", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Gid")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("gid");
+
+                b.Property<bool>("IsArchived")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_archived");
+
+                b.Property<bool>("IsExcluded")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_excluded");
+
+                b.Property<bool>("IsUnavailable")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_unavailable");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_asana_projects");
+
+                b.HasIndex("Gid")
+                    .IsUnique()
+                    .HasDatabaseName("ix_asana_projects_gid");
+
+                b.ToTable("asana_projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.RawItem", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Gid")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("gid");
+
+                b.Property<bool>("IsFetched")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_fetched");
+
+                b.Property<bool>("IsRefused")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_refused");
+
+                b.Property<bool>("IsStored")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stored");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<string>("NextPage")
+                    .HasColumnType("text")
+                    .HasColumnName("next_page");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(400)
+                    .HasColumnType("character varying(400)")
+                    .HasColumnName("path");
+
+                b.Property<string>("PendingKey")
+                    .HasMaxLength(38)
+                    .HasColumnType("character varying(38)")
+                    .HasColumnName("pending_key");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<int>("Round")
+                    .HasColumnType("integer")
+                    .HasColumnName("round");
+
+                b.Property<string>("StorageKey")
+                    .IsRequired()
+                    .HasMaxLength(38)
+                    .HasColumnType("character varying(38)")
+                    .HasColumnName("storage_key");
+
+                b.HasKey("Id")
+                    .HasName("pk_raw_items");
+
+                b.HasIndex("Gid")
+                    .HasDatabaseName("ix_raw_items_gid");
+
+                b.HasIndex("PendingKey")
+                    .HasDatabaseName("ix_raw_items_pending_key");
+
+                b.HasIndex("StorageKey")
+                    .HasDatabaseName("ix_raw_items_storage_key");
+
+                var index = b.HasIndex("ProjectId", "Path")
+                    .IsUnique()
+                    .HasDatabaseName("ix_raw_items_project_id_path");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.HasIndex("Round", "IsFetched", "Kind")
+                    .HasDatabaseName("ix_raw_items_round_is_fetched_kind");
+
+                b.ToTable("raw_items");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
             {
                 var id = b.Property<long>("Id")
@@ -839,6 +1057,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("RecipientId")
                     .HasColumnType("bigint")
                     .HasColumnName("recipient_id");
+
+                b.Property<int?>("RefusedItems")
+                    .HasColumnType("integer")
+                    .HasColumnName("refused_items");
 
                 b.Property<DateTimeOffset?>("SeenAt")
                     .HasColumnType("timestamp with time zone")
@@ -3130,6 +3352,28 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Deliverable");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaImport", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "TokenSavedBy")
+                    .WithMany()
+                    .HasForeignKey("TokenSavedById")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_asana_imports_people_token_saved_by_id");
+
+                b.Navigation("TokenSavedBy");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.RawItem", b =>
+            {
+                b.HasOne("Hasana.Domain.Import.AsanaProject", "Project")
+                    .WithMany("Items")
+                    .HasForeignKey("ProjectId")
+                    .HasConstraintName("fk_raw_items_asana_projects_project_id");
+
+                b.Navigation("Project");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Actor")
@@ -3883,6 +4127,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
             {
                 b.Navigation("Attachments");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaProject", b =>
+            {
+                b.Navigation("Items");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>

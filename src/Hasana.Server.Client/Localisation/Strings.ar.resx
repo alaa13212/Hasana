@@ -3267,4 +3267,136 @@
   <data name="SignInToOrganisation" xml:space="preserve">
     <value>تسجيل الدخول إلى {0} على Hasana</value>
   </data>
+  <data name="ImportFromAsana" xml:space="preserve">
+    <value>الاستيراد من Asana</value>
+  </data>
+  <data name="AsanaToken" xml:space="preserve">
+    <value>رمز Asana</value>
+  </data>
+  <data name="AsanaTokenHint" xml:space="preserve">
+    <value>رمز وصول شخصي من لوحة مطوّري Asana. يُحفظ مشفّرًا.</value>
+  </data>
+  <data name="AsanaTokenSaved" xml:space="preserve">
+    <value>حفظ {1} الرمز المنتهي بـ {0} في {2:g}.</value>
+  </data>
+  <data name="AsanaReplaceToken" xml:space="preserve">
+    <value>استبدال الرمز</value>
+  </data>
+  <data name="AsanaWorkspace" xml:space="preserve">
+    <value>مساحة عمل Asana</value>
+  </data>
+  <data name="AsanaNoWorkspaces" xml:space="preserve">
+    <value>لا يرى الرمز أي مساحة عمل.</value>
+  </data>
+  <data name="AsanaChooseWorkspace" xml:space="preserve">
+    <value>اختيار</value>
+  </data>
+  <data name="AsanaChosenWorkspace" xml:space="preserve">
+    <value>المختارة</value>
+  </data>
+  <data name="AsanaCrawl" xml:space="preserve">
+    <value>جلب البيانات من Asana</value>
+  </data>
+  <data name="AsanaStartCrawl" xml:space="preserve">
+    <value>بدء الجلب</value>
+  </data>
+  <data name="AsanaCrawlAgain" xml:space="preserve">
+    <value>الجلب مرة أخرى</value>
+  </data>
+  <data name="AsanaStopCrawl" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="AsanaFetchedOf" xml:space="preserve">
+    <value>جُلب {0} من {1} من العناصر</value>
+  </data>
+  <data name="AsanaRefused" xml:space="preserve">
+    <value>عناصر لم يشاركها {0}: {1}</value>
+  </data>
+  <data name="AsanaUnavailableProjects" xml:space="preserve">
+    <value>مشاريع لم يشاركها {0}:</value>
+  </data>
+  <data name="AsanaMinutesLeft" xml:space="preserve">
+    <value>يتبقى نحو {0} من الدقائق</value>
+  </data>
+  <data name="AsanaWaitsUntil" xml:space="preserve">
+    <value>طلبت Asana الانتظار. يستأنف جلب البيانات عند {0:t}.</value>
+  </data>
+  <data name="AsanaDeleteAll" xml:space="preserve">
+    <value>حذف كل البيانات المجلوبة</value>
+  </data>
+  <data name="AsanaDeleteAllMessage" xml:space="preserve">
+    <value>سيُحذف كل ما جُلب من Asana من عناصر وملفات، ولا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="AsanaProjects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="AsanaNoProjects" xml:space="preserve">
+    <value>لا توجد مشاريع في مساحة العمل.</value>
+  </data>
+  <data name="AsanaUnavailable" xml:space="preserve">
+    <value>لا تعرضه Asana</value>
+  </data>
+  <data name="AsanaProjectItems" xml:space="preserve">
+    <value>المخزّن {0}، وفي الانتظار {1}</value>
+  </data>
+  <data name="AsanaDelete" xml:space="preserve">
+    <value>حذف البيانات</value>
+  </data>
+  <data name="AsanaDeleteMessage" xml:space="preserve">
+    <value>ستُحذف البيانات المجلوبة للمشروع {0}، ولا يمكن التراجع عن ذلك.</value>
+  </data>
+  <data name="CrawlStateNotStarted" xml:space="preserve">
+    <value>لم يبدأ</value>
+  </data>
+  <data name="CrawlStateRunning" xml:space="preserve">
+    <value>جارٍ</value>
+  </data>
+  <data name="CrawlStateStopped" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="CrawlStateFinished" xml:space="preserve">
+    <value>اكتمل</value>
+  </data>
+  <data name="CrawlStateFailed" xml:space="preserve">
+    <value>تعذّر</value>
+  </data>
+  <data name="CrawlProblemTokenRefused" xml:space="preserve">
+    <value>رفضت Asana الرمز. احفظ رمزًا جديدًا ثم أعد جلب البيانات.</value>
+  </data>
+  <data name="CrawlProblemAsanaUnreachable" xml:space="preserve">
+    <value>لم تستجب Asana مرارًا. أعد جلب البيانات للمتابعة.</value>
+  </data>
+  <data name="CrawlProblemItemNotKept" xml:space="preserve">
+    <value>تعذّر تخزين أحد العناصر. تحقّق من مساحة تخزين الملفات ثم أعد جلب البيانات.</value>
+  </data>
+  <data name="RefusalMissingAsanaToken" xml:space="preserve">
+    <value>الصق رمز Asana.</value>
+  </data>
+  <data name="RefusalAsanaTokenRefused" xml:space="preserve">
+    <value>رفضت Asana الرمز.</value>
+  </data>
+  <data name="RefusalAsanaUnreachable" xml:space="preserve">
+    <value>تعذّر الوصول إلى Asana. حاول بعد قليل.</value>
+  </data>
+  <data name="RefusalAsanaWorkspaceUnseen" xml:space="preserve">
+    <value>لا يرى الرمز مساحة عمل Asana هذه.</value>
+  </data>
+  <data name="RefusalAsanaNotReady" xml:space="preserve">
+    <value>احفظ رمزًا واختر مساحة عمل أولًا.</value>
+  </data>
+  <data name="RefusalCrawlRunning" xml:space="preserve">
+    <value>يجري الآن جلب البيانات من Asana. أوقفه أولًا.</value>
+  </data>
+  <data name="RefusalRawCrawlHeld" xml:space="preserve">
+    <value>احذف البيانات المجلوبة قبل اختيار مساحة عمل أخرى.</value>
+  </data>
+  <data name="RefusalUnknownAsanaProject" xml:space="preserve">
+    <value>مشروع Asana هذا غير موجود.</value>
+  </data>
+  <data name="Archived" xml:space="preserve">
+    <value>مؤرشف</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>تنزيل</value>
+  </data>
 </root>

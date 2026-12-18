@@ -1,25 +1,34 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
 using Hasana.Domain.Jobs;
+using Hasana.Infrastructure.Import;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Jobs;
 
-/// <summary>Runs queued jobs in this process, one at a time in each lane: the malware scans beside all other jobs.</summary>
+/// <summary>Runs queued jobs in this process, one at a time in each lane: the malware scans and the crawl of Asana beside all other jobs.</summary>
 internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<JobWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(1);
 
-    private static readonly JobLane SCAN_LANE = new(JobRunner<ScanAttachment>.Type, false);
+    /// <summary>How often the claim on a running job is renewed.</summary>
+    private static readonly TimeSpan RENEW_INTERVAL = JobLeases.LEASE / 3;
 
-    private static readonly JobLane MAIN_LANE = SCAN_LANE with { IsExcluding = true };
+    /// <summary>The types of job that each have a lane to themselves.</summary>
+    private static readonly string[] OWN_LANE_TYPES = [JobRunner<ScanAttachment>.Type, JobRunner<CrawlSlice>.Type];
+
+    private static readonly JobLane[] LANES = [new(OWN_LANE_TYPES, true), .. OWN_LANE_TYPES.Select(type => new JobLane([type], false))];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using CancellationTokenSource lanes = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        await Task.WhenAll(RunLaneAsync(MAIN_LANE, lanes), RunLaneAsync(SCAN_LANE, lanes));
+        List<Task> running = new();
+        foreach (JobLane lane in LANES)
+            running.Add(RunLaneAsync(lane, lanes));
+
+        await Task.WhenAll(running);
     }
 
     /// <summary>Runs the lane's jobs until <paramref name="lanes" /> is cancelled, which it does itself when it ends.</summary>
@@ -49,7 +58,7 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
 
         try
         {
-            await RunAsync(scope.ServiceProvider, job, stoppingToken);
+            await RunRenewingAsync(scope.ServiceProvider, job, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -85,6 +94,48 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
         (services.GetKeyedService<IJobRunner>(job.Type)
          ?? throw new InvalidOperationException($"No handler is registered for job type {job.Type}."))
         .RunAsync(job.Payload, stoppingToken);
+
+    /// <summary>Runs the job, renewing the claim on it until it ends.</summary>
+    private async Task RunRenewingAsync(IServiceProvider services, Job job, CancellationToken stoppingToken)
+    {
+        using CancellationTokenSource done = new();
+        Task renewing = RenewAsync(job, done.Token);
+        try
+        {
+            await RunAsync(services, job, stoppingToken);
+        }
+        finally
+        {
+            await done.CancelAsync();
+            await renewing;
+        }
+    }
+
+    private async Task RenewAsync(Job job, CancellationToken done)
+    {
+        while (true)
+        {
+            try
+            {
+                await Task.Delay(RENEW_INTERVAL, clock, done);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            try
+            {
+                await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<IJobLeases>().RenewAsync(job);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Job worker could not renew the lease on job {JobId} of type {JobType}, which ends at {LeasedUntil}",
+                    job.Id, job.Type, job.LeasedUntil);
+            }
+        }
+    }
 
     private async Task TryRecordAsync(Job job, Func<Task> record)
     {

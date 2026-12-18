@@ -11,6 +11,9 @@ namespace Hasana.Infrastructure.Inbox;
 /// <summary>Produces the notices that the caller's changes call for and hands them to every channel.</summary>
 internal interface INoticeProducer
 {
+    /// <summary>Tells every workspace admin how a crawl of Asana ended.</summary>
+    Task ProduceCrawlEndedAsync(CrawlEnding ending, CancellationToken cancellationToken);
+
     /// <summary>Tells the person of <paramref name="connection" />, which is saved with the notice, that it was made.</summary>
     Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken);
 

@@ -11,6 +11,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.GitHub;
+using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.SignIn;
 using Hasana.Server.Apis.LiveUpdates;
@@ -67,6 +68,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
 
     /// <summary>The GitHub every server reaches in place of a real one.</summary>
     internal FakeGitHub GitHub { get; } = new();
+
+    /// <summary>The Asana every server reaches in place of the real one.</summary>
+    internal FakeAsana Asana { get; } = new();
 
     /// <summary>An Application interface called through the HTTP API, exactly as the Blazor client calls it.</summary>
     public T Api<T>() where T : notnull => Api<T>(new CookieContainer());
@@ -140,6 +144,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         _provider?.Reset();
         Files.Clear();
         GitHub.Reset();
+        Asana.Reset();
         ClearClientCache();
     }
 
@@ -247,6 +252,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
             services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Provider);
             services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => GitHub);
+            services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Asana);
             services.AddSingleton<IHostResolver>(Documents);
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
         });

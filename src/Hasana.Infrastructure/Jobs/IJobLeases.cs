@@ -8,6 +8,9 @@ internal interface IJobLeases
     /// <summary>The next due job of the lane, now claimed by this worker, or null when none is due.</summary>
     Task<Job?> ClaimNextAsync(JobLane lane, CancellationToken cancellationToken);
 
+    /// <summary>Extends the claim of a job that is still running.</summary>
+    Task RenewAsync(Job claimed);
+
     /// <summary>Removes a claimed job that succeeded.</summary>
     Task CompleteAsync(Job claimed);
 

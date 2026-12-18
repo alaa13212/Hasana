@@ -19,7 +19,7 @@ internal sealed class JobLeases(HasanaDbContext db, TimeProvider clock, ILogger<
             DateTimeOffset now = clock.GetUtcNow();
             Job? due = await db.Jobs
                 .AsNoTracking()
-                .Where(job => (job.Type == lane.Type) != lane.IsExcluding)
+                .Where(job => lane.Types.Contains(job.Type) != lane.IsExcluding)
                 .Where(job => job.FailedAt == null && job.RunAt <= now && (job.LeasedUntil == null || job.LeasedUntil <= now))
                 .OrderBy(job => job.RunAt)
                 .ThenBy(job => job.Id)
@@ -43,6 +43,13 @@ internal sealed class JobLeases(HasanaDbContext db, TimeProvider clock, ILogger<
             due.LeasedUntil = now + LEASE;
             return due;
         }
+    }
+
+    public Task RenewAsync(Job claimed)
+    {
+        claimed.LeasedUntil = clock.GetUtcNow() + LEASE;
+        DateTimeOffset until = claimed.LeasedUntil.Value;
+        return Unchanged(claimed).ExecuteUpdateAsync(setters => setters.SetProperty(job => job.LeasedUntil, until), CancellationToken.None);
     }
 
     /// <summary>Removes a claimed job that succeeded.</summary>

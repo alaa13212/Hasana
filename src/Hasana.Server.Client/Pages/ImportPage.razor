@@ -1,0 +1,261 @@
+@attribute [Route(RawCrawlRoutes.PAGE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Import
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Import
+@using System.Globalization
+@using Hasana.Server.Client.Extensions
+@inject IAsanaImportService Import
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex max-w-3xl flex-col gap-6">
+    <PageHeading Text="@Localizer["ImportFromAsana"]" Actions="CrawlButtons"/>
+
+    @if (!Person.IsWorkspaceAdmin)
+    {
+        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
+    }
+    else
+    {
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_view is null)
+        {
+            <p>@Localizer["Loading"]</p>
+        }
+        else
+        {
+            <PageSection Id="asana-token" Heading="@Localizer["AsanaToken"]">
+                @if (_view.Token is { } token)
+                {
+                    <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", new LeftToRightText(token.Ending), token.SavedByName, token.SavedAt.LocalDateTime)</p>
+                }
+                <p class="text-muted text-sm">@Localizer["AsanaTokenHint"]</p>
+                <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ReadTokenAsync">
+                    <FormSection>
+                        <TextField Id="asana-token-input" Label="@Localizer["AsanaToken"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr" AutoComplete="off"
+                                   MaxLength="AsanaTokenForm.MAX_LENGTH" @bind-Value="_tokenForm.Token"/>
+                    </FormSection>
+                </RefusalForm>
+            </PageSection>
+
+            @if (_view.Token is not null)
+            {
+                <PageSection Id="asana-workspaces" Heading="@Localizer["AsanaWorkspace"]">
+                    <RefusalAlert Refusal="WorkspacesRefusal"/>
+                    @if (_workspaces is null && _view.Workspace is { } chosen)
+                    {
+                        <p><UserText Text="@chosen.Name"/></p>
+                    }
+                    <ItemList TItem="AsanaWorkspace" Items="_workspaces ?? []" EmptyText="@(_workspaces is null ? string.Empty : Localizer["AsanaNoWorkspaces"])" ItemKey="workspace => workspace.Gid">
+                        <ItemTemplate Context="workspace">
+                            <span class="list-col-grow min-w-0"><UserText Text="@workspace.Name"/></span>
+                            @if (workspace.Gid == _view.Workspace?.Gid)
+                            {
+                                <span class="badge badge-primary">@Localizer["AsanaChosenWorkspace"]</span>
+                            }
+                            else
+                            {
+                                <ActionButton Id="@($"choose-{workspace.Gid}")" Class="btn-sm" Text="@Localizer["AsanaChooseWorkspace"]" IsDisabled="IsRunning"
+                                              OnClick="() => ChooseAsync(workspace)"/>
+                            }
+                        </ItemTemplate>
+                    </ItemList>
+                </PageSection>
+            }
+
+            @if (_view.Workspace is not null)
+            {
+                <PageSection Id="asana-crawl" Heading="@Localizer["AsanaCrawl"]">
+                    <p id="crawl-state" class="flex flex-wrap items-center gap-2">
+                        @Localizer.Name(_view.Crawl.State)
+                        @if (_view.Crawl.EndedAt is { } ended)
+                        {
+                            <RelativeTime At="ended"/>
+                        }
+                    </p>
+                    @if (_view.Crawl.Problem is { } problem)
+                    {
+                        <p class="text-error">@Localizer.Name(problem)</p>
+                    }
+                    @if (_view.Crawl.FetchedItems + _view.Crawl.WaitingItems > 0)
+                    {
+                        <progress id="crawl-progress" class="progress progress-primary w-full" value="@_view.Crawl.FetchedItems" max="@(_view.Crawl.FetchedItems + _view.Crawl.WaitingItems)"></progress>
+                        <p id="crawl-count" class="text-sm">@Localizer["AsanaFetchedOf", _view.Crawl.FetchedItems, _view.Crawl.FetchedItems + _view.Crawl.WaitingItems]</p>
+                    }
+                    @if (_view.Crawl.RefusedItems > 0)
+                    {
+                        <p id="crawl-refused" class="text-warning text-sm">@Localizer.WithUserText("AsanaRefused", BRAND, new LeftToRightText(_view.Crawl.RefusedItems.ToString("N0", CultureInfo.CurrentCulture)))</p>
+                    }
+                    @if (Unavailable.Count > 0)
+                    {
+                        <p id="crawl-unavailable" class="flex flex-wrap items-center gap-2 text-sm">
+                            <span>@Localizer.WithUserText("AsanaUnavailableProjects", BRAND)</span>
+                            @foreach (AsanaProjectView project in Unavailable)
+                            {
+                                <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@project.Name"/></span>
+                            }
+                        </p>
+                    }
+                    @if (_view.Crawl.MinutesLeft is { } minutes)
+                    {
+                        <p id="crawl-estimate" class="text-muted text-sm">@Localizer["AsanaMinutesLeft", minutes]</p>
+                    }
+                    @if (_view.Crawl.WaitsUntil is { } until)
+                    {
+                        <p id="crawl-waits" class="text-muted text-sm">@Localizer["AsanaWaitsUntil", until.LocalDateTime]</p>
+                    }
+                    @if (_view.Crawl.HasData && !IsRunning)
+                    {
+                        <ConfirmButton Id="delete-raw-crawl" Class="btn-outline btn-error self-start" Text="@Localizer["AsanaDeleteAll"]" Title="@Localizer["AsanaDeleteAll"]" OnConfirm="() => DeleteAsync(null)">
+                            <Message>@Localizer["AsanaDeleteAllMessage"]</Message>
+                        </ConfirmButton>
+                    }
+                </PageSection>
+
+                <PageSection Id="asana-projects" Heading="@Localizer["AsanaProjects"]">
+                    <ItemList TItem="AsanaProjectView" Items="_view.Projects" EmptyText="@Localizer["AsanaNoProjects"]" ItemKey="project => project.Id" ItemId="@(project => $"asana-project-{project.Id}")">
+                        <ItemTemplate Context="project">
+                            <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-2">
+                                <div class="flex min-w-0 grow basis-60 flex-col gap-1">
+                                    <ToggleField Id="@($"include-{project.Id}")" Label="@project.Name" IsTypedLabel="true" Value="project.IsIncluded"
+                                                 ValueChanged="isIncluded => IncludeAsync(project, isIncluded)" ValueExpression="() => project.IsIncluded"/>
+                                    <p class="text-muted flex flex-wrap items-center gap-2 text-sm">
+                                        @if (project.IsArchived)
+                                        {
+                                            <span class="badge badge-ghost badge-sm">@Localizer["Archived"]</span>
+                                        }
+                                        @if (project.IsUnavailable)
+                                        {
+                                            <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
+                                        }
+                                        @if (project.StoredItems > 0 || project.WaitingItems > 0)
+                                        {
+                                            <span>@Localizer["AsanaProjectItems", project.StoredItems, project.WaitingItems]</span>
+                                        }
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    @if (project.StoredItems > 0 || _view.Crawl.HasSharedData)
+                                    {
+                                        <a id="@($"download-{project.Id}")" class="btn btn-sm" href="@RawCrawlRoutes.PathOf(project.Id)" download>@Localizer["Download"]</a>
+                                    }
+                                    @if (project.StoredItems > 0)
+                                    {
+                                        @if (!IsRunning)
+                                        {
+                                            <ConfirmButton Id="@($"delete-{project.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaDelete"]" Title="@Localizer["AsanaDelete"]" OnConfirm="() => DeleteAsync(project.Id)">
+                                                <Message>@Localizer.WithUserText("AsanaDeleteMessage", project.Name)</Message>
+                                            </ConfirmButton>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        </ItemTemplate>
+                    </ItemList>
+                </PageSection>
+            }
+        }
+    }
+</div>
+
+@code {
+    private static readonly LeftToRightText BRAND = new("Asana");
+
+    private readonly AsanaTokenForm _tokenForm = new();
+    private AsanaImportView? _view;
+    private IReadOnlyList<AsanaWorkspace>? _workspaces;
+    private string? _workspacesOfEnding;
+    private Refusal? _workspacesRefusal;
+
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override IEnumerable<LiveItem> Watching => Person.IsWorkspaceAdmin ? [LiveItem.Import] : [];
+
+    /// <summary>Why the workspaces cannot be listed, or that the one picked is no longer among them; null when they are listed or not yet read.</summary>
+    private Refusal? WorkspacesRefusal => _workspacesRefusal ?? (_workspaces is not null && _view?.Workspace is { } chosen && _workspaces.All(workspace => workspace.Gid != chosen.Gid)
+        ? Application.Refusals.Refusal.AsanaWorkspaceUnseen
+        : null);
+
+    private bool IsRunning => _view?.Crawl.State == CrawlState.Running;
+
+    private IReadOnlyList<AsanaProjectView> Unavailable => _view?.Projects.Where(project => project is { IsIncluded: true, IsUnavailable: true }).ToList() ?? [];
+
+    private RenderFragment? CrawlButtons => Person.IsWorkspaceAdmin && _view?.Workspace is not null ? Buttons : null;
+
+    private RenderFragment Buttons => @<div>
+        @if (IsRunning)
+        {
+            <ActionButton Id="stop-crawl" Class="btn-outline" Text="@Localizer["AsanaStopCrawl"]" OnClick="StopAsync"/>
+        }
+        else
+        {
+            <ActionButton Id="start-crawl" Class="btn-primary" Text="@Localizer[_view!.Crawl.State == CrawlState.NotStarted ? "AsanaStartCrawl" : "AsanaCrawlAgain"]" OnClick="StartAsync"/>
+        }
+    </div>;
+
+    protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (!Person.IsWorkspaceAdmin)
+            return;
+
+        _view = await Import.GetAsync(cancellationToken);
+        if (_view.Token is not { } token || token.Ending == _workspacesOfEnding)
+            return;
+
+        _workspacesOfEnding = token.Ending;
+        _workspaces = null;
+        _workspacesRefusal = null;
+        StateHasChanged();
+        await ReadWorkspacesAsync(cancellationToken);
+    }
+
+    /// <summary>The workspaces only dress the page: when Asana cannot give them, the page says why and carries on.</summary>
+    private async Task ReadWorkspacesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _workspaces = await Import.GetWorkspacesAsync(cancellationToken);
+        }
+        catch (RefusedException refused)
+        {
+            _workspacesRefusal = refused.Reason;
+            _workspacesOfEnding = null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _workspacesRefusal = Application.Refusals.Refusal.AsanaUnreachable;
+            _workspacesOfEnding = null;
+        }
+    }
+
+    private async Task SaveTokenAsync(AsanaTokenForm form)
+    {
+        _view = await Import.SaveTokenAsync(form, CancellationToken.None);
+        _workspacesOfEnding = null;
+    }
+
+    private Task ReadTokenAsync()
+    {
+        _tokenForm.Token = string.Empty;
+        return LoadAsync();
+    }
+
+    private Task ChooseAsync(AsanaWorkspace workspace) =>
+        ActAsync(async () => _view = await Import.ChooseWorkspaceAsync(new AsanaWorkspaceChoice { Gid = workspace.Gid }, CancellationToken.None), shouldReload: false);
+
+    private Task IncludeAsync(AsanaProjectView project, bool isIncluded) =>
+        ActAsync(async () => _view = await Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = project.Id, IsIncluded = isIncluded }, CancellationToken.None), shouldReload: false);
+
+    private Task StartAsync() => ActAsync(async () => _view = await Import.StartCrawlAsync(CancellationToken.None), shouldReload: false);
+
+    private Task StopAsync() => ActAsync(async () => _view = await Import.StopCrawlAsync(CancellationToken.None), shouldReload: false);
+
+    private Task DeleteAsync(long? projectId) =>
+        ActAsync(async () => _view = await Import.DeleteRawCrawlAsync(new RawCrawlDeletion { ProjectId = projectId }, CancellationToken.None), shouldReload: false);
+}
