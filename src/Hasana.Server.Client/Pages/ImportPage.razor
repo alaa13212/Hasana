@@ -91,7 +91,7 @@
                             @Localizer["AsanaUnavailableProjects"]
                             @foreach (AsanaProjectView project in Unavailable)
                             {
-                                <span class="badge badge-warning h-auto"><UserText Text="@project.Name"/></span>
+                                <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@project.Name"/></span>
                             }
                         </p>
                     }
@@ -125,7 +125,7 @@
                                         }
                                         @if (project.IsUnavailable)
                                         {
-                                            <span class="badge badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
+                                            <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
                                         }
                                         @if (project.StoredItems > 0 || project.WaitingItems > 0)
                                         {
