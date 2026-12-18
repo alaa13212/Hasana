@@ -3828,6 +3828,18 @@
   <data name="CopySearchLink" xml:space="preserve">
     <value>Copy link</value>
   </data>
+  <data name="RefusalInvalidAgentPage" xml:space="preserve">
+    <value>Use the cursor the last page gave, or none for the first page.</value>
+  </data>
+  <data name="RefusalInvalidAgentFile" xml:space="preserve">
+    <value>Send each file with a name and its content as Base64.</value>
+  </data>
+  <data name="RefusalAgentListNeedsProjectOrQuery" xml:space="preserve">
+    <value>Name a project, or give a search query, to list tasks.</value>
+  </data>
+  <data name="RefusalAgentHandOffNotAllowed" xml:space="preserve">
+    <value>An agent cannot hand a task to another team. Hand it off in Hasana, or ask its team.</value>
+  </data>
   <data name="AsanaMappingProjects" xml:space="preserve">
     <value>Projects and teams</value>
   </data>

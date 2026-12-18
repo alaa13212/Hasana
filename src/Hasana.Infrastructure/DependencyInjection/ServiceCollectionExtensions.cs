@@ -152,6 +152,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISavedViewService, SavedViewService>();
         services.AddScoped<IStaleConditions, StaleConditions>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
+        services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskAccess, TaskAccess>();
         services.AddScoped<IWorkChanges, WorkChanges>();
@@ -286,5 +287,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentConnectionService, AgentConnectionService>();
         services.AddScoped<IAgentTokenService, AgentTokenService>();
         services.AddScoped<IAgentProfileService, AgentProfileService>();
+        services.AddScoped<IAgentReader, AgentReader>();
+        services.AddScoped<IAgentProjectTasks, AgentProjectTasks>();
+        services.AddScoped<IAgentWriter, AgentWriter>();
+        services.AddScoped<IAgentAttachments, AgentAttachments>();
     }
 }

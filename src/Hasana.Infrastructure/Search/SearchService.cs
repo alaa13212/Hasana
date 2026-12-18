@@ -45,10 +45,10 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
                 passes = passes.And(await filtering.CompileAsync(new FilterRequest(inPlace, scope), cancellationToken) ?? (_ => true));
             }
 
-            return SearchResults.Empty with { Tasks = await FindTasksAsync(new SearchRequest(scope, terms, SearchKind.Task, SearchForm.MAX_COUNT, passes), cancellationToken) };
+            return SearchResults.Empty with { Tasks = await FindTasksAsync(new SearchRequest(scope, terms, SearchKind.Task, PageSize(form), passes, Math.Max(form.Offset, 0)), cancellationToken) };
         }
 
-        SearchRequest request = new(scope, terms, form.Kind, form.Kind is null ? SearchForm.PREVIEW_COUNT : SearchForm.MAX_COUNT);
+        SearchRequest request = form.Kind is null ? new(scope, terms, null, SearchForm.PREVIEW_COUNT) : new(scope, terms, form.Kind, PageSize(form), null, Math.Max(form.Offset, 0));
         return new SearchResults(
             await FindTasksAsync(request, cancellationToken),
             await FindProjectsAsync(request, cancellationToken),
@@ -67,6 +67,8 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         FilterRules.Enforce(form.Where);
         return await namer.NameAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
     }
+
+    private static int PageSize(SearchForm form) => Math.Clamp(form.Count ?? SearchForm.MAX_COUNT, 1, SearchForm.MAX_COUNT);
 
     /// <summary>The filter that holds the tasks of <paramref name="place" />, a team's being those of the team and every team below it; null when the place does not exist.</summary>
     private async Task<FilterGroup?> ScopeFilterAsync(SearchScope place, CancellationToken cancellationToken)
@@ -92,7 +94,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
 
         IOrderedQueryable<TaskItem> found = new TaskSearch(db).Find(request);
         int total = await found.CountAsync(cancellationToken);
-        long[] shownIds = await found.Take(request.Take).Select(task => task.Id).ToArrayAsync(cancellationToken);
+        long[] shownIds = await found.Skip(request.Skip).Take(request.Take).Select(task => task.Id).ToArrayAsync(cancellationToken);
         Dictionary<long, TaskItem> shown = await db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(request.Scope, shownIds, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
@@ -116,7 +118,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
 
         IQueryable<TRow> found = source.Rows.MatchingAll(row => row.SearchText, request.Terms);
         int total = await found.CountAsync(cancellationToken);
-        List<TRow> shown = await found.AsNoTracking().OrderBy(row => row.Name).ThenBy(row => row.Id).Take(request.Take).ToListAsync(cancellationToken);
+        List<TRow> shown = await found.AsNoTracking().OrderBy(row => row.Name).ThenBy(row => row.Id).Skip(request.Skip).Take(request.Take).ToListAsync(cancellationToken);
         return new SearchGroup<TResult>(shown.Select(source.Show).ToList(), total);
     }
 }

@@ -49,8 +49,12 @@ internal sealed class MyWorkService(
         IQueryable<TaskItem> shown = passing
             .Where(task => (task.AssigneeId == scope.PersonId && (task.ClosedAt == null || task.ClosedAt >= since))
                            || (task.ClosedAt == null && owedQuery.Any(answer => answer.TaskId == task.Id)));
-        Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(shown, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
-        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, shown, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
+        HashSet<long> eligible = (await shown.Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        long[] pageIds = board.YourMove.Concat(board.Waiting).Concat(completed).Where(eligible.Contains)
+            .Skip(Math.Max(query.Offset, 0)).Take(query.Count ?? int.MaxValue).ToArray();
+        IQueryable<TaskItem> onPage = shown.Where(task => pageIds.Contains(task.Id));
+        Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(onPage, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
+        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, onPage, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         return new MyTasks(RowsOf(board.YourMove), RowsOf(board.Waiting), RowsOf(completed));
 
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey).Select(taskId =>

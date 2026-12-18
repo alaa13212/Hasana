@@ -27,4 +27,10 @@ public sealed class SearchForm
 
     /// <summary>The kind to show up to <see cref="MAX_COUNT" /> results of; null to show the first few of each kind.</summary>
     public SearchKind? Kind { get; set; }
+
+    /// <summary>How many results of the kind, or of the tasks a filter or scope finds, to skip, for the page after the first; 0 for the first.</summary>
+    public int Offset { get; set; }
+
+    /// <summary>How many results of that kind to show, at most <see cref="MAX_COUNT" />; null for <see cref="MAX_COUNT" />.</summary>
+    public int? Count { get; set; }
 }

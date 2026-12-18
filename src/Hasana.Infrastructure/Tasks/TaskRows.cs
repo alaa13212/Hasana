@@ -13,7 +13,7 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
 {
     public async Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<TaskRowsSection> sections, CancellationToken cancellationToken)
     {
-        List<SectionedRow> rows = await source.Items
+        List<SectionedTaskRow> rows = await source.Items
             .WherePart(source.Task, source.Reader.Scope.Tasks)
             .Select(SectionedRowOf(source))
             .ToListAsync(cancellationToken);
@@ -25,17 +25,25 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
         ];
     }
 
+    public Task<List<SectionedTaskRow>> ReadPageAsync<TItem>(TaskRowsSource<TItem> source, TaskRowsWindow window, CancellationToken cancellationToken) =>
+        source.Items
+            .WherePart(source.Task, source.Reader.Scope.Tasks)
+            .Skip(window.Offset)
+            .Take(window.Count)
+            .Select(SectionedRowOf(source))
+            .ToListAsync(cancellationToken);
+
     public Task<List<TaskRow>> ReadRowsAsync(IQueryable<TaskItem> tasks, DateOnly today, CancellationToken cancellationToken) =>
         tasks.Select(RowOf(today)).ToListAsync(cancellationToken);
 
-    private Expression<Func<TItem, SectionedRow>> SectionedRowOf<TItem>(TaskRowsSource<TItem> source)
+    private Expression<Func<TItem, SectionedTaskRow>> SectionedRowOf<TItem>(TaskRowsSource<TItem> source)
     {
         Expression<Func<TaskItem, TaskRow>> rowOf = RowOf(source.Reader.Today);
-        Expression<Func<long?, TaskRow, SectionedRow>> sectionedRowOf = (sectionId, row) => new SectionedRow(sectionId, row);
+        Expression<Func<long?, TaskRow, SectionedTaskRow>> sectionedRowOf = (sectionId, row) => new SectionedTaskRow(sectionId, row);
         ParameterExpression item = source.Task.Parameters[0];
         Expression section = Expression.Invoke(source.SectionId, item);
         Expression row = Expression.Invoke(rowOf, source.Task.Body);
-        return Expression.Lambda<Func<TItem, SectionedRow>>(Expression.Invoke(sectionedRowOf, section, row), item);
+        return Expression.Lambda<Func<TItem, SectionedTaskRow>>(Expression.Invoke(sectionedRowOf, section, row), item);
     }
 
     private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) => task => new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id),
@@ -43,7 +51,4 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
             db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.ManualPushCount,
             db.TasksLateOn(today).Any(late => late.Id == task.Id),
             task.ClosedAt == null && db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName);
-
-    /// <summary>A task row and the id of the section it sits in.</summary>
-    private sealed record SectionedRow(long? SectionId, TaskRow Row);
 }
