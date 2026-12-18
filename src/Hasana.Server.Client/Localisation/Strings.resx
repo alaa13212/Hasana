@@ -3748,7 +3748,7 @@
     <value>These projects wait for your sign-off. Approve a row, or send it back with a note for the workspace admins.</value>
   </data>
   <data name="AsanaMappingNoProjects" xml:space="preserve">
-    <value>No project has been crawled yet.</value>
+    <value>No crawled project is waiting to be mapped.</value>
   </data>
   <data name="AsanaChooseTeam" xml:space="preserve">
     <value>Choose a team</value>

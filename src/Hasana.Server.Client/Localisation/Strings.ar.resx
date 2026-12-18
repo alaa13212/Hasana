@@ -3748,7 +3748,7 @@
     <value>هذه المشاريع بانتظار موافقتك. وافق على السطر أو أعده بملاحظة لمشرفي مساحة العمل.</value>
   </data>
   <data name="AsanaMappingNoProjects" xml:space="preserve">
-    <value>لم يُجلب أي مشروع بعد.</value>
+    <value>لا يوجد مشروع مجلوب ينتظر الربط.</value>
   </data>
   <data name="AsanaChooseTeam" xml:space="preserve">
     <value>اختر فريقًا</value>

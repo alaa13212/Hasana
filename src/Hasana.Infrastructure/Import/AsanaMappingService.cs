@@ -170,8 +170,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         (Dictionary<long, MappingSigner> signersOf, Dictionary<long, PersonSummary> named, Person caller) = readers;
         MappingSigner? signer = row.TeamId is { } teamId ? signersOf[teamId] : null;
         IReadOnlyList<PersonSummary> leads = signer is { IsAdmins: false } ? signer.Value.PersonIds.Select(id => named[id]).OrderBy(lead => lead.Name, StringComparer.CurrentCultureIgnoreCase).ToList() : [];
-        return new ProjectMappingRow(row.ProjectId, row.Project.Name, row.Project.IsArchived, row.AsanaTeamName, row.TeamId, row.Team?.Name, row.SignOff, row.Note,
-            row.DecidedBy is null ? null : PersonSummary.From(row.DecidedBy), row.DecidedAt, leads, signer is { IsAdmins: true }, signer?.PersonIds.Contains(caller.Id) ?? false);
+        return ProjectMappingRow.From(row, new MappingRowSigners(leads, signer is { IsAdmins: true }, signer?.PersonIds.Contains(caller.Id) ?? false));
     }
 
     private async Task<IReadOnlyList<AsanaUserRow>> ReadUsersAsync(CancellationToken cancellationToken)
@@ -182,17 +181,8 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
                             orderby user.Name, user.Id
                             select new { User = user, Person = person })
             .ToListAsync(cancellationToken);
-        return joined.Select(row => new AsanaUserRow(row.User.Id, row.User.Name, row.User.Email, row.User.IsGuest, row.User.IsActive, ArrivalOf(row.User, row.Person),
-            row.Person is null ? null : PersonSummary.From(row.Person), row.Person?.IsDeactivated ?? false, row.Person is null && !row.User.IsArrivalFixed)).ToList();
+        return joined.Select(row => AsanaUserRow.From(row.User, row.Person)).ToList();
     }
-
-    /// <summary>How the user arrives; null for one who joins an active person, whom nothing is made for.</summary>
-    private static PersonArrival? ArrivalOf(AsanaUser user, Person? person) => person switch
-    {
-        null => user.Arrival,
-        { IsDeactivated: true } => PersonArrival.Deactivated,
-        _ => null,
-    };
 
     private readonly record struct MappingAwaitingTeam(long ActorId, long TeamId, int Rows);
 
