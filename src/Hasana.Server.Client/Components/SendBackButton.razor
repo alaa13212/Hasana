@@ -1,0 +1,30 @@
+@using Hasana.Application.Import
+@using Hasana.Domain.Import
+@inject IAsanaMappingService Mapping
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@($"send-back-{ProjectId}")" Title="@Localizer["AsanaSendBack"]" ButtonIcon="IconName.Close" Model="_form" Send="SendAsync" OnAccepted="AcceptedAsync">
+    <TextField Id="@($"send-back-note-{ProjectId}")" Label="@Localizer["AsanaSendBackNote"]" IsMultiline="true" MaxLength="ProjectMapping.MAX_NOTE_LENGTH" @bind-Value="_form.Note"/>
+</FormDialog>
+
+@code {
+    private readonly ProjectSendBack _form = new();
+
+    /// <summary>The project whose row is sent back.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Runs once the server sent the row back.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnSent { get; set; }
+
+    protected override void OnParametersSet() => _form.ProjectId = ProjectId;
+
+    private Task SendAsync(ProjectSendBack form) => Mapping.SendBackAsync(form, CancellationToken.None);
+
+    private async Task AcceptedAsync()
+    {
+        _form.Note = string.Empty;
+        await OnSent.InvokeAsync();
+    }
+}

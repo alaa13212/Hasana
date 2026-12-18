@@ -3378,6 +3378,27 @@
   <data name="RefusalUnknownAsanaProject" xml:space="preserve">
     <value>That Asana project does not exist.</value>
   </data>
+  <data name="RefusalUnknownAsanaUser" xml:space="preserve">
+    <value>That Asana user does not exist.</value>
+  </data>
+  <data name="RefusalNotMappingSigner" xml:space="preserve">
+    <value>Only the lead who signs this project off may do that.</value>
+  </data>
+  <data name="RefusalProjectHasNoTeam" xml:space="preserve">
+    <value>Choose a team for the project first.</value>
+  </data>
+  <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
+    <value>No Asana team of that name is waiting for a team.</value>
+  </data>
+  <data name="RefusalMissingSendBackNote" xml:space="preserve">
+    <value>Write a note, at most 1,000 characters, to send the row back.</value>
+  </data>
+  <data name="RefusalUnknownArrival" xml:space="preserve">
+    <value>Choose how the person arrives.</value>
+  </data>
+  <data name="RefusalAsanaUserArrivalFixed" xml:space="preserve">
+    <value>This person has no email, or joins a person who has, so how they arrive cannot change.</value>
+  </data>
   <data name="Archived" xml:space="preserve">
     <value>Archived</value>
   </data>
@@ -3737,5 +3758,110 @@
   </data>
   <data name="FilterUnavailable" xml:space="preserve">
     <value>No longer available</value>
+  </data>
+  <data name="AsanaMappingProjects" xml:space="preserve">
+    <value>Projects and teams</value>
+  </data>
+  <data name="AsanaMappingHint" xml:space="preserve">
+    <value>Each crawled project goes to a Hasana team. The team's lead signs its row off, or sends it back with a note. Sign-off advises the admin and never stops an import.</value>
+  </data>
+  <data name="AsanaMappingLeadHint" xml:space="preserve">
+    <value>These projects wait for your sign-off. Approve a row, or send it back with a note for the workspace admins.</value>
+  </data>
+  <data name="AsanaMappingNoProjects" xml:space="preserve">
+    <value>No crawled project is waiting to be mapped.</value>
+  </data>
+  <data name="AsanaMappingLeadNothing" xml:space="preserve">
+    <value>Nothing awaits your sign-off now.</value>
+  </data>
+  <data name="AsanaShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="AsanaChooseTeam" xml:space="preserve">
+    <value>Choose a team</value>
+  </data>
+  <data name="AsanaNoTeamYet" xml:space="preserve">
+    <value>No team yet</value>
+  </data>
+  <data name="AsanaSignedBy" xml:space="preserve">
+    <value>by {0}</value>
+  </data>
+  <data name="AsanaAwaitingLeads" xml:space="preserve">
+    <value>Awaiting {0}</value>
+  </data>
+  <data name="AsanaSignedByAdmins" xml:space="preserve">
+    <value>Workspace admins sign this one</value>
+  </data>
+  <data name="AsanaNeedsTeamToSign" xml:space="preserve">
+    <value>Choose a team before it can be signed off.</value>
+  </data>
+  <data name="AsanaAsanaTeam" xml:space="preserve">
+    <value>{0} team</value>
+  </data>
+  <data name="AsanaSignOff" xml:space="preserve">
+    <value>Sign off</value>
+  </data>
+  <data name="AsanaSendBack" xml:space="preserve">
+    <value>Send back</value>
+  </data>
+  <data name="AsanaSendBackNote" xml:space="preserve">
+    <value>Why is it sent back?</value>
+  </data>
+  <data name="AsanaUnmatchedTeams" xml:space="preserve">
+    <value>Asana teams without a Hasana team</value>
+  </data>
+  <data name="AsanaUnmatchedHint" xml:space="preserve">
+    <value>No Hasana team has the name of these Asana teams. Make a top-level team for one: it has no members or lead yet, so workspace admins sign its rows.</value>
+  </data>
+  <data name="AsanaCreateTeam" xml:space="preserve">
+    <value>Make team</value>
+  </data>
+  <data name="AsanaTeamProjects" xml:space="preserve">
+    <value>Projects: {0}</value>
+  </data>
+  <data name="AsanaPeople" xml:space="preserve">
+    <value>People from Asana</value>
+  </data>
+  <data name="AsanaPeopleHint" xml:space="preserve">
+    <value>How each Asana user arrives in Hasana. Nothing is sent now: the import makes the people, and invites go out afterwards.</value>
+  </data>
+  <data name="AsanaNoUsers" xml:space="preserve">
+    <value>No Asana user has been crawled yet.</value>
+  </data>
+  <data name="AsanaArrival" xml:space="preserve">
+    <value>How they arrive</value>
+  </data>
+  <data name="AsanaJoins" xml:space="preserve">
+    <value>Joins {0}</value>
+  </data>
+  <data name="AsanaJoinsDeactivated" xml:space="preserve">
+    <value>Joins {0}, who is deactivated and stays so</value>
+  </data>
+  <data name="AsanaNoEmail" xml:space="preserve">
+    <value>No email, so they arrive deactivated, by name only</value>
+  </data>
+  <data name="AsanaGuest" xml:space="preserve">
+    <value>Guest</value>
+  </data>
+  <data name="AsanaInactiveUser" xml:space="preserve">
+    <value>Inactive in Asana</value>
+  </data>
+  <data name="MappingSignOffAwaiting" xml:space="preserve">
+    <value>Awaiting sign-off</value>
+  </data>
+  <data name="MappingSignOffSignedOff" xml:space="preserve">
+    <value>Signed off</value>
+  </data>
+  <data name="MappingSignOffSentBack" xml:space="preserve">
+    <value>Sent back</value>
+  </data>
+  <data name="PersonArrivalAwaitsSignIn" xml:space="preserve">
+    <value>Awaits sign-in</value>
+  </data>
+  <data name="PersonArrivalAwaitsInvite" xml:space="preserve">
+    <value>Awaits invite</value>
+  </data>
+  <data name="PersonArrivalDeactivated" xml:space="preserve">
+    <value>Deactivated</value>
   </data>
 </root>

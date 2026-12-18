@@ -79,6 +79,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
                 await items.RemoveAsync(db.RawItems, cancellationToken);
                 db.AsanaProjects.RemoveRange(await db.AsanaProjects.ToListAsync(cancellationToken));
+                db.AsanaUsers.RemoveRange(await db.AsanaUsers.ToListAsync(cancellationToken));
                 await db.SaveChangesAsync(cancellationToken);
                 import.State = CrawlState.NotStarted;
                 import.WorkspaceGid = workspace.Gid;

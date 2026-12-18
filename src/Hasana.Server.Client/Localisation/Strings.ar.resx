@@ -3378,6 +3378,27 @@
   <data name="RefusalUnknownAsanaProject" xml:space="preserve">
     <value>مشروع Asana هذا غير موجود.</value>
   </data>
+  <data name="RefusalUnknownAsanaUser" xml:space="preserve">
+    <value>مستخدم Asana غير موجود.</value>
+  </data>
+  <data name="RefusalNotMappingSigner" xml:space="preserve">
+    <value>القائد المسؤول عن اعتماد هذا المشروع وحده يستطيع ذلك.</value>
+  </data>
+  <data name="RefusalProjectHasNoTeam" xml:space="preserve">
+    <value>اختر فريقًا للمشروع أولًا.</value>
+  </data>
+  <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
+    <value>لا يوجد فريق Asana بهذا الاسم ينتظر فريقًا.</value>
+  </data>
+  <data name="RefusalMissingSendBackNote" xml:space="preserve">
+    <value>اكتب ملاحظة لا تتجاوز 1,000 حرف لإعادة الصف.</value>
+  </data>
+  <data name="RefusalUnknownArrival" xml:space="preserve">
+    <value>اختر طريقة انضمام الشخص.</value>
+  </data>
+  <data name="RefusalAsanaUserArrivalFixed" xml:space="preserve">
+    <value>ليس لهذا الشخص بريد إلكتروني أو أنه ينضم إلى شخص له بريد، فلا تتغير طريقة انضمامه.</value>
+  </data>
   <data name="Archived" xml:space="preserve">
     <value>مؤرشف</value>
   </data>
@@ -3737,5 +3758,110 @@
   </data>
   <data name="FilterUnavailable" xml:space="preserve">
     <value>لم يعد متاحاً</value>
+  </data>
+  <data name="AsanaMappingProjects" xml:space="preserve">
+    <value>المشاريع والفرق</value>
+  </data>
+  <data name="AsanaMappingHint" xml:space="preserve">
+    <value>يذهب كل مشروع جُلب إلى فريق في Hasana. يوافق قائد الفريق على سطره أو يعيده بملاحظة. الموافقة مجرد رأي للمشرف ولا توقف أي استيراد.</value>
+  </data>
+  <data name="AsanaMappingLeadHint" xml:space="preserve">
+    <value>هذه المشاريع بانتظار موافقتك. وافق على السطر أو أعده بملاحظة لمشرفي مساحة العمل.</value>
+  </data>
+  <data name="AsanaMappingNoProjects" xml:space="preserve">
+    <value>لا يوجد مشروع مجلوب ينتظر الربط.</value>
+  </data>
+  <data name="AsanaMappingLeadNothing" xml:space="preserve">
+    <value>لا شيء ينتظر موافقتك الآن.</value>
+  </data>
+  <data name="AsanaShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
+  </data>
+  <data name="AsanaChooseTeam" xml:space="preserve">
+    <value>اختر فريقًا</value>
+  </data>
+  <data name="AsanaNoTeamYet" xml:space="preserve">
+    <value>لا فريق بعد</value>
+  </data>
+  <data name="AsanaSignedBy" xml:space="preserve">
+    <value>بواسطة {0}</value>
+  </data>
+  <data name="AsanaAwaitingLeads" xml:space="preserve">
+    <value>بانتظار {0}</value>
+  </data>
+  <data name="AsanaSignedByAdmins" xml:space="preserve">
+    <value>يوافق عليه مشرفو مساحة العمل</value>
+  </data>
+  <data name="AsanaNeedsTeamToSign" xml:space="preserve">
+    <value>اختر فريقًا قبل أن تمكن الموافقة عليه.</value>
+  </data>
+  <data name="AsanaAsanaTeam" xml:space="preserve">
+    <value>فريق {0}</value>
+  </data>
+  <data name="AsanaSignOff" xml:space="preserve">
+    <value>وافق</value>
+  </data>
+  <data name="AsanaSendBack" xml:space="preserve">
+    <value>أعِد</value>
+  </data>
+  <data name="AsanaSendBackNote" xml:space="preserve">
+    <value>لماذا يُعاد؟</value>
+  </data>
+  <data name="AsanaUnmatchedTeams" xml:space="preserve">
+    <value>فرق Asana بلا فريق في Hasana</value>
+  </data>
+  <data name="AsanaUnmatchedHint" xml:space="preserve">
+    <value>لا يحمل أي فريق في Hasana اسم فرق Asana هذه. أنشئ فريقًا رئيسيًا لأحدها: لا أعضاء له ولا قائد بعد، فيوافق مشرفو مساحة العمل على سطوره.</value>
+  </data>
+  <data name="AsanaCreateTeam" xml:space="preserve">
+    <value>أنشئ فريقًا</value>
+  </data>
+  <data name="AsanaTeamProjects" xml:space="preserve">
+    <value>المشاريع: {0}</value>
+  </data>
+  <data name="AsanaPeople" xml:space="preserve">
+    <value>الأشخاص من Asana</value>
+  </data>
+  <data name="AsanaPeopleHint" xml:space="preserve">
+    <value>كيف يصل كل مستخدم من Asana إلى Hasana. لا يُرسل شيء الآن: يُنشئ الاستيراد الأشخاص وتُرسل الدعوات بعده.</value>
+  </data>
+  <data name="AsanaNoUsers" xml:space="preserve">
+    <value>لم يُجلب أي مستخدم من Asana بعد.</value>
+  </data>
+  <data name="AsanaArrival" xml:space="preserve">
+    <value>كيف يصل</value>
+  </data>
+  <data name="AsanaJoins" xml:space="preserve">
+    <value>ينضم إلى {0}</value>
+  </data>
+  <data name="AsanaJoinsDeactivated" xml:space="preserve">
+    <value>ينضم إلى {0}، وهو معطَّل ويبقى كذلك</value>
+  </data>
+  <data name="AsanaNoEmail" xml:space="preserve">
+    <value>لا بريد إلكتروني له، فيصل معطَّلًا بالاسم فقط</value>
+  </data>
+  <data name="AsanaGuest" xml:space="preserve">
+    <value>ضيف</value>
+  </data>
+  <data name="AsanaInactiveUser" xml:space="preserve">
+    <value>غير نشط في Asana</value>
+  </data>
+  <data name="MappingSignOffAwaiting" xml:space="preserve">
+    <value>بانتظار الموافقة</value>
+  </data>
+  <data name="MappingSignOffSignedOff" xml:space="preserve">
+    <value>موافَق عليه</value>
+  </data>
+  <data name="MappingSignOffSentBack" xml:space="preserve">
+    <value>أُعيد</value>
+  </data>
+  <data name="PersonArrivalAwaitsSignIn" xml:space="preserve">
+    <value>ينتظر تسجيل الدخول</value>
+  </data>
+  <data name="PersonArrivalAwaitsInvite" xml:space="preserve">
+    <value>ينتظر الدعوة</value>
+  </data>
+  <data name="PersonArrivalDeactivated" xml:space="preserve">
+    <value>معطَّل</value>
   </data>
 </root>

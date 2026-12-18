@@ -1,0 +1,77 @@
+@using Hasana.Application.Import
+@using Hasana.Domain.Import
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="asana-people" Heading="@Localizer["AsanaPeople"]">
+    <p class="text-muted text-sm">@Localizer["AsanaPeopleHint"]</p>
+    <ItemList TItem="AsanaUserRow" Items="Users" EmptyText="@Localizer["AsanaNoUsers"]" ItemKey="user => user.UserId" ItemId="@(user => $"asana-user-{user.UserId}")">
+        <ItemTemplate Context="user">
+            <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
+                <div class="flex min-w-0 grow basis-60 flex-col gap-1">
+                    <p class="flex flex-wrap items-center gap-2">
+                        <span class="font-medium"><UserText Text="@user.Name"/></span>
+                        @if (user.IsGuest)
+                        {
+                            <span class="badge badge-ghost badge-sm">@Localizer["AsanaGuest"]</span>
+                        }
+                        @if (!user.IsActive)
+                        {
+                            <span class="badge badge-ghost badge-sm">@Localizer["AsanaInactiveUser"]</span>
+                        }
+                    </p>
+                    <p class="text-muted text-sm">
+                        @if (user.Email is { } email)
+                        {
+                            <bdi dir="ltr">@email</bdi>
+                        }
+                        else
+                        {
+                            @Localizer["AsanaNoEmail"]
+                        }
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    @if (user.CanChoose && user.Arrival is { } arrival)
+                    {
+                        <OptionPicker TValue="PersonArrival" Id="@($"arrival-{user.UserId}")" Class="select-sm w-44" Label="@Localizer["AsanaArrival"]" IsLabelHidden="true" Items="ARRIVALS"
+                                      ItemText="arrivalOption => Localizer.Name(arrivalOption)" Value="arrival"
+                                      ValueChanged="chosen => OnChooseArrival.InvokeAsync(new UserArrivalChoice { UserId = user.UserId, Arrival = chosen })"/>
+                    }
+                    else if (user.Joins is { } joins)
+                    {
+                        <span class="text-muted">@Localizer.WithUserText(user.IsJoinedDeactivated ? "AsanaJoinsDeactivated" : "AsanaJoins", joins.Name)</span>
+                    }
+                    else if (user.Arrival is { } fixedArrival)
+                    {
+                        <span class="badge badge-ghost">@Localizer.Name(fixedArrival)</span>
+                    }
+                </div>
+            </div>
+        </ItemTemplate>
+    </ItemList>
+    @if (Users.Count < TotalCount)
+    {
+        <ActionButton Id="show-more-users" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="OnShowMore"/>
+    }
+</PageSection>
+
+@code {
+    private static readonly IReadOnlyList<PersonArrival> ARRIVALS = Enum.GetValues<PersonArrival>();
+
+    /// <summary>The Asana users of the page read so far.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AsanaUserRow> Users { get; set; } = [];
+
+    /// <summary>How many Asana users there are in all.</summary>
+    [Parameter, EditorRequired]
+    public int TotalCount { get; set; }
+
+    /// <summary>Runs with the choice of how a person arrives.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<UserArrivalChoice> OnChooseArrival { get; set; }
+
+    /// <summary>Runs to read the next page of users.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnShowMore { get; set; }
+}

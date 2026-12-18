@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261218050518_AddSavedViews")]
-partial class AddSavedViews
+[Migration("20261218154325_AddSavedViews")]
+internal partial class AddSavedViews
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -918,6 +918,101 @@ partial class AddSavedViews
                 b.ToTable("asana_projects");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaUser", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Arrival")
+                    .HasColumnType("integer")
+                    .HasColumnName("arrival");
+
+                b.Property<string>("Email")
+                    .HasColumnType("text")
+                    .HasColumnName("email");
+
+                b.Property<string>("Gid")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("gid");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<bool>("IsGuest")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_guest");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_asana_users");
+
+                b.HasIndex("Gid")
+                    .IsUnique()
+                    .HasDatabaseName("ix_asana_users_gid");
+
+                b.ToTable("asana_users");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ProjectMapping", b =>
+            {
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<string>("AsanaTeamName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("asana_team_name");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<long?>("DecidedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decided_by_id");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("note");
+
+                b.Property<int>("SignOff")
+                    .HasColumnType("integer")
+                    .HasColumnName("sign_off");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("ProjectId")
+                    .HasName("pk_project_mappings");
+
+                b.HasIndex("DecidedById")
+                    .HasDatabaseName("ix_project_mappings_decided_by_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_project_mappings_team_id");
+
+                b.ToTable("project_mappings");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Import.RawItem", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1023,6 +1118,10 @@ partial class AddSavedViews
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("archived_at");
 
+                b.Property<long?>("AsanaProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("asana_project_id");
+
                 b.Property<long?>("CommentId")
                     .HasColumnType("bigint")
                     .HasColumnName("comment_id");
@@ -1045,6 +1144,10 @@ partial class AddSavedViews
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("kind");
+
+                b.Property<int?>("MappingRows")
+                    .HasColumnType("integer")
+                    .HasColumnName("mapping_rows");
 
                 b.Property<string>("Queue")
                     .IsRequired()
@@ -1084,6 +1187,9 @@ partial class AddSavedViews
 
                 b.HasIndex("AgentConnectionId")
                     .HasDatabaseName("ix_inbox_items_agent_connection_id");
+
+                b.HasIndex("AsanaProjectId")
+                    .HasDatabaseName("ix_inbox_items_asana_project_id");
 
                 b.HasIndex("CommentId")
                     .HasDatabaseName("ix_inbox_items_comment_id");
@@ -3522,6 +3628,32 @@ partial class AddSavedViews
                 b.Navigation("TokenSavedBy");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Import.ProjectMapping", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "DecidedBy")
+                    .WithMany()
+                    .HasForeignKey("DecidedById")
+                    .HasConstraintName("fk_project_mappings_people_decided_by_id");
+
+                b.HasOne("Hasana.Domain.Import.AsanaProject", "Project")
+                    .WithOne("Mapping")
+                    .HasForeignKey("Hasana.Domain.Import.ProjectMapping", "ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_mappings_asana_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .HasConstraintName("fk_project_mappings_teams_team_id");
+
+                b.Navigation("DecidedBy");
+
+                b.Navigation("Project");
+
+                b.Navigation("Team");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Import.RawItem", b =>
             {
                 b.HasOne("Hasana.Domain.Import.AsanaProject", "Project")
@@ -3546,6 +3678,12 @@ partial class AddSavedViews
                     .HasForeignKey("AgentConnectionId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_agent_connections_agent_connection_id");
+
+                b.HasOne("Hasana.Domain.Import.AsanaProject", "AsanaProject")
+                    .WithMany()
+                    .HasForeignKey("AsanaProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_asana_projects_asana_project_id");
 
                 b.HasOne("Hasana.Domain.Comments.Comment", "Comment")
                     .WithMany()
@@ -3575,6 +3713,8 @@ partial class AddSavedViews
                 b.Navigation("Actor");
 
                 b.Navigation("AgentConnection");
+
+                b.Navigation("AsanaProject");
 
                 b.Navigation("Comment");
 
@@ -4051,7 +4191,7 @@ partial class AddSavedViews
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskAncestor", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Ancestor")
-                    .WithMany()
+                    .WithMany("Descendants")
                     .HasForeignKey("AncestorId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
@@ -4338,6 +4478,8 @@ partial class AddSavedViews
         modelBuilder.Entity("Hasana.Domain.Import.AsanaProject", b =>
             {
                 b.Navigation("Items");
+
+                b.Navigation("Mapping");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>
@@ -4397,6 +4539,8 @@ partial class AddSavedViews
                 b.Navigation("Ancestors");
 
                 b.Navigation("DecisionRequests");
+
+                b.Navigation("Descendants");
 
                 b.Navigation("DuePauses");
 

@@ -1,0 +1,24 @@
+using System.Text.Json.Nodes;
+using Hasana.Domain.People;
+
+namespace Hasana.Infrastructure.Extensions;
+
+/// <summary>Readers of the JSON records Asana gives, which read what is not there or not of the kind as null.</summary>
+internal static class JsonNodeExtensions
+{
+    /// <summary>The text of <paramref name="node" />; null when it is no text.</summary>
+    public static string? AsText(this JsonNode? node) => (node as JsonValue)?.GetValue<string>();
+
+    /// <summary>The flag of <paramref name="node" />; null when it is no flag.</summary>
+    public static bool? AsFlag(this JsonNode? node) => (node as JsonValue)?.GetValue<bool>();
+
+    /// <summary>The <c>gid</c> of an Asana <paramref name="record" />.</summary>
+    public static string? GidOf(this JsonNode? record) => record?["gid"].AsText();
+
+    /// <summary>The normalised email of an Asana <paramref name="user" />; null when it has none or one too long to keep.</summary>
+    public static string? EmailOf(this JsonObject user)
+    {
+        string? email = user["email"].AsText();
+        return string.IsNullOrWhiteSpace(email) || EmailAddress.Normalise(email).Length > EmailAddress.MAX_LENGTH ? null : EmailAddress.Normalise(email);
+    }
+}

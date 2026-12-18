@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Import;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -26,7 +27,7 @@ public sealed class InboxItem
 
     public NoticeKind Kind { get; set; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl whoever started it, or for a reminder of a date the round's Author.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, for a row sent back the signer, or for a reminder of a date the round's Author.</summary>
     public long ActorId { get; set; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -50,6 +51,12 @@ public sealed class InboxItem
     /// <summary>How many items Asana did not share with a finished crawl; null when it shared all and for any other kind.</summary>
     public int? RefusedItems { get; set; }
 
+    /// <summary>How many rows of the Asana project mapping await the recipient; null for any other kind.</summary>
+    public int? MappingRows { get; set; }
+
+    /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
+    public long? AsanaProjectId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When the recipient saw the item; null while it is new.</summary>
@@ -72,6 +79,8 @@ public sealed class InboxItem
     public Comment? Comment { get; set; }
 
     public Team? Team { get; set; }
+
+    public AsanaProject? AsanaProject { get; set; }
 
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
@@ -98,6 +107,14 @@ public sealed class InboxItem
 
     /// <summary>Archives the item at <paramref name="now" />.</summary>
     public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
+
+    /// <summary>Makes the item new again as of <paramref name="now" />, back in its queue.</summary>
+    public void Renew(DateTimeOffset now)
+    {
+        CreatedAt = now;
+        SeenAt = null;
+        Restore();
+    }
 
     /// <summary>Puts a snoozed or archived item back in its queue.</summary>
     public void Restore()
