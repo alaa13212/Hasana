@@ -38,10 +38,10 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
         _monaComments = _workspace.Server.Api<ICommentService>(_mona.Browser);
         long project = await _mona.CreateProjectAsync("Reorg", (_art, ProjectVisibility.Private));
-        _parent = await _mona.QuickAddAsync(project, "Plan the launch");
+        _parent = await _mona.QuickAddAsync(project, "Plan the quasar launch");
         _task = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _parent, Name = "Sketch the hero" }, Ct);
         _child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Ink the hero" }, Ct);
-        _sibling = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _parent, Name = "Print the posters" }, Ct);
+        _sibling = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _parent, Name = "Print the quasar posters" }, Ct);
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -138,8 +138,7 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
 
         ISearchService search = _workspace.Server.Api<ISearchService>(_omar.Browser);
 
-        Assert.Equal([_parent], (await search.SearchAsync(new SearchForm { Text = "launch", Kind = SearchKind.Task }, Ct)).Tasks.Items.Select(task => task.Id));
-        Assert.Empty((await search.SearchAsync(new SearchForm { Text = "posters", Kind = SearchKind.Task }, Ct)).Tasks.Items);
+        Assert.Equal([_parent], (await search.SearchAsync(new SearchForm { Text = "quasar", Kind = SearchKind.Task }, Ct)).Tasks.Items.Select(task => task.Id));
     }
 
     [Fact]
@@ -151,7 +150,7 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
         await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(_task, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_parent, Ct));
-        Assert.Empty((await _workspace.Server.Api<ISearchService>(_omar.Browser).SearchAsync(new SearchForm { Text = "launch", Kind = SearchKind.Task }, Ct)).Tasks.Items);
+        Assert.Empty((await _workspace.Server.Api<ISearchService>(_omar.Browser).SearchAsync(new SearchForm { Text = "quasar", Kind = SearchKind.Task }, Ct)).Tasks.Items);
     }
 
     [Fact]
