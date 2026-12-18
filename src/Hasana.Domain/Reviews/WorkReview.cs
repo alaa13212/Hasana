@@ -21,6 +21,12 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>When the task returned along its Request chain on this approval, which then completes nothing; null otherwise.</summary>
     public DateTimeOffset? ReturnedAt { get; set; }
 
+    /// <summary>Where the review stands, as of its last change.</summary>
+    public ReviewState State { get; private set; }
+
+    /// <summary>Whether an Approve on a current round went stale and does not count, as of its last change.</summary>
+    public bool HasStaleApproval { get; private set; }
+
     public List<Deliverable> Deliverables { get; set; } = new();
 
     public TaskItem Task { get; set; } = null!;
@@ -103,14 +109,14 @@ public sealed class WorkReview : ITaskScoped
         if (start.Reading is { } reading)
             deliverable.Mirror(reading);
 
-        Version++;
+        NoteChange();
     }
 
     /// <summary>Takes over what GitHub says of a deliverable's pull request, counting a change when anything shown or decided moved.</summary>
     public void Mirror(Deliverable deliverable, PullRequestReading reading)
     {
         if (deliverable.Mirror(reading))
-            Version++;
+            NoteChange();
     }
 
     /// <summary>Notes that GitHub could not be read for a deliverable's pull request.</summary>
@@ -120,7 +126,7 @@ public sealed class WorkReview : ITaskScoped
             return;
 
         deliverable.PullRequest.IsUnreadable = true;
-        Version++;
+        NoteChange();
     }
 
     /// <summary>Asks <paramref name="terms" /> of one of the deliverables instead.</summary>
@@ -130,13 +136,13 @@ public sealed class WorkReview : ITaskScoped
             deliverable.CurrentRound.ForgetTeamReminders();
 
         deliverable.Apply(terms);
-        Version++;
+        NoteChange();
     }
 
     public void Remove(Deliverable deliverable)
     {
         Deliverables.Remove(deliverable);
-        Version++;
+        NoteChange();
     }
 
     /// <summary>
@@ -151,6 +157,8 @@ public sealed class WorkReview : ITaskScoped
 
         foreach (ReviewVerdict verdict in Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Where(verdict => verdict.Kind == Verdict.Approve))
             verdict.IsBeforeReturn = true;
+
+        NoteStanding();
     }
 
     /// <summary>Adds a verdict <see cref="Deliverable.Check" /> allows to the deliverable's current round.</summary>
@@ -159,35 +167,35 @@ public sealed class WorkReview : ITaskScoped
         verdict.Round = deliverable.CurrentRound;
         verdict.Revision = verdict.Round.Revision;
         verdict.Round.Verdicts.Add(verdict);
-        Version++;
+        NoteChange();
     }
 
     /// <summary>Notes that the attachments of the deliverable's current round changed, which makes the Approves given on it stale.</summary>
     public void ChangeAttachments(Deliverable deliverable)
     {
         deliverable.CurrentRound.Revision++;
-        Version++;
+        NoteChange();
     }
 
     /// <summary>Routes an unrouted team deliverable to <paramref name="targetId" />.</summary>
     public void Route(Deliverable deliverable, long targetId)
     {
         deliverable.Route(targetId);
-        Version++;
+        NoteChange();
     }
 
     /// <summary>Removes <paramref name="personId" /> from <paramref name="deliverable" />'s reviewers.</summary>
     public void Decline(Deliverable deliverable, long personId)
     {
         deliverable.Decline(personId);
-        Version++;
+        NoteChange();
     }
 
     /// <summary>Replaces a reviewer on <paramref name="deliverable" /> with a teammate.</summary>
     public void Hand(Deliverable deliverable, ReviewHandOff handOff)
     {
         deliverable.Hand(handOff.FromPersonId, handOff.ToPersonId);
-        Version++;
+        NoteChange();
     }
 
     /// <summary>Ends every pending round at <paramref name="now" />.</summary>
@@ -234,12 +242,30 @@ public sealed class WorkReview : ITaskScoped
         !IsPending ? ReviewActionDenial.ReviewRoundOver :
         null;
 
+    private void NoteChange()
+    {
+        Version++;
+        NoteStanding();
+    }
+
+    private void NoteStanding()
+    {
+        State = Outcome switch
+        {
+            ReviewOutcome.Approved => ReviewState.Approved,
+            ReviewOutcome.ChangesRequested => ReviewState.ChangesRequested,
+            ReviewOutcome.Rejected => ReviewState.Rejected,
+            _ => IsWaiting ? ReviewState.Waiting : ReviewState.Withdrawn,
+        };
+        HasStaleApproval = Deliverables.Any(deliverable => deliverable.HasStaleApproval);
+    }
+
     private void End(List<Deliverable> deliverables, DateTimeOffset now)
     {
         foreach (Deliverable deliverable in deliverables)
             deliverable.CurrentRound.EndedAt = now;
 
         if (deliverables.Count > 0)
-            Version++;
+            NoteChange();
     }
 }

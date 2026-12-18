@@ -701,4 +701,7 @@ public enum Refusal
 
     /// <summary>The Asana project does not exist.</summary>
     UnknownAsanaProject,
+
+    /// <summary>The filter is too large or not a filter.</summary>
+    InvalidFilter,
 }

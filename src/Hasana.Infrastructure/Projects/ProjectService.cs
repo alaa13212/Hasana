@@ -15,6 +15,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Sections;
 using Hasana.Infrastructure.Tasks;
@@ -22,7 +23,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, ITaskFiltering filtering, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -67,14 +68,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             _ => homes,
         };
 
-        if (query.OriginalDueFrom is { } from)
-            homes = homes.Where(home => home.Task.OriginalDueDate != null && home.Task.OriginalDueDate >= from);
-
-        if (query.OriginalDueTo is { } to)
-            homes = homes.Where(home => home.Task.OriginalDueDate != null && home.Task.OriginalDueDate <= to);
-
-        if (query.MinManualPushCount is { } minPushes)
-            homes = homes.Where(home => home.Task.ManualPushCount >= minPushes);
+        ReadScope readScope = await visibility.GetScopeAsync(cancellationToken);
+        if (await filtering.CompileAsync(new FilterRequest(query.Where, readScope, project.Id), cancellationToken) is { } passes)
+            homes = homes.WherePart(home => home.Task, passes);
 
         IOrderedQueryable<TaskHome> ordered = (query.Sort, query.IsSortDescending) switch
         {
@@ -94,11 +90,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .ThenBy(section => section.Id)
             .Select(section => new TaskRowsSection(section.Id, section.Name))
             .ToListAsync(cancellationToken);
-        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(await visibility.GetScopeAsync(cancellationToken), (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
+        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(readScope, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
             await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views,
             await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken),
-            query.OriginalDueFrom, query.OriginalDueTo, query.MinManualPushCount, query.Sort, query.IsSortDescending, await deletionRights.MayDeleteProjectAsync(project, cancellationToken));
+            query.Sort, query.IsSortDescending, await deletionRights.MayDeleteProjectAsync(project, cancellationToken));
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)

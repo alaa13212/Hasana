@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Deletion;
 using Hasana.Application.About;
 using Hasana.Application.Activity;
@@ -306,7 +307,8 @@ internal static class DefaultServerAnswers
 
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
-        server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default), new MyTasks([], [], []));
+        server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
         server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch

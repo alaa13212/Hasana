@@ -4,19 +4,16 @@
 <fieldset class="fieldset" aria-describedby="@MessageId">
     <legend class="fieldset-legend">@Legend</legend>
     <div class="flex flex-wrap gap-x-4 gap-y-2">
-        @foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>())
-        {
-            <label class="label">
-                <input id="@($"{Id}-{day}")" type="checkbox" class="checkbox" checked="@Value.Contains(day)"
-                       @onchange="change => ToggleAsync(day, change)"/>
-                @CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)
-            </label>
-        }
+        <Checkboxes TValue="DayOfWeek" Id="@Id" Items="DAYS" ItemKey="day => day.ToString()" IsPicked="day => Value.Contains(day)" OnToggle="ToggleAsync">
+            <ItemTemplate Context="day">@CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)</ItemTemplate>
+        </Checkboxes>
     </div>
     <FieldMessages Id="@MessageId" Field="Field"/>
 </fieldset>
 
 @code {
+    private static readonly IReadOnlyList<DayOfWeek> DAYS = Enum.GetValues<DayOfWeek>();
+
     /// <summary>The id the day checkboxes and the refusal start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -43,11 +40,9 @@
 
     private string MessageId => $"{Id}-refusal";
 
-    private async Task ToggleAsync(DayOfWeek day, ChangeEventArgs change)
+    private async Task ToggleAsync(DayOfWeek day)
     {
-        IReadOnlyList<DayOfWeek> days = change.Value is true
-            ? Value.Append(day).Distinct().ToArray()
-            : Value.Where(workDay => workDay != day).ToArray();
+        IReadOnlyList<DayOfWeek> days = Value.Contains(day) ? Value.Where(workDay => workDay != day).ToArray() : Value.Append(day).ToArray();
         await ValueChanged.InvokeAsync(days);
         EditContext.NotifyFieldChanged(Field);
     }

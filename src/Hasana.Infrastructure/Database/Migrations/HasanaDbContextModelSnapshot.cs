@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218033353_AddMyTasks";
+    public override string LastMigrationId => "20261218033752_AddReviewStanding";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2280,9 +2280,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<bool>("HasStaleApproval")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_stale_approval");
+
                 b.Property<DateTimeOffset?>("ReturnedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("returned_at");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
 
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")

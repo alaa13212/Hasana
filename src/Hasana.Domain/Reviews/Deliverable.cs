@@ -120,6 +120,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the current round asks for changes or rejects.</summary>
     public bool IsSentBack => Outcome is ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected;
 
+    /// <summary>Whether the current round waits while it holds an Approve that went stale and does not count.</summary>
+    public bool HasStaleApproval =>
+        IsPending && !IsMirrored && Reviewers.Any(reviewer => IsApprovedBeforeChange(reviewer.PersonId) && StandingOf(reviewer.PersonId) != Verdict.Approve);
+
     /// <summary>Whether someone objected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenObjection => Outcome != ReviewOutcome.Approved
                                     && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind is Verdict.RequestChanges or Verdict.Reject)

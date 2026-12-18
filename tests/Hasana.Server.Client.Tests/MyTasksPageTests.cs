@@ -34,7 +34,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(_dragging);
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default), MINE);
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE);
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     public void Empty_groups_say_so(string code)
     {
         UseLanguage(code);
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default), new MyTasks([], [], []));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
 
         IRenderedComponent<MyTasksPage> page = Show();
 
@@ -115,7 +115,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = Show();
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default), new MyTasks([], [], []));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
 
         await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.MyWork, ME)));
 

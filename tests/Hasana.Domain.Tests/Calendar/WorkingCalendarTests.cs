@@ -181,6 +181,19 @@ public sealed class WorkingCalendarTests
         Assert.Equal(Day("2026-12-18"), calendar.LastWorkingDayOfWeek());
     }
 
+    [Theory]
+    [InlineData("2026-12-12", "2026-12-12")]
+    [InlineData("2026-12-16", "2026-12-12")]
+    [InlineData("2026-12-18", "2026-12-12")]
+    public void A_week_starts_on_the_working_day_after_the_days_off(string day, string expected)
+    {
+        WorkingCalendar calendar = new(
+            new CalendarSettings([DayOfWeek.Saturday, DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday], "Asia/Riyadh"),
+            _clock);
+
+        Assert.Equal(Day(expected), calendar.StartOfWeek(Day(day)));
+    }
+
     private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
 
     private static DateOnly Day(string isoDate) => DateOnly.Parse(isoDate, CultureInfo.InvariantCulture);

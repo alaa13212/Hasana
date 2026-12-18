@@ -1,0 +1,52 @@
+using Hasana.Application.Filtering;
+using Hasana.Application.People;
+using Hasana.Application.Tasks;
+using Hasana.Application.Visibility;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Projects;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Filtering;
+
+internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibility, IProjectAccess access) : ITaskFilterService
+{
+    public async Task<FilterChoices> GetChoicesAsync(long? projectId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if (projectId is { } shown)
+            await access.RequireReadAsync(shown, cancellationToken);
+
+        List<FilterChoice> projects = await db.Projects.Where(scope.Projects).OrderBy(project => project.Name).ThenBy(project => project.Id)
+            .Select(project => new FilterChoice(project.Id, project.Name))
+            .ToListAsync(cancellationToken);
+        long[] listIds = projectId is { } one ? [one] : projects.Select(project => project.Id).ToArray();
+        List<PersonSummary> people = (await db.People.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(cancellationToken))
+            .Select(PersonSummary.From).ToList();
+        List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id)
+            .Select(team => new FilterChoice(team.Id, team.Name))
+            .ToListAsync(cancellationToken);
+        List<FilterChoice> sections = await db.Sections.Where(section => section.ProjectId == projectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
+            .Select(section => new FilterChoice(section.Id, section.Name))
+            .ToListAsync(cancellationToken);
+        List<TagSummary> tags = await db.TagsListedBy(listIds).OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id)
+            .Select(tag => new TagSummary(tag.Id, tag.Name, tag.Colour))
+            .ToListAsync(cancellationToken);
+        List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options)
+            .Where(field => listIds.Contains(field.ProjectId) && !field.IsOffList)
+            .OrderBy(field => field.Position).ThenBy(field => field.Id)
+            .ToListAsync(cancellationToken);
+        return new FilterChoices(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields));
+    }
+
+    /// <summary>The fields of one name, case ignored, and kind as one, with the option names of all of them.</summary>
+    private static List<FilterCustomField> Merged(IEnumerable<CustomField> fields) => fields
+        .GroupBy(field => (Name: field.Name.ToLowerInvariant(), field.Kind))
+        .Select(group => new FilterCustomField(
+            group.First().Name,
+            group.Key.Kind,
+            group.SelectMany(field => field.Options.OrderBy(option => option.Position)).Select(option => option.Name).DistinctBy(name => name.ToLowerInvariant()).ToList()))
+        .OrderBy(field => field.Name, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+}

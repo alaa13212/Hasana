@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Application.Calendar;
 using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
@@ -10,6 +11,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,22 +25,28 @@ internal sealed class MyWorkService(
     IWorkingCalendarService calendars,
     IMyTaskPlaces places,
     ICurrentSession session,
+    ITaskFiltering filtering,
     TimeProvider clock) : IMyWorkService
 {
     private static readonly TimeSpan COMPLETED_SPAN = TimeSpan.FromDays(7);
 
-    public async Task<MyTasks> GetMyTasksAsync(CancellationToken cancellationToken)
+    public async Task<MyTasks> GetMyTasksAsync(MyTasksQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IQueryable<OwedAnswer> owedQuery = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
         Board board = await ReadBoardAsync(scope, owedQuery, cancellationToken);
         DateTimeOffset since = clock.GetUtcNow() - COMPLETED_SPAN;
-        List<long> completed = await Assigned(scope).Where(task => task.ClosedAt >= since)
+        Expression<Func<TaskItem, bool>>? passes = await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken);
+        IQueryable<TaskItem> passing = db.Tasks.Where(scope.Tasks);
+        if (passes is not null)
+            passing = passing.Where(passes);
+
+        List<long> completed = await passing.Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt >= since)
             .OrderByDescending(task => task.ClosedAt).ThenByDescending(task => task.Id)
             .Select(task => task.Id)
             .ToListAsync(cancellationToken);
-        IQueryable<TaskItem> shown = db.Tasks.Where(scope.Tasks)
+        IQueryable<TaskItem> shown = passing
             .Where(task => (task.AssigneeId == scope.PersonId && (task.ClosedAt == null || task.ClosedAt >= since))
                            || (task.ClosedAt == null && owedQuery.Any(answer => answer.TaskId == task.Id)));
         Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(shown, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);

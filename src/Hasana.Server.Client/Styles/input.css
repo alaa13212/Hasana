@@ -611,6 +611,26 @@
         letter-spacing: -0.01em;
     }
 
+    /* A list of checkboxes scrolls rather than running off the screen. */
+    .checklist-menu {
+        flex-wrap: nowrap;
+        max-block-size: 16rem;
+        overflow-y: auto;
+    }
+
+    /* On a phone the list spans the page, so that it stays on the screen wherever its button stands. */
+    @media (width < 40rem) {
+        .dropdown:has(> .checklist-menu) {
+            position: static;
+        }
+
+        .dropdown > .dropdown-content.checklist-menu {
+            inset-block-start: auto;
+            inset-inline: 1rem;
+            width: auto;
+        }
+    }
+
     /* One line of a page: its tabs at the start, what changes the view at the end. */
     .view-bar {
         display: flex;
@@ -836,6 +856,35 @@
     .filter-panel h3 {
         font-size: 0.875rem;
         font-weight: 600;
+    }
+
+    /* The builder under the search box: the page's width on a phone, the box's width beside it. */
+    .search-panel {
+        position: fixed;
+        inset-inline: 0.5rem;
+        inset-block-start: 3.5rem;
+        max-block-size: calc(100dvh - 4.5rem);
+        overflow-y: auto;
+    }
+
+    .search-panel .filter-condition {
+        align-items: flex-start;
+    }
+
+    /* A menu in the panel takes its own room. */
+    .search-panel .dropdown > .dropdown-content {
+        position: relative;
+        inset: auto;
+        flex-shrink: 0;
+        translate: none;
+    }
+
+    @media (width >= 40rem) {
+        .search-panel {
+            position: absolute;
+            inset-inline: 0;
+            inset-block-start: calc(100% + 0.5rem);
+        }
     }
 
     .filter-panel > section:last-child {

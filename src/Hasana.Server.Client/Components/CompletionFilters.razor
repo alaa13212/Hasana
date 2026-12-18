@@ -1,15 +1,10 @@
 @using System.Globalization
-@using Hasana.Application.Calendar
 @using Hasana.Application.Projects
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu ButtonId="filter-menu" ContentId="filter-panel" ButtonIcon="IconName.Filter" ButtonText="@Summary" IsTextShown="true" AriaLabel="@Localizer["FilterTasks", Summary]"
-              ContentClass="filter-panel w-80 p-4" @bind-IsOpen="_isOpen">
+<div id="filter-panel" class="filter-panel flex flex-col">
     <section>
         <h3>@Localizer["ShowTasks"]</h3>
         <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name" IsPicked="filter => filter == Detail.Filter"
@@ -31,20 +26,6 @@
     <section>
         <ToggleField Id="group-done" Class="toggle-sm" Label="@Localizer["GroupDone"]" Value="IsDoneGrouped" ValueChanged="OnGroupDone" ValueExpression="() => IsDoneGrouped"/>
     </section>
-    @if (_calendar is { } calendar)
-    {
-        <section>
-            <DatePicker Id="filter-original-due-from" Label="@Localizer["OriginalDueFrom"]" Calendar="calendar" IsClearable="true"
-                        Value="Detail.OriginalDueFrom" ValueChanged="OnOriginalDueFrom"/>
-            <DatePicker Id="filter-original-due-to" Label="@Localizer["OriginalDueTo"]" Calendar="calendar" IsClearable="true"
-                        Value="Detail.OriginalDueTo" ValueChanged="OnOriginalDueTo"/>
-        </section>
-    }
-    <section>
-        <h3>@Localizer["MinManualPushes"]</h3>
-        <ChoiceChips TValue="int?" Id="filter-min-pushes" Label="@Localizer["MinManualPushes"]" Items="PUSH_COUNTS" ItemText="PushText" ItemKey="PushKey"
-                     IsPicked="count => count == Detail.MinManualPushCount" ValueChanged="OnMinPushCount"/>
-    </section>
     <section>
         <h3>@Localizer["SortBy"]</h3>
         <ChoiceChips TValue="TaskSort" Id="task-sort" Label="@Localizer["SortBy"]" Items="SORTS" ItemText="Localizer.Name"
@@ -55,22 +36,18 @@
                          ValueExpression="() => Detail.IsSortDescending"/>
         }
     </section>
-</DropdownMenu>
+</div>
 
 @code {
     private const string CUSTOM_KEY = "custom";
-    private const string ANY_PUSH_KEY = "any";
 
     private static readonly IReadOnlyList<TaskFilter> FILTERS = Enum.GetValues<TaskFilter>();
     private static readonly IReadOnlyList<int?> WINDOWS = [7, 14, 30, 90, null];
-    private static readonly IReadOnlyList<int?> PUSH_COUNTS = [null, 1, 2, 3];
     private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>();
 
-    private WorkingCalendar? _calendar;
-    private bool _isOpen;
     private bool _isCustomPicked;
 
-    /// <summary>The project view whose completion filter, window, Original due date filter, manual push count filter and sort order the menu shows.</summary>
+    /// <summary>The project view whose completion filter, window and sort order these choices show.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
 
@@ -94,18 +71,6 @@
     [Parameter]
     public EventCallback<bool> OnGroupDone { get; set; }
 
-    /// <summary>Runs with the earliest Original due date to show.</summary>
-    [Parameter]
-    public EventCallback<DateOnly?> OnOriginalDueFrom { get; set; }
-
-    /// <summary>Runs with the latest Original due date to show.</summary>
-    [Parameter]
-    public EventCallback<DateOnly?> OnOriginalDueTo { get; set; }
-
-    /// <summary>Runs with the minimum manual Due date pushes to show.</summary>
-    [Parameter]
-    public EventCallback<int?> OnMinPushCount { get; set; }
-
     /// <summary>Runs with the task sort order the person picks.</summary>
     [Parameter]
     public EventCallback<TaskSort> OnSort { get; set; }
@@ -114,35 +79,27 @@
     [Parameter]
     public EventCallback<bool> OnSortDescending { get; set; }
 
-    private bool IsWindowed => Detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
+    private bool IsWindowed => IsWindowedBy(Detail);
 
     /// <summary>Whether the window is a number of days that is not one of the presets.</summary>
     private bool IsCustom => Detail.Since is null && (_isCustomPicked || !WINDOWS.Contains(Detail.WindowDays));
 
-    /// <summary>What the view shows now, in the words on the button.</summary>
-    private string Summary
+    /// <summary>Which tasks <paramref name="detail" /> shows by their completion, in words.</summary>
+    public static string SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer)
     {
-        get
-        {
-            string filter = Localizer.Name(Detail.Filter);
-            if (!IsWindowed)
-                return filter;
+        string filter = localizer.Name(detail.Filter);
+        if (!IsWindowedBy(detail))
+            return filter;
 
-            string window = Detail.Since is { } since
-                ? Localizer["FilterSince", since.ToString("d MMM yyyy", CultureInfo.CurrentCulture)]
-                : Localizer["FilterLastDays", Detail.WindowDays];
-            return Localizer["FilterSummary", filter, window];
-        }
+        string window = detail.Since is { } since
+            ? localizer["FilterSince", since.ToString("d MMM yyyy", CultureInfo.CurrentCulture)]
+            : localizer["FilterLastDays", detail.WindowDays];
+        return localizer["FilterSummary", filter, window];
     }
 
-    protected override async Task OnInitializedAsync() =>
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+    private static bool IsWindowedBy(ProjectDetail detail) => detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
 
     private static string WindowKey(int? days) => days?.ToString(CultureInfo.InvariantCulture) ?? CUSTOM_KEY;
-
-    private static string PushKey(int? count) => count?.ToString(CultureInfo.InvariantCulture) ?? ANY_PUSH_KEY;
-
-    private string PushText(int? count) => count is { } min ? Localizer["AtLeastPushes", min.ToString(CultureInfo.CurrentCulture)] : Localizer["AnyCount"];
 
     private bool IsPickedWindow(int? days) => Detail.Since is null && (days is null ? IsCustom : !IsCustom && days == Detail.WindowDays);
 

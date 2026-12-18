@@ -1,5 +1,5 @@
 @attribute [Route(ProjectPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits FilteredPageBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Deletion
 @using Hasana.Application.Projects
@@ -11,7 +11,6 @@
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
 @inject IDeletionService Deletion
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -60,14 +59,19 @@ else
 
             <RefusalAlert Refusal="Refusal"/>
 
+            @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
+            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                           Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
+                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                   OnGroupDone="GroupDone"
+                                   OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
+            </FilterBuilder>
+
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId)">@Localizer["ViewList"]</a>
-                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId)">@Localizer["ViewBoard"]</a>
+                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId).WithFilter(Where)">@Localizer["ViewList"]</a>
+                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId).WithFilter(Where)">@Localizer["ViewBoard"]</a>
                 </div>
-                <FilterMenu Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                            OnGroupDone="GroupDone" OnOriginalDueFrom="OriginalDueFromAsync" OnOriginalDueTo="OriginalDueToAsync"
-                            OnMinPushCount="MinPushCountAsync" OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
             </div>
 
             @if (IsBoard)
@@ -77,7 +81,7 @@ else
             }
             else
             {
-                <ListView Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <ListView Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
                           OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 
@@ -114,9 +118,6 @@ else
     private TaskFilter? _filter;
     private int? _windowDays;
     private DateOnly? _since;
-    private DateOnly? _originalDueFrom;
-    private DateOnly? _originalDueTo;
-    private int? _minManualPushCount;
     private TaskSort _sort;
     private bool _isSortDescending;
     private bool _isDoneGrouped;
@@ -166,11 +167,9 @@ else
             Filter = _filter,
             WindowDays = _windowDays,
             Since = _since,
-            OriginalDueFrom = _originalDueFrom,
-            OriginalDueTo = _originalDueTo,
-            MinManualPushCount = _minManualPushCount,
             Sort = _sort,
             IsSortDescending = _isSortDescending,
+            Where = Filter,
         }, cancellationToken);
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
@@ -183,9 +182,6 @@ else
         _filter = null;
         _windowDays = null;
         _since = null;
-        _originalDueFrom = null;
-        _originalDueTo = null;
-        _minManualPushCount = null;
         _sort = TaskSort.Position;
         _isSortDescending = false;
         _isDoneGrouped = false;
@@ -219,24 +215,6 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
-
-    private Task OriginalDueFromAsync(DateOnly? from)
-    {
-        _originalDueFrom = from;
-        return LoadAsync();
-    }
-
-    private Task OriginalDueToAsync(DateOnly? to)
-    {
-        _originalDueTo = to;
-        return LoadAsync();
-    }
-
-    private Task MinPushCountAsync(int? count)
-    {
-        _minManualPushCount = count;
-        return LoadAsync();
-    }
 
     private Task SortAsync(TaskSort sort)
     {

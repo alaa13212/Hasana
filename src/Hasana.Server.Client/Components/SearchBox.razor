@@ -1,21 +1,35 @@
 @using Hasana.Application.Search
+@using Hasana.Server.Client.Extensions
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 @inject TimeProvider Clock
 @implements IDisposable
 
-<form role="search" class="w-full max-w-lg" @onsubmit="Search">
-    <label class="input input-sm w-full rounded-full bg-base-200">
-        <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
-        <input id="search-box" type="search" class="grow" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
-               aria-label="@Localizer["Search"]" value="@_text" @oninput="Typed"/>
-    </label>
-</form>
+<div class="relative flex w-full max-w-lg justify-center" @onkeydown="CloseOnEscape">
+    <form role="search" class="@($"w-full {(_isPanelOpen ? "relative z-20" : null)}")" @onsubmit="Search">
+        <label class="input input-sm w-full rounded-full bg-base-200">
+            <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
+            <input id="search-box" type="search" class="grow" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
+                   aria-label="@Localizer["Search"]" value="@_text" @oninput="Typed" @onclick="Open"/>
+        </label>
+    </form>
+    @if (_isPanelOpen)
+    {
+        <MenuBackdrop OnClick="Close"/>
+        <div id="search-panel" class="search-panel z-20 flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
+            <ReadyFilterLinks Text="@_text"/>
+            <FilterBuilder Id="search-filter" Text="@_draft" TextChanged="Draft" IsOpenAtFirst="true"/>
+            <ActionButton Id="search-panel-apply" Class="btn-primary btn-sm self-end" Text="@Localizer["FilterShowResults"]" IsDisabled="_draft is null" OnClick="Apply"/>
+        </div>
+    }
+</div>
 
 @code {
     private static readonly TimeSpan TYPING_PAUSE = TimeSpan.FromMilliseconds(300);
 
     private string _text = string.Empty;
+    private string? _draft;
+    private bool _isPanelOpen;
     private CancellationTokenSource? _typing;
 
     public void Dispose()
@@ -34,6 +48,8 @@
     private void ReadLocation(object? sender, LocationChangedEventArgs args)
     {
         _text = SearchPage.IsSearching(Navigation) ? SearchPage.TextOf(Navigation) : string.Empty;
+        _isPanelOpen = false;
+        _draft = null;
         StateHasChanged();
     }
 
@@ -59,8 +75,23 @@
     private void Search()
     {
         CancelTyping();
-        Navigation.NavigateTo(SearchPage.PathOf(_text, SearchPage.KindOf(Navigation)), replace: SearchPage.IsSearching(Navigation));
+        Navigation.NavigateTo(SearchPage.PathOf(_text, SearchPage.KindOf(Navigation)).WithFilter(SearchPage.FilterOf(Navigation)), replace: SearchPage.IsSearching(Navigation));
     }
+
+    /// <summary>Opens the builder under the box, on every page but the search page, which shows its own.</summary>
+    private void Open() => _isPanelOpen = !SearchPage.IsSearching(Navigation);
+
+    private void Close() => _isPanelOpen = false;
+
+    private void CloseOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            Close();
+    }
+
+    private void Draft(string? filter) => _draft = filter;
+
+    private void Apply() => Navigation.NavigateTo(SearchPage.PathOf(_text).WithFilter(_draft));
 
     private void CancelTyping()
     {

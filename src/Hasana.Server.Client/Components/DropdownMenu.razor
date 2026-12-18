@@ -1,4 +1,4 @@
-<div class="@($"dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync">
+<div class="@($"dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync" @onkeydown:stopPropagation="IsOpen || _didCloseOnKey">
     <button id="@ButtonId" type="button" class="@($"btn btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@(IsTextShown ? null : ButtonText)"
             @onclick="ToggleAsync">
         <Icon Name="ButtonIcon" Class="size-4"/>
@@ -14,6 +14,8 @@
 </div>
 
 @code {
+    private bool _didCloseOnKey;
+
     /// <summary>Whether the content shows.</summary>
     [Parameter]
     public bool IsOpen { get; set; }
@@ -64,5 +66,9 @@
 
     private Task ToggleAsync() => IsOpenChanged.InvokeAsync(!IsOpen);
 
-    private Task CloseOnEscapeAsync(KeyboardEventArgs args) => IsOpen && args.Key == "Escape" ? ToggleAsync() : Task.CompletedTask;
+    private Task CloseOnEscapeAsync(KeyboardEventArgs args)
+    {
+        _didCloseOnKey = IsOpen && args.Key == "Escape";
+        return _didCloseOnKey ? ToggleAsync() : Task.CompletedTask;
+    }
 }

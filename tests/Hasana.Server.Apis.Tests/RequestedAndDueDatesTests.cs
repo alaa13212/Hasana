@@ -197,7 +197,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
-    public async Task Project_list_filters_and_sorts_by_original_due_date_and_manual_push_count()
+    public async Task Project_list_sorts_by_original_due_date_and_manual_push_count()
     {
         long first = await _mona.QuickAddAsync(_project, "First");
         long second = await _mona.QuickAddAsync(_project, "Second");
@@ -211,21 +211,6 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = second, DueDate = EARLIER }, Ct);
         await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = second, DueDate = REQUESTED }, Ct);
         await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = second, DueDate = MUCH_LATER }, Ct);
-
-        ProjectDetail pushedOnly = await _mona.Projects.GetProjectAsync(new ProjectQuery
-        {
-            ProjectId = _project,
-            MinManualPushCount = 1,
-        }, Ct);
-        Assert.Equal([second], pushedOnly.Sections[0].Tasks.Select(row => row.Id).ToArray());
-
-        ProjectDetail inRange = await _mona.Projects.GetProjectAsync(new ProjectQuery
-        {
-            ProjectId = _project,
-            OriginalDueFrom = EARLIER,
-            OriginalDueTo = EARLIER,
-        }, Ct);
-        Assert.Equal([second], inRange.Sections[0].Tasks.Select(row => row.Id).ToArray());
 
         ProjectDetail sortedByOriginal = await _mona.Projects.GetProjectAsync(new ProjectQuery
         {
