@@ -40,6 +40,9 @@ public sealed class FilterCondition
             ? Math.Clamp(number, int.MinValue, int.MaxValue)
             : null;
 
+    /// <summary>The ids the values name, <see cref="FilterValues.ME" /> and what is no id left out.</summary>
+    public List<long> NamedIds() => Values.Where(value => value != FilterValues.ME).Select(value => long.TryParse(value, out long id) ? (long?)id : null).OfType<long>().ToList();
+
     /// <summary>The values as names of <typeparamref name="T" />.</summary>
     public List<T> Named<T>() where T : struct, Enum => Values.Select(Enum.Parse<T>).ToList();
 

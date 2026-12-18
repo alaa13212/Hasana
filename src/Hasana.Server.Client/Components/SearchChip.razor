@@ -1,0 +1,22 @@
+<span class="@($"badge h-6 max-w-44 shrink gap-1 ps-2 pe-0.5 {Class}")">
+    <span class="truncate">@ChildContent</span>
+    <ActionButton Class="btn-ghost btn-circle btn-xs size-5 min-h-0" Icon="IconName.Close" Text="@RemoveLabel" AriaLabel="@RemoveLabel" OnClick="OnRemove"/>
+</span>
+
+@code {
+    /// <summary>The chip's words.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>What a screen reader calls the button that takes the chip off.</summary>
+    [Parameter, EditorRequired]
+    public string RemoveLabel { get; set; } = string.Empty;
+
+    /// <summary>Classes added to the chip's badge, such as <c>badge-primary</c>.</summary>
+    [Parameter]
+    public string Class { get; set; } = string.Empty;
+
+    /// <summary>Runs when the person takes the chip off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnRemove { get; set; }
+}

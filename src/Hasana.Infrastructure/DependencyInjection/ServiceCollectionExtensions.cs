@@ -136,6 +136,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<ISearchService, SearchService>();
+        services.AddScoped<ISearchSuggester, SearchSuggester>();
+        services.AddScoped<ISearchNamer, SearchNamer>();
         services.AddScoped<IAdminSignInLinkService, AdminSignInLinkService>();
         services.AddScoped<ISignInProviderService, SignInProviderService>();
         services.AddScoped<IAuthenticatorCodeChecks, AuthenticatorCodeChecks>();

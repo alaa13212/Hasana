@@ -55,7 +55,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
 
         Assert.Equal([tasks, projects, teams, people], page.FindAll("section h2").Select(heading => heading.TextContent));
         Assert.Equal(["7", "1", "1", "1"], page.FindAll("section .badge-ghost").Select(badge => badge.TextContent));
@@ -79,7 +79,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
 
         Assert.Contains("task-done", page.Find("#search-task-22").ClassList);
         Assert.DoesNotContain("task-done", page.Find("#search-task-21").ClassList);
@@ -93,7 +93,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig", SearchKind.Task));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig", Kind: SearchKind.Task)));
 
         Assert.Equal(SearchKind.Task, Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default))).Kind);
         Assert.Empty(page.FindAll("#search-task-all"));
@@ -110,7 +110,7 @@ public sealed class SearchPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Refuse<ISearchService>(service => service.SearchAsync(default!, default), Refusal.SearchTooLong);
 
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf(new string('a', SearchForm.MAX_TEXT_LENGTH + 1)));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery(new string('a', SearchForm.MAX_TEXT_LENGTH + 1))));
 
         Assert.Equal(message, page.Find("[role=alert]").TextContent);
         Assert.DoesNotContain(code == "en" ? "Loading" : "جار", page.Markup);
@@ -122,13 +122,13 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
         TaskCompletionSource<SearchResults> first = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
         TaskCompletionSource<SearchResults> second = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
-        navigation.NavigateTo(SearchPage.PathOf("rigs"));
-        navigation.NavigateTo(SearchPage.PathOf("rigsx"));
+        navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rigs")));
+        navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rigsx")));
         first.SetResult(SearchResults.Empty);
 
         Assert.Empty(page.FindAll("#search-empty"));
@@ -140,10 +140,10 @@ public sealed class SearchPageTests : LocalisedContextBase
     public void The_results_stay_until_the_next_ones_arrive()
     {
         UseLanguage("en");
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig"));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
         TaskCompletionSource<SearchResults> next = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
 
-        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.PathOf("rigs"));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchAddress.Write(new SearchQuery("rigs")));
 
         Assert.Equal("Set up the rig", page.Find("#search-task-21 a").TextContent);
         Assert.DoesNotContain("Loading", page.Markup);
@@ -156,10 +156,10 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("zzz"));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("zzz")));
         TaskCompletionSource<SearchResults> next = Server.HoldNext<ISearchService, SearchResults>(service => service.SearchAsync(default!, default));
 
-        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.PathOf("rig"));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchAddress.Write(new SearchQuery("rig")));
 
         Assert.Empty(page.FindAll("#search-empty"));
         next.SetResult(FOUND);
@@ -172,7 +172,7 @@ public sealed class SearchPageTests : LocalisedContextBase
         UseLanguage("en");
         FakeTimeProvider clock = new();
         Services.AddSingleton<TimeProvider>(clock);
-        Show(SearchPage.PathOf("rig", SearchKind.Task));
+        Show(SearchAddress.Write(new SearchQuery("rig", Kind: SearchKind.Task)));
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
         box.Find("#search-box").Input("rigs");
@@ -189,7 +189,7 @@ public sealed class SearchPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
 
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("zzz"));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("zzz")));
 
         Assert.Equal(message, page.Find("#search-empty").TextContent);
         Assert.Empty(page.FindAll("section"));
@@ -200,7 +200,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf("rig", null, 21));
+        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf(new SearchQuery("rig"), 21));
 
         Assert.Equal("Set up the rig", page.Find("#task-pane #task-name").GetAttribute("value"));
         Assert.Equal("true", page.Find("#search-task-21 a").GetAttribute("aria-current"));
@@ -215,7 +215,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        AssertFitsAPhone(Show(SearchPage.PathOf("rig")));
+        AssertFitsAPhone(Show(SearchAddress.Write(new SearchQuery("rig"))));
     }
 
     [Theory]
@@ -275,7 +275,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
-        navigation.NavigateTo(SearchPage.PathOf("hero banner"));
+        navigation.NavigateTo(SearchAddress.Write(new SearchQuery("hero banner")));
 
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 

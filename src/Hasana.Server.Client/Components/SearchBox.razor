@@ -1,36 +1,64 @@
+@using Hasana.Application.Filtering
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
 @inject NavigationManager Navigation
+@inject ISearchService Searching
 @inject IStringLocalizer<Strings> Localizer
 @inject TimeProvider Clock
 @implements IDisposable
 
-<div class="relative flex w-full max-w-lg justify-center" @onkeydown="CloseOnEscape">
-    <form role="search" class="@($"w-full {(_isPanelOpen ? "relative z-20" : null)}")" @onsubmit="Search">
-        <label class="input input-sm w-full rounded-full bg-base-200">
+<div class="relative flex w-full max-w-lg justify-center" @onkeydown="OnKeyDown">
+    <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}")" @onsubmit="Submit">
+        <label class="input input-sm h-auto min-h-8 w-full flex-wrap gap-1 rounded-3xl bg-base-200 py-0.5">
             <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
-            <input id="search-box" type="search" class="grow" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
+            <SearchChips Scope="Scope" Where="Where" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveCondition="RemoveCondition" OnClearFilter="ClearFilter"/>
+            <input id="search-box" type="search" class="w-auto min-w-20 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
                    aria-label="@Localizer["Search"]" value="@_text" @oninput="Typed" @onclick="Open"/>
         </label>
     </form>
-    @if (_isPanelOpen)
+    @if (IsOverlaid)
     {
         <MenuBackdrop OnClick="Close"/>
-        <div id="search-panel" class="search-panel z-20 flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
-            <ReadyFilterLinks Text="@_text"/>
-            <FilterBuilder Id="search-filter" Text="@_draft" TextChanged="Draft" IsOpenAtFirst="true"/>
-            <ActionButton Id="search-panel-apply" Class="btn-primary btn-sm self-end" Text="@Localizer["FilterShowResults"]" IsDisabled="_draft is null" OnClick="Apply"/>
-        </div>
+        @if (_suggestions.Active is { } active)
+        {
+            @if (_suggestions.IsLoaded)
+            {
+                <SearchSuggestionList Items="_suggestions.Items" Highlighted="_suggestions.Highlighted" Typed="@active.Value" OnPick="Pick"/>
+            }
+        }
+        else
+        {
+            <div id="search-panel" class="search-panel z-20 flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
+                <ReadyFilterLinks Text="@_text" Scope="Scope"/>
+                <FilterBuilder Id="search-filter" Text="@_draft" TextChanged="Draft" IsOpenAtFirst="true"/>
+                <ActionButton Id="search-panel-apply" Class="btn-primary btn-sm self-end" Text="@Localizer["FilterShowResults"]" IsDisabled="_draft is null" OnClick="Apply"/>
+            </div>
+        }
     }
 </div>
 
 @code {
     private static readonly TimeSpan TYPING_PAUSE = TimeSpan.FromMilliseconds(300);
 
+    private SearchNameLookup _names = null!;
+    private SearchValueSuggestions _suggestions = null!;
+    private SearchQuery _query = new(string.Empty);
     private string _text = string.Empty;
     private string? _draft;
     private bool _isPanelOpen;
+    private SearchScope? _place;
+    private bool _isPlaceDismissed;
     private CancellationTokenSource? _typing;
+
+    private IReadOnlyDictionary<string, SearchOperator> OperatorNames => SearchOperatorNames.Of(Localizer);
+
+    private bool IsSearching => SearchPage.IsSearching(Navigation);
+
+    private SearchScope? Scope => IsSearching ? _query.Scope : _isPlaceDismissed ? null : _place;
+
+    private FilterGroup? Where => IsSearching ? _query.Where : null;
+
+    private bool IsOverlaid => _isPanelOpen || _suggestions.IsShown;
 
     public void Dispose()
     {
@@ -40,25 +68,42 @@
 
     protected override void OnInitialized()
     {
+        _names = new SearchNameLookup(Searching);
+        _suggestions = new SearchValueSuggestions(Searching, Localizer);
         Navigation.LocationChanged += ReadLocation;
         ReadLocation(this, new LocationChangedEventArgs(Navigation.Uri, false));
     }
 
-    /// <summary>Shows the words the address searches for, and nothing once another page is open.</summary>
+    /// <summary>Shows the words, filter and scope the address searches by, and the place of the page open when it is none of them.</summary>
     private void ReadLocation(object? sender, LocationChangedEventArgs args)
     {
-        _text = SearchPage.IsSearching(Navigation) ? SearchPage.TextOf(Navigation) : string.Empty;
+        _query = SearchPage.QueryOf(Navigation) ?? new SearchQuery(string.Empty);
+        _text = _query.Text;
+        SearchScope? place = IsSearching ? null : Navigation.PlaceOf();
+        if (place != _place)
+            _isPlaceDismissed = false;
+
+        _place = place;
         _isPanelOpen = false;
         _draft = null;
+        _suggestions.Clear();
         StateHasChanged();
+        _ = InvokeAsync(NameChipsAsync);
     }
 
-    /// <summary>Searches once typing has paused.</summary>
+    private async Task NameChipsAsync()
+    {
+        if (await _names.LoadAsync(Where, Scope))
+            StateHasChanged();
+    }
+
+    /// <summary>Searches once typing has paused, or suggests values while an operator is being typed.</summary>
     private async Task Typed(ChangeEventArgs args)
     {
         _text = args.Value?.ToString() ?? string.Empty;
         CancelTyping();
         _typing = new CancellationTokenSource();
+        _suggestions.Start(SearchOperators.Tokens(_text, OperatorNames).LastOrDefault(token => token.End == _text.Length));
         try
         {
             await Task.Delay(TYPING_PAUSE, Clock, _typing.Token);
@@ -68,30 +113,80 @@
             return;
         }
 
-        Search();
+        if (_suggestions.Active is not { } active)
+            Search(false);
+        else
+            await SuggestAsync(active);
     }
 
-    /// <summary>Searches now for the words in the box, keeping the kind the page shows.</summary>
-    private void Search()
+    private async Task SuggestAsync(SearchToken token)
+    {
+        if (await _suggestions.LoadAsync(token, Scope))
+            StateHasChanged();
+    }
+
+    /// <summary>Searches now for the words in the box, the operators typed in them whose value needs no lookup becoming chips.</summary>
+    private void Search(bool isFinal)
     {
         CancelTyping();
-        Navigation.NavigateTo(SearchPage.PathOf(_text, SearchPage.KindOf(Navigation)).WithFilter(SearchPage.FilterOf(Navigation)), replace: SearchPage.IsSearching(Navigation));
+        SearchTyped typed = isFinal ? SearchOperators.Extract(_text, OperatorNames) : SearchOperators.ExtractSettled(_text, OperatorNames);
+        Show(new SearchQuery(typed.Words, typed.Within(_draft is null ? Where : FilterAddress.Read(_draft)), Scope, _query.Kind));
     }
 
-    /// <summary>Opens the builder under the box, on every page but the search page, which shows its own.</summary>
-    private void Open() => _isPanelOpen = !SearchPage.IsSearching(Navigation);
+    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query), replace: IsSearching);
 
-    private void Close() => _isPanelOpen = false;
-
-    private void CloseOnEscape(KeyboardEventArgs args)
+    private void Submit()
     {
-        if (args.Key == "Escape")
+        if (_suggestions.HighlightedItem is { } highlighted)
+            Pick(highlighted);
+        else
+            Search(true);
+    }
+
+    /// <summary>Makes a chip of the value picked, taking the operator typed out of the words.</summary>
+    private void Pick(SuggestedValue value)
+    {
+        string words = _suggestions.Active is { } active ? SearchOperators.Without(_text, active) : _text;
+        CancelTyping();
+        Show(new SearchQuery(words, (Where ?? new FilterGroup()).With([value.Condition]), Scope, _query.Kind));
+    }
+
+    private void RemoveScope()
+    {
+        if (IsSearching)
+            Show(_query with { Scope = null });
+        else
+            _isPlaceDismissed = true;
+    }
+
+    private void RemoveCondition(int index)
+    {
+        FilterGroup rest = new() { IsAny = Where!.IsAny, Conditions = Where.Conditions.Where((_, at) => at != index).ToList() };
+        Show(_query with { Where = rest.Conditions.Count == 0 ? null : rest });
+    }
+
+    private void ClearFilter() => Show(_query with { Where = null });
+
+    /// <summary>Opens the builder under the box, on every page but the search page, which shows its own.</summary>
+    private void Open() => _isPanelOpen = !IsSearching;
+
+    private void Close()
+    {
+        _isPanelOpen = false;
+        _suggestions.Clear();
+    }
+
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == KeyNames.ESCAPE)
             Close();
+        else if (args.Key is KeyNames.ARROW_DOWN or KeyNames.ARROW_UP)
+            _suggestions.Move(args.Key == KeyNames.ARROW_UP);
     }
 
     private void Draft(string? filter) => _draft = filter;
 
-    private void Apply() => Navigation.NavigateTo(SearchPage.PathOf(_text).WithFilter(_draft));
+    private void Apply() => Search(true);
 
     private void CancelTyping()
     {

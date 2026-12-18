@@ -3759,6 +3759,75 @@
   <data name="FilterUnavailable" xml:space="preserve">
     <value>No longer available</value>
   </data>
+  <data name="SearchOperatorAssignee" xml:space="preserve">
+    <value>assignee</value>
+  </data>
+  <data name="SearchOperatorRequester" xml:space="preserve">
+    <value>requester</value>
+  </data>
+  <data name="SearchOperatorFollower" xml:space="preserve">
+    <value>follower</value>
+  </data>
+  <data name="SearchOperatorReviewer" xml:space="preserve">
+    <value>reviewer</value>
+  </data>
+  <data name="SearchOperatorTeam" xml:space="preserve">
+    <value>team</value>
+  </data>
+  <data name="SearchOperatorProject" xml:space="preserve">
+    <value>project</value>
+  </data>
+  <data name="SearchOperatorSection" xml:space="preserve">
+    <value>section</value>
+  </data>
+  <data name="SearchOperatorTag" xml:space="preserve">
+    <value>tag</value>
+  </data>
+  <data name="SearchOperatorIs" xml:space="preserve">
+    <value>is</value>
+  </data>
+  <data name="SearchOperatorDue" xml:space="preserve">
+    <value>due</value>
+  </data>
+  <data name="SearchValueOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="SearchValueDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="SearchScopeKindProject" xml:space="preserve">
+    <value>In project: {0}</value>
+  </data>
+  <data name="SearchScopeKindTeam" xml:space="preserve">
+    <value>In team: {0}</value>
+  </data>
+  <data name="SearchScopeKindIntake" xml:space="preserve">
+    <value>In Intake: {0}</value>
+  </data>
+  <data name="SearchPrivate" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="SearchChipRemove" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="SearchChipGroup" xml:space="preserve">
+    <value>Advanced filter ({0})</value>
+  </data>
+  <data name="SearchSuggestions" xml:space="preserve">
+    <value>Suggestions</value>
+  </data>
+  <data name="SearchNoMatch" xml:space="preserve">
+    <value>Nothing matches “{0}”. It is searched as words.</value>
+  </data>
+  <data name="SearchOperatorNotPicked" xml:space="preserve">
+    <value>“{0}” was searched as words. Pick a match from the list to filter by it.</value>
+  </data>
+  <data name="SearchHintOperators" xml:space="preserve">
+    <value>Try assignee:me, is:open or due:today.</value>
+  </data>
+  <data name="CopySearchLink" xml:space="preserve">
+    <value>Copy link</value>
+  </data>
   <data name="AsanaMappingProjects" xml:space="preserve">
     <value>Projects and teams</value>
   </data>

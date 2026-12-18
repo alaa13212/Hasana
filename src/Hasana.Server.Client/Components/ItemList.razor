@@ -11,7 +11,7 @@ else if (Items.Count == 0)
 }
 else
 {
-    <ul id="@Id" class="@(IsPlain ? "list list-plain" : "list rounded-box border border-base-300 bg-base-100")" data-drop-list="@(DragId is null ? null : "true")">
+    <ul id="@Id" aria-label="@Label" class="@(IsPlain ? "list list-plain" : "list rounded-box border border-base-300 bg-base-100")" data-drop-list="@(DragId is null ? null : "true")">
         @foreach (TItem item in Items)
         {
             <li @key="KeyOf(item)" id="@ItemId?.Invoke(item)" data-drag-id="@(DragId is null ? null : DragId(item))" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
@@ -25,6 +25,10 @@ else
     /// <summary>The list's element id; null for none.</summary>
     [Parameter]
     public string? Id { get; set; }
+
+    /// <summary>What a screen reader calls the list; null for none.</summary>
+    [Parameter]
+    public string? Label { get; set; }
 
     /// <summary>The items, in the order they are listed; null while they load.</summary>
     [Parameter, EditorRequired]

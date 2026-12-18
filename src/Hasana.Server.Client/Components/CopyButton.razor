@@ -1,0 +1,29 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserClipboard Clipboard
+@inject IStringLocalizer<Strings> Localizer
+
+<ActionButton Id="@Id" Class="@Class" Text="@(_isCopied ? Localizer["Copied"] : Text)" OnClick="CopyAsync"/>
+
+@code {
+    private bool _isCopied;
+
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words on the button until it has copied.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The text put on the clipboard.</summary>
+    [Parameter, EditorRequired]
+    public string Link { get; set; } = string.Empty;
+
+    /// <summary>The daisyUI button classes beside <c>btn</c>.</summary>
+    [Parameter]
+    public string Class { get; set; } = string.Empty;
+
+    protected override void OnParametersSet() => _isCopied = false;
+
+    private async Task CopyAsync() => _isCopied = await Clipboard.CopyAsync(Link);
+}
