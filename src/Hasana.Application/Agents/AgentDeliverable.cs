@@ -1,5 +1,7 @@
 using Hasana.Domain.Reviews;
 
+// ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
+
 namespace Hasana.Application.Agents;
 
 /// <summary>A deliverable of a task's review, how it stands, its current round and what is attached to it.</summary>

@@ -1,3 +1,5 @@
+// ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
+
 namespace Hasana.Application.Agents;
 
 /// <summary>A comment as an agent reads it: its Markdown, with the Mentions and inline attachments named as the agent's person may read them now.</summary>

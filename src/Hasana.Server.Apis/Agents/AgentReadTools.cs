@@ -16,11 +16,11 @@ internal sealed class AgentReadTools(IAgentReader reader)
 
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
     [Description("Finds tasks, projects, teams and people. The query is the words with typed operators such as assignee:me, or the query string of a Hasana search link (q, filter, scope). " +
-                 "Without a kind it shows the first few of each; with one it lists up to 100 of that kind, 50 at a time, with a cursor for the next page.")]
+                 "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page.")]
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Lists tasks by a search query as search takes it (up to 100 matches), or the tasks of a project, alone or with one of its sections. 50 at a time, with a cursor for the next page.")]
+    [Description("Lists tasks by a search query as search takes it, or the tasks of a project, alone or with one of its sections. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
 
     [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]

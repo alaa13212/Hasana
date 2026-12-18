@@ -3,7 +3,6 @@ using Hasana.Application.Agents;
 using Hasana.Application.Comments;
 using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
@@ -14,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IMyWorkService myWork) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -45,61 +44,69 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     public async Task<AgentSearchResults> SearchAsync(AgentSearchRequest request, CancellationToken cancellationToken)
     {
         SearchQuery query = AgentSearchQueries.Read(request.Query);
-        SearchResults found = await search.SearchAsync((query with { Kind = request.Kind ?? query.Kind }).ToForm(), cancellationToken);
+        SearchKind? kind = request.Kind ?? query.Kind;
+        int offset = AgentCursor.Read(request.Cursor);
+        if (kind is null && offset > 0)
+            throw new RefusedException(Refusal.InvalidAgentPage);
+
+        SearchForm form = (query with { Kind = kind }).ToForm();
+        if (kind is not null)
+            (form.Offset, form.Count) = (offset, AgentPage<AgentTaskRow>.SIZE);
+
+        SearchResults found = await search.SearchAsync(form, cancellationToken);
+        int? pagedFrom = kind is null ? null : offset;
         return new AgentSearchResults(
-            AgentPage<AgentTaskRow>.Of(found.Tasks.Items.Select(AgentTaskRow.From).ToList(), request.Cursor),
-            Named(found.Projects.Items.Select(project => new AgentNamed(project.Id, project.Name)), request.Cursor),
-            Named(found.Teams.Items.Select(team => new AgentNamed(team.Id, team.Name)), request.Cursor),
-            Named(found.People.Items.Select(person => new AgentNamed(person.Id, person.Name)), request.Cursor));
+            PageOf(Show(found.Tasks, AgentTaskRow.From), pagedFrom),
+            PageOf(Show(found.Projects, project => new AgentNamed(project.Id, project.Name)), pagedFrom),
+            PageOf(Show(found.Teams, team => new AgentNamed(team.Id, team.Name)), pagedFrom),
+            PageOf(Show(found.People, person => new AgentNamed(person.Id, person.Name)), pagedFrom));
     }
 
     public async Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Query) && request.ProjectId is { } projectId)
-            return await ListProjectAsync(new ProjectListing(projectId, request.SectionId), request.Cursor, cancellationToken);
-
         if (string.IsNullOrWhiteSpace(request.Query) && request.ProjectId is null)
             throw new RefusedException(Refusal.AgentListNeedsProjectOrQuery);
 
         SearchQuery query = AgentSearchQueries.Read(request.Query ?? string.Empty);
         SearchScope? scope = query.Scope ?? (request.ProjectId is { } id ? new SearchScope(SearchScopeKind.Project, id) : null);
         FilterGroup? where = request.SectionId is { } sectionId ? (query.Where ?? new FilterGroup()).With([SectionCondition(sectionId)]) : query.Where;
-        SearchResults found = await search.SearchAsync((query with { Where = where, Scope = scope, Kind = SearchKind.Task }).ToForm(), cancellationToken);
-        return AgentPage<AgentTaskRow>.Of(found.Tasks.Items.Select(AgentTaskRow.From).ToList(), request.Cursor);
+        int offset = AgentCursor.Read(request.Cursor);
+        SearchForm form = (query with { Where = where, Scope = scope, Kind = SearchKind.Task }).ToForm();
+        (form.Offset, form.Count) = (offset, AgentPage<AgentTaskRow>.SIZE);
+        SearchResults found = await search.SearchAsync(form, cancellationToken);
+        return PageOf(Show(found.Tasks, AgentTaskRow.From), offset);
     }
 
     public async Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest request, CancellationToken cancellationToken)
     {
         SearchQuery query = AgentSearchQueries.Read(request.Query ?? string.Empty);
-        MyTasks mine = await myWork.GetMyTasksAsync(new MyTasksQuery { Where = query.Where }, cancellationToken);
+        int offset = AgentCursor.Read(request.Cursor);
+        MyTasks mine = await myWork.GetMyTasksAsync(new MyTasksQuery { Where = query.Where, Offset = offset, Count = AgentPage<AgentTaskRow>.SIZE + 1 }, cancellationToken);
         List<AgentTaskRow> rows =
         [
-            .. mine.YourMove.Select(row => AgentTaskRow.From(row, nameof(MyTasks.YourMove))),
-            .. mine.WaitingOnOthers.Select(row => AgentTaskRow.From(row, nameof(MyTasks.WaitingOnOthers))),
-            .. mine.CompletedThisWeek.Select(row => AgentTaskRow.From(row, nameof(MyTasks.CompletedThisWeek))),
+            .. PartOf(mine.YourMove, AgentMyTasksPart.YourMove),
+            .. PartOf(mine.WaitingOnOthers, AgentMyTasksPart.WaitingOnOthers),
+            .. PartOf(mine.CompletedThisWeek, AgentMyTasksPart.CompletedThisWeek),
         ];
-        return AgentPage<AgentTaskRow>.Of(rows, request.Cursor);
+        bool hasMore = rows.Count > AgentPage<AgentTaskRow>.SIZE;
+        return new AgentPage<AgentTaskRow>(rows.Take(AgentPage<AgentTaskRow>.SIZE).ToList(), hasMore ? (offset + AgentPage<AgentTaskRow>.SIZE).ToString(CultureInfo.InvariantCulture) : null);
     }
+
+    private static IEnumerable<AgentTaskRow> PartOf(IEnumerable<MyTaskRow> rows, AgentMyTasksPart part) => rows.Select(row => AgentTaskRow.From(row.Task, null) with { Part = part });
+
+    private static SearchGroup<TOut> Show<TIn, TOut>(SearchGroup<TIn> group, Func<TIn, TOut> show) => new(group.Items.Select(show).ToList(), group.Total);
+
+    /// <summary>The page <paramref name="group" /> is, from <paramref name="offset" /> leading on to the next; with no offset it only says how many there are.</summary>
+    private static AgentPage<T> PageOf<T>(SearchGroup<T> group, int? offset) =>
+        offset is { } from ? AgentPage<T>.At(group.Items, new AgentSlice(from, group.Total)) : new AgentPage<T>(group.Items, null, group.Total);
 
     private static FilterCondition SectionCondition(long sectionId) =>
         new() { Field = FilterField.Section, Operator = FilterOperator.Is, Values = [sectionId.ToString(CultureInfo.InvariantCulture)] };
-
-    private static AgentPage<AgentNamed> Named(IEnumerable<AgentNamed> items, string? cursor) => AgentPage<AgentNamed>.Of(items.ToList(), cursor);
 
     private static AgentDeliverable ToDeliverable(DeliverableView deliverable)
     {
         ReviewRoundView? round = deliverable.Rounds.MaxBy(candidate => candidate.Number);
         return new AgentDeliverable(deliverable.Id, deliverable.Name, deliverable.Outcome, round?.Number, deliverable.CanAttach, (round?.Attachments ?? []).Select(AgentAttachment.From).ToList());
-    }
-
-    private async Task<AgentPage<AgentTaskRow>> ListProjectAsync(ProjectListing listing, string? cursor, CancellationToken cancellationToken)
-    {
-        ProjectDetail project = await projects.GetProjectAsync(new ProjectQuery { ProjectId = listing.ProjectId }, cancellationToken);
-        List<AgentTaskRow> rows = project.Sections
-            .Where(section => listing.SectionId is null || section.Id == listing.SectionId)
-            .SelectMany(section => section.Tasks.Select(task => AgentTaskRow.From(task, project.Name) with { Group = section.Name }))
-            .ToList();
-        return AgentPage<AgentTaskRow>.Of(rows, cursor);
     }
 
     private async Task<IReadOnlyList<AgentComment>> ReadCommentsAsync(TaskDetail task, CancellationToken cancellationToken)
@@ -116,6 +123,4 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
 
         return read;
     }
-
-    private readonly record struct ProjectListing(long ProjectId, long? SectionId);
 }

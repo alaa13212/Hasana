@@ -15,6 +15,12 @@ public interface IAgentWriter
     /// <summary>Changes what the update names of a task, each as the app would.</summary>
     Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken);
 
+    /// <summary>Changes a task's Due date as <see cref="Tasks.ITaskService.ChangeDueDateAsync" /> does.</summary>
+    Task ChangeDueDateAsync(Tasks.ChangeDueDateForm form, CancellationToken cancellationToken);
+
+    /// <summary>Marks a task Done, or To do when <paramref name="isCompleted" /> is false, as <see cref="Tasks.ITaskService.SetStatusAsync" /> does.</summary>
+    Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken);
+
     /// <summary>Adds a comment with its files and links, and answers its id.</summary>
     Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken);
 

@@ -1,43 +1,41 @@
 using System.ComponentModel;
 using Hasana.Application.Agents;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Tasks;
 using ModelContextProtocol.Server;
 
 namespace Hasana.Server.Apis.Agents;
 
 /// <summary>The tools that change things, each exactly as the agent's person could in the app; a connection that may only read gets none.</summary>
 [McpServerToolType]
-internal sealed class AgentWriteTools(IAgentWriter writer, ITaskService tasks)
+internal sealed class AgentWriteTools(IAgentWriter writer)
 {
     [McpServerTool(Name = "create_task", Title = "Create a task", UseStructuredContent = true)]
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
-                 "Give requestToTeamId to ask a team for the work: the task then waits in its Intake. Files (name and Base64 content) and http or https links are attached to it, " +
+                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
                  "under the size limit and the malware scan of the app.")]
     public async Task<CreatedItem> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => new(await writer.CreateTaskAsync(task, cancellationToken));
 
     [McpServerTool(Name = "create_subtasks", Title = "Create subtasks", UseStructuredContent = true)]
-    [Description("Creates subtasks under a task in the order sent, in a section among its subtasks if given: last by default, first with isAtStart, or after the subtask afterSubtaskId.")]
+    [Description("Creates subtasks under a task in the order sent, in a section among its subtasks if given: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId.")]
     public async Task<CreatedSubtasks> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken) => new(await writer.CreateSubtasksAsync(subtasks, cancellationToken));
 
     [McpServerTool(Name = "move_subtask", Title = "Move a subtask")]
-    [Description("Moves a subtask to a section among its parent's subtasks (none for no section) and a place in it: last by default, first with isAtStart, or after the subtask afterSubtaskId.")]
+    [Description("Moves a subtask to a section among its parent's subtasks (none for no section) and a place in it: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId.")]
     public Task MoveSubtaskAsync(AgentSubtaskMove move, CancellationToken cancellationToken) => writer.MoveSubtaskAsync(move, cancellationToken);
 
     [McpServerTool(Name = "update_task", Title = "Update a task")]
     [Description("Changes a task's name, description, assignee, section, tags and custom field values; what you leave out stays. " +
                  "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
-                 "The assignee must be in the task's team; handing the task to another team is refused. sectionId 0 means no section.")]
+                 "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 
     [McpServerTool(Name = "change_due_date", Title = "Change the due date")]
     [Description("Changes a task's Due date, or clears it with no dueDate, with an optional preset reason and text.")]
-    public Task ChangeDueDateAsync(ChangeDueDateForm dueDate, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(dueDate, cancellationToken);
+    public Task ChangeDueDateAsync(ChangeDueDateForm dueDate, CancellationToken cancellationToken) => writer.ChangeDueDateAsync(dueDate, cancellationToken);
 
     [McpServerTool(Name = "set_completed", Title = "Complete or reopen a task")]
     [Description("Marks a task Done, or puts it back to To do with isCompleted false; a status a review or decision sets is refused.")]
-    public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) =>
-        tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = isCompleted ? WorkStatus.Done : WorkStatus.ToDo }, cancellationToken);
+    public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) => writer.SetCompletedAsync(taskId, isCompleted, cancellationToken);
 
     [McpServerTool(Name = "add_comment", Title = "Add a comment", UseStructuredContent = true)]
     [Description("Comments on a task as Markdown (Mentions are links such as [Huda](hasana:person/12)), with files (name and Base64 content) and http or https links; a comment may be only attachments.")]

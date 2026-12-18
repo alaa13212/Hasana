@@ -1,7 +1,6 @@
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
-using Hasana.Application.Validation;
 
 namespace Hasana.Infrastructure.Agents;
 
@@ -39,16 +38,12 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
 
     public async Task LinkAsync(AttachmentPlace place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken)
     {
-        foreach (NewLinkForm form in ValidatedFormsOf(place, links))
+        foreach (NewLinkForm form in LinkFormsOf(place, links))
             await attachments.AddLinkAsync(form, cancellationToken);
     }
 
-    public IReadOnlyList<NewLinkForm> ValidatedFormsOf(AttachmentPlace place, IReadOnlyList<AgentLink> links)
-    {
-        List<NewLinkForm> forms = links.Select(link => new NewLinkForm { Place = place, Url = link.Url, Name = link.Name ?? string.Empty }).ToList();
-        forms.ForEach(RefusalRules.Enforce);
-        return forms;
-    }
+    public IReadOnlyList<NewLinkForm> LinkFormsOf(AttachmentPlace place, IReadOnlyList<AgentLink> links) =>
+        links.Select(link => new NewLinkForm { Place = place, Url = link.Url, Name = link.Name ?? string.Empty }).ToList();
 
     private static DecodedFile Decode(AgentFile file)
     {

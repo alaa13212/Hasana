@@ -3816,4 +3816,7 @@
   <data name="RefusalAgentListNeedsProjectOrQuery" xml:space="preserve">
     <value>Name a project, or give a search query, to list tasks.</value>
   </data>
+  <data name="RefusalAgentHandOffNotAllowed" xml:space="preserve">
+    <value>An agent cannot hand a task to another team. Hand it off in Hasana, or ask its team.</value>
+  </data>
 </root>

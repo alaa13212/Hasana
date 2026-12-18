@@ -1,5 +1,8 @@
+using System.Globalization;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
+
+// ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
 
 namespace Hasana.Application.Agents;
 
@@ -11,7 +14,7 @@ public sealed record AgentFieldValue(long FieldId, string Name, CustomFieldKind 
 
     private static string? ValueOf(TaskFieldView view) => view.Kind switch
     {
-        CustomFieldKind.Number => view.Number?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        CustomFieldKind.Number => view.Number?.ToString(CultureInfo.InvariantCulture),
         CustomFieldKind.Dropdown => view.Options.FirstOrDefault(option => option.Id == view.OptionId)?.Name,
         _ => view.Text,
     };

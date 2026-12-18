@@ -176,16 +176,16 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         long section = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = _task, Name = "Sketches" }, Ct);
 
         long[] first = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "B", "C" } } })).Ids.ToArray();
-        long[] atStart = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "A1", "A2" }, isAtStart = true } })).Ids.ToArray();
-        long[] after = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "B1", "B2" }, afterSubtaskId = first[0] } })).Ids.ToArray();
+        long[] atStart = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "A1", "A2" }, place = new { isAtStart = true } } })).Ids.ToArray();
+        long[] after = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "B1", "B2" }, place = new { afterSubtaskId = first[0] } } })).Ids.ToArray();
         await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, sectionId = section, names = new[] { "S1", "S2" } } });
 
         Assert.Equal(["A1", "A2", "B", "B1", "B2", "C"], await SubtaskNamesAsync(null));
         Assert.Equal(["S1", "S2"], await SubtaskNamesAsync(section));
         Assert.Equal(6, first.Length + atStart.Length + after.Length);
 
-        await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = first[1], isAtStart = true } });
-        await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = atStart[0], afterSubtaskId = first[1] } });
+        await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = first[1], place = new { isAtStart = true } } });
+        await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = atStart[0], place = new { afterSubtaskId = first[1] } } });
         await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = after[0], sectionId = section } });
 
         Assert.Equal(["C", "A1", "A2", "B", "B2"], await SubtaskNamesAsync(null));
@@ -200,9 +200,10 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         AgentTask seen = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
         await _mona.DescribeAsync(_task, "Someone else's edit.");
 
-        CallToolResult stale = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, description = "Mine.", previousDescription = seen.Description } }), cancellationToken: Ct);
+        CallToolResult stale = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, name = "Renamed", description = "Mine.", previousDescription = seen.Description } }), cancellationToken: Ct);
         Assert.True(stale.IsError);
         Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
+        Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
 
         AgentTask fresh = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
         await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "Mine.", previousDescription = fresh.Description } });
@@ -242,6 +243,63 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_search_pages_through_every_match_past_a_hundred_and_list_my_tasks_pages_too()
+    {
+        long project = await _mona.CreateProjectAsync("Bulk", _art);
+        for (int index = 1; index <= 120; index++)
+            await _mona.AssignAsync(await _mona.QuickAddAsync(project, $"Bulk {index:000}"), _huda.Id);
+
+        await using McpClient agent = await OpenAsync(_huda, AgentAccess.ReadOnly);
+        List<long> reached = new();
+        string? cursor = null;
+        do
+        {
+            AgentSearchResults page = await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query = "Bulk", kind = "Task", cursor } });
+            reached.AddRange(page.Tasks.Items.Select(row => row.Id));
+            cursor = page.Tasks.NextCursor;
+            Assert.Equal(120, page.Tasks.Total);
+        }
+        while (cursor is not null);
+
+        List<long> mine = new();
+        cursor = null;
+        do
+        {
+            AgentPage<AgentTaskRow> page = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_my_tasks", new { mine = new { cursor } });
+            Assert.True(page.Items.Count <= 50);
+            mine.AddRange(page.Items.Select(row => row.Id));
+            cursor = page.NextCursor;
+        }
+        while (cursor is not null);
+
+        Assert.Equal(120, reached.Distinct().Count());
+        Assert.Equal(120, mine.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Handing_a_task_to_another_team_is_refused_with_a_reason_and_the_rest_of_the_call_is_undone()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, name = "Renamed", teamId = _air } }), cancellationToken: Ct);
+
+        Assert.Equal("Refused: AgentHandOffNotAllowed.", TextOf(refused));
+        Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
+    }
+
+    [Fact]
+    public async Task A_create_whose_team_request_is_refused_leaves_no_task_behind()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("create_task", Args(new { task = new { projectId = _project, name = "Bare task", requestToTeamId = 999_999 } }), cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        AgentPage<AgentTaskRow> listed = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = _project } });
+        Assert.DoesNotContain(listed.Items, row => row.Name == "Bare task");
+    }
+
+    [Fact]
     public async Task Search_and_list_tasks_take_typed_operators_and_list_my_tasks_the_persons_own()
     {
         await _mona.AssignAsync(_task, _huda.Id);
@@ -255,7 +313,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(_task, Assert.Single(mine.Items).Id);
         Assert.Equal(_task, Assert.Single(found.Tasks.Items).Id);
         AgentTaskRow row = Assert.Single(queue.Items);
-        Assert.Equal((_task, "YourMove"), (row.Id, row.Group));
+        Assert.Equal((_task, AgentMyTasksPart.YourMove), (row.Id, row.Part));
         Assert.Equal("Refused: AgentListNeedsProjectOrQuery.", TextOf(none));
     }
 

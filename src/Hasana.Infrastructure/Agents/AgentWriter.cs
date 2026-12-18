@@ -4,55 +4,56 @@ using Hasana.Application.Comments;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Application.Validation;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IAgentAttachments attachments) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
-        QuickAddForm form = new() { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name };
-        RefusalRules.Enforce(form);
-        RefusalRules.Enforce(new TaskDescriptionForm { Description = task.Description ?? string.Empty });
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
-        attachments.ValidatedFormsOf(new AttachmentPlace(), task.Links ?? []);
+        long id = 0;
+        await changes.ChangeTogetherAsync(async () =>
+        {
+            id = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name }, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(task.Description))
+                await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
 
-        long id = await tasks.QuickAddAsync(form, cancellationToken);
-        if (!string.IsNullOrWhiteSpace(task.Description))
-            await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
+            if (task.RequestToTeamId is { } teamId)
+                await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
 
-        if (task.RequestToTeamId is { } teamId)
-            await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
-
-        AttachmentPlace place = new() { TaskId = id };
-        await attachments.StoreAsync(place, files, cancellationToken);
-        await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
+            AttachmentPlace place = new() { TaskId = id };
+            await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
+            await attachments.StoreAsync(place, files, cancellationToken);
+        }, cancellationToken);
         return id;
     }
 
     public async Task<IReadOnlyList<long>> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken)
     {
-        List<NewSubtaskForm> forms = subtasks.Names.Select(name => new NewSubtaskForm { ParentId = subtasks.ParentId, SectionId = subtasks.SectionId, Name = name }).ToList();
-        forms.ForEach(RefusalRules.Enforce);
         IReadOnlyList<TaskRow> siblings = await SectionOfAsync(subtasks.ParentId, subtasks.SectionId, cancellationToken);
-        Neighbour? start = Locate(siblings, new Placement(subtasks.AfterSubtaskId, subtasks.IsAtStart, false));
-
+        AgentPlace place = subtasks.Place ?? new AgentPlace();
+        Neighbour? start = place.IsLast ? null : Locate(siblings, place);
         List<long> ids = new();
-        foreach (NewSubtaskForm form in forms)
-            ids.Add(await tasks.AddSubtaskAsync(form, cancellationToken));
-
-        if (start is null)
-            return ids;
-
-        Neighbour previous = start;
-        foreach (long id in ids)
+        await changes.ChangeTogetherAsync(async () =>
         {
-            await tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = id, SectionId = subtasks.SectionId, NeighbourId = previous.Id, IsAfterNeighbour = previous.IsAfter }, cancellationToken);
-            previous = new Neighbour(id, true);
-        }
+            ids.Clear();
+            foreach (string name in subtasks.Names)
+                ids.Add(await tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = subtasks.ParentId, SectionId = subtasks.SectionId, Name = name }, cancellationToken));
 
+            if (start is null)
+                return;
+
+            Neighbour previous = start;
+            foreach (long id in ids)
+            {
+                await tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = id, SectionId = subtasks.SectionId, NeighbourId = previous.Id, IsAfterNeighbour = previous.IsAfter }, cancellationToken);
+                previous = new Neighbour(id, true);
+            }
+        }, cancellationToken);
         return ids;
     }
 
@@ -61,50 +62,62 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         TaskDetail subtask = await tasks.GetTaskAsync(move.SubtaskId, cancellationToken);
         long parentId = subtask.ParentId ?? throw new RefusedException(Refusal.UnknownTask);
         IReadOnlyList<TaskRow> others = (await SectionOfAsync(parentId, move.SectionId, cancellationToken)).Where(row => row.Id != move.SubtaskId).ToList();
-        Neighbour? neighbour = Locate(others, new Placement(move.AfterSubtaskId, move.IsAtStart, true));
+        AgentPlace place = move.Place ?? new AgentPlace();
+        Neighbour? neighbour = place.IsLast ? others.Count == 0 ? null : new Neighbour(others[^1].Id, true) : Locate(others, place);
         await tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = move.SubtaskId, SectionId = move.SectionId, NeighbourId = neighbour?.Id, IsAfterNeighbour = neighbour?.IsAfter ?? false }, cancellationToken);
     }
 
     public async Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         TaskDetail task = await tasks.GetTaskAsync(update.TaskId, cancellationToken);
+        if (update.TeamId is { } teamId && teamId != task.AssigneeTeam?.Id)
+            throw new RefusedException(Refusal.AgentHandOffNotAllowed);
+
         TaskDescriptionForm? description = DescriptionOf(update);
-        TaskRenameForm? rename = update.Name is null ? null : new TaskRenameForm { TaskId = task.Id, Name = update.Name };
-        if (description is not null)
-            RefusalRules.Enforce(description);
-
-        if (rename is not null)
-            RefusalRules.Enforce(rename);
-
         AssignTaskForm? assign = await AssignmentOfAsync(task, update, cancellationToken);
         MoveTaskForm? move = HomeMoveOf(task, update);
         List<SetFieldValueForm> values = (update.Fields ?? []).Select(change => ValueOf(task, change)).ToList();
+        await changes.ChangeTogetherAsync(async () =>
+        {
+            if (update.Name is not null)
+                await tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task.Id, Name = update.Name }, cancellationToken);
 
-        if (rename is not null)
-            await tasks.RenameTaskAsync(rename, cancellationToken);
+            if (description is not null)
+                await tasks.DescribeTaskAsync(description, cancellationToken);
 
-        if (description is not null)
-            await tasks.DescribeTaskAsync(description, cancellationToken);
+            if (assign is not null)
+                await tasks.AssignTaskAsync(assign, cancellationToken);
 
-        if (assign is not null)
-            await tasks.AssignTaskAsync(assign, cancellationToken);
+            if (move is not null)
+                await homes.MoveTaskAsync(move, cancellationToken);
 
-        if (move is not null)
-            await homes.MoveTaskAsync(move, cancellationToken);
-
-        await ChangeTagsAsync(task, update, cancellationToken);
-        foreach (SetFieldValueForm value in values)
-            await fields.SetFieldValueAsync(value, cancellationToken);
+            await ChangeTagsAsync(task, update, cancellationToken);
+            foreach (SetFieldValueForm value in values)
+                await fields.SetFieldValueAsync(value, cancellationToken);
+        }, cancellationToken);
     }
+
+    public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
+
+    public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) =>
+        tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = isCompleted ? WorkStatus.Done : WorkStatus.ToDo }, cancellationToken);
 
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)
     {
-        AttachmentPlace place = new() { TaskId = comment.TaskId };
-        NewCommentForm form = new() { TaskId = comment.TaskId, Body = comment.Body ?? string.Empty, Links = attachments.ValidatedFormsOf(place, comment.Links ?? []).ToList() };
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(comment.Files ?? [], cancellationToken);
-        RefusalRules.Enforce(new NewCommentForm { TaskId = form.TaskId, Body = form.Body, Links = form.Links, AttachmentIds = files.Select(_ => 0L).ToList() });
-        form.AttachmentIds = (await attachments.StoreAsync(new AttachmentPlace { TaskId = comment.TaskId, IsForComment = true }, files, cancellationToken)).ToList();
-        return await comments.AddCommentAsync(form, cancellationToken);
+        long id = 0;
+        await changes.ChangeTogetherAsync(async () =>
+        {
+            NewCommentForm form = new()
+            {
+                TaskId = comment.TaskId,
+                Body = comment.Body ?? string.Empty,
+                Links = attachments.LinkFormsOf(new AttachmentPlace { TaskId = comment.TaskId }, comment.Links ?? []).ToList(),
+                AttachmentIds = (await attachments.StoreAsync(new AttachmentPlace { TaskId = comment.TaskId, IsForComment = true }, files, cancellationToken)).ToList(),
+            };
+            id = await comments.AddCommentAsync(form, cancellationToken);
+        }, cancellationToken);
+        return id;
     }
 
     public async Task AddAttachmentsAsync(NewAgentAttachments added, CancellationToken cancellationToken)
@@ -113,9 +126,12 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             throw new RefusedException(Refusal.InvalidAgentFile);
 
         AttachmentPlace place = new() { TaskId = added.TaskId, DeliverableId = added.DeliverableId, Round = added.Round };
-        attachments.ValidatedFormsOf(place, added.Links ?? []);
-        await attachments.StoreAsync(place, await attachments.DecodeAsync(added.Files ?? [], cancellationToken), cancellationToken);
-        await attachments.LinkAsync(place, added.Links ?? [], cancellationToken);
+        IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(added.Files ?? [], cancellationToken);
+        await changes.ChangeTogetherAsync(async () =>
+        {
+            await attachments.LinkAsync(place, added.Links ?? [], cancellationToken);
+            await attachments.StoreAsync(place, files, cancellationToken);
+        }, cancellationToken);
     }
 
     private static TaskDescriptionForm? DescriptionOf(AgentTaskUpdate update) => update.Description is null
@@ -127,13 +143,10 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             PreviousDescription = update.PreviousDescription ?? throw new RefusedException(Refusal.DescriptionChanged),
         };
 
-    private static Neighbour? Locate(IReadOnlyList<TaskRow> others, Placement placement) => placement switch
-    {
-        { AfterSubtaskId: { } after } => others.Any(row => row.Id == after) ? new Neighbour(after, true) : throw new RefusedException(Refusal.NeighbourNotInSection),
-        { IsAtStart: true } => others.Count == 0 ? null : new Neighbour(others[0].Id, false),
-        { IsLast: true } => others.Count == 0 ? null : new Neighbour(others[^1].Id, true),
-        _ => null,
-    };
+    /// <summary>The subtask <paramref name="place" /> puts a subtask next to, null when it goes first among none; <paramref name="place" /> is not last.</summary>
+    private static Neighbour? Locate(IReadOnlyList<TaskRow> others, AgentPlace place) => place.AfterSubtaskId is { } after
+        ? others.Any(row => row.Id == after) ? new Neighbour(after, true) : throw new RefusedException(Refusal.NeighbourNotInSection)
+        : others.Count == 0 ? null : new Neighbour(others[0].Id, false);
 
     private static MoveTaskForm? HomeMoveOf(TaskDetail task, AgentTaskUpdate update)
     {
@@ -189,12 +202,12 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         {
             if (choices.Offered.FirstOrDefault(tag => tag.Name.IsSameName(name)) is { } offered)
                 await tags.AddTagAsync(new AddTagForm { TaskId = task.Id, TagId = offered.Id }, cancellationToken);
+            else if (choices.NewTagProject is { } project)
+                await tags.AddNewTagAsync(new NewTaskTagForm { TaskId = task.Id, OpenedFromProjectId = project.Id, Name = name }, cancellationToken);
             else
-                await tags.AddNewTagAsync(new NewTaskTagForm { TaskId = task.Id, Name = name }, cancellationToken);
+                throw new RefusedException(Refusal.UnknownTag);
         }
     }
 
     private sealed record Neighbour(long Id, bool IsAfter);
-
-    private sealed record Placement(long? AfterSubtaskId, bool IsAtStart, bool IsLast);
 }

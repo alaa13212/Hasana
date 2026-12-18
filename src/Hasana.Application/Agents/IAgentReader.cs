@@ -11,7 +11,7 @@ public interface IAgentReader
     /// <summary>Finds as <see cref="Search.ISearchService.SearchAsync" /> does, for the query of a search link.</summary>
     Task<AgentSearchResults> SearchAsync(AgentSearchRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Lists tasks by a search query, or those of a project and a section; refuses with <see cref="Refusal.AgentListNeedsProjectOrQuery" />.</summary>
+    /// <summary>Lists, 50 at a time, tasks by a search query, or those of a project and a section; refuses with <see cref="Refusal.AgentListNeedsProjectOrQuery" />.</summary>
     Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest request, CancellationToken cancellationToken);
 
     /// <summary>The person's My Tasks, their move first, then what waits on others, then what they completed this week.</summary>
