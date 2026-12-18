@@ -2,8 +2,6 @@
 
 Hasana connects one OpenID Connect sign-in provider. This page connects Google Workspace, so people sign in with their work Google accounts. Without a provider, people sign in with a Password account.
 
-Google changes its console now and then, and the menu names below are from memory, not checked against Google's current documentation. Look in Google's own help for the nearest name: search for "OAuth consent screen" and "create OAuth client ID" in the Google Cloud documentation.
-
 ## What you need first
 
 - `Hasana__SecretKey` set on your install; Hasana refuses to connect a provider without it. See [Install](install.md#start-it).
@@ -22,11 +20,11 @@ https://hasana.example.com/sign-in/provider/callback
 
 In the [Google Cloud console](https://console.cloud.google.com), in the project your organisation uses for this:
 
-1. Open **APIs & Services**, then **OAuth consent screen** (called **Google Auth platform** in newer consoles). Set the user type, or **Audience**, to **Internal** so only accounts in your Workspace organisation can sign in. Fill in the app name and a support email.
-2. Open **Credentials** (**Clients** in newer consoles), then **Create credentials**, **OAuth client ID**.
+1. Open the [Google Auth Platform overview](https://console.developers.google.com/auth/overview) and press **Get started**. Fill in the app information (**App Name**, **User support email**), then set **Audience** to **Internal** so only accounts in your Workspace organisation can sign in, and add your contact email. Internal needs a project that belongs to a Google Cloud organisation; see [Google's guide to the Google Auth Platform](https://support.google.com/cloud/answer/15544987).
+2. Open **Clients** and press **Create client** ([Google's guide to OAuth clients](https://support.google.com/cloud/answer/15549257)).
 3. Choose the application type **Web application** and name it.
-4. Under **Authorized redirect URIs**, add the callback address from step 1, exactly.
-5. Create it. Google shows the **Client ID** and **Client secret**; copy both now, since Google may not show the secret again.
+4. Under **Authorized redirect URIs**, add the callback address from step 1, exactly. Google may take from 5 minutes to a few hours to apply a change.
+5. Press **Create**. Copy the **Client ID** and **Client secret** now: Google shows the full secret only once, and afterwards only its last four characters. If you lose it, add a new secret on the client's page.
 
 ## 3. Connect it in Hasana
 
@@ -53,4 +51,4 @@ Then press **Sign in with it now**, sign in as yourself, and only after that tur
 ## Leavers and teams
 
 - Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end access.
-- Choose **Managed in Hasana** under **Team source** unless you have checked that your Google ID tokens carry a groups claim; check Google's OpenID Connect documentation for the claims it sends.
+- Choose **Managed in Hasana** under **Team source** because Google's [list of ID token claims](https://developers.google.com/identity/openid-connect/reference) has no groups claim.
