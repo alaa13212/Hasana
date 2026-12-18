@@ -226,10 +226,12 @@
         catch (RefusedException refused)
         {
             _workspacesRefusal = refused.Reason;
+            _workspacesOfEnding = null;
         }
-        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _workspacesRefusal = Application.Refusals.Refusal.AsanaUnreachable;
+            _workspacesOfEnding = null;
         }
     }
 

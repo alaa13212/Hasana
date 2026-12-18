@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Application.Jobs;
@@ -189,7 +188,15 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     private async Task<IReadOnlyList<AsanaWorkspace>> ReadWorkspacesAsync(string token, CancellationToken cancellationToken)
     {
         JsonArray workspaces = await AskAsync(limit => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.WORKSPACES), limit), cancellationToken);
-        return workspaces.OfType<JsonObject>().Select(workspace => new AsanaWorkspace(workspace["gid"]!.GetValue<string>(), workspace["name"]!.GetValue<string>())).ToList();
+        try
+        {
+            return workspaces.OfType<JsonObject>().Select(workspace => new AsanaWorkspace(workspace["gid"]!.GetValue<string>(), workspace["name"]!.GetValue<string>())).ToList();
+        }
+        catch (Exception exception) when (exception is NullReferenceException or InvalidOperationException or FormatException)
+        {
+            logger.LogWarning(exception, "Asana import: Asana listed its workspaces in a shape Hasana does not read.");
+            throw new RefusedException(Refusal.AsanaUnreachable);
+        }
     }
 
     private async Task<AsanaImportView> ViewAsync(CancellationToken cancellationToken)
@@ -230,7 +237,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         {
             return secrets.Decrypt(import.Token);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or CryptographicException or FormatException or ArgumentException)
+        catch (Exception exception) when (UnreadableSecrets.Match(exception))
         {
             logger.LogWarning(exception, "Asana import: the saved token cannot be decrypted, so it is shown as refused. Check Hasana__SecretKey or save the token again.");
             throw new RefusedException(Refusal.AsanaTokenRefused);

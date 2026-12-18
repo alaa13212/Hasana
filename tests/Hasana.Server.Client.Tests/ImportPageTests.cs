@@ -1,5 +1,8 @@
 using Bunit;
 using Hasana.Application.Import;
+using Hasana.Application.LiveUpdates;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.Extensions.DependencyInjection;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 using Hasana.Domain.Import;
@@ -159,6 +162,22 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.Equal(said, page.Find("#asana-workspaces [role=alert]").TextContent.Trim()));
         Assert.NotNull(page.Find("#crawl-state"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_workspace_list_that_failed_is_read_again_on_the_next_live_update(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), READY);
+        Server.Fault<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), new HttpRequestException("down"));
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.Find("#asana-workspaces [role=alert]").TextContent));
+
+        Server.Answer<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), [new AsanaWorkspace("100", "Alnoor")]);
+        await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(LiveItem.Import));
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#asana-workspaces [role=alert]")));
     }
 
     private static string Plain(string text) => text.Replace("\u2068", "").Replace("\u2069", "");

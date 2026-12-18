@@ -98,7 +98,13 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         {
             using CancellationTokenSource timeout = new(ITEM_TIMEOUT, clock);
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
-            Fetched fetched = await ReadAsync(fetch, secrets.Decrypt(fetch.Import.Token), limit.Token);
+            if (!TryReadToken(fetch.Import.Token, out string? token))
+            {
+                await FailAsync(fetch.Job, CrawlProblem.TokenRefused, cancellationToken);
+                return false;
+            }
+
+            Fetched fetched = await ReadAsync(fetch, token, limit.Token);
             await RecordAsync(fetch, fetched, cancellationToken);
             return true;
         }
@@ -129,6 +135,22 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         }
 
         return false;
+    }
+
+    /// <summary>The saved token in the clear; false, logged, when it cannot be decrypted, such as after the secret key changed.</summary>
+    private bool TryReadToken(string sealedToken, [NotNullWhen(true)] out string? token)
+    {
+        try
+        {
+            token = secrets.Decrypt(sealedToken);
+            return true;
+        }
+        catch (Exception exception) when (UnreadableSecrets.Match(exception))
+        {
+            logger.LogWarning(exception, "Asana crawl: the saved token cannot be decrypted, so the crawl failed. Check Hasana__SecretKey or save the token again.");
+            token = null;
+            return false;
+        }
     }
 
     /// <summary>Reads the item from Asana, stores it under its pending key and says what it showed there is to read next.</summary>

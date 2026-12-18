@@ -95,6 +95,46 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_token_sealed_under_another_key_or_cut_short_is_refused_not_thrown()
+    {
+        await ReadyAsync();
+        string sealedToken;
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            sealedToken = (await db.AsanaImports.SingleAsync(Ct)).Token;
+
+        foreach (string unreadable in new[] { sealedToken[..^6] + (sealedToken[^6] == 'A' ? 'B' : 'A') + sealedToken[^5..], sealedToken[..^9] })
+        {
+            await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+                await db.AsanaImports.ExecuteUpdateAsync(set => set.SetProperty(import => import.Token, unreadable), Ct);
+
+            await TestWorkspace.AssertRefusedAsync(Refusal.AsanaTokenRefused, () => Import.GetWorkspacesAsync(Ct));
+        }
+    }
+
+    [Fact]
+    public async Task A_crawl_whose_saved_token_cannot_be_decrypted_fails_with_the_token_refused()
+    {
+        await ReadyAsync();
+        await HoldAtStoriesAsync();
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            await db.AsanaImports.ExecuteUpdateAsync(set => set.SetProperty(import => import.Token, "not-a-sealed-token"), Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(2));
+
+        AsanaImportView failed = await UntilAsync(CrawlState.Failed);
+
+        Assert.Equal(CrawlProblem.TokenRefused, failed.Crawl.Problem);
+    }
+
+    [Fact]
+    public async Task A_workspace_list_Asana_gives_in_a_shape_Hasana_does_not_read_is_unreachable()
+    {
+        await ReadyAsync();
+        Asana.Changed["workspaces"] = """{"data":[{"gid":"100"}]}""";
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaUnreachable, () => Import.GetWorkspacesAsync(Ct));
+    }
+
+    [Fact]
     public async Task A_token_Asana_refuses_after_it_was_saved_is_refused_when_the_workspaces_are_read()
     {
         await ReadyAsync();
