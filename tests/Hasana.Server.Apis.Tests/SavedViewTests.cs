@@ -64,12 +64,15 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.False(none.CanSave);
         Assert.True(mine.CanSave);
         Assert.False(seen.CanSave);
-        SavedViewSettings read = seen.View!.Settings;
+        Assert.Equal((SavedView.DEFAULT_NAME, true), (seen.View!.Name, seen.View.IsDefault));
+        SavedViewSettings read = seen.View.Settings;
         Assert.Equal((ViewLayout.Board, TaskFilter.CompletedOnly, 30, TaskSort.DueDate, true, true), (read.Layout, read.CompletionFilter, read.WindowDays, read.Sort, read.IsSortDescending, read.IsDoneGrouped));
         Assert.Equal(FilterValues.ME, Assert.Single(read.Where!.Conditions).Values.Single());
         await using HasanaDbContext db = _workspace.OpenDatabase();
         SavedView row = await db.SavedViews.SingleAsync(Ct);
-        Assert.Equal((SavedView.DEFAULT_NAME, true, SavedViewPage.Project, _project, (long?)null), (row.Name, row.IsDefault, row.Page, row.ProjectId, row.OwnerId));
+        Assert.Equal(row.Id, seen.View.Id);
+        Assert.Equal((SavedView.DEFAULT_NAME, true, SavedViewPage.Project, _project), (row.Name, row.IsDefault, row.Page, row.ProjectId));
+        Assert.Null(row.OwnerId);
     }
 
     [Fact]
