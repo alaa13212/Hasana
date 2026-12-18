@@ -1,18 +1,32 @@
 #!/bin/sh
-# Runs this checkout's build of Hasana at http://localhost:5218 on a throwaway PostgreSQL container.
-# Usage: sh scripts/run-local.sh start|seed|stop
+# Runs this checkout's build of Hasana on its own port and throwaway PostgreSQL container, so several checkouts run side by side.
+# Usage: sh scripts/run-local.sh start|seed|stop|info
 #   start  starts the database and the app, and returns once the app answers; build the solution first
 #   seed   sets up a fresh install with two people, a team, and a project with tasks in English and in Arabic
 #   stop   stops the app and removes the database
-# The app, its database and their port are shared by every checkout on the machine, so each command that
-# changes them first checks that this checkout started the running app, and refuses otherwise.
+#   info   prints this checkout's URL, ports and container name, and whether it is running; changes nothing
+# The app port (7000-7999), database port (17000-17999) and container name come from a hash of the checkout's
+# path, so they stay the same across runs. When two checkouts hash to the same slot, or something else holds a
+# port, start says so; set HASANA_RUN_SLOT (0-999) to pick another slot.
+# Each command that changes a running app first checks that this checkout started it, and refuses otherwise.
 set -eu
 cd "$(dirname "$0")/.."
 # Git Bash on Windows hands Docker a rewritten path, so the checkout is recorded in its Windows form there.
 here=$(pwd -W 2>/dev/null || pwd -P)
-address=http://localhost:5218
-container=hasana-run-pg
-state=/tmp/hasana-run
+id=$(printf '%s' "$here" | cksum | cut -d' ' -f1)
+slot=${HASANA_RUN_SLOT:-$((id % 1000))}
+case "$slot" in
+  ''|*[!0-9]*) echo "run-local: HASANA_RUN_SLOT must be a number from 0 to 999" >&2; exit 1 ;;
+esac
+[ "$slot" -lt 1000 ] || { echo "run-local: HASANA_RUN_SLOT must be a number from 0 to 999" >&2; exit 1; }
+app_port=$((7000 + slot))
+db_port=$((17000 + slot))
+address=http://localhost:$app_port
+container=hasana-run-pg-$id
+state=/tmp/hasana-run-$id
+# Before ports were per checkout, every checkout shared this container and state folder.
+old_container=hasana-run-pg
+old_state=/tmp/hasana-run
 password=a-long-local-password
 
 fail() {
@@ -28,9 +42,26 @@ owner() {
   printf '%s' "$label"
 }
 
+# listening <port>: succeeds when something accepts connections on the port (curl exits 7 when it cannot connect).
+listening() {
+  code=0
+  curl -s -o /dev/null -m 2 "telnet://127.0.0.1:$1" < /dev/null || code=$?
+  [ "$code" -ne 7 ]
+}
+
 # running: succeeds when an app answers at the address or the database container exists.
 running() {
-  curl -s -o /dev/null "$address" || docker inspect "$container" >/dev/null 2>&1
+  curl -s -o /dev/null -m 2 "$address" || docker inspect "$container" >/dev/null 2>&1
+}
+
+# describe: prints this checkout's URL, ports and container.
+describe() {
+  echo "Hasana for $here"
+  echo "  URL:           $address"
+  echo "  app port:      $app_port"
+  echo "  database port: $db_port"
+  echo "  container:     $container"
+  echo "  log:           $state/app.log"
 }
 
 # require_own <command>: refuses to change a running app that another checkout started.
@@ -63,22 +94,27 @@ field() {
 start() {
   current=$(owner)
   if [ -n "$current" ] && [ "$current" != "$here" ]; then
-    fail "start refused: Hasana ($address, container $container) is already running from $current. Wait for it to stop, or run stop from there."
+    fail "start refused: container $container is already running from $current (HASANA_RUN_SLOT=$slot collides with that checkout). Run stop from there, or set HASANA_RUN_SLOT to another number from 0 to 999."
   fi
   if [ -z "$current" ] && running; then
-    fail "start refused: something already holds $address or container $container, and no checkout recorded starting it."
+    fail "start refused: something already holds $address or container $container, and no checkout recorded starting it. Stop it, or set HASANA_RUN_SLOT to another number from 0 to 999."
   fi
   if [ -n "$current" ] && running; then
     fail "start refused: Hasana is already running from this checkout. Run stop first."
   fi
   app="$PWD/src/Hasana.Server/bin/Debug/net11.0/Hasana.Server.dll"
   [ -f "$app" ] || fail "build the solution first: dotnet build Hasana.slnx"
+  for port in "$app_port" "$db_port"; do
+    if listening "$port"; then
+      fail "start refused: port $port is already taken by another program. Stop that program, or set HASANA_RUN_SLOT to another number from 0 to 999 (this checkout uses slot $slot)."
+    fi
+  done
   rm -rf "$state"
   mkdir -p "$state"
   echo "$here" > "$state/checkout"
   docker rm -f "$container" >/dev/null 2>&1 || true
   docker run -d --name "$container" --label "hasana.checkout=$here" -e POSTGRES_DB=hasana -e POSTGRES_USER=hasana -e POSTGRES_PASSWORD=hasana \
-    -p 55432:5432 postgres:16 >/dev/null
+    -p "$db_port:5432" postgres:16 >/dev/null
   tries=0
   until docker exec "$container" pg_isready -q -h localhost -U hasana; do
     tries=$((tries + 1))
@@ -87,13 +123,13 @@ start() {
   done
   (
     cd src/Hasana.Server
-    export ConnectionStrings__Hasana="Host=localhost;Port=55432;Database=hasana;Username=hasana;Password=hasana"
+    export ConnectionStrings__Hasana="Host=localhost;Port=$db_port;Database=hasana;Username=hasana;Password=hasana"
     export Hasana__SecretKey=dev-secret-key-0123456789abcdefghijklmnop ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="$address"
     exec nohup dotnet "$app" > "$state/app.log" 2>&1 < /dev/null
   ) &
   echo $! > "$state/pid"
   tries=0
-  until curl -s -o /dev/null "$address"; do
+  until curl -s -o /dev/null -m 2 "$address"; do
     tries=$((tries + 1))
     if [ "$tries" -ge 60 ] || ! kill -0 "$(cat "$state/pid")" 2>/dev/null; then
       tail -20 "$state/app.log" >&2
@@ -101,7 +137,8 @@ start() {
     fi
     sleep 1
   done
-  echo "Hasana answers at $address. Log: $state/app.log"
+  echo "Hasana answers at $address"
+  describe
 }
 
 seed() {
@@ -134,10 +171,20 @@ stop() {
   fi
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -rf "$state"
-  echo "Hasana is stopped and its database removed."
+  # Leftovers of the shared-port version: remove them only when this checkout started them.
+  if [ "$(docker inspect -f '{{index .Config.Labels "hasana.checkout"}}' "$old_container" 2>/dev/null || true)" = "$here" ]; then
+    docker rm -f "$old_container" >/dev/null 2>&1 || true
+    if [ -f "$old_state/pid" ]; then kill "$(cat "$old_state/pid")" 2>/dev/null || true; fi
+    rm -rf "$old_state"
+  fi
+  echo "Hasana at $address is stopped and its database removed."
 }
 
 case "${1:-}" in
   start|seed|stop) "$1" ;;
-  *) fail "use start, seed or stop" ;;
+  info)
+    describe
+    if curl -s -o /dev/null -m 2 "$address"; then echo "  status:        running"; else echo "  status:        not running"; fi
+    ;;
+  *) fail "use start, seed, stop or info" ;;
 esac
