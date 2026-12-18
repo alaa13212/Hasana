@@ -7,4 +7,6 @@ namespace Hasana.Infrastructure.Search;
 internal sealed class MarkdownText : IMarkdownText
 {
     public string TextOf(string? markdown) => string.IsNullOrEmpty(markdown) ? string.Empty : markdown.ParseMarkdown().PlainText();
+
+    public string WithoutMentionNames(string markdown) => markdown.WithoutMentionNames();
 }

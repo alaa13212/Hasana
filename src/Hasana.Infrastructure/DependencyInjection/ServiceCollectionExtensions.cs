@@ -56,6 +56,7 @@ using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Visibility;
 using Hasana.Infrastructure.RichText;
+using Hasana.Domain.Search;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
@@ -168,6 +169,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxService, InboxService>();
+        services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddScoped<IRichText, RichTextService>();
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();

@@ -11,4 +11,16 @@ internal interface IRichText
     ///     its item, or by the <see cref="MentionMarks" /> of its kind when the reader may not read it or it no longer exists.
     /// </summary>
     Task<NamedDescriptions> NameMentionsAsync(string before, string after, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     <paramref name="markdown" /> as the reader edits it: every <c>hasana:</c> link holds the current name of its item, or its
+    ///     private words in the reader's language.
+    /// </summary>
+    Task<string> NameForEditingAsync(string markdown, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The start of each of <paramref name="texts" /> in plain words, at most <paramref name="length" /> characters, with every
+    ///     <c>hasana:</c> link reading as for <see cref="NameForEditingAsync" />.
+    /// </summary>
+    Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<string> texts, int length, CancellationToken cancellationToken);
 }

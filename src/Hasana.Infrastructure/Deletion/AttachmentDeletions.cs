@@ -7,12 +7,13 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted attachments.</summary>
-internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, ITaskRemoval removal, IDeletedContainers containers) : IDeletedKindHandler
+internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Attachment;
 
@@ -28,16 +29,18 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
                 Within = attachment.Task.Name,
                 attachment.Task.ProjectId,
                 CommentBody = attachment.Comment != null && attachment.Comment.DeletedAt != null
-                    ? attachment.Comment.Body.Length > CommentDeletions.EXCERPT_LENGTH ? attachment.Comment.Body.Substring(0, CommentDeletions.EXCERPT_LENGTH) : attachment.Comment.Body
+                    ? attachment.Comment.Body
                     : null,
+                CommentFileIds = attachment.Comment!.Attachments.Select(file => file.Id).ToList(),
                 attachment.DeletedBy,
                 DeletedAt = attachment.DeletedAt!.Value,
             })
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.TaskId).Distinct().ToArray(), cancellationToken);
-        return rows.Select(row => DeletedItem.From(Kind, new DeletedRow(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt)
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => CommentDeletions.WordsOf(row.CommentBody ?? string.Empty, row.CommentFileIds)).ToList(), CommentDeletions.EXCERPT_LENGTH, cancellationToken);
+        return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedRow(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt)
         {
-            DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) ?? (row.CommentBody is null ? null : new DeletedContainer(DeletedKind.Comment, row.CommentBody)),
+            DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) ?? (row.CommentBody is null ? null : new DeletedContainer(DeletedKind.Comment, excerpts[index])),
         })).ToList();
     }
 

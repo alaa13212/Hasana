@@ -230,6 +230,22 @@ public sealed class DraftScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Hearing_of_its_own_save_leaves_the_typed_words_as_they_are_though_the_server_names_them_otherwise()
+    {
+        UseLanguage("en");
+        Server.Answer<IDraftService, long>(service => service.SaveDraftAsync(default!, default), 1);
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        composer.Find(COMMENT).Input("[mine](hasana:task/7)");
+        _clock.Advance(PAUSE);
+        composer.WaitForAssertion(() => Assert.Single(Saves));
+        Keep(Comment("[Its name](hasana:task/7)"));
+
+        await composer.InvokeAsync(() => _changes.RaiseAsync(MyDrafts));
+
+        Assert.Equal("[mine](hasana:task/7)", ValueOf(composer, COMMENT));
+    }
+
+    [Fact]
     public void Posting_a_comment_leaves_no_autosave_behind()
     {
         UseLanguage("en");

@@ -1106,14 +1106,14 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig", Description = "Rig it" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig", Description = "Rig it", StoredDescription = "Rig it" });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
         Assert.Equal(("Set up the new rig", "Rig it"), (page.Find("#task-name").GetAttribute("value"), page.Find("#task-description").GetAttribute("value")));
         page.Find("#task-name").Change("My own name");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Theirs again", Description = "Rig it" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Theirs again", Description = "Rig it", StoredDescription = "Rig it" });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 

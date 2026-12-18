@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Calendar;
@@ -23,6 +24,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     public const int MAX_DESCRIPTION_LENGTH = 100_000;
 
+    /// <summary>The longest description as a person sends it, with the names in its mentions.</summary>
+    public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
+
     public long Id { get; set; }
 
     /// <summary>The id of the project that owns the task, whose team's rights govern it; a subtask belongs to its parent's project.</summary>
@@ -34,7 +38,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     [StringLength(MAX_NAME_LENGTH)] public string Name { get; set; } = string.Empty;
 
     /// <summary>The description as sanitised HTML.</summary>
-    [StringLength(MAX_DESCRIPTION_LENGTH)] public string Description { get; set; } = string.Empty;
+    [StringLength(MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
     public WorkStatus Status { get; set; }
 
@@ -273,6 +277,8 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         bool didPassRequested = DidPassRequested(from, DueDate);
         return new DueDateChange(from, DueDate, didPassRequested, didPassRequested && RequesterId is not null);
     }
+
+    public void Describe(StoredText description) => Description = description.Value;
 
     /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown)

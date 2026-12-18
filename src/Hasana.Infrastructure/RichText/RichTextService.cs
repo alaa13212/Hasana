@@ -1,10 +1,15 @@
+using System.Globalization;
+using System.Resources;
 using Hasana.Application.Attachments;
+using Hasana.Application.SignIn;
 using Hasana.Application.Projects;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
@@ -16,8 +21,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
 
-internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility) : IRichText
+internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, ICurrentSession session) : IRichText
 {
+    private static readonly ResourceManager STRINGS = new(typeof(MentionStrings));
+
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
@@ -32,6 +39,32 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         MentionMarks marks = MentionMarks.Avoiding(items.Values.Select(item => item.Text).Append(before).Append(after));
         MentionNames names = new(items, marks);
         return new NamedDescriptions(earlier.NameMentions(before, names), later.NameMentions(after, names), marks);
+    }
+
+    public async Task<string> NameForEditingAsync(string markdown, CancellationToken cancellationToken)
+    {
+        MarkdownDocument document = markdown.ParseMarkdown();
+        ReaderMentions mentions = await ReadReaderMentionsAsync([document], cancellationToken);
+        return document.RewriteMentions(markdown, (kind, link) => mentions.TextOf(kind, link).EscapeMarkdownLinkText());
+    }
+
+    public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<string> texts, int length, CancellationToken cancellationToken)
+    {
+        MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
+        ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
+        return documents.Select(document => document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length)).ToList();
+    }
+
+    private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>
+        new(await FindItemsAsync(documents, cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
+
+    /// <summary>The words for a private item of each kind, in the reader's language.</summary>
+    private async Task<Func<MentionKind, string>> ReadPrivateWordsByKindAsync(CancellationToken cancellationToken)
+    {
+        long readerId = session.RequirePersonId();
+        Language language = await db.People.Where(person => person.Id == readerId).Select(person => person.Language).SingleAsync(cancellationToken);
+        CultureInfo culture = language.CreateCulture();
+        return kind => STRINGS.GetString($"Private{kind}", culture) ?? throw new InvalidOperationException($"MentionStrings has no Private{kind}.");
     }
 
     private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken)

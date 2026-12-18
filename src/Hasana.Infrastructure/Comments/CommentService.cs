@@ -4,6 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Search;
 using Hasana.Domain.Drafts;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -15,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IMarkdownText markdownText, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -30,7 +31,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
         foreach (Comment comment in comments)
         {
             string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(new CommentView(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), comment.Body, html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me,
+            views.Add(new CommentView(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me,
                 comment.IsDeleted ? [] : comment.Attachments.ToViews(_ => comment.AuthorId == me)));
         }
 
@@ -52,7 +53,8 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(new NewCommentForm { Body = markdown });
-        return await richText.RenderAsync(markdown, cancellationToken);
+        StoredText stored = TextLimit.OF_POSTED_COMMENT.Store(markdown, markdownText);
+        return await richText.RenderAsync(stored.Value, cancellationToken);
     }
 
     public async Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken) =>
