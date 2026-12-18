@@ -45,8 +45,6 @@ Point your reverse proxy at the published port. Then:
 
 Every setting is an environment variable on the `hasana` service. The [README](../README.md#run-it) lists them all with their defaults: the role of the container, email, Redis, ClamAV malware scanning, upload limits and [file storage](../README.md#file-storage) (local disk, S3-compatible or Azure Blob).
 
-By default attached files and logos live in the `attachments` volume, mounted at `/var/lib/hasana/attachments`, and the database in the `db` volume.
-
 Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and passwords cannot be reset by email.
 
 ## Upgrade

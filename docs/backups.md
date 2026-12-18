@@ -4,7 +4,7 @@ Hasana has no backup or restore command. You back up with the standard tools of 
 
 1. **The database**, which holds everything people typed and every reference to a file.
 2. **The files**: attachments, logos and the Raw crawl of an Asana import (kept under `crawl/`).
-3. **`Hasana__SecretKey`**, kept with the backup. Without it the sign-in provider's client secret and the Asana token stored in the database cannot be read.
+3. **`Hasana__SecretKey`**, kept with the backup; [Install](install.md#start-it) says what it protects.
 
 ## Take the database first, then the files
 
@@ -50,7 +50,7 @@ Restore into an install running the same Hasana release as the backup, or a newe
      sh -c "find /data -mindepth 1 -delete && tar xzf /backup/attachments-2026-01-01.tar.gz -C /data && chown -R 1654:1654 /data"
    ```
 
-   The image runs as the .NET `app` user, whose id is 1654 in current images. Check it with `docker compose run --rm --entrypoint id hasana`, and use that id for `chown`. For S3 or Azure Blob, restore the bucket or container.
+   The image runs as the .NET `app` user (`$APP_UID` in the Dockerfile, 1654 in current images). Check it with `docker compose run --rm --entrypoint id hasana`, and use that id for `chown`. For S3 or Azure Blob, restore the bucket or container.
 4. Set the same `Hasana__SecretKey` as before and start: `docker compose up -d`.
 
 A file that the database names but the storage lacks fails to download; the rest of Hasana works.

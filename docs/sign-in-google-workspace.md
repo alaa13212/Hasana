@@ -1,12 +1,12 @@
 # Sign in with Google Workspace
 
-Hasana connects one OpenID Connect sign-in provider. This page connects Google Workspace, so people sign in with their work Google accounts. Without a provider, people sign in with a Hasana password.
+Hasana connects one OpenID Connect sign-in provider. This page connects Google Workspace, so people sign in with their work Google accounts. Without a provider, people sign in with a Password account.
 
-Google changes its console now and then. The values below do not change; where a menu name has, look for the nearest one.
+Google changes its console now and then, and the menu names below are from memory, not checked against Google's current documentation. Look in Google's own help for the nearest name: search for "OAuth consent screen" and "create OAuth client ID" in the Google Cloud documentation.
 
 ## What you need first
 
-- `Hasana__SecretKey` set on your install. Hasana refuses to connect a provider without it. See [Install](install.md).
+- `Hasana__SecretKey` set on your install; Hasana refuses to connect a provider without it. See [Install](install.md#start-it).
 - Hasana reachable over HTTPS at its final address, for example `https://hasana.example.com`.
 - A Google account that can create OAuth clients in a Google Cloud project owned by your organisation.
 
@@ -41,7 +41,7 @@ During first-run setup, switch on **Connect a sign-in provider**. Later, a works
 
 Save. Hasana reads Google's configuration; if it cannot, it says so and you check the issuer address.
 
-Then press **Sign in with it now**, sign in as yourself, and only after that turn password sign-in off, if you want everyone to use Google. Hasana will not turn it off before a workspace admin has signed in with the provider. Keep `admin-link` in mind ([Install](install.md#when-nobody-can-sign-in)) in case the provider fails.
+Then press **Sign in with it now**, sign in as yourself, and only after that turn Password account sign-in off, if you want everyone to use Google. Hasana will not turn it off before a workspace admin has signed in with the provider. Keep `admin-link` in mind ([Install](install.md#when-nobody-can-sign-in)) in case the provider fails.
 
 ## How people join
 
@@ -53,4 +53,4 @@ Then press **Sign in with it now**, sign in as yourself, and only after that tur
 ## Leavers and teams
 
 - Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end access.
-- Google does not send a groups claim in its ID token, so choose **Managed in Hasana** under **Team source**, not the provider's groups.
+- Choose **Managed in Hasana** under **Team source** unless you have checked that your Google ID tokens carry a groups claim; check Google's OpenID Connect documentation for the claims it sends.
