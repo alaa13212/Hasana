@@ -19,7 +19,7 @@ sh scripts/run-local.sh seed
 
 - In PowerShell, which has no `sh`, write `& "C:\Program Files\Git\bin\sh.exe" scripts/run-local.sh start`.
 - Run the script as it is, in a command of its own: the owner has approved it, and any other Docker command can stop you at a prompt nobody is watching.
-- One run at a time fits on the machine. When `start` says another checkout is running, wait for that one to stop.
+- One run at a time fits on the machine, and the app, its port and its `hasana-run-pg` container belong to the checkout that ran `start`. `start`, `seed` and `stop` refuse, naming the owning checkout, when another checkout's app is running. When that happens, wait for that checkout to run `stop`; never remove its container or kill its process by hand, because that destroys another agent's run.
 - After changing code, run `stop`, build, and `start` again, since the running app locks its files.
 
 ## 2. Drive it
