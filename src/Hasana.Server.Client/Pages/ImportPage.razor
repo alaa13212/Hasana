@@ -15,7 +15,7 @@
 
     @if (!Person.IsWorkspaceAdmin)
     {
-        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
+        <AsanaMapping/>
     }
     else
     {
@@ -155,6 +155,8 @@
                         </ItemTemplate>
                     </ItemList>
                 </PageSection>
+
+                <AsanaMapping/>
             }
         }
     }

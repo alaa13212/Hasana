@@ -1,11 +1,14 @@
 using Hasana.Application.Import;
 using Hasana.Application.Inbox;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -82,6 +85,26 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
 
         foreach (Func<Task> call in calls)
             await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, call);
+    }
+
+    [Fact]
+    public async Task A_lead_and_an_admin_watching_the_mapping_hear_of_a_sign_off_and_a_stranger_cannot_watch_it()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        await _crawl.CrawlAsync();
+        long project = ProjectId(await Mapping.GetAsync(Ct), "Spring release");
+        ChangeSignal onAdmin = new();
+        await using IAsyncDisposable adminWatch = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(LiveItem.ImportMapping, onAdmin.SignalAsync);
+        ChangeSignal onLead = new();
+        await using IAsyncDisposable leadWatch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(LiveItem.ImportMapping, onLead.SignalAsync);
+
+        await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = project }, Ct);
+
+        await onAdmin.WaitAsync();
+        await onLead.WaitAsync();
+        await using HubConnection stranger = _workspace.Server.Connect(_member.Browser);
+        await stranger.StartAsync(Ct);
+        await Assert.ThrowsAsync<HubException>(() => stranger.InvokeAsync(LiveUpdateMessages.WATCH, LiveItem.ImportMapping, Ct));
     }
 
     [Fact]

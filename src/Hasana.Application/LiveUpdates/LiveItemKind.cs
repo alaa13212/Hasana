@@ -32,4 +32,7 @@ public enum LiveItemKind
 
     /// <summary>The My Tasks and Today strip of one person, named by the person's id, which only that person watches.</summary>
     MyWork,
+
+    /// <summary>The mapping of the crawled Asana projects and users, which workspace admins and the leads who sign a row watch.</summary>
+    ImportMapping,
 }

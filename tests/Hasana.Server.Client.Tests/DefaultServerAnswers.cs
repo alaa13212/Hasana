@@ -1,3 +1,4 @@
+using Hasana.Application.Import;
 using Hasana.Application.Filtering;
 using Hasana.Application.Deletion;
 using Hasana.Application.About;
@@ -277,6 +278,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.UnmapGroupAsync(0, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
 
         server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), TEAM_LIST);
+        server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default), new AsanaMappingView([], [], []));
         server.Answer<ITeamService, long, IReadOnlyList<TeamMember>>(service => service.GetMembersAsync(0, default),
             teamId => teamId == CHARACTERS ? CHARACTERS_MEMBERS : Array.Empty<TeamMember>());
         server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SAAD, MONA]);

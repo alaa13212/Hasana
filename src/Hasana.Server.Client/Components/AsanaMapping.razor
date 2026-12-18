@@ -1,0 +1,193 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Import
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
+@using Hasana.Domain.Import
+@using Hasana.Server.Client.Extensions
+@inject IAsanaMappingService Mapping
+@inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_view is { } view)
+{
+    @if (Person.IsWorkspaceAdmin && view.UnmatchedTeams.Count > 0)
+    {
+        <PageSection Id="asana-unmatched-teams" Heading="@Localizer["AsanaUnmatchedTeams"]">
+            <p class="text-muted text-sm">@Localizer["AsanaUnmatchedHint"]</p>
+            <ItemList TItem="UnmatchedAsanaTeam" Items="view.UnmatchedTeams" EmptyText="@string.Empty" ItemKey="team => team.Name">
+                <ItemTemplate Context="team">
+                    <div class="list-col-grow flex min-w-0 flex-col">
+                        <span class="font-medium"><UserText Text="@team.Name"/></span>
+                        <span class="text-muted text-sm">@Localizer["AsanaTeamProjects", team.Projects]</span>
+                    </div>
+                    <ActionButton Id="@($"create-team-{team.Name}")" Class="btn-sm" Text="@Localizer["AsanaCreateTeam"]" OnClick="() => CreateTeamAsync(team)"/>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+    }
+
+    @if (Person.IsWorkspaceAdmin || view.Projects.Count > 0)
+    {
+        <PageSection Id="asana-mapping" Heading="@Localizer["AsanaMappingProjects"]">
+            <p class="text-muted text-sm">@Localizer[Person.IsWorkspaceAdmin ? "AsanaMappingHint" : "AsanaMappingLeadHint"]</p>
+            <ItemList TItem="ProjectMappingRow" Items="view.Projects" EmptyText="@Localizer["AsanaMappingNoProjects"]" ItemKey="row => row.ProjectId" ItemId="@(row => $"mapping-{row.ProjectId}")">
+                <ItemTemplate Context="row">
+                    <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
+                        <div class="flex min-w-0 grow basis-60 flex-col gap-1">
+                            <p class="flex flex-wrap items-center gap-2">
+                                <span class="font-medium"><UserText Text="@row.ProjectName"/></span>
+                                @if (row.IsArchived)
+                                {
+                                    <span class="badge badge-ghost badge-sm">@Localizer["Archived"]</span>
+                                }
+                            </p>
+                            @if (row.AsanaTeamName is { } asanaTeam)
+                            {
+                                <p class="text-muted text-sm">@Localizer.WithUserText("AsanaAsanaTeam", BRAND, asanaTeam)</p>
+                            }
+                            <p class="flex flex-wrap items-center gap-2 text-sm">
+                                <span id="@($"mapping-state-{row.ProjectId}")" class="@($"badge badge-soft badge-sm {StateClass(row.SignOff)}")">@Localizer.Name(row.SignOff)</span>
+                                @if (row.DecidedBy is { } decider && row.SignOff != MappingSignOff.Awaiting)
+                                {
+                                    <span class="text-muted">@Localizer.WithUserText("AsanaSignedBy", decider.Name)</span>
+                                }
+                                else if (row.TeamId is null)
+                                {
+                                    <span class="text-muted">@Localizer["AsanaNeedsTeamToSign"]</span>
+                                }
+                                else if (row.IsSignedByAdmins)
+                                {
+                                    <span class="text-muted">@Localizer["AsanaSignedByAdmins"]</span>
+                                }
+                                else if (row.Signers.Count > 0)
+                                {
+                                    <span class="text-muted">@Localizer.WithUserText("AsanaAwaitingLeads", string.Join(", ", row.Signers.Select(signer => signer.Name)))</span>
+                                }
+                            </p>
+                            @if (row is { SignOff: MappingSignOff.SentBack, Note: { } note })
+                            {
+                                <div id="@($"mapping-note-{row.ProjectId}")" class="text-sm"><UserText Text="@note" IsBlock="true"/></div>
+                            }
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if (Person.IsWorkspaceAdmin && _teams is not null)
+                            {
+                                <OptionPicker TValue="long?" Id="@($"mapping-team-{row.ProjectId}")" Class="select-sm w-44" Label="@Localizer["Team"]" IsLabelHidden="true" Items="TeamChoices(row)"
+                                              ItemText="TeamText" Value="row.TeamId" ValueChanged="teamId => ChangeTeamAsync(row, teamId)"/>
+                            }
+                            else if (row.TeamName is { } teamName)
+                            {
+                                <span class="badge badge-ghost"><UserText Text="@teamName"/></span>
+                            }
+                            @if (row.CanSignOff)
+                            {
+                                <ActionButton Id="@($"sign-off-{row.ProjectId}")" Class="btn-primary btn-sm" Text="@Localizer["AsanaSignOff"]" OnClick="() => SignOffAsync(row)"/>
+                                <SendBackButton ProjectId="row.ProjectId" OnSent="ReloadAsync"/>
+                            }
+                        </div>
+                    </div>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+    }
+
+    @if (Person.IsWorkspaceAdmin)
+    {
+        <PageSection Id="asana-people" Heading="@Localizer["AsanaPeople"]">
+            <p class="text-muted text-sm">@Localizer["AsanaPeopleHint"]</p>
+            <ItemList TItem="AsanaUserRow" Items="view.Users" EmptyText="@Localizer["AsanaNoUsers"]" ItemKey="user => user.UserId" ItemId="@(user => $"asana-user-{user.UserId}")">
+                <ItemTemplate Context="user">
+                    <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
+                        <div class="flex min-w-0 grow basis-60 flex-col gap-1">
+                            <p class="flex flex-wrap items-center gap-2">
+                                <span class="font-medium"><UserText Text="@user.Name"/></span>
+                                @if (user.IsGuest)
+                                {
+                                    <span class="badge badge-ghost badge-sm">@Localizer["AsanaGuest"]</span>
+                                }
+                                @if (!user.IsActive)
+                                {
+                                    <span class="badge badge-ghost badge-sm">@Localizer["AsanaInactiveUser"]</span>
+                                }
+                            </p>
+                            <p class="text-muted text-sm">
+                                @if (user.Email is { } email)
+                                {
+                                    <bdi dir="ltr">@email</bdi>
+                                }
+                                else
+                                {
+                                    @Localizer["AsanaNoEmail"]
+                                }
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-sm">
+                            @if (user.CanChoose && user.Arrival is { } arrival)
+                            {
+                                <OptionPicker TValue="PersonArrival" Id="@($"arrival-{user.UserId}")" Class="select-sm w-44" Label="@Localizer["AsanaArrival"]" IsLabelHidden="true" Items="ARRIVALS"
+                                              ItemText="arrivalOption => Localizer.Name(arrivalOption)" Value="arrival" ValueChanged="chosen => ChooseArrivalAsync(user, chosen)"/>
+                            }
+                            else if (user.Joins is { } joins)
+                            {
+                                <span class="text-muted">@Localizer.WithUserText(user.IsJoinedDeactivated ? "AsanaJoinsDeactivated" : "AsanaJoins", joins.Name)</span>
+                            }
+                            else if (user.Arrival is { } fixedArrival)
+                            {
+                                <span class="badge badge-ghost">@Localizer.Name(fixedArrival)</span>
+                            }
+                        </div>
+                    </div>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+    }
+}
+
+@code {
+    private static readonly LeftToRightText BRAND = new("Asana");
+    private static readonly IReadOnlyList<PersonArrival> ARRIVALS = Enum.GetValues<PersonArrival>();
+
+    private AsanaMappingView? _view;
+    private IReadOnlyList<TeamSummary>? _teams;
+
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override IEnumerable<LiveItem> Watching => [LiveItem.ImportMapping];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _view = await Mapping.GetAsync(cancellationToken);
+        if (Person.IsWorkspaceAdmin)
+            _teams = (await Teams.GetTeamsAsync(cancellationToken)).Teams;
+    }
+
+    private IReadOnlyList<long?> TeamChoices(ProjectMappingRow row) => [.. row.TeamId is null ? [null] : Array.Empty<long?>(), .. _teams!.Select(team => (long?)team.Id)];
+
+    private string TeamText(long? teamId) => teamId is { } id ? _teams!.FirstOrDefault(team => team.Id == id)?.Name ?? string.Empty : Localizer["AsanaChooseTeam"];
+
+    private static string StateClass(MappingSignOff signOff) => signOff switch
+    {
+        MappingSignOff.SignedOff => "badge-success",
+        MappingSignOff.SentBack => "badge-error",
+        _ => "badge-warning",
+    };
+
+    private Task ChangeTeamAsync(ProjectMappingRow row, long? teamId) =>
+        ActAsync(() => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = row.ProjectId, TeamId = teamId }, CancellationToken.None));
+
+    private Task SignOffAsync(ProjectMappingRow row) =>
+        ActAsync(() => Mapping.SignOffAsync(new ProjectSignOff { ProjectId = row.ProjectId }, CancellationToken.None));
+
+    private Task CreateTeamAsync(UnmatchedAsanaTeam team) =>
+        ActAsync(() => Mapping.CreateTeamAsync(new NewMappedTeamForm { AsanaTeamName = team.Name }, CancellationToken.None));
+
+    private Task ChooseArrivalAsync(AsanaUserRow user, PersonArrival arrival) =>
+        ActAsync(() => Mapping.ChooseArrivalAsync(new UserArrivalChoice { UserId = user.UserId, Arrival = arrival }, CancellationToken.None));
+}
