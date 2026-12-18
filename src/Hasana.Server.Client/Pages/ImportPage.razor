@@ -2,6 +2,8 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Import
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.RemoteService
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Import
 @using System.Globalization
@@ -42,6 +44,7 @@
             @if (_view.Token is not null)
             {
                 <PageSection Id="asana-workspaces" Heading="@Localizer["AsanaWorkspace"]">
+                    <RefusalAlert Refusal="WorkspacesRefusal"/>
                     @if (_workspaces is null && _view.Workspace is { } chosen)
                     {
                         <p><UserText Text="@chosen.Name"/></p>
@@ -165,12 +168,18 @@
     private AsanaImportView? _view;
     private IReadOnlyList<AsanaWorkspace>? _workspaces;
     private string? _workspacesOfEnding;
+    private Refusal? _workspacesRefusal;
 
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
 
     protected override IEnumerable<LiveItem> Watching => Person.IsWorkspaceAdmin ? [LiveItem.Import] : [];
+
+    /// <summary>Why the workspaces cannot be listed, or that the one picked is no longer among them; null when they are listed or not yet read.</summary>
+    private Refusal? WorkspacesRefusal => _workspacesRefusal ?? (_workspaces is not null && _view?.Workspace is { } chosen && _workspaces.All(workspace => workspace.Gid != chosen.Gid)
+        ? Application.Refusals.Refusal.AsanaWorkspaceUnseen
+        : null);
 
     private bool IsRunning => _view?.Crawl.State == CrawlState.Running;
 
@@ -202,8 +211,26 @@
 
         _workspacesOfEnding = token.Ending;
         _workspaces = null;
+        _workspacesRefusal = null;
         StateHasChanged();
-        _workspaces = await Import.GetWorkspacesAsync(cancellationToken);
+        await ReadWorkspacesAsync(cancellationToken);
+    }
+
+    /// <summary>The workspaces only dress the page: when Asana cannot give them, the page says why and carries on.</summary>
+    private async Task ReadWorkspacesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _workspaces = await Import.GetWorkspacesAsync(cancellationToken);
+        }
+        catch (RefusedException refused)
+        {
+            _workspacesRefusal = refused.Reason;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException)
+        {
+            _workspacesRefusal = Application.Refusals.Refusal.AsanaUnreachable;
+        }
     }
 
     private async Task SaveTokenAsync(AsanaTokenForm form)

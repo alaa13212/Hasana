@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Application.Jobs;
@@ -10,11 +11,15 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IRawCrawlItems items, IJobQueue jobs, ICurrentPerson currentPerson, TimeProvider clock) : IAsanaImportService
+internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IRawCrawlItems items, IJobQueue jobs, ICurrentPerson currentPerson, TimeProvider clock, ILogger<AsanaImportService> logger) : IAsanaImportService
 {
+    /// <summary>How long a call the admin waits on may take before Asana counts as not answering.</summary>
+    private static readonly TimeSpan ASK_TIMEOUT = TimeSpan.FromSeconds(30);
+
     public async Task<AsanaImportView> GetAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
@@ -25,7 +30,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         AsanaImport import = await RequireImportAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
-        return await ReadWorkspacesAsync(secrets.Decrypt(import.Token), cancellationToken);
+        return await ReadWorkspacesAsync(TokenOf(import), cancellationToken);
     }
 
     public async Task<AsanaImportView> SaveTokenAsync(AsanaTokenForm form, CancellationToken cancellationToken)
@@ -60,10 +65,10 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         AsanaImport read = await RequireImportAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
-        string token = secrets.Decrypt(read.Token);
+        string token = TokenOf(read);
         AsanaWorkspace workspace = (await ReadWorkspacesAsync(token, cancellationToken)).FirstOrDefault(candidate => candidate.Gid == choice.Gid)
                                    ?? throw new RefusedException(Refusal.AsanaWorkspaceUnseen);
-        JsonArray projects = await AskAsync(() => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.Of(RawItemKind.Projects).Address(workspace.Gid)), cancellationToken));
+        JsonArray projects = await AskAsync(limit => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.Of(RawItemKind.Projects).Address(workspace.Gid)), limit), cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
             AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
@@ -183,7 +188,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
     private async Task<IReadOnlyList<AsanaWorkspace>> ReadWorkspacesAsync(string token, CancellationToken cancellationToken)
     {
-        JsonArray workspaces = await AskAsync(() => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.WORKSPACES), cancellationToken));
+        JsonArray workspaces = await AskAsync(limit => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.WORKSPACES), limit), cancellationToken);
         return workspaces.OfType<JsonObject>().Select(workspace => new AsanaWorkspace(workspace["gid"]!.GetValue<string>(), workspace["name"]!.GetValue<string>())).ToList();
     }
 
@@ -218,16 +223,37 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         return new AsanaImportView(SavedAsanaToken.From(import), AsanaWorkspace.From(import), views, CrawlView.From(import, tally));
     }
 
-    /// <summary>What Asana answers, or the refusal that says why it did not.</summary>
-    private static async Task<T> AskAsync<T>(Func<Task<T>> ask)
+    /// <summary>The saved token in the clear; one that cannot be read, such as after the secret key changed, is as good as refused.</summary>
+    private string TokenOf(AsanaImport import)
     {
         try
         {
-            return await ask();
+            return secrets.Decrypt(import.Token);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or CryptographicException or FormatException or ArgumentException)
+        {
+            logger.LogWarning(exception, "Asana import: the saved token cannot be decrypted, so it is shown as refused. Check Hasana__SecretKey or save the token again.");
+            throw new RefusedException(Refusal.AsanaTokenRefused);
+        }
+    }
+
+    /// <summary>What Asana answers, or the refusal that says why it did not, or that it took too long.</summary>
+    private async Task<T> AskAsync<T>(Func<CancellationToken, Task<T>> ask, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource timeout = new(ASK_TIMEOUT, clock);
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
+        try
+        {
+            return await ask(limit.Token);
         }
         catch (AsanaException exception)
         {
             throw new RefusedException(exception.Fault is AsanaFault.TokenRefused or AsanaFault.Unavailable ? Refusal.AsanaTokenRefused : Refusal.AsanaUnreachable);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Asana import: Asana did not answer within {Seconds} seconds.", ASK_TIMEOUT.TotalSeconds);
+            throw new RefusedException(Refusal.AsanaUnreachable);
         }
     }
 }

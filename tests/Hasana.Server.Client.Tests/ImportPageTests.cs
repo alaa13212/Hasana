@@ -1,5 +1,7 @@
 using Bunit;
 using Hasana.Application.Import;
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
 using Hasana.Domain.Import;
 using Hasana.Server.Client.Pages;
 
@@ -110,6 +112,53 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.NotNull(page.Find("#stop-crawl")));
         Assert.NotNull(page.Find("#crawl-progress"));
+    }
+
+    [Theory]
+    [InlineData("en", Refusal.AsanaTokenRefused, "Asana refused the token.")]
+    [InlineData("ar", Refusal.AsanaTokenRefused, "رفضت Asana الرمز.")]
+    [InlineData("en", Refusal.AsanaUnreachable, "Asana could not be reached. Try again shortly.")]
+    [InlineData("ar", Refusal.AsanaUnreachable, "تعذّر الوصول إلى Asana. حاول بعد قليل.")]
+    public void A_workspace_list_Asana_refuses_is_said_calmly_and_the_crawl_still_shows(string code, Refusal refusal, string said)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), READY);
+        Server.Refuse<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), refusal);
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        page.WaitForAssertion(() => Assert.Equal(said, page.Find("#asana-workspaces [role=alert]").TextContent.Trim()));
+        Assert.NotNull(page.Find("#crawl-state"));
+        Assert.NotNull(page.Find("#download-1"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_workspace_list_that_faults_is_said_calmly_and_the_crawl_still_shows(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), READY);
+        Server.Fault<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), new RemoteServiceException("The server failed.", 500));
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.Find("#asana-workspaces [role=alert]").TextContent));
+        Assert.NotNull(page.Find("#crawl-state"));
+    }
+
+    [Theory]
+    [InlineData("en", "The token cannot see that Asana workspace.")]
+    [InlineData("ar", "لا يرى الرمز مساحة عمل Asana هذه.")]
+    public void A_picked_workspace_the_token_no_longer_sees_is_said_calmly(string code, string said)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), READY);
+        Server.Answer<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), [new AsanaWorkspace("200", "Lina personal")]);
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        page.WaitForAssertion(() => Assert.Equal(said, page.Find("#asana-workspaces [role=alert]").TextContent.Trim()));
+        Assert.NotNull(page.Find("#crawl-state"));
     }
 
     private static string Plain(string text) => text.Replace("\u2068", "").Replace("\u2069", "");

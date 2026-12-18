@@ -83,6 +83,63 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_saved_token_that_cannot_be_decrypted_is_refused_and_the_import_still_reads()
+    {
+        await ReadyAsync();
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            await db.AsanaImports.ExecuteUpdateAsync(set => set.SetProperty(import => import.Token, "not-a-sealed-token"), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaTokenRefused, () => Import.GetWorkspacesAsync(Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaTokenRefused, ChooseAsync);
+        Assert.Equal("dddd", (await Import.GetAsync(Ct)).Token!.Ending);
+    }
+
+    [Fact]
+    public async Task A_token_Asana_refuses_after_it_was_saved_is_refused_when_the_workspaces_are_read()
+    {
+        await ReadyAsync();
+        Asana.Tokens.TryRemove(FakeAsana.TOKEN, out _);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaTokenRefused, () => Import.GetWorkspacesAsync(Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaTokenRefused, ChooseAsync);
+        Asana.Tokens[FakeAsana.TOKEN] = true;
+    }
+
+    [Fact]
+    public async Task An_Asana_that_is_down_is_unreachable_when_the_workspaces_are_read()
+    {
+        await ReadyAsync();
+        Asana.IsDown = true;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaUnreachable, () => Import.GetWorkspacesAsync(Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaUnreachable, ChooseAsync);
+    }
+
+    [Fact]
+    public async Task An_Asana_that_never_answers_is_unreachable_after_a_short_wait()
+    {
+        await ReadyAsync();
+        FakeAsana.Gate gate = Asana.Hold("workspaces");
+
+        Task<IReadOnlyList<AsanaWorkspace>> reading = Import.GetWorkspacesAsync(Ct);
+        await gate.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaUnreachable, () => reading);
+    }
+
+    [Fact]
+    public async Task A_workspace_the_token_no_longer_sees_is_not_listed_and_cannot_be_picked_again()
+    {
+        await ReadyAsync();
+        Asana.Changed["workspaces"] = """{"data":[{"gid":"200","resource_type":"workspace","name":"Lina personal"}]}""";
+
+        Assert.Equal(["Lina personal"], (await Import.GetWorkspacesAsync(Ct)).Select(workspace => workspace.Name));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AsanaWorkspaceUnseen, ChooseAsync);
+        Assert.Equal("Alnoor", (await Import.GetAsync(Ct)).Workspace!.Name);
+    }
+
+    [Fact]
     public async Task Picking_a_workspace_lists_every_project_ticked_archived_ones_too()
     {
         await SaveAsync(FakeAsana.TOKEN);
