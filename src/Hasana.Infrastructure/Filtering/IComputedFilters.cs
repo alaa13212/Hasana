@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Filtering;
 /// <summary>The conditions the domain works out, not a column of the task.</summary>
 internal interface IComputedFilters
 {
-    /// <summary>The tasks whose next move is one of <paramref name="personIds" />'.</summary>
+    /// <summary>The tasks whose next move is one of <paramref name="personIds" />.</summary>
     Task<Expression<Func<TaskItem, bool>>> WhoMustActAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken);
 
     /// <summary>The tasks whose Work review stands as one of those <paramref name="condition" /> names.</summary>
