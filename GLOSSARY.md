@@ -236,7 +236,7 @@ Text with formatting, such as a task's description, stored as CommonMark Markdow
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A saved description or Comment that holds a Mention of a person new to it makes that person a Follower. Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
 _Avoid_: Tag, @-name
 
 **Comment**:
