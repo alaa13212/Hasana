@@ -20,7 +20,7 @@ internal sealed class AgentReadTools(IAgentReader reader)
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Lists tasks by a search query as search takes it, or the tasks of a project, alone or with one of its sections. 50 at a time, with a cursor for the next page.")]
+    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee and due date of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
 
     [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]

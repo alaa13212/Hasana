@@ -2,6 +2,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Agents;
@@ -220,6 +221,72 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal("Refused: AssigneeNotInTeam.", TextOf(outside));
         Assert.Equal(_huda.Id, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Id);
+    }
+
+    [Fact]
+    public async Task Listing_a_project_returns_what_its_List_shows_with_section_assignee_and_due_date()
+    {
+        long project = await _mona.CreateBacklogAsync("Daily", _art);
+        long review = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = "Review" }, Ct);
+        long loose = await _mona.QuickAddAsync(project, "Loose task");
+        long inReview = await _mona.Tasks.QuickAddAsync(new QuickAddForm { ProjectId = project, SectionId = review, Name = "Reviewed task" }, Ct);
+        long done = await _mona.QuickAddAsync(project, "Done task");
+        await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = loose, Name = "A subtask" }, Ct);
+        await _mona.AssignAsync(inReview, _huda.Id);
+        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = inReview, DueDate = new DateOnly(2031, 5, 4) }, Ct);
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
+        ProjectDetail list = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct);
+        await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
+
+        AgentPage<AgentTaskRow> listed = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = project } });
+        AgentPage<AgentTaskRow> inSection = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = project, sectionId = review } });
+
+        Assert.Equal(list.Sections.SelectMany(section => section.Tasks).Select(task => task.Id), listed.Items.Select(row => row.Id));
+        Assert.DoesNotContain(listed.Items, row => row.Name == "A subtask");
+        Assert.Equal(WorkStatus.Done, listed.Items.Single(row => row.Id == done).Status);
+        AgentTaskRow reviewed = listed.Items.Single(row => row.Id == inReview);
+        Assert.Equal(("Review", "Huda Nasser", new DateOnly(2031, 5, 4), "Daily"), (reviewed.Section, reviewed.Assignee, reviewed.DueDate, reviewed.Project));
+        Assert.Null(listed.Items.Single(row => row.Id == loose).Section);
+        Assert.Equal(inReview, Assert.Single(inSection.Items).Id);
+    }
+
+    [Fact]
+    public async Task Listing_a_project_pages_in_List_order_across_sections_and_a_page_boundary()
+    {
+        long project = await _mona.CreateProjectAsync("Long list", _art);
+        long review = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = "Review" }, Ct);
+        for (int index = 1; index <= 30; index++)
+            await _mona.Tasks.QuickAddAsync(new QuickAddForm { ProjectId = project, SectionId = review, Name = $"Reviewed {index:00}" }, Ct);
+
+        for (int index = 1; index <= 30; index++)
+            await _mona.QuickAddAsync(project, $"Loose {index:00}");
+
+        ProjectDetail list = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct);
+        await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
+
+        AgentPage<AgentTaskRow> first = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = project } });
+        AgentPage<AgentTaskRow> second = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = project, cursor = first.NextCursor } });
+
+        Assert.Equal((50, 10, null), (first.Items.Count, second.Items.Count, second.NextCursor));
+        Assert.Equal(list.Sections.SelectMany(section => section.Tasks).Select(task => task.Id), first.Items.Concat(second.Items).Select(row => row.Id));
+        Assert.Equal(("Loose 30", "Reviewed 01"), (first.Items[29].Name, first.Items[30].Name));
+        Assert.Equal("Review", second.Items[0].Section);
+    }
+
+    [Fact]
+    public async Task Listing_by_a_query_gives_each_row_its_section_assignee_and_due_date()
+    {
+        long project = await _mona.CreateProjectAsync("Query list", _art);
+        long review = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = "Review" }, Ct);
+        long found = await _mona.Tasks.QuickAddAsync(new QuickAddForm { ProjectId = project, SectionId = review, Name = "Needle task" }, Ct);
+        await _mona.AssignAsync(found, _huda.Id);
+        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = found, DueDate = new DateOnly(2031, 6, 1) }, Ct);
+        await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
+
+        AgentPage<AgentTaskRow> listed = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "Needle" } });
+
+        AgentTaskRow row = Assert.Single(listed.Items);
+        Assert.Equal(("Query list", "Review", "Huda Nasser", new DateOnly(2031, 6, 1)), (row.Project, row.Section, row.Assignee, row.DueDate));
     }
 
     [Fact]

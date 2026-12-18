@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IMyWorkService myWork) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IMyWorkService myWork, IAgentProjectTasks projectTasks) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -67,14 +67,17 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         if (string.IsNullOrWhiteSpace(request.Query) && request.ProjectId is null)
             throw new RefusedException(Refusal.AgentListNeedsProjectOrQuery);
 
-        SearchQuery query = AgentSearchQueries.Read(request.Query ?? string.Empty);
+        int offset = AgentCursor.Read(request.Cursor);
+        if (string.IsNullOrWhiteSpace(request.Query))
+            return await projectTasks.ListAsync(new ProjectTaskPage(request.ProjectId!.Value, request.SectionId, offset), cancellationToken);
+
+        SearchQuery query = AgentSearchQueries.Read(request.Query);
         SearchScope? scope = query.Scope ?? (request.ProjectId is { } id ? new SearchScope(SearchScopeKind.Project, id) : null);
         FilterGroup? where = request.SectionId is { } sectionId ? (query.Where ?? new FilterGroup()).With([SectionCondition(sectionId)]) : query.Where;
-        int offset = AgentCursor.Read(request.Cursor);
         SearchForm form = (query with { Where = where, Scope = scope, Kind = SearchKind.Task }).ToForm();
         (form.Offset, form.Count) = (offset, AgentPage<AgentTaskRow>.SIZE);
         SearchResults found = await search.SearchAsync(form, cancellationToken);
-        return PageOf(Show(found.Tasks, AgentTaskRow.From), offset);
+        return PageOf(new SearchGroup<AgentTaskRow>(await projectTasks.ShowAsync(found.Tasks.Items, cancellationToken), found.Tasks.Total), offset);
     }
 
     public async Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest request, CancellationToken cancellationToken)
