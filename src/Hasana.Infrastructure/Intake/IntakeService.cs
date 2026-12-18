@@ -12,6 +12,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -21,6 +22,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
@@ -43,10 +45,12 @@ internal sealed class IntakeService(
     IWorkingCalendarService calendars,
     ITeamRights rights,
     ICurrentSession session,
+    ITaskFiltering filtering,
     TimeProvider clock) : IIntakeService
 {
-    public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(long teamId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(IntakeQuery query, CancellationToken cancellationToken)
     {
+        long teamId = query.TeamId;
         List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
         TeamTree tree = new(teams.Select(team => team.ToNode()));
         if (!tree.Contains(teamId))
@@ -56,11 +60,12 @@ internal sealed class IntakeService(
         long[] teamIds = shown.Select(team => team.Id).ToArray();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
-            .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value))
-            .Include(task => task.Requester).Include(task => task.SuggestedAssignee)
-            .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id)
-            .ToListAsync(cancellationToken);
+        IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks)
+            .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value));
+        if (await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken) is { } passes)
+            waitingTasks = waitingTasks.Where(passes);
+
+        List<TaskItem> waiting = await Sorted(waitingTasks, query).Include(task => task.Requester).Include(task => task.SuggestedAssignee).ToListAsync(cancellationToken);
         ILookup<long, TaskItem> byTeam = waiting.ToLookup(task => task.AssigneeTeamId!.Value);
         List<TaskItem> leftBehind = await db.TasksToReassign.AsNoTracking().Where(scope.Tasks)
             .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value))
@@ -161,6 +166,22 @@ internal sealed class IntakeService(
     }
 
     /// <summary>Refuses unless the task waits in an Intake the caller triages.</summary>
+    private static IQueryable<TaskItem> Sorted(IQueryable<TaskItem> tasks, IntakeQuery query)
+    {
+        IOrderedQueryable<TaskItem> ordered = (query.Sort, query.IsSortDescending) switch
+        {
+            (TaskSort.DueDate, false) => tasks.OrderBy(task => task.DueDate == null).ThenBy(task => task.DueDate),
+            (TaskSort.DueDate, true) => tasks.OrderBy(task => task.DueDate == null).ThenByDescending(task => task.DueDate),
+            (TaskSort.OriginalDueDate, false) => tasks.OrderBy(task => task.OriginalDueDate == null).ThenBy(task => task.OriginalDueDate),
+            (TaskSort.OriginalDueDate, true) => tasks.OrderBy(task => task.OriginalDueDate == null).ThenByDescending(task => task.OriginalDueDate),
+            (TaskSort.ManualPushCount, false) => tasks.OrderByDescending(task => task.ManualPushCount),
+            (TaskSort.ManualPushCount, true) => tasks.OrderBy(task => task.ManualPushCount),
+            (_, true) => tasks.OrderByDescending(task => task.CreatedAt).ThenByDescending(task => task.Id),
+            _ => tasks.OrderBy(task => task.CreatedAt),
+        };
+        return ordered.ThenBy(task => task.CreatedAt).ThenBy(task => task.Id);
+    }
+
     private async Task RequireTriageAsync(TaskItem task, CancellationToken cancellationToken)
     {
         RequireWaiting(task);

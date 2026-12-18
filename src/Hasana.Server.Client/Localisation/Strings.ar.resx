@@ -3705,6 +3705,15 @@
   <data name="RefusalInvalidFilter" xml:space="preserve">
     <value>لا يمكن تنفيذ عامل التصفية هذا.</value>
   </data>
+  <data name="RefusalInvalidSavedViewTarget" xml:space="preserve">
+    <value>لا يمكن أن يكون لهذه الصفحة إعداد افتراضي.</value>
+  </data>
+  <data name="RefusalInvalidSavedViewSettings" xml:space="preserve">
+    <value>هذا التخطيط أو الترتيب غير متاح في الصفحة.</value>
+  </data>
+  <data name="RefusalSavedDefaultNotAllowed" xml:space="preserve">
+    <value>لا يحفظ الإعداد الافتراضي لهذه الصفحة إلا من يحق له تعديلها.</value>
+  </data>
   <data name="FilterTooLarge" xml:space="preserve">
     <value>هذا أكثر مما يتسع له عامل تصفية واحد، فلم يُضَف.</value>
   </data>

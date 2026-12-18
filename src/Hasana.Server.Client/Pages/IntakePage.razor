@@ -143,7 +143,7 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _groups = await Intake.GetIntakeAsync(TeamId, cancellationToken);
+        _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId }, cancellationToken);
 
     private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
 

@@ -51,13 +51,13 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         await lina.AssignAsync(t5, lina.Id);
         await lina.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = t5, Question = "Ship it?", DeciderId = omar.Id }, Ct);
 
-        IntakeGroup group = Assert.Single(await workspace.Server.Api<IIntakeService>(lina.Browser).GetIntakeAsync(engineering, Ct));
+        IntakeGroup group = Assert.Single(await workspace.Server.Api<IIntakeService>(lina.Browser).GetIntakeAsync(new IntakeQuery { TeamId = engineering }, Ct));
         Assert.Equal(6, group.MemberCapacity);
         Assert.Equal(["Lina Haddad", "Omar Salem"], group.Members!.Select(member => member.Member.Name));
         MemberLoad omarLoad = group.Members!.Single(member => member.Member.Id == omar.Id);
         Assert.Equal((3, 2, 1, 2), (omarLoad.OpenTasks, omarLoad.DueThisWeek, omarLoad.InReview, omarLoad.ReviewsWaiting));
 
-        IntakeGroup nonTriagerView = Assert.Single(await workspace.Server.Api<IIntakeService>(omar.Browser).GetIntakeAsync(engineering, Ct));
+        IntakeGroup nonTriagerView = Assert.Single(await workspace.Server.Api<IIntakeService>(omar.Browser).GetIntakeAsync(new IntakeQuery { TeamId = engineering }, Ct));
         Assert.Empty(nonTriagerView.Members!);
     }
 
@@ -96,7 +96,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
 
         await workspace.Server.Api<IIntakeService>(sara.Browser).ForwardAsync(new SendToTeamForm { TaskId = task, TeamId = engineering }, Ct);
         await lina.AssignAsync(task, omar.Id);
-        Assert.Empty(Assert.Single(await workspace.Server.Api<IIntakeService>(lina.Browser).GetIntakeAsync(engineering, Ct)).Tasks);
+        Assert.Empty(Assert.Single(await workspace.Server.Api<IIntakeService>(lina.Browser).GetIntakeAsync(new IntakeQuery { TeamId = engineering }, Ct)).Tasks);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
     }
 
     private static async Task<bool> IsFlaggedAsync(IIntakeService intake, IntakeTargetCheck target) =>
-        Assert.Single(Assert.Single(await intake.GetIntakeAsync(target.TeamId, Ct)).Tasks, row => row.Id == target.TaskId)
+        Assert.Single(Assert.Single(await intake.GetIntakeAsync(new IntakeQuery { TeamId = target.TeamId }, Ct)).Tasks, row => row.Id == target.TaskId)
             .IsPastTriageTarget;
 
     private static async Task WaitForNoticeAsync(IInboxService inbox, long taskId) =>

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218033752_AddReviewStanding";
+    public override string LastMigrationId => "20261218050518_AddSavedViews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3126,6 +3126,111 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("team_policy_changes");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Views.SavedView", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CompletionFilter")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("completion_filter");
+
+                b.Property<string>("FilterText")
+                    .HasColumnType("text")
+                    .HasColumnName("filter_text");
+
+                b.Property<bool>("IsDefault")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_default");
+
+                b.Property<bool>("IsDoneGrouped")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_done_grouped");
+
+                b.Property<bool>("IsSortDescending")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_sort_descending");
+
+                b.Property<string>("Layout")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("layout");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<long?>("OwnerId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("Page")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("page");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<string>("Queue")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("queue");
+
+                b.Property<DateTimeOffset>("SavedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("saved_at");
+
+                b.Property<DateOnly?>("Since")
+                    .HasColumnType("date")
+                    .HasColumnName("since");
+
+                b.Property<string>("Sort")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("sort");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.Property<int?>("WindowDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("window_days");
+
+                b.HasKey("Id")
+                    .HasName("pk_saved_views");
+
+                b.HasIndex("OwnerId")
+                    .HasDatabaseName("ix_saved_views_owner_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_saved_views_project_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_saved_views_team_id");
+
+                var index = b.HasIndex("Page", "ProjectId", "TeamId", "OwnerId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_saved_views_page_project_id_team_id_owner_id")
+                    .HasFilter("is_default");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("saved_views");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
             {
                 var id = b.Property<int>("Id")
@@ -4184,6 +4289,33 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_team_policy_changes_teams_team_id");
 
                 b.Navigation("ChangedBy");
+
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Views.SavedView", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_saved_views_people_owner_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_saved_views_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_saved_views_teams_team_id");
+
+                b.Navigation("Owner");
+
+                b.Navigation("Project");
 
                 b.Navigation("Team");
             });

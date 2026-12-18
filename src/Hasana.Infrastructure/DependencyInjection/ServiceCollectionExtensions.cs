@@ -29,6 +29,8 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Application.Views;
+using Hasana.Infrastructure.Views;
 using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
@@ -145,6 +147,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();
+        services.AddScoped<ISavedViewService, SavedViewService>();
+        services.AddScoped<IStaleConditions, StaleConditions>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskAccess, TaskAccess>();

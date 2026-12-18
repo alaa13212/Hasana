@@ -46,6 +46,9 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
     /// <summary>The test of one condition; null while it still misses its value.</summary>
     private async Task<Expression<Func<TaskItem, bool>>?> CompileConditionAsync(FilterCondition condition, FilterRun run, CancellationToken cancellationToken)
     {
+        if (condition.IsUnavailable)
+            return null;
+
         if (condition.Operator is FilterOperator.DoesNotContain or FilterOperator.IsNot or FilterOperator.IsEmpty)
             return (await CompileConditionAsync(condition.With(Opposite(condition.Operator)), run, cancellationToken))?.Not();
 

@@ -1,0 +1,38 @@
+using Hasana.Application.Filtering;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Views;
+
+namespace Hasana.Application.Views;
+
+/// <summary>What a page's default holds; a page ignores what it does not show.</summary>
+public sealed class SavedViewSettings
+{
+    [DefinedValue(Refusal.InvalidSavedViewSettings)]
+    public ViewLayout Layout { get; set; }
+
+    /// <summary>Which tasks a project page shows by whether they are completed; null for the project's own default.</summary>
+    public TaskFilter? CompletionFilter { get; set; }
+
+    /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>
+    [PositiveNumber(Refusal.InvalidCompletionWindow)]
+    public int? WindowDays { get; set; }
+
+    public DateOnly? Since { get; set; }
+
+    /// <summary>The filter builder's conditions; null for none. A condition naming something that is gone comes back with <see cref="FilterCondition.IsUnavailable" /> set.</summary>
+    public FilterGroup? Where { get; set; }
+
+    [DefinedValue(Refusal.InvalidSavedViewSettings)]
+    public TaskSort Sort { get; set; }
+
+    public bool IsSortDescending { get; set; }
+
+    /// <summary>Whether the closed tasks gather into one Done group.</summary>
+    public bool IsDoneGrouped { get; set; }
+
+    /// <summary>The queue the Inbox opens on; null for the first queue.</summary>
+    public InboxQueue? Queue { get; set; }
+}

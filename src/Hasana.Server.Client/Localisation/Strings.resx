@@ -3705,6 +3705,15 @@
   <data name="RefusalInvalidFilter" xml:space="preserve">
     <value>This filter can't be run.</value>
   </data>
+  <data name="RefusalInvalidSavedViewTarget" xml:space="preserve">
+    <value>This page can't have a default.</value>
+  </data>
+  <data name="RefusalInvalidSavedViewSettings" xml:space="preserve">
+    <value>This layout or sort isn't one the page offers.</value>
+  </data>
+  <data name="RefusalSavedDefaultNotAllowed" xml:space="preserve">
+    <value>Only people who can change this page may save its default.</value>
+  </data>
   <data name="FilterTooLarge" xml:space="preserve">
     <value>That is more than one filter holds, so it was left out.</value>
   </data>

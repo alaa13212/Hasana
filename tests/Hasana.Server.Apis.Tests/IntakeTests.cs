@@ -374,5 +374,5 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     private IInboxService Inbox(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);
 
     private Task<IReadOnlyList<IntakeGroup>> IntakeAsync(TestWorkspace.Member reader, long teamId) =>
-        _workspace.Server.Api<IIntakeService>(reader.Browser).GetIntakeAsync(teamId, Ct);
+        _workspace.Server.Api<IIntakeService>(reader.Browser).GetIntakeAsync(new IntakeQuery { TeamId = teamId }, Ct);
 }

@@ -421,6 +421,14 @@ _Avoid_: Index text
 A task, subtask, project, team or person that search found, shown grouped by kind with its total. Comments, attachments and tags are never results of their own.
 _Avoid_: Hit, match
 
+**Saved view**:
+A named record of a page's layout (List or Board), Filter, sort, grouping of Done tasks and, for the Inbox, queue, kept as a row of its own. The Page default is the one of them a page opens on; further named ones are for later.
+_Avoid_: Saved search, preset
+
+**Page default**:
+The Saved view a page opens on when its address holds no Filter, view or sort. A project page and an Intake page have a shared one, saved by whoever may change the project, or by that team's lead and Dispatchers and those of teams above; the last save wins, nobody is told and no history is kept. My Tasks and the Inbox (where it is the queue the Inbox opens on) have a personal one, and a project page has none for a member. "Me" in a shared default means each viewer. A condition that names something gone, such as a Custom field taken off the list, a removed Tag or section or a deactivated person, stays in the default, narrows nothing and shows as unavailable until someone saves the default again. Reset to default puts a page that differs from its default back to it.
+_Avoid_: Saved filter, home view
+
 **Filter**:
 The conditions that narrow the tasks of a project's List and Board, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field.
 _Avoid_: Query, saved search
