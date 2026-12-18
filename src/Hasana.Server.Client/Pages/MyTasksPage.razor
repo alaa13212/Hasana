@@ -121,7 +121,7 @@
             }
             @if (row is { Owed: { } owed, AnswerDue: { } due })
             {
-                <span class="badge badge-outline badge-sm owed-mark">@Localizer[$"Owed{owed}By", due.ToShortDate()]</span>
+                <span class="badge badge-outline badge-sm owed-mark">@Localizer["OwedDue", Localizer.Name(owed), due.ToShortDate()]</span>
             }
         </div>
         <TaskRowFacts Task="row.Task"/>

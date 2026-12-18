@@ -109,7 +109,7 @@ internal sealed class MyWorkService(
             .OrderBy(task => task.IntakeEnteredAt).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
         return waiting.Where(task => task.IsPastTriageTarget(calendar, teams[task.AssigneeTeamId!.Value].TriageTargetWorkingDays))
-            .Select(task => new TodayIntakeItem(task.Id, task.Name, task.AssigneeTeamId!.Value, teams[task.AssigneeTeamId.Value].Name))
+            .Select(task => TodayIntakeItem.From(task, teams[task.AssigneeTeamId!.Value]))
             .ToList();
     }
 

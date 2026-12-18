@@ -85,9 +85,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken)
     {
-        long[] told = new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Distinct()
-            .Where(personId => !answer.Mentions.Any(mention => mention.Kind == MentionKind.Person && mention.TargetId == personId))
-            .ToArray();
+        long[] teams = answer.Mentions.Where(mention => mention.Kind == MentionKind.Team).Select(mention => mention.TargetId).ToArray();
+        List<long> mentioned = await db.TeamMemberships
+            .Where(membership => teams.Contains(membership.TeamId) && ADDRESSED_ROLES.Contains(membership.Role))
+            .Select(membership => membership.PersonId)
+            .ToListAsync(cancellationToken);
+        mentioned.AddRange(answer.Mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.TargetId));
+        long[] told = new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Distinct().Except(mentioned).ToArray();
         Notice notice = new() { Kind = NoticeKind.QuestionAnswered, ActorId = answer.AuthorId, TaskId = task.Id, At = answer.CreatedAt, Comment = answer };
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }

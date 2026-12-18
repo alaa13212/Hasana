@@ -13,8 +13,8 @@ public enum InboxQueue
     ReviewsForMe,
 
     /// <summary>
-    ///     Triage, verdicts and answers on tasks the person requested, and verdicts and answers on tasks assigned to them that wait
-    ///     on a review, decision or requester.
+    ///     Triage, rejected work, Due date changes and decisions on tasks the person requested, and verdicts, decisions and answers
+    ///     on tasks assigned to them.
     /// </summary>
     WaitingOnOthers,
 

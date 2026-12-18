@@ -138,6 +138,20 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_answer_that_mentions_the_assignees_team_tells_its_lead_once()
+    {
+        long task = await _sara.QuickAddAsync(_project, "Poster");
+        await _sara.AssignTeamAsync(task, _art);
+        await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
+        await _lead.AssignAsync(task, _lead.Id);
+
+        await CommentAsync(_sara, (task, $"A2 [@Art](hasana:team/{_art})"));
+
+        Assert.Equal([NoticeKind.MentionedYourTeam], (await ItemsAsync(_lead, InboxQueue.Activity)).Select(item => item.Kind).Where(kind => kind != NoticeKind.LandedInIntake));
+        Assert.DoesNotContain(await ItemsAsync(_lead, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.QuestionAnswered);
+    }
+
+    [Fact]
     public async Task Verdicts_on_my_waiting_task_and_triage_of_my_request_land_in_Waiting_on_others_and_mentions_stay_in_Activity()
     {
         long task = await TaskOfAsync(_mona, "Sketch");
