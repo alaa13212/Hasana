@@ -284,7 +284,7 @@ A browser's listening, while a project, a task, the list of projects, a team's i
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]" after their name. Hasana records that an agent did something, not which one.
+An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]" after their name. Hasana records that an agent did something, not which one. It works through MCP tools that call the same services as the app, so every team and review rule binds it; a Read only connection gets only the tools that read, and the Markdown they return names Mentions and inline attachments as its person may read them now, with a private item's address kept only where they may change the task.
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Agent client**:

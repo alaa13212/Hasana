@@ -713,4 +713,13 @@ public enum Refusal
 
     /// <summary>The caller may not save the default of this page.</summary>
     SavedDefaultNotAllowed,
+
+    /// <summary>The cursor an agent sent for the next page of a list is not one the list gave.</summary>
+    InvalidAgentPage,
+
+    /// <summary>The content an agent sent for a file is not valid Base64, or the file has no name.</summary>
+    InvalidAgentFile,
+
+    /// <summary>An agent listed tasks with neither a project nor a search query to list them by.</summary>
+    AgentListNeedsProjectOrQuery,
 }

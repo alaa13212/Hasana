@@ -144,6 +144,8 @@
 
     <!-- Subtle hint when a public member could be private -->
     <s:String x:Key="/Default/CodeInspection/Highlighting/InspectionSeverities/=MemberCanBePrivate_002EGlobal/@EntryIndexedValue">HINT</s:String>
+    <!-- Subtle hint for answer fields that only a client of the API reads, such as an agent -->
+    <s:String x:Key="/Default/CodeInspection/Highlighting/InspectionSeverities/=NotAccessedPositionalProperty_002EGlobal/@EntryIndexedValue">HINT</s:String>
 
     <!-- ################################################################ -->
     <!-- HTML ATTRIBUTE VALUES                                           -->

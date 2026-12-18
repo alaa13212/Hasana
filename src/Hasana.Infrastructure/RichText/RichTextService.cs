@@ -48,6 +48,15 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return document.RewriteMentions(markdown, (kind, link) => mentions.TextOf(kind, link).EscapeMarkdownLinkText());
     }
 
+    public async Task<string> NameForAgentAsync(string markdown, bool isAddressKept, CancellationToken cancellationToken)
+    {
+        if (isAddressKept)
+            return await NameForEditingAsync(markdown, cancellationToken);
+
+        MarkdownDocument document = markdown.ParseMarkdown();
+        return document.ShowMentions(markdown, await ReadReaderMentionsAsync([document], cancellationToken));
+    }
+
     public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<string> texts, int length, CancellationToken cancellationToken)
     {
         MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();

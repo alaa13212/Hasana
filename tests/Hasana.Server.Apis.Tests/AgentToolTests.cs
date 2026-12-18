@@ -1,0 +1,311 @@
+using Hasana.Application.Agents;
+using Hasana.Application.Comments;
+using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Agents;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Agents;
+using Hasana.Server.Apis.Tests.Extensions;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>The tools an agent does its daily work with, driven through the MCP endpoint under both access levels.</summary>
+public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private const string SECRET_TASK = "Zeppelin launch";
+    private const string PRIVATE_TASK_WORDS = "Private task";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _huda = null!;
+    private TestWorkspace.Member _omar = null!;
+    private long _art;
+    private long _project;
+    private long _task;
+    private long _secretTask;
+
+    /// <summary>Mona leads Art and Air and reads everything; Huda is in Art; Omar is in no team and follows the task.</summary>
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _art = await _workspace.CreateTeamAsync("Art");
+        long air = await _workspace.CreateTeamAsync("Air");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
+        _huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));
+        _omar = await _workspace.AddPersonAsync("Omar Haddad");
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            db.TeamMemberships.Add(new TeamMembership { TeamId = air, PersonId = _mona.Id, Role = TeamRole.Lead });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+        _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        long secretProject = await _mona.CreateProjectAsync("Zeppelin programme", (air, ProjectVisibility.Private));
+        _secretTask = await _mona.QuickAddAsync(secretProject, SECRET_TASK);
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task A_connection_that_may_only_read_reads_and_is_refused_every_tool_that_changes()
+    {
+        await using McpClient reader = await OpenAsync(_mona, AgentAccess.ReadOnly);
+        Dictionary<string, object?>[] changes =
+        [
+            Named("create_task", new { task = new { projectId = _project, name = "New" } }),
+            Named("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "One" } } }),
+            Named("move_subtask", new { move = new { subtaskId = _task } }),
+            Named("update_task", new { update = new { taskId = _task, name = "Renamed" } }),
+            Named("change_due_date", new { dueDate = new { taskId = _task, dueDate = "2027-01-15" } }),
+            Named("set_completed", new { taskId = _task, isCompleted = true }),
+            Named("add_comment", new { comment = new { taskId = _task, body = "Hello" } }),
+            Named("add_attachments", new { attachments = new { taskId = _task, links = new[] { new { url = "https://example.com" } } } }),
+        ];
+
+        foreach (Dictionary<string, object?> change in changes)
+        {
+            CallToolResult refused = await reader.CallToolAsync((string)change["tool"]!, (Dictionary<string, object?>)change["args"]!, cancellationToken: Ct);
+            Assert.True(refused.IsError);
+            Assert.Equal("Refused: AgentIsReadOnly.", TextOf(refused));
+        }
+
+        AgentTask task = await reader.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        Assert.Equal("Sketch the hero", task.Name);
+        Assert.Equal("Sketch the hero", (await reader.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = _project } })).Items.Single().Name);
+        Assert.Equal("Sketch the hero", (await reader.ReadAsync<AgentSearchResults>("search", new { search = new { query = "hero" } })).Tasks.Items.Single().Name);
+        Assert.Empty((await reader.ReadAsync<AgentPage<AgentTaskRow>>("list_my_tasks", new { mine = new { } })).Items);
+        Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
+        Assert.Empty(await Comments(_mona).GetCommentsAsync(_task, Ct));
+    }
+
+    [Fact]
+    public async Task A_connection_that_may_change_does_the_days_work_as_its_person()
+    {
+        await using McpClient agent = await OpenAsync(_huda);
+        await _mona.AssignAsync(_task, _huda.Id);
+
+        long created = (await agent.ReadAsync<CreatedItem>("create_task", new
+        {
+            task = new
+            {
+                projectId = _project,
+                name = "Paint the sky",
+                description = $"For [Omar](hasana:person/{_omar.Id}) to see.",
+                links = new[] { new { url = "https://example.com/brief", name = "Brief" } },
+            },
+        })).Id;
+        long commentId = (await agent.ReadAsync<CreatedItem>("add_comment", new { comment = new { taskId = created, body = "Started." } })).Id;
+        await agent.CallOkAsync("update_task", new { update = new { taskId = created, name = "Paint the dawn sky" } });
+        await _mona.AssignAsync(created, _huda.Id);
+        await agent.CallOkAsync("change_due_date", new { dueDate = new { taskId = created, dueDate = "2027-01-15" } });
+        await agent.CallOkAsync("set_completed", new { taskId = created, isCompleted = true });
+
+        TaskDetail detail = await _huda.Tasks.GetTaskAsync(created, Ct);
+        Assert.Equal(("Paint the dawn sky", WorkStatus.Done, new DateOnly(2027, 1, 15)), (detail.Name, detail.Status, detail.DueDate));
+        Assert.Contains(detail.Attachments!, attachment => attachment.Url == "https://example.com/brief");
+        Assert.Contains(detail.Followers, follower => follower.Id == _omar.Id);
+        CommentView comment = Assert.Single(await Comments(_huda).GetCommentsAsync(created, Ct));
+        Assert.Equal(commentId, comment.Id);
+        Assert.Equal("Huda Nasser[bot]", comment.Author.Name);
+        AgentTask read = await agent.ReadAsync<AgentTask>("get_task", new { taskId = created });
+        Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
+        Assert.Equal("Started.", Assert.Single(read.Comments).Body);
+
+        await agent.CallOkAsync("set_completed", new { taskId = created, isCompleted = false });
+
+        Assert.Equal(WorkStatus.ToDo, (await _huda.Tasks.GetTaskAsync(created, Ct)).Status);
+    }
+
+    [Fact]
+    public async Task A_forbidden_action_fails_with_its_reason_and_changes_nothing()
+    {
+        await using McpClient agent = await OpenAsync(_omar);
+        await Mention(_omar);
+
+        CallToolResult refused = await agent.CallToolAsync("update_task", Named("update_task", new { update = new { taskId = _task, name = "Mine now" } })["args"] as Dictionary<string, object?>, cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: ProjectChangeNotAllowed.", TextOf(refused));
+        Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
+    }
+
+    [Fact]
+    public async Task Descriptions_and_comments_name_a_private_mention_as_the_person_may_read_it_now()
+    {
+        string secret = $"[{SECRET_TASK}](hasana:task/{_secretTask}) and [Omar](hasana:person/{_omar.Id})";
+        await _mona.DescribeAsync(_task, secret);
+        await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = secret }, Ct);
+        await _mona.AssignAsync(_task, _huda.Id);
+        await using McpClient editor = await OpenAsync(_huda);
+        await using McpClient follower = await OpenAsync(_omar);
+
+        AgentTask asEditor = await editor.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        AgentTask asFollower = await follower.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+
+        Assert.Equal($"[{PRIVATE_TASK_WORDS}](hasana:task/{_secretTask}) and [@Omar Haddad](hasana:person/{_omar.Id})", asEditor.Description);
+        Assert.Equal(asEditor.Description, Assert.Single(asEditor.Comments).Body);
+        Assert.False(asFollower.CanEdit);
+        foreach (string text in new[] { asFollower.Description, Assert.Single(asFollower.Comments).Body })
+        {
+            Assert.Equal($"{PRIVATE_TASK_WORDS} and [@Omar Haddad](hasana:person/{_omar.Id})", text);
+            Assert.DoesNotContain(SECRET_TASK, text);
+            Assert.DoesNotContain($"task/{_secretTask}", text);
+        }
+
+        await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _secretTask, PersonId = _huda.Id }, Ct);
+        AgentTask nowReadable = await editor.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        Assert.Contains($"[#{_secretTask} {SECRET_TASK}](hasana:task/{_secretTask})", nowReadable.Description);
+    }
+
+    [Fact]
+    public async Task Subtasks_are_created_in_the_order_sent_and_inserted_and_moved_where_the_agent_says()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        long section = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = _task, Name = "Sketches" }, Ct);
+
+        long[] first = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "B", "C" } } })).Ids.ToArray();
+        long[] atStart = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "A1", "A2" }, isAtStart = true } })).Ids.ToArray();
+        long[] after = (await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "B1", "B2" }, afterSubtaskId = first[0] } })).Ids.ToArray();
+        await agent.ReadAsync<CreatedSubtasks>("create_subtasks", new { subtasks = new { parentId = _task, sectionId = section, names = new[] { "S1", "S2" } } });
+
+        Assert.Equal(["A1", "A2", "B", "B1", "B2", "C"], await SubtaskNamesAsync(null));
+        Assert.Equal(["S1", "S2"], await SubtaskNamesAsync(section));
+        Assert.Equal(6, first.Length + atStart.Length + after.Length);
+
+        await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = first[1], isAtStart = true } });
+        await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = atStart[0], afterSubtaskId = first[1] } });
+        await agent.CallOkAsync("move_subtask", new { move = new { subtaskId = after[0], sectionId = section } });
+
+        Assert.Equal(["C", "A1", "A2", "B", "B2"], await SubtaskNamesAsync(null));
+        Assert.Equal(["S1", "S2", "B1"], await SubtaskNamesAsync(section));
+    }
+
+    [Fact]
+    public async Task A_description_changed_by_someone_else_since_get_task_is_refused_as_in_the_app()
+    {
+        await _mona.DescribeAsync(_task, "First draft.");
+        await using McpClient agent = await OpenAsync(_mona);
+        AgentTask seen = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        await _huda.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Huda's edit.", PreviousDescription = "First draft." }, Ct).ContinueWith(_ => { }, Ct);
+        await _mona.DescribeAsync(_task, "Someone else's edit.");
+
+        CallToolResult stale = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, description = "Mine.", descriptionVersion = seen.Description } }), cancellationToken: Ct);
+        Assert.True(stale.IsError);
+        Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
+
+        AgentTask fresh = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "Mine.", descriptionVersion = fresh.Description } });
+        Assert.Equal("Mine.", (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Description);
+    }
+
+    [Fact]
+    public async Task An_assignee_outside_the_tasks_team_is_refused_and_one_inside_it_is_assigned()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult outside = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, assigneeId = _omar.Id } }), cancellationToken: Ct);
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, assigneeId = _huda.Id } });
+
+        Assert.Equal("Refused: AssigneeNotInTeam.", TextOf(outside));
+        Assert.Equal(_huda.Id, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Id);
+    }
+
+    [Fact]
+    public async Task Lists_return_fifty_at_a_time_with_a_cursor_for_the_next_page()
+    {
+        long project = await _mona.CreateProjectAsync("Many", _art);
+        for (int index = 1; index <= 55; index++)
+            await _mona.QuickAddAsync(project, $"Task {index:00}");
+
+        await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
+        AgentPage<AgentTaskRow> first = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = project } });
+        AgentPage<AgentTaskRow> second = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = project, cursor = first.NextCursor } });
+        AgentPage<AgentTaskRow> found = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "Task", projectId = project } });
+        CallToolResult invalid = await agent.CallToolAsync("list_tasks", Args(new { list = new { projectId = project, cursor = "x" } }), cancellationToken: Ct);
+
+        Assert.Equal((50, 5, null), (first.Items.Count, second.Items.Count, second.NextCursor));
+        Assert.NotNull(first.NextCursor);
+        Assert.Equal(55, first.Items.Concat(second.Items).Select(row => row.Id).Distinct().Count());
+        Assert.Equal(50, found.Items.Count);
+        Assert.Equal("Refused: InvalidAgentPage.", TextOf(invalid));
+    }
+
+    [Fact]
+    public async Task Search_and_list_tasks_take_typed_operators_and_list_my_tasks_the_persons_own()
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        await using McpClient agent = await OpenAsync(_huda, AgentAccess.ReadOnly);
+
+        AgentPage<AgentTaskRow> mine = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "assignee:me" } });
+        AgentSearchResults found = await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query = "hero" } });
+        AgentPage<AgentTaskRow> queue = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_my_tasks", new { mine = new { } });
+        CallToolResult none = await agent.CallToolAsync("list_tasks", Args(new { list = new { } }), cancellationToken: Ct);
+
+        Assert.Equal(_task, Assert.Single(mine.Items).Id);
+        Assert.Equal(_task, Assert.Single(found.Tasks.Items).Id);
+        AgentTaskRow row = Assert.Single(queue.Items);
+        Assert.Equal((_task, "YourMove"), (row.Id, row.Group));
+        Assert.Equal("Refused: AgentListNeedsProjectOrQuery.", TextOf(none));
+    }
+
+    [Fact]
+    public async Task An_agent_attaches_files_and_links_to_a_task_a_comment_and_a_waiting_review_round_under_the_apps_rules()
+    {
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_huda.Id] }] }, Ct);
+        await using McpClient agent = await OpenAsync(_mona);
+        string file = Convert.ToBase64String([1, 2, 3]);
+
+        await agent.CallOkAsync("add_attachments", new { attachments = new { taskId = _task, files = new[] { new { name = "plan.md", contentBase64 = file } }, links = new[] { new { url = "https://example.com/plan" } } } });
+        await agent.CallOkAsync("add_comment", new { comment = new { taskId = _task, body = "Evidence", files = new[] { new { name = "proof.png", contentBase64 = file } }, links = new[] { new { url = "https://example.com/proof", name = "Proof" } } } });
+        AgentTask seen = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        AgentDeliverable deliverable = Assert.Single(seen.Review);
+        await agent.CallOkAsync("add_attachments", new { attachments = new { taskId = _task, deliverableId = deliverable.Id, round = deliverable.Round, links = new[] { new { url = "https://example.com/round" } } } });
+
+        AgentTask after = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        Assert.Contains(after.Attachments, attachment => attachment.Name == "plan.md");
+        Assert.Contains(after.Attachments, attachment => attachment.Url == "https://example.com/plan");
+        Assert.Contains(Assert.Single(after.Comments).Attachments, attachment => attachment.Name == "proof.png");
+        Assert.Contains(Assert.Single(after.Comments).Attachments, attachment => attachment.Url == "https://example.com/proof");
+        Assert.Equal("https://example.com/round", Assert.Single(Assert.Single(after.Review).Attachments).Url);
+
+        CallToolResult script = await agent.CallToolAsync("add_attachments", Args(new { attachments = new { taskId = _task, links = new[] { new { url = "javascript:alert(1)" } } } }), cancellationToken: Ct);
+        CallToolResult notBase64 = await agent.CallToolAsync("add_attachments", Args(new { attachments = new { taskId = _task, files = new[] { new { name = "x.png", contentBase64 = "***" } } } }), cancellationToken: Ct);
+        Assert.Equal("Refused: InvalidLink.", TextOf(script));
+        Assert.Equal("Refused: InvalidAgentFile.", TextOf(notBase64));
+    }
+
+    [Fact]
+    public async Task A_mention_an_agent_writes_makes_the_person_follow_and_tells_them_as_in_the_app()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        await agent.CallOkAsync("add_comment", new { comment = new { taskId = _task, body = $"Over to [Huda](hasana:person/{_huda.Id})." } });
+
+        Assert.Contains((await _mona.Tasks.GetTaskAsync(_task, Ct)).Followers, follower => follower.Id == _huda.Id);
+    }
+
+    private async Task Mention(TestWorkspace.Member person) =>
+        await _mona.DescribeAsync(_task, $"[{person.Id}](hasana:person/{person.Id})");
+
+    private async Task<string[]> SubtaskNamesAsync(long? section) =>
+        (await _mona.Tasks.GetTaskAsync(_task, Ct)).SubtaskSections.Single(candidate => candidate.Id == section).Tasks.Select(row => row.Name).ToArray();
+
+    private ICommentService Comments(TestWorkspace.Member member) => _workspace.Server.Api<ICommentService>(member.Browser);
+
+    private async Task<McpClient> OpenAsync(TestWorkspace.Member person, AgentAccess access = AgentAccess.ReadAndChange) =>
+        await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(person.Browser, access)).AccessToken);
+
+    private static Dictionary<string, object?> Args(object arguments) => McpClientCalls.Args(arguments);
+
+    private static Dictionary<string, object?> Named(string tool, object arguments) => new() { ["tool"] = tool, ["args"] = Args(arguments) };
+
+    private static string TextOf(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+}

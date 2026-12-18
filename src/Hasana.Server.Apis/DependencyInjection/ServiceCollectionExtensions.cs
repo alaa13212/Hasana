@@ -56,6 +56,8 @@ public static class ServiceCollectionExtensions
         services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<WhoamiTool>()
+            .WithTools<AgentReadTools>()
+            .WithTools<AgentWriteTools>()
             .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));
     }
 

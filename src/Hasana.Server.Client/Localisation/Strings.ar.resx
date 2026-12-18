@@ -3807,4 +3807,13 @@
   <data name="CopySearchLink" xml:space="preserve">
     <value>نسخ الرابط</value>
   </data>
+  <data name="RefusalInvalidAgentPage" xml:space="preserve">
+    <value>استخدم المؤشر الذي أعطته الصفحة الأخيرة، أو لا تُرسل شيئًا للصفحة الأولى.</value>
+  </data>
+  <data name="RefusalInvalidAgentFile" xml:space="preserve">
+    <value>أرسل كل ملف باسمه ومحتواه بترميز Base64.</value>
+  </data>
+  <data name="RefusalAgentListNeedsProjectOrQuery" xml:space="preserve">
+    <value>حدّد مشروعًا أو أرسل استعلام بحث لعرض المهام.</value>
+  </data>
 </root>

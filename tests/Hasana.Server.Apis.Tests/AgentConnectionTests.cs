@@ -40,7 +40,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         Connected agent = await workspace.Server.Agents.ConnectAsync(sara.Browser, AgentAccess.ReadOnly);
         await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
 
-        McpClientTool tool = Assert.Single(await client.ListToolsAsync(cancellationToken: Ct));
+        McpClientTool tool = Assert.Single(await client.ListToolsAsync(cancellationToken: Ct), listed => listed.Name == "whoami");
         CallToolResult answer = await client.CallToolAsync("whoami", cancellationToken: Ct);
 
         Assert.Equal("whoami", tool.Name);
