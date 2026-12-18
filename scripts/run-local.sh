@@ -4,8 +4,12 @@
 #   start  starts the database and the app, and returns once the app answers; build the solution first
 #   seed   sets up a fresh install with two people, a team, and a project with tasks in English and in Arabic
 #   stop   stops the app and removes the database
+# The app, its database and their port are shared by every checkout on the machine, so each command that
+# changes them first checks that this checkout started the running app, and refuses otherwise.
 set -eu
 cd "$(dirname "$0")/.."
+# Git Bash on Windows hands Docker a rewritten path, so the checkout is recorded in its Windows form there.
+here=$(pwd -W 2>/dev/null || pwd -P)
 address=http://localhost:5218
 container=hasana-run-pg
 state=/tmp/hasana-run
@@ -14,6 +18,30 @@ password=a-long-local-password
 fail() {
   echo "run-local: $1" >&2
   exit 1
+}
+
+# owner: prints the checkout that started the running app or database, or nothing when none is recorded.
+# The container's label is the record that survives a lost state folder; the state file covers a container that is gone.
+owner() {
+  label=$(docker inspect -f '{{index .Config.Labels "hasana.checkout"}}' "$container" 2>/dev/null || true)
+  [ -n "$label" ] || label=$(cat "$state/checkout" 2>/dev/null || true)
+  printf '%s' "$label"
+}
+
+# running: succeeds when an app answers at the address or the database container exists.
+running() {
+  curl -s -o /dev/null "$address" || docker inspect "$container" >/dev/null 2>&1
+}
+
+# require_own <command>: refuses to change a running app that another checkout started.
+require_own() {
+  current=$(owner)
+  if [ -n "$current" ] && [ "$current" != "$here" ]; then
+    fail "$1 refused: the running Hasana ($address, container $container) was started from $current, not from $here. Leave it alone, or run stop from $current."
+  fi
+  if [ -z "$current" ] && running; then
+    fail "$1 refused: something is running at $address or as container $container, and no checkout recorded starting it."
+  fi
 }
 
 # call <person> <route> <json arguments>: prints the result of a service call made as that person.
@@ -33,16 +61,23 @@ field() {
 }
 
 start() {
-  if curl -s -o /dev/null "$address"; then
-    fail "something already answers at $address, started from $(cat "$state/checkout" 2>/dev/null || echo 'somewhere else'). Run stop there first."
+  current=$(owner)
+  if [ -n "$current" ] && [ "$current" != "$here" ]; then
+    fail "start refused: Hasana ($address, container $container) is already running from $current. Wait for it to stop, or run stop from there."
+  fi
+  if [ -z "$current" ] && running; then
+    fail "start refused: something already holds $address or container $container, and no checkout recorded starting it."
+  fi
+  if [ -n "$current" ] && running; then
+    fail "start refused: Hasana is already running from this checkout. Run stop first."
   fi
   app="$PWD/src/Hasana.Server/bin/Debug/net11.0/Hasana.Server.dll"
   [ -f "$app" ] || fail "build the solution first: dotnet build Hasana.slnx"
   rm -rf "$state"
   mkdir -p "$state"
-  pwd > "$state/checkout"
+  echo "$here" > "$state/checkout"
   docker rm -f "$container" >/dev/null 2>&1 || true
-  docker run -d --name "$container" -e POSTGRES_DB=hasana -e POSTGRES_USER=hasana -e POSTGRES_PASSWORD=hasana \
+  docker run -d --name "$container" --label "hasana.checkout=$here" -e POSTGRES_DB=hasana -e POSTGRES_USER=hasana -e POSTGRES_PASSWORD=hasana \
     -p 55432:5432 postgres:16 >/dev/null
   tries=0
   until docker exec "$container" pg_isready -q -h localhost -U hasana; do
@@ -70,6 +105,7 @@ start() {
 }
 
 seed() {
+  require_own seed
   [ -d "$state" ] || fail "run start first"
   call sara SetupService/SetUp "[{\"organisationName\":\"Al Noor\",\"timeZone\":\"Asia/Riyadh\",\"adminName\":\"Sara Nasser\",\"adminEmail\":\"sara@example.com\",\"password\":\"$password\"}]" >/dev/null
   token=$(call sara InviteService/Invite '[{"name":"Omar Haddad","email":"omar@example.com"}]' | field token)
@@ -92,6 +128,7 @@ seed() {
 }
 
 stop() {
+  require_own stop
   if [ -f "$state/pid" ]; then
     kill "$(cat "$state/pid")" 2>/dev/null || true
   fi
