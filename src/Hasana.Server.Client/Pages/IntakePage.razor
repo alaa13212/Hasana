@@ -1,6 +1,5 @@
 @attribute [Route(IntakePage.ROUTE)]
 @inherits FilteredPageBase
-@using Hasana.Application.Filtering
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Views
@@ -53,7 +52,7 @@
                     }
                     @if (group.Tasks.Count > 0 || group.ToReassign.Count == 0)
                     {
-                        <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer["NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
+                        <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
                                   ItemClass="row => RowClass(row.Id)">
                             <ItemTemplate Context="row">
                                 <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@PathOf(TeamId, row.Id)" IsOpen="row.Id == TaskId">
@@ -123,7 +122,6 @@
     private TaskSort _sort;
     private bool _isSortDescending;
     private PageDefault? _default;
-    private string? _defaultAddress;
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -166,15 +164,6 @@
             await LoadAsync();
     }
 
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (_defaultAddress is not { } address)
-            return;
-
-        _defaultAddress = null;
-        Navigation.NavigateTo(address, replace: true);
-    }
-
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = _sort, IsSortDescending = _isSortDescending }, cancellationToken);
 
@@ -195,13 +184,13 @@
 
         Show(view.Settings);
         if (view.Settings.Where is not null)
-            _defaultAddress = Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, FilterAddress.Write(view.Settings.Where));
+            NavigateAfterRender(AddressWith(view.Settings.Where));
     }
 
     private Task ResetAsync(SavedViewSettings settings)
     {
         Show(settings);
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, FilterAddress.Write(settings.Where)), replace: true);
+        Navigation.NavigateTo(AddressWith(settings.Where), replace: true);
         return LoadAsync();
     }
 

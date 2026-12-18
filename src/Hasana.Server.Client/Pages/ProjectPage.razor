@@ -120,7 +120,6 @@ else
 
     private ProjectDetail? _detail;
     private PageDefault? _default;
-    private string? _defaultAddress;
     private bool _isDefaultRead;
     private bool _isMenuOpen;
     private TaskFilter? _filter;
@@ -169,15 +168,6 @@ else
 
         _namedTaskId = OpenTask;
         await LoadAsync();
-    }
-
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (_defaultAddress is not { } address)
-            return;
-
-        _defaultAddress = null;
-        Navigation.NavigateTo(address, replace: true);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
@@ -235,7 +225,7 @@ else
 
         Show(view.Settings);
         if (view.Settings.Layout == ViewLayout.Board || view.Settings.Where is not null)
-            _defaultAddress = AddressOf(view.Settings);
+            NavigateAfterRender(AddressOf(view.Settings));
     }
 
     private Task ResetAsync(SavedViewSettings settings)

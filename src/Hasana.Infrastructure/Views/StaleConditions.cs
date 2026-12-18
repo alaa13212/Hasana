@@ -7,6 +7,8 @@ namespace Hasana.Infrastructure.Views;
 
 internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
 {
+    private static readonly FilterValueType[] NAMED_TYPES = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag];
+
     public async Task MarkAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken)
     {
         if (filter is null)
@@ -14,7 +16,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
 
         List<FilterCondition> conditions = All(filter).ToList();
         Dictionary<FilterValueType, HashSet<long>> live = new();
-        foreach (FilterValueType type in new[] { FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag })
+        foreach (FilterValueType type in NAMED_TYPES)
             live[type] = await LiveIdsAsync(new Wanted(type, IdsOf(conditions, type)), projectId, cancellationToken);
 
         Live found = new(live, await LiveFieldsAsync(conditions, projectId, cancellationToken));

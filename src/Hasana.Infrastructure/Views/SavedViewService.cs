@@ -65,7 +65,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         return filter;
     }
 
-    /// <summary>Whether the caller may save the default of <paramref name="target" />, once it is known to name a page they may open.</summary>
+    /// <summary>Whether the caller may save the default of <paramref name="target" />; refuses when the page is unknown or unreadable.</summary>
     private async Task<bool> RequireKnownAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
         switch (target.Page)

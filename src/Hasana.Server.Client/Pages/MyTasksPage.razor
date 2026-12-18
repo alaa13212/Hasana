@@ -1,6 +1,5 @@
 @attribute [Route(MyTasksPage.ROUTE)]
 @inherits FilteredPageBase
-@using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
@@ -85,7 +84,6 @@
 
     private MyTasks? _mine;
     private PageDefault? _default;
-    private string? _defaultAddress;
     private bool _isDefaultRead;
     private ElementReference _yourMove;
     private ListDragging? _dragging;
@@ -124,12 +122,6 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_defaultAddress is { } address)
-        {
-            _defaultAddress = null;
-            Navigation.NavigateTo(address, replace: true);
-        }
-
         _dragging ??= new ListDragging(Dragging, DropAsync);
         await _dragging.FollowAsync(_yourMove, _mine is { YourMove.Count: > 0 } && !IsFiltered ? "your-move" : string.Empty);
     }
@@ -149,13 +141,13 @@
             return;
 
         ApplyFilter(where);
-        _defaultAddress = Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, FilterAddress.Write(where));
+        NavigateAfterRender(AddressWith(where));
     }
 
     private Task ResetAsync(SavedViewSettings settings)
     {
         ApplyFilter(settings.Where);
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, FilterAddress.Write(settings.Where)), replace: true);
+        Navigation.NavigateTo(AddressWith(settings.Where), replace: true);
         return LoadAsync();
     }
 

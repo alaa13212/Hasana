@@ -3,7 +3,7 @@ using Hasana.Application.Views;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>Reads a page's default for a screen that shows without one when it cannot be read.</summary>
+/// <summary>Reads a page's default.</summary>
 public static class SavedViewExtensions
 {
     /// <summary>The default of <paramref name="target" />; null when it is refused.</summary>
