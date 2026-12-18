@@ -1,4 +1,5 @@
 using Hasana.Application.Inbox;
+using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, INoticeWriter writer, TimeProvider clock) : IInboxService
+internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, INoticeWriter writer, IJobQueue jobs, TimeProvider clock) : IInboxService
 {
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
@@ -64,7 +65,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         RefusalRules.Enforce(form);
         InboxItem item = await FindAsync(form.ItemId, cancellationToken);
         item.Snooze(clock.GetUtcNow(), form.Period);
-        await db.SaveChangesAsync(cancellationToken);
+        await jobs.EnqueueAtAsync(new SnoozeEnd(item.Id), item.SnoozedUntil!.Value, cancellationToken);
     }
 
     public async Task ArchiveAsync(long itemId, CancellationToken cancellationToken)

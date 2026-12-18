@@ -3291,11 +3291,8 @@
   <data name="BackToYou" xml:space="preserve">
     <value>Back to you</value>
   </data>
-  <data name="OwedReviewBy" xml:space="preserve">
-    <value>Your review is due {0}</value>
-  </data>
-  <data name="OwedDecisionBy" xml:space="preserve">
-    <value>Your decision is due {0}</value>
+  <data name="OwedDue" xml:space="preserve">
+    <value>{0}, due {1}</value>
   </data>
   <data name="Today" xml:space="preserve">
     <value>Today</value>

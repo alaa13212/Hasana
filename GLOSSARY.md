@@ -141,7 +141,7 @@ _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that ke
 What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. A member of a team that is not Lead-only may send an item to another team too, but gives it to nobody; they take one by a Claim.
 
 **Ask requester**:
-Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake. The question is unanswered, and the task waits on the Requester, until the Requester comments on it or the task closes; the answer is told to the assignee and whoever asked.
+Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake. The question is unanswered, and the task waits on the Requester, until the Requester comments on it or the task closes; a deactivated Requester is not waited on, and asking oneself waits on nobody. The answer is told to the assignee and whoever asked.
 
 **Decline**:
 Turning an Intake item down with a reason; the task becomes Rejected and its Requester is told.
@@ -280,7 +280,7 @@ A person who receives a task's updates and reads it whatever its projects' visib
 _Avoid_: Collaborator
 
 **Live-update watch**:
-A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags their own drafts or their own Inbox is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags, their own drafts or their own Inbox is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:

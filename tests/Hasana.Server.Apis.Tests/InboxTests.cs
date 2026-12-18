@@ -1,5 +1,6 @@
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -9,6 +10,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -174,6 +176,34 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         InboxItemView back = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
         Assert.Equal((item.Id, true), (back.Id, back.IsNew));
         Assert.Equal(1, Counts(await _hudaInbox.GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.AssignedToMe).NewCount);
+    }
+
+    [Fact]
+    public async Task Live_updates_tell_the_recipient_when_a_snooze_ends()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member huda = await workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
+        IInboxService inbox = workspace.Server.Api<IInboxService>(huda.Browser);
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long task = await mona.QuickAddAsync(await mona.CreateProjectAsync("Spring release", art), "Sketch");
+        await mona.AssignAsync(task, huda.Id);
+        long itemId = Assert.Single(await inbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Id;
+        await inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.ThreeHours }, Ct);
+        ChangeSignal signal = new();
+        IChangeFeed feed = workspace.Server.ChangeFeed(huda.Browser);
+        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, huda.Id), signal.SignalAsync);
+        await signal.AssertNoneAsync();
+
+        workspace.Server.Clock.Advance(TimeSpan.FromHours(3));
+        Task arrived = signal.WaitAsync();
+        while (!arrived.IsCompleted)
+        {
+            workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+
+        await arrived;
     }
 
     [Theory]

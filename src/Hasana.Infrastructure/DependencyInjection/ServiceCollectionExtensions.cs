@@ -172,6 +172,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxService, InboxService>();
+        services.AddJob<SnoozeEnd, SnoozeEndHandler>();
         services.AddScoped<IMyTaskPlaces, MyTaskPlaces>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
