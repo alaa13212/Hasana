@@ -65,6 +65,20 @@ public sealed class WorkingCalendarTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(7)]
+    public void What_has_waited_longer_than_N_working_days_entered_before_the_returned_moment(int days)
+    {
+        WorkingCalendar calendar = Riyadh();
+
+        DateTimeOffset moment = calendar.WaitedLongerThan(days);
+
+        Assert.True(calendar.WorkingDaysBetween(calendar.DayOf(moment.AddSeconds(-1)), calendar.Today) > days);
+        Assert.False(calendar.WorkingDaysBetween(calendar.DayOf(moment), calendar.Today) > days);
+    }
+
+    [Theory]
     [InlineData("2026-12-09", "2026-12-13", 2)]
     [InlineData("2026-12-10", "2026-12-12", 0)]
     [InlineData("2026-12-11", "2026-12-19", 5)]

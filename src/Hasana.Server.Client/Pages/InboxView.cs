@@ -9,6 +9,8 @@ public enum InboxView
 
     ReviewsForMe,
 
+    WaitingOnOthers,
+
     Activity,
 
     Snoozed,

@@ -86,7 +86,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         Assert.Equal(REQUESTED, matchingDetail.DueDate);
         Assert.Equal(REQUESTED, matchingDetail.OriginalDueDate);
         Assert.Equal(0, matchingDetail.ManualPushCount);
-        Assert.DoesNotContain(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.DueDateChanged);
+        Assert.DoesNotContain(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct), item => item.Kind == NoticeKind.DueDateChanged);
 
         long differing = await _mona.QuickAddAsync(_project, "Differing date");
         await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = differing, Date = REQUESTED }, Ct);
@@ -97,7 +97,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         Assert.Equal(LATER, differingDetail.DueDate);
         Assert.Equal(LATER, differingDetail.OriginalDueDate);
         Assert.Equal(0, differingDetail.ManualPushCount);
-        Assert.Contains(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct),
+        Assert.Contains(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct),
             item => item.Kind == NoticeKind.DueDateChanged && item.TaskId == differing);
     }
 
@@ -160,7 +160,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         IReadOnlyList<ActivityView> feed = await _workspace.Server.Api<ITaskActivityService>(_workspace.Admin.Browser).GetActivityAsync(task, Ct);
         Assert.Contains(feed, entry => entry.Kind == ActivityKind.DueDateChanged && entry.Reason == "Waiting on client: Need final copy");
 
-        IReadOnlyList<InboxItemView> requesterInbox = await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct);
+        IReadOnlyList<InboxItemView> requesterInbox = await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct);
         Assert.Equal(4, requesterInbox.Count(item => item.Kind == NoticeKind.DueDateChanged && item.TaskId == task));
 
         IReadOnlyList<InboxItemView> leadInbox = await Inbox(platformLead).GetItemsAsync(InboxQueue.Activity, Ct);

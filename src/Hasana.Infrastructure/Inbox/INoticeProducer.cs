@@ -63,6 +63,12 @@ internal interface INoticeProducer
     /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller or <paramref name="question" /> mentions them, that it asks them something; the task has a Requester.</summary>
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question that <paramref name="answer" />
+    ///     answers it, apart from its author and anyone it mentions.
+    /// </summary>
+    Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);
+
     /// <summary>Tells the Requester of a Due date change and the assignee team's leads once the Due date passes the Requested date.</summary>
     Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken);
 

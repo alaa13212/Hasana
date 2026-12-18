@@ -153,4 +153,7 @@
   <data name="CrawlFailed" xml:space="preserve">
     <value>تعذّر إكمال جلب البيانات من Asana</value>
   </data>
+  <data name="QuestionAnswered" xml:space="preserve">
+    <value>أجاب {0} عن السؤال المطروح على المهمة {1}</value>
+  </data>
 </root>

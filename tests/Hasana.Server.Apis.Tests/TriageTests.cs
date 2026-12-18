@@ -88,7 +88,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
 
         CommentView comment = Assert.Single(await _workspace.Server.Api<ICommentService>(_mona.Browser).GetCommentsAsync(_task, Ct));
         Assert.Equal(("<p>Which hero?</p>\n", "Lina Haddad"), (comment.BodyHtml, comment.Author.Name));
-        InboxItemView item = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
+        InboxItemView item = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct));
         Assert.Equal((NoticeKind.QuestionAsked, _task, "⁨Lina Haddad⁩ asked you about ⁨Sketch the hero⁩"), (item.Kind, item.TaskId, item.Text));
         Assert.Equal(ActivityKind.AskedRequester, (await ActivityAsync(_mona, _task))[0].Kind);
         Assert.Equal([_task], await WaitingAsync(_engineering));
@@ -120,7 +120,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         IReadOnlyList<ActivityView> history = await ActivityAsync(_mona, _task);
         Assert.Contains(history, entry => entry is { Kind: ActivityKind.Declined, To: "Out of scope" });
         Assert.Contains(history, entry => entry is { Kind: ActivityKind.StatusChanged, To: nameof(WorkStatus.Rejected) });
-        InboxItemView item = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
+        InboxItemView item = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct));
         Assert.Equal((NoticeKind.Declined, "⁨Lina Haddad⁩ declined ⁨Sketch the hero⁩"), (item.Kind, item.Text));
     }
 
@@ -147,7 +147,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty(await WaitingAsync(_engineering));
         Assert.Contains(await ActivityAsync(_mona, _task), entry => entry is { Kind: ActivityKind.MergedInto, To: "Draw the hero" });
         Assert.Contains(await ActivityAsync(_mona, original), entry => entry is { Kind: ActivityKind.MergedFrom, To: "Sketch the hero" });
-        InboxItemView item = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct));
+        InboxItemView item = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct));
         Assert.Equal((NoticeKind.MergedAsDuplicate, _task, "⁨Lina Haddad⁩ closed ⁨Sketch the hero⁩ as a duplicate"), (item.Kind, item.TaskId, item.Text));
     }
 

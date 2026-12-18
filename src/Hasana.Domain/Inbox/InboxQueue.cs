@@ -12,6 +12,12 @@ public enum InboxQueue
     /// <summary>Work reviews and Decision requests waiting on the person.</summary>
     ReviewsForMe,
 
+    /// <summary>
+    ///     Triage, rejected work, Due date changes and decisions on tasks the person requested, and verdicts, decisions and answers
+    ///     on tasks assigned to them.
+    /// </summary>
+    WaitingOnOthers,
+
     /// <summary>Everything else that happened around the person, such as mentions, new agent connections and infected uploads of theirs.</summary>
     Activity,
 }

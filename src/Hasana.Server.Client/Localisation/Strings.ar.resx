@@ -3399,4 +3399,55 @@
   <data name="Download" xml:space="preserve">
     <value>تنزيل</value>
   </data>
+  <data name="MyTasks" xml:space="preserve">
+    <value>مهامي</value>
+  </data>
+  <data name="YourMove" xml:space="preserve">
+    <value>دورك</value>
+  </data>
+  <data name="WaitingOnOthersCount" xml:space="preserve">
+    <value>بانتظار الآخرين ({0})</value>
+  </data>
+  <data name="CompletedThisWeek" xml:space="preserve">
+    <value>المكتمل هذا الأسبوع</value>
+  </data>
+  <data name="NothingYourMove" xml:space="preserve">
+    <value>لا شيء بانتظارك.</value>
+  </data>
+  <data name="NothingWaiting" xml:space="preserve">
+    <value>لا شيء بانتظار الآخرين.</value>
+  </data>
+  <data name="NothingCompletedThisWeek" xml:space="preserve">
+    <value>لم يكتمل شيء خلال الأيام السبعة الماضية.</value>
+  </data>
+  <data name="BackToYou" xml:space="preserve">
+    <value>عادت إليك</value>
+  </data>
+  <data name="OwedDue" xml:space="preserve">
+    <value>{0}، الموعد {1}</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="NothingToday" xml:space="preserve">
+    <value>لا شيء يحتاج إليك اليوم.</value>
+  </data>
+  <data name="TodayLateTask" xml:space="preserve">
+    <value>مهمتك، متأخرة</value>
+  </data>
+  <data name="TodayDueTask" xml:space="preserve">
+    <value>مهمتك، مستحقة اليوم</value>
+  </data>
+  <data name="TodayIntake" xml:space="preserve">
+    <value>وارد تجاوز المهلة</value>
+  </data>
+  <data name="OwedKindReview" xml:space="preserve">
+    <value>مراجعة مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecision" xml:space="preserve">
+    <value>قرار مطلوب منك</value>
+  </data>
+  <data name="InboxViewWaitingOnOthers" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
 </root>

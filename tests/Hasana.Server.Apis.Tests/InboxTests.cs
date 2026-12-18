@@ -1,5 +1,6 @@
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -9,6 +10,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -132,10 +134,10 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(second, _huda.Id);
         await CommentAsync($"[@x](hasana:person/{_huda.Id})");
 
-        Assert.Equal([(InboxQueue.AssignedToMe, 2), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 2), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.WaitingOnOthers, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
         await _hudaInbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
 
-        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.WaitingOnOthers, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
         IReadOnlyList<InboxItemView> kept = await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct);
         Assert.Equal([false, false], kept.Select(item => item.IsNew));
         Assert.Equal([second, _task], kept.Select(item => item.TaskId));
@@ -144,7 +146,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         long third = await _mona.QuickAddAsync((await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId, "Ink the hero");
         await _mona.AssignAsync(third, _huda.Id);
 
-        Assert.Equal([(InboxQueue.AssignedToMe, 1), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 1), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.WaitingOnOthers, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
     }
 
     [Fact]
@@ -176,6 +178,34 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, Counts(await _hudaInbox.GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.AssignedToMe).NewCount);
     }
 
+    [Fact]
+    public async Task Live_updates_tell_the_recipient_when_a_snooze_ends()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member huda = await workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
+        IInboxService inbox = workspace.Server.Api<IInboxService>(huda.Browser);
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        long task = await mona.QuickAddAsync(await mona.CreateProjectAsync("Spring release", art), "Sketch");
+        await mona.AssignAsync(task, huda.Id);
+        long itemId = Assert.Single(await inbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Id;
+        await inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.ThreeHours }, Ct);
+        ChangeSignal signal = new();
+        IChangeFeed feed = workspace.Server.ChangeFeed(huda.Browser);
+        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, huda.Id), signal.SignalAsync);
+        await signal.AssertNoneAsync();
+
+        workspace.Server.Clock.Advance(TimeSpan.FromHours(3));
+        Task arrived = signal.WaitAsync();
+        while (!arrived.IsCompleted)
+        {
+            workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+
+        await arrived;
+    }
+
     [Theory]
     [InlineData(SnoozePeriod.ThreeHours, 3)]
     [InlineData(SnoozePeriod.OneDay, 24)]
@@ -203,7 +233,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(30));
 
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
-        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.Activity, 0)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.WaitingOnOthers, 0), (InboxQueue.Activity, 0)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
     }
 
     [Fact]

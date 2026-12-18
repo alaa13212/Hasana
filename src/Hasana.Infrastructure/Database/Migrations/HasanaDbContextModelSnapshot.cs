@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218004246_AddAsanaCrawl";
+    public override string LastMigrationId => "20261218033353_AddMyTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1897,6 +1897,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("approvals_asked");
 
+                b.Property<bool>("IsAwaited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_awaited");
+
                 b.Property<bool>("IsOptional")
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
@@ -1988,6 +1992,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("DueSoonRemindedFor")
                     .HasColumnType("date")
                     .HasColumnName("due_soon_reminded_for");
+
+                b.Property<bool>("IsAwaited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_awaited");
 
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
@@ -2527,6 +2535,33 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("hand_offs");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<bool>("IsBack")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_back");
+
+                b.Property<long>("Rank")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rank");
+
+                b.HasKey("PersonId", "TaskId")
+                    .HasName("pk_my_task_places");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_my_task_places_task_id");
+
+                b.ToTable("my_task_places");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
             {
                 b.Property<long>("ProjectId")
@@ -2724,6 +2759,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<DateTimeOffset?>("AssignedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("assigned_at");
+
                 b.Property<long?>("AssigneeId")
                     .HasColumnType("bigint")
                     .HasColumnName("assignee_id");
@@ -2770,6 +2809,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
 
+                b.Property<bool>("IsWithReviewers")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_with_reviewers");
+
                 b.Property<int>("ManualPushCount")
                     .HasColumnType("integer")
                     .HasColumnName("manual_push_count");
@@ -2805,6 +2848,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<long?>("QuestionAskedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("question_asked_by_id");
 
                 b.Property<DateOnly?>("RequestedDate")
                     .HasColumnType("date")
@@ -3797,7 +3844,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Tasks.DueDatePause", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
-                    .WithMany()
+                    .WithMany("DuePauses")
                     .HasForeignKey("TaskId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
@@ -3834,6 +3881,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
 
                 b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_my_task_places_people_person_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_my_task_places_tasks_task_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
@@ -4191,6 +4259,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ancestors");
 
                 b.Navigation("DecisionRequests");
+
+                b.Navigation("DuePauses");
 
                 b.Navigation("Followers");
 

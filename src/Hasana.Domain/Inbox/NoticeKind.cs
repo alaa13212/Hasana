@@ -134,4 +134,7 @@ public enum NoticeKind
 
     /// <summary>The crawl of Asana failed.</summary>
     CrawlFailed,
+
+    /// <summary>The Requester answered a question the recipient asked, or one on a task assigned to the recipient.</summary>
+    QuestionAnswered,
 }

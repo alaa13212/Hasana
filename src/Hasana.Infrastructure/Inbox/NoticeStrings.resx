@@ -153,4 +153,7 @@
   <data name="CrawlFailed" xml:space="preserve">
     <value>The crawl of Asana failed</value>
   </data>
+  <data name="QuestionAnswered" xml:space="preserve">
+    <value>{0} answered the question on {1}</value>
+  </data>
 </root>

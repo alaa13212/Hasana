@@ -19,6 +19,9 @@ public sealed class ReviewReviewer : IWorkRecord, IReminded
     /// <summary>The team that routed this reviewer; null when named directly.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>Whether the deliverable waits for their verdict.</summary>
+    public bool IsAwaited { get; set; }
+
     /// <summary>The date the person was last reminded is near; null until they are.</summary>
     public DateOnly? DueSoonRemindedFor { get; set; }
 

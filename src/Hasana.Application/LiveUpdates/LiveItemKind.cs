@@ -26,4 +26,10 @@ public enum LiveItemKind
 
     /// <summary>The import from Asana, which only workspace admins watch.</summary>
     Import,
+
+    /// <summary>The Inbox of one person, named by the person's id, which only that person watches.</summary>
+    Inbox,
+
+    /// <summary>The My Tasks and Today strip of one person, named by the person's id, which only that person watches.</summary>
+    MyWork,
 }
