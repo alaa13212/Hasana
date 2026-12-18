@@ -280,7 +280,7 @@ A person who receives a task's updates and reads it whatever its projects' visib
 _Avoid_: Collaborator
 
 **Live-update watch**:
-A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags their own drafts or their own Inbox is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags, their own drafts or their own Inbox is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:

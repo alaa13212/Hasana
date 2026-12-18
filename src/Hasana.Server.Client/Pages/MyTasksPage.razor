@@ -41,7 +41,7 @@
                 </div>
             </PageSection>
 
-            <FoldedSection Id="waiting-on-others" Heading="@Localizer["WaitingOnOthersCount", _mine.WaitingOnOthers.Count]">
+            <FoldedSection Id="waiting-on-others" Class="max-w-4xl" Heading="@Localizer["WaitingOnOthersCount", _mine.WaitingOnOthers.Count]">
                 <ItemList TItem="MyTaskRow" Id="waiting-tasks" Items="_mine.WaitingOnOthers" EmptyText="@Localizer["NothingWaiting"]" ItemId="RowId"
                           ItemKey="row => row.Task.Id" ItemClass="RowClass">
                     <ItemTemplate Context="row">@RowBody(row)</ItemTemplate>
