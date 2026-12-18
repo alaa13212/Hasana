@@ -3792,9 +3792,6 @@
   <data name="SearchChipGroup" xml:space="preserve">
     <value>Advanced filter ({0})</value>
   </data>
-  <data name="SearchChips" xml:space="preserve">
-    <value>Search filters</value>
-  </data>
   <data name="SearchSuggestions" xml:space="preserve">
     <value>Suggestions</value>
   </data>

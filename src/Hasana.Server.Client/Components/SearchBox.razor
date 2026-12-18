@@ -22,7 +22,10 @@
         <MenuBackdrop OnClick="Close"/>
         @if (_active is not null)
         {
-            <SearchSuggestionList Items="_suggestions" Highlighted="_highlighted" Typed="@_active.Value" OnPick="Pick"/>
+            @if (_areSuggestionsLoaded)
+            {
+                <SearchSuggestionList Items="_suggestions" Highlighted="_highlighted" Typed="@_active.Value" OnPick="Pick"/>
+            }
         }
         else
         {

@@ -159,7 +159,7 @@ public static class SearchOperators
     /// <summary>Splits <paramref name="text" /> into its words and the conditions of every operator whose value needs no lookup; any other stays in the words.</summary>
     public static SearchTyped Extract(string text, IReadOnlyDictionary<string, SearchOperator> names) => Split(new Tokenized(text, Tokens(text, names), text.Length + 1));
 
-    /// <summary>Like <see cref="Extract" />, but the token the text ends with stays in the words, for its value may still be typed.</summary>
+    /// <summary>Like <see cref="Extract" />, but the token the text ends with stays in the words.</summary>
     public static SearchTyped ExtractSettled(string text, IReadOnlyDictionary<string, SearchOperator> names) => Split(new Tokenized(text, Tokens(text, names), text.Length));
 
     /// <summary><paramref name="text" /> without <paramref name="token" /> and the extra spaces that leaves.</summary>

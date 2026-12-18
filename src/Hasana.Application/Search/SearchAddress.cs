@@ -3,7 +3,7 @@ using Hasana.Application.Filtering;
 
 namespace Hasana.Application.Search;
 
-/// <summary>Writes a search into a link and reads it back; the format a saved search and an agent's search will keep.</summary>
+/// <summary>Writes a search into a link and reads it back.</summary>
 public static class SearchAddress
 {
     /// <summary>The path of the search page.</summary>

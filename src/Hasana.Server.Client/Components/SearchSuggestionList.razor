@@ -7,13 +7,13 @@
     }
     else
     {
-        <ul role="listbox" aria-label="@Localizer["SearchSuggestions"]" class="flex flex-col gap-0.5">
+        <ul aria-label="@Localizer["SearchSuggestions"]" class="flex flex-col gap-0.5">
             @for (int index = 0; index < Items.Count; index++)
             {
                 int at = index;
                 SuggestedValue item = Items[at];
-                <li role="option" aria-selected="@(at == Highlighted ? "true" : "false")">
-                    <button id="@($"search-suggestion-{at}")" type="button" class="@($"btn btn-ghost h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(at == Highlighted ? "bg-base-200" : null)}")" @onclick="() => OnPick.InvokeAsync(item)">
+                <li>
+                    <button id="@($"search-suggestion-{at}")" type="button" aria-current="@(at == Highlighted ? "true" : null)" class="@($"btn btn-ghost h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(at == Highlighted ? "bg-base-200" : null)}")" @onclick="() => OnPick.InvokeAsync(item)">
                         <span class="font-medium"><UserText Text="@item.Text"/></span>
                         @if (item.Detail is not null)
                         {
