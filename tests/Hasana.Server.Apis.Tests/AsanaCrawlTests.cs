@@ -480,6 +480,43 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.False((await Import.GetAsync(Ct)).Crawl.HasData);
     }
 
+    [Fact]
+    public async Task Data_deleted_while_a_list_is_part_read_leaves_no_pages_behind()
+    {
+        await ReadyAsync();
+        const string tasks = "projects/1001/tasks";
+        Asana.Changed[tasks] = """{"data":[{"gid":"2001","num_subtasks":0}],"next_page":{"offset":"second"}}""";
+        Asana.Limit($"{tasks}?offset=second", TimeSpan.FromHours(1));
+        FakeAsana.Gate second = Asana.Hold("offset=second");
+        await Import.StartCrawlAsync(Ct);
+        await UntilReachedAsync(second);
+
+        await Import.StopCrawlAsync(Ct);
+        await Import.DeleteRawCrawlAsync(new RawCrawlDeletion(), Ct);
+        second.Opened.SetResult();
+        await UntilNoSliceAsync();
+
+        await UntilStoredAsync(count => count == 0);
+    }
+
+    [Fact]
+    public async Task Unticking_every_project_while_the_crawl_runs_leaves_no_shared_data()
+    {
+        await ReadyAsync();
+        IReadOnlyList<AsanaProjectView> projects = (await Import.GetAsync(Ct)).Projects;
+        FakeAsana.Gate tags = Asana.Hold("workspaces/100/tags");
+        await Import.StartCrawlAsync(Ct);
+        await UntilReachedAsync(tags);
+
+        foreach (AsanaProjectView project in projects)
+            await Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = project.Id, IsIncluded = false }, Ct);
+        tags.Opened.SetResult();
+        await UntilAsync(CrawlState.Finished);
+
+        AsanaImportView view = await Import.GetAsync(Ct);
+        Assert.False(view.Crawl.HasSharedData);
+    }
+
     private static IQueryable<Job> SliceJobs(HasanaDbContext db) => db.Jobs.Where(job => job.Type == JobRunner<CrawlSlice>.Type);
 
     private async Task UntilReachedAsync(FakeAsana.Gate gate)

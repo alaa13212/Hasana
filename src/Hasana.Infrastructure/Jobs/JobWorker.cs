@@ -24,7 +24,11 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using CancellationTokenSource lanes = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        await Task.WhenAll(LANES.Select(lane => RunLaneAsync(lane, lanes)));
+        List<Task> running = new();
+        foreach (JobLane lane in LANES)
+            running.Add(RunLaneAsync(lane, lanes));
+
+        await Task.WhenAll(running);
     }
 
     /// <summary>Runs the lane's jobs until <paramref name="lanes" /> is cancelled, which it does itself when it ends.</summary>
@@ -91,7 +95,7 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
          ?? throw new InvalidOperationException($"No handler is registered for job type {job.Type}."))
         .RunAsync(job.Payload, stoppingToken);
 
-    /// <summary>Runs the job, renewing the claim on it until it ends so that no other worker takes it over.</summary>
+    /// <summary>Runs the job, renewing the claim on it until it ends.</summary>
     private async Task RunRenewingAsync(IServiceProvider services, Job job, CancellationToken stoppingToken)
     {
         using CancellationTokenSource done = new();

@@ -15,6 +15,9 @@ internal interface IRawCrawlItems
     /// <summary>Deletes <paramref name="items" /> and queues the deleting of their content, saving both at once.</summary>
     Task RemoveAsync(IQueryable<RawItem> items, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="RemoveAsync" />, everything, once the crawl takes no project and no project's data is stored.</summary>
+    Task RemoveUnusedSharedAsync(CancellationToken cancellationToken);
+
     /// <summary>The items Asana did not share with the crawl of <paramref name="round" />, in the workspace and the projects it takes.</summary>
     IQueryable<RawItem> Refused(int round);
 }

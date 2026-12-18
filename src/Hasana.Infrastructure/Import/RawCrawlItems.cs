@@ -84,6 +84,15 @@ internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs) : IRawCr
         }
     }
 
+    public async Task RemoveUnusedSharedAsync(CancellationToken cancellationToken)
+    {
+        if (await db.AsanaProjects.AnyAsync(project => !project.IsExcluded, cancellationToken)
+            || await db.RawItems.AnyAsync(item => item.ProjectId != null && item.IsStored, cancellationToken))
+            return;
+
+        await RemoveAsync(db.RawItems, cancellationToken);
+    }
+
     public IQueryable<RawItem> Refused(int round) =>
         db.RawItems.Where(item => item.IsRefused && item.Round == round && (item.ProjectId == null || !item.Project!.IsExcluded));
 }

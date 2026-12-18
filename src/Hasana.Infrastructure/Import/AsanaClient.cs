@@ -23,9 +23,7 @@ internal sealed class AsanaClient(IHttpClientFactory clients, TimeProvider clock
         do
         {
             AsanaPage page = await ReadPageAsync(request, offset, cancellationToken);
-            foreach (JsonNode? record in page.Records)
-                records.Add(record?.DeepClone());
-
+            page.AddTo(records);
             offset = page.Next;
         }
         while (offset is not null);

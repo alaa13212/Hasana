@@ -27,19 +27,19 @@ internal static class AsanaKinds
     /// <summary>The host Asana names for a file it keeps itself, unlike one of a cloud drive.</summary>
     private const string ASANA_HOST = "asana";
 
-    /// <summary>Whether a project's zip takes the item: the list of projects names other projects, so none does.</summary>
+    /// <summary>Whether a project's zip takes the item: every one but the list of projects, which names other projects.</summary>
     public static readonly Expression<Func<RawItem, bool>> IS_ZIPPED = item => item.Kind != RawItemKind.Projects;
 
     private static readonly AsanaKind[] ALL =
     [
-        WorkspaceList(Listed(RawItemKind.Projects, gid => Fields($"workspaces/{gid}/projects", "name,archived")), "shared/projects.json"),
-        WorkspaceList(Listed(RawItemKind.Teams, gid => Fields($"workspaces/{gid}/teams", "name,description,visibility")), "shared/teams.json") with { IsOptional = true },
-        WorkspaceList(Listed(RawItemKind.Users, gid => Fields($"users?workspace={gid}", "name,email,photo")), "shared/users.json"),
-        WorkspaceList(Listed(RawItemKind.WorkspaceMemberships, gid => Fields($"workspaces/{gid}/workspace_memberships", "user.name,is_active,is_guest,is_admin")),
-            "shared/workspace_memberships.json"),
-        WorkspaceList(Listed(RawItemKind.CustomFields, gid => Fields($"workspaces/{gid}/custom_fields", "name,type,description,enum_options.name,enum_options.color,enum_options.enabled,precision")),
-            "shared/custom_fields.json"),
-        WorkspaceList(Listed(RawItemKind.Tags, gid => Fields($"workspaces/{gid}/tags", "name,color")), "shared/tags.json"),
+        new(RawItemKind.Projects, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/projects", "name,archived")) { ZipPath = _ => "shared/projects.json" },
+        new(RawItemKind.Teams, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/teams", "name,description,visibility")) { ZipPath = _ => "shared/teams.json", IsOptional = true },
+        new(RawItemKind.Users, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users?workspace={gid}", "name,email,photo")) { ZipPath = _ => "shared/users.json" },
+        new(RawItemKind.WorkspaceMemberships, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/workspace_memberships", "user.name,is_active,is_guest,is_admin"))
+            { ZipPath = _ => "shared/workspace_memberships.json" },
+        new(RawItemKind.CustomFields, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/custom_fields", "name,type,description,enum_options.name,enum_options.color,enum_options.enabled,precision"))
+            { ZipPath = _ => "shared/custom_fields.json" },
+        new(RawItemKind.Tags, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/tags", "name,color")) { ZipPath = _ => "shared/tags.json" },
         new(RawItemKind.Project, AsanaScope.Project, AsanaReading.Record, gid => Fields($"projects/{gid}", PROJECT_FIELDS)) { ZipPath = _ => "project.json" },
         new(RawItemKind.Sections, AsanaScope.Project, AsanaReading.List, gid => Fields($"projects/{gid}/sections", "name,created_at")) { ZipPath = _ => "sections.json" },
         new(RawItemKind.Tasks, AsanaScope.Project, AsanaReading.List, gid => Fields($"projects/{gid}/tasks", TASK_FIELDS))
@@ -64,12 +64,6 @@ internal static class AsanaKinds
     public static AsanaKind Of(RawItemKind kind) => ALL.Single(candidate => candidate.Kind == kind);
 
     public static IEnumerable<AsanaKind> In(AsanaScope scope) => ALL.Where(kind => kind.Scope == scope);
-
-    private static AsanaKind Listed(RawItemKind kind, Func<string, string> address) =>
-        new(kind, AsanaScope.Workspace, AsanaReading.List, address);
-
-    private static AsanaKind WorkspaceList(AsanaKind kind, string zipPath) =>
-        kind with { ZipPath = _ => zipPath };
 
     private static string Fields(string path, string fields) => QueryStrings.Append(path, ("opt_fields", fields));
 

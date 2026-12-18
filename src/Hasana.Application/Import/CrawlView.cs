@@ -14,7 +14,7 @@ public sealed record CrawlView(CrawlState State, int FetchedItems, int WaitingIt
     /// <summary>The items Asana did not share with the latest crawl.</summary>
     public int RefusedItems { get; init; }
 
-    /// <summary>Whether data every project uses is stored, so that each project has a zip.</summary>
+    /// <summary>Whether data every project uses is stored, which gives each project a zip.</summary>
     public bool HasSharedData { get; init; }
 
     public static CrawlView From(AsanaImport import, CrawlTally tally) => new(import.State, tally.Fetched, tally.Waiting, import.MinutesLeft(tally.Waiting, tally.Now),

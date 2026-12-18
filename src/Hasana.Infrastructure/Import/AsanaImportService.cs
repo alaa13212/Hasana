@@ -96,12 +96,9 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                                    ?? throw new RefusedException(Refusal.UnknownAsanaProject);
             project.IsExcluded = !choice.IsIncluded;
             await db.SaveChangesAsync(cancellationToken);
-            if (choice.IsIncluded || await db.AsanaProjects.AnyAsync(candidate => !candidate.IsExcluded, cancellationToken))
-                return;
-
             AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
-            if (import.State != CrawlState.Running)
-                await RemoveDataNoProjectUsesAsync(import, cancellationToken);
+            if (!choice.IsIncluded && import.State != CrawlState.Running)
+                await items.RemoveUnusedSharedAsync(cancellationToken);
         });
         return await ViewAsync(cancellationToken);
     }
@@ -135,6 +132,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 return;
 
             import.End(CrawlState.Stopped, clock.GetUtcNow());
+            await items.RemoveUnusedSharedAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
         return await ViewAsync(cancellationToken);
@@ -149,9 +147,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             RefuseWhileRunning(import);
             if (deletion.ProjectId is not { } projectId)
             {
-                await items.RemoveAsync(db.RawItems, cancellationToken);
-                import.State = CrawlState.NotStarted;
-                await db.SaveChangesAsync(cancellationToken);
+                await RemoveEverythingAsync(import, cancellationToken);
                 return;
             }
 
@@ -159,7 +155,8 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 throw new RefusedException(Refusal.UnknownAsanaProject);
 
             await items.RemoveAsync(db.RawItems.Where(item => item.ProjectId == projectId), cancellationToken);
-            await RemoveDataNoProjectUsesAsync(import, cancellationToken);
+            if (!await db.RawItems.AnyAsync(item => item.ProjectId != null && item.IsStored, cancellationToken))
+                await RemoveEverythingAsync(import, cancellationToken);
         });
         return await ViewAsync(cancellationToken);
     }
@@ -173,13 +170,13 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             throw new RefusedException(Refusal.CrawlRunning);
     }
 
-    /// <summary>Removes the data every project uses once no project's data is stored.</summary>
-    private async Task RemoveDataNoProjectUsesAsync(AsanaImport import, CancellationToken cancellationToken)
+    /// <summary>Removes the whole Raw crawl, which leaves the crawl as before it was started.</summary>
+    private async Task RemoveEverythingAsync(AsanaImport import, CancellationToken cancellationToken)
     {
-        if (await db.RawItems.AnyAsync(item => item.ProjectId != null && item.IsStored, cancellationToken))
-            return;
-
         await items.RemoveAsync(db.RawItems, cancellationToken);
+        foreach (AsanaProject project in await db.AsanaProjects.Where(project => project.IsUnavailable).ToListAsync(cancellationToken))
+            project.IsUnavailable = false;
+
         import.State = CrawlState.NotStarted;
         await db.SaveChangesAsync(cancellationToken);
     }

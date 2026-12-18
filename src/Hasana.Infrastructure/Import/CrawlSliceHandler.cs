@@ -149,6 +149,9 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         JsonNode answer = kind.Reading == AsanaReading.Record
             ? await asana.ReadAsync(request, cancellationToken)
             : await ReadPagesAsync(item, request, cancellationToken);
+        if (item.NextPage is not null)
+            await SetNextPageAsync(item, null, cancellationToken);
+
         await StoreAsync(item, answer, cancellationToken);
         if (answer is not JsonArray records)
             return new Fetched([], null);
@@ -167,9 +170,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             do
             {
                 AsanaPage page = await asana.ReadPageAsync(request, offset, cancellationToken);
-                foreach (JsonNode? record in page.Records)
-                    records.Add(record?.DeepClone());
-
+                page.AddTo(records);
                 offset = page.Next;
             }
             while (offset is not null);
@@ -229,6 +230,8 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
 
         await storage.DeleteAsync(item.PendingKey, cancellationToken);
         await storage.SaveAsync(item.PendingKey, content, cancellationToken);
+        if (!await db.RawItems.AnyAsync(row => row.Id == item.Id, cancellationToken))
+            await storage.DeleteAsync(item.PendingKey, cancellationToken);
     }
 
     private Task RecordAsync(Fetch fetch, Fetched fetched, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
@@ -274,6 +277,11 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
 
         item.IsRefused = true;
         item.NextPage = null;
+        if (item.PendingKey is { } pending)
+        {
+            item.PendingKey = null;
+            await jobs.EnqueueAsync(new ReleaseRawCrawlContent([pending]), cancellationToken);
+        }
         if (item is { Kind: RawItemKind.Project, Project: { } project })
             project.IsUnavailable = true;
         else
@@ -291,15 +299,18 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             return;
         }
 
-        import.WaitsUntil = clock.GetUtcNow() + TimeSpan.FromMinutes(import.Failures * import.Failures);
-        await ContinueAsync(import, import.WaitsUntil.Value, cancellationToken);
+        await ContinueAfterAsync(import, TimeSpan.FromMinutes(import.Failures * import.Failures), cancellationToken);
     }, cancellationToken);
 
-    private Task WaitAsync(CrawlSlice job, TimeSpan wait, CancellationToken cancellationToken) => ChangeRunningAsync(job, async import =>
+    private Task WaitAsync(CrawlSlice job, TimeSpan wait, CancellationToken cancellationToken) =>
+        ChangeRunningAsync(job, import => ContinueAfterAsync(import, wait, cancellationToken), cancellationToken);
+
+    /// <summary>Has the crawl wait, then go on with the next slice.</summary>
+    private Task ContinueAfterAsync(AsanaImport import, TimeSpan wait, CancellationToken cancellationToken)
     {
         import.WaitsUntil = clock.GetUtcNow() + wait;
-        await ContinueAsync(import, import.WaitsUntil.Value, cancellationToken);
-    }, cancellationToken);
+        return ContinueAsync(import, import.WaitsUntil.Value, cancellationToken);
+    }
 
     /// <summary>Queues the slice that follows the current one, which no other slice of the run may then follow.</summary>
     private Task ContinueAsync(AsanaImport import, DateTimeOffset runAt, CancellationToken cancellationToken)
@@ -315,6 +326,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         int round = import.Round;
         await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
+        await items.RemoveUnusedSharedAsync(cancellationToken);
         await EndAsync(import, null, cancellationToken);
     }, cancellationToken);
 
