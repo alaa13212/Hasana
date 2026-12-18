@@ -30,7 +30,7 @@
                     <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", token.Ending, token.SavedByName, token.SavedAt.LocalDateTime)</p>
                 }
                 <p class="text-muted text-sm">@Localizer["AsanaTokenHint"]</p>
-                <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ForgetToken">
+                <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ReadTokenAsync">
                     <FormSection>
                         <TextField Id="asana-token-input" Label="@Localizer["AsanaToken"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr" AutoComplete="off"
                                    MaxLength="AsanaTokenForm.MAX_LENGTH" @bind-Value="_tokenForm.Token"/>
@@ -180,17 +180,21 @@
 
         _workspacesOfEnding = token.Ending;
         _workspaces = null;
+        StateHasChanged();
         _workspaces = await Import.GetWorkspacesAsync(cancellationToken);
     }
 
     private async Task SaveTokenAsync(AsanaTokenForm form)
     {
         _view = await Import.SaveTokenAsync(form, CancellationToken.None);
-        _workspaces = await Import.GetWorkspacesAsync(CancellationToken.None);
-        _workspacesOfEnding = _view.Token?.Ending;
+        _workspacesOfEnding = null;
     }
 
-    private void ForgetToken() => _tokenForm.Token = string.Empty;
+    private Task ReadTokenAsync()
+    {
+        _tokenForm.Token = string.Empty;
+        return LoadAsync();
+    }
 
     private Task ChooseAsync(AsanaWorkspace workspace) =>
         ActAsync(async () => _view = await Import.ChooseWorkspaceAsync(new AsanaWorkspaceChoice { Gid = workspace.Gid }, CancellationToken.None), shouldReload: false);

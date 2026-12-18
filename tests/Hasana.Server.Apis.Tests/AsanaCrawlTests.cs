@@ -197,6 +197,28 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_list_Asana_rejects_fails_the_crawl_instead_of_leaving_it_out()
+    {
+        await ReadyAsync();
+        Asana.Rejected["projects/1001/tasks"] = true;
+        await Import.StartCrawlAsync(Ct);
+
+        AsanaImportView failed = await UntilAsync(CrawlState.Failed, TimeSpan.FromMinutes(30));
+
+        Assert.Equal(CrawlProblem.AsanaUnreachable, failed.Crawl.Problem);
+    }
+
+    [Fact]
+    public async Task A_workspace_without_teams_is_crawled_all_the_same()
+    {
+        await ReadyAsync();
+        Asana.Rejected["workspaces/100/teams"] = true;
+        await Import.StartCrawlAsync(Ct);
+
+        await UntilAsync(CrawlState.Finished);
+    }
+
+    [Fact]
     public async Task An_unticked_project_is_left_out_and_can_be_crawled_later()
     {
         await ReadyAsync();

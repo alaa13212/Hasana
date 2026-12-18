@@ -12,6 +12,9 @@ internal enum AsanaFault
     /// <summary>The token may not have it, Asana's plan does not offer it, or it is gone.</summary>
     Unavailable,
 
+    /// <summary>Asana could not take the request as asked.</summary>
+    Rejected,
+
     /// <summary>No usable answer came.</summary>
     Unreachable,
 }

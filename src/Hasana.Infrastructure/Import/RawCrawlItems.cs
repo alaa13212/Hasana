@@ -61,8 +61,7 @@ internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs) : IRawCr
                 known[gid] = project;
             }
 
-            string name = listed["name"]?.GetValue<string>() ?? string.Empty;
-            project.Name = name[..Math.Min(name.Length, AsanaImport.MAX_NAME_LENGTH)];
+            project.Name = (listed["name"]?.GetValue<string>() ?? string.Empty).CutTo(AsanaImport.MAX_NAME_LENGTH);
             project.IsArchived = listed["archived"]?.GetValue<bool>() ?? false;
         }
     }

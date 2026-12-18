@@ -30,6 +30,9 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
 
+    /// <summary>The paths Asana answers with a bad-request reply.</summary>
+    public ConcurrentDictionary<string, bool> Rejected { get; } = new();
+
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
 
@@ -51,6 +54,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         _asked.Clear();
         Used.Clear();
         Changed.Clear();
+        Rejected.Clear();
         IsDown = false;
     }
 
@@ -101,6 +105,8 @@ internal sealed class FakeAsana : HttpMessageHandler
             return limited;
         }
 
+        if (Rejected.ContainsKey(asked))
+            return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
         if (Changed.TryGetValue(asked, out string? changed))
             return Reply(HttpStatusCode.OK, changed);
         if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))

@@ -10,7 +10,9 @@ internal static class AsanaPaths
 
     private const string TASK_FIELDS = "name,resource_subtype,approval_status,notes,html_notes,assignee.name,completed,completed_at,completed_by.name,created_at,created_by,created_by.name,"
                                        + "modified_at,due_on,due_at,start_on,likes.user.name,num_likes,num_subtasks,parent.name,memberships.project.name,memberships.section.name,"
-                                       + "tags.name,followers.name,custom_fields,permalink_url,dependencies";
+                                       + "tags.name,followers.name,"
+                                       + "custom_fields,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.text_value,custom_fields.number_value,"
+                                       + "custom_fields.date_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.people_value.name,permalink_url,dependencies";
 
     private const string PROJECT_FIELDS = "name,notes,html_notes,archived,color,created_at,modified_at,due_on,start_on,completed,completed_at,owner,owner.name,team.name,members.name,"
                                           + "custom_field_settings.custom_field.name,privacy_setting";

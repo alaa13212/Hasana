@@ -15,9 +15,6 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IRawCrawlItems items, IJobQueue jobs, ICurrentPerson currentPerson, TimeProvider clock) : IAsanaImportService
 {
-    /// <summary>How many items a crawl fetches before the time left is estimated.</summary>
-    private const int ITEMS_BEFORE_ESTIMATE = 10;
-
     public async Task<AsanaImportView> GetAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
@@ -83,7 +80,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 await db.SaveChangesAsync(cancellationToken);
                 import.State = CrawlState.NotStarted;
                 import.WorkspaceGid = workspace.Gid;
-                import.WorkspaceName = workspace.Name;
+                import.WorkspaceName = workspace.Name.CutTo(AsanaImport.MAX_NAME_LENGTH);
             }
 
             await items.MergeProjectsAsync(projects, cancellationToken);
@@ -177,7 +174,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             return new AsanaImportView(null, null, [], new CrawlView(CrawlState.NotStarted, 0, 0, null, null, null, null, false));
 
         int round = import.Round;
-        Dictionary<long, ItemCount> counts = await db.RawItems
+        Dictionary<long, AsanaItemCount> counts = await db.RawItems
             .GroupBy(item => item.ProjectId)
             .Select(group => new
             {
@@ -186,32 +183,15 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 Fetched = group.Count(item => item.Round == round && item.IsFetched),
                 Waiting = group.Count(item => item.Round == round && !item.IsFetched),
             })
-            .ToDictionaryAsync(group => group.ProjectId ?? 0, group => new ItemCount(group.Stored, group.Fetched, group.Waiting), cancellationToken);
+            .ToDictionaryAsync(group => group.ProjectId ?? 0, group => new AsanaItemCount(group.Stored, group.Fetched, group.Waiting), cancellationToken);
         List<AsanaProject> projects = await db.AsanaProjects.AsNoTracking().OrderBy(project => project.Name).ThenBy(project => project.Id).ToListAsync(cancellationToken);
         HashSet<long> left = projects.Where(project => project.IsExcluded || project.IsUnavailable).Select(project => project.Id).ToHashSet();
         int fetched = counts.Values.Sum(count => count.Fetched);
         int waiting = counts.Where(count => !left.Contains(count.Key)).Sum(count => count.Value.Waiting);
 
-        AsanaWorkspace? workspace = import.WorkspaceGid is { } gid ? new AsanaWorkspace(gid, import.WorkspaceName!) : null;
-        SavedAsanaToken token = new(import.TokenEnding, import.TokenSavedBy.Name, import.TokenSavedAt);
-        List<AsanaProjectView> views = projects.Select(project =>
-        {
-            ItemCount count = counts.GetValueOrDefault(project.Id);
-            return new AsanaProjectView(project.Id, project.Name, project.IsArchived, !project.IsExcluded, project.IsUnavailable, count.Stored, count.Waiting);
-        }).ToList();
-        CrawlView crawl = new(import.State, fetched, waiting, MinutesLeft(import, waiting), import.WaitsUntil > clock.GetUtcNow() ? import.WaitsUntil : null,
-            import.EndedAt, import.Problem, counts.Values.Any(count => count.Stored > 0));
-        return new AsanaImportView(token, workspace, views, crawl);
-    }
-
-    /// <summary>The minutes the waiting items take at the pace of those fetched since the crawl was last started; null while there is too little to tell.</summary>
-    private int? MinutesLeft(AsanaImport import, int waiting)
-    {
-        if (import.State != CrawlState.Running || import.FetchedInRun < ITEMS_BEFORE_ESTIMATE || waiting == 0)
-            return null;
-
-        TimeSpan elapsed = clock.GetUtcNow() - import.StartedAt!.Value;
-        return Math.Max(1, (int)Math.Ceiling(elapsed.TotalMinutes / import.FetchedInRun * waiting));
+        List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, counts.GetValueOrDefault(project.Id))).ToList();
+        CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow());
+        return new AsanaImportView(SavedAsanaToken.From(import), AsanaWorkspace.From(import), views, CrawlView.From(import, tally));
     }
 
     /// <summary>What Asana answers, or the refusal that says why it did not.</summary>
@@ -226,6 +206,4 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             throw new RefusedException(exception.Fault is AsanaFault.TokenRefused or AsanaFault.Unavailable ? Refusal.AsanaTokenRefused : Refusal.AsanaUnreachable);
         }
     }
-
-    private readonly record struct ItemCount(int Stored, int Fetched, int Waiting);
 }

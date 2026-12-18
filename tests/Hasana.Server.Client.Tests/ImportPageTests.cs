@@ -65,6 +65,20 @@ public sealed class ImportPageTests : LocalisedContextBase
         Assert.Equal(1L, Assert.Single(Server.Sent<IAsanaImportService, RawCrawlDeletion>(service => service.DeleteRawCrawlAsync(default!, default))).ProjectId);
     }
 
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_crawl_shows_while_Asana_has_not_yet_listed_its_workspaces(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), RUNNING);
+        Server.Hold<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default));
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#stop-crawl")));
+        Assert.NotNull(page.Find("#crawl-progress"));
+    }
+
     private static string Plain(string text) => text.Replace("\u2068", "").Replace("\u2069", "");
 
     private IRenderedComponent<ImportPage> Show(string code, AsanaImportView view)

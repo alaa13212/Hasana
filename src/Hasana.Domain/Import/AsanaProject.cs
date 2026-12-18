@@ -15,7 +15,7 @@ public sealed class AsanaProject
 
     public bool IsArchived { get; set; }
 
-    /// <summary>Whether a workspace admin unticked it, so that the crawl leaves it out.</summary>
+    /// <summary>Whether a workspace admin unticked it.</summary>
     public bool IsExcluded { get; set; }
 
     /// <summary>Whether Asana would not show it to the token in the latest crawl.</summary>

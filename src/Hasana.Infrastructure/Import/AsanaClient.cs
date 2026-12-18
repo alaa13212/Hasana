@@ -90,7 +90,8 @@ internal sealed class AsanaClient(IHttpClientFactory clients, TimeProvider clock
         throw new AsanaException(response.StatusCode switch
         {
             HttpStatusCode.Unauthorized => AsanaFault.TokenRefused,
-            HttpStatusCode.BadRequest or HttpStatusCode.PaymentRequired or HttpStatusCode.Forbidden or HttpStatusCode.NotFound => AsanaFault.Unavailable,
+            HttpStatusCode.BadRequest => AsanaFault.Rejected,
+            HttpStatusCode.PaymentRequired or HttpStatusCode.Forbidden or HttpStatusCode.NotFound => AsanaFault.Unavailable,
             _ => AsanaFault.Unreachable,
         }, message);
     }

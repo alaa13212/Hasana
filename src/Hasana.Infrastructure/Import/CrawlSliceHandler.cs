@@ -23,8 +23,6 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     /// <summary>How many fetches in a row may not get through before the crawl fails.</summary>
     private const int MAX_FAILURES = 5;
 
-    private const int MAX_FILE_NAME_LENGTH = 200;
-
     /// <summary>The host Asana names for a file it keeps itself, unlike one of a cloud drive.</summary>
     private const string ASANA_HOST = "asana";
 
@@ -42,49 +40,66 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         for (int fetched = 0; fetched < ITEMS_PER_SLICE; fetched++)
         {
-            db.ChangeTracker.Clear();
-            AsanaImport? import = await db.AsanaImports.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-            if (import is null || import.State != CrawlState.Running || import.Run != job.Run)
-                return;
-
-            RawItem? next = await NextAsync(import.Round, cancellationToken);
-            if (next is null)
+            try
             {
-                await PlanAsync(import.Round, cancellationToken);
-                next = await NextAsync(import.Round, cancellationToken);
+                if (!await TryStepAsync(job, cancellationToken))
+                    return;
             }
-
-            if (next is null)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                await FinishAsync(job, cancellationToken);
+                logger.LogWarning(exception, "Asana crawl: the next step failed and is tried again. Run={Run}", job.Run);
+                db.ChangeTracker.Clear();
+                await RetryAsync(job, CrawlProblem.ItemNotKept, cancellationToken);
                 return;
             }
-
-            if (!await TryFetchAsync(new Fetch(job, import, next), cancellationToken))
-                return;
         }
 
         await jobs.EnqueueAsync(job, cancellationToken);
     }
 
+    /// <summary>Fetches the next item, or finishes the crawl when none is left; whether the slice goes on.</summary>
+    private async Task<bool> TryStepAsync(CrawlSlice job, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        AsanaImport? import = await db.AsanaImports.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        if (import is null || import.State != CrawlState.Running || import.Run != job.Run)
+            return false;
+
+        RawItem? next = await NextAsync(import.Round, cancellationToken);
+        if (next is null)
+        {
+            await PlanAsync(job, cancellationToken);
+            next = await NextAsync(import.Round, cancellationToken);
+        }
+
+        if (next is not null)
+            return await TryFetchAsync(new Fetch(job, import, next), cancellationToken);
+
+        await FinishAsync(job, cancellationToken);
+        return false;
+    }
+
+    /// <summary>The items of the workspace and of the projects the crawl takes.</summary>
+    private IQueryable<RawItem> ItemsTaken() =>
+        db.RawItems.Where(item => item.ProjectId == null || (!item.Project!.IsExcluded && !item.Project.IsUnavailable));
+
     private Task<RawItem?> NextAsync(int round, CancellationToken cancellationToken) =>
-        db.RawItems.AsNoTracking()
-            .Where(item => item.Round == round && !item.IsFetched && (item.ProjectId == null || (!item.Project!.IsExcluded && !item.Project.IsUnavailable)))
+        ItemsTaken().AsNoTracking()
+            .Where(item => item.Round == round && !item.IsFetched)
             .OrderBy(item => item.Kind)
             .ThenBy(item => item.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>Adds what the round reads first of the workspace and of each project the crawl takes.</summary>
-    private Task PlanAsync(int round, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
+    private Task PlanAsync(CrawlSlice job, CancellationToken cancellationToken) => ChangeRunningAsync(job, async import =>
     {
+        int round = import.Round;
         await items.AddAsync(new FoundItems(null, round, SHARED_KINDS.Select(kind => new FoundItem(kind, string.Empty, AsanaPaths.ZipPathOf(kind, string.Empty))).ToList()), cancellationToken);
         var projects = await db.AsanaProjects.Where(project => !project.IsExcluded && !project.IsUnavailable).OrderBy(project => project.Id)
             .Select(project => new { project.Id, project.Gid }).ToListAsync(cancellationToken);
         foreach (var project in projects)
             await items.AddAsync(new FoundItems(project.Id, round, PROJECT_KINDS.Select(kind => new FoundItem(kind, project.Gid, AsanaPaths.ZipPathOf(kind, project.Gid))).ToList()), cancellationToken);
-
-        await db.SaveChangesAsync(cancellationToken);
-    });
+    }, cancellationToken);
 
     /// <summary>Whether the slice goes on after fetching the item; false once it has queued a later one or ended the crawl.</summary>
     private async Task<bool> TryFetchAsync(Fetch fetch, CancellationToken cancellationToken)
@@ -110,7 +125,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             logger.LogWarning(refused, "Asana crawl: the token is refused, so the crawl failed. Save a working token and crawl again.");
             await FailAsync(fetch.Job, CrawlProblem.TokenRefused, cancellationToken);
         }
-        catch (AsanaException unavailable) when (unavailable.Fault == AsanaFault.Unavailable)
+        catch (AsanaException unavailable) when (unavailable.Fault == AsanaFault.Unavailable || (unavailable.Fault == AsanaFault.Rejected && fetch.Item.Kind == RawItemKind.Teams))
         {
             logger.LogWarning(unavailable, "Asana crawl: an item is left out because Asana does not give it. Item={Path} Project={ProjectId}", fetch.Item.Path, fetch.Item.ProjectId);
             await LeaveOutAsync(fetch.Item, cancellationToken);
@@ -120,7 +135,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         {
             logger.LogWarning(exception, "Asana crawl: an item could not be fetched and is tried again. Item={Path} Project={ProjectId}", fetch.Item.Path, fetch.Item.ProjectId);
             db.ChangeTracker.Clear();
-            await RetryAsync(fetch.Job, exception is AsanaException ? CrawlProblem.AsanaUnreachable : CrawlProblem.ItemNotKept, cancellationToken);
+            await RetryAsync(fetch.Job, exception is AsanaException or HttpRequestException or HttpIOException ? CrawlProblem.AsanaUnreachable : CrawlProblem.ItemNotKept, cancellationToken);
         }
 
         return false;
@@ -173,9 +188,13 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         item.IsStored = true;
         item.IsFetched = true;
         AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
-        import.FetchedInRun++;
-        import.Failures = 0;
-        import.WaitsUntil = null;
+        if (import.Run == fetch.Job.Run)
+        {
+            import.FetchedInRun++;
+            import.Failures = 0;
+            import.WaitsUntil = null;
+        }
+
         if (fetched.Projects is { } projects)
             await items.MergeProjectsAsync(projects, cancellationToken);
         if (fetched.Items.Count > 0)
@@ -224,7 +243,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     private Task FinishAsync(CrawlSlice job, CancellationToken cancellationToken) => ChangeRunningAsync(job, async import =>
     {
         int round = import.Round;
-        await items.RemoveAsync(db.RawItems.Where(item => item.Round < round && (item.ProjectId == null || (!item.Project!.IsExcluded && !item.Project.IsUnavailable))), cancellationToken);
+        await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
         await EndAsync(import, null, cancellationToken);
     }, cancellationToken);
 
@@ -262,7 +281,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         string gid = attachment["gid"]!.GetValue<string>();
         string name = AttachmentName.Clean(attachment["name"]?.GetValue<string>() ?? gid);
-        return new FoundItem(RawItemKind.File, gid, $"files/{gid}/{name[..Math.Min(name.Length, MAX_FILE_NAME_LENGTH)]}");
+        return new FoundItem(RawItemKind.File, gid, $"files/{gid}/{name}");
     }
 
     private sealed record Fetch(CrawlSlice Job, AsanaImport Import, RawItem Item);

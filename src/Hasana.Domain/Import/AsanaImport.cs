@@ -15,6 +15,9 @@ public sealed class AsanaImport
     /// <summary>How many of the token's last characters are shown.</summary>
     public const int TOKEN_ENDING_LENGTH = 4;
 
+    /// <summary>How many items a crawl fetches before the time left is estimated.</summary>
+    private const int ITEMS_BEFORE_ESTIMATE = 10;
+
     public long Id { get; set; }
 
     /// <summary>The Asana token, encrypted.</summary>
@@ -76,6 +79,16 @@ public sealed class AsanaImport
         Failures = 0;
         WaitsUntil = null;
         Problem = null;
+    }
+
+    /// <summary>The minutes <paramref name="waiting" /> items take at the pace of those fetched since the crawl was last started; null while there is too little to tell.</summary>
+    public int? MinutesLeft(int waiting, DateTimeOffset now)
+    {
+        if (State != CrawlState.Running || FetchedInRun < ITEMS_BEFORE_ESTIMATE || waiting == 0)
+            return null;
+
+        TimeSpan elapsed = now - StartedAt!.Value;
+        return Math.Max(1, (int)Math.Ceiling(elapsed.TotalMinutes / FetchedInRun * waiting));
     }
 
     /// <summary>Ends the running crawl in <paramref name="state" />.</summary>
