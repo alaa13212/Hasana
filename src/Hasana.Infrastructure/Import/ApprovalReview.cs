@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Hasana.Domain;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -21,9 +22,15 @@ internal sealed class ApprovalReview(BuildScope scope)
 
     private const string COMMENT_STORY = "comment";
 
-    /// <summary>Whether the approval is one of a person who is not deactivated and whose status Asana names, so it becomes a deliverable.</summary>
+    /// <summary>Whether the approval is one of a person whose status Asana names, so it becomes a deliverable; a pending one needs its approver not deactivated, since nobody else could answer it.</summary>
     public bool IsMatched(TaskNode node) =>
-        node.IsApproval && StatusOf(node) is not null && node.AssigneeGid is { } gid && scope.People.TryGetValue(gid, out long personId) && scope.ActiveApprovers.Contains(personId);
+        node.IsApproval && StatusOf(node) is { } status && node.AssigneeGid is { } gid && scope.People.TryGetValue(gid, out long personId) && (status != PENDING || scope.ActiveApprovers.Contains(personId));
+
+    /// <summary>The comment of a decided approval that gives its verdict the words; every other comment goes to the parent task.</summary>
+    public static JsonObject? UsedStory(TaskNode node) => IsPending(node) ? null : VerdictStory(node);
+
+    /// <summary>The name the approval's deliverable has.</summary>
+    public static string NameOf(TaskNode node) => node.Task["name"].AsName(Deliverable.MAX_NAME_LENGTH) is { Length: > 0 } name ? name : node.Gid;
 
     /// <summary>
     ///     Builds the review of <paramref name="task" /> from <paramref name="approvals" />; a pending approval of an open task opens a round, which puts the task In review with its Due date paused, and
@@ -49,6 +56,10 @@ internal sealed class ApprovalReview(BuildScope scope)
         task.SetStatus(WorkStatus.InReview, scope.Now);
         return [review, new DueDatePause { Task = task, PausedAt = scope.Now, LateDays = DueDatePause.Start(task, scope.Calendar).LateDays }];
     }
+
+    private static JsonObject? VerdictStory(TaskNode node) =>
+        node.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY && story["created_by"].GidOf() == node.AssigneeGid && !string.IsNullOrEmpty(story["text"].AsText()?.Trim()))
+            .OrderBy(story => story["created_at"].AsMoment()).LastOrDefault();
 
     private static string? StatusOf(TaskNode node)
     {
@@ -80,8 +91,7 @@ internal sealed class ApprovalReview(BuildScope scope)
 
     private string CommentOf(TaskNode node)
     {
-        string? words = node.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY && story["created_by"].GidOf() == node.AssigneeGid)
-            .OrderBy(story => story["created_at"].AsMoment()).Select(story => story["text"].AsText()?.Trim()).LastOrDefault(text => !string.IsNullOrEmpty(text));
+        string? words = VerdictStory(node)?["text"].AsText()?.Trim();
         if (words is not null)
             return words.CutTo(ReviewVerdict.MAX_COMMENT_LENGTH);
 
@@ -94,8 +104,6 @@ internal sealed class ApprovalReview(BuildScope scope)
         REJECTED => Verdict.Reject,
         _ => Verdict.RequestChanges,
     };
-
-    private static string NameOf(TaskNode node) => node.Task["name"].AsName(Deliverable.MAX_NAME_LENGTH) is { Length: > 0 } name ? name : node.Gid;
 
     /// <summary>An approval as a deliverable: whether its round is asked of its reviewer, and whether it holds nothing up because another round does.</summary>
     private readonly record struct Seat(TaskNode Node, bool IsAsked, bool IsOptional);

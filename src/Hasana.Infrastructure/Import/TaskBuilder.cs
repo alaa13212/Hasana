@@ -102,6 +102,8 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             if (_approvals.IsMatched(child))
             {
                 approvals.Add(child);
+                AddApprovalComments(parent, child);
+                AddAttachments(parent, child);
                 continue;
             }
 
@@ -188,13 +190,26 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         return chosen["name"].AsText() is { } name && field.OptionsByName.TryGetValue(name.Trim().ToLowerInvariant(), out long byName) ? byName : null;
     }
 
-    private void AddComments(TaskItem task, TaskNode node)
+    private void AddComments(TaskItem task, TaskNode node) => AddComments(new CommentBatch(task, node.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY), null));
+
+    /// <summary>Adds the comments of an approval subtask but the one that gave its verdict its words to its parent, each opening with the approval's name in bold, so none is lost.</summary>
+    private void AddApprovalComments(TaskItem parent, TaskNode approval)
     {
-        foreach (JsonObject story in node.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY))
+        JsonObject? used = ApprovalReview.UsedStory(approval);
+        AddComments(new CommentBatch(parent, approval.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY && !ReferenceEquals(story, used)), ApprovalReview.NameOf(approval)));
+    }
+
+    private void AddComments(CommentBatch batch)
+    {
+        (TaskItem task, IEnumerable<JsonObject> stories, string? approval) = batch;
+        foreach (JsonObject story in stories)
         {
             string body = AsanaText.ToMarkdown(story["text"].AsText(), Comment.MAX_BODY_LENGTH);
             if (body.Length == 0)
                 continue;
+
+            if (approval is not null)
+                body = $"**{approval}**\n\n{body}".CutTo(Comment.MAX_BODY_LENGTH);
 
             Comment comment = new() { Task = task, AuthorId = PersonOf(story["created_by"].GidOf()) ?? scope.StarterId, CreatedAt = story["created_at"].AsMoment() ?? scope.Now };
             comment.Write(StoredText.Of(body, markdown));
@@ -244,4 +259,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private static IEnumerable<long> IdsOf(IEnumerable<string?> gids, IReadOnlyDictionary<string, long> known) =>
         gids.OfType<string>().Distinct().Where(known.ContainsKey).Select(gid => known[gid]);
+
+    /// <summary>The comment stories to put on a task, each opening with <paramref name="Approval" /> in bold when it is not null.</summary>
+    private sealed record CommentBatch(TaskItem Task, IEnumerable<JsonObject> Stories, string? Approval);
 }

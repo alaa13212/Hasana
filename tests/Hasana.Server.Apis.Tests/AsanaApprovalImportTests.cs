@@ -111,6 +111,38 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
+    public async Task A_decided_approval_of_a_deactivated_person_is_history_but_a_pending_one_stays_a_subtask()
+    {
+        string decided = PENDING_SUBTASK.Replace("\"601\"", "\"699\"").Replace("\"pending\"", "\"approved\"");
+        string pending = PENDING_SUBTASK.Replace("\"2020\"", "\"2021\"").Replace("\"601\"", "\"699\"").Replace("Sign off the layout", "Waiting on a ghost");
+
+        await LoadAsync(decided, pending);
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
+        Assert.Equal(WorkStatus.ToDo, task.Status);
+        Assert.Equal(["Sign off the layout"], (await ReviewOfAsync(db, task)).Deliverables.Select(deliverable => deliverable.Name));
+        Assert.Equal(["Waiting on a ghost"], await db.Tasks.Where(item => item.ParentId == task.Id).Select(item => item.Name).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task The_other_comments_of_an_approval_go_to_the_parent_task_under_the_approval_name()
+    {
+        _crawl.Asana.Changed["tasks/2020/stories"] = """
+            {"data":[{"gid":"4101","type":"comment","text":"Needs a bigger logo","created_by":{"gid":"601","name":"Nour Aziz"},"created_at":"2025-02-02T09:00:00.000Z"},
+            {"gid":"4102","type":"comment","text":"Not my job","created_by":{"gid":"600","name":"Lina Haddad"},"created_at":"2025-02-03T09:00:00.000Z"}]}
+            """;
+
+        await LoadAsync(PENDING_SUBTASK.Replace("\"pending\"", "\"changes_requested\""));
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
+        Assert.Equal("Needs a bigger logo", (await ReviewOfAsync(db, task)).Deliverables.Single().CurrentRound.Verdicts.Single().Comment);
+        Assert.Equal(["**Sign off the layout**\n\nNot my job"], await db.Comments.Where(comment => comment.TaskId == task.Id && comment.Body.StartsWith("**")).Select(comment => comment.Body).ToListAsync(Ct));
+        Assert.DoesNotContain(await db.Comments.Select(comment => comment.Body).ToListAsync(Ct), body => body.Contains("bigger logo", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task An_approval_of_someone_who_does_not_arrive_as_a_person_stays_a_subtask()
     {
         await LoadAsync(PENDING_SUBTASK.Replace("\"601\"", "\"699\""));
