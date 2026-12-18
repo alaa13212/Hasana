@@ -89,7 +89,9 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         Assert.Equal("7", page.Find("#crawl-refused bdi[dir=ltr]:last-of-type").TextContent);
         Assert.Equal("Asana", page.Find("#crawl-refused bdi").TextContent);
-        Assert.All(page.FindAll("#crawl-refused bdi, #crawl-unavailable > bdi:first-of-type"), isolated => Assert.Equal("ltr", isolated.GetAttribute("dir")));
+        Assert.Equal("Asana", page.Find("#crawl-unavailable span > bdi[dir=ltr]").TextContent);
+        Assert.Equal(code == "ar" ? "عناصر لم يشاركها Asana: 7" : "Items Asana did not share: 7", Plain(page.Find("#crawl-refused").TextContent));
+        Assert.StartsWith(code == "ar" ? "مشاريع لم يشاركها Asana:" : "Projects Asana did not share:", Plain(page.Find("#crawl-unavailable").TextContent).Trim());
         Assert.Contains("Hidden plans", page.Find("#crawl-unavailable").TextContent);
         Assert.NotNull(page.Find("#download-3"));
         Assert.Empty(page.FindAll("#delete-3"));
