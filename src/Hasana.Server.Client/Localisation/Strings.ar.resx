@@ -3310,10 +3310,10 @@
     <value>جُلب {0} من {1} من العناصر</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>عناصر لم تشاركها Asana: {0}</value>
+    <value>عناصر لم يشاركها {0}: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
-    <value>مشاريع لم تشاركها Asana:</value>
+    <value>مشاريع لم يشاركها {0}:</value>
   </data>
   <data name="AsanaMinutesLeft" xml:space="preserve">
     <value>يتبقى نحو {0} من الدقائق</value>

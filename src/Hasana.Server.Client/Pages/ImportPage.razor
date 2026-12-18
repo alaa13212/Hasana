@@ -4,6 +4,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Import
+@using System.Globalization
 @using Hasana.Server.Client.Extensions
 @inject IAsanaImportService Import
 @inject IStringLocalizer<Strings> Localizer
@@ -27,7 +28,7 @@
             <PageSection Id="asana-token" Heading="@Localizer["AsanaToken"]">
                 @if (_view.Token is { } token)
                 {
-                    <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", token.Ending, token.SavedByName, token.SavedAt.LocalDateTime)</p>
+                    <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", new LeftToRightText(token.Ending), token.SavedByName, token.SavedAt.LocalDateTime)</p>
                 }
                 <p class="text-muted text-sm">@Localizer["AsanaTokenHint"]</p>
                 <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ReadTokenAsync">
@@ -83,12 +84,12 @@
                     }
                     @if (_view.Crawl.RefusedItems > 0)
                     {
-                        <p id="crawl-refused" class="text-warning text-sm">@Localizer["AsanaRefused", _view.Crawl.RefusedItems]</p>
+                        <p id="crawl-refused" class="text-warning text-sm">@Localizer.WithUserText("AsanaRefused", BRAND, new LeftToRightText(_view.Crawl.RefusedItems.ToString("N0", CultureInfo.CurrentCulture)))</p>
                     }
                     @if (Unavailable.Count > 0)
                     {
                         <p id="crawl-unavailable" class="flex flex-wrap items-center gap-2 text-sm">
-                            @Localizer["AsanaUnavailableProjects"]
+                            <span>@Localizer.WithUserText("AsanaUnavailableProjects", BRAND)</span>
                             @foreach (AsanaProjectView project in Unavailable)
                             {
                                 <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@project.Name"/></span>
@@ -158,6 +159,8 @@
 </div>
 
 @code {
+    private static readonly LeftToRightText BRAND = new("Asana");
+
     private readonly AsanaTokenForm _tokenForm = new();
     private AsanaImportView? _view;
     private IReadOnlyList<AsanaWorkspace>? _workspaces;

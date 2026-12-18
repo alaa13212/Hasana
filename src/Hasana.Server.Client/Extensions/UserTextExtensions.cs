@@ -12,11 +12,12 @@ public static class UserTextExtensions
 
     /// <summary>
     ///     The words of <paramref name="key" /> with each text among <paramref name="arguments" /> shown as <see cref="UserText" /> where the words place it, and
-    ///     any other argument, such as a date or a number, formatted for the culture, from <c>{0}</c> on.
+    ///     each <see cref="LeftToRightText" /> shown isolated left to right, and any other argument, such as a date or a number, formatted for the culture, from
+    ///     <c>{0}</c> on.
     /// </summary>
     public static RenderFragment WithUserText(this IStringLocalizer<Strings> localizer, string key, params object[] arguments) => builder =>
     {
-        string words = localizer[key, arguments.Select((argument, index) => argument is string ? $"{{{index}}}" : argument).ToArray()];
+        string words = localizer[key, arguments.Select((argument, index) => argument is string or LeftToRightText ? $"{{{index}}}" : argument).ToArray()];
         string[] parts = PLACEHOLDER.Split(words);
         for (int index = 0; index < parts.Length; index++)
         {
@@ -26,8 +27,18 @@ public static class UserTextExtensions
                 continue;
             }
 
-            builder.OpenComponent<UserText>(1);
-            builder.AddComponentParameter(2, nameof(UserText.Text), (string)arguments[int.Parse(parts[index])]);
+            object argument = arguments[int.Parse(parts[index])];
+            if (argument is LeftToRightText isolated)
+            {
+                builder.OpenElement(1, "bdi");
+                builder.AddAttribute(2, "dir", "ltr");
+                builder.AddContent(3, isolated.Text);
+                builder.CloseElement();
+                continue;
+            }
+
+            builder.OpenComponent<UserText>(4);
+            builder.AddComponentParameter(5, nameof(UserText.Text), (string)argument);
             builder.CloseComponent();
         }
     };

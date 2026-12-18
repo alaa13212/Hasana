@@ -3310,10 +3310,10 @@
     <value>{0} of {1} items fetched</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>Items Asana did not share: {0}</value>
+    <value>Items {0} did not share: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
-    <value>Projects Asana did not share:</value>
+    <value>Projects {0} did not share:</value>
   </data>
   <data name="AsanaMinutesLeft" xml:space="preserve">
     <value>About {0} minutes left</value>

@@ -36,6 +36,16 @@ public sealed class ImportPageTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void A_finished_crawl_fills_the_whole_bar_and_the_token_ending_reads_left_to_right(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Crawl = READY.Crawl with { FetchedItems = 17, WaitingItems = 0 } });
+
+        Assert.Equal(("17", "17"), (page.Find("#crawl-progress").GetAttribute("value"), page.Find("#crawl-progress").GetAttribute("max")));
+        Assert.Equal("dddd", page.Find("#asana-token-saved bdi[dir=ltr]").TextContent);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_running_crawl_shows_progress_and_the_estimate_and_offers_only_to_stop(string code)
     {
         IRenderedComponent<ImportPage> page = Show(code, RUNNING);
@@ -77,7 +87,9 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         IRenderedComponent<ImportPage> page = Show(code, partly);
 
-        Assert.Contains("7", page.Find("#crawl-refused").TextContent);
+        Assert.Equal("7", page.Find("#crawl-refused bdi[dir=ltr]:last-of-type").TextContent);
+        Assert.Equal("Asana", page.Find("#crawl-refused bdi").TextContent);
+        Assert.All(page.FindAll("#crawl-refused bdi, #crawl-unavailable > bdi:first-of-type"), isolated => Assert.Equal("ltr", isolated.GetAttribute("dir")));
         Assert.Contains("Hidden plans", page.Find("#crawl-unavailable").TextContent);
         Assert.NotNull(page.Find("#download-3"));
         Assert.Empty(page.FindAll("#delete-3"));
