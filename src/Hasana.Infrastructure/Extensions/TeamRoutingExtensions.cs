@@ -29,14 +29,21 @@ internal static class TeamRoutingExtensions
     /// <summary>The ids of the teams the person with <paramref name="personId" /> is asked to act for.</summary>
     public static async Task<long[]> ReadRoutedTeamsAsync(this HasanaDbContext db, long personId, CancellationToken cancellationToken)
     {
-        bool isAddressed = await db.TeamMemberships.AnyAsync(membership => membership.PersonId == personId && ADDRESSED_ROLES.Contains(membership.Role), cancellationToken);
-        if (!isAddressed)
+        List<long> seated = await db.TeamMemberships.AsNoTracking().Where(membership => membership.PersonId == personId && ADDRESSED_ROLES.Contains(membership.Role))
+            .Select(membership => membership.TeamId).ToListAsync(cancellationToken);
+        if (seated.Count == 0)
             return [];
 
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        Dictionary<long, long[]> routers = await db.ReadRoutersAsync(tree.TeamIds.ToArray(), exceptPersonId: null, cancellationToken);
+        long[] reachable = tree.TeamIds.Where(id => seated.Any(team => tree.IsSameOrBelow(id, team))).ToArray();
+        Dictionary<long, long[]> routers = await db.ReadRoutersAsync(reachable, exceptPersonId: null, cancellationToken);
         return routers.Where(team => team.Value.Contains(personId)).Select(team => team.Key).ToArray();
     }
+
+    /// <summary>The leads of the first team in <paramref name="chain" /> that has one among <paramref name="seats" />.</summary>
+    public static long[] NearestLeadsOf(long[] chain, List<TeamMembership> seats) =>
+        chain.Select(candidate => seats.Where(seat => seat.TeamId == candidate && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray())
+            .FirstOrDefault(leads => leads.Length > 0) ?? [];
 
     private static long[] RoutersOf(long[] chain, List<TeamMembership> seats)
     {
@@ -45,8 +52,6 @@ internal static class TeamRoutingExtensions
         if (seats.Any(seat => seat.TeamId == teamId && seat.Role == TeamRole.Lead))
             return own.Distinct().ToArray();
 
-        long[] above = chain.Select(candidate => seats.Where(seat => seat.TeamId == candidate && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray())
-            .FirstOrDefault(leads => leads.Length > 0) ?? [];
-        return own.Concat(above).Distinct().ToArray();
+        return own.Concat(NearestLeadsOf(chain, seats)).Distinct().ToArray();
     }
 }

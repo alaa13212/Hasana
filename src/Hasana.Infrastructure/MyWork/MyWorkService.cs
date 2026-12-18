@@ -31,8 +31,8 @@ internal sealed class MyWorkService(
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        IQueryable<OwedAnswer> owedAnswer = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
-        Board board = await ReadBoardAsync(scope, owedAnswer, cancellationToken);
+        IQueryable<OwedAnswer> owedQuery = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
+        Board board = await ReadBoardAsync(scope, owedQuery, cancellationToken);
         DateTimeOffset since = clock.GetUtcNow() - COMPLETED_SPAN;
         List<long> completed = await Assigned(scope).Where(task => task.ClosedAt >= since)
             .OrderByDescending(task => task.ClosedAt).ThenByDescending(task => task.Id)
@@ -40,7 +40,7 @@ internal sealed class MyWorkService(
             .ToListAsync(cancellationToken);
         IQueryable<TaskItem> shown = db.Tasks.Where(scope.Tasks)
             .Where(task => (task.AssigneeId == scope.PersonId && (task.ClosedAt == null || task.ClosedAt >= since))
-                           || (task.ClosedAt == null && owedAnswer.Any(answer => answer.TaskId == task.Id)));
+                           || (task.ClosedAt == null && owedQuery.Any(answer => answer.TaskId == task.Id)));
         Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(shown, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, shown, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         return new MyTasks(RowsOf(board.YourMove), RowsOf(board.Waiting), RowsOf(completed));
@@ -104,7 +104,7 @@ internal sealed class MyWorkService(
                 orderby answer.DueDate, task.Id, answer.Kind
                 select new DueOnTask(task, answer.Kind, answer.DueDate))
             .ToListAsync(cancellationToken);
-        return read.Select(item => TodayAnswer.From(item.Task, new OwedDate(item.Kind, item.DueDate)) with { IsLate = item.DueDate < today }).ToList();
+        return read.Select(item => TodayAnswer.From(item.Task, new OwedDate(item.Kind, item.DueDate, item.DueDate < today))).ToList();
     }
 
     private async Task<List<TodayIntakeItem>> ReadLateIntakeAsync(ReadScope scope, WorkingCalendar calendar, CancellationToken cancellationToken)
@@ -129,14 +129,14 @@ internal sealed class MyWorkService(
     }
 
     /// <summary>The caller's open tasks by who must act, in the order they keep them.</summary>
-    private async Task<Board> ReadBoardAsync(ReadScope scope, IQueryable<OwedAnswer> owedAnswer, CancellationToken cancellationToken)
+    private async Task<Board> ReadBoardAsync(ReadScope scope, IQueryable<OwedAnswer> owedQuery, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> mine = AssignedOpen(scope);
         IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks)
-            .Where(task => task.ClosedAt == null && (task.AssigneeId == scope.PersonId || owedAnswer.Any(answer => answer.TaskId == task.Id)));
+            .Where(task => task.ClosedAt == null && (task.AssigneeId == scope.PersonId || owedQuery.Any(answer => answer.TaskId == task.Id)));
         Dictionary<long, DateTimeOffset> arrived = await mine.ToDictionaryAsync(task => task.Id, task => task.AssignedAt ?? task.CreatedAt, cancellationToken);
         HashSet<long> waiting = (await mine.Where(TaskWaits.IS_WAITING_ON_OTHERS).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        List<OwedAnswer> answers = await owedAnswer.Where(answer => db.Tasks.Where(scope.Tasks).Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
+        List<OwedAnswer> answers = await owedQuery.Where(answer => db.Tasks.Where(scope.Tasks).Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
         Dictionary<long, OwedAnswer> owed = answers.GroupBy(answer => answer.TaskId)
             .ToDictionary(group => group.Key, group => group.MinBy(answer => answer.DueDate)!);
         foreach ((long taskId, OwedAnswer answer) in owed)

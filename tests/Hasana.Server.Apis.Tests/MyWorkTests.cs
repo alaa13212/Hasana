@@ -2,6 +2,8 @@ using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.Teams;
+using Hasana.Application.Deletion;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
@@ -374,6 +376,32 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await Task.WhenAll(MoveAsync(_mona, (other, null)), _huda.Reviews.ResubmitAsync(new ResubmitForm { TaskId = task, DeliverableId = deliverable }, Ct));
 
         Assert.False((await MineAsync(_mona)).WaitingOnOthers.Single().IsBack);
+    }
+
+    [Fact]
+    public async Task Live_updates_tell_a_person_of_their_My_Tasks_when_an_answer_stops_or_starts_being_theirs()
+    {
+        long copy = await _workspace.CreateTeamAsync("Copy");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Member));
+        long task = await TaskOfAsync(_mona, "Decided");
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = task, Question = "Which?", DeciderId = _sara.Id }, Ct);
+        long request = (await _mona.Tasks.GetTaskAsync(task, Ct)).DecisionRequests!.Single().Id;
+        ChangeSignal sara = new();
+        ChangeSignal seated = new();
+        await using IAsyncDisposable saraWatch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _sara.Id), sara.SignalAsync);
+        await using IAsyncDisposable linaWatch = await _workspace.Server.ChangeFeed(lina.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, lina.Id), seated.SignalAsync);
+
+        await _mona.DecisionRequests.ChangeAsync(new DecisionRequestForm { TaskId = task, DecisionRequestId = request, Question = "Which?", DeciderId = _huda.Id }, Ct);
+        await sara.WaitAsync();
+
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = copy, PersonId = lina.Id, Role = TeamRole.Lead }, Ct);
+        await seated.WaitAsync();
+
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(task, Ct);
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = task }, Ct);
+        await using IAsyncDisposable again = await _workspace.Server.ChangeFeed(_huda.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _huda.Id), sara.SignalAsync);
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(task, Ct);
+        await sara.WaitAsync();
     }
 
     private static long[] Ids(IEnumerable<MyTaskRow> rows) => rows.Select(row => row.Task.Id).ToArray();

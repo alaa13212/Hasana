@@ -147,9 +147,6 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             ? asked
             : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
 
-    /// <summary>Whether the deliverable waits for a verdict of <paramref name="personId" />.</summary>
-    public bool IsOwedBy(long personId) => IsPending && !HasNobodyToAnswer && WaitingOn.Contains(personId);
-
     /// <summary>Notes on the deliverable and each of its reviewers whether an answer is waited for from them.</summary>
     public void NoteAwaited()
     {

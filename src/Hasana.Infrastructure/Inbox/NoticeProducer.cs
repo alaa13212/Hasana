@@ -262,8 +262,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking()
             .Where(membership => teams.Contains(membership.TeamId) && membership.Role == TeamRole.Lead && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
-        return teams.Select(candidate => seats.Where(seat => seat.TeamId == candidate).Select(seat => seat.PersonId).ToArray())
-            .FirstOrDefault(leads => leads.Length > 0) ?? [];
+        return TeamRoutingExtensions.NearestLeadsOf(teams, seats);
     }
 
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
@@ -273,13 +272,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             return;
 
         List<Person> active = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Id) && person.DeactivatedAt == null).ToListAsync(cancellationToken);
-        Dictionary<long, TaskItem?> tasks = new();
-        foreach (long taskId in deliveries.Select(delivery => delivery.Notice.TaskId).OfType<long>().Distinct())
-            tasks[taskId] = await db.Tasks.FindAsync([taskId], cancellationToken);
+        long[] taskIds = deliveries.Select(delivery => delivery.Notice.TaskId).OfType<long>().Distinct().ToArray();
+        Dictionary<long, TaskItem> tasks = await db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
 
         foreach (Delivery delivery in deliveries)
         {
-            TaskItem? task = delivery.Notice.TaskId is { } about ? tasks[about] : null;
+            TaskItem? task = delivery.Notice.TaskId is { } about ? tasks.GetValueOrDefault(about) : null;
             List<Person> recipients = active.Where(person => (delivery.ShouldIncludeActor || person.Id != delivery.Notice.ActorId) && delivery.PersonIds.Contains(person.Id)).ToList();
             if (recipients.Count == 0)
                 continue;
