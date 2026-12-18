@@ -4053,7 +4053,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskAncestor", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Ancestor")
-                    .WithMany()
+                    .WithMany("Descendants")
                     .HasForeignKey("AncestorId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
@@ -4399,6 +4399,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ancestors");
 
                 b.Navigation("DecisionRequests");
+
+                b.Navigation("Descendants");
 
                 b.Navigation("DuePauses");
 

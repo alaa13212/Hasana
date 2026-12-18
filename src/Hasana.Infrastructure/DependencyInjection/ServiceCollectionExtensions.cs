@@ -175,6 +175,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IFollowerService, FollowerService>();
+        services.AddScoped<IMentionFollowing, MentionFollowing>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
