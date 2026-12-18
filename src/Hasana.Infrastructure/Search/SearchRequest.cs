@@ -6,7 +6,7 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.Search;
 
-/// <summary>A search as it runs: what the searcher may read, the words to find, the kind to show or null for every kind, and how many results of a kind to show, and the test found tasks also pass, null for none.</summary>
+/// <summary>A search as it runs: what the searcher may read, the words to find, the kind to show or null for every kind, how many results of a kind to show, and the further test a found task passes, null for none.</summary>
 internal readonly record struct SearchRequest(ReadScope Scope, IReadOnlyList<SearchTerm> Terms, SearchKind? Kind, int Take, Expression<Func<TaskItem, bool>>? Passes = null)
 {
     /// <summary>Whether the search shows results of <paramref name="kind" />.</summary>

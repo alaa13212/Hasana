@@ -79,7 +79,9 @@ public sealed class FilterScreenTests : LocalisedContextBase
         page.Find("#filter-0-field").Change(FieldIndex(page, "Size"));
         page.Find("#filter-0-values-button").Click();
         page.Find("#filter-0-values-Hawk").Change(true);
+        FilterConditionRow row = page.FindComponent<FilterConditionRow>().Instance;
         page.Find("#filter-add-group").Click();
+        Assert.Same(row, page.FindComponents<FilterConditionRow>()[0].Instance);
 
         FilterGroup written = FilterAddress.Read(Query(navigation))!;
         FilterCondition size = Assert.Single(written.Conditions);

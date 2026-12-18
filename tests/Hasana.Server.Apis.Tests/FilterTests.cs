@@ -235,6 +235,17 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_date_condition_beside_another_is_answered_every_time_it_is_asked()
+    {
+        long cape = await TaskOfAsync(_mona, "Rig the cape");
+        await SetDueAsync(cape, Today.AddDays(-1));
+        FilterGroup filter = All(Is(FilterField.Assignee, _mona.Id), new FilterCondition { Field = FilterField.DueDate, Operator = FilterOperator.Before, Date = new FilterDate() });
+
+        Assert.Equal([cape], await FindAsync(_mona, filter));
+        Assert.Equal([cape], await FindAsync(_mona, filter));
+    }
+
+    [Fact]
     public async Task A_filter_too_large_or_with_a_comparison_its_field_does_not_take_is_refused()
     {
         FilterGroup deep = All();

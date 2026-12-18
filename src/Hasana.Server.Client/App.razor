@@ -1,6 +1,7 @@
 ﻿<Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(NotFound)">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
-        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        @* A new page takes the focus to its heading, unless the person is in the search box. *@
+        <FocusOnNavigate RouteData="@routeData" Selector="body:not(:has(#search-box:focus)) h1" />
     </Found>
 </Router>

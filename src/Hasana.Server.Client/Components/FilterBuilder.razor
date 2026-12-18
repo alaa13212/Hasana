@@ -24,6 +24,10 @@
     {
         <p id="filter-unreadable" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
     }
+    @if (_isTooLarge)
+    {
+        <p id="filter-too-large" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
+    }
     @if (_isOpen && _choices is not null && _calendar is not null)
     {
         <div id="filter-builder-panel" class="rounded-box border border-base-300 bg-base-100 p-3">
@@ -40,6 +44,7 @@
     private string? _readText;
     private bool _isOpen;
     private bool _wasShown;
+    private bool _isTooLarge;
 
     /// <summary>The filter as the page's address writes it; null for none.</summary>
     [Parameter]
@@ -99,8 +104,19 @@
 
     private Task ChangeAsync()
     {
-        string? written = FilterAddress.Write(_filter ?? _empty);
-        return TextChanged.InvokeAsync(written);
+        FilterGroup changed = _filter ?? _empty;
+        _isTooLarge = !FilterRules.IsValid(changed);
+        if (_isTooLarge)
+        {
+            _filter = FilterAddress.Read(Text);
+            _empty = new FilterGroup();
+            return Task.CompletedTask;
+        }
+
+        _filter = changed;
+        _empty = new FilterGroup();
+        _readText = FilterAddress.Write(changed);
+        return TextChanged.InvokeAsync(_readText);
     }
 
     private Task ClearAsync()

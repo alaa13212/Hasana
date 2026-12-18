@@ -86,10 +86,13 @@ public sealed class WorkingCalendar
     /// <summary>Whether <paramref name="due" /> has ended in the organisation's time zone.</summary>
     public bool IsLate(DateOnly due) => Today > due;
 
-    /// <summary>The first day of the week <paramref name="day" /> falls in, which starts on Sunday when that is a working day, else on Monday.</summary>
+    /// <summary>
+    ///     The first day of the week <paramref name="day" /> falls in: the working day after the longest run of days off,
+    ///     Sunday when every day is worked.
+    /// </summary>
     public DateOnly StartOfWeek(DateOnly day)
     {
-        DayOfWeek first = _workWeek.Contains(DayOfWeek.Sunday) ? DayOfWeek.Sunday : DayOfWeek.Monday;
+        DayOfWeek first = Enum.GetValues<DayOfWeek>().Where(_workWeek.Contains).OrderByDescending(DaysOffBefore).First();
         return day.AddDays(-(((int)day.DayOfWeek - (int)first + DAYS_IN_WEEK) % DAYS_IN_WEEK));
     }
 
@@ -107,5 +110,14 @@ public sealed class WorkingCalendar
         }
 
         return today;
+    }
+
+    private int DaysOffBefore(DayOfWeek day)
+    {
+        int count = 0;
+        while (count < DAYS_IN_WEEK - 1 && !_workWeek.Contains((DayOfWeek)(((int)day - count - 1 + DAYS_IN_WEEK) % DAYS_IN_WEEK)))
+            count++;
+
+        return count;
     }
 }

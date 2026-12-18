@@ -4,6 +4,8 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Filtering;
 
+// ReSharper disable ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract -- a filter read from an address or a request holds null where its types say none.
+
 /// <summary>What makes a filter one that can be run: its size, its comparisons and its values.</summary>
 public static class FilterRules
 {

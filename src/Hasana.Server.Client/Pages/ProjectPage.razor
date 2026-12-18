@@ -80,7 +80,7 @@ else
             }
             else
             {
-                <ListView Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <ListView Detail="detail" IsFiltered="FilterAddress.Read(Where) is not null" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
                           OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 

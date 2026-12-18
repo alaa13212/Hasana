@@ -410,7 +410,7 @@ The date a reviewer should give a verdict by, one per Deliverable: two Working d
 ## Search
 
 **Search**:
-Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. Matches the searcher cannot open are left out, counts included.
+Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. With a Filter it lists tasks only, and needs no words. Matches the searcher cannot open are left out, counts included.
 _Avoid_: Lookup, find box
 
 **Searched text**:

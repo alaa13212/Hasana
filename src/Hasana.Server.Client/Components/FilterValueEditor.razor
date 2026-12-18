@@ -1,3 +1,4 @@
+@using Hasana.Domain.Extensions
 @using System.Globalization
 @using Hasana.Application.Filtering
 @using Hasana.Domain.Calendar
@@ -70,18 +71,16 @@
         FilterField.ReviewState => Named<ReviewState>(),
         FilterField.DueVersusRequested => Named<DueVersusRequested>(),
         FilterField.Assignee or FilterField.Requester or FilterField.Follower or FilterField.WhoMustAct or FilterField.Reviewer =>
-            [new(FilterValues.ME, Localizer["FilterMe"]), .. Choices.People.Select(person => new ChecklistItem(Key(person.Id), person.Name))],
+            [new(FilterValues.ME, Localizer["FilterMe"]), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
         FilterField.AssigneeTeam or FilterField.Intake => [new(FilterValues.ME, Localizer["FilterMyTeams"]), .. Of(Choices.Teams)],
         FilterField.Project => Of(Choices.Projects),
         FilterField.Section => Of(Choices.Sections),
-        FilterField.Tag => Choices.Tags.Select(tag => new ChecklistItem(Key(tag.Id), tag.Name)).ToList(),
+        FilterField.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
         _ => Choices.Fields.FirstOrDefault(custom => custom.Kind == Condition.CustomKind && string.Equals(custom.Name, Condition.CustomName, StringComparison.OrdinalIgnoreCase))?
             .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
     };
 
-    private static string Key(long id) => id.ToString(CultureInfo.InvariantCulture);
-
-    private static List<ChecklistItem> Of(IEnumerable<FilterChoice> choices) => choices.Select(choice => new ChecklistItem(Key(choice.Id), choice.Name)).ToList();
+    private static List<ChecklistItem> Of(IEnumerable<FilterChoice> choices) => choices.Select(choice => new ChecklistItem(choice.Id.ToInvariantString(), choice.Name)).ToList();
 
     private List<ChecklistItem> Named<T>() where T : struct, Enum => Enum.GetValues<T>().Select(value => new ChecklistItem(value.ToString(), Localizer.Name(value))).ToList();
 

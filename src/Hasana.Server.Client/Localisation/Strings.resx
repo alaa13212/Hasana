@@ -3591,4 +3591,7 @@
   <data name="RefusalInvalidFilter" xml:space="preserve">
     <value>This filter can't be run.</value>
   </data>
+  <data name="FilterTooLarge" xml:space="preserve">
+    <value>That is more than one filter holds, so it was left out.</value>
+  </data>
 </root>

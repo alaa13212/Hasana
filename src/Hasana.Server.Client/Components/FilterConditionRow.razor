@@ -1,6 +1,5 @@
 @using Hasana.Application.Filtering
 @using Hasana.Domain.Calendar
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -15,7 +14,7 @@
 </div>
 
 @code {
-    /// <summary>The fields offered away from a project; a project's own page offers its sections instead of projects.</summary>
+    /// <summary>Every field but the Custom ones, sections and projects among them.</summary>
     private static readonly IReadOnlyList<FilterField> BUILT_IN = Enum.GetValues<FilterField>().Where(field => field != FilterField.CustomField).ToList();
 
     /// <summary>The row's element id.</summary>

@@ -75,7 +75,7 @@ internal sealed class ComputedFilters(HasanaDbContext db, IOwedAnswers owedAnswe
     };
 
     private static bool HasStaleApproval(Deliverable deliverable) =>
-        !deliverable.IsOver && !deliverable.IsMirrored
+        deliverable.IsPending && !deliverable.IsMirrored
         && deliverable.Reviewers.Any(reviewer => deliverable.IsApprovedBeforeChange(reviewer.PersonId) && deliverable.StandingOf(reviewer.PersonId) != Verdict.Approve);
 
     private async Task<Dictionary<long, int>> ReadRoundCountsAsync(IQueryable<TaskItem> tasks, CancellationToken cancellationToken)

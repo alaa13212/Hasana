@@ -6,7 +6,7 @@
     {
         <label @key="item.Key" class="label cursor-pointer justify-start gap-2 whitespace-normal py-1 text-base-content">
             <input type="checkbox" id="@($"{Id}-{item.Key}")" class="checkbox checkbox-sm" checked="@Value.Contains(item.Key)" @onchange="() => ToggleAsync(item.Key)"/>
-            <span dir="auto">@item.Text</span>
+            <UserText Text="@item.Text"/>
         </label>
     }
     @if (Items.Count == 0)

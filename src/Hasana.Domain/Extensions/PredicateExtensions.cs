@@ -18,6 +18,12 @@ public static class PredicateExtensions
     private static Expression<Func<T, bool>> Join<T>(this Expression<Func<T, bool>> first, Expression<Func<T, bool>> second, Func<Expression, Expression, BinaryExpression> operation)
     {
         ParameterExpression item = first.Parameters[0];
-        return Expression.Lambda<Func<T, bool>>(operation(first.Body, Expression.Invoke(second, item)), item);
+        Expression body = new Rebinder(second.Parameters[0], item).Visit(second.Body);
+        return Expression.Lambda<Func<T, bool>>(operation(first.Body, body), item);
+    }
+
+    private sealed class Rebinder(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : node;
     }
 }

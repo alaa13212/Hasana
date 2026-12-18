@@ -611,6 +611,26 @@
         letter-spacing: -0.01em;
     }
 
+    /* A list of checkboxes scrolls rather than running off the screen. */
+    .checklist-menu {
+        flex-wrap: nowrap;
+        max-block-size: 16rem;
+        overflow-y: auto;
+    }
+
+    /* On a phone the list spans the page, so that it stays on the screen wherever its button stands. */
+    @media (width < 40rem) {
+        .dropdown:has(> .checklist-menu) {
+            position: static;
+        }
+
+        .dropdown > .dropdown-content.checklist-menu {
+            inset-block-start: auto;
+            inset-inline: 1rem;
+            width: auto;
+        }
+    }
+
     /* One line of a page: its tabs at the start, what changes the view at the end. */
     .view-bar {
         display: flex;
