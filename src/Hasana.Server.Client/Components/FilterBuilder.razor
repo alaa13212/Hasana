@@ -121,7 +121,7 @@
             _isOpen = true;
         }
 
-        if (_isOpen && _choices is null)
+        if (_isOpen && (_choices is null || (isTextChanged && _filter is not null)))
             await LoadAsync();
     }
 
@@ -129,6 +129,8 @@
     {
         _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
         _choices = await Filters.GetChoicesAsync(ProjectId, cancellationToken);
+        if (_filter is not null)
+            _filter = await Filters.MarkUnavailableAsync(_filter, ProjectId, cancellationToken);
     }
 
     private static int CountOf(FilterGroup? group) => group is null ? 0 : group.Conditions.Count + group.Groups.Sum(CountOf);

@@ -12,4 +12,11 @@ public interface ITaskFilterService
     ///     kind as one. Refuses with <see cref="Refusal.UnknownProject" />.
     /// </summary>
     Task<FilterChoices> GetChoicesAsync(long? projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     <paramref name="filter" /> with each condition that names something that is gone marked <see cref="FilterCondition.IsUnavailable" />,
+    ///     such as a deactivated person or a Tag off the list of the project with <paramref name="projectId" />, and the others not. Refuses with
+    ///     <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.InvalidFilter" />.
+    /// </summary>
+    Task<FilterGroup?> MarkUnavailableAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken);
 }

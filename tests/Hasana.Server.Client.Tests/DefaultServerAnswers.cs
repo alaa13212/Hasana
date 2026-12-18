@@ -309,6 +309,7 @@ internal static class DefaultServerAnswers
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
         server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
         server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));
         server.Answer<ISavedViewService>(service => service.SaveDefaultAsync(default!, default));
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));

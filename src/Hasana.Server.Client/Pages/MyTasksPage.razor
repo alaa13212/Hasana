@@ -1,5 +1,6 @@
 @attribute [Route(MyTasksPage.ROUTE)]
-@inherits FilteredPageBase
+@inherits DefaultedPageBase
+@using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
@@ -11,7 +12,6 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IMyWorkService MyWork
-@inject ISavedViewService Views
 @inject ITaskService TaskService
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
@@ -24,7 +24,7 @@
         <RefusalAlert Refusal="Refusal"/>
 
         <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
-        <PageDefaultBar Default="_default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+        <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
 
         @if (_mine is null)
         {
@@ -83,8 +83,6 @@
     private const string TASK_QUERY = "task";
 
     private MyTasks? _mine;
-    private PageDefault? _default;
-    private bool _isDefaultRead;
     private ElementReference _yourMove;
     private ListDragging? _dragging;
 
@@ -111,8 +109,7 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (!_isDefaultRead)
-            await ApplyDefaultAsync();
+        await ApplyDefaultOnceAsync(ROUTE);
 
         if (_mine is null || IsFilterChanged)
             await LoadAsync();
@@ -126,30 +123,13 @@
         await _dragging.FollowAsync(_yourMove, _mine is { YourMove.Count: > 0 } && !IsFiltered ? "your-move" : string.Empty);
     }
 
-    private static SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
+    protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
 
-    private SavedViewSettings Current => new() { Where = Filter };
+    protected override SavedViewSettings Current => new() { Where = Filter };
 
-    private async Task ReadDefaultAsync() => _default = await Views.TryGetDefaultAsync(Target);
+    protected override void Show(SavedViewSettings settings) => ApplyFilter(settings.Where);
 
-    /// <summary>Reads the caller's default and shows the page by it unless the address already names a filter.</summary>
-    private async Task ApplyDefaultAsync()
-    {
-        _isDefaultRead = true;
-        await ReadDefaultAsync();
-        if (_default?.View is not { Settings.Where: { } where } || Where is not null)
-            return;
-
-        ApplyFilter(where);
-        NavigateAfterRender(AddressWith(where));
-    }
-
-    private Task ResetAsync(SavedViewSettings settings)
-    {
-        ApplyFilter(settings.Where);
-        Navigation.NavigateTo(AddressWith(settings.Where), replace: true);
-        return LoadAsync();
-    }
+    protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new() { [FilterAddress.QUERY] = FilterAddress.Write(settings.Where) };
 
     private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
 

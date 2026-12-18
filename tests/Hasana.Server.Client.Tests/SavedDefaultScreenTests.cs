@@ -73,6 +73,68 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("view=board")]
+    [InlineData("sort=DueDate")]
+    public void A_link_holding_a_view_or_a_sort_shows_that_and_none_of_the_default(string query)
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.Position, IsDoneGrouped = true });
+        Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?{query}");
+
+        ShowProject();
+
+        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        Assert.Null(sent.Where);
+        Assert.Equal(query.Contains("sort") ? TaskSort.DueDate : TaskSort.Position, sent.Sort);
+        Assert.DoesNotContain("filter=", Navigation.Uri);
+        Assert.Contains(query, Navigation.Uri);
+    }
+
+    [Fact]
+    public void A_plain_address_applies_the_whole_default_and_a_page_that_matches_it_offers_no_reset()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.DueDate });
+
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        Assert.Contains("view=board", Navigation.Uri);
+        Assert.Contains("sort=DueDate", Navigation.Uri);
+        Assert.Contains("filter=", Navigation.Uri);
+        Assert.Empty(page.FindAll("#reset-default"));
+    }
+
+    [Fact]
+    public void Picking_what_the_project_shows_anyway_is_no_difference_from_its_default()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings());
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        page.Find("#filter-menu").Click();
+
+        page.Find("#task-filter-Incomplete").Change("on");
+        Assert.Single(page.FindAll("#reset-default"));
+        page.Find("#task-filter-All").Change("on");
+
+        Assert.Empty(page.FindAll("#reset-default"));
+    }
+
+    [Fact]
+    public void Picking_a_project_sort_names_it_in_the_address_so_a_link_keeps_it()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Sort = TaskSort.DueDate });
+        Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?sort=-DueDate");
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        page.Find("#filter-menu").Click();
+
+        page.Find("#task-sort-Position").Change(true);
+
+        Assert.Contains("sort=Position", Navigation.Uri);
+        Assert.Equal(TaskSort.Position, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Sort);
+    }
+
+    [Theory]
     [InlineData("en", "Save as default", "Reset to default")]
     [InlineData("ar", "حفظ كافتراضي", "العودة إلى الافتراضي")]
     public void Someone_who_may_save_sees_both_buttons_once_the_page_differs_and_saving_sends_what_the_page_holds(string code, string save, string reset)
@@ -135,6 +197,24 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.Equal(TaskSort.DueDate, sent.Sort);
         Assert.Single(page.FindAll("#filter-builder-toggle"));
         Assert.Contains("filter=", Navigation.Uri);
+    }
+
+    [Fact]
+    public void An_Intake_keeps_its_default_across_its_links()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings { Where = LATE, Sort = TaskSort.DueDate });
+        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
+        string link = page.Find("#intake-task-21 a").GetAttribute("href")!;
+        Assert.Contains("filter=", link);
+        Assert.Contains("sort=DueDate", link);
+
+        Navigation.NavigateTo(link);
+
+        IntakeQuery sent = Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)).Last();
+        Assert.NotNull(sent.Where);
+        Assert.Equal(TaskSort.DueDate, sent.Sort);
+        Assert.Empty(page.FindAll("#reset-default"));
     }
 
     [Fact]
@@ -228,9 +308,13 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     public void The_builder_shows_a_condition_naming_something_gone_as_unavailable(string code, string unavailable)
     {
         UseLanguage(code);
-        FilterGroup gone = new() { Conditions = [new FilterCondition { Field = FilterField.Tag, Operator = FilterOperator.Is, Values = ["99"], IsUnavailable = true }] };
-        Serve(new SavedViewSettings());
-        Navigation.NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(gone)));
+        FilterGroup gone = new() { Conditions = [new FilterCondition { Field = FilterField.Tag, Operator = FilterOperator.Is, Values = ["99"] }] };
+        Serve(new SavedViewSettings { Where = gone });
+        Server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter =>
+        {
+            filter!.Conditions.ForEach(condition => condition.IsUnavailable = true);
+            return filter;
+        });
 
         IRenderedComponent<MyTasksPage> page = ShowMyTasks();
 

@@ -20,7 +20,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
     {
         RefusalRules.Enforce(target);
         RequireComplete(target);
-        bool canSave = await RequireKnownAsync(target, cancellationToken);
+        bool canSave = await MaySaveAsync(target, cancellationToken);
         SavedView? view = await DefaultsOf(target).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         if (view is null)
             return new PageDefault(null, canSave);
@@ -36,15 +36,15 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         RequireComplete(form.Target);
         RefusalRules.Enforce(form.Settings);
         FilterRules.Enforce(form.Settings.Where);
-        if (!await RequireKnownAsync(form.Target, cancellationToken))
+        if (!await MaySaveAsync(form.Target, cancellationToken))
             throw new RefusedException(Refusal.SavedDefaultNotAllowed);
 
-        string? filterText = FilterAddress.Write(Cleared(form.Settings.Where));
+        SavedViewSettings settings = form.Settings.ForPage(form.Target.Page);
         await db.ChangeResolvingConflictsAsync(async () =>
         {
             SavedView view = await DefaultsOf(form.Target).SingleOrDefaultAsync(cancellationToken) ?? Add(form.Target);
-            view.FilterText = filterText;
-            Fill(view, form.Settings);
+            settings.WriteTo(view);
+            view.SavedAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
         });
     }
@@ -55,18 +55,8 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
             throw new RefusedException(Refusal.InvalidSavedViewTarget);
     }
 
-    private static FilterGroup? Cleared(FilterGroup? filter)
-    {
-        if (filter is null)
-            return null;
-
-        filter.Conditions.ForEach(condition => condition.IsUnavailable = false);
-        filter.Groups.ForEach(group => Cleared(group));
-        return filter;
-    }
-
-    /// <summary>Whether the caller may save the default of <paramref name="target" />; refuses when the page is unknown or unreadable.</summary>
-    private async Task<bool> RequireKnownAsync(SavedViewTarget target, CancellationToken cancellationToken)
+    /// <summary>Whether the caller may save the default of <paramref name="target" />; refuses when the page is unknown or the caller may not read it.</summary>
+    private async Task<bool> MaySaveAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
         switch (target.Page)
         {
@@ -85,7 +75,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
 
     private IQueryable<SavedView> DefaultsOf(SavedViewTarget target)
     {
-        long? ownerId = target.Page is SavedViewPage.MyTasks or SavedViewPage.Inbox ? session.RequirePersonId() : null;
+        long? ownerId = OwnerOf(target);
         return db.SavedViews.Where(view => view.IsDefault && view.Page == target.Page && view.ProjectId == target.ProjectId && view.TeamId == target.TeamId && view.OwnerId == ownerId);
     }
 
@@ -97,22 +87,12 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
             Page = target.Page,
             ProjectId = target.ProjectId,
             TeamId = target.TeamId,
-            OwnerId = target.Page is SavedViewPage.MyTasks or SavedViewPage.Inbox ? session.RequirePersonId() : null,
+            OwnerId = OwnerOf(target),
         };
         db.SavedViews.Add(view);
         return view;
     }
 
-    private void Fill(SavedView view, SavedViewSettings settings)
-    {
-        view.Layout = settings.Layout;
-        view.CompletionFilter = settings.CompletionFilter;
-        view.WindowDays = settings.WindowDays;
-        view.Since = settings.Since;
-        view.Sort = settings.Sort;
-        view.IsSortDescending = settings.IsSortDescending;
-        view.IsDoneGrouped = settings.IsDoneGrouped;
-        view.Queue = settings.Queue;
-        view.SavedAt = clock.GetUtcNow();
-    }
+    /// <summary>The person a page's default belongs to: the caller for their own My Tasks and Inbox, nobody for a shared page.</summary>
+    private long? OwnerOf(SavedViewTarget target) => target.Page is SavedViewPage.MyTasks or SavedViewPage.Inbox ? session.RequirePersonId() : null;
 }

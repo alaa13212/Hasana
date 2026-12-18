@@ -108,9 +108,11 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member parentLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
         TestWorkspace.Member dispatcher = await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Dispatcher));
         TestWorkspace.Member member = await _workspace.AddPersonToAsync("Huda Karim", (design, TeamRole.Member));
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Rania Said", (design, TeamRole.Lead));
         SaveDefaultForm form = Save(Intake(design), ViewLayout.List);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(member).SaveDefaultAsync(form, Ct));
+        await Views(lead).SaveDefaultAsync(form, Ct);
         await Views(dispatcher).SaveDefaultAsync(form, Ct);
         form.Settings.Sort = TaskSort.ManualPushCount;
         await Views(parentLead).SaveDefaultAsync(form, Ct);
@@ -119,6 +121,8 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.False(seenByMember.CanSave);
         Assert.Equal(TaskSort.ManualPushCount, seenByMember.View!.Settings.Sort);
         Assert.True((await Views(dispatcher).GetDefaultAsync(Intake(design), Ct)).CanSave);
+        Assert.True((await Views(lead).GetDefaultAsync(Intake(design), Ct)).CanSave);
+        Assert.True((await Views(parentLead).GetDefaultAsync(Intake(design), Ct)).CanSave);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Views(member).GetDefaultAsync(Intake(long.MaxValue), Ct));
     }
 
@@ -174,6 +178,54 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
         form.Settings.Where = new FilterGroup { Conditions = [live] };
         await Views(_mona).SaveDefaultAsync(form, Ct);
         Assert.All((await Views(_mona).GetDefaultAsync(Project(_project), Ct)).View!.Settings.Where!.Conditions, condition => Assert.False(condition.IsUnavailable));
+    }
+
+    [Fact]
+    public async Task Whether_a_condition_is_unavailable_is_the_servers_to_say_and_a_request_cannot_turn_a_live_condition_off()
+    {
+        long inCape = await _mona.QuickAddAsync(_project, "Rig the cape");
+        await _mona.QuickAddAsync(_project, "Judge the walk");
+        FilterCondition live = new() { Field = FilterField.Name, Operator = FilterOperator.Contains, Values = ["cape"], IsUnavailable = true };
+
+        ProjectDetail detail = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Where = new FilterGroup { Conditions = [live] } }, Ct);
+
+        Assert.Equal([inCape], detail.Sections.SelectMany(part => part.Tasks).Select(task => task.Id).ToArray());
+        Assert.DoesNotContain("isUnavailable", FilterAddress.Write(new FilterGroup { Conditions = [live] }));
+        Assert.False(FilterAddress.Read(FilterAddress.Write(new FilterGroup { Conditions = [live] }))!.Conditions.Single().IsUnavailable);
+    }
+
+    [Fact]
+    public async Task A_default_holds_only_what_its_page_offers()
+    {
+        FilterGroup where = new() { Conditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.Contains, Values = ["cape"] }] };
+        SavedViewSettings everything = new()
+        {
+            Layout = ViewLayout.Board,
+            CompletionFilter = TaskFilter.CompletedOnly,
+            WindowDays = 30,
+            Where = where,
+            Sort = TaskSort.DueDate,
+            IsSortDescending = true,
+            IsDoneGrouped = true,
+            Queue = InboxQueue.Activity,
+        };
+
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+
+        foreach (SavedViewTarget target in new[] { Project(_project), Intake(_art), new SavedViewTarget { Page = SavedViewPage.MyTasks }, new SavedViewTarget { Page = SavedViewPage.Inbox } })
+            await Views(lead).SaveDefaultAsync(new SaveDefaultForm { Target = target, Settings = everything }, Ct);
+
+        SavedViewSettings project = (await Views(lead).GetDefaultAsync(Project(_project), Ct)).View!.Settings;
+        SavedViewSettings intake = (await Views(lead).GetDefaultAsync(Intake(_art), Ct)).View!.Settings;
+        SavedViewSettings myTasks = (await Views(lead).GetDefaultAsync(new SavedViewTarget { Page = SavedViewPage.MyTasks }, Ct)).View!.Settings;
+        SavedViewSettings inbox = (await Views(lead).GetDefaultAsync(new SavedViewTarget { Page = SavedViewPage.Inbox }, Ct)).View!.Settings;
+        Assert.Equal((ViewLayout.Board, TaskFilter.CompletedOnly, 30, TaskSort.DueDate, true, true, null), (project.Layout, project.CompletionFilter, project.WindowDays, project.Sort, project.IsSortDescending, project.IsDoneGrouped, project.Queue));
+        Assert.Equal((ViewLayout.List, (TaskFilter?)null, (int?)null, TaskSort.DueDate, true, false, (InboxQueue?)null), (intake.Layout, intake.CompletionFilter, intake.WindowDays, intake.Sort, intake.IsSortDescending, intake.IsDoneGrouped, intake.Queue));
+        Assert.NotNull(intake.Where);
+        Assert.Equal((ViewLayout.List, TaskSort.Position, false, (InboxQueue?)null), (myTasks.Layout, myTasks.Sort, myTasks.IsSortDescending, myTasks.Queue));
+        Assert.NotNull(myTasks.Where);
+        Assert.Equal((InboxQueue.Activity, ViewLayout.List, TaskSort.Position), (inbox.Queue, inbox.Layout, inbox.Sort));
+        Assert.Null(inbox.Where);
     }
 
     [Fact]

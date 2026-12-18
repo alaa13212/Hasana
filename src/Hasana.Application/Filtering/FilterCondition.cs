@@ -27,7 +27,10 @@ public sealed class FilterCondition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsNo { get; set; }
 
-    /// <summary>Whether the condition names something that is gone, so it narrows nothing and shows as unavailable until the filter is saved again.</summary>
+    /// <summary>
+    ///     Whether the condition names something that is gone, so it narrows nothing and shows as unavailable until the filter is saved again.
+    ///     The server works it out each time it reads a saved filter or runs one; a page address never holds it and a request's value is replaced.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsUnavailable { get; set; }
 
