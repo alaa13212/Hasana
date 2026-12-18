@@ -455,27 +455,37 @@ _Avoid_: Show more, view all
 ## Migration
 
 **Bulk import**:
-The one-time move of an organisation's active Asana projects into a workspace that has no tasks yet, usually right after an announced Asana freeze.
+The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It refuses while a trial remains or any crawled project has no team.
+
+**Load**:
+One run that builds Hasana rows from the Raw crawl, a trial or the bulk import, one crawled project at a time. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped or failed load removes everything it added; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
 
 **Trial import**:
-A few Asana projects imported into the live workspace to check the mapping before the bulk import, then removed with everything they added.
+Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
 _Avoid_: Test import, sample import
 
 **Skipped project**:
 An Asana project a workspace admin unticked before the crawl, so it is neither crawled nor imported; ticking it and crawling again brings it in later, fresh.
 _Avoid_: Ignored project
 
+**Import stamp**:
+The load and the Asana id kept on each imported project, task and tag, so a load is removed exactly and a later load can tell what an earlier one brought in.
+
+**Imported from Asana**:
+The one Activity entry of an imported task, dated the import; Asana's own change log is not replayed. The task keeps its Asana created and completed times, its comments keep their Asana author and time, and likes are stored hidden.
+_Avoid_: Import history
+
 **Project row**:
 A crawled Asana project's row of the mapping: the Hasana team it goes to, prefilled with the best match of its Asana team's name, and where its sign-off stands. Every crawled project has one; a later crawl adds rows for new projects and keeps the rest.
 
 **Sign-off**:
-A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. Only a workspace admin changes a row's team, which clears its sign-off. It is advisory: it never blocks a trial or bulk import. Each signer has one Inbox notice that counts the rows awaiting them and goes when none do; a row sent back is told to the workspace admins until it is signed or moved.
+A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. Only a workspace admin changes a row's team, which clears its sign-off. It is advisory: it never blocks a trial or bulk import, though a project with no team does. Each signer has one Inbox notice that counts the rows awaiting them and goes when none do; a row sent back is told to the workspace admins until it is signed or moved.
 
 **People table**:
-The Asana users of the crawl, each joining the Hasana person with the same email (ignoring case) or arriving as a new person who awaits sign-in or an invite, or arrives deactivated. Guests, leavers and users with no email arrive deactivated; one matching a deactivated person stays deactivated.
+The Asana users of the crawl, each joining the Hasana person with the same email (ignoring case) or arriving as a new person who awaits sign-in or an invite, or arrives deactivated. Every load creates the people it needs and they stay when a trial is removed or a load fails; no load sends an invite. Guests, leavers and users with no email arrive deactivated; one matching a deactivated person stays deactivated.
 
 **Raw crawl**:
-The copy of Asana's data and files exactly as fetched, kept for workspace admins to download, one project at a time with the teams, users, custom fields and tags every project uses, until one of them deletes it. What those projects share goes with the last project's data. A link to a cloud drive is kept without its file.
+The copy of Asana's data and files exactly as fetched, kept for workspace admins to download, one project at a time with the teams, users, custom fields and tags every project uses, until one of them deletes it; deleting it is refused while a load runs. What those projects share goes with the last project's data. A link to a cloud drive is kept without its file.
 
 **Crawl**:
 The fetching of one Asana workspace into the Raw crawl, paced by Asana's rate limit. One runs at a time; any workspace admin may stop it, and crawling again after a stop or a failure skips what is stored, while crawling again after a finished one reads Asana afresh and keeps the files already held. A project unticked is left out. What Asana does not share with the token is counted, and the projects among it are named.

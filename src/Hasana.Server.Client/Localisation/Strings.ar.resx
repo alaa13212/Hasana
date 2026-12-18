@@ -3945,4 +3945,94 @@
   <data name="PersonArrivalDeactivated" xml:space="preserve">
     <value>معطَّل</value>
   </data>
+  <data name="RefusalImportRunning" xml:space="preserve">
+    <value>يجري الآن استيراد البيانات. أوقفه أولًا.</value>
+  </data>
+  <data name="RefusalCrawlNotFinished" xml:space="preserve">
+    <value>أكمل جلب البيانات من Asana أولًا.</value>
+  </data>
+  <data name="RefusalTrialLoaded" xml:space="preserve">
+    <value>ما زال استيراد تجريبي في Hasana. أزله أولًا.</value>
+  </data>
+  <data name="RefusalWorkspaceHasTasks" xml:space="preserve">
+    <value>في مساحة العمل هذه مهام بالفعل، فلا يمكن إجراء الاستيراد الكامل.</value>
+  </data>
+  <data name="RefusalImportProjectsHaveNoTeam" xml:space="preserve">
+    <value>بعض المشاريع بلا فريق بعد. اختر فريقًا لكل منها أولًا.</value>
+  </data>
+  <data name="RefusalNoImportProjects" xml:space="preserve">
+    <value>اختر مشروعًا واحدًا على الأقل من المشاريع التي جُلبت.</value>
+  </data>
+  <data name="RefusalNoTrial" xml:space="preserve">
+    <value>لا يوجد استيراد تجريبي لإزالته.</value>
+  </data>
+  <data name="ActivityImportedFromAsana" xml:space="preserve">
+    <value>استُوردت من Asana</value>
+  </data>
+  <data name="AsanaImportSection" xml:space="preserve">
+    <value>الاستيراد إلى Hasana</value>
+  </data>
+  <data name="AsanaImportHint" xml:space="preserve">
+    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
+  </data>
+  <data name="AsanaImportStartTrial" xml:space="preserve">
+    <value>ابدأ الاستيراد التجريبي</value>
+  </data>
+  <data name="AsanaImportStartBulk" xml:space="preserve">
+    <value>ابدأ الاستيراد الكامل</value>
+  </data>
+  <data name="AsanaImportStop" xml:space="preserve">
+    <value>أوقف الاستيراد</value>
+  </data>
+  <data name="AsanaImportRemoveTrial" xml:space="preserve">
+    <value>أزل الاستيراد التجريبي</value>
+  </data>
+  <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
+    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومهام وتعليقات ومرفقات ووسوم. أما الأشخاص الذين أضافهم فيبقون.</value>
+  </data>
+  <data name="AsanaImportStopMessage" xml:space="preserve">
+    <value>سيتوقف الاستيراد ويُزال كل ما أضافه حتى الآن. أما الأشخاص الذين أضافهم فيبقون.</value>
+  </data>
+  <data name="AsanaImportPickProjects" xml:space="preserve">
+    <value>اختر مشاريع الاستيراد التجريبي</value>
+  </data>
+  <data name="AsanaImportNoCrawledProjects" xml:space="preserve">
+    <value>لم يُجلب أي مشروع بعد.</value>
+  </data>
+  <data name="AsanaImportNeedsCrawl" xml:space="preserve">
+    <value>أكمل جلب البيانات من Asana قبل الاستيراد.</value>
+  </data>
+  <data name="AsanaImportHasTasks" xml:space="preserve">
+    <value>في مساحة العمل هذه مهام بالفعل، فلا يجري إلا الاستيراد التجريبي.</value>
+  </data>
+  <data name="AsanaImportProgress" xml:space="preserve">
+    <value>استُوردت {0} من {1} مشروعًا</value>
+  </data>
+  <data name="AsanaImportAdded" xml:space="preserve">
+    <value>المضاف: {0} مشروعًا و{1} مهمة و{2} تعليقًا و{3} مرفقًا</value>
+  </data>
+  <data name="AsanaImportNoTeam" xml:space="preserve">
+    <value>هذه المشاريع بلا فريق بعد:</value>
+  </data>
+  <data name="AsanaImportNoTeamBadge" xml:space="preserve">
+    <value>بلا فريق</value>
+  </data>
+  <data name="ImportLoadStateRunning" xml:space="preserve">
+    <value>قيد الاستيراد</value>
+  </data>
+  <data name="ImportLoadStateFinished" xml:space="preserve">
+    <value>تم الاستيراد</value>
+  </data>
+  <data name="ImportLoadStateFailed" xml:space="preserve">
+    <value>تعذّر</value>
+  </data>
+  <data name="ImportLoadStateStopped" xml:space="preserve">
+    <value>أُوقف</value>
+  </data>
+  <data name="ImportLoadKindTrial" xml:space="preserve">
+    <value>استيراد تجريبي</value>
+  </data>
+  <data name="ImportLoadKindBulk" xml:space="preserve">
+    <value>استيراد كامل</value>
+  </data>
 </root>

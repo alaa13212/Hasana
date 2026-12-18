@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Hasana.Domain.People;
 
@@ -11,6 +12,18 @@ internal static class JsonNodeExtensions
 
     /// <summary>The flag of <paramref name="node" />; null when it is no flag.</summary>
     public static bool? AsFlag(this JsonNode? node) => (node as JsonValue)?.GetValue<bool>();
+
+    /// <summary>The number of <paramref name="node" />; null when it is no number.</summary>
+    public static decimal? AsNumber(this JsonNode? node) => node is JsonValue value && value.TryGetValue(out decimal number) ? number : null;
+
+    /// <summary>The moment <paramref name="node" /> writes; null when it writes none.</summary>
+    public static DateTimeOffset? AsMoment(this JsonNode? node) => DateTimeOffset.TryParse(node.AsText(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset moment) ? moment : null;
+
+    /// <summary>The day <paramref name="node" /> writes; null when it writes none.</summary>
+    public static DateOnly? AsDay(this JsonNode? node) => DateOnly.TryParseExact(node.AsText(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
+
+    /// <summary>The records of <paramref name="node" />, none when it is no list.</summary>
+    public static IEnumerable<JsonObject> RecordsOf(this JsonNode? node) => (node as JsonArray)?.OfType<JsonObject>() ?? [];
 
     /// <summary>The <c>gid</c> of an Asana <paramref name="record" />.</summary>
     public static string? GidOf(this JsonNode? record) => record?["gid"].AsText();

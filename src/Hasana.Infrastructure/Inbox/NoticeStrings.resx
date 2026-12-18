@@ -153,6 +153,12 @@
   <data name="CrawlFailed" xml:space="preserve">
     <value>The crawl of Asana failed</value>
   </data>
+  <data name="ImportFinished" xml:space="preserve">
+    <value>The import from Asana into Hasana finished</value>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>The import from Asana into Hasana failed. Everything it had added was removed</value>
+  </data>
   <data name="QuestionAnswered" xml:space="preserve">
     <value>{0} answered the question on {1}</value>
   </data>

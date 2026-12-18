@@ -23,6 +23,7 @@ using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Hasana.Infrastructure.Database;
 
@@ -42,6 +43,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<AsanaUser> AsanaUsers => Set<AsanaUser>();
 
     public DbSet<RawItem> RawItems => Set<RawItem>();
+
+    public DbSet<ImportLoad> ImportLoads => Set<ImportLoad>();
+
+    public DbSet<ImportLoadProject> ImportLoadProjects => Set<ImportLoadProject>();
+
+    public DbSet<TaskLike> TaskLikes => Set<TaskLike>();
+
+    public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
 
@@ -225,5 +234,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.PrefixQuery))!).HasName(SearchFunctions.PREFIX_QUERY_NAME);
         modelBuilder.HasDbFunction(typeof(CalendarFunctions).GetMethod(nameof(CalendarFunctions.WorkingDays))!).HasName(CalendarFunctions.WORKING_DAYS_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
+        foreach (IMutableEntityType imported in modelBuilder.Model.GetEntityTypes().Where(type => typeof(IImported).IsAssignableFrom(type.ClrType)).ToList())
+        {
+            modelBuilder.Entity(imported.ClrType).HasOne(typeof(ImportLoad)).WithMany().HasForeignKey(nameof(IImported.ImportLoadId)).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity(imported.ClrType).HasIndex(nameof(IImported.ImportLoadId), nameof(IImported.AsanaGid));
+        }
     }
 }

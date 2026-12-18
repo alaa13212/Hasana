@@ -152,4 +152,7 @@ public enum ActivityKind
 
     /// <summary>The task returned on an approval to the Intake of the team it was handed off from, with the team's name as the to value and its id as the target id.</summary>
     ReturnedOnApprovalToIntake,
+
+    /// <summary>The task was brought in from Asana by an import, which stands for Asana's own history of it.</summary>
+    ImportedFromAsana,
 }

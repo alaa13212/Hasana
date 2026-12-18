@@ -3945,4 +3945,94 @@
   <data name="PersonArrivalDeactivated" xml:space="preserve">
     <value>Deactivated</value>
   </data>
+  <data name="RefusalImportRunning" xml:space="preserve">
+    <value>An import is running. Stop it first.</value>
+  </data>
+  <data name="RefusalCrawlNotFinished" xml:space="preserve">
+    <value>Crawl Asana to the end first.</value>
+  </data>
+  <data name="RefusalTrialLoaded" xml:space="preserve">
+    <value>A trial import is still in Hasana. Remove it first.</value>
+  </data>
+  <data name="RefusalWorkspaceHasTasks" xml:space="preserve">
+    <value>This workspace already has tasks, so the bulk import cannot run.</value>
+  </data>
+  <data name="RefusalImportProjectsHaveNoTeam" xml:space="preserve">
+    <value>Some projects have no team yet. Choose a team for each first.</value>
+  </data>
+  <data name="RefusalNoImportProjects" xml:space="preserve">
+    <value>Pick at least one crawled project.</value>
+  </data>
+  <data name="RefusalNoTrial" xml:space="preserve">
+    <value>There is no trial import to remove.</value>
+  </data>
+  <data name="ActivityImportedFromAsana" xml:space="preserve">
+    <value>Imported from Asana</value>
+  </data>
+  <data name="AsanaImportSection" xml:space="preserve">
+    <value>Import into Hasana</value>
+  </data>
+  <data name="AsanaImportHint" xml:space="preserve">
+    <value>Load the crawl into Hasana. A trial of a few projects can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
+  </data>
+  <data name="AsanaImportStartTrial" xml:space="preserve">
+    <value>Start trial import</value>
+  </data>
+  <data name="AsanaImportStartBulk" xml:space="preserve">
+    <value>Start bulk import</value>
+  </data>
+  <data name="AsanaImportStop" xml:space="preserve">
+    <value>Stop import</value>
+  </data>
+  <data name="AsanaImportRemoveTrial" xml:space="preserve">
+    <value>Remove trial</value>
+  </data>
+  <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
+    <value>This removes the trial's projects, tasks, comments, attachments and tags. The people it brought in stay.</value>
+  </data>
+  <data name="AsanaImportStopMessage" xml:space="preserve">
+    <value>This stops the import and removes everything it has added so far. The people it brought in stay.</value>
+  </data>
+  <data name="AsanaImportPickProjects" xml:space="preserve">
+    <value>Pick the projects for the trial</value>
+  </data>
+  <data name="AsanaImportNoCrawledProjects" xml:space="preserve">
+    <value>No project has been crawled yet.</value>
+  </data>
+  <data name="AsanaImportNeedsCrawl" xml:space="preserve">
+    <value>Crawl Asana to the end before importing.</value>
+  </data>
+  <data name="AsanaImportHasTasks" xml:space="preserve">
+    <value>This workspace already has tasks, so only a trial import can run.</value>
+  </data>
+  <data name="AsanaImportProgress" xml:space="preserve">
+    <value>{0} of {1} projects imported</value>
+  </data>
+  <data name="AsanaImportAdded" xml:space="preserve">
+    <value>Added: {0} projects, {1} tasks, {2} comments, {3} attachments</value>
+  </data>
+  <data name="AsanaImportNoTeam" xml:space="preserve">
+    <value>These projects have no team yet:</value>
+  </data>
+  <data name="AsanaImportNoTeamBadge" xml:space="preserve">
+    <value>No team</value>
+  </data>
+  <data name="ImportLoadStateRunning" xml:space="preserve">
+    <value>Importing</value>
+  </data>
+  <data name="ImportLoadStateFinished" xml:space="preserve">
+    <value>Imported</value>
+  </data>
+  <data name="ImportLoadStateFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="ImportLoadStateStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="ImportLoadKindTrial" xml:space="preserve">
+    <value>Trial import</value>
+  </data>
+  <data name="ImportLoadKindBulk" xml:space="preserve">
+    <value>Bulk import</value>
+  </data>
 </root>

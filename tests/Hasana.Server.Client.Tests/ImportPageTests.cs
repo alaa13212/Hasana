@@ -21,6 +21,10 @@ public sealed class ImportPageTests : LocalisedContextBase
         ],
         new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
 
+    private static readonly AsanaProjectView CRAWLED = new AsanaProjectView(1, "Spring release", false, true, false, 12, 0) { IsCrawled = true, HasTeam = true };
+
+    private static readonly ImportLoadView LOAD = new(ImportLoadKind.Trial, ImportLoadState.Finished, 2, 1, new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), null, new ImportAdded(1, 5, 2, 1));
+
     private static readonly AsanaImportView RUNNING = READY with { Crawl = new CrawlView(CrawlState.Running, 12, 30, 4, null, null, null, true) };
 
     [Theory]
@@ -178,6 +182,56 @@ public sealed class ImportPageTests : LocalisedContextBase
         await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(LiveItem.Import));
 
         page.WaitForAssertion(() => Assert.Empty(page.FindAll("#asana-workspaces [role=alert]")));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_picked_crawled_project_starts_a_trial_and_a_project_with_no_team_is_marked(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED, CRAWLED with { Id = 3, Name = "Loose", HasTeam = false }] });
+        Server.Answer<IImportLoadService>(service => service.StartAsync(default!, default));
+
+        Assert.True(page.Find("#start-trial").HasAttribute("disabled"));
+        page.Find("#import-pick-1").Change(true);
+        page.Find("#start-trial").Click();
+
+        System.Text.Json.JsonElement form = Assert.Single(Server.CallsTo<IImportLoadService>(service => service.StartAsync(default!, default))).Arguments[0];
+        Assert.Equal([1L], form.GetProperty("projectIds").EnumerateArray().Select(id => id.GetInt64()));
+        Assert.Single(page.FindAll(".badge-warning"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_running_load_shows_its_progress_and_offers_only_to_stop(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = LOAD with { State = ImportLoadState.Running } });
+
+        Assert.Equal(("1", "2"), (page.Find("#import-progress").GetAttribute("value"), page.Find("#import-progress").GetAttribute("max")));
+        Assert.Empty(page.FindAll("#start-trial, #start-bulk, #remove-trial"));
+        Assert.NotNull(page.Find("#stop-import"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_finished_trial_offers_to_be_removed_and_nothing_else(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = LOAD });
+
+        Assert.NotNull(page.Find("#remove-trial"));
+        Assert.Empty(page.FindAll("#start-trial, #start-bulk, #stop-import"));
+        Assert.NotEmpty(page.Find("#import-added").TextContent);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_bulk_import_is_off_while_the_workspace_has_tasks(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], HasTasks = true });
+
+        Assert.True(page.Find("#start-bulk").HasAttribute("disabled"));
+        Assert.NotNull(page.Find("#import-has-tasks"));
     }
 
     private static string Plain(string text) => text.Replace("\u2068", "").Replace("\u2069", "");

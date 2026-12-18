@@ -1,3 +1,4 @@
+using Hasana.Domain.Import;
 using Hasana.Domain.Comments;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -18,7 +19,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(ProjectId))]
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
-public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable
+public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -106,6 +107,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The folded name of the task, which search ranks by.</summary>
     public string NameSearchText { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public long? ImportLoadId { get; set; }
+
+    /// <inheritdoc />
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
 
     public Project Project { get; set; } = null!;
 

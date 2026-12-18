@@ -1,0 +1,11 @@
+namespace Hasana.Infrastructure.Import;
+
+/// <summary>Makes the people the import needs from the People table; the people it makes stay whatever becomes of the import.</summary>
+internal interface IImportPeople
+{
+    /// <summary>
+    ///     The id of the person each Asana user is: the person with the same email, else a new one that arrives as the People table says, deactivated and
+    ///     by a made-up address when Asana gave no email or does not list the user.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, long>> EnsureAsync(IReadOnlyCollection<AsanaPerson> people, CancellationToken cancellationToken);
+}
