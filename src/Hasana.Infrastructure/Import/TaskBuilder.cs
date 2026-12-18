@@ -192,7 +192,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private void AddComments(TaskItem task, TaskNode node) => AddComments(new CommentBatch(task, node.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY), null));
 
-    /// <summary>Adds the comments of an approval subtask but the one that gave its verdict its words to its parent, each opening with the approval's name in bold, so none is lost.</summary>
+    /// <summary>Adds the comments of an approval subtask but the one that gave its verdict its words to its parent, each opening with the approval's name in bold.</summary>
     private void AddApprovalComments(TaskItem parent, TaskNode approval)
     {
         JsonObject? used = ApprovalReview.UsedStory(approval);

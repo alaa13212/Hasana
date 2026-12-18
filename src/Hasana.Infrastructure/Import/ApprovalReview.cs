@@ -22,7 +22,7 @@ internal sealed class ApprovalReview(BuildScope scope)
 
     private const string COMMENT_STORY = "comment";
 
-    /// <summary>Whether the approval is one of a person whose status Asana names, so it becomes a deliverable; a pending one needs its approver not deactivated, since nobody else could answer it.</summary>
+    /// <summary>Whether the approval is one of a person whose status Asana names; a pending one also needs its approver not deactivated.</summary>
     public bool IsMatched(TaskNode node) =>
         node.IsApproval && StatusOf(node) is { } status && node.AssigneeGid is { } gid && scope.People.TryGetValue(gid, out long personId) && (status != PENDING || scope.ActiveApprovers.Contains(personId));
 

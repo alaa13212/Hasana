@@ -6,11 +6,13 @@ namespace Hasana.Infrastructure.Import;
 /// <summary>A crawled task with its subtasks, its stories and the attachments Asana lists for it.</summary>
 internal sealed record TaskNode(JsonObject Task, IReadOnlyList<TaskNode> Children, JsonArray Stories, JsonArray Attachments)
 {
+    private const string APPROVAL_SUBTYPE = "approval";
+
     /// <summary>The Asana id of the task.</summary>
     public string Gid => Task["gid"]!.GetValue<string>();
 
     /// <summary>Whether Asana made the task an approval: a subtask a person is asked to approve, reject or ask changes of.</summary>
-    public bool IsApproval => Task["resource_subtype"].AsText() == "approval";
+    public bool IsApproval => Task["resource_subtype"].AsText() == APPROVAL_SUBTYPE;
 
     /// <summary>The Asana id of the user the task is assigned to; null for none.</summary>
     public string? AssigneeGid => Task["assignee"].GidOf();
