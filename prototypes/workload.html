@@ -83,6 +83,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .axis-ltr .ga,.axis-ltr .gb{direction:ltr}
 .axis-ltr .ga .ph,.axis-ltr .gb .ph{direction:rtl}
 
+/* ===== grid iteration ===== */
+.ga .cell{cursor:pointer}
+.ga .cell.selcell{box-shadow:inset 0 0 0 2px var(--neutral)}
+.ga .cell.compact{min-height:34px;padding:5px 8px}
+.heat{display:flex;align-items:center;gap:4px}
+.heat span{display:inline-block;min-width:56px;text-align:center;padding:4px 6px;border-radius:6px;font-variant-numeric:tabular-nums;font-size:13px}
+.heat.l0 span{background:var(--b200)}.heat.l1 span{background:oklch(93% 0.035 172)}.heat.l2 span{background:oklch(84% 0.07 172)}.heat.l3 span{background:oklch(72% 0.09 172);color:#fff}.heat.l4 span{background:var(--error);color:#fff;font-weight:700}
+.wchip{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--b200);border:1px solid var(--b300)}
+.wchip.over{background:var(--error-soft);border-color:var(--error);color:var(--error);font-weight:600}
+.slots{display:flex;gap:2px;margin-bottom:3px;flex-wrap:wrap}
+.slots i{display:block;width:12px;height:12px;border-radius:2px;border:1px solid var(--b300);background:var(--b100);overflow:hidden}
+.slots i.x{border-color:var(--error)}
+.slots i b{display:block;height:100%}
+.phone .slots i{width:9px;height:10px}
+.pane .trow.focus{border-color:var(--neutral);box-shadow:0 0 0 1px var(--neutral)}
 /* ===== Variant B: heatmap + pane ===== */
 .bwrap{display:flex;height:100%}
 .gb{border-collapse:separate;border-spacing:0;min-width:max-content}
@@ -191,9 +206,10 @@ let TASKS=[
 ].map((r,i)=>({id:i,name:r[0],project:r[1],who:r[2],team:r[3],s:r[4],e:r[5],hours:r[6],kind:r[7]||'own',orig:r[5]}));
 
 /* ---------- settings ---------- */
+function VARIANTS_OK(v){return ['A1','A2','A3','A4'].includes(v)?v:'A1'}
 const P=new URLSearchParams(location.search);
-const S={variant:P.get('variant')||'A',measure:P.get('measure')||'tasks',lang:P.get('lang')||'en',axis:'follow',phone:P.has('phone'),viewer:'sara',open:new Set(['omar']),selB:{p:'omar',w:1},selC:1,pickFor:null};
-const VARIANTS={A:'Grid with task bars',B:'Heat table and side pane',C:'Person cards and week board'};
+const S={variant:VARIANTS_OK(P.get('variant')),measure:P.get('measure')||'tasks',lang:P.get('lang')||'en',axis:'follow',phone:P.has('phone'),viewer:'sara',open:new Set(['omar']),selB:null,selC:1,pickFor:null};
+const VARIANTS={A1:'Grid: load bars, rows open',A2:'Grid: heat numbers, rows open',A3:'Grid: every row open',A4:'Grid: capacity slots, rows open'};
 
 /* ---------- strings ---------- */
 const T={
@@ -201,12 +217,12 @@ const T={
    sub:'Members of Art and the teams below, by week, against each member’s Weekly capacity.',ownL:'Work in this view',othL:'Other work',prvL:'Private task',
    capL:'Weekly capacity',leadOnly:'Lead-only',noHours:'without Hours',of:'of',reassign:'Reassign',move:'Move',earlier:'Week earlier',later:'Week later',
    other:'Other work',private:'Private task',cap:'cap',tabs:['Overview','Intake','Workload','Projects'],noTasks:'Nothing this week',
-   tapHint:'Click a person to show their tasks. Drag a bar to another day or person.',paneHint:'Click a number to see that week’s tasks.',boardHint:'Drag a card to another person. Dates change in the task.'},
+   tapHint:'Click a person to show their tasks, a week to list them. Drag a bar to another day or person.',phoneHint:'Tap a person to show their tasks; tap a bar or a week for Reassign and Move.',paneHint:'Click a number to see that week’s tasks.',boardHint:'Drag a card to another person. Dates change in the task.'},
  ar:{workload:'عبء العمل',people:'الأعضاء',thisWeek:'هذا الأسبوع',week:'أسبوع',intake:'الوارد',tasks:'مهام',hours:'ساعات',
    sub:'أعضاء الفن والفرق التي تحته، أسبوعًا بأسبوع، مقابل السعة الأسبوعية لكل عضو.',ownL:'عمل في هذا العرض',othL:'عمل آخر',prvL:'مهمة خاصة',
    capL:'السعة الأسبوعية',leadOnly:'القائد فقط',noHours:'بلا ساعات',of:'من',reassign:'إعادة الإسناد',move:'نقل',earlier:'أسبوع أبكر',later:'أسبوع لاحق',
    other:'عمل آخر',private:'مهمة خاصة',cap:'سعة',tabs:['نظرة عامة','الوارد','عبء العمل','المشاريع'],noTasks:'لا شيء هذا الأسبوع',
-   tapHint:'انقر عضوًا لعرض مهامه. اسحب شريطًا إلى يوم أو عضو آخر.',paneHint:'انقر رقمًا لعرض مهام ذلك الأسبوع.',boardHint:'اسحب بطاقة إلى عضو آخر. التواريخ تتغير في المهمة.'},
+   tapHint:'انقر عضوًا لعرض مهامه، أو أسبوعًا لسردها. اسحب شريطًا إلى يوم أو عضو آخر.',phoneHint:'المس عضوًا لعرض مهامه، أو شريطًا أو أسبوعًا لإعادة الإسناد والنقل.',paneHint:'انقر رقمًا لعرض مهام ذلك الأسبوع.',boardHint:'اسحب بطاقة إلى عضو آخر. التواريخ تتغير في المهمة.'},
 };
 const t=k=>T[S.lang][k];
 const teamName=k=>S.lang==='ar'?TEAMS[k].nameAr:TEAMS[k].name;
@@ -308,7 +324,18 @@ function meter(p,w){
     <span class="num"><bdi>${n1(l.total)}${unit()} / ${c}${unit()}</bdi>${miss}</span></div>`;
 }
 
-/* ---------- Variant A ---------- */
+/* ---------- Variant A: grid, four cell styles ---------- */
+function heatCell(p,w){const l=loadOf(p,w),c=cap(p);const miss=S.measure==='hours'&&l.missing?`<small class="muted"> +${l.missing}?</small>`:'';
+  return `<div class="heat l${lvl(p,w)}"><span><bdi>${n1(l.total)}${unit()}</bdi></span>${miss}</div>`}
+function chipCell(p,w){const l=loadOf(p,w),c=cap(p),o=l.total>c;const miss=S.measure==='hours'&&l.missing?` +${l.missing}?`:'';
+  return `<span class="wchip ${o?'over':''}"><bdi>${n1(l.total)}${unit()} / ${c}${unit()}</bdi>${miss}</span>`}
+function slotCell(p,w){const l=loadOf(p,w),c=cap(p),base=S.measure==='tasks'?c:6,per=c/base;let h='<div class="slots">';
+  const own=l.own/per,oth=l.oth/per,tot=own+oth,n=Math.max(base,Math.ceil(tot-1e-9));
+  for(let i=0;i<n;i++){const f=Math.max(0,Math.min(1,tot-i));const isOth=i>=own-1e-9;const col=i>=base?'var(--error)':isOth?'var(--other)':'var(--neutral)';
+    h+=`<i class="${i>=base?'x':''}"><b style="width:${f*100}%;background:${col}"></b></i>`}
+  const miss=S.measure==='hours'&&l.missing?` +${l.missing}?`:'';
+  return h+`</div><span class="num" style="font-size:11px;${l.total>c?'color:var(--error);font-weight:600':''}"><bdi>${n1(l.total)}${unit()} / ${c}${unit()}</bdi>${miss}</span>`}
+
 function packLanes(list){const rows=[];for(const tk of list.sort((a,b)=>a.s-b.s)){let r=rows.findIndex(end=>end<tk.s);if(r<0){r=rows.length;rows.push(-1)}rows[r]=tk.e;tk._row=r}return rows.length}
 function laneHtml(owner,list){
   const nrows=Math.max(1,packLanes(list));
@@ -332,12 +359,15 @@ function variantA(){
   for(const g of groups()){
     h+=`<div class="grp">${teamName(g.k)}${TEAMS[g.k].leadOnly?`<span class="badge">${t('leadOnly')}</span>`:''}</div>`;
     for(const p of g.people){
-      h+=`<div class="cell ph" onclick="toggleOpen('${p}')" data-drop-person="${p}">${S.open.has(p)?'▾':'▸'} ${av(p)} <span>${PEOPLE[p].name}</span></div>`;
-      for(let w=0;w<WEEKS;w++)h+=`<div class="cell" data-drop-person="${p}" data-week="${w}">${meter(p,w)}</div>`;
-      if(S.open.has(p))h+=`<div class="lanegap"></div>`+laneHtml(p,tasksOf(p));
+      const all=S.variant==='A3',open=all||S.open.has(p);
+      const cellFn=S.variant==='A2'?heatCell:S.variant==='A3'?chipCell:S.variant==='A4'?slotCell:meter;
+      h+=`<div class="cell ph" ${all?'':`onclick="toggleOpen('${p}')"`} data-drop-person="${p}">${all?'':open?'▾':'▸'} ${av(p)} <span>${PEOPLE[p].name}<small class="muted" style="display:block;font-size:11px">${cap(p)}${unit()} ${S.lang==='ar'?'أسبوعيًا':'a week'}</small></span></div>`;
+      for(let w=0;w<WEEKS;w++)h+=`<div class="cell ${all?'compact':''} ${S.selB&&S.selB.p===p&&S.selB.w===w?'selcell':''}" data-drop-person="${p}" data-week="${w}" onclick="selB('${p}',${w})">${cellFn(p,w)}</div>`;
+      if(open)h+=`<div class="lanegap"></div>`+laneHtml(p,tasksOf(p));
     }
   }
-  return `<div class="muted" style="padding:6px 18px;font-size:12px">${t('tapHint')}</div>`+h+'</div>';
+  const grid=`<div class="muted" style="padding:6px 18px;font-size:12px">${S.phone?t('phoneHint'):t('tapHint')}</div>`+h+'</div>';
+  return `<div class="bwrap"><div style="flex:1;overflow:auto;min-width:0">${grid}</div>${S.selB?paneB():''}</div>`;
 }
 function toggleOpen(p){S.open.has(p)?S.open.delete(p):S.open.add(p);render()}
 
@@ -366,7 +396,7 @@ function paneB(){
   const list=tasksOf(p,w);if(!list.length)h+=`<div class="muted">${t('noTasks')}</div>`;
   for(const tk of list){
     const cls=tk.kind==='own'?'':tk.kind;
-    h+=`<div class="trow ${cls}"><div class="t">${esc(label(tk))}</div><div style="font-size:12px" class="muted">${tk.kind==='prv'?'':esc(tk.project)+' · '}${range(tk)}${S.measure==='hours'&&tk.hours?' · '+tk.hours+'h':''}</div>`;
+    h+=`<div class="trow ${cls} ${S.pickFor===tk.id?'focus':''}"><div class="t">${esc(label(tk))}</div><div style="font-size:12px" class="muted">${tk.kind==='prv'?'':esc(tk.project)+' · '}${range(tk)}${S.measure==='hours'&&tk.hours?' · '+tk.hours+'h':''}</div>`;
     if(tk.kind==='own'){
       const dates=canChangeDates(S.viewer,tk);
       h+=`<div class="acts"><button class="btn" onclick="S.pickFor=${S.pickFor===tk.id?'null':tk.id};render()">${t('reassign')} ▾</button>
@@ -411,17 +441,20 @@ function variantC(){
 }
 
 /* ---------- drag (A and C) ---------- */
-let drag=null;
+let drag=null,press=null;
 document.addEventListener('pointerdown',e=>{
-  const el=e.target.closest('[data-task]');if(!el||(S.variant==='B'))return;
-  e.preventDefault();
-  const tk=TASKS[+el.dataset.task],r=el.getBoundingClientRect();
+  const el=e.target.closest('[data-task]');if(!el)return;
+  e.preventDefault();e.stopPropagation();press={el,x:e.clientX,y:e.clientY};
+},true);
+function startDrag(){
+  const el=press.el,tk=TASKS[+el.dataset.task],r=el.getBoundingClientRect();
   const lane=el.closest('.lane');let grabDay=0;
-  if(lane){const days=[...lane.querySelectorAll('.day')];const hit=days.find(d=>{const b=d.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right});grabDay=hit?+hit.dataset.day-Math.max(0,tk.s):0}
-  const g=el.cloneNode(true);g.classList.add('ghost');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.append(g);
-  drag={tk,g,dx:e.clientX-r.left,dy:e.clientY-r.top,grabDay,target:null};
-});
+  if(lane){const days=[...lane.querySelectorAll('.day')];const hit=days.find(d=>{const b=d.getBoundingClientRect();return press.x>=b.left&&press.x<=b.right});grabDay=hit?+hit.dataset.day-Math.max(0,tk.s):0}
+  const g=el.cloneNode(true);g.classList.add('ghost');g.style.width=r.width+'px';document.body.append(g);
+  drag={tk,g,dx:press.x-r.left,dy:press.y-r.top,grabDay,target:null};
+}
 document.addEventListener('pointermove',e=>{
+  if(press&&!drag&&!S.phone&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>5)startDrag();
   if(!drag)return;drag.g.style.left=(e.clientX-drag.dx)+'px';drag.g.style.top=(e.clientY-drag.dy)+'px';
   document.querySelectorAll('.dropok,.hot').forEach(x=>x.classList.remove('dropok','hot'));
   const hit=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.dataset&&x.dataset.dropPerson!==undefined&&x.dataset.dropPerson!=='');
@@ -431,7 +464,12 @@ document.addEventListener('pointermove',e=>{
     else hit.classList.add('dropok');
   }
 });
-document.addEventListener('pointerup',()=>{
+document.addEventListener('click',e=>{if(e.target.closest('[data-task]')){e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('pointerup',e=>{
+  if(press&&!drag){const tk=TASKS[+press.el.dataset.task];press=null;
+    if(tk.who){const day=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&x.classList.contains('day'));const d=day?+day.dataset.day:Math.max(0,tk.s);S.selB={p:tk.who,w:Math.floor(d/DPW)};S.pickFor=tk.id;render()}
+    return}
+  press=null;
   if(!drag)return;const {tk,g,target,grabDay}=drag;drag=null;g.remove();
   document.querySelectorAll('.dropok,.hot').forEach(x=>x.classList.remove('dropok','hot'));
   if(!target)return;
@@ -445,7 +483,7 @@ document.addEventListener('pointerup',()=>{
 function setS(k,v){S[k]=v;render()}
 function render(){
   const order=Object.keys(VARIANTS);
-  const inner=S.variant==='A'?variantA():S.variant==='B'?variantB():variantC();
+  const inner=variantA();
   const stage=document.getElementById('stage');
   const keep=document.getElementById('body')?.scrollLeft;
   stage.className='stage'+(S.phone?' phone':'')+(S.lang==='ar'&&S.axis==='ltr'?' axis-ltr':'');
