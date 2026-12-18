@@ -81,6 +81,20 @@
                         <progress id="crawl-progress" class="progress progress-primary w-full" value="@_view.Crawl.FetchedItems" max="@(_view.Crawl.FetchedItems + _view.Crawl.WaitingItems)"></progress>
                         <p id="crawl-count" class="text-sm">@Localizer["AsanaFetchedOf", _view.Crawl.FetchedItems, _view.Crawl.FetchedItems + _view.Crawl.WaitingItems]</p>
                     }
+                    @if (_view.Crawl.RefusedItems > 0)
+                    {
+                        <p id="crawl-refused" class="text-warning text-sm">@Localizer["AsanaRefused", _view.Crawl.RefusedItems]</p>
+                    }
+                    @if (Unavailable.Count > 0)
+                    {
+                        <p id="crawl-unavailable" class="flex flex-wrap items-center gap-2 text-sm">
+                            @Localizer["AsanaUnavailableProjects"]
+                            @foreach (AsanaProjectView project in Unavailable)
+                            {
+                                <span class="badge badge-warning h-auto"><UserText Text="@project.Name"/></span>
+                            }
+                        </p>
+                    }
                     @if (_view.Crawl.MinutesLeft is { } minutes)
                     {
                         <p id="crawl-estimate" class="text-muted text-sm">@Localizer["AsanaMinutesLeft", minutes]</p>
@@ -120,9 +134,12 @@
                                     </p>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
-                                    @if (project.StoredItems > 0)
+                                    @if (project.StoredItems > 0 || _view.Crawl.HasSharedData)
                                     {
                                         <a id="@($"download-{project.Id}")" class="btn btn-sm" href="@RawCrawlRoutes.PathOf(project.Id)" download>@Localizer["Download"]</a>
+                                    }
+                                    @if (project.StoredItems > 0)
+                                    {
                                         @if (!IsRunning)
                                         {
                                             <ConfirmButton Id="@($"delete-{project.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaDelete"]" Title="@Localizer["AsanaDelete"]" OnConfirm="() => DeleteAsync(project.Id)">
@@ -153,6 +170,8 @@
     protected override IEnumerable<LiveItem> Watching => Person.IsWorkspaceAdmin ? [LiveItem.Import] : [];
 
     private bool IsRunning => _view?.Crawl.State == CrawlState.Running;
+
+    private IReadOnlyList<AsanaProjectView> Unavailable => _view?.Projects.Where(project => project is { IsIncluded: true, IsUnavailable: true }).ToList() ?? [];
 
     private RenderFragment? CrawlButtons => Person.IsWorkspaceAdmin && _view?.Workspace is not null ? Buttons : null;
 

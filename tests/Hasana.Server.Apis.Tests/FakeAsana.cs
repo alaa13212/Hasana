@@ -20,6 +20,7 @@ internal sealed class FakeAsana : HttpMessageHandler
 
     private readonly ConcurrentDictionary<string, TimeSpan> _limits = new();
     private readonly ConcurrentQueue<string> _asked = new();
+    private readonly ConcurrentDictionary<string, Gate> _gates = new();
 
     /// <summary>The tokens Asana takes.</summary>
     public ConcurrentDictionary<string, bool> Tokens { get; } = new() { [TOKEN] = true, [SECOND_TOKEN] = true };
@@ -33,6 +34,9 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>The paths Asana answers with a bad-request reply.</summary>
     public ConcurrentDictionary<string, bool> Rejected { get; } = new();
 
+    /// <summary>The paths Asana will not show to any token.</summary>
+    public ConcurrentDictionary<string, bool> Forbidden { get; } = new();
+
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
 
@@ -45,6 +49,9 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Answers the next call for <paramref name="path" /> with the rate-limit reply, asking to wait <paramref name="retryAfter" />.</summary>
     public void Limit(string path, TimeSpan retryAfter) => _limits[path] = retryAfter;
 
+    /// <summary>Keeps the next call for <paramref name="path" /> unanswered until the returned gate is opened.</summary>
+    public Gate Hold(string path) => _gates[path] = new Gate();
+
     /// <summary>How many times <paramref name="path" /> was asked.</summary>
     public int TimesAsked(string path) => _asked.Count(asked => asked == path);
 
@@ -55,10 +62,26 @@ internal sealed class FakeAsana : HttpMessageHandler
         Used.Clear();
         Changed.Clear();
         Rejected.Clear();
+        Forbidden.Clear();
+        _gates.Clear();
         IsDown = false;
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(Answer(request));
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage answer = Answer(request);
+        string address = request.RequestUri!.AbsoluteUri;
+        foreach (string path in _gates.Keys)
+        {
+            if (!address.Contains(path, StringComparison.Ordinal) || !_gates.TryRemove(path, out Gate? gate))
+                continue;
+
+            gate.Reached.TrySetResult();
+            await gate.Opened.Task.WaitAsync(cancellationToken);
+        }
+
+        return answer;
+    }
 
     private static HttpResponseMessage Reply(HttpStatusCode status, string json) =>
         new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
@@ -91,6 +114,7 @@ internal sealed class FakeAsana : HttpMessageHandler
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
 
         _asked.Enqueue(asked);
+        string page = query["offset"] is { } offset ? $"{asked}?offset={offset}" : asked;
         AuthenticationHeaderValue? token = request.Headers.Authorization;
         Used.Enqueue(token?.Parameter ?? string.Empty);
         if (token?.Parameter is not { } sent || !Tokens.ContainsKey(sent))
@@ -98,7 +122,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (IsDown)
             return Reply(HttpStatusCode.ServiceUnavailable, """{"errors":[]}""");
 
-        if (_limits.TryRemove(asked, out TimeSpan retryAfter))
+        if (_limits.TryRemove(page, out TimeSpan retryAfter))
         {
             HttpResponseMessage limited = Reply(HttpStatusCode.TooManyRequests, Recorded("rate-limited")!);
             limited.Headers.RetryAfter = new RetryConditionHeaderValue(retryAfter);
@@ -107,7 +131,9 @@ internal sealed class FakeAsana : HttpMessageHandler
 
         if (Rejected.ContainsKey(asked))
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
-        if (Changed.TryGetValue(asked, out string? changed))
+        if (Forbidden.ContainsKey(asked))
+            return Reply(HttpStatusCode.Forbidden, """{"errors":[]}""");
+        if (Changed.TryGetValue(page, out string? changed))
             return Reply(HttpStatusCode.OK, changed);
         if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
@@ -129,4 +155,12 @@ internal sealed class FakeAsana : HttpMessageHandler
         ["attachments", var attachment] => $"attachment-{attachment}",
         _ => "missing",
     };
+
+    /// <summary>A call held unanswered.</summary>
+    public sealed class Gate
+    {
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Opened { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 }

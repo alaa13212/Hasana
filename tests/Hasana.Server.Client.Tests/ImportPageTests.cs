@@ -20,7 +20,7 @@ public sealed class ImportPageTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "The token ending dddd", "Crawl again")]
-    [InlineData("ar", "المنتهي بـ", "الزحف مرة أخرى")]
+    [InlineData("ar", "المنتهي بـ", "الجلب مرة أخرى")]
     public void An_admin_sees_the_saved_token_the_projects_and_their_downloads(string code, string saved, string again)
     {
         IRenderedComponent<ImportPage> page = Show(code, READY);
@@ -63,6 +63,25 @@ public sealed class ImportPageTests : LocalisedContextBase
         AsanaProjectChoice choice = Assert.Single(Server.Sent<IAsanaImportService, AsanaProjectChoice>(service => service.IncludeProjectAsync(default!, default)));
         Assert.Equal((1L, false), (choice.ProjectId, choice.IsIncluded));
         Assert.Equal(1L, Assert.Single(Server.Sent<IAsanaImportService, RawCrawlDeletion>(service => service.DeleteRawCrawlAsync(default!, default))).ProjectId);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void What_Asana_did_not_share_is_shown_and_shared_data_gives_every_project_a_download(string code)
+    {
+        AsanaImportView partly = READY with
+        {
+            Projects = [new AsanaProjectView(3, "Hidden plans", false, true, true, 0, 0)],
+            Crawl = READY.Crawl with { RefusedItems = 7, HasSharedData = true },
+        };
+
+        IRenderedComponent<ImportPage> page = Show(code, partly);
+
+        Assert.Contains("7", page.Find("#crawl-refused").TextContent);
+        Assert.Contains("Hidden plans", page.Find("#crawl-unavailable").TextContent);
+        Assert.NotNull(page.Find("#download-3"));
+        Assert.Empty(page.FindAll("#delete-3"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]

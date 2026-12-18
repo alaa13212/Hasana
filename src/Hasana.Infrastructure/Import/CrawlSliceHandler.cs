@@ -1,8 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json.Nodes;
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
-using Hasana.Domain.Attachments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Infrastructure.Database;
@@ -23,18 +23,8 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     /// <summary>How many fetches in a row may not get through before the crawl fails.</summary>
     private const int MAX_FAILURES = 5;
 
-    /// <summary>The host Asana names for a file it keeps itself, unlike one of a cloud drive.</summary>
-    private const string ASANA_HOST = "asana";
-
     /// <summary>How long one item may take to be fetched and stored.</summary>
     private static readonly TimeSpan ITEM_TIMEOUT = TimeSpan.FromMinutes(30);
-
-    /// <summary>The lists every crawl reads once for the workspace.</summary>
-    private static readonly RawItemKind[] SHARED_KINDS =
-        [RawItemKind.Projects, RawItemKind.Teams, RawItemKind.Users, RawItemKind.WorkspaceMemberships, RawItemKind.CustomFields, RawItemKind.Tags];
-
-    /// <summary>What every crawl reads first of each project.</summary>
-    private static readonly RawItemKind[] PROJECT_KINDS = [RawItemKind.Project, RawItemKind.Sections, RawItemKind.Tasks];
 
     public async Task HandleAsync(CrawlSlice job, CancellationToken cancellationToken)
     {
@@ -54,7 +44,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             }
         }
 
-        await jobs.EnqueueAsync(job, cancellationToken);
+        await ChangeRunningAsync(job, import => ContinueAsync(import, clock.GetUtcNow(), cancellationToken), cancellationToken);
     }
 
     /// <summary>Fetches the next item, or finishes the crawl when none is left; whether the slice goes on.</summary>
@@ -62,7 +52,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         db.ChangeTracker.Clear();
         AsanaImport? import = await db.AsanaImports.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        if (import is null || import.State != CrawlState.Running || import.Run != job.Run)
+        if (!IsCurrent(import, job))
             return false;
 
         RawItem? next = await NextAsync(import.Round, cancellationToken);
@@ -94,11 +84,11 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     private Task PlanAsync(CrawlSlice job, CancellationToken cancellationToken) => ChangeRunningAsync(job, async import =>
     {
         int round = import.Round;
-        await items.AddAsync(new FoundItems(null, round, SHARED_KINDS.Select(kind => new FoundItem(kind, string.Empty, AsanaPaths.ZipPathOf(kind, string.Empty))).ToList()), cancellationToken);
+        await items.AddAsync(new FoundItems(null, round, AsanaKinds.In(AsanaScope.Workspace).Select(kind => kind.ItemOf(string.Empty)).ToList()), cancellationToken);
         var projects = await db.AsanaProjects.Where(project => !project.IsExcluded && !project.IsUnavailable).OrderBy(project => project.Id)
             .Select(project => new { project.Id, project.Gid }).ToListAsync(cancellationToken);
         foreach (var project in projects)
-            await items.AddAsync(new FoundItems(project.Id, round, PROJECT_KINDS.Select(kind => new FoundItem(kind, project.Gid, AsanaPaths.ZipPathOf(kind, project.Gid))).ToList()), cancellationToken);
+            await items.AddAsync(new FoundItems(project.Id, round, AsanaKinds.In(AsanaScope.Project).Select(kind => kind.ItemOf(project.Gid)).ToList()), cancellationToken);
     }, cancellationToken);
 
     /// <summary>Whether the slice goes on after fetching the item; false once it has queued a later one or ended the crawl.</summary>
@@ -125,7 +115,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             logger.LogWarning(refused, "Asana crawl: the token is refused, so the crawl failed. Save a working token and crawl again.");
             await FailAsync(fetch.Job, CrawlProblem.TokenRefused, cancellationToken);
         }
-        catch (AsanaException unavailable) when (unavailable.Fault == AsanaFault.Unavailable || (unavailable.Fault == AsanaFault.Rejected && fetch.Item.Kind == RawItemKind.Teams))
+        catch (AsanaException unavailable) when (unavailable.Fault == AsanaFault.Unavailable || (unavailable.Fault == AsanaFault.Rejected && AsanaKinds.Of(fetch.Item.Kind).IsOptional))
         {
             logger.LogWarning(unavailable, "Asana crawl: an item is left out because Asana does not give it. Item={Path} Project={ProjectId}", fetch.Item.Path, fetch.Item.ProjectId);
             await LeaveOutAsync(fetch.Item, cancellationToken);
@@ -141,13 +131,13 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         return false;
     }
 
-    /// <summary>Reads the item from Asana, stores it under its key and says what it showed there is to read next.</summary>
+    /// <summary>Reads the item from Asana, stores it under its pending key and says what it showed there is to read next.</summary>
     private async Task<Fetched> ReadAsync(Fetch fetch, string token, CancellationToken cancellationToken)
     {
         RawItem item = fetch.Item;
-        string gid = item.Kind < RawItemKind.Project ? fetch.Import.WorkspaceGid! : item.Gid;
-        AsanaRequest request = new(token, AsanaPaths.Of(item.Kind, gid));
-        if (item.Kind == RawItemKind.File)
+        AsanaKind kind = AsanaKinds.Of(item.Kind);
+        AsanaRequest request = new(token, kind.Address(kind.Scope == AsanaScope.Workspace ? fetch.Import.WorkspaceGid! : item.Gid));
+        if (kind.Reading == AsanaReading.File)
         {
             JsonObject attachment = await asana.ReadAsync(request, cancellationToken);
             string address = attachment["download_url"]?.GetValue<string>() ?? throw new AsanaException(AsanaFault.Unavailable, "Asana gives no download address for the file.");
@@ -156,24 +146,89 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             return new Fetched([], null);
         }
 
-        JsonNode answer = item.Kind == RawItemKind.Project
+        JsonNode answer = kind.Reading == AsanaReading.Record
             ? await asana.ReadAsync(request, cancellationToken)
-            : await asana.ReadListAsync(request, cancellationToken);
-        using MemoryStream content = new(Encoding.UTF8.GetBytes(answer.ToJsonString()));
-        await StoreAsync(item, content, cancellationToken);
-        return item.Kind switch
-        {
-            RawItemKind.Projects => new Fetched([], (JsonArray)answer),
-            RawItemKind.Tasks or RawItemKind.Subtasks => new Fetched(((JsonArray)answer).OfType<JsonObject>().SelectMany(FoundIn).ToList(), null),
-            RawItemKind.Attachments => new Fetched(((JsonArray)answer).OfType<JsonObject>().Where(IsKeptByAsana).Select(FileOf).ToList(), null),
-            _ => new Fetched([], null),
-        };
+            : await ReadPagesAsync(item, request, cancellationToken);
+        await StoreAsync(item, answer, cancellationToken);
+        if (answer is not JsonArray records)
+            return new Fetched([], null);
+
+        return new Fetched(kind.Find(records.OfType<JsonObject>()).ToList(), item.Kind == RawItemKind.Projects ? records : null);
     }
 
+    /// <summary>Every record of the item's list, going on from the page an earlier try reached and keeping the pages read when this one stops short.</summary>
+    private async Task<JsonArray> ReadPagesAsync(RawItem item, AsanaRequest request, CancellationToken cancellationToken)
+    {
+        JsonArray? kept = await ReadKeptPagesAsync(item, cancellationToken);
+        JsonArray records = kept ?? new JsonArray();
+        string? offset = kept is null ? null : item.NextPage;
+        try
+        {
+            do
+            {
+                AsanaPage page = await asana.ReadPageAsync(request, offset, cancellationToken);
+                foreach (JsonNode? record in page.Records)
+                    records.Add(record?.DeepClone());
+
+                offset = page.Next;
+            }
+            while (offset is not null);
+        }
+        catch (AsanaException exception) when (offset is not null)
+        {
+            if (exception.Fault == AsanaFault.Rejected)
+                await SetNextPageAsync(item, null, cancellationToken);
+            else
+                await KeepPagesAsync(new Pages(item, records, offset), cancellationToken);
+
+            throw;
+        }
+
+        return records;
+    }
+
+    private async Task<JsonArray?> ReadKeptPagesAsync(RawItem item, CancellationToken cancellationToken)
+    {
+        if (item.NextPage is null || item.PendingKey is null)
+            return null;
+
+        await using Stream? content = await storage.OpenAsync(item.PendingKey, cancellationToken);
+        return content is null ? null : await JsonNode.ParseAsync(content, cancellationToken: cancellationToken) as JsonArray;
+    }
+
+    private async Task KeepPagesAsync(Pages pages, CancellationToken cancellationToken)
+    {
+        await SetNextPageAsync(pages.Item, null, cancellationToken);
+        await StoreAsync(pages.Item, pages.Records, cancellationToken);
+        await SetNextPageAsync(pages.Item, pages.Next, cancellationToken);
+    }
+
+    private async Task SetNextPageAsync(RawItem item, string? next, CancellationToken cancellationToken)
+    {
+        item.NextPage = next;
+        await db.ChangeHoldingImportAsync(() => db.RawItems.Where(row => row.Id == item.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.NextPage, next), cancellationToken));
+    }
+
+    private async Task StoreAsync(RawItem item, JsonNode answer, CancellationToken cancellationToken)
+    {
+        using MemoryStream content = new(Encoding.UTF8.GetBytes(answer.ToJsonString()));
+        await StoreAsync(item, content, cancellationToken);
+    }
+
+    /// <summary>Stores the content under the item's pending key, which the item holds before anything is stored there.</summary>
     private async Task StoreAsync(RawItem item, Stream content, CancellationToken cancellationToken)
     {
-        await storage.DeleteAsync(item.StorageKey, cancellationToken);
-        await storage.SaveAsync(item.StorageKey, content, cancellationToken);
+        if (item.PendingKey is null)
+        {
+            string key = StorageKeyExtensions.NewRawCrawlKey();
+            await db.ChangeHoldingImportAsync(() => db.RawItems.Where(row => row.Id == item.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.PendingKey, key), cancellationToken));
+            item.PendingKey = key;
+        }
+
+        await storage.DeleteAsync(item.PendingKey, cancellationToken);
+        await storage.SaveAsync(item.PendingKey, content, cancellationToken);
     }
 
     private Task RecordAsync(Fetch fetch, Fetched fetched, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
@@ -181,10 +236,17 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         RawItem? item = await db.RawItems.SingleOrDefaultAsync(row => row.Id == fetch.Item.Id, cancellationToken);
         if (item is null)
         {
-            await storage.DeleteAsync(fetch.Item.StorageKey, cancellationToken);
+            await storage.DeleteAsync(fetch.Item.PendingKey!, cancellationToken);
             return;
         }
 
+        if (item.IsStored)
+            await jobs.EnqueueAsync(new ReleaseRawCrawlContent([item.StorageKey]), cancellationToken);
+
+        item.StorageKey = fetch.Item.PendingKey!;
+        item.PendingKey = null;
+        item.NextPage = null;
+        item.IsRefused = false;
         item.IsStored = true;
         item.IsFetched = true;
         AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
@@ -210,6 +272,8 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         if (item is null)
             return;
 
+        item.IsRefused = true;
+        item.NextPage = null;
         if (item is { Kind: RawItemKind.Project, Project: { } project })
             project.IsUnavailable = true;
         else
@@ -228,14 +292,21 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         }
 
         import.WaitsUntil = clock.GetUtcNow() + TimeSpan.FromMinutes(import.Failures * import.Failures);
-        await jobs.EnqueueAtAsync(job, import.WaitsUntil.Value, cancellationToken);
+        await ContinueAsync(import, import.WaitsUntil.Value, cancellationToken);
     }, cancellationToken);
 
     private Task WaitAsync(CrawlSlice job, TimeSpan wait, CancellationToken cancellationToken) => ChangeRunningAsync(job, async import =>
     {
         import.WaitsUntil = clock.GetUtcNow() + wait;
-        await jobs.EnqueueAtAsync(job, import.WaitsUntil.Value, cancellationToken);
+        await ContinueAsync(import, import.WaitsUntil.Value, cancellationToken);
     }, cancellationToken);
+
+    /// <summary>Queues the slice that follows the current one, which no other slice of the run may then follow.</summary>
+    private Task ContinueAsync(AsanaImport import, DateTimeOffset runAt, CancellationToken cancellationToken)
+    {
+        import.Slice++;
+        return jobs.EnqueueAtAsync(new CrawlSlice(import.Run, import.Slice), runAt, cancellationToken);
+    }
 
     private Task FailAsync(CrawlSlice job, CrawlProblem problem, CancellationToken cancellationToken) =>
         ChangeRunningAsync(job, import => EndAsync(import, problem, cancellationToken), cancellationToken);
@@ -251,40 +322,29 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         import.End(problem is null ? CrawlState.Finished : CrawlState.Failed, clock.GetUtcNow());
         import.Problem = problem;
-        await notices.ProduceCrawlEndedAsync(problem is null ? NoticeKind.CrawlFinished : NoticeKind.CrawlFailed, import.StartedById!.Value, cancellationToken);
+        int refused = problem is null ? await items.Refused(import.Round).CountAsync(cancellationToken) : 0;
+        NoticeKind kind = problem is null ? NoticeKind.CrawlFinished : NoticeKind.CrawlFailed;
+        await notices.ProduceCrawlEndedAsync(new CrawlEnding(kind, import.StartedById!.Value, refused), cancellationToken);
     }
 
     /// <summary>Makes <paramref name="change" /> to the import and saves it, unless the crawl of <paramref name="job" /> no longer runs.</summary>
     private Task ChangeRunningAsync(CrawlSlice job, Func<AsanaImport, Task> change, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
         AsanaImport? import = await db.AsanaImports.SingleOrDefaultAsync(cancellationToken);
-        if (import is null || import.State != CrawlState.Running || import.Run != job.Run)
+        if (!IsCurrent(import, job))
             return;
 
         await change(import);
         await db.SaveChangesAsync(cancellationToken);
     });
 
-    /// <summary>What there is to read about one task.</summary>
-    private static IEnumerable<FoundItem> FoundIn(JsonObject task)
-    {
-        string gid = task["gid"]!.GetValue<string>();
-        RawItemKind[] kinds = task["num_subtasks"]?.GetValue<int>() > 0
-            ? [RawItemKind.Subtasks, RawItemKind.Stories, RawItemKind.Attachments]
-            : [RawItemKind.Stories, RawItemKind.Attachments];
-        return kinds.Select(kind => new FoundItem(kind, gid, AsanaPaths.ZipPathOf(kind, gid)));
-    }
-
-    private static bool IsKeptByAsana(JsonObject attachment) => attachment["host"]?.GetValue<string>() == ASANA_HOST;
-
-    private static FoundItem FileOf(JsonObject attachment)
-    {
-        string gid = attachment["gid"]!.GetValue<string>();
-        string name = AttachmentName.Clean(attachment["name"]?.GetValue<string>() ?? gid);
-        return new FoundItem(RawItemKind.File, gid, $"files/{gid}/{name}");
-    }
+    /// <summary>Whether <paramref name="job" /> is the one slice the running crawl waits for.</summary>
+    private static bool IsCurrent([NotNullWhen(true)] AsanaImport? import, CrawlSlice job) =>
+        import is { State: CrawlState.Running } && import.Run == job.Run && import.Slice == job.Number;
 
     private sealed record Fetch(CrawlSlice Job, AsanaImport Import, RawItem Item);
 
     private sealed record Fetched(IReadOnlyList<FoundItem> Items, JsonArray? Projects);
+
+    private sealed record Pages(RawItem Item, JsonArray Records, string Next);
 }

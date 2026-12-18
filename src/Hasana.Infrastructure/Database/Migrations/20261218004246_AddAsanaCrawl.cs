@@ -12,6 +12,12 @@ internal partial class AddAsanaCrawl : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<int>(
+            name: "refused_items",
+            table: "inbox_items",
+            type: "integer",
+            nullable: true);
+
         migrationBuilder.CreateTable(
             name: "asana_imports",
             columns: table => new
@@ -26,6 +32,7 @@ internal partial class AddAsanaCrawl : Migration
                 workspace_name = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
                 state = table.Column<int>(type: "integer", nullable: false),
                 run = table.Column<int>(type: "integer", nullable: false),
+                slice = table.Column<int>(type: "integer", nullable: false),
                 round = table.Column<int>(type: "integer", nullable: false),
                 started_by_id = table.Column<long>(type: "bigint", nullable: true),
                 started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -75,6 +82,9 @@ internal partial class AddAsanaCrawl : Migration
                 path = table.Column<string>(type: "character varying(400)", maxLength: 400, nullable: false),
                 storage_key = table.Column<string>(type: "character varying(38)", maxLength: 38, nullable: false),
                 is_stored = table.Column<bool>(type: "boolean", nullable: false),
+                pending_key = table.Column<string>(type: "character varying(38)", maxLength: 38, nullable: true),
+                next_page = table.Column<string>(type: "text", nullable: true),
+                is_refused = table.Column<bool>(type: "boolean", nullable: false),
                 round = table.Column<int>(type: "integer", nullable: false),
                 is_fetched = table.Column<bool>(type: "boolean", nullable: false)
             },
@@ -105,6 +115,11 @@ internal partial class AddAsanaCrawl : Migration
             column: "gid");
 
         migrationBuilder.CreateIndex(
+            name: "ix_raw_items_pending_key",
+            table: "raw_items",
+            column: "pending_key");
+
+        migrationBuilder.CreateIndex(
             name: "ix_raw_items_project_id_path",
             table: "raw_items",
             columns: new[] { "project_id", "path" },
@@ -133,5 +148,9 @@ internal partial class AddAsanaCrawl : Migration
 
         migrationBuilder.DropTable(
             name: "asana_projects");
+
+        migrationBuilder.DropColumn(
+            name: "refused_items",
+            table: "inbox_items");
     }
 }

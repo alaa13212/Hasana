@@ -22,19 +22,26 @@ internal sealed class AsanaClient(IHttpClientFactory clients, TimeProvider clock
         string? offset = null;
         do
         {
-            List<(string, string)> page = [("limit", PAGE_SIZE.ToInvariantString())];
-            if (offset is not null)
-                page.Add(("offset", offset));
-
-            JsonObject answer = await SendAsync(request with { Path = QueryStrings.Append(request.Path, page) }, cancellationToken);
-            foreach (JsonNode? record in answer["data"] as JsonArray ?? throw Unreadable(request))
+            AsanaPage page = await ReadPageAsync(request, offset, cancellationToken);
+            foreach (JsonNode? record in page.Records)
                 records.Add(record?.DeepClone());
 
-            offset = answer["next_page"]?["offset"]?.GetValue<string>();
+            offset = page.Next;
         }
         while (offset is not null);
 
         return records;
+    }
+
+    public async Task<AsanaPage> ReadPageAsync(AsanaRequest request, string? offset, CancellationToken cancellationToken)
+    {
+        List<(string, string)> page = [("limit", PAGE_SIZE.ToInvariantString())];
+        if (offset is not null)
+            page.Add(("offset", offset));
+
+        JsonObject answer = await SendAsync(request with { Path = QueryStrings.Append(request.Path, page) }, cancellationToken);
+        JsonArray records = answer["data"] as JsonArray ?? throw Unreadable(request);
+        return new AsanaPage(records, answer["next_page"]?["offset"]?.GetValue<string>());
     }
 
     public async Task<JsonObject> ReadAsync(AsanaRequest request, CancellationToken cancellationToken) =>

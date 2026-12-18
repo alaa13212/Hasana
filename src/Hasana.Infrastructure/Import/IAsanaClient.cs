@@ -8,6 +8,9 @@ internal interface IAsanaClient
     /// <summary>Every record of the list the request names, across its pages, exactly as answered.</summary>
     Task<JsonArray> ReadListAsync(AsanaRequest request, CancellationToken cancellationToken);
 
+    /// <summary>The page of that list at <paramref name="offset" />; the first page for null.</summary>
+    Task<AsanaPage> ReadPageAsync(AsanaRequest request, string? offset, CancellationToken cancellationToken);
+
     /// <summary>The one record the request names.</summary>
     Task<JsonObject> ReadAsync(AsanaRequest request, CancellationToken cancellationToken);
 

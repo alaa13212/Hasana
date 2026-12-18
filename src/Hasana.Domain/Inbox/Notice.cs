@@ -30,4 +30,7 @@ public sealed record Notice
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     public string? FileName { get; init; }
+
+    /// <summary>How many items Asana did not share with a finished crawl; null when it shared all and for any other kind.</summary>
+    public int? RefusedItems { get; init; }
 }

@@ -147,6 +147,9 @@
   <data name="CrawlFinished" xml:space="preserve">
     <value>The crawl of Asana finished</value>
   </data>
+  <data name="CrawlFinishedWithRefused" xml:space="preserve">
+    <value>The crawl of Asana finished. Items Asana did not share: {5}</value>
+  </data>
   <data name="CrawlFailed" xml:space="preserve">
     <value>The crawl of Asana failed</value>
   </data>

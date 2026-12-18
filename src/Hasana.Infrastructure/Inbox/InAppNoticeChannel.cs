@@ -24,6 +24,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 Comment = notice.Comment,
                 TeamId = notice.TeamId,
                 FileName = notice.FileName,
+                RefusedItems = notice.RefusedItems,
                 CreatedAt = notice.At,
             });
         }

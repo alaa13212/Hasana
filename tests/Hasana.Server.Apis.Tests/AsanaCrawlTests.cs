@@ -1,13 +1,17 @@
 using System.IO.Compression;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Hasana.Application.Import;
 using Hasana.Application.Inbox;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Jobs;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Import;
+using Hasana.Application.Jobs;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 
@@ -104,7 +108,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Dictionary<string, string> spring = await ZipAsync("Spring release");
         Assert.Equal(
         [
-            "files/3001/hero.png", "project.json", "sections.json", "shared/projects.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
+            "files/3001/hero.png", "project.json", "sections.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
             "shared/workspace_memberships.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",
             "tasks/2002/attachments.json", "tasks/2002/stories.json", "tasks/2003/attachments.json", "tasks/2003/stories.json",
         ], spring.Keys.Order(StringComparer.Ordinal));
@@ -227,7 +231,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         await Import.StartCrawlAsync(Ct);
         await UntilAsync(CrawlState.Finished);
         Assert.Equal(0, Asana.TimesAsked("projects/1002"));
-        Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(_workspace.Admin, old));
+        Assert.All((await ZipAsync("Old site")).Keys, path => Assert.StartsWith("shared/", path));
 
         await Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = old, IsIncluded = true }, Ct);
         await Import.StartCrawlAsync(Ct);
@@ -263,7 +267,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         AsanaImportView one = await Import.DeleteRawCrawlAsync(new RawCrawlDeletion { ProjectId = spring }, Ct);
 
         Assert.Equal((0, true), (one.Projects.Single(project => project.Id == spring).StoredItems, one.Crawl.HasData));
-        Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(_workspace.Admin, spring));
+        Assert.All((await ZipAsync("Spring release")).Keys, path => Assert.StartsWith("shared/", path));
         await UntilStoredAsync(count => count < all);
 
         AsanaImportView none = await Import.DeleteRawCrawlAsync(new RawCrawlDeletion(), Ct);
@@ -302,6 +306,197 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Asana.Changed["workspaces"] = """{"data":[{"gid":"200","name":"Lina personal"}]}""";
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AsanaWorkspaceUnseen, () => SaveAsync(FakeAsana.SECOND_TOKEN));
+    }
+
+    [Fact]
+    public async Task Deleting_the_last_projects_data_removes_the_data_every_project_uses()
+    {
+        await CrawlAsync();
+        long spring = await ProjectAsync("Spring release");
+        long old = await ProjectAsync("Old site");
+        await Import.DeleteRawCrawlAsync(new RawCrawlDeletion { ProjectId = spring }, Ct);
+
+        AsanaImportView none = await Import.DeleteRawCrawlAsync(new RawCrawlDeletion { ProjectId = old }, Ct);
+
+        Assert.Equal((false, false, CrawlState.NotStarted), (none.Crawl.HasData, none.Crawl.HasSharedData, none.Crawl.State));
+        Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(_workspace.Admin, spring));
+        await UntilStoredAsync(count => count == 0);
+    }
+
+    [Fact]
+    public async Task Unticking_every_project_of_a_crawl_that_stored_none_removes_the_shared_data()
+    {
+        await ReadyAsync();
+        Asana.Limit("projects/1001", TimeSpan.FromHours(1));
+        Asana.Limit("projects/1002", TimeSpan.FromHours(1));
+        await Import.StartCrawlAsync(Ct);
+        await UntilHeldAsync();
+        AsanaImportView stopped = await Import.StopCrawlAsync(Ct);
+        Assert.True(stopped.Crawl.HasSharedData);
+
+        await Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = stopped.Projects[0].Id, IsIncluded = false }, Ct);
+        AsanaImportView none = await Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = stopped.Projects[1].Id, IsIncluded = false }, Ct);
+
+        Assert.False(none.Crawl.HasData);
+        await UntilStoredAsync(count => count == 0);
+    }
+
+    [Fact]
+    public async Task What_Asana_does_not_share_is_counted_shown_and_told()
+    {
+        await ReadyAsync();
+        Asana.Forbidden["projects/1002"] = true;
+        await Import.StartCrawlAsync(Ct);
+
+        AsanaImportView done = await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(2, done.Crawl.RefusedItems);
+        Assert.Equal("Old site", Assert.Single(done.Projects, project => project.IsUnavailable).Name);
+        Assert.EndsWith(": 2", Assert.Single(await NoticesAsync(_workspace.Admin)).Text);
+    }
+
+    [Fact]
+    public async Task A_rate_limit_half_way_through_a_list_goes_on_from_the_page_reached()
+    {
+        await ReadyAsync();
+        const string tasks = "projects/1001/tasks";
+        Asana.Changed[tasks] = """{"data":[{"gid":"2001","name":"First page","num_subtasks":0}],"next_page":{"offset":"second"}}""";
+        Asana.Changed[$"{tasks}?offset=second"] = """{"data":[{"gid":"2002","name":"Second page","num_subtasks":0}]}""";
+        Asana.Limit($"{tasks}?offset=second", TimeSpan.FromHours(1));
+        await Import.StartCrawlAsync(Ct);
+        await UntilHeldAsync();
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(2));
+
+        await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(3, Asana.TimesAsked(tasks));
+        string kept = (await ZipAsync("Spring release"))["tasks.json"];
+        Assert.Contains("First page", kept);
+        Assert.Contains("Second page", kept);
+    }
+
+    [Fact]
+    public async Task A_crawl_that_cannot_store_anew_keeps_the_copy_it_had()
+    {
+        await CrawlAsync();
+        Dictionary<string, string> before = await ZipAsync("Spring release");
+        _workspace.Server.Files.IsFailingSaves = true;
+        await Import.StartCrawlAsync(Ct);
+
+        await UntilAsync(CrawlState.Failed, TimeSpan.FromMinutes(30));
+
+        Assert.Equal(before, await ZipAsync("Spring release"));
+    }
+
+    [Fact]
+    public async Task A_fetch_longer_than_the_lease_keeps_its_job()
+    {
+        await ReadyAsync();
+        FakeAsana.Gate download = Asana.Hold(FIRST_DOWNLOAD);
+        await Import.StartCrawlAsync(Ct);
+        await UntilReachedAsync(download);
+
+        for (int minute = 0; minute < 12; minute++)
+            await TickAsync(TimeSpan.FromMinutes(1));
+
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            Assert.True((await SliceJobs(db).SingleAsync(Ct)).LeasedUntil > _workspace.Server.Clock.GetUtcNow());
+
+        download.Opened.SetResult();
+        await UntilAsync(CrawlState.Finished);
+        Assert.Equal(1, Asana.TimesAsked(FIRST_DOWNLOAD));
+    }
+
+    [Fact]
+    public async Task A_slice_that_runs_again_starts_no_second_chain()
+    {
+        await ReadyAsync();
+        await HoldAtStoriesAsync();
+        int asked = Asana.Asked.Count;
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Job waiting = await SliceJobs(db).AsNoTracking().SingleAsync(Ct);
+        CrawlSlice next = JsonSerializer.Deserialize<CrawlSlice>(waiting.Payload, JsonSerializerOptions.Web)!;
+        string earlier = JsonSerializer.Serialize(next with { Number = next.Number - 1 }, JsonSerializerOptions.Web);
+        db.Jobs.Add(new Job { Type = waiting.Type, Payload = earlier, RunAt = _workspace.Server.Clock.GetUtcNow() });
+        await db.SaveChangesAsync(Ct);
+
+        for (int attempt = 0; attempt < 400 && await SliceJobs(db).CountAsync(Ct) > 1; attempt++)
+            await TickAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, await SliceJobs(db).CountAsync(Ct));
+        Assert.Equal(asked, Asana.Asked.Count);
+    }
+
+    [Fact]
+    public async Task A_crawl_stopped_during_a_fetch_keeps_that_item_and_asks_for_no_more()
+    {
+        await ReadyAsync();
+        FakeAsana.Gate stories = Asana.Hold(STORIES);
+        await Import.StartCrawlAsync(Ct);
+        await UntilReachedAsync(stories);
+
+        await Import.StopCrawlAsync(Ct);
+        int asked = Asana.Asked.Count;
+        stories.Opened.SetResult();
+        await UntilNoSliceAsync();
+
+        Assert.Equal(asked, Asana.Asked.Count);
+        Assert.Equal(CrawlState.Stopped, (await Import.GetAsync(Ct)).Crawl.State);
+        Assert.Contains("tasks/2001/stories.json", (await ZipAsync("Spring release")).Keys);
+    }
+
+    [Fact]
+    public async Task A_project_unticked_while_the_crawl_runs_is_not_read_further()
+    {
+        await ReadyAsync();
+        long old = await ProjectAsync("Old site");
+        FakeAsana.Gate sections = Asana.Hold("projects/1001/sections");
+        await Import.StartCrawlAsync(Ct);
+        await UntilReachedAsync(sections);
+
+        await Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = old, IsIncluded = false }, Ct);
+        sections.Opened.SetResult();
+        await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(0, Asana.TimesAsked("projects/1002/tasks"));
+        Assert.True((await Import.GetAsync(Ct)).Crawl.HasSharedData);
+    }
+
+    [Fact]
+    public async Task Data_deleted_while_a_stopped_crawl_still_fetches_leaves_nothing_behind()
+    {
+        await ReadyAsync();
+        FakeAsana.Gate download = Asana.Hold(FIRST_DOWNLOAD);
+        await Import.StartCrawlAsync(Ct);
+        await UntilReachedAsync(download);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.CrawlRunning, () => Import.DeleteRawCrawlAsync(new RawCrawlDeletion(), Ct));
+        await Import.StopCrawlAsync(Ct);
+        await Import.DeleteRawCrawlAsync(new RawCrawlDeletion(), Ct);
+        download.Opened.SetResult();
+        await UntilNoSliceAsync();
+
+        await UntilStoredAsync(count => count == 0);
+        Assert.False((await Import.GetAsync(Ct)).Crawl.HasData);
+    }
+
+    private static IQueryable<Job> SliceJobs(HasanaDbContext db) => db.Jobs.Where(job => job.Type == JobRunner<CrawlSlice>.Type);
+
+    private async Task UntilReachedAsync(FakeAsana.Gate gate)
+    {
+        for (int attempt = 0; attempt < 400 && !gate.Reached.Task.IsCompleted; attempt++)
+            await TickAsync(TimeSpan.FromSeconds(1));
+
+        Assert.True(gate.Reached.Task.IsCompleted, "Asana was never asked for what is held.");
+    }
+
+    private async Task UntilNoSliceAsync()
+    {
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        for (int attempt = 0; attempt < 400 && await SliceJobs(db).AnyAsync(Ct); attempt++)
+            await TickAsync(TimeSpan.FromSeconds(1));
+
+        Assert.False(await SliceJobs(db).AnyAsync(Ct));
     }
 
     private IAsanaImportService Of(TestWorkspace.Member member) => _workspace.Server.Api<IAsanaImportService>(member.Browser);

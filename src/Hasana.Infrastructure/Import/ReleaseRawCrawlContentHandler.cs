@@ -10,7 +10,9 @@ internal sealed class ReleaseRawCrawlContentHandler(HasanaDbContext db, IAttachm
 {
     public async Task HandleAsync(ReleaseRawCrawlContent job, CancellationToken cancellationToken)
     {
-        string[] held = await db.RawItems.Where(item => job.Keys.Contains(item.StorageKey)).Select(item => item.StorageKey).ToArrayAsync(cancellationToken);
+        var holding = await db.RawItems.Where(item => job.Keys.Contains(item.StorageKey) || job.Keys.Contains(item.PendingKey!))
+            .Select(item => new { item.StorageKey, item.PendingKey }).ToListAsync(cancellationToken);
+        IEnumerable<string> held = holding.Select(item => item.StorageKey).Concat(holding.Select(item => item.PendingKey).OfType<string>());
         foreach (string key in job.Keys.Except(held))
             await storage.DeleteAsync(key, cancellationToken);
     }

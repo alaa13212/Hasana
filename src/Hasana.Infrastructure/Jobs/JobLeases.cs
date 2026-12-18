@@ -45,6 +45,13 @@ internal sealed class JobLeases(HasanaDbContext db, TimeProvider clock, ILogger<
         }
     }
 
+    public Task RenewAsync(Job claimed)
+    {
+        claimed.LeasedUntil = clock.GetUtcNow() + LEASE;
+        DateTimeOffset until = claimed.LeasedUntil.Value;
+        return Unchanged(claimed).ExecuteUpdateAsync(setters => setters.SetProperty(job => job.LeasedUntil, until), CancellationToken.None);
+    }
+
     /// <summary>Removes a claimed job that succeeded.</summary>
     public Task CompleteAsync(Job claimed) =>
         db.Jobs.Where(job => job.Id == claimed.Id).ExecuteDeleteAsync(CancellationToken.None);

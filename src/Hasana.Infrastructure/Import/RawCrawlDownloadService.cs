@@ -14,13 +14,15 @@ internal sealed class RawCrawlDownloadService(HasanaDbContext db, IAttachmentSto
     public async Task<RawCrawlZip?> OpenAsync(long projectId, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        string? name = await db.AsanaProjects.Where(project => project.Id == projectId && project.Items.Any(item => item.IsStored))
-            .Select(project => project.Name).SingleOrDefaultAsync(cancellationToken);
+        string? name = await db.AsanaProjects.Where(project => project.Id == projectId).Select(project => project.Name).SingleOrDefaultAsync(cancellationToken);
         if (name is null)
             return null;
 
-        List<Entry> entries = await db.RawItems.Where(item => item.IsStored && (item.ProjectId == projectId || item.ProjectId == null))
+        List<Entry> entries = await db.RawItems.Where(AsanaKinds.IS_ZIPPED).Where(item => item.IsStored && (item.ProjectId == projectId || item.ProjectId == null))
             .OrderBy(item => item.Path).Select(item => new Entry(item.Path, item.StorageKey)).ToListAsync(cancellationToken);
+        if (entries.Count == 0)
+            return null;
+
         string disposition = AttachmentName.Clean($"asana-{name}.zip").ToContentDisposition(AttachmentDisplay.Download);
         return new RawCrawlZip(disposition, (output, cancellation) => WriteAsync(entries, output, cancellation));
     }

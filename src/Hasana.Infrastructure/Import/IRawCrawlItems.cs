@@ -3,15 +3,18 @@ using Hasana.Domain.Import;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Changes the items of the Raw crawl; none of these save.</summary>
+/// <summary>Changes the items of the Raw crawl, inside the transaction that holds the import.</summary>
 internal interface IRawCrawlItems
 {
-    /// <summary>Has the round of <paramref name="found" /> fetch each item it has not come across yet.</summary>
+    /// <summary>Has the round of <paramref name="found" /> fetch each item it has not come across yet; the caller saves.</summary>
     Task AddAsync(FoundItems found, CancellationToken cancellationToken);
 
-    /// <summary>Records the projects of a list Asana answered, each new one taken by the crawl.</summary>
+    /// <summary>Records the projects of a list Asana answered, each new one taken by the crawl; the caller saves.</summary>
     Task MergeProjectsAsync(JsonArray projects, CancellationToken cancellationToken);
 
-    /// <summary>Removes <paramref name="items" /> and queues the deleting of their content.</summary>
+    /// <summary>Deletes <paramref name="items" /> and queues the deleting of their content, saving both at once.</summary>
     Task RemoveAsync(IQueryable<RawItem> items, CancellationToken cancellationToken);
+
+    /// <summary>The items Asana did not share with the crawl of <paramref name="round" />, in the workspace and the projects it takes.</summary>
+    IQueryable<RawItem> Refused(int round);
 }

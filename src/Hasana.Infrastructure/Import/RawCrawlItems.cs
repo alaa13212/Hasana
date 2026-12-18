@@ -9,8 +9,8 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs) : IRawCrawlItems
 {
-    /// <summary>How many keys one deleting job takes.</summary>
-    private const int KEYS_PER_JOB = 200;
+    /// <summary>How many items are deleted at once, their storage keys going to one deleting job.</summary>
+    private const int ITEMS_PER_BATCH = 200;
 
     public async Task AddAsync(FoundItems found, CancellationToken cancellationToken)
     {
@@ -45,6 +45,8 @@ internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs) : IRawCr
                 continue;
 
             row.Round = found.Round;
+            row.IsRefused = false;
+            row.NextPage = null;
             row.IsFetched = row is { Kind: RawItemKind.File, IsStored: true };
         }
     }
@@ -68,9 +70,20 @@ internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs) : IRawCr
 
     public async Task RemoveAsync(IQueryable<RawItem> items, CancellationToken cancellationToken)
     {
-        List<RawItem> removed = await items.ToListAsync(cancellationToken);
-        db.RawItems.RemoveRange(removed);
-        foreach (string[] keys in removed.Select(item => item.StorageKey).Distinct().Chunk(KEYS_PER_JOB))
+        while (true)
+        {
+            var batch = await items.OrderBy(item => item.Id).Take(ITEMS_PER_BATCH)
+                .Select(item => new { item.Id, item.StorageKey, item.PendingKey }).ToListAsync(cancellationToken);
+            if (batch.Count == 0)
+                return;
+
+            long[] ids = batch.Select(item => item.Id).ToArray();
+            await db.RawItems.Where(item => ids.Contains(item.Id)).ExecuteDeleteAsync(cancellationToken);
+            string[] keys = batch.Select(item => item.StorageKey).Concat(batch.Select(item => item.PendingKey).OfType<string>()).Distinct().ToArray();
             await jobs.EnqueueAsync(new ReleaseRawCrawlContent(keys), cancellationToken);
+        }
     }
+
+    public IQueryable<RawItem> Refused(int round) =>
+        db.RawItems.Where(item => item.IsRefused && item.Round == round && (item.ProjectId == null || !item.Project!.IsExcluded));
 }

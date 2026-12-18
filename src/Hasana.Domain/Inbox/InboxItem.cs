@@ -47,6 +47,9 @@ public sealed class InboxItem
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
 
+    /// <summary>How many items Asana did not share with a finished crawl; null when it shared all and for any other kind.</summary>
+    public int? RefusedItems { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When the recipient saw the item; null while it is new.</summary>

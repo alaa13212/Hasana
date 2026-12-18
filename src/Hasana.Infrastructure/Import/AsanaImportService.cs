@@ -24,7 +24,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     public async Task<IReadOnlyList<AsanaWorkspace>> GetWorkspacesAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        AsanaImport import = await db.AsanaImports.AsNoTracking().SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.AsanaNotReady);
+        AsanaImport import = await RequireImportAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
         return await ReadWorkspacesAsync(secrets.Decrypt(import.Token), cancellationToken);
     }
 
@@ -59,17 +59,15 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     public async Task<AsanaImportView> ChooseWorkspaceAsync(AsanaWorkspaceChoice choice, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        AsanaImport read = await db.AsanaImports.AsNoTracking().SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.AsanaNotReady);
+        AsanaImport read = await RequireImportAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
         string token = secrets.Decrypt(read.Token);
         AsanaWorkspace workspace = (await ReadWorkspacesAsync(token, cancellationToken)).FirstOrDefault(candidate => candidate.Gid == choice.Gid)
                                    ?? throw new RefusedException(Refusal.AsanaWorkspaceUnseen);
-        JsonArray projects = await AskAsync(() => asana.ReadListAsync(new AsanaRequest(token, AsanaPaths.Of(RawItemKind.Projects, workspace.Gid)), cancellationToken));
+        JsonArray projects = await AskAsync(() => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.Of(RawItemKind.Projects).Address(workspace.Gid)), cancellationToken));
         await db.ChangeHoldingImportAsync(async () =>
         {
             AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
-            if (import.State == CrawlState.Running)
-                throw new RefusedException(Refusal.CrawlRunning);
-
+            RefuseWhileRunning(import);
             if (import.WorkspaceGid != workspace.Gid)
             {
                 if (await db.RawItems.AnyAsync(item => item.IsStored, cancellationToken))
@@ -92,10 +90,19 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     public async Task<AsanaImportView> IncludeProjectAsync(AsanaProjectChoice choice, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        AsanaProject project = await db.AsanaProjects.SingleOrDefaultAsync(candidate => candidate.Id == choice.ProjectId, cancellationToken)
-                               ?? throw new RefusedException(Refusal.UnknownAsanaProject);
-        project.IsExcluded = !choice.IsIncluded;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.ChangeHoldingImportAsync(async () =>
+        {
+            AsanaProject project = await db.AsanaProjects.SingleOrDefaultAsync(candidate => candidate.Id == choice.ProjectId, cancellationToken)
+                                   ?? throw new RefusedException(Refusal.UnknownAsanaProject);
+            project.IsExcluded = !choice.IsIncluded;
+            await db.SaveChangesAsync(cancellationToken);
+            if (choice.IsIncluded || await db.AsanaProjects.AnyAsync(candidate => !candidate.IsExcluded, cancellationToken))
+                return;
+
+            AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
+            if (import.State != CrawlState.Running)
+                await RemoveDataNoProjectUsesAsync(import, cancellationToken);
+        });
         return await ViewAsync(cancellationToken);
     }
 
@@ -104,17 +111,16 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
-            AsanaImport? import = await db.AsanaImports.SingleOrDefaultAsync(cancellationToken);
-            if (import?.WorkspaceGid is null)
+            AsanaImport import = await RequireImportAsync(db.AsanaImports, cancellationToken);
+            if (import.WorkspaceGid is null)
                 throw new RefusedException(Refusal.AsanaNotReady);
-            if (import.State == CrawlState.Running)
-                throw new RefusedException(Refusal.CrawlRunning);
 
+            RefuseWhileRunning(import);
             import.Start(admin.Id, clock.GetUtcNow());
             foreach (AsanaProject project in await db.AsanaProjects.Where(project => project.IsUnavailable).ToListAsync(cancellationToken))
                 project.IsUnavailable = false;
 
-            await jobs.EnqueueAsync(new CrawlSlice(import.Run), cancellationToken);
+            await jobs.EnqueueAsync(new CrawlSlice(import.Run, import.Slice), cancellationToken);
         });
         return await ViewAsync(cancellationToken);
     }
@@ -139,39 +145,56 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
-            AsanaImport import = await db.AsanaImports.SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.AsanaNotReady);
-            if (import.State == CrawlState.Running)
-                throw new RefusedException(Refusal.CrawlRunning);
-
-            IQueryable<RawItem> deleted = db.RawItems;
-            if (deletion.ProjectId is { } projectId)
+            AsanaImport import = await RequireImportAsync(db.AsanaImports, cancellationToken);
+            RefuseWhileRunning(import);
+            if (deletion.ProjectId is not { } projectId)
             {
-                if (!await db.AsanaProjects.AnyAsync(project => project.Id == projectId, cancellationToken))
-                    throw new RefusedException(Refusal.UnknownAsanaProject);
-
-                deleted = deleted.Where(item => item.ProjectId == projectId);
-            }
-            else
+                await items.RemoveAsync(db.RawItems, cancellationToken);
                 import.State = CrawlState.NotStarted;
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            }
 
-            await items.RemoveAsync(deleted, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            if (!await db.AsanaProjects.AnyAsync(project => project.Id == projectId, cancellationToken))
+                throw new RefusedException(Refusal.UnknownAsanaProject);
+
+            await items.RemoveAsync(db.RawItems.Where(item => item.ProjectId == projectId), cancellationToken);
+            await RemoveDataNoProjectUsesAsync(import, cancellationToken);
         });
         return await ViewAsync(cancellationToken);
     }
 
+    private static async Task<AsanaImport> RequireImportAsync(IQueryable<AsanaImport> imports, CancellationToken cancellationToken) =>
+        await imports.SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.AsanaNotReady);
+
+    private static void RefuseWhileRunning(AsanaImport import)
+    {
+        if (import.State == CrawlState.Running)
+            throw new RefusedException(Refusal.CrawlRunning);
+    }
+
+    /// <summary>Removes the data every project uses once no project's data is stored.</summary>
+    private async Task RemoveDataNoProjectUsesAsync(AsanaImport import, CancellationToken cancellationToken)
+    {
+        if (await db.RawItems.AnyAsync(item => item.ProjectId != null && item.IsStored, cancellationToken))
+            return;
+
+        await items.RemoveAsync(db.RawItems, cancellationToken);
+        import.State = CrawlState.NotStarted;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task<IReadOnlyList<AsanaWorkspace>> ReadWorkspacesAsync(string token, CancellationToken cancellationToken)
     {
-        JsonArray workspaces = await AskAsync(() => asana.ReadListAsync(new AsanaRequest(token, AsanaPaths.WORKSPACES), cancellationToken));
+        JsonArray workspaces = await AskAsync(() => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.WORKSPACES), cancellationToken));
         return workspaces.OfType<JsonObject>().Select(workspace => new AsanaWorkspace(workspace["gid"]!.GetValue<string>(), workspace["name"]!.GetValue<string>())).ToList();
     }
 
     private async Task<AsanaImportView> ViewAsync(CancellationToken cancellationToken)
     {
-        db.ChangeTracker.Clear();
         AsanaImport? import = await db.AsanaImports.AsNoTracking().Include(row => row.TokenSavedBy).SingleOrDefaultAsync(cancellationToken);
         if (import is null)
-            return new AsanaImportView(null, null, [], new CrawlView(CrawlState.NotStarted, 0, 0, null, null, null, null, false));
+            return new AsanaImportView(null, null, [], CrawlView.NOT_STARTED);
 
         int round = import.Round;
         Dictionary<long, AsanaItemCount> counts = await db.RawItems
@@ -190,7 +213,11 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         int waiting = counts.Where(count => !left.Contains(count.Key)).Sum(count => count.Value.Waiting);
 
         List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, counts.GetValueOrDefault(project.Id))).ToList();
-        CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow());
+        CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow())
+        {
+            Refused = await items.Refused(round).CountAsync(cancellationToken),
+            HasSharedData = await db.RawItems.Where(AsanaKinds.IS_ZIPPED).AnyAsync(item => item.ProjectId == null && item.IsStored, cancellationToken),
+        };
         return new AsanaImportView(SavedAsanaToken.From(import), AsanaWorkspace.From(import), views, CrawlView.From(import, tally));
     }
 

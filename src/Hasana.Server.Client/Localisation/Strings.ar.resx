@@ -3295,13 +3295,13 @@
     <value>المختارة</value>
   </data>
   <data name="AsanaCrawl" xml:space="preserve">
-    <value>الزحف</value>
+    <value>جلب البيانات من Asana</value>
   </data>
   <data name="AsanaStartCrawl" xml:space="preserve">
-    <value>بدء الزحف</value>
+    <value>بدء الجلب</value>
   </data>
   <data name="AsanaCrawlAgain" xml:space="preserve">
-    <value>الزحف مرة أخرى</value>
+    <value>الجلب مرة أخرى</value>
   </data>
   <data name="AsanaStopCrawl" xml:space="preserve">
     <value>إيقاف</value>
@@ -3309,17 +3309,23 @@
   <data name="AsanaFetchedOf" xml:space="preserve">
     <value>جُلب {0} من {1} من العناصر</value>
   </data>
+  <data name="AsanaRefused" xml:space="preserve">
+    <value>عناصر لم تشاركها Asana: {0}</value>
+  </data>
+  <data name="AsanaUnavailableProjects" xml:space="preserve">
+    <value>مشاريع لم تشاركها Asana:</value>
+  </data>
   <data name="AsanaMinutesLeft" xml:space="preserve">
     <value>يتبقى نحو {0} من الدقائق</value>
   </data>
   <data name="AsanaWaitsUntil" xml:space="preserve">
-    <value>طلبت Asana الانتظار. يستأنف الزحف عند {0:t}.</value>
+    <value>طلبت Asana الانتظار. يستأنف جلب البيانات عند {0:t}.</value>
   </data>
   <data name="AsanaDeleteAll" xml:space="preserve">
-    <value>حذف كل بيانات الزحف</value>
+    <value>حذف كل البيانات المجلوبة</value>
   </data>
   <data name="AsanaDeleteAllMessage" xml:space="preserve">
-    <value>سيُحذف كل ما خزّنه الزحف من عناصر وملفات، ولا يمكن التراجع عن ذلك.</value>
+    <value>سيُحذف كل ما جُلب من Asana من عناصر وملفات، ولا يمكن التراجع عن ذلك.</value>
   </data>
   <data name="AsanaProjects" xml:space="preserve">
     <value>المشاريع</value>
@@ -3337,7 +3343,7 @@
     <value>حذف البيانات</value>
   </data>
   <data name="AsanaDeleteMessage" xml:space="preserve">
-    <value>ستُحذف بيانات الزحف للمشروع {0}، ولا يمكن التراجع عن ذلك.</value>
+    <value>ستُحذف البيانات المجلوبة للمشروع {0}، ولا يمكن التراجع عن ذلك.</value>
   </data>
   <data name="CrawlStateNotStarted" xml:space="preserve">
     <value>لم يبدأ</value>
@@ -3355,13 +3361,13 @@
     <value>تعذّر</value>
   </data>
   <data name="CrawlProblemTokenRefused" xml:space="preserve">
-    <value>رفضت Asana الرمز. احفظ رمزًا جديدًا ثم ازحف مرة أخرى.</value>
+    <value>رفضت Asana الرمز. احفظ رمزًا جديدًا ثم أعد جلب البيانات.</value>
   </data>
   <data name="CrawlProblemAsanaUnreachable" xml:space="preserve">
-    <value>لم تستجب Asana مرارًا. ازحف مرة أخرى للمتابعة.</value>
+    <value>لم تستجب Asana مرارًا. أعد جلب البيانات للمتابعة.</value>
   </data>
   <data name="CrawlProblemItemNotKept" xml:space="preserve">
-    <value>تعذّر تخزين أحد العناصر. تحقّق من مساحة تخزين الملفات ثم ازحف مرة أخرى.</value>
+    <value>تعذّر تخزين أحد العناصر. تحقّق من مساحة تخزين الملفات ثم أعد جلب البيانات.</value>
   </data>
   <data name="RefusalMissingAsanaToken" xml:space="preserve">
     <value>الصق رمز Asana.</value>
@@ -3379,10 +3385,10 @@
     <value>احفظ رمزًا واختر مساحة عمل أولًا.</value>
   </data>
   <data name="RefusalCrawlRunning" xml:space="preserve">
-    <value>هناك زحف جارٍ. أوقفه أولًا.</value>
+    <value>يجري الآن جلب البيانات من Asana. أوقفه أولًا.</value>
   </data>
   <data name="RefusalRawCrawlHeld" xml:space="preserve">
-    <value>احذف بيانات الزحف قبل اختيار مساحة عمل أخرى.</value>
+    <value>احذف البيانات المجلوبة قبل اختيار مساحة عمل أخرى.</value>
   </data>
   <data name="RefusalUnknownAsanaProject" xml:space="preserve">
     <value>مشروع Asana هذا غير موجود.</value>

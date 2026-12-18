@@ -7,6 +7,7 @@ namespace Hasana.Domain.Import;
 [Index(nameof(Round), nameof(IsFetched), nameof(Kind))]
 [Index(nameof(Gid))]
 [Index(nameof(StorageKey))]
+[Index(nameof(PendingKey))]
 public sealed class RawItem
 {
     /// <summary>The longest path an item has in a downloaded zip.</summary>
@@ -33,6 +34,15 @@ public sealed class RawItem
 
     /// <summary>Whether content is stored under <see cref="StorageKey" />.</summary>
     public bool IsStored { get; set; }
+
+    /// <summary>The key the content being fetched is stored under until the fetch is recorded; null when none is.</summary>
+    [StringLength(STORAGE_KEY_LENGTH)] public string? PendingKey { get; set; }
+
+    /// <summary>The offset of the page a list read so far goes on at, the earlier pages stored under <see cref="PendingKey" />.</summary>
+    public string? NextPage { get; set; }
+
+    /// <summary>Whether Asana did not share the item with <see cref="Round" />.</summary>
+    public bool IsRefused { get; set; }
 
     /// <summary>The latest round that came across the item.</summary>
     public int Round { get; set; }

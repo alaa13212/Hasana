@@ -8,6 +8,19 @@ namespace Hasana.Application.Import;
 /// </summary>
 public sealed record CrawlView(CrawlState State, int FetchedItems, int WaitingItems, int? MinutesLeft, DateTimeOffset? WaitsUntil, DateTimeOffset? EndedAt, CrawlProblem? Problem, bool HasData)
 {
+    /// <summary>The crawl before there was one.</summary>
+    public static readonly CrawlView NOT_STARTED = new(CrawlState.NotStarted, 0, 0, null, null, null, null, false);
+
+    /// <summary>The items Asana did not share with the latest crawl.</summary>
+    public int RefusedItems { get; init; }
+
+    /// <summary>Whether data every project uses is stored, so that each project has a zip.</summary>
+    public bool HasSharedData { get; init; }
+
     public static CrawlView From(AsanaImport import, CrawlTally tally) => new(import.State, tally.Fetched, tally.Waiting, import.MinutesLeft(tally.Waiting, tally.Now),
-        import.WaitsUntil > tally.Now ? import.WaitsUntil : null, import.EndedAt, import.Problem, tally.HasData);
+        import.WaitsUntil > tally.Now ? import.WaitsUntil : null, import.EndedAt, import.Problem, tally.HasData)
+    {
+        RefusedItems = tally.Refused,
+        HasSharedData = tally.HasSharedData,
+    };
 }

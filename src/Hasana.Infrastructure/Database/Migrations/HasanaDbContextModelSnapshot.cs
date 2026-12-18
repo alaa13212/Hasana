@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217234644_AddAsanaCrawl";
+    public override string LastMigrationId => "20261218004246_AddAsanaCrawl";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -819,6 +819,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("run");
 
+                b.Property<int>("Slice")
+                    .HasColumnType("integer")
+                    .HasColumnName("slice");
+
                 b.Property<DateTimeOffset?>("StartedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("started_at");
@@ -935,6 +939,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_fetched");
 
+                b.Property<bool>("IsRefused")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_refused");
+
                 b.Property<bool>("IsStored")
                     .HasColumnType("boolean")
                     .HasColumnName("is_stored");
@@ -943,11 +951,20 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("kind");
 
+                b.Property<string>("NextPage")
+                    .HasColumnType("text")
+                    .HasColumnName("next_page");
+
                 b.Property<string>("Path")
                     .IsRequired()
                     .HasMaxLength(400)
                     .HasColumnType("character varying(400)")
                     .HasColumnName("path");
+
+                b.Property<string>("PendingKey")
+                    .HasMaxLength(38)
+                    .HasColumnType("character varying(38)")
+                    .HasColumnName("pending_key");
 
                 b.Property<long?>("ProjectId")
                     .HasColumnType("bigint")
@@ -968,6 +985,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Gid")
                     .HasDatabaseName("ix_raw_items_gid");
+
+                b.HasIndex("PendingKey")
+                    .HasDatabaseName("ix_raw_items_pending_key");
 
                 b.HasIndex("StorageKey")
                     .HasDatabaseName("ix_raw_items_storage_key");
@@ -1037,6 +1057,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("RecipientId")
                     .HasColumnType("bigint")
                     .HasColumnName("recipient_id");
+
+                b.Property<int?>("RefusedItems")
+                    .HasColumnType("integer")
+                    .HasColumnName("refused_items");
 
                 b.Property<DateTimeOffset?>("SeenAt")
                     .HasColumnType("timestamp with time zone")

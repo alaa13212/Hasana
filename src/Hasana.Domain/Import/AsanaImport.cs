@@ -39,6 +39,9 @@ public sealed class AsanaImport
     /// <summary>Counts the times a crawl was started or resumed; work queued for an earlier one is dropped.</summary>
     public int Run { get; set; }
 
+    /// <summary>Counts the slices queued; only the job of the latest one goes on.</summary>
+    public int Slice { get; set; }
+
     /// <summary>Counts the crawls from the beginning; resuming a stopped or failed one keeps it.</summary>
     public int Round { get; set; }
 
