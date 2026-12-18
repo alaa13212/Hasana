@@ -12,17 +12,16 @@ internal partial class AddAsanaMapping : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<long>(
+            name: "asana_project_id",
+            table: "inbox_items",
+            type: "bigint",
+            nullable: true);
+
         migrationBuilder.AddColumn<int>(
             name: "mapping_rows",
             table: "inbox_items",
             type: "integer",
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "project_name",
-            table: "inbox_items",
-            type: "character varying(300)",
-            maxLength: 300,
             nullable: true);
 
         migrationBuilder.CreateTable(
@@ -78,6 +77,11 @@ internal partial class AddAsanaMapping : Migration
             });
 
         migrationBuilder.CreateIndex(
+            name: "ix_inbox_items_asana_project_id",
+            table: "inbox_items",
+            column: "asana_project_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_asana_users_gid",
             table: "asana_users",
             column: "gid",
@@ -92,23 +96,39 @@ internal partial class AddAsanaMapping : Migration
             name: "ix_project_mappings_team_id",
             table: "project_mappings",
             column: "team_id");
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_inbox_items_asana_projects_asana_project_id",
+            table: "inbox_items",
+            column: "asana_project_id",
+            principalTable: "asana_projects",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropForeignKey(
+            name: "fk_inbox_items_asana_projects_asana_project_id",
+            table: "inbox_items");
+
         migrationBuilder.DropTable(
             name: "asana_users");
 
         migrationBuilder.DropTable(
             name: "project_mappings");
 
-        migrationBuilder.DropColumn(
-            name: "mapping_rows",
+        migrationBuilder.DropIndex(
+            name: "ix_inbox_items_asana_project_id",
             table: "inbox_items");
 
         migrationBuilder.DropColumn(
-            name: "project_name",
+            name: "asana_project_id",
+            table: "inbox_items");
+
+        migrationBuilder.DropColumn(
+            name: "mapping_rows",
             table: "inbox_items");
     }
 }

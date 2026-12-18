@@ -3750,6 +3750,12 @@
   <data name="AsanaMappingNoProjects" xml:space="preserve">
     <value>No crawled project is waiting to be mapped.</value>
   </data>
+  <data name="AsanaMappingLeadNothing" xml:space="preserve">
+    <value>Nothing awaits your sign-off now.</value>
+  </data>
+  <data name="AsanaShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
   <data name="AsanaChooseTeam" xml:space="preserve">
     <value>Choose a team</value>
   </data>
@@ -3769,7 +3775,7 @@
     <value>Choose a team before it can be signed off.</value>
   </data>
   <data name="AsanaAsanaTeam" xml:space="preserve">
-    <value>{0} team: {1}</value>
+    <value>{0} team</value>
   </data>
   <data name="AsanaSignOff" xml:space="preserve">
     <value>Sign off</value>

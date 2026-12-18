@@ -49,7 +49,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public async Task ProduceMappingSentBackAsync(MappingSentBack sentBack, CancellationToken cancellationToken)
     {
         long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
-        Notice notice = new() { Kind = NoticeKind.MappingSentBack, ActorId = sentBack.SignerId, ProjectName = sentBack.ProjectName, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.MappingSentBack, ActorId = sentBack.SignerId, AsanaProjectId = sentBack.ProjectId, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, admins)], cancellationToken);
     }
 

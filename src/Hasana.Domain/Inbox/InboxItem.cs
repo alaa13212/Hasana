@@ -54,8 +54,8 @@ public sealed class InboxItem
     /// <summary>How many rows of the Asana project mapping await the recipient; null for any other kind.</summary>
     public int? MappingRows { get; set; }
 
-    /// <summary>The name of the Asana project whose row was sent back; null for any other kind.</summary>
-    [StringLength(AsanaImport.MAX_NAME_LENGTH)] public string? ProjectName { get; set; }
+    /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
+    public long? AsanaProjectId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -79,6 +79,8 @@ public sealed class InboxItem
     public Comment? Comment { get; set; }
 
     public Team? Team { get; set; }
+
+    public AsanaProject? AsanaProject { get; set; }
 
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
@@ -105,6 +107,14 @@ public sealed class InboxItem
 
     /// <summary>Archives the item at <paramref name="now" />.</summary>
     public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
+
+    /// <summary>Makes the item new again as of <paramref name="now" />, back in its queue.</summary>
+    public void Renew(DateTimeOffset now)
+    {
+        CreatedAt = now;
+        SeenAt = null;
+        Restore();
+    }
 
     /// <summary>Puts a snoozed or archived item back in its queue.</summary>
     public void Restore()

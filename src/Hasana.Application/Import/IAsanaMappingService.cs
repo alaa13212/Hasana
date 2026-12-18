@@ -10,8 +10,11 @@ namespace Hasana.Application.Import;
 [RemoteService]
 public interface IAsanaMappingService
 {
-    /// <summary>The caller's rows; refuses with <see cref="Refusal.NotWorkspaceAdmin" /> unless the caller is a workspace admin or may sign a row.</summary>
-    Task<AsanaMappingView> GetAsync(CancellationToken cancellationToken);
+    /// <summary>
+    ///     The caller's rows; refuses with <see cref="Refusal.NotWorkspaceAdmin" /> unless the caller is a workspace admin, a team lead, or someone who signed a row,
+    ///     whom it shows no rows while none await them.
+    /// </summary>
+    Task<AsanaMappingView> GetAsync(AsanaMappingQuery query, CancellationToken cancellationToken);
 
     /// <summary>Sends a project to another team, which clears its sign-off and tells the new signers; workspace admins only. Refuses with <see cref="Refusal.UnknownTeam" />.</summary>
     Task<AsanaMappingView> ChangeTeamAsync(ProjectTeamChoice choice, CancellationToken cancellationToken);

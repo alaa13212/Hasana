@@ -133,12 +133,15 @@
         _ => null,
     };
 
+    /// <summary>Whether a notice of <paramref name="kind" /> is about the import from Asana, which its page shows.</summary>
+    private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
+
     /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
     private static IconName? IconOf(NoticeKind kind) => kind switch
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
         NoticeKind.FileInfected => IconName.File,
-        NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack => IconName.Archive,
+        _ when IsAboutImport(kind) => IconName.Archive,
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
     };
@@ -195,7 +198,7 @@
     private static string PageOf(InboxItemView item) => item switch
     {
         { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
-        { Kind: NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack } => RawCrawlRoutes.PAGE,
+        { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };
 

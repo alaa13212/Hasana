@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261218050725_AddAsanaMapping")]
-partial class AddAsanaMapping
+[Migration("20261218060019_AddAsanaMapping")]
+internal partial class AddAsanaMapping
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1118,6 +1118,10 @@ partial class AddAsanaMapping
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("archived_at");
 
+                b.Property<long?>("AsanaProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("asana_project_id");
+
                 b.Property<long?>("CommentId")
                     .HasColumnType("bigint")
                     .HasColumnName("comment_id");
@@ -1144,11 +1148,6 @@ partial class AddAsanaMapping
                 b.Property<int?>("MappingRows")
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
-
-                b.Property<string>("ProjectName")
-                    .HasMaxLength(300)
-                    .HasColumnType("character varying(300)")
-                    .HasColumnName("project_name");
 
                 b.Property<string>("Queue")
                     .IsRequired()
@@ -1188,6 +1187,9 @@ partial class AddAsanaMapping
 
                 b.HasIndex("AgentConnectionId")
                     .HasDatabaseName("ix_inbox_items_agent_connection_id");
+
+                b.HasIndex("AsanaProjectId")
+                    .HasDatabaseName("ix_inbox_items_asana_project_id");
 
                 b.HasIndex("CommentId")
                     .HasDatabaseName("ix_inbox_items_comment_id");
@@ -3572,6 +3574,12 @@ partial class AddAsanaMapping
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_agent_connections_agent_connection_id");
 
+                b.HasOne("Hasana.Domain.Import.AsanaProject", "AsanaProject")
+                    .WithMany()
+                    .HasForeignKey("AsanaProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_asana_projects_asana_project_id");
+
                 b.HasOne("Hasana.Domain.Comments.Comment", "Comment")
                     .WithMany()
                     .HasForeignKey("CommentId")
@@ -3600,6 +3608,8 @@ partial class AddAsanaMapping
                 b.Navigation("Actor");
 
                 b.Navigation("AgentConnection");
+
+                b.Navigation("AsanaProject");
 
                 b.Navigation("Comment");
 

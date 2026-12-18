@@ -17,6 +17,7 @@ internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<InboxIte
         builder.HasOne(item => item.Task).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.Comment).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.Team).WithMany().OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(item => item.AsanaProject).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.AgentConnection).WithMany().OnDelete(DeleteBehavior.Cascade);
     }
 }

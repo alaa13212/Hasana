@@ -24,7 +24,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     private static readonly AsanaUserRow NO_EMAIL = new(11, "Contractor", null, true, true, PersonArrival.Deactivated, null, false, false);
     private static readonly AsanaUserRow JOINS = new(12, "Saad", "saad@alnoor.example", false, true, null, DefaultServerAnswers.SAAD, false, false);
 
-    private static readonly AsanaMappingView ADMIN_VIEW = new([AWAITING, SENT_BACK, NO_TEAM], [new UnmatchedAsanaTeam("Brand", 1)], [NEW_PERSON, NO_EMAIL, JOINS]);
+    private static readonly AsanaMappingView ADMIN_VIEW = new([AWAITING, SENT_BACK, NO_TEAM], 3, [new UnmatchedAsanaTeam("Brand", 1)], [NEW_PERSON, NO_EMAIL, JOINS], 3);
 
     private string _code = "en";
 
@@ -68,8 +68,8 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     public void A_lead_who_is_not_an_admin_sees_only_the_rows_they_sign_and_signs_one_off(string code)
     {
         UseLanguage(code);
-        AsanaMappingView view = new([AWAITING], [], []);
-        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default), view);
+        AsanaMappingView view = new([AWAITING], 1, [], [], 0);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.SignOffAsync(default!, default), view);
 
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
@@ -86,8 +86,8 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     public void A_lead_sends_a_row_back_with_a_note(string code)
     {
         UseLanguage(code);
-        AsanaMappingView view = new([AWAITING], [], []);
-        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default), view);
+        AsanaMappingView view = new([AWAITING], 1, [], [], 0);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.SendBackAsync(default!, default), view);
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
         page.WaitForAssertion(() => Assert.NotNull(page.Find("#send-back-1-form")));
@@ -100,12 +100,39 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Nothing awaits your sign-off now.")]
+    [InlineData("ar", "لا شيء ينتظر موافقتك الآن.")]
+    public void A_lead_with_no_rows_left_is_told_that_nothing_awaits_them(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([], 0, [], [], 0));
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
+
+        page.WaitForAssertion(() => Assert.Equal(words, page.Find("#asana-mapping p.text-muted:last-of-type").TextContent.Trim()));
+        Assert.Empty(page.FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_reads_the_next_page_of_rows_and_of_people_while_more_exist(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, new AsanaMappingView([AWAITING], 2, [], [NEW_PERSON], 2));
+
+        page.Find("#show-more-projects").Click();
+        page.Find("#show-more-users").Click();
+
+        IReadOnlyList<AsanaMappingQuery> asked = Server.Sent<IAsanaMappingService, AsanaMappingQuery>(service => service.GetAsync(default!, default));
+        Assert.Equal((2, 2), (asked[^1].ProjectPages, asked[^1].UserPages));
+    }
+
+    [Theory]
     [InlineData("en", "Only a workspace admin can do this.")]
     [InlineData("ar", "لا يستطيع ذلك إلا مسؤول مساحة العمل.")]
     public void A_person_with_no_row_to_sign_is_told_the_page_is_not_theirs(string code, string refusal)
     {
         UseLanguage(code);
-        Server.Refuse<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default), Refusal.NotWorkspaceAdmin);
+        Server.Refuse<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), Refusal.NotWorkspaceAdmin);
 
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
 
@@ -113,18 +140,19 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("li"));
     }
 
-    private IRenderedComponent<ImportPage> ShowAsAdmin(string code)
+    private IRenderedComponent<ImportPage> ShowAsAdmin(string code, AsanaMappingView? view = null)
     {
+        view ??= ADMIN_VIEW;
         _code = code;
         UseLanguage(code);
         AsanaImportView import = new(new SavedAsanaToken("dddd", "Sara Nasser", DECIDED), new AsanaWorkspace("100", "Alnoor"), [],
             new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
         Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), import);
         Server.Answer<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), [new AsanaWorkspace("100", "Alnoor")]);
-        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default), ADMIN_VIEW);
-        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeTeamAsync(default!, default), ADMIN_VIEW);
-        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.CreateTeamAsync(default!, default), ADMIN_VIEW);
-        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChooseArrivalAsync(default!, default), ADMIN_VIEW);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeTeamAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.CreateTeamAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChooseArrivalAsync(default!, default), view);
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
         page.WaitForAssertion(() => Assert.NotNull(page.Find("#mapping-1")));
         return page;

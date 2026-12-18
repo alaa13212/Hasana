@@ -15,13 +15,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession session, ICurrentPerson currentPerson, IMappingSigners signers, INoticeProducer notices, TimeProvider clock) : IAsanaMappingService
+internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession session, ICurrentPerson currentPerson, IMappingSigners signers, IMappingNotices notices, TimeProvider clock) : IAsanaMappingService
 {
-    public async Task<AsanaMappingView> GetAsync(CancellationToken cancellationToken)
+    public async Task<AsanaMappingView> GetAsync(AsanaMappingQuery query, CancellationToken cancellationToken)
     {
         Person caller = await ReadCallerAsync(cancellationToken);
-        AsanaMappingView view = await ViewAsync(caller, cancellationToken);
-        if (!caller.IsWorkspaceAdmin && view.Projects.Count == 0)
+        AsanaMappingView view = await ViewAsync(caller, query, cancellationToken);
+        if (!caller.IsWorkspaceAdmin && view.ProjectCount == 0 && !await HasHadPartAsync(caller, cancellationToken))
             throw new RefusedException(Refusal.NotWorkspaceAdmin);
 
         return view;
@@ -42,10 +42,9 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
                 return;
 
             row.ChangeTeam(teamId);
-            await TellSignersAsync(new MappingAwaitingTeam(admin.Id, teamId, 1), cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAndSyncNoticesAsync(admin.Id, cancellationToken);
         });
-        return await ViewAsync(admin, cancellationToken);
+        return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
     }
 
     public async Task<AsanaMappingView> SignOffAsync(ProjectSignOff signOff, CancellationToken cancellationToken)
@@ -55,9 +54,9 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         {
             ProjectMapping row = await FindSignableAsync(signOff.ProjectId, caller, cancellationToken);
             row.Approve(new MappingDecision(caller.Id, clock.GetUtcNow()));
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAndSyncNoticesAsync(caller.Id, cancellationToken);
         });
-        return await ViewAsync(caller, cancellationToken);
+        return await ViewAsync(caller, new AsanaMappingQuery(), cancellationToken);
     }
 
     public async Task<AsanaMappingView> SendBackAsync(ProjectSendBack sendBack, CancellationToken cancellationToken)
@@ -68,18 +67,18 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         {
             ProjectMapping row = await FindSignableAsync(sendBack.ProjectId, caller, cancellationToken);
             row.SendBack(new MappingDecision(caller.Id, clock.GetUtcNow()), sendBack.Note);
-            await notices.ProduceMappingSentBackAsync(new MappingSentBack(caller.Id, row.Project.Name), cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
+            await notices.TellSentBackAsync(new MappingSentBack(caller.Id, row.ProjectId), cancellationToken);
+            await SaveAndSyncNoticesAsync(caller.Id, cancellationToken);
         });
-        return await ViewAsync(caller, cancellationToken);
+        return await ViewAsync(caller, new AsanaMappingQuery(), cancellationToken);
     }
 
     public async Task<AsanaMappingView> CreateTeamAsync(NewMappedTeamForm form, CancellationToken cancellationToken)
     {
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
-        string name = new(form.AsanaTeamName.Where(character => !char.IsControl(character)).ToArray());
-        name = name.Trim().CutTo(DisplayName.MAX_LENGTH);
+        string name = form.AsanaTeamName.AsPlainName(DisplayName.MAX_LENGTH);
         await db.ChangeHoldingImportAsync(async () =>
         {
             List<ProjectMapping> rows = await db.ProjectMappings.Where(row => row.TeamId == null && row.AsanaTeamName == form.AsanaTeamName).ToListAsync(cancellationToken);
@@ -91,10 +90,9 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             foreach (ProjectMapping row in rows)
                 row.ChangeTeam(team.Id);
 
-            await TellSignersAsync(new MappingAwaitingTeam(admin.Id, team.Id, rows.Count), cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAndSyncNoticesAsync(admin.Id, cancellationToken);
         });
-        return await ViewAsync(admin, cancellationToken);
+        return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
     }
 
     public async Task<AsanaMappingView> ChooseArrivalAsync(UserArrivalChoice choice, CancellationToken cancellationToken)
@@ -111,7 +109,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             user.Arrival = choice.Arrival;
             await db.SaveChangesAsync(cancellationToken);
         });
-        return await ViewAsync(admin, cancellationToken);
+        return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
     }
 
     private async Task<Person> ReadCallerAsync(CancellationToken cancellationToken)
@@ -139,53 +137,75 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         return row;
     }
 
-    /// <summary>Tells the signers of the team that as many rows as <paramref name="awaiting" /> says await them, apart from the admin who sent the rows there.</summary>
-    private async Task TellSignersAsync(MappingAwaitingTeam awaiting, CancellationToken cancellationToken)
+    /// <summary>Saves the change to the rows and makes the notices about them true to it, telling the person who made it nothing.</summary>
+    private async Task SaveAndSyncNoticesAsync(long actorId, CancellationToken cancellationToken)
     {
-        Dictionary<long, MappingSigner> signersOf = await signers.ReadAsync([awaiting.TeamId], cancellationToken);
-        Dictionary<long, int> rowsBySigner = signersOf[awaiting.TeamId].PersonIds.ToDictionary(personId => personId, _ => awaiting.Rows);
-        await notices.ProduceMappingAwaitsSignOffAsync(new MappingAwaiting(awaiting.ActorId, rowsBySigner, ShouldIncludeActor: false), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await notices.SyncAsync(actorId, isActorTold: false, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<AsanaMappingView> ViewAsync(Person caller, CancellationToken cancellationToken)
+    /// <summary>Whether <paramref name="caller" /> leads a team or signed off or sent back a row, so was or is asked to.</summary>
+    private async Task<bool> HasHadPartAsync(Person caller, CancellationToken cancellationToken) =>
+        await db.TeamMemberships.AnyAsync(membership => membership.PersonId == caller.Id && membership.Role == TeamRole.Lead, cancellationToken)
+        || await db.ProjectMappings.AnyAsync(row => row.DecidedById == caller.Id, cancellationToken);
+
+    private async Task<AsanaMappingView> ViewAsync(Person caller, AsanaMappingQuery query, CancellationToken cancellationToken)
     {
-        List<ProjectMapping> rows = await db.ProjectMappings.AsNoTracking().Include(row => row.Project).Include(row => row.Team).Include(row => row.DecidedBy)
-            .Where(row => !row.Project.IsExcluded && !row.Project.IsUnavailable)
-            .OrderBy(row => row.Project.Name).ThenBy(row => row.ProjectId).ToListAsync(cancellationToken);
+        IQueryable<ProjectMapping> shown = db.ProjectMappings.AsNoTracking().Crawled();
+        if (!caller.IsWorkspaceAdmin)
+        {
+            long[] teamIds = await ReadTeamsSignedByAsync(caller, shown, cancellationToken);
+            shown = shown.Where(row => row.TeamId != null && teamIds.Contains(row.TeamId.Value));
+        }
+
+        int projectCount = await shown.CountAsync(cancellationToken);
+        List<ProjectMapping> rows = await shown.Include(row => row.Project).Include(row => row.Team).Include(row => row.DecidedBy)
+            .OrderBy(row => row.Project.Name).ThenBy(row => row.ProjectId).Take(PagesOf(query.ProjectPages)).ToListAsync(cancellationToken);
         Dictionary<long, MappingSigner> signersOf = await signers.ReadAsync(rows.Select(row => row.TeamId).OfType<long>().Distinct().ToList(), cancellationToken);
         long[] signerIds = signersOf.Values.Where(signer => !signer.IsAdmins).SelectMany(signer => signer.PersonIds).Distinct().ToArray();
         Dictionary<long, PersonSummary> named = (await db.People.AsNoTracking().Where(person => signerIds.Contains(person.Id)).ToListAsync(cancellationToken))
             .ToDictionary(person => person.Id, PersonSummary.From);
-        List<ProjectMappingRow> views = rows.Select(row => RowOf(row, new Readers(signersOf, named, caller))).Where(view => caller.IsWorkspaceAdmin || view.CanSignOff).ToList();
+        List<ProjectMappingRow> views = rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList();
         if (!caller.IsWorkspaceAdmin)
-            return new AsanaMappingView(views, [], []);
+            return new AsanaMappingView(views, projectCount, [], [], 0);
 
-        List<UnmatchedAsanaTeam> unmatched = rows.Where(row => row is { TeamId: null, AsanaTeamName: not null }).GroupBy(row => row.AsanaTeamName!)
-            .Select(group => new UnmatchedAsanaTeam(group.Key, group.Count())).OrderBy(team => team.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        return new AsanaMappingView(views, unmatched, await ReadUsersAsync(cancellationToken));
+        List<UnmatchedAsanaTeam> unmatched = (await shown.Where(row => row.TeamId == null && row.AsanaTeamName != null).GroupBy(row => row.AsanaTeamName!)
+                .Select(group => new UnmatchedAsanaTeam(group.Key, group.Count())).ToListAsync(cancellationToken))
+            .OrderBy(team => team.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return new AsanaMappingView(views, projectCount, unmatched, await ReadUsersAsync(query, cancellationToken), await db.AsanaUsers.CountAsync(cancellationToken));
     }
 
-    private static ProjectMappingRow RowOf(ProjectMapping row, Readers readers)
+    /// <summary>The teams among those of <paramref name="rows" /> whose rows <paramref name="caller" /> signs.</summary>
+    private async Task<long[]> ReadTeamsSignedByAsync(Person caller, IQueryable<ProjectMapping> rows, CancellationToken cancellationToken)
     {
-        (Dictionary<long, MappingSigner> signersOf, Dictionary<long, PersonSummary> named, Person caller) = readers;
+        List<long> teamIds = await rows.Where(row => row.TeamId != null).Select(row => row.TeamId!.Value).Distinct().ToListAsync(cancellationToken);
+        Dictionary<long, MappingSigner> signersOf = await signers.ReadAsync(teamIds, cancellationToken);
+        return signersOf.Where(pair => pair.Value.PersonIds.Contains(caller.Id)).Select(pair => pair.Key).ToArray();
+    }
+
+    private static int PagesOf(int pages) => Math.Clamp(pages, 1, AsanaMappingQuery.MAX_PAGES) * AsanaMappingQuery.PAGE_SIZE;
+
+    private static ProjectMappingRow RowOf(ProjectMapping row, SigningContext context)
+    {
+        (Dictionary<long, MappingSigner> signersOf, Dictionary<long, PersonSummary> named, Person caller) = context;
         MappingSigner? signer = row.TeamId is { } teamId ? signersOf[teamId] : null;
         IReadOnlyList<PersonSummary> leads = signer is { IsAdmins: false } ? signer.Value.PersonIds.Select(id => named[id]).OrderBy(lead => lead.Name, StringComparer.CurrentCultureIgnoreCase).ToList() : [];
         return ProjectMappingRow.From(row, new MappingRowSigners(leads, signer is { IsAdmins: true }, signer?.PersonIds.Contains(caller.Id) ?? false));
     }
 
-    private async Task<IReadOnlyList<AsanaUserRow>> ReadUsersAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<AsanaUserRow>> ReadUsersAsync(AsanaMappingQuery query, CancellationToken cancellationToken)
     {
         var joined = await (from user in db.AsanaUsers.AsNoTracking()
                             join person in db.People.AsNoTracking() on user.Email equals person.Email into matches
                             from person in matches.DefaultIfEmpty()
                             orderby user.Name, user.Id
                             select new { User = user, Person = person })
+            .Take(PagesOf(query.UserPages))
             .ToListAsync(cancellationToken);
         return joined.Select(row => AsanaUserRow.From(row.User, row.Person)).ToList();
     }
 
-    private readonly record struct MappingAwaitingTeam(long ActorId, long TeamId, int Rows);
-
     /// <summary>What a row's view reads besides the row: who signs each team, the signers by name and the caller.</summary>
-    private readonly record struct Readers(Dictionary<long, MappingSigner> SignersOf, Dictionary<long, PersonSummary> Named, Person Caller);
+    private readonly record struct SigningContext(Dictionary<long, MappingSigner> SignersOf, Dictionary<long, PersonSummary> Named, Person Caller);
 }

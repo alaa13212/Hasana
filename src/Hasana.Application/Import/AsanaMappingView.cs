@@ -1,4 +1,7 @@
 namespace Hasana.Application.Import;
 
-/// <summary>The mapping as its page shows it to the caller: one row for each crawled project, the Asana teams still without a Hasana team, and the People table.</summary>
-public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects, IReadOnlyList<UnmatchedAsanaTeam> UnmatchedTeams, IReadOnlyList<AsanaUserRow> Users);
+/// <summary>
+///     The mapping as its page shows it to the caller: the first rows of the crawled projects, of which there are <paramref name="ProjectCount" />, the Asana teams still without a
+///     Hasana team, and the first rows of the People table, of which there are <paramref name="UserCount" />.
+/// </summary>
+public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects, int ProjectCount, IReadOnlyList<UnmatchedAsanaTeam> UnmatchedTeams, IReadOnlyList<AsanaUserRow> Users, int UserCount);

@@ -3750,6 +3750,12 @@
   <data name="AsanaMappingNoProjects" xml:space="preserve">
     <value>لا يوجد مشروع مجلوب ينتظر الربط.</value>
   </data>
+  <data name="AsanaMappingLeadNothing" xml:space="preserve">
+    <value>لا شيء ينتظر موافقتك الآن.</value>
+  </data>
+  <data name="AsanaShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
+  </data>
   <data name="AsanaChooseTeam" xml:space="preserve">
     <value>اختر فريقًا</value>
   </data>
@@ -3769,7 +3775,7 @@
     <value>اختر فريقًا قبل أن تمكن الموافقة عليه.</value>
   </data>
   <data name="AsanaAsanaTeam" xml:space="preserve">
-    <value>فريق {0}: {1}</value>
+    <value>فريق {0}</value>
   </data>
   <data name="AsanaSignOff" xml:space="preserve">
     <value>وافق</value>

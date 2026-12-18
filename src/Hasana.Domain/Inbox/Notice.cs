@@ -43,8 +43,8 @@ public sealed record Notice
     /// <summary>How many rows of the Asana project mapping await the recipient; null for any other kind.</summary>
     public int? MappingRows { get; init; }
 
-    /// <summary>The name of the Asana project whose row was sent back; null for any other kind.</summary>
-    public string? ProjectName { get; init; }
+    /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
+    public long? AsanaProjectId { get; init; }
 
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>
     public NoticeStake StakeOf(long personId) =>

@@ -49,7 +49,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "art studio"), ("1003", "Lobby", "Lobby crew"), ("1004", "Loose", null));
         await _crawl.CrawlAsync();
 
-        AsanaMappingView view = await Mapping.GetAsync(Ct);
+        AsanaMappingView view = await Mapping.GetAsync(new AsanaMappingQuery(), Ct);
 
         Assert.Equal([("Lobby", "Lobby crew", null), ("Loose", null, null), ("Old site", "art studio", "Art"), ("Spring release", "Art", "Art")],
             view.Projects.Select(row => (row.ProjectName, row.AsanaTeamName, row.TeamName)));
@@ -68,7 +68,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         await _crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = chosen.Projects.Single(project => project.Name == "Old site").Id }, Ct);
         await _crawl.CrawlAgainAsync();
 
-        Assert.Equal(["Spring release"], (await Mapping.GetAsync(Ct)).Projects.Select(row => row.ProjectName));
+        Assert.Equal(["Spring release"], (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Projects.Select(row => row.ProjectName));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     {
         _crawl.Offer(("1001", "Spring release", "Art"));
         await _crawl.CrawlAsync();
-        long project = ProjectId(await Mapping.GetAsync(Ct), "Spring release");
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
         ChangeSignal onAdmin = new();
         await using IAsyncDisposable adminWatch = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(LiveItem.ImportMapping, onAdmin.SignalAsync);
         ChangeSignal onLead = new();
@@ -113,14 +113,14 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Games"));
         await _crawl.CrawlAsync();
 
-        AsanaMappingView ofLead = await Of(_lead).GetAsync(Ct);
+        AsanaMappingView ofLead = await Of(_lead).GetAsync(new AsanaMappingQuery(), Ct);
 
         Assert.Equal(["Spring release"], ofLead.Projects.Select(row => row.ProjectName));
         Assert.Empty(ofLead.UnmatchedTeams);
         Assert.Empty(ofLead.Users);
         Assert.True(ofLead.Projects.Single().CanSignOff);
         Assert.Equal(["Lina Haddad"], ofLead.Projects.Single().Signers.Select(signer => signer.Name));
-        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Of(_member).GetAsync(Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Of(_member).GetAsync(new AsanaMappingQuery(), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.NotMappingSigner, () => Of(_member).SignOffAsync(new ProjectSignOff { ProjectId = ProjectId(ofLead, "Spring release") }, Ct));
     }
 
@@ -129,7 +129,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     {
         _crawl.Offer(("1001", "Spring release", "Art"));
         await _crawl.CrawlAsync();
-        long project = ProjectId(await Mapping.GetAsync(Ct), "Spring release");
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
 
         AsanaMappingView signed = await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = project }, Ct);
 
@@ -141,7 +141,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         row = changed.Projects.Single();
         Assert.Equal(("Games", MappingSignOff.Awaiting, null), (row.TeamName, row.SignOff, row.DecidedBy));
         Assert.True(row.IsSignedByAdmins);
-        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Of(_lead).GetAsync(Ct));
+        Assert.Empty((await Of(_lead).GetAsync(new AsanaMappingQuery(), Ct)).Projects);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     {
         _crawl.Offer(("1001", "Spring release", "Art"));
         await _crawl.CrawlAsync();
-        long project = ProjectId(await Mapping.GetAsync(Ct), "Spring release");
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingSendBackNote, () => Of(_lead).SendBackAsync(new ProjectSendBack { ProjectId = project, Note = " " }, Ct));
 
         AsanaMappingView sent = await Of(_lead).SendBackAsync(new ProjectSendBack { ProjectId = project, Note = "This belongs to Games" }, Ct);
@@ -163,6 +163,8 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         AsanaMappingView moved = await Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = _games }, Ct);
 
         Assert.Equal((MappingSignOff.Awaiting, null), (moved.Projects.Single().SignOff, moved.Projects.Single().Note));
+        Assert.Empty(await SentBackToAsync(_workspace.Admin));
+        Assert.Empty(await SentBackToAsync(_secondAdmin));
     }
 
     [Fact]
@@ -170,7 +172,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     {
         _crawl.Offer(("1001", "Spring release", "Concept"), ("1002", "Old site", "Games"), ("1003", "Lobby", "Lobby crew"));
         await _crawl.CrawlAsync();
-        AsanaMappingView view = await Mapping.GetAsync(Ct);
+        AsanaMappingView view = await Mapping.GetAsync(new AsanaMappingQuery(), Ct);
 
         ProjectMappingRow underLead = view.Projects.Single(row => row.ProjectName == "Spring release");
         ProjectMappingRow leadless = view.Projects.Single(row => row.ProjectName == "Old site");
@@ -194,7 +196,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     {
         _crawl.Offer(("1001", "Spring release", "Art"));
         await _crawl.CrawlAsync();
-        long project = ProjectId(await Mapping.GetAsync(Ct), "Spring release");
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
         await Of(_lead).SendBackAsync(new ProjectSendBack { ProjectId = project, Note = "Wrong team" }, Ct);
 
         AsanaMappingView signed = await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = project }, Ct);
@@ -213,9 +215,9 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal([1], await AwaitingAsync(_secondAdmin));
         Assert.Empty(await AwaitingAsync(_member));
 
-        await Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = ProjectId(await Mapping.GetAsync(Ct), "Lobby"), TeamId = _art }, Ct);
+        await Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Lobby"), TeamId = _art }, Ct);
 
-        Assert.Equal([1, 2], await AwaitingAsync(_lead));
+        Assert.Equal([3], await AwaitingAsync(_lead));
     }
 
     [Fact]
@@ -224,7 +226,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         _crawl.Offer(("1001", "Spring release", "Lobby crew"), ("1002", "Old site", "Lobby crew"), ("1003", "Pong", "Games"));
         await _crawl.CrawlAsync();
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAsanaTeam, () => Mapping.CreateTeamAsync(new NewMappedTeamForm { AsanaTeamName = "Games" }, Ct));
-        Assert.Equal(2, (await Mapping.GetAsync(Ct)).UnmatchedTeams.Single().Projects);
+        Assert.Equal(2, (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).UnmatchedTeams.Single().Projects);
 
         AsanaMappingView view = await Mapping.CreateTeamAsync(new NewMappedTeamForm { AsanaTeamName = "Lobby crew" }, Ct);
 
@@ -235,7 +237,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Null(team.ParentId);
         Assert.False(await db.TeamMemberships.AnyAsync(membership => membership.TeamId == team.Id, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAsanaTeam, () => Mapping.CreateTeamAsync(new NewMappedTeamForm { AsanaTeamName = "Lobby crew" }, Ct));
-        Assert.Equal([2], (await AwaitingAsync(_secondAdmin)).Where(rows => rows == 2));
+        Assert.Equal([3], await AwaitingAsync(_secondAdmin));
     }
 
     [Fact]
@@ -248,7 +250,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         _crawl.Staff([("601", "Lina", _lead.Email.ToUpperInvariant()), ("602", "Hana", gone.Email), ("603", "New Person", "new.person@alnoor.example")]);
         await _crawl.CrawlAsync();
 
-        IReadOnlyList<AsanaUserRow> users = (await Mapping.GetAsync(Ct)).Users;
+        IReadOnlyList<AsanaUserRow> users = (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Users;
 
         AsanaUserRow lina = users.Single(user => user.Name == "Lina");
         Assert.Equal(("Lina Haddad", null, false), (lina.Joins!.Name, lina.Arrival, lina.CanChoose));
@@ -269,7 +271,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
             """{"data":[{"user":{"gid":"602"},"is_active":true,"is_guest":true},{"user":{"gid":"603"},"is_active":false,"is_guest":false}]}""");
         await _crawl.CrawlAsync();
 
-        IReadOnlyList<AsanaUserRow> users = (await Mapping.GetAsync(Ct)).Users;
+        IReadOnlyList<AsanaUserRow> users = (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Users;
 
         Assert.Equal([("Guest", PersonArrival.Deactivated, true), ("Leaver", PersonArrival.Deactivated, true), ("Member", PersonArrival.AwaitsInvite, true), ("Nameless", PersonArrival.Deactivated, false)],
             users.Select(user => (user.Name, user.Arrival!.Value, user.CanChoose)));
@@ -297,7 +299,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         _crawl.Staff([("601", "Member", "member@alnoor.example")]);
         await _crawl.CrawlAsync();
 
-        Assert.Equal(PersonArrival.AwaitsSignIn, (await Mapping.GetAsync(Ct)).Users.Single().Arrival);
+        Assert.Equal(PersonArrival.AwaitsSignIn, (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Users.Single().Arrival);
     }
 
     [Fact]
@@ -306,7 +308,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         _crawl.Offer(("1001", "Spring release", "Art"));
         _crawl.Staff([("601", "Member", "member@alnoor.example")]);
         await _crawl.CrawlAsync();
-        AsanaMappingView first = await Mapping.GetAsync(Ct);
+        AsanaMappingView first = await Mapping.GetAsync(new AsanaMappingQuery(), Ct);
         await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = ProjectId(first, "Spring release") }, Ct);
         await Mapping.ChooseArrivalAsync(new UserArrivalChoice { UserId = first.Users.Single().UserId, Arrival = PersonArrival.Deactivated }, Ct);
 
@@ -314,10 +316,10 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         _crawl.Staff([("601", "Member", "member@alnoor.example"), ("602", "Newcomer", "newcomer@alnoor.example")]);
         await _crawl.CrawlAgainAsync();
 
-        AsanaMappingView again = await Mapping.GetAsync(Ct);
+        AsanaMappingView again = await Mapping.GetAsync(new AsanaMappingQuery(), Ct);
         Assert.Equal([("Old site", "Art", MappingSignOff.Awaiting), ("Spring release", "Art", MappingSignOff.SignedOff)], again.Projects.Select(row => (row.ProjectName, row.TeamName, row.SignOff)));
         Assert.Equal([("Member", PersonArrival.Deactivated), ("Newcomer", PersonArrival.AwaitsInvite)], again.Users.Select(user => (user.Name, user.Arrival!.Value)));
-        Assert.Equal([1, 1], await AwaitingAsync(_lead));
+        Assert.Equal([1], await AwaitingAsync(_lead));
     }
 
     [Fact]
@@ -325,13 +327,13 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     {
         _crawl.Offer(("1001", "Spring release", "Art"));
         await _crawl.CrawlAsync();
-        long project = ProjectId(await Mapping.GetAsync(Ct), "Spring release");
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
 
         Task signing = Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = project }, Ct);
         Task changing = Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = _games }, Ct);
         await Task.WhenAll(signing.ContinueWith(_ => { }, Ct), changing);
 
-        ProjectMappingRow row = (await Mapping.GetAsync(Ct)).Projects.Single();
+        ProjectMappingRow row = (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Projects.Single();
         Assert.Equal(("Games", MappingSignOff.Awaiting), (row.TeamName, row.SignOff));
     }
 
@@ -339,7 +341,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     public async Task Choosing_a_team_that_does_not_exist_or_a_row_that_does_not_exist_is_refused()
     {
         await CrawlOneAsync();
-        long project = ProjectId(await Mapping.GetAsync(Ct), "Spring release");
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = TestWorkspace.UNKNOWN_ID }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project }, Ct));
@@ -356,9 +358,98 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
 
         await _crawl.Import.ChooseWorkspaceAsync(new AsanaWorkspaceChoice { Gid = "200" }, Ct);
 
-        AsanaMappingView view = await Mapping.GetAsync(Ct);
+        AsanaMappingView view = await Mapping.GetAsync(new AsanaMappingQuery(), Ct);
         Assert.Empty(view.Projects);
         Assert.Empty(view.Users);
+    }
+
+    [Fact]
+    public async Task A_lead_keeps_one_notice_that_counts_the_rows_awaiting_them_now_and_loses_it_when_none_do()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Art"), ("1003", "Pong", "Art"));
+        await _crawl.CrawlAsync();
+        AsanaMappingView view = await Mapping.GetAsync(new AsanaMappingQuery(), Ct);
+        Assert.Equal([3], await AwaitingAsync(_lead));
+
+        await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = ProjectId(view, "Spring release") }, Ct);
+        Assert.Equal([2], await AwaitingAsync(_lead));
+
+        await Of(_lead).SendBackAsync(new ProjectSendBack { ProjectId = ProjectId(view, "Old site"), Note = "Wrong team" }, Ct);
+        Assert.Equal([1], await AwaitingAsync(_lead));
+
+        await Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = ProjectId(view, "Pong"), TeamId = _games }, Ct);
+        Assert.Empty(await AwaitingAsync(_lead));
+        Assert.Equal(["Old site"], await SentBackToAsync(_workspace.Admin));
+
+        await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = ProjectId(view, "Old site") }, Ct);
+        Assert.Empty(await SentBackToAsync(_workspace.Admin));
+
+        await Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = ProjectId(view, "Pong"), TeamId = _art }, Ct);
+        Assert.Equal([1], await AwaitingAsync(_lead));
+    }
+
+    [Fact]
+    public async Task A_sent_back_row_sent_back_again_leaves_one_notice_for_each_admin()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        await _crawl.CrawlAsync();
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
+
+        await Of(_lead).SendBackAsync(new ProjectSendBack { ProjectId = project, Note = "One" }, Ct);
+        await Of(_lead).SendBackAsync(new ProjectSendBack { ProjectId = project, Note = "Two" }, Ct);
+
+        Assert.Equal(["Spring release"], await SentBackToAsync(_workspace.Admin));
+        Assert.Equal(["Spring release"], await SentBackToAsync(_secondAdmin));
+    }
+
+    [Fact]
+    public async Task A_lead_whose_rows_all_went_to_another_team_sees_an_empty_page_and_may_still_watch_it_while_a_stranger_may_not()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        await _crawl.CrawlAsync();
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
+        await Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = _games }, Ct);
+
+        AsanaMappingView view = await Of(_lead).GetAsync(new AsanaMappingQuery(), Ct);
+
+        Assert.Equal((0, 0), (view.Projects.Count, view.ProjectCount));
+        await using HubConnection lead = _workspace.Server.Connect(_lead.Browser);
+        await lead.StartAsync(Ct);
+        await lead.InvokeAsync(LiveUpdateMessages.WATCH, LiveItem.ImportMapping, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Of(_member).GetAsync(new AsanaMappingQuery(), Ct));
+    }
+
+    [Fact]
+    public async Task A_person_who_signed_a_row_may_open_the_page_after_they_stop_leading()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        await _crawl.CrawlAsync();
+        long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
+        await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = project }, Ct);
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            await db.TeamMemberships.Where(membership => membership.PersonId == _lead.Id).ExecuteUpdateAsync(set => set.SetProperty(membership => membership.Role, TeamRole.Member), Ct);
+
+        AsanaMappingView view = await Of(_lead).GetAsync(new AsanaMappingQuery(), Ct);
+
+        Assert.Empty(view.Projects);
+    }
+
+    [Fact]
+    public async Task The_project_rows_and_the_people_table_come_a_page_at_a_time_and_a_lead_reads_only_their_own_rows()
+    {
+        _crawl.Offer(Enumerable.Range(0, AsanaMappingQuery.PAGE_SIZE + 1).Select(index => ($"{2000 + index}", $"Project {index:000}", (string?)(index == 0 ? "Games" : "Art"))).ToArray());
+        _crawl.Staff(Enumerable.Range(0, AsanaMappingQuery.PAGE_SIZE + 1).Select(index => ($"{700 + index}", $"User {index:000}", (string?)$"user{index}@alnoor.example")).ToArray());
+        await _crawl.CrawlAsync();
+
+        AsanaMappingView first = await Mapping.GetAsync(new AsanaMappingQuery(), Ct);
+        AsanaMappingView second = await Mapping.GetAsync(new AsanaMappingQuery { ProjectPages = 2, UserPages = 2 }, Ct);
+        AsanaMappingView ofLead = await Of(_lead).GetAsync(new AsanaMappingQuery(), Ct);
+
+        Assert.Equal((AsanaMappingQuery.PAGE_SIZE, AsanaMappingQuery.PAGE_SIZE + 1, AsanaMappingQuery.PAGE_SIZE, AsanaMappingQuery.PAGE_SIZE + 1),
+            (first.Projects.Count, first.ProjectCount, first.Users.Count, first.UserCount));
+        Assert.Equal((AsanaMappingQuery.PAGE_SIZE + 1, AsanaMappingQuery.PAGE_SIZE + 1), (second.Projects.Count, second.Users.Count));
+        Assert.Equal((AsanaMappingQuery.PAGE_SIZE, AsanaMappingQuery.PAGE_SIZE, 0), (ofLead.Projects.Count, ofLead.ProjectCount, ofLead.Users.Count));
+        Assert.DoesNotContain(ofLead.Projects, row => row.ProjectName == "Project 000");
     }
 
     private async Task CrawlOneAsync()
@@ -380,10 +471,10 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     /// <summary>The projects whose rows were sent back that <paramref name="member" /> was told of.</summary>
-    private async Task<IReadOnlyList<string?>> SentBackToAsync(TestWorkspace.Member member)
+    private async Task<IReadOnlyList<string>> SentBackToAsync(TestWorkspace.Member member)
     {
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        return await db.InboxItems.Where(item => item.RecipientId == member.Id && item.Kind == NoticeKind.MappingSentBack).Select(item => item.ProjectName).ToListAsync(Ct);
+        return await db.InboxItems.Where(item => item.RecipientId == member.Id && item.Kind == NoticeKind.MappingSentBack).Select(item => item.AsanaProject!.Name).ToListAsync(Ct);
     }
 
     private async Task<IReadOnlyList<InboxItemView>> NoticesAsync(TestWorkspace.Member member, NoticeKind kind) =>

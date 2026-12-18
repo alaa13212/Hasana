@@ -26,7 +26,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 FileName = notice.FileName,
                 RefusedItems = notice.RefusedItems,
                 MappingRows = notice.MappingRows,
-                ProjectName = notice.ProjectName,
+                AsanaProjectId = notice.AsanaProjectId,
                 CreatedAt = notice.At,
             });
         }
