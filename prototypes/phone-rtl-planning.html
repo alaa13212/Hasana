@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. "Phone width and right to left for portfolios, Overview and status updates" (alaa13212/Hasana#194).
+     Three variants (A, B, C) of the portfolio page, project Overview, status update composer and history,
+     Project settings and the Decisions tab. The bottom bar switches variant, screen, language, phone width
+     and the direction of progress bars. Mock data, in memory only: every change resets on reload. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone and RTL prototype</title>
+<style>
+:root{
+  --b100:oklch(100% 0 0);--b200:oklch(97.2% 0.003 160);--b300:oklch(91.5% 0.004 160);--fg:oklch(24% 0.012 250);
+  --muted:oklch(52% 0.01 250);--primary:oklch(47% 0.085 172);--neutral:oklch(25% 0.012 250);--accent:oklch(70% 0.15 62);
+  --on:oklch(55% 0.13 150);--on-s:oklch(95% 0.04 150);--risk:oklch(62% 0.14 75);--risk-s:oklch(95% 0.06 85);
+  --off:oklch(57% 0.19 25);--off-s:oklch(94% 0.04 25);--hold:oklch(58% 0.12 250);--hold-s:oklch(95% 0.03 250);
+  --done:oklch(50% 0.09 172);--done-s:oklch(95% 0.03 172);--drop:oklch(55% 0.01 250);--drop-s:oklch(94% 0.005 250);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--b200);color:var(--fg);font:14px/1.45 "Segoe UI","Noto Sans Arabic",Tahoma,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.stage{display:flex;justify-content:center;min-height:100vh;padding-bottom:96px}
+.app{display:flex;width:100%;min-height:100vh;background:var(--b200);position:relative}
+.phone .app{width:390px;min-height:800px;height:800px;margin-top:16px;border:8px solid var(--neutral);border-radius:28px;overflow:hidden}
+.side{width:210px;flex:none;padding:12px;border-inline-end:1px solid var(--b300)}
+.phone .side{display:none}
+.brand{font-weight:700;display:flex;gap:6px;align-items:center;margin:4px 6px 14px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);display:inline-block}
+.side h6{margin:12px 6px 4px;font-size:12px;color:var(--muted);font-weight:500}
+.side a{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:6px;color:inherit;text-decoration:none;cursor:pointer}
+.side a.on{background:var(--b100);box-shadow:inset 3px 0 var(--primary);font-weight:600}
+[dir=rtl] .side a.on{box-shadow:inset -3px 0 var(--primary)}
+.sq{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--b300);background:var(--b100)}
+.create{background:var(--neutral);color:#fff;border:0;border-radius:999px;padding:4px 12px;font-weight:600}
+.search{flex:1;max-width:320px;border:1px solid var(--b300);border-radius:999px;padding:4px 12px;color:var(--muted);background:var(--b200)}
+.who{margin-inline-start:auto;font-size:13px;color:var(--muted)}
+.phone .search,.phone .who{display:none}
+.burger{display:none;border:0;background:none;font-size:18px}
+.phone .burger{display:inline-block}
+.head{padding:12px 18px 0;background:var(--b100)}
+.phone .head{padding:10px 12px 0}
+.crumb{font-size:12px;color:var(--muted)}
+.head h1{margin:2px 0 6px;font-size:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.phone .head h1{font-size:18px}
+.tile{width:26px;height:26px;border-radius:6px;background:var(--primary);color:#fff;display:inline-grid;place-items:center;font-size:13px;flex:none}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs span{padding:6px 10px;border-bottom:2px solid transparent;color:var(--muted);white-space:nowrap;cursor:pointer}
+.tabs span.on{border-color:var(--neutral);color:var(--fg);font-weight:600}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 18px;border-bottom:1px solid var(--b300);background:var(--b100)}
+.phone .toolbar{padding:8px 12px}
+.chip{border:1px solid var(--b300);background:var(--b100);border-radius:6px;padding:3px 9px;font-size:13px;white-space:nowrap}
+.chip.on{background:var(--neutral);color:#fff;border-color:var(--neutral)}
+.body{flex:1;overflow:auto;position:relative}
+.pad{padding:14px 18px}
+.phone .pad{padding:10px 12px}
+.muted{color:var(--muted)}.small{font-size:12px}
+.av{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-on{background:var(--on-s);color:var(--on)}.s-risk{background:var(--risk-s);color:var(--risk)}.s-off{background:var(--off-s);color:var(--off)}
+.s-hold{background:var(--hold-s);color:var(--hold)}.s-complete{background:var(--done-s);color:var(--done)}.s-dropped{background:var(--drop-s);color:var(--drop)}
+.latemark{font-size:11px;font-weight:700;color:var(--off);border:1px solid var(--off);border-radius:4px;padding:0 4px;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:var(--b300);overflow:hidden;display:flex;min-width:48px}
+.bar b{display:block;background:var(--primary);height:100%}
+.ltrbars .bar{direction:ltr}
+.btn{border:1px solid var(--b300);background:var(--b100);border-radius:6px;padding:4px 10px;font-size:13px}
+.btn.pri{background:var(--neutral);color:#fff;border-color:var(--neutral)}
+.btn.danger{color:var(--off);border-color:var(--off)}
+.lnk{color:var(--primary);cursor:pointer;text-decoration:underline}
+.card{background:var(--b100);border:1px solid var(--b300);border-radius:10px;padding:12px;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.mirror{display:inline-block}
+[dir=rtl] .mirror{transform:scaleX(-1)}
+.num{font-variant-numeric:tabular-nums}
+
+/* portfolio table */
+.ptable{border-collapse:separate;border-spacing:0;min-width:max-content;width:100%;background:var(--b100)}
+.ptable th,.ptable td{border-bottom:1px solid var(--b300);padding:7px 10px;text-align:start;white-space:nowrap;font-weight:400;vertical-align:middle}
+.ptable th{position:sticky;top:0;z-index:2;background:var(--b200);font-size:12px;color:var(--muted)}
+.ptable .nm{position:sticky;inset-inline-start:0;z-index:1;background:var(--b100);border-inline-end:1px solid var(--b300);min-width:190px}
+.phone .ptable .nm{min-width:150px;max-width:150px;white-space:normal}
+.ptable th.nm{z-index:3;background:var(--b200)}
+.ptable tr.child td{background:var(--b200)}
+.ptable tr.child .nm{padding-inline-start:28px;background:var(--b200)}
+.rollup{display:inline-flex;gap:4px;align-items:center}
+.rollup i{font-style:normal;font-size:11px;font-weight:700;border-radius:4px;padding:0 5px}
+.tw{display:inline-block;transition:transform .15s}
+.tw.open{transform:rotate(90deg)}
+[dir=rtl] .tw{transform:scaleX(-1)}
+[dir=rtl] .tw.open{transform:rotate(90deg)}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--hold-s);border:1px solid oklch(85% 0.04 250);border-radius:8px;padding:8px 12px;margin:10px 18px}
+.phone .banner{margin:8px 12px}
+.banner .rows{display:flex;flex-direction:column;gap:4px;width:100%}
+.banner .row{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--b100);border-radius:6px;padding:5px 8px;font-size:13px}
+
+/* B cards */
+.pcard{background:var(--b100);border:1px solid var(--b300);border-radius:10px;padding:10px 12px;margin:0 0 8px}
+.pcard .t{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pcard .t b{font-size:14.5px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 14px;margin-top:8px;font-size:12.5px}
+.summary .k{color:var(--muted);font-size:11.5px;display:block}
+.pcard details{margin-top:6px;font-size:12.5px}
+.pcard summary{color:var(--muted);cursor:pointer}
+.sumhead{background:var(--b100);border:1px solid var(--b300);border-radius:10px;padding:10px 12px;margin:10px 0 0}
+
+/* C compact */
+.crow{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--b300);background:var(--b100)}
+.crow .l{flex:1;min-width:0}
+.crow .l b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow .r{text-align:end;font-size:12.5px;flex:none}
+.chev{color:var(--muted)}
+
+/* overview */
+.ov{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+.phone .ov,.narrow .ov{grid-template-columns:1fr}
+.upd .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.upd h4{margin:6px 0 2px;font-size:13px}
+.upd p{margin:0 0 4px}
+.snap{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);border-top:1px dashed var(--b300);margin-top:8px;padding-top:6px}
+.hist{border-inline-start:2px solid var(--b300);margin-inline-start:6px;padding-inline-start:12px}
+.hist .it{position:relative;margin:0 0 10px;font-size:13px}
+.hist .it::before{content:"";position:absolute;inset-inline-start:-18px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--b300);border:2px solid var(--b100)}
+.ms{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13px}
+.dia{width:10px;height:10px;transform:rotate(45deg);background:var(--neutral);flex:none}
+.dia.ok{background:var(--on)}.dia.late{background:var(--off)}
+.acc{border:1px solid var(--b300);border-radius:10px;background:var(--b100);margin-bottom:8px;overflow:hidden}
+.acc>.ah{display:flex;gap:8px;align-items:center;padding:10px 12px;cursor:pointer}
+.acc>.ah b{flex:1}
+.acc>.ah .s{font-size:12px;color:var(--muted)}
+.acc>.ab{padding:0 12px 12px}
+.count{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+
+/* sheet and full page */
+.scrim{position:absolute;inset:0;background:#0004;z-index:30}
+.sheet{position:absolute;z-index:31;background:var(--b100);box-shadow:0 -8px 24px #0003;overflow:auto;padding:14px}
+.sheet.bottom{inset:auto 0 0 0;max-height:88%;border-radius:14px 14px 0 0}
+.sheet.full{inset:0;border-radius:0}
+.sheet.dialog{top:50%;left:50%;transform:translate(-50%,-50%);width:560px;max-height:90%;border-radius:12px}
+.sheet .sh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sheet .sh b{flex:1;font-size:15px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--b300);margin:-6px auto 10px}
+.field{margin:0 0 10px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.field input,.field textarea,.field select{width:100%;border:1px solid var(--b300);border-radius:6px;padding:6px 8px;background:var(--b100)}
+.field textarea{min-height:64px}
+.statusgrid{display:flex;flex-wrap:wrap;gap:6px}
+.statusgrid button{border:1px solid var(--b300);background:var(--b100);border-radius:999px;padding:3px 10px;font-size:12.5px}
+.statusgrid button.on{outline:2px solid var(--neutral)}
+.foot{display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:-14px;background:var(--b100);padding:10px 0 0}
+
+/* settings */
+.set h2{font-size:15px;margin:16px 0 6px}
+.set .sec{background:var(--b100);border:1px solid var(--b300);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.listnav{background:var(--b100);border:1px solid var(--b300);border-radius:10px;overflow:hidden}
+.listnav div{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;border-bottom:1px solid var(--b300);cursor:pointer}
+.listnav div:last-child{border-bottom:0}
+.setcols{display:grid;grid-template-columns:200px 1fr;gap:14px}
+.phone .setcols{grid-template-columns:1fr}
+.ro{font-size:12px;color:var(--muted);font-style:italic}
+
+/* decisions */
+.dec{background:var(--b100);border:1px solid var(--b300);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.dec .w{font-weight:600}
+.dec .m{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.tag{font-size:11px;border:1px solid var(--b300);border-radius:999px;padding:0 7px}
+.dtable{width:100%;border-collapse:collapse;background:var(--b100)}
+.dtable td,.dtable th{border-bottom:1px solid var(--b300);padding:8px 10px;text-align:start;font-size:13px}
+.dtable th{font-size:12px;color:var(--muted);font-weight:400;background:var(--b200)}
+.folded{opacity:.6}
+
+/* prototype bar */
+.pbar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:999;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;
+  background:#111;color:#fff;border-radius:14px;padding:7px 10px;box-shadow:0 6px 24px #0006;font:12.5px system-ui,sans-serif;max-width:96vw;direction:ltr}
+.pbar button{background:#2a2a2a;color:#fff;border:0;border-radius:7px;padding:4px 9px}
+.pbar button.on{background:#fff;color:#111;font-weight:700}
+.pbar .sep{width:1px;height:18px;background:#444;margin:0 3px}
+.pbar .lbl{font-weight:700;min-width:150px;text-align:center}
+.note{background:oklch(96% 0.04 95);border:1px dashed oklch(75% 0.1 90);border-radius:8px;padding:6px 10px;font-size:12px;margin:8px 18px}
+.phone .note{margin:8px 12px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const VARIANTS={A:"A (Scroll the table)",B:"B (Summary cards)",C:"C (Compact rows)"};
+const SCREENS=[["portfolio","Portfolio"],["overview","Overview"],["status","Status update"],["settings","Project settings"],["decisions","Decisions"]];
+const q=new URLSearchParams(location.search);
+const S={v:q.get("variant")||"A",screen:q.get("screen")||"portfolio",lang:q.get("lang")||"en",phone:q.get("phone")!=="0",
+  bars:q.get("bars")||"page",open:{live:false},showDone:false,sheet:null,setSec:null,acc:{status:true},field:"target",privOpen:false,drill:null};
+function sync(){const p=new URLSearchParams({variant:S.v,screen:S.screen,lang:S.lang,phone:S.phone?"1":"0",bars:S.bars});history.replaceState(null,"","?"+p)}
+
+const AR={"Portfolio":"المحفظة","Overview":"نظرة عامة","Status update":"تحديث الحالة","Project settings":"إعدادات المشروع","Decisions":"القرارات",
+"Create":"إنشاء","Search":"بحث","My tasks":"مهامي","Inbox":"الوارد","Teams":"الفرق","Projects":"المشاريع","Portfolios":"المحافظ",
+"Name":"الاسم","Status":"الحالة","Owning team":"الفريق المالك","Project owner":"مالك المشروع","Target finish":"موعد الإنهاء المستهدف",
+"Milestones":"المعالم","Late tasks":"مهام متأخرة","Last update":"آخر تحديث","Quarter":"الربع","Budget":"الميزانية",
+"On track":"على المسار","At risk":"معرّض للخطر","Off track":"خارج المسار","On hold":"معلّق","Complete":"مكتمل","Dropped":"ملغى",
+"Status late":"الحالة متأخرة","Show completed":"عرض المكتملة","Add work":"إضافة عمل","Columns":"الأعمدة","Filter":"تصفية",
+"Private project":"مشروع خاص","Private portfolio":"محفظة خاصة","Request access":"طلب الوصول",
+"You don't have access to 2 items":"ليس لديك وصول إلى عنصرين","Show":"عرض","Hide":"إخفاء",
+"open tasks":"مهمة مفتوحة","oldest":"الأقدم","days":"يومًا","in":"خلال","Backlog health":"صحة قائمة الأعمال",
+"latest finish":"آخر إنهاء","Showing":"المعروض","More fields":"حقول أخرى","Start":"البدء","Waiting in Intake":"بانتظار الاستقبال",
+"List":"قائمة","Board":"لوحة","Timeline":"الجدول الزمني","Workload":"عبء العمل","Progress":"التقدم",
+"Description":"الوصف","Project roles":"أدوار المشروع","Key resources":"الموارد الأساسية","Dates":"التواريخ","first":"الأول",
+"Latest status":"آخر حالة","Status history":"سجل الحالة","Post update":"نشر تحديث","What's next":"الخطوات التالية","Current progress":"التقدم الحالي",
+"Latest decisions":"أحدث القرارات","See all":"عرض الكل","In portfolios":"ضمن المحافظ","Waiting":"بالانتظار","In review":"قيد المراجعة",
+"Awaiting decision":"بانتظار قرار","Activity":"النشاط","Edited":"معدّل","comments":"تعليقات","Tasks":"المهام","More actions":"إجراءات أخرى",
+"Title":"العنوان","Cancel":"إلغاء","Post":"نشر","Snapshot at posting":"لقطة عند النشر","Review rules":"قواعد المراجعة","Custom fields":"الحقول المخصصة",
+"Tags":"الوسوم","Status cadence":"وتيرة الحالة","Visibility":"الظهور","Delete project":"حذف المشروع","Every 2 weeks":"كل أسبوعين",
+"Public":"عام","Only leads and Dispatchers change this":"يغيّرها القادة والموزّعون فقط","Read only for you":"للقراءة فقط بالنسبة لك",
+"Picked":"مختار","Recorded":"مسجّل","Declined":"مرفوض","Superseded":"مستبدَل","Record a decision":"تسجيل قرار","Decider":"صاحب القرار","Source":"المصدر",
+"Task decision":"قرار مهمة","Recorded decision":"قرار مسجّل","Back":"رجوع","Live ops":"العمليات الحية","Games 2027":"ألعاب 2027",
+"Game Design":"تصميم اللعبة","Server":"الخوادم","Marketing":"التسويق","Live Ops":"العمليات الحية","Nested portfolio":"محفظة متداخلة",
+"Store Revamp":"تجديد المتجر","Clans V1.0":"العشائر 1.0","Server Migration":"ترحيل الخوادم","Games Backlog":"قائمة أعمال الألعاب","Tournament Mode":"وضع البطولات",
+"Daily Quests":"المهام اليومية","Season Pass":"تذكرة الموسم","Maha":"مها","Omar":"عمر","Rakan":"راكان","Lina":"لينا","Sara":"سارة","Faisal":"فيصل","Majed":"ماجد",
+"Design lead":"قائد التصميم","QA":"ضمان الجودة","Settings":"الإعدادات","When":"متى","What":"ماذا"};
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],MONAR=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const t=s=>S.lang==="ar"&&AR[s]?AR[s]:s;
+const d=(day,m)=>S.lang==="ar"?`${day} ${MONAR[m]}`:`${day} ${MON[m]}`;
+const AV={Maha:"oklch(50% 0.12 150)",Omar:"oklch(48% 0.14 300)",Rakan:"oklch(50% 0.12 40)",Lina:"oklch(52% 0.15 350)",Sara:"oklch(50% 0.13 20)",Faisal:"oklch(48% 0.1 120)",Majed:"oklch(48% 0.13 280)"};
+const av=n=>`<span class="av" style="background:${AV[n]}" title="${t(n)}">${t(n)[0]}</span>`;
+const person=n=>`<span style="display:inline-flex;gap:5px;align-items:center">${av(n)}${t(n)}</span>`;
+const SK={on:"On track",risk:"At risk",off:"Off track",hold:"On hold",complete:"Complete",dropped:"Dropped"};
+const pill=s=>`<span class="pill s-${s}">${t(SK[s])}</span>`;
+const prog=(a,b)=>`<span style="display:inline-flex;gap:6px;align-items:center"><span class="bar"><b style="width:${Math.round(a/b*100)}%"></b></span><span class="num small">${a}/${b}</span></span>`;
+
+const ITEMS=[
+ {id:"store",kind:"d",name:"Store Revamp",status:"on",team:"Game Design",owner:"Maha",start:[2,10],target:[30,0],ms:[3,5],late:0,upd:[14,11],quarter:"Q1",budget:"40,000",intake:2},
+ {id:"clans",kind:"d",name:"Clans V1.0",status:"risk",slate:true,team:"Game Design",owner:"Omar",start:[15,9],target:[15,1],first:[1,1],ms:[1,4],late:3,upd:[20,10],quarter:"Q1",budget:"65,000",intake:4},
+ {id:"srv",kind:"d",name:"Server Migration",status:"off",team:"Server",owner:"Rakan",start:[1,9],target:[10,0],ms:[2,6],late:5,upd:[12,11],quarter:"Q1",budget:"",intake:0},
+ {id:"backlog",kind:"b",name:"Games Backlog",team:"Game Design",owner:"Lina",health:{open:42,oldest:96,done:12,win:14},quarter:"",budget:"",intake:7},
+ {id:"live",kind:"p",name:"Live ops",team:"Live Ops",owner:"Sara",rollup:{on:2,risk:1,off:0},latest:[20,2],quarter:"Q2",budget:"30,000",
+  kids:[{id:"dq",kind:"d",name:"Daily Quests",status:"on",team:"Live Ops",owner:"Sara",target:[1,2],ms:[2,3],late:0,upd:[10,11],intake:1},
+        {id:"sp",kind:"d",name:"Season Pass",status:"risk",team:"Live Ops",owner:"Faisal",target:[20,2],ms:[0,4],late:1,upd:[16,11],intake:0}]},
+ {id:"tour",kind:"d",name:"Tournament Mode",status:"complete",done:true,team:"Game Design",owner:"Majed",target:[5,11],ms:[4,4],late:0,upd:[5,11],quarter:"Q4",budget:"20,000",intake:0}
+];
+const PRIV=[{k:"Private project",team:"Server"},{k:"Private portfolio",team:"Marketing"}];
+
+function statusCell(it){
+ if(it.kind==="b"){const h=it.health;return `<span class="small"><b class="num">${h.open}</b> ${t("open tasks")} · ${t("oldest")} <span class="num">${h.oldest}</span> ${t("days")} · <span class="num">${h.done}</span> ${t("in")} <span class="num">${h.win}</span> ${t("days")}</span>`}
+ if(it.kind==="p"){const r=it.rollup;return `<span class="rollup"><i class="s-on">${r.on}</i><i class="s-risk">${r.risk}</i><i class="s-off">${r.off}</i></span>`}
+ return pill(it.status)+(it.slate?` <span class="latemark">${t("Status late")}</span>`:"");
+}
+const tgt=it=>it.kind==="p"?`<span class="muted small">${t("latest finish")}</span> ${d(...it.latest)}`:it.target?d(...it.target)+(it.first?` <s class="muted small">${d(...it.first)}</s>`:""):"<span class='muted'>-</span>";
+const msCell=it=>it.ms?prog(...it.ms):"<span class='muted'>-</span>";
+const lateCell=it=>it.late!=null?(it.late?`<b class="num" style="color:var(--off)">${it.late}</b>`:`<span class="num">0</span>`):"<span class='muted'>-</span>";
+const updCell=it=>it.upd?d(...it.upd):"<span class='muted'>-</span>";
+const icon=it=>it.kind==="p"?`<span class="sq" style="background:var(--accent);border-radius:50%"></span>`:`<span class="sq" style="background:${it.kind==="b"?"var(--hold)":"var(--primary)"}"></span>`;
+function visibleItems(){return ITEMS.filter(i=>S.showDone||!i.done)}
+
+function privBanner(){
+ const rows=S.privOpen?`<div class="rows">${PRIV.map(p=>`<div class="row"><span>🔒 <b>${t(p.k)}</b> <span class="muted">· ${t(p.team)}</span></span><button class="btn">${t("Request access")}</button></div>`).join("")}</div>`:"";
+ return `<div class="banner"><span>🔒 ${t("You don't have access to 2 items")}</span><span class="lnk" data-act="priv">${S.privOpen?t("Hide"):t("Show")}</span>${rows}</div>`;
+}
+function portToolbar(extra=""){
+ return `<div class="toolbar"><button class="btn pri">+ ${t("Add work")}</button><span class="chip">${t("Filter")}</span><span class="chip">${t("Columns")}</span>
+ <label class="chip"><input type="checkbox" data-act="done" ${S.showDone?"checked":""}> ${t("Show completed")}</label>${extra}</div>`;
+}
+/* ---------- Portfolio ---------- */
+function portfolioA(){
+ const cols=["Status","Owning team","Project owner","Target finish","Milestones","Late tasks","Last update","Quarter","Budget"];
+ const row=(it,child)=>`<tr class="${child?"child":""}"><td class="nm">${it.kind==="p"?`<span class="tw ${S.open[it.id]?"open":""}" data-act="tog" data-id="${it.id}">▸</span> `:""}${icon(it)} <b>${t(it.name)}</b></td>
+  <td>${statusCell(it)}</td><td>${t(it.team)}</td><td>${person(it.owner)}</td><td>${tgt(it)}</td><td>${msCell(it)}</td><td>${lateCell(it)}</td><td>${updCell(it)}</td><td>${it.quarter||""}</td><td class="num">${it.budget||""}</td></tr>`;
+ let rows="";visibleItems().forEach(it=>{rows+=row(it);if(it.kind==="p"&&S.open[it.id])it.kids.forEach(k=>rows+=row(k,true))});
+ return portToolbar()+privBanner()+`<div style="overflow:auto"><table class="ptable"><thead><tr><th class="nm">${t("Name")}</th>${cols.map(c=>`<th>${t(c)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`+
+  (S.phone?`<div class="note">Phone: the name column stays put and the other columns scroll sideways, as Workload does. Nested rows open in place.</div>`:"");
+}
+function summaryGrid(it,full){
+ if(it.kind==="b")return `<div class="summary"><div><span class="k">${t("Backlog health")}</span>${statusCell(it)}</div><div><span class="k">${t("Project owner")}</span>${person(it.owner)}</div></div>`;
+ if(it.kind==="p")return `<div class="summary"><div><span class="k">${t("Status")}</span>${statusCell(it)}</div><div><span class="k">${t("Target finish")}</span>${tgt(it)}</div><div><span class="k">${t("Project owner")}</span>${person(it.owner)}</div></div>`;
+ return `<div class="summary"><div><span class="k">${t("Project owner")}</span>${person(it.owner)}</div><div><span class="k">${t("Target finish")}</span>${tgt(it)}</div>
+ <div><span class="k">${t("Milestones")}</span>${msCell(it)}</div><div><span class="k">${t("Late tasks")}</span>${lateCell(it)}</div>${full?`<div><span class="k">${t("Last update")}</span>${updCell(it)}</div>`:""}</div>`;
+}
+function pcard(it){
+ const head=`<div class="t"><b>${icon(it)} ${t(it.name)}</b><span>${it.kind==="b"?"":statusCell(it)}</span></div>`;
+ const more=`<details><summary>${t("More fields")}</summary><div class="kv" style="margin-top:6px"><dt>${t("Owning team")}</dt><dd>${t(it.team)}</dd><dt>${t("Last update")}</dt><dd>${updCell(it)}</dd><dt>${t("Quarter")}</dt><dd>${it.quarter||"-"}</dd><dt>${t("Budget")}</dt><dd>${it.budget||"-"}</dd></div></details>`;
+ const go=it.kind==="p"?` data-act="drill" data-id="${it.id}" style="cursor:pointer"`:"";
+ return `<div class="pcard"${go}>${head}${summaryGrid(it)}${it.kind==="p"?`<div class="small muted" style="margin-top:6px">${t("Nested portfolio")} · ${it.kids.length} ›</div>`:more}</div>`;
+}
+function portfolioB(){
+ if(S.drill){const p=ITEMS.find(i=>i.id===S.drill);return `<div class="toolbar"><button class="btn" data-act="undrill"><span class="mirror">←</span> ${t("Games 2027")}</button><b>${t(p.name)}</b></div><div class="pad">${p.kids.map(pcard).join("")}</div>`}
+ if(!S.phone)return portfolioA().replace(/<div class="note">.*?<\/div>/,"")+`<div class="note">Desktop keeps the table; cards replace it only at phone width. A nested portfolio opens as its own page on phone.</div>`;
+ return portToolbar()+privBanner()+`<div class="pad">${visibleItems().map(pcard).join("")}</div>`;
+}
+function portfolioC(){
+ if(!S.phone)return portfolioA().replace(/<div class="note">.*?<\/div>/,"")+`<div class="note">Desktop keeps the table; at phone width each row shows the name, status and one column picked from the toolbar.</div>`;
+ const F={target:["Target finish",tgt],ms:["Milestones",msCell],late:["Late tasks",lateCell],upd:["Last update",updCell],owner:["Project owner",i=>person(i.owner)],team:["Owning team",i=>t(i.team)]};
+ const pick=`<select class="chip" data-act="field">${Object.entries(F).map(([k,[l]])=>`<option value="${k}" ${S.field===k?"selected":""}>${t("Showing")}: ${t(l)}</option>`).join("")}</select>`;
+ const row=(it,child)=>`<div class="crow" style="${child?"padding-inline-start:30px;background:var(--b200)":""}">${it.kind==="p"?`<span class="tw ${S.open[it.id]?"open":""}" data-act="tog" data-id="${it.id}">▸</span>`:icon(it)}
+  <div class="l"><b>${t(it.name)}</b><div style="margin-top:3px">${statusCell(it)}</div></div><div class="r">${it.kind==="b"&&S.field!=="owner"&&S.field!=="team"?"<span class='muted'>-</span>":F[S.field][1](it)}</div><span class="chev mirror">›</span></div>`;
+ let h="";visibleItems().forEach(it=>{h+=row(it);if(it.kind==="p"&&S.open[it.id])it.kids.forEach(k=>h+=row(k,true))});
+ return portToolbar(pick)+privBanner()+h;
+}
+/* ---------- Overview ---------- */
+const CL=ITEMS[1];
+const UPD=[{s:"risk",title:"Leaderboard slipping two weeks",who:"Omar",when:[20,10],edited:true,c:2,
+  prog:"Badges are live in the beta build. The leaderboard design needs another review round, so its approval moved to 5 Dec.",
+  next:"Finish the leaderboard review, then start the store listing for the beta.",snap:{tasks:[34,58],ms:[1,4]}},
+ {s:"on",title:"Badges approved",who:"Omar",when:[6,10],c:0,prog:"",next:"",snap:{tasks:[22,55],ms:[1,4]}},
+ {s:"on",title:"Kick-off",who:"Sara",when:[23,9],c:1,prog:"",next:"",snap:{tasks:[4,40],ms:[0,4]}}];
+const MS=[{n:"Badges approved",dt:[10,10],st:"ok"},{n:"Leaderboard design approved",dt:[5,11],st:"late"},{n:"Beta in store",dt:[20,0],st:""},{n:"Launch",dt:[15,1],st:""}];
+const DECS=[{w:"Monthly trophies reset on the 1st",who:"Sara",dt:[12,11],src:"task",kind:"Picked",task:"Monthly trophies, plan"},
+ {w:"Drop clan chat from V1.0",who:"Omar",dt:[2,11],src:"rec",kind:"Recorded"},
+ {w:"Badge art uses the season palette",who:"Lina",dt:[18,10],src:"task",kind:"Picked",task:"The badge and the clan's reach"},
+ {w:"Keep the YouTube challenge manual",who:"Maha",dt:[30,9],src:"task",kind:"Declined",task:"YouTube challenge"},
+ {w:"Clan size capped at 30",who:"Omar",dt:[1,9],src:"rec",kind:"Superseded",fold:true}];
+function projHead(){
+ const tabs=["Overview","List","Board","Timeline","Decisions"];const on=S.screen==="decisions"?"Decisions":"Overview";
+ const shared=S.v==="B";
+ return `<div class="head"><div class="crumb">${t("Game Design")}</div><h1><span class="tile">C</span>${t("Clans V1.0")}${shared?"":` ${pill("risk")} <span class="latemark">${t("Status late")}</span>`}
+  <span style="margin-inline-start:auto;font-size:14px;color:var(--muted);cursor:pointer" data-act="settings" title="${t("More actions")}">⋯</span></h1>
+  ${shared&&S.screen==="overview"?`<div class="sumhead"><div class="t" style="display:flex;justify-content:space-between;align-items:center"><span>${pill("risk")} <span class="latemark">${t("Status late")}</span></span><span class="small muted">${t("Last update")} ${d(20,10)}</span></div>${summaryGrid(CL)}</div>`:""}
+  <div class="tabs">${tabs.map(x=>`<span class="${x===on?"on":""}" data-act="tab" data-tab="${x}">${t(x)}</span>`).join("")}</div></div>`;
+}
+function updCard(u,full){
+ return `<div class="upd"><div class="h">${pill(u.s)}<b>${u.title}</b></div><div class="small muted">${person(u.who)} · ${d(...u.when)}${u.edited?` · ${t("Edited")}`:""}</div>
+ ${full?`<h4>${t("Current progress")}</h4><p>${u.prog}</p><h4>${t("What's next")}</h4><p>${u.next}</p>`:""}
+ <div class="snap"><span>${t("Tasks")} ${prog(...u.snap.tasks)}</span><span>${t("Milestones")} ${prog(...u.snap.ms)}</span><span>💬 ${u.c} ${t("comments")}</span></div></div>`;
+}
+const secs={
+ status:()=>`${updCard(UPD[0],true)}<div style="margin-top:10px"><button class="btn pri" data-act="compose">${t("Post update")}</button></div>`,
+ history:()=>`<div class="hist">${UPD.slice(1).map(u=>`<div class="it">${updCard(u)}</div>`).join("")}</div>`,
+ milestones:()=>MS.map(m=>`<div class="ms"><span class="dia ${m.st}"></span><span style="flex:1">${m.n}</span><span class="num small ${m.st==="late"?"":"muted"}" style="${m.st==="late"?"color:var(--off);font-weight:600":""}">${d(...m.dt)}</span></div>`).join(""),
+ desc:()=>`<p style="margin:0">Clans let players join a group of up to 30, earn badges together and climb a monthly leaderboard. V1.0 ships badges, the leaderboard and monthly trophies.</p>`,
+ roles:()=>[["Omar","Project owner"],["Sara","Design lead"],["Faisal","QA"]].map(([n,r])=>`<div class="count"><span>${person(n)}</span><span class="muted">${t(r)}</span></div>`).join(""),
+ res:()=>`<div class="count"><span>📄 Clans spec.pdf</span></div><div class="count"><span>🎨 Leaderboard mockups.fig</span></div>`,
+ dates:()=>`<dl class="kv"><dt>${t("Start")}</dt><dd>${d(15,9)}</dd><dt>${t("Target finish")}</dt><dd>${d(15,1)} <s class="muted small">${t("first")} ${d(1,1)}</s></dd></dl>`,
+ decs:()=>DECS.slice(0,3).map(x=>`<div class="count"><span>${x.w}</span><span class="muted small">${d(...x.dt)}</span></div>`).join("")+`<span class="lnk small" data-act="tab" data-tab="Decisions">${t("See all")}</span>`,
+ ports:()=>`<div class="count"><span>${icon({kind:"p"})} ${t("Games 2027")}</span></div><div class="count"><span>${icon({kind:"p"})} ${t("Live ops")}</span></div>`,
+ counts:()=>`<div class="count"><span>${t("Waiting in Intake")}</span><span class="lnk num">4</span></div><div class="count"><span>${t("In review")}</span><span class="lnk num">3</span></div><div class="count"><span>${t("Awaiting decision")}</span><span class="lnk num">1</span></div>`,
+ act:()=>`<div class="small">${person("Omar")} moved Target finish from ${d(1,1)} to ${d(15,1)} · <span class="muted">${d(20,10)}</span></div><div class="small" style="margin-top:6px">${person("Sara")} reached a milestone: Badges approved · <span class="muted">${d(10,10)}</span></div>`
+};
+const SECT={status:"Latest status",history:"Status history",milestones:"Milestones",desc:"Description",roles:"Project roles",res:"Key resources",dates:"Dates",decs:"Latest decisions",ports:"In portfolios",counts:"Tasks",act:"Activity"};
+const SUMS={status:()=>pill("risk"),history:()=>"2",milestones:()=>"1/4",roles:()=>"3",res:()=>"2",decs:()=>"5",ports:()=>"2",counts:()=>"4 · 3 · 1",dates:()=>d(15,1)};
+const cardSec=k=>`<div class="card"><h3>${t(SECT[k])}</h3>${secs[k]()}</div>`;
+function overview(){
+ const mainA=["status","history","milestones","desc","decs","act"],sideA=["dates","roles","res","ports","counts"];
+ if(S.v==="A"){
+  if(S.phone)return `<div class="pad">${[...mainA.slice(0,5),...sideA,"act"].map(cardSec).join("")}</div><div class="note">Phone: one column in the desktop order, the side column's cards after the main ones.</div>`;
+  return `<div class="pad ov"><div>${mainA.map(cardSec).join("")}</div><div>${sideA.map(cardSec).join("")}</div></div>`;
+ }
+ if(S.v==="B"){
+  const order=["status","milestones","desc","roles","res","decs","ports","counts","history","act"];
+  if(S.phone)return `<div class="pad">${order.map(cardSec).join("")}</div><div class="note">Header is the same summary as the project's card in a portfolio. Phone order puts status and milestones first.</div>`;
+  return `<div class="pad ov"><div>${["status","milestones","desc","decs","history","act"].map(cardSec).join("")}</div><div>${["roles","res","ports","counts"].map(cardSec).join("")}</div></div>`;
+ }
+ const order=["status","milestones","desc","roles","res","dates","decs","ports","counts","history","act"];
+ return `<div class="pad">${order.map(k=>`<div class="acc"><div class="ah" data-act="acc" data-k="${k}"><b>${t(SECT[k])}</b><span class="s">${SUMS[k]?SUMS[k]():""}</span><span class="tw ${S.acc[k]?"open":""}">▸</span></div>${S.acc[k]?`<div class="ab">${secs[k]()}</div>`:""}</div>`).join("")}</div>
+  <div class="note">Every width: sections fold, each header shows a one-line summary. Latest status starts open.</div>`;
+}
+/* ---------- Status update screen ---------- */
+function statusScreen(){
+ return `<div class="pad">${cardSec("status")}<div class="card"><h3>${t("Status history")}</h3>${secs.history()}</div></div>
+ <div class="note">Tap Post update to open the composer: ${S.v==="A"?"a full page on phone, a dialog on desktop":S.v==="B"?"a bottom sheet on phone, a side pane on desktop":"a full page on every width, status picked first"}.</div>`;
+}
+function composer(){
+ const kinds=["on","risk","off","hold","complete","dropped"];
+ const body=`<div class="sh">${S.v!=="B"||!S.phone?"":""}<b>${t("Post update")}</b><button class="btn" data-act="close">✕</button></div>
+  <div class="field"><label>${t("Status")}</label><div class="statusgrid">${kinds.map(k=>`<button class="${k==="risk"?"on":""} s-${k}">${t(SK[k])}</button>`).join("")}</div></div>
+  <div class="field"><label>${t("Title")}</label><input value="Leaderboard back on plan"></div>
+  <div class="field"><label>${t("Current progress")}</label><textarea>The second review round closed. Approval is set for 9 Dec.</textarea></div>
+  <div class="field"><label>${t("What's next")}</label><textarea>Store listing for the beta.</textarea></div>
+  <div class="field"><label>${t("Snapshot at posting")}</label><div class="snap" style="border:0;margin:0;padding:0"><span>${t("Tasks")} ${prog(36,58)}</span><span>${t("Milestones")} ${prog(1,4)}</span></div></div>
+  <div class="foot"><button class="btn" data-act="close">${t("Cancel")}</button><button class="btn pri" data-act="close">${t("Post")}</button></div>`;
+ let cls;
+ if(S.v==="A")cls=S.phone?"full":"dialog";else if(S.v==="B")cls=S.phone?"bottom":"pane";else cls="full";
+ if(cls==="pane")return `<div class="scrim" data-act="close"></div><div class="sheet" style="inset:0 0 0 auto;width:420px;inset-inline-start:auto;inset-inline-end:0">${body}</div>`;
+ return `<div class="scrim" data-act="close"></div><div class="sheet ${cls}">${cls==="bottom"?'<div class="grab"></div>':""}${body}</div>`;
+}
+/* ---------- Settings ---------- */
+const SETS={rules:["Review rules",()=>`<div class="ro">${t("Only leads and Dispatchers change this")}</div><p style="margin:6px 0 0">Design tasks need one review by a Design lead before Done.</p>`],
+ fields:["Custom fields",()=>`<div class="count"><span>Platform</span><span class="muted">Dropdown</span></div><div class="count"><span>Effort</span><span class="muted">Number</span></div>`],
+ tags:["Tags",()=>`<span class="tag">beta</span> <span class="tag">store</span>`],
+ cadence:["Status cadence",()=>`<select class="chip"><option>${t("Every 2 weeks")}</option></select>`],
+ vis:["Visibility",()=>`<span>${t("Public")}</span>`],
+ del:["Delete project",()=>`<button class="btn danger">${t("Delete project")}</button>`]};
+function settings(){
+ const title=`<div class="toolbar"><button class="btn" data-act="tab" data-tab="Overview"><span class="mirror">←</span> ${t("Clans V1.0")}</button><b>${t("Project settings")}</b></div>`;
+ if(S.v==="A")return title+`<div class="pad set">${Object.values(SETS).map(([l,f])=>`<div class="sec"><h2 style="margin-top:0">${t(l)}</h2>${f()}</div>`).join("")}</div><div class="note">One page, sections stacked, on every width.</div>`;
+ if(S.v==="B"){
+  if(S.phone&&S.setSec){const [l,f]=SETS[S.setSec];return `<div class="toolbar"><button class="btn" data-act="setsec" data-k=""><span class="mirror">←</span> ${t("Project settings")}</button><b>${t(l)}</b></div><div class="pad set"><div class="sec">${f()}</div></div>`}
+  const nav=`<div class="listnav">${Object.entries(SETS).map(([k,[l]])=>`<div data-act="setsec" data-k="${k}" style="${!S.phone&&(S.setSec||"rules")===k?"font-weight:700;background:var(--b200)":""}"><span>${t(l)}</span><span class="chev mirror">›</span></div>`).join("")}</div>`;
+  if(S.phone)return title+`<div class="pad">${nav}</div><div class="note">Phone: a list of sections, each opens as its own page with a back arrow.</div>`;
+  const [l,f]=SETS[S.setSec||"rules"];return title+`<div class="pad setcols">${nav}<div class="set"><div class="sec"><h2 style="margin-top:0">${t(l)}</h2>${f()}</div></div></div>`;
+ }
+ return title+`<div class="pad">${Object.entries(SETS).map(([k,[l,f]])=>`<div class="acc"><div class="ah" data-act="acc" data-k="set_${k}"><b>${t(l)}</b><span class="tw ${S.acc["set_"+k]?"open":""}">▸</span></div>${S.acc["set_"+k]?`<div class="ab">${f()}</div>`:""}</div>`).join("")}</div><div class="note">Sections fold, on every width.</div>`;
+}
+/* ---------- Decisions ---------- */
+function decisions(){
+ const tb=`<div class="toolbar"><button class="btn pri">+ ${t("Record a decision")}</button><span class="chip">${t("Search")}</span>${S.phone&&S.v!=="A"?`<span class="chip">${t("Filter")} ▾</span>`:`<span class="chip">${t("Decider")} ▾</span><span class="chip">${t("Source")} ▾</span>`}</div>`;
+ const kindTag=x=>`<span class="tag">${t(x.kind)}</span>`;
+ if(S.v==="A"&&!S.phone||S.v==="C"&&!S.phone)return tb+`<div class="pad"><table class="dtable"><thead><tr><th>${t("What")}</th><th>${t("Decider")}</th><th>${t("When")}</th><th>${t("Source")}</th></tr></thead><tbody>${DECS.map(x=>`<tr class="${x.fold?"folded":""}"><td><b>${x.w}</b></td><td>${person(x.who)}</td><td>${d(...x.dt)}</td><td>${x.src==="task"?`<span class="lnk">${x.task}</span>`:t("Recorded decision")} ${kindTag(x)}</td></tr>`).join("")}</tbody></table></div>`;
+ if(S.v==="C")return tb+DECS.map(x=>`<div class="crow ${x.fold?"folded":""}"><div class="l"><b>${x.w}</b><div class="small muted">${t(x.who)} · ${d(...x.dt)}</div></div>${kindTag(x)}<span class="chev mirror">›</span></div>`).join("");
+ return tb+`<div class="pad">${DECS.map(x=>`<div class="dec ${x.fold?"folded":""}"><div class="w">${x.w}</div><div class="m">${person(x.who)}<span>${d(...x.dt)}</span>${kindTag(x)}${x.src==="task"?`<span class="lnk">${x.task}</span>`:""}</div></div>`).join("")}</div>`;
+}
+/* ---------- shell ---------- */
+function render(){
+ const rtl=S.lang==="ar";document.documentElement.lang=S.lang;
+ const isPort=S.screen==="portfolio";
+ let head,body;
+ if(isPort){head=`<div class="head"><div class="crumb">${t("Game Design")}</div><h1><span class="tile" style="background:var(--accent)">K</span>${S.drill?t("Live ops"):t("Games 2027")}</h1><div class="tabs"><span class="on">${t("List")}</span><span>${t("Timeline")}</span><span>${t("Workload")}</span></div></div>`;body=[portfolioA,portfolioB,portfolioC][["A","B","C"].indexOf(S.v)]();}
+ else if(S.screen==="settings"){head="";body=settings()}
+ else{head=projHead();body=S.screen==="overview"?overview():S.screen==="status"?statusScreen():decisions()}
+ const side=`<aside class="side"><div class="brand"><span class="dot"></span>Hasana</div><a>${t("My tasks")}</a><a>${t("Inbox")}</a><h6>${t("Portfolios")}</h6><a class="${isPort?"on":""}" data-act="screen" data-s="portfolio">${icon({kind:"p"})} ${t("Games 2027")}</a><h6>${t("Projects")}</h6><a class="${!isPort?"on":""}" data-act="screen" data-s="overview"><span class="sq" style="background:var(--primary)"></span>${t("Clans V1.0")}</a><a><span class="sq" style="background:var(--primary)"></span>${t("Store Revamp")}</a></aside>`;
+ const top=`<div class="top"><button class="burger">☰</button><button class="create">+ ${t("Create")}</button><div class="search">${t("Search")}</div><div class="who">${person("Omar")}</div></div>`;
+ const bar=`<div class="pbar"><button data-act="prev">◀</button><span class="lbl">${VARIANTS[S.v]}</span><button data-act="next">▶</button><span class="sep"></span>
+  ${SCREENS.map(([k,l])=>`<button class="${S.screen===k?"on":""}" data-act="screen" data-s="${k}">${l}</button>`).join("")}<span class="sep"></span>
+  <button class="${S.lang==="en"?"on":""}" data-act="lang" data-l="en">EN</button><button class="${S.lang==="ar"?"on":""}" data-act="lang" data-l="ar">عربي</button><span class="sep"></span>
+  <button class="${S.phone?"on":""}" data-act="phone">Phone</button><button class="${!S.phone?"on":""}" data-act="desk">Desktop</button><span class="sep"></span>
+  <button class="${S.bars==="page"?"on":""}" data-act="bars" data-b="page" title="Progress bars fill from the reading start">Bars follow page</button><button class="${S.bars==="ltr"?"on":""}" data-act="bars" data-b="ltr" title="Progress bars always fill left to right">Bars LTR</button></div>`;
+ document.getElementById("root").innerHTML=`<div class="stage ${S.phone?"phone":""}"><div class="app ${S.bars==="ltr"?"ltrbars":""}" dir="${rtl?"rtl":"ltr"}">${side}<div class="main">${top}${head}<div class="body">${body}</div></div>${S.sheet?composer():""}</div></div>${bar}`;
+ sync();
+}
+document.addEventListener("click",e=>{
+ const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
+ if(a==="prev"||a==="next"){const k=Object.keys(VARIANTS);S.v=k[(k.indexOf(S.v)+(a==="next"?1:2))%3];S.drill=null;S.setSec=null}
+ else if(a==="screen"){S.screen=el.dataset.s;S.drill=null;S.sheet=null;if(S.screen==="status")S.sheet=null}
+ else if(a==="lang")S.lang=el.dataset.l;
+ else if(a==="phone")S.phone=true;else if(a==="desk")S.phone=false;
+ else if(a==="bars")S.bars=el.dataset.b;
+ else if(a==="tog")S.open[el.dataset.id]=!S.open[el.dataset.id];
+ else if(a==="priv")S.privOpen=!S.privOpen;
+ else if(a==="drill"){if(S.phone)S.drill=el.dataset.id}
+ else if(a==="undrill")S.drill=null;
+ else if(a==="tab"){const m={Overview:"overview",Decisions:"decisions"};if(m[el.dataset.tab])S.screen=m[el.dataset.tab]}
+ else if(a==="settings")S.screen="settings";
+ else if(a==="setsec")S.setSec=el.dataset.k||null;
+ else if(a==="acc")S.acc[el.dataset.k]=!S.acc[el.dataset.k];
+ else if(a==="compose")S.sheet="compose";
+ else if(a==="close")S.sheet=null;
+ else if(a==="done")return;
+ render();
+});
+document.addEventListener("change",e=>{const el=e.target;if(el.dataset.act==="done"){S.showDone=el.checked;render()}if(el.dataset.act==="field"){S.field=el.value;render()}});
+document.addEventListener("keydown",e=>{if(e.target.closest("input,textarea,select,[contenteditable]"))return;const k=Object.keys(VARIANTS);
+ if(e.key==="ArrowRight"){S.v=k[(k.indexOf(S.v)+1)%3];render()}if(e.key==="ArrowLeft"){S.v=k[(k.indexOf(S.v)+2)%3];render()}});
+render();
+</script>
+</body>
+</html>
