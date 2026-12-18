@@ -8,4 +8,7 @@ public interface IImported
 
     /// <summary>The Asana id of the record the row was made from; null for a row made in Hasana.</summary>
     string? AsanaGid { get; set; }
+
+    /// <summary>The load that added the row.</summary>
+    ImportLoad? ImportLoad { get; set; }
 }

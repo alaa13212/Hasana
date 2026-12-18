@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218165126_AddImportLoads";
+    public override string LastMigrationId => "20261218172825_AddImportLoads";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3993,10 +3993,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("DeletedById")
                     .HasConstraintName("fk_projects_people_deleted_by_id");
 
-                b.HasOne("Hasana.Domain.Import.ImportLoad", null)
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")
-                    .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_projects_import_loads_import_load_id");
 
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
@@ -4007,6 +4006,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_projects_teams_team_id");
 
                 b.Navigation("DeletedBy");
+
+                b.Navigation("ImportLoad");
 
                 b.Navigation("Team");
             });
@@ -4395,11 +4396,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
             {
-                b.HasOne("Hasana.Domain.Import.ImportLoad", null)
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")
-                    .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_tags_import_loads_import_load_id");
+
+                b.Navigation("ImportLoad");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskAncestor", b =>
@@ -4517,10 +4519,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("DeletedById")
                     .HasConstraintName("fk_tasks_people_deleted_by_id");
 
-                b.HasOne("Hasana.Domain.Import.ImportLoad", null)
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")
-                    .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_tasks_import_loads_import_load_id");
 
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Parent")
@@ -4555,6 +4556,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AssigneeTeam");
 
                 b.Navigation("DeletedBy");
+
+                b.Navigation("ImportLoad");
 
                 b.Navigation("Parent");
 

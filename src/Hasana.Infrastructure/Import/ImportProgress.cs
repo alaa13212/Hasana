@@ -14,7 +14,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
     public async Task<ImportStep?> NextAsync(ImportSlice job, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
-        ImportLoad? load = await db.ImportLoads.AsNoTracking().SingleOrDefaultAsync(row => row.Id == job.LoadId && row.State == ImportLoadState.Running && row.Slice == job.Number, cancellationToken);
+        ImportLoad? load = await db.ImportLoads.AsNoTracking().Running().SingleOrDefaultAsync(row => row.Id == job.LoadId && row.Slice == job.Number, cancellationToken);
         if (load is null)
             return null;
 
@@ -26,7 +26,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
     public Task DoneAsync(ImportStep step, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
         db.ChangeTracker.Clear();
-        ImportLoad? load = await db.ImportLoads.SingleOrDefaultAsync(row => row.Id == step.LoadId && row.State == ImportLoadState.Running && row.Slice == step.Slice, cancellationToken);
+        ImportLoad? load = await db.ImportLoads.Running().SingleOrDefaultAsync(row => row.Id == step.LoadId && row.Slice == step.Slice, cancellationToken);
         if (load is null)
             throw new ImportEndedException();
 
@@ -40,7 +40,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
     public Task EndAsync(long loadId, ImportLoadState state, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
         db.ChangeTracker.Clear();
-        if (!await db.ImportLoads.AnyAsync(row => row.Id == loadId && row.State == ImportLoadState.Running, cancellationToken))
+        if (!await db.ImportLoads.Running().AnyAsync(row => row.Id == loadId, cancellationToken))
             return;
 
         if (state != ImportLoadState.Finished)
@@ -50,7 +50,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
         load.End(state, clock.GetUtcNow());
         load.Slice++;
         if (state != ImportLoadState.Stopped)
-            await notices.ProduceCrawlEndedAsync(new CrawlEnding(state == ImportLoadState.Finished ? NoticeKind.ImportFinished : NoticeKind.ImportFailed, load.StartedById, 0), cancellationToken);
+            await notices.ProduceImportEndedAsync(new ImportEnding(state == ImportLoadState.Finished ? NoticeKind.ImportFinished : NoticeKind.ImportFailed, load.StartedById), cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
     });

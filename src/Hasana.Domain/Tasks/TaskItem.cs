@@ -19,6 +19,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(ProjectId))]
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
 public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported
 {
     public const int MAX_NAME_LENGTH = 500;
@@ -113,6 +114,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <inheritdoc />
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
+    /// <inheritdoc />
+    public ImportLoad? ImportLoad { get; set; }
 
     public Project Project { get; set; } = null!;
 

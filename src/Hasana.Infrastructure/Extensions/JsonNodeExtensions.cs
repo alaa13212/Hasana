@@ -7,8 +7,13 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Readers of the JSON records Asana gives, which read what is not there or not of the kind as null.</summary>
 internal static class JsonNodeExtensions
 {
+    private const string DAY_FORMAT = "yyyy-MM-dd";
+
     /// <summary>The text of <paramref name="node" />; null when it is no text.</summary>
     public static string? AsText(this JsonNode? node) => (node as JsonValue)?.GetValue<string>();
+
+    /// <summary>The text of <paramref name="node" /> as a name: without control characters, trimmed and cut to <paramref name="maxLength" />; empty when it is no text.</summary>
+    public static string AsName(this JsonNode? node, int maxLength) => node.AsText().AsPlainName(maxLength);
 
     /// <summary>The flag of <paramref name="node" />; null when it is no flag.</summary>
     public static bool? AsFlag(this JsonNode? node) => (node as JsonValue)?.GetValue<bool>();
@@ -20,7 +25,7 @@ internal static class JsonNodeExtensions
     public static DateTimeOffset? AsMoment(this JsonNode? node) => DateTimeOffset.TryParse(node.AsText(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset moment) ? moment : null;
 
     /// <summary>The day <paramref name="node" /> writes; null when it writes none.</summary>
-    public static DateOnly? AsDay(this JsonNode? node) => DateOnly.TryParseExact(node.AsText(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
+    public static DateOnly? AsDay(this JsonNode? node) => DateOnly.TryParseExact(node.AsText(), DAY_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
 
     /// <summary>The records of <paramref name="node" />, none when it is no list.</summary>
     public static IEnumerable<JsonObject> RecordsOf(this JsonNode? node) => (node as JsonArray)?.OfType<JsonObject>() ?? [];

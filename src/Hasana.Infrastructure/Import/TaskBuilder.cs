@@ -1,7 +1,10 @@
 using System.Text.Json.Nodes;
+using Hasana.Domain;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Names;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
@@ -17,10 +20,10 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private const string COMMENT_STORY = "comment";
 
-    private readonly List<object> _rows = new();
+    private readonly List<IWorkRecord> _rows = new();
 
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
-    public IReadOnlyList<object> Rows => _rows;
+    public IReadOnlyList<IWorkRecord> Rows => _rows;
 
     /// <summary>Builds a task listed in the project, in the section Asana puts it in, and its subtasks.</summary>
     public void AddListed(TaskNode node)
@@ -31,11 +34,16 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         AddSubtasks(task, node);
     }
 
-    /// <summary>Lists the task already in Hasana, with the id <paramref name="taskId" />, in the project too, in the section Asana puts it in.</summary>
+    /// <summary>Lists the task already in Hasana, with the id <paramref name="taskId" />, in the project too, in the section Asana puts it in, with its values of the project's own custom fields.</summary>
     public void AddHomeOf(long taskId, TaskNode node)
     {
         long? sectionId = SectionOf(node.Task);
         _rows.Add(new TaskHome { TaskId = taskId, ProjectId = scope.ProjectId, SectionId = sectionId, Position = scope.NextHomePosition(sectionId) });
+        foreach (TaskFieldValue value in FieldValuesOf(node.Task))
+        {
+            value.TaskId = taskId;
+            _rows.Add(value);
+        }
     }
 
     /// <summary>The id of the section of the project that Asana puts the task in; null for none.</summary>
@@ -54,7 +62,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         {
             ProjectId = scope.ProjectId,
             Parent = parent,
-            Name = (json["name"].AsText() ?? string.Empty).AsPlainName(TaskItem.MAX_NAME_LENGTH) is { Length: > 0 } name ? name : node.Gid,
+            Name = json["name"].AsName(TaskItem.MAX_NAME_LENGTH) is { Length: > 0 } name ? name : node.Gid,
             Status = isCompleted ? WorkStatus.Done : WorkStatus.ToDo,
             CreatedAt = created,
             ClosedAt = isCompleted ? json["completed_at"].AsMoment() ?? created : null,
@@ -73,7 +81,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         _rows.Add(task);
         _rows.Add(new TaskActivity { Task = task, ActorId = scope.StarterId, At = scope.Now, Kind = ActivityKind.ImportedFromAsana });
         AddFollowers(task, json);
-        AddTags(task, json);
+        AddTags(task, node);
         AddLikes(task, json);
         AddFieldValues(task, json);
         AddComments(task, node);
@@ -90,7 +98,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         {
             if (child.Task["resource_subtype"].AsText() == SECTION_SUBTYPE)
             {
-                section = new SubtaskSection { Task = parent, Name = (child.Task["name"].AsText() ?? string.Empty).AsPlainName(Domain.Names.DisplayName.MAX_LENGTH), Position = ++sectionPosition };
+                section = new SubtaskSection { Task = parent, Name = child.Task["name"].AsName(DisplayName.MAX_LENGTH), Position = ++sectionPosition };
                 _rows.Add(section);
                 position = 0;
                 continue;
@@ -109,9 +117,9 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             task.Followers.Add(new TaskFollower { PersonId = personId });
     }
 
-    private void AddTags(TaskItem task, JsonObject json)
+    private void AddTags(TaskItem task, TaskNode node)
     {
-        foreach (long tagId in IdsOf(json["tags"].RecordsOf().Select(tag => tag.GidOf()), scope.Tags))
+        foreach (long tagId in IdsOf(node.Tags.Select(tag => tag.GidOf()), scope.Tags))
             _rows.Add(new TaskTag { Task = task, TagId = tagId });
     }
 
@@ -123,13 +131,19 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private void AddFieldValues(TaskItem task, JsonObject json)
     {
+        foreach (TaskFieldValue value in FieldValuesOf(json))
+        {
+            value.Task = task;
+            _rows.Add(value);
+        }
+    }
+
+    private IEnumerable<TaskFieldValue> FieldValuesOf(JsonObject json)
+    {
         foreach (JsonObject value in json["custom_fields"].RecordsOf())
         {
-            if (value.GidOf() is not { } gid || !scope.Fields.TryGetValue(gid, out FieldMap? field) || ValueOf(value, field) is not { } row)
-                continue;
-
-            row.Task = task;
-            _rows.Add(row);
+            if (value.GidOf() is { } gid && scope.Fields.TryGetValue(gid, out FieldMap? field) && ValueOf(value, field) is { } row)
+                yield return row;
         }
     }
 
@@ -146,7 +160,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
                 return row.OptionId is null ? null : row;
             default:
                 string text = (value["text_value"].AsText() ?? value["display_value"].AsText() ?? string.Empty).Trim();
-                row.Text = text.Length > CustomField.MAX_TEXT_LENGTH ? text[..CustomField.MAX_TEXT_LENGTH] : text;
+                row.Text = text.CutTo(CustomField.MAX_TEXT_LENGTH);
                 return row.Text.Length == 0 ? null : row;
         }
     }
@@ -199,12 +213,12 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
             attachment.StorageKey = file.Key;
             attachment.Size = file.Size;
-            attachment.Scan = scope.IsScanning ? ScanState.Scanning : ScanState.Ready;
+            attachment.Scan = file.Scan;
             return attachment;
         }
 
-        string? address = listed["view_url"].AsText() ?? listed["permanent_url"].AsText() ?? listed["download_url"].AsText();
-        if (address is null || address.Length > Attachment.MAX_URL_LENGTH || !Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) || uri.Scheme is not ("http" or "https"))
+        string? address = (listed["view_url"].AsText() ?? listed["permanent_url"].AsText() ?? listed["download_url"].AsText())?.Trim();
+        if (address is null || address.Length > Attachment.MAX_URL_LENGTH || !address.IsWebAddress())
             return null;
 
         attachment.Url = address;

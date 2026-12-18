@@ -24,18 +24,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             await channel.DeliverAsync(notice, [person], cancellationToken);
     }
 
-    public async Task ProduceCrawlEndedAsync(CrawlEnding ending, CancellationToken cancellationToken)
-    {
-        long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
-        Notice notice = new()
-        {
-            Kind = ending.Kind,
-            ActorId = ending.StarterId,
-            RefusedItems = ending.RefusedItems > 0 ? ending.RefusedItems : null,
-            At = clock.GetUtcNow(),
-        };
-        await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
-    }
+    public Task ProduceCrawlEndedAsync(CrawlEnding ending, CancellationToken cancellationToken) =>
+        ProduceToAdminsAsync(new Notice { Kind = ending.Kind, ActorId = ending.StarterId, RefusedItems = ending.RefusedItems > 0 ? ending.RefusedItems : null, At = clock.GetUtcNow() }, cancellationToken);
+
+    public Task ProduceImportEndedAsync(ImportEnding ending, CancellationToken cancellationToken) =>
+        ProduceToAdminsAsync(new Notice { Kind = ending.Kind, ActorId = ending.StarterId, At = clock.GetUtcNow() }, cancellationToken);
 
     public async Task ProduceMappingAwaitsSignOffAsync(MappingAwaiting awaiting, CancellationToken cancellationToken)
     {
@@ -285,6 +278,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     /// <summary>The leads of <paramref name="teamId" />, or of the nearest team above it that has one.</summary>
     private async Task<long[]> TeamLeadsForAsync(long teamId, CancellationToken cancellationToken) =>
         (await db.ReadNearestLeadsAsync([teamId], cancellationToken))[teamId];
+
+    private async Task ProduceToAdminsAsync(Notice notice, CancellationToken cancellationToken)
+    {
+        long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
+        await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
+    }
 
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
     {

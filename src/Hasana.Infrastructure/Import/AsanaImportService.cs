@@ -181,7 +181,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
     private async Task RefuseWhileLoadingAsync(CancellationToken cancellationToken)
     {
-        if (await db.ImportLoads.AnyAsync(load => load.State == ImportLoadState.Running, cancellationToken))
+        if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.ImportRunning);
     }
 

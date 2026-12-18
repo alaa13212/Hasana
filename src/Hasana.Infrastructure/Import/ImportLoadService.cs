@@ -36,7 +36,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        long? running = await db.ImportLoads.AsNoTracking().Where(load => load.State == ImportLoadState.Running).Select(load => (long?)load.Id).FirstOrDefaultAsync(cancellationToken);
+        long? running = await db.ImportLoads.AsNoTracking().Running().Select(load => (long?)load.Id).FirstOrDefaultAsync(cancellationToken);
         if (running is { } loadId)
             await progress.EndAsync(loadId, ImportLoadState.Stopped, cancellationToken);
     }
@@ -47,14 +47,13 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         await db.ChangeHoldingImportAsync(async () =>
         {
             db.ChangeTracker.Clear();
-            if (await db.ImportLoads.AnyAsync(load => load.State == ImportLoadState.Running, cancellationToken))
+            if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
                 throw new RefusedException(Refusal.ImportRunning);
 
-            ImportLoad trial = await db.ImportLoads.SingleOrDefaultAsync(load => load.Kind == ImportLoadKind.Trial && load.State == ImportLoadState.Finished, cancellationToken)
-                               ?? throw new RefusedException(Refusal.NoTrial);
-            await imported.RemoveAsync(new ImportRemoval(trial.Id), cancellationToken);
-            db.ImportLoads.Remove(await db.ImportLoads.SingleAsync(load => load.Id == trial.Id, cancellationToken));
-            await db.SaveChangesAsync(cancellationToken);
+            long trialId = await db.ImportLoads.AsNoTracking().Where(load => load.Kind == ImportLoadKind.Trial && load.State == ImportLoadState.Finished).Select(load => (long?)load.Id)
+                               .SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoTrial);
+            await imported.RemoveAsync(new ImportRemoval(trialId), cancellationToken);
+            await db.ImportLoads.Where(load => load.Id == trialId).ExecuteDeleteAsync(cancellationToken);
         });
     }
 
@@ -64,7 +63,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         if (import.State == CrawlState.Running)
             throw new RefusedException(Refusal.CrawlRunning);
 
-        if (await db.ImportLoads.AnyAsync(load => load.State == ImportLoadState.Running, cancellationToken))
+        if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.ImportRunning);
 
         if (import.State != CrawlState.Finished)

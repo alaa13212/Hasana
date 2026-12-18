@@ -189,24 +189,21 @@ internal partial class AddImportLoads : Migration
             table: "projects",
             column: "import_load_id",
             principalTable: "import_loads",
-            principalColumn: "id",
-            onDelete: ReferentialAction.Restrict);
+            principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
             name: "fk_tags_import_loads_import_load_id",
             table: "tags",
             column: "import_load_id",
             principalTable: "import_loads",
-            principalColumn: "id",
-            onDelete: ReferentialAction.Restrict);
+            principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
             name: "fk_tasks_import_loads_import_load_id",
             table: "tasks",
             column: "import_load_id",
             principalTable: "import_loads",
-            principalColumn: "id",
-            onDelete: ReferentialAction.Restrict);
+            principalColumn: "id");
     }
 
     /// <inheritdoc />

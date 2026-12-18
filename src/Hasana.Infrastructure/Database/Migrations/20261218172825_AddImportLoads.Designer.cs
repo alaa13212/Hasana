@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261218165126_AddImportLoads")]
+[Migration("20261218172825_AddImportLoads")]
 internal partial class AddImportLoads
 {
     /// <inheritdoc />
@@ -3991,10 +3991,9 @@ internal partial class AddImportLoads
                     .HasForeignKey("DeletedById")
                     .HasConstraintName("fk_projects_people_deleted_by_id");
 
-                b.HasOne("Hasana.Domain.Import.ImportLoad", null)
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")
-                    .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_projects_import_loads_import_load_id");
 
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
@@ -4005,6 +4004,8 @@ internal partial class AddImportLoads
                     .HasConstraintName("fk_projects_teams_team_id");
 
                 b.Navigation("DeletedBy");
+
+                b.Navigation("ImportLoad");
 
                 b.Navigation("Team");
             });
@@ -4393,11 +4394,12 @@ internal partial class AddImportLoads
 
         modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
             {
-                b.HasOne("Hasana.Domain.Import.ImportLoad", null)
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")
-                    .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_tags_import_loads_import_load_id");
+
+                b.Navigation("ImportLoad");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskAncestor", b =>
@@ -4515,10 +4517,9 @@ internal partial class AddImportLoads
                     .HasForeignKey("DeletedById")
                     .HasConstraintName("fk_tasks_people_deleted_by_id");
 
-                b.HasOne("Hasana.Domain.Import.ImportLoad", null)
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")
-                    .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_tasks_import_loads_import_load_id");
 
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Parent")
@@ -4553,6 +4554,8 @@ internal partial class AddImportLoads
                 b.Navigation("AssigneeTeam");
 
                 b.Navigation("DeletedBy");
+
+                b.Navigation("ImportLoad");
 
                 b.Navigation("Parent");
 

@@ -1,6 +1,8 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
-using Hasana.Domain.Import;
+using Hasana.Domain;
+using Hasana.Domain.Attachments;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -11,14 +13,20 @@ namespace Hasana.Infrastructure.Changes;
 
 internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImportedWork
 {
-    public Task AddAsync(long loadId, IReadOnlyList<object> rows, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
+    /// <summary>How many files are queued for release at once.</summary>
+    private const int FILES_PER_PAGE = 500;
+
+    public Task AddAsync(long loadId, IReadOnlyList<IWorkRecord> rows, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
         db.ChangeTracker.Clear();
-        if (!await db.ImportLoads.AnyAsync(load => load.Id == loadId && load.State == ImportLoadState.Running, cancellationToken))
+        if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == loadId, cancellationToken))
             throw new ImportEndedException();
 
         db.AddRange(rows);
         await db.SaveChangesAsync(cancellationToken);
+        foreach (string key in rows.OfType<Attachment>().Where(attachment => attachment.Scan == ScanState.Scanning && attachment.StorageKey != null).Select(attachment => attachment.StorageKey!))
+            await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
+
         db.ChangeTracker.Clear();
     });
 
@@ -27,22 +35,41 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
         db.ChangeTracker.Clear();
         long loadId = removal.LoadId;
         string? gid = removal.AsanaProjectGid;
-        IQueryable<long> projectIds = db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == loadId && (gid == null || project.AsanaGid == gid)).Select(project => project.Id);
+        IQueryable<Project> projects = db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == loadId && (gid == null || project.AsanaGid == gid));
+        IQueryable<long> projectIds = projects.Select(project => project.Id);
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters().Where(task => task.ImportLoadId == loadId && (gid == null || projectIds.Contains(task.ProjectId)));
-        string[] keys = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey != null && tasks.Any(task => task.Id == attachment.TaskId))
-            .Select(attachment => attachment.StorageKey!).ToArrayAsync(cancellationToken);
+        IQueryable<Attachment> files = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey != null && tasks.Any(task => task.Id == attachment.TaskId));
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await QueueReleasesAsync(files, cancellationToken);
             while (await tasks.Where(task => !db.Tasks.IgnoreQueryFilters().Any(child => child.ParentId == task.Id)).ExecuteDeleteAsync(cancellationToken) > 0)
             {
             }
 
-            await db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == loadId && (gid == null || project.AsanaGid == gid)).ExecuteDeleteAsync(cancellationToken);
+            await projects.ExecuteDeleteAsync(cancellationToken);
             if (gid is null)
                 await db.Tags.Where(tag => tag.ImportLoadId == loadId).ExecuteDeleteAsync(cancellationToken);
-
-            foreach (string key in keys)
-                await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
         });
     }
+
+    private async Task QueueReleasesAsync(IQueryable<Attachment> files, CancellationToken cancellationToken)
+    {
+        long after = 0;
+        while (true)
+        {
+            long previous = after;
+            List<ReleasedFile> page = await files.Where(attachment => attachment.Id > previous).OrderBy(attachment => attachment.Id).Select(attachment => new ReleasedFile(attachment.Id, attachment.StorageKey!))
+                .Take(FILES_PER_PAGE).ToListAsync(cancellationToken);
+            if (page.Count == 0)
+                return;
+
+            foreach (ReleasedFile file in page)
+                await jobs.EnqueueAsync(new ReleaseAttachmentContent(file.Key), cancellationToken);
+
+            after = page[^1].Id;
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private sealed record ReleasedFile(long Id, string Key);
 }

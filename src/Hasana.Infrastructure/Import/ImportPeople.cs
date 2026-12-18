@@ -11,6 +11,9 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
 {
     private const string UNLISTED_DOMAIN = "asana.invalid";
 
+    /// <summary>How many times a person created at the same moment by a sign-in is looked up again before the load gives up.</summary>
+    private const int MAX_ATTEMPTS = 3;
+
     private readonly Dictionary<string, long> _known = new();
 
     public async Task<IReadOnlyDictionary<string, long>> EnsureAsync(IReadOnlyCollection<AsanaPerson> people, CancellationToken cancellationToken)
@@ -28,14 +31,29 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
         Dictionary<string, AsanaUser> users = await db.AsanaUsers.AsNoTracking().Where(user => gids.Contains(user.Gid)).ToDictionaryAsync(user => user.Gid, cancellationToken);
         List<Arriving> arriving = missing.Select(person => new Arriving(person, users.GetValueOrDefault(person.Gid))).ToList();
         string[] wanted = arriving.Select(person => person.Email).ToArray();
-        Dictionary<string, long> existing = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Email)).ToDictionaryAsync(person => person.Email, person => person.Id, cancellationToken);
-        DateTimeOffset now = clock.GetUtcNow();
-        Dictionary<string, Person> made = arriving.Where(person => !existing.ContainsKey(person.Email)).DistinctBy(person => person.Email).ToDictionary(person => person.Email, person => person.ToNewPerson(now));
-        db.People.AddRange(made.Values);
-        await db.SaveChangesAsync(cancellationToken);
-        db.ChangeTracker.Clear();
+        Dictionary<string, long> ids = new();
+        for (int attempt = 1; ids.Count < wanted.Distinct().Count(); attempt++)
+        {
+            Dictionary<string, long> existing = await db.People.AsNoTracking().Where(person => wanted.Contains(person.Email)).ToDictionaryAsync(person => person.Email, person => person.Id, cancellationToken);
+            DateTimeOffset now = clock.GetUtcNow();
+            Dictionary<string, Person> made = arriving.Where(person => !existing.ContainsKey(person.Email)).DistinctBy(person => person.Email).ToDictionary(person => person.Email, person => person.ToNewPerson(now));
+            db.People.AddRange(made.Values);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (exception.IsDuplicate() && attempt < MAX_ATTEMPTS)
+            {
+                db.ChangeTracker.Clear();
+                continue;
+            }
+
+            db.ChangeTracker.Clear();
+            ids = existing.Concat(made.Select(person => KeyValuePair.Create(person.Key, person.Value.Id))).ToDictionary(person => person.Key, person => person.Value);
+        }
+
         foreach (Arriving person in arriving)
-            _known[person.Asana.Gid] = existing.TryGetValue(person.Email, out long id) ? id : made[person.Email].Id;
+            _known[person.Asana.Gid] = ids[person.Email];
     }
 
     private readonly record struct Arriving(AsanaPerson Asana, AsanaUser? User)
@@ -44,10 +62,10 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
 
         public Person ToNewPerson(DateTimeOffset now)
         {
-            string name = (User?.Name ?? Asana.Name ?? string.Empty).AsPlainName(DisplayName.MAX_LENGTH);
+            string name = (User?.Name ?? Asana.Name).AsPlainName(DisplayName.MAX_LENGTH);
             return new Person
             {
-                Name = name.Length == 0 ? $"Asana {Asana.Gid}" : name,
+                Name = name.Length == 0 ? Email.Split('@')[0].AsPlainName(DisplayName.MAX_LENGTH) : name,
                 Email = Email,
                 CreatedAt = now,
                 DeactivatedAt = User is null || User.Arrival == PersonArrival.Deactivated ? now : null,

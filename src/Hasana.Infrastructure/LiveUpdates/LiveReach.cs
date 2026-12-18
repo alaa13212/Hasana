@@ -261,7 +261,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 break;
             case ProjectTag listing:
                 reach.Items.Add(new LiveItem(LiveItemKind.ProjectTags, listing.ProjectId));
-                foreach (ProjectTag other in listing.Tag.Listings)
+                foreach (ProjectTag other in listing.Tag?.Listings ?? [])
                     reach.Items.Add(new LiveItem(LiveItemKind.ProjectTags, other.ProjectId));
 
                 break;

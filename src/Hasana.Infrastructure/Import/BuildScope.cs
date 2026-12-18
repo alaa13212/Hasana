@@ -17,9 +17,6 @@ internal sealed class BuildScope
 
     public required long TeamId { get; init; }
 
-    /// <summary>Whether files are scanned for malware once they are in Hasana.</summary>
-    public required bool IsScanning { get; init; }
-
     public required IReadOnlyDictionary<string, long> SectionIds { get; init; }
 
     public required IReadOnlyDictionary<string, FieldMap> Fields { get; init; }

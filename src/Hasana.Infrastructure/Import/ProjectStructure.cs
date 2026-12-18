@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hasana.Domain;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -17,11 +18,16 @@ internal sealed class ProjectStructure
 
     private const string NUMBER_TYPE = "number";
 
+    private const string UNNAMED_FIELD = "Field";
+
+    /// <summary>The room a copy number, such as " (12)", is given at the end of a field's name.</summary>
+    private const int COPY_SUFFIX_LENGTH = 6;
+
     private readonly List<Section> _sections = new();
 
-    private readonly List<(string Gid, Section Section)> _sectionGids = new();
+    private readonly List<PlannedSection> _plannedSections = new();
 
-    private readonly List<(string Gid, CustomField Field, List<(string? Gid, CustomFieldOption Option)> Options)> _fields = new();
+    private readonly List<PlannedField> _plannedFields = new();
 
     public Project Project { get; }
 
@@ -38,7 +44,7 @@ internal sealed class ProjectStructure
     {
         Project = new Project
         {
-            Name = (facts.Record["name"].AsText() ?? string.Empty).AsPlainName(DisplayName.MAX_LENGTH) is { Length: > 0 } name ? name : facts.Asana.Name.AsPlainName(DisplayName.MAX_LENGTH),
+            Name = facts.Record["name"].AsName(DisplayName.MAX_LENGTH) is { Length: > 0 } name ? name : facts.Asana.Name.AsPlainName(DisplayName.MAX_LENGTH),
             TeamId = facts.TeamId,
             Visibility = IsPrivate(facts.Record) ? ProjectVisibility.Private : ProjectVisibility.Public,
             CreatedAt = facts.Record["created_at"].AsMoment() ?? facts.Now,
@@ -50,15 +56,15 @@ internal sealed class ProjectStructure
     }
 
     /// <summary>Everything to add: the project, its sections and its custom fields with their options.</summary>
-    public IReadOnlyList<object> Rows() => [Project, .. _sections, .. _fields.Select(entry => entry.Field)];
+    public IReadOnlyList<IWorkRecord> Rows() => [Project, .. _sections, .. _plannedFields.Select(planned => planned.Field)];
 
     /// <summary>Reads the ids the save gave to the sections, the custom fields and their options.</summary>
     public void ReadIds()
     {
-        SectionIds = _sectionGids.ToDictionary(section => section.Gid, section => section.Section.Id);
-        Fields = _fields.ToDictionary(entry => entry.Gid, entry => new FieldMap(entry.Field.Id, entry.Field.Kind,
-            entry.Options.Where(option => option.Gid is not null).DistinctBy(option => option.Gid).ToDictionary(option => option.Gid!, option => option.Option.Id),
-            entry.Options.DistinctBy(option => option.Option.Name.ToLowerInvariant()).ToDictionary(option => option.Option.Name.ToLowerInvariant(), option => option.Option.Id)));
+        SectionIds = _plannedSections.ToDictionary(planned => planned.Gid, planned => planned.Section.Id);
+        Fields = _plannedFields.ToDictionary(planned => planned.Gid, planned => new FieldMap(planned.Field.Id, planned.Field.Kind,
+            planned.Options.Where(option => option.Gid is not null).DistinctBy(option => option.Gid).ToDictionary(option => option.Gid!, option => option.Option.Id),
+            planned.Options.DistinctBy(option => option.Option.Name.ToLowerInvariant()).ToDictionary(option => option.Option.Name.ToLowerInvariant(), option => option.Option.Id)));
     }
 
     private static bool IsPrivate(JsonObject record) => record["privacy_setting"].AsText() is PRIVATE or PRIVATE_TO_TEAM;
@@ -67,13 +73,13 @@ internal sealed class ProjectStructure
     {
         foreach (JsonObject listed in sections.RecordsOf())
         {
-            string name = (listed["name"].AsText() ?? string.Empty).AsPlainName(DisplayName.MAX_LENGTH);
+            string name = listed["name"].AsName(DisplayName.MAX_LENGTH);
             if (listed.GidOf() is not { } gid || name.Length == 0)
                 continue;
 
             Section section = new() { Project = Project, Name = name, Position = _sections.Count + 1 };
             _sections.Add(section);
-            _sectionGids.Add((gid, section));
+            _plannedSections.Add(new PlannedSection(gid, section));
         }
     }
 
@@ -82,30 +88,30 @@ internal sealed class ProjectStructure
         HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
         foreach (JsonObject setting in facts.Record["custom_field_settings"].RecordsOf())
         {
-            if (setting["custom_field"] is not JsonObject listed || listed.GidOf() is not { } gid || _fields.Any(entry => entry.Gid == gid))
+            if (setting["custom_field"] is not JsonObject listed || listed.GidOf() is not { } gid || _plannedFields.Any(planned => planned.Gid == gid))
                 continue;
 
             JsonObject definition = facts.FieldDefinitions.GetValueOrDefault(gid) ?? listed;
-            List<(string? Gid, CustomFieldOption Option)> options = OptionsOf(definition);
+            List<PlannedOption> options = OptionsOf(definition);
             string type = definition["type"].AsText() ?? definition["resource_subtype"].AsText() ?? string.Empty;
             CustomFieldKind kind = type == ENUM_TYPE && options.Count > 0 ? CustomFieldKind.Dropdown : type == NUMBER_TYPE ? CustomFieldKind.Number : CustomFieldKind.Text;
-            CustomField field = new() { Project = Project, Name = UniqueName(definition["name"].AsText() ?? listed["name"].AsText(), names), Kind = kind, Position = _fields.Count + 1 };
+            CustomField field = new() { Project = Project, Name = UniqueName(definition["name"].AsText() ?? listed["name"].AsText(), names), Kind = kind, Position = _plannedFields.Count + 1 };
             if (kind == CustomFieldKind.Dropdown)
                 field.Options.AddRange(options.Select(option => option.Option));
 
-            _fields.Add((gid, field, kind == CustomFieldKind.Dropdown ? options : []));
+            _plannedFields.Add(new PlannedField(gid, field, kind == CustomFieldKind.Dropdown ? options : []));
         }
     }
 
-    private static List<(string? Gid, CustomFieldOption Option)> OptionsOf(JsonObject definition)
+    private static List<PlannedOption> OptionsOf(JsonObject definition)
     {
-        List<(string? Gid, CustomFieldOption Option)> options = new();
+        List<PlannedOption> options = new();
         HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
         foreach (JsonObject listed in definition["enum_options"].RecordsOf())
         {
-            string name = (listed["name"].AsText() ?? string.Empty).AsPlainName(DisplayName.MAX_LENGTH);
+            string name = listed["name"].AsName(DisplayName.MAX_LENGTH);
             if (name.Length > 0 && names.Add(name))
-                options.Add((listed.GidOf(), new CustomFieldOption { Name = name, Position = options.Count + 1 }));
+                options.Add(new PlannedOption(listed.GidOf(), new CustomFieldOption { Name = name, Position = options.Count + 1 }));
         }
 
         return options;
@@ -113,12 +119,18 @@ internal sealed class ProjectStructure
 
     private static string UniqueName(string? asanaName, HashSet<string> taken)
     {
-        string name = (asanaName ?? string.Empty).AsPlainName(DisplayName.MAX_LENGTH);
-        string baseName = name.Length == 0 ? "Field" : name;
+        string name = asanaName.AsPlainName(DisplayName.MAX_LENGTH);
+        string baseName = name.Length == 0 ? UNNAMED_FIELD : name;
         string candidate = baseName;
         for (int copy = 2; !taken.Add(candidate); copy++)
-            candidate = $"{baseName.CutTo(DisplayName.MAX_LENGTH - 6)} ({copy})";
+            candidate = $"{baseName.CutTo(DisplayName.MAX_LENGTH - COPY_SUFFIX_LENGTH)} ({copy})";
 
         return candidate;
     }
+
+    private sealed record PlannedField(string Gid, CustomField Field, List<PlannedOption> Options);
+
+    private sealed record PlannedOption(string? Gid, CustomFieldOption Option);
+
+    private sealed record PlannedSection(string Gid, Section Section);
 }

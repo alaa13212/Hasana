@@ -10,6 +10,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A project owned by one team, holding sections and tasks.</summary>
 [Index(nameof(TeamId))]
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
 public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported
 {
     public long Id { get; set; }
@@ -43,6 +44,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <inheritdoc />
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
+    /// <inheritdoc />
+    public ImportLoad? ImportLoad { get; set; }
 
     public Team Team { get; set; } = null!;
 

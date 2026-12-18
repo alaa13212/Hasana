@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Application.Inbox;
 using Hasana.Application.Refusals;
@@ -5,6 +6,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Import;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -17,6 +19,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private readonly FakeClamAv _clamAv = new();
     private TestWorkspace _workspace = null!;
     private AsanaCrawlDriver _crawl = null!;
     private TestWorkspace.Member _lead = null!;
@@ -25,7 +28,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder => builder.UseSetting(FakeClamAv.SETTING, _clamAv.Address));
         _crawl = new AsanaCrawlDriver(_workspace);
         long team = await _workspace.CreateTeamAsync("Art");
         _lead = await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
@@ -33,7 +36,11 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         _crawl.Staff([("600", "Lina Haddad", "lina@example.com"), ("601", "Nour Aziz", "nour@example.com")]);
     }
 
-    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _workspace.DisposeAsync();
+        _clamAv.Dispose();
+    }
 
     [Fact]
     public async Task Only_a_workspace_admin_loads_stops_or_removes()
@@ -94,6 +101,26 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         List<Attachment> attachments = await db.Attachments.ToListAsync(Ct);
         Assert.Single(attachments, attachment => attachment.Url == "https://docs.google.com/document/d/brief");
         Assert.Single(attachments, attachment => attachment.StorageKey != null);
+    }
+
+    [Fact]
+    public async Task Copied_files_are_queued_for_the_malware_scan_with_the_rows_that_hold_them()
+    {
+        await _crawl.CrawlAsync();
+        await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await UntilLoadedAsync();
+
+        for (int attempt = 0; attempt < 400; attempt++)
+        {
+            await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+            if ((await db.Attachments.SingleAsync(attachment => attachment.StorageKey != null, Ct)).Scan == ScanState.Ready)
+                return;
+
+            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+
+        Assert.Fail("The copied file was never scanned.");
     }
 
     [Fact]
@@ -214,6 +241,156 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal(0, await db.Tasks.CountAsync(task => task.ImportLoadId != null, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.NoTrial, () => Load.RemoveTrialAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_tag_is_made_once_per_name_with_its_colour_and_joins_the_list_of_each_project_that_uses_it()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Art"));
+        _crawl.Asana.Changed["workspaces/100/tags"] = """{"data":[{"gid":"700","name":"urgent","color":"dark-red"},{"gid":"701","name":"Urgent","color":"dark-blue"}]}""";
+        _crawl.Asana.Changed["projects/1001/tasks"] = """{"data":[{"gid":"2001","name":"Build the hero","tags":[{"gid":"701","name":"Urgent"}],"num_subtasks":0}]}""";
+        _crawl.Asana.Changed["projects/1002/tasks"] = """{"data":[{"gid":"2004","name":"Archive","tags":[{"gid":"700","name":"urgent"}],"num_subtasks":0}]}""";
+        await _crawl.CrawlAsync();
+
+        await Load.StartAsync(Bulk(), Ct);
+        Assert.Equal(ImportLoadState.Finished, (await UntilLoadedAsync()).Load!.State);
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Tag tag = await db.Tags.SingleAsync(Ct);
+        Assert.Equal("urgent", tag.Name, ignoreCase: true);
+        Assert.Equal(TagColour.Red, tag.Colour);
+        Assert.Equal(2, await db.ProjectTags.CountAsync(listing => listing.TagId == tag.Id, Ct));
+        Assert.Equal(2, await db.TaskTags.CountAsync(link => link.TagId == tag.Id, Ct));
+    }
+
+    [Fact]
+    public async Task A_tag_of_Hasana_with_the_same_name_is_reused_and_keeps_its_colour()
+    {
+        long tagId;
+        await using (HasanaDbContext seed = _workspace.Server.OpenDatabase())
+        {
+            Tag existing = new() { Name = "Urgent", Colour = TagColour.Purple };
+            seed.Tags.Add(existing);
+            await seed.SaveChangesAsync(Ct);
+            tagId = existing.Id;
+        }
+
+        _crawl.Asana.Changed["workspaces/100/tags"] = """{"data":[{"gid":"700","name":"urgent","color":"dark-red"}]}""";
+        _crawl.Asana.Changed["projects/1001/tasks"] = """{"data":[{"gid":"2001","name":"Build the hero","tags":[{"gid":"700","name":"urgent"}],"num_subtasks":0}]}""";
+        await _crawl.CrawlAsync();
+
+        await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await UntilLoadedAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Tag tag = await db.Tags.SingleAsync(Ct);
+        Assert.Equal(tagId, tag.Id);
+        Assert.Equal(TagColour.Purple, tag.Colour);
+        Assert.Null(tag.ImportLoadId);
+        Assert.Equal(1, await db.TaskTags.CountAsync(link => link.TagId == tagId, Ct));
+    }
+
+    [Fact]
+    public async Task Each_project_gets_its_own_copy_of_a_custom_field_with_the_values_of_all_its_tasks_even_one_listed_in_two_projects()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Art"));
+        OfferFields(("1001", "Spring release"), "c1", "c2");
+        OfferFields(("1002", "Old site"), "c1");
+        _crawl.Asana.Changed["workspaces/100/custom_fields"] = """
+            {"data":[{"gid":"c1","name":"Effort","type":"number"},
+            {"gid":"c2","name":"Stage","type":"enum","enum_options":[{"gid":"o1","name":"Draft"},{"gid":"o2","name":"Final"}]}]}
+            """;
+        string shared = """{"gid":"2001","name":"Shared","num_subtasks":0,"custom_fields":[{"gid":"c1","number_value":5},{"gid":"c2","enum_value":{"gid":"o2","name":"Final"}}]}""";
+        _crawl.Asana.Changed["projects/1001/tasks"] = "{\"data\":[" + shared + "]}";
+        _crawl.Asana.Changed["projects/1002/tasks"] = "{\"data\":[" + shared + """,{"gid":"2004","name":"Only here","num_subtasks":0,"custom_fields":[{"gid":"c1","number_value":8}]}]}""";
+        await _crawl.CrawlAsync();
+
+        await Load.StartAsync(Bulk(), Ct);
+        await UntilLoadedAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        List<CustomField> fields = await db.CustomFields.Include(field => field.Project).OrderBy(field => field.Project.Name).ThenBy(field => field.Position).ToListAsync(Ct);
+        Assert.Equal(["Old site/Effort", "Spring release/Effort", "Spring release/Stage"], fields.Select(field => $"{field.Project.Name}/{field.Name}"));
+        TaskItem sharedTask = await db.Tasks.SingleAsync(task => task.AsanaGid == "2001", Ct);
+        List<TaskFieldValue> values = await db.TaskFieldValues.Include(value => value.Option).Where(value => value.TaskId == sharedTask.Id).ToListAsync(Ct);
+        Assert.Equal(3, values.Count);
+        Assert.Equal([5m, 5m], values.Where(value => value.Number != null).Select(value => value.Number!.Value));
+        Assert.Equal(fields.Select(field => field.Id).Order(), values.Select(value => value.CustomFieldId).Order());
+        Assert.Equal("Final", values.Single(value => value.OptionId != null).Option!.Name);
+        TaskItem onlyHere = await db.Tasks.SingleAsync(task => task.AsanaGid == "2004", Ct);
+        Assert.Equal(8m, (await db.TaskFieldValues.SingleAsync(value => value.TaskId == onlyHere.Id, Ct)).Number);
+    }
+
+    [Fact]
+    public async Task Sections_among_the_subtasks_become_subtask_sections_and_are_no_tasks()
+    {
+        _crawl.Asana.Changed["projects/1001/tasks"] = """{"data":[{"gid":"2001","name":"Build the hero","num_subtasks":5}]}""";
+        _crawl.Asana.Changed["tasks/2001/subtasks"] = """
+            {"data":[{"gid":"2010","name":"Design","resource_subtype":"section"},{"gid":"2011","name":"Sketch"},{"gid":"2012","name":"Ink"},
+            {"gid":"2013","name":"Review","resource_subtype":"section"},{"gid":"2014","name":"Sign off"}]}
+            """;
+        await _crawl.CrawlAsync();
+
+        await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await UntilLoadedAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        TaskItem parent = await db.Tasks.SingleAsync(task => task.AsanaGid == "2001", Ct);
+        List<SubtaskSection> sections = await db.SubtaskSections.Where(section => section.TaskId == parent.Id).OrderBy(section => section.Position).ToListAsync(Ct);
+        Assert.Equal(["Design", "Review"], sections.Select(section => section.Name));
+        List<TaskItem> subtasks = await db.Tasks.Where(task => task.ParentId == parent.Id).OrderBy(task => task.SectionId).ThenBy(task => task.Position).ToListAsync(Ct);
+        Assert.Equal(["Sketch", "Ink", "Sign off"], subtasks.Select(task => task.Name));
+        Assert.Equal([sections[0].Id, sections[0].Id, sections[1].Id], subtasks.Select(task => task.SectionId));
+        Assert.Equal([1, 2, 1], subtasks.Select(task => task.Position));
+    }
+
+    [Fact]
+    public async Task An_assignee_outside_the_projects_team_keeps_the_assignment()
+    {
+        _crawl.Asana.Changed["projects/1001/tasks"] = """{"data":[{"gid":"2001","name":"Build the hero","assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}""";
+        await _crawl.CrawlAsync();
+
+        await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await UntilLoadedAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        long nour = await db.People.Where(person => person.Email == "nour@example.com").Select(person => person.Id).SingleAsync(Ct);
+        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
+        Assert.Equal(nour, task.AssigneeId);
+        Assert.Equal(await TeamIdAsync(), task.AssigneeTeamId);
+    }
+
+    [Fact]
+    public async Task Likes_of_comments_are_stored_and_a_person_Asana_does_not_name_gets_a_name_from_their_address()
+    {
+        _crawl.Asana.Changed["tasks/2001/stories"] = """
+            {"data":[{"gid":"4001","type":"comment","text":"Looks good","created_by":{"gid":"600","name":"Lina Haddad"},
+            "likes":[{"gid":"901","user":{"gid":"601","name":"Nour Aziz"}},{"gid":"902","user":{"gid":"699"}}]}]}
+            """;
+        await _crawl.CrawlAsync();
+
+        await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await UntilLoadedAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(2, await db.CommentLikes.CountAsync(Ct));
+        Person unnamed = await db.People.SingleAsync(person => person.Email == "asana-699@asana.invalid", Ct);
+        Assert.Equal("asana-699", unnamed.Name);
+        Assert.NotNull(unnamed.DeactivatedAt);
+    }
+
+    private void OfferFields((string Gid, string Name) project, params string[] fields)
+    {
+        JsonArray settings = new(fields.Select(gid => (JsonNode)new JsonObject { ["custom_field"] = new JsonObject { ["gid"] = gid } }).ToArray());
+        JsonObject record = new()
+        {
+            ["gid"] = project.Gid,
+            ["name"] = project.Name,
+            ["archived"] = false,
+            ["team"] = new JsonObject { ["gid"] = $"5{project.Gid}", ["name"] = "Art" },
+            ["custom_field_settings"] = settings,
+        };
+        _crawl.Asana.Changed[$"projects/{project.Gid}"] = new JsonObject { ["data"] = record }.ToJsonString();
     }
 
     private static ImportLoadForm Trial(long project) => new() { Kind = ImportLoadKind.Trial, ProjectIds = [project] };

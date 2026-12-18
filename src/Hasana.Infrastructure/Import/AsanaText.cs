@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
@@ -16,7 +17,7 @@ internal static partial class AsanaText
 
         string[] paragraphs = Paragraphs().Split(text.Replace("\r\n", "\n").Trim());
         string markdown = string.Join("\n\n", paragraphs.Select(paragraph => string.Join("\\\n", paragraph.Split('\n').Select(Escape))));
-        return markdown.Length > maxLength ? markdown[..maxLength] : markdown;
+        return markdown.CutTo(maxLength);
     }
 
     [GeneratedRegex("\n{2,}")]
