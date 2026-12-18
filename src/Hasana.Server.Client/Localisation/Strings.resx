@@ -3291,7 +3291,22 @@
   <data name="AsanaStopCrawl" xml:space="preserve">
     <value>Stop</value>
   </data>
-  <data name="AsanaFetchedOf" xml:space="preserve">
+  <data name="AsanaFetchedOfZero" xml:space="preserve">
+    <value>{0} of {1} items fetched</value>
+  </data>
+  <data name="AsanaFetchedOfOne" xml:space="preserve">
+    <value>{0} of {1} item fetched</value>
+  </data>
+  <data name="AsanaFetchedOfTwo" xml:space="preserve">
+    <value>{0} of {1} items fetched</value>
+  </data>
+  <data name="AsanaFetchedOfFew" xml:space="preserve">
+    <value>{0} of {1} items fetched</value>
+  </data>
+  <data name="AsanaFetchedOfMany" xml:space="preserve">
+    <value>{0} of {1} items fetched</value>
+  </data>
+  <data name="AsanaFetchedOfOther" xml:space="preserve">
     <value>{0} of {1} items fetched</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
@@ -3300,7 +3315,22 @@
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>Projects {0} did not share:</value>
   </data>
-  <data name="AsanaMinutesLeft" xml:space="preserve">
+  <data name="AsanaMinutesLeftZero" xml:space="preserve">
+    <value>Under a minute left</value>
+  </data>
+  <data name="AsanaMinutesLeftOne" xml:space="preserve">
+    <value>About {0} minute left</value>
+  </data>
+  <data name="AsanaMinutesLeftTwo" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="AsanaMinutesLeftFew" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="AsanaMinutesLeftMany" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="AsanaMinutesLeftOther" xml:space="preserve">
     <value>About {0} minutes left</value>
   </data>
   <data name="AsanaWaitsUntil" xml:space="preserve">
@@ -4005,11 +4035,98 @@
   <data name="AsanaImportHasTasks" xml:space="preserve">
     <value>This workspace already has tasks, so only a trial import can run.</value>
   </data>
-  <data name="AsanaImportProgress" xml:space="preserve">
+  <data name="AsanaImportProgressZero" xml:space="preserve">
+    <value>{0} of {1} projects imported</value>
+  </data>
+  <data name="AsanaImportProgressOne" xml:space="preserve">
+    <value>{0} of {1} project imported</value>
+  </data>
+  <data name="AsanaImportProgressTwo" xml:space="preserve">
+    <value>{0} of {1} projects imported</value>
+  </data>
+  <data name="AsanaImportProgressFew" xml:space="preserve">
+    <value>{0} of {1} projects imported</value>
+  </data>
+  <data name="AsanaImportProgressMany" xml:space="preserve">
+    <value>{0} of {1} projects imported</value>
+  </data>
+  <data name="AsanaImportProgressOther" xml:space="preserve">
     <value>{0} of {1} projects imported</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>Added: {0} projects, {1} tasks, {2} comments, {3} attachments</value>
+    <value>Added: {0}, {1}, {2}, {3}</value>
+  </data>
+  <data name="AsanaImportAddedProjectsZero" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="AsanaImportAddedProjectsOne" xml:space="preserve">
+    <value>{0} project</value>
+  </data>
+  <data name="AsanaImportAddedProjectsTwo" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="AsanaImportAddedProjectsFew" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="AsanaImportAddedProjectsMany" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="AsanaImportAddedProjectsOther" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="AsanaImportAddedTasksZero" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="AsanaImportAddedTasksOne" xml:space="preserve">
+    <value>{0} task</value>
+  </data>
+  <data name="AsanaImportAddedTasksTwo" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="AsanaImportAddedTasksFew" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="AsanaImportAddedTasksMany" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="AsanaImportAddedTasksOther" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="AsanaImportAddedCommentsZero" xml:space="preserve">
+    <value>{0} comments</value>
+  </data>
+  <data name="AsanaImportAddedCommentsOne" xml:space="preserve">
+    <value>{0} comment</value>
+  </data>
+  <data name="AsanaImportAddedCommentsTwo" xml:space="preserve">
+    <value>{0} comments</value>
+  </data>
+  <data name="AsanaImportAddedCommentsFew" xml:space="preserve">
+    <value>{0} comments</value>
+  </data>
+  <data name="AsanaImportAddedCommentsMany" xml:space="preserve">
+    <value>{0} comments</value>
+  </data>
+  <data name="AsanaImportAddedCommentsOther" xml:space="preserve">
+    <value>{0} comments</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsZero" xml:space="preserve">
+    <value>{0} attachments</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsOne" xml:space="preserve">
+    <value>{0} attachment</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsTwo" xml:space="preserve">
+    <value>{0} attachments</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsFew" xml:space="preserve">
+    <value>{0} attachments</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsMany" xml:space="preserve">
+    <value>{0} attachments</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsOther" xml:space="preserve">
+    <value>{0} attachments</value>
   </data>
   <data name="AsanaImportNoTeam" xml:space="preserve">
     <value>These projects have no team yet:</value>

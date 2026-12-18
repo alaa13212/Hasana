@@ -214,6 +214,21 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", 1, 3, 1, 1, "Added: 1 project, 3 tasks, 1 comment, 1 attachment", "1 of 2 projects imported")]
+    [InlineData("en", 0, 2, 5, 0, "Added: 0 projects, 2 tasks, 5 comments, 0 attachments", "1 of 2 projects imported")]
+    [InlineData("ar", 1, 3, 2, 11, "المضاف: مشروع واحد، و3 مهام، وتعليقان، و11 مرفقًا", "استُورد 1 من مشروعين")]
+    [InlineData("ar", 2, 1, 4, 100, "المضاف: مشروعان، ومهمة واحدة، و4 تعليقات، و100 مرفق", "استُورد 1 من مشروعين")]
+    public void The_counts_of_a_load_agree_in_number_with_what_they_count(string code, int projects, int tasks, int comments, int attachments, string added, string progress)
+    {
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, Added = new ImportAdded(projects, tasks, comments, attachments) };
+
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
+
+        Assert.Equal(added, Plain(page.Find("#import-added").TextContent).Trim());
+        Assert.Equal(progress, Plain(page.Find("#import-count").TextContent).Trim());
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void A_finished_trial_offers_to_be_removed_and_nothing_else(string code)
     {

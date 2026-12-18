@@ -82,7 +82,7 @@
                     @if (_view.Crawl.FetchedItems + _view.Crawl.WaitingItems > 0)
                     {
                         <progress id="crawl-progress" class="progress progress-primary w-full" value="@_view.Crawl.FetchedItems" max="@(_view.Crawl.FetchedItems + _view.Crawl.WaitingItems)"></progress>
-                        <p id="crawl-count" class="text-sm">@Localizer["AsanaFetchedOf", _view.Crawl.FetchedItems, _view.Crawl.FetchedItems + _view.Crawl.WaitingItems]</p>
+                        <p id="crawl-count" class="text-sm">@Localizer["AsanaFetchedOf".PluralKey(_view.Crawl.FetchedItems + _view.Crawl.WaitingItems), _view.Crawl.FetchedItems, _view.Crawl.FetchedItems + _view.Crawl.WaitingItems]</p>
                     }
                     @if (_view.Crawl.RefusedItems > 0)
                     {
@@ -100,7 +100,7 @@
                     }
                     @if (_view.Crawl.MinutesLeft is { } minutes)
                     {
-                        <p id="crawl-estimate" class="text-muted text-sm">@Localizer["AsanaMinutesLeft", minutes]</p>
+                        <p id="crawl-estimate" class="text-muted text-sm">@Localizer["AsanaMinutesLeft".PluralKey(minutes), minutes]</p>
                     }
                     @if (_view.Crawl.WaitsUntil is { } until)
                     {

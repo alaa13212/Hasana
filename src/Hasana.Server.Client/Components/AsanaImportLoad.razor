@@ -30,11 +30,11 @@
             @if (load.State == ImportLoadState.Running)
             {
                 <progress id="import-progress" class="progress progress-primary w-full" value="@load.DoneProjects" max="@load.ProjectCount"></progress>
-                <p id="import-count" class="text-sm">@Localizer["AsanaImportProgress", load.DoneProjects, load.ProjectCount]</p>
+                <p id="import-count" class="text-sm">@Localizer["AsanaImportProgress".PluralKey(load.ProjectCount), load.DoneProjects, load.ProjectCount]</p>
             }
             @if (load.State is ImportLoadState.Running or ImportLoadState.Finished)
             {
-                <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", load.Added.Projects, load.Added.Tasks, load.Added.Comments, load.Added.Attachments]</p>
+                <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", Localizer["AsanaImportAddedProjects".PluralKey(load.Added.Projects), load.Added.Projects], Localizer["AsanaImportAddedTasks".PluralKey(load.Added.Tasks), load.Added.Tasks], Localizer["AsanaImportAddedComments".PluralKey(load.Added.Comments), load.Added.Comments], Localizer["AsanaImportAddedAttachments".PluralKey(load.Added.Attachments), load.Added.Attachments]]</p>
             }
         </div>
     }

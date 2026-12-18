@@ -3291,8 +3291,23 @@
   <data name="AsanaStopCrawl" xml:space="preserve">
     <value>إيقاف</value>
   </data>
-  <data name="AsanaFetchedOf" xml:space="preserve">
-    <value>جُلب {0} من {1} من العناصر</value>
+  <data name="AsanaFetchedOfZero" xml:space="preserve">
+    <value>جُلب {0} من {1} عنصر</value>
+  </data>
+  <data name="AsanaFetchedOfOne" xml:space="preserve">
+    <value>جُلب {0} من عنصر واحد</value>
+  </data>
+  <data name="AsanaFetchedOfTwo" xml:space="preserve">
+    <value>جُلب {0} من عنصرين</value>
+  </data>
+  <data name="AsanaFetchedOfFew" xml:space="preserve">
+    <value>جُلب {0} من {1} عناصر</value>
+  </data>
+  <data name="AsanaFetchedOfMany" xml:space="preserve">
+    <value>جُلب {0} من {1} عنصرًا</value>
+  </data>
+  <data name="AsanaFetchedOfOther" xml:space="preserve">
+    <value>جُلب {0} من {1} عنصر</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
     <value>عناصر لم يشاركها {0}: {1}</value>
@@ -3300,8 +3315,23 @@
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>مشاريع لم يشاركها {0}:</value>
   </data>
-  <data name="AsanaMinutesLeft" xml:space="preserve">
-    <value>يتبقى نحو {0} من الدقائق</value>
+  <data name="AsanaMinutesLeftZero" xml:space="preserve">
+    <value>يتبقى أقل من دقيقة</value>
+  </data>
+  <data name="AsanaMinutesLeftOne" xml:space="preserve">
+    <value>يتبقى نحو دقيقة واحدة</value>
+  </data>
+  <data name="AsanaMinutesLeftTwo" xml:space="preserve">
+    <value>يتبقى نحو دقيقتين</value>
+  </data>
+  <data name="AsanaMinutesLeftFew" xml:space="preserve">
+    <value>يتبقى نحو {0} دقائق</value>
+  </data>
+  <data name="AsanaMinutesLeftMany" xml:space="preserve">
+    <value>يتبقى نحو {0} دقيقة</value>
+  </data>
+  <data name="AsanaMinutesLeftOther" xml:space="preserve">
+    <value>يتبقى نحو {0} دقيقة</value>
   </data>
   <data name="AsanaWaitsUntil" xml:space="preserve">
     <value>طلبت Asana الانتظار. يستأنف جلب البيانات عند {0:t}.</value>
@@ -4005,11 +4035,98 @@
   <data name="AsanaImportHasTasks" xml:space="preserve">
     <value>في مساحة العمل هذه مهام بالفعل، فلا يجري إلا الاستيراد التجريبي.</value>
   </data>
-  <data name="AsanaImportProgress" xml:space="preserve">
-    <value>استُوردت {0} من {1} مشروعًا</value>
+  <data name="AsanaImportProgressZero" xml:space="preserve">
+    <value>استُورد {0} من {1} مشروع</value>
+  </data>
+  <data name="AsanaImportProgressOne" xml:space="preserve">
+    <value>استُورد {0} من مشروع واحد</value>
+  </data>
+  <data name="AsanaImportProgressTwo" xml:space="preserve">
+    <value>استُورد {0} من مشروعين</value>
+  </data>
+  <data name="AsanaImportProgressFew" xml:space="preserve">
+    <value>استُورد {0} من {1} مشاريع</value>
+  </data>
+  <data name="AsanaImportProgressMany" xml:space="preserve">
+    <value>استُورد {0} من {1} مشروعًا</value>
+  </data>
+  <data name="AsanaImportProgressOther" xml:space="preserve">
+    <value>استُورد {0} من {1} مشروع</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>المضاف: {0} مشروعًا و{1} مهمة و{2} تعليقًا و{3} مرفقًا</value>
+    <value>المضاف: {0}، و{1}، و{2}، و{3}</value>
+  </data>
+  <data name="AsanaImportAddedProjectsZero" xml:space="preserve">
+    <value>لا مشاريع</value>
+  </data>
+  <data name="AsanaImportAddedProjectsOne" xml:space="preserve">
+    <value>مشروع واحد</value>
+  </data>
+  <data name="AsanaImportAddedProjectsTwo" xml:space="preserve">
+    <value>مشروعان</value>
+  </data>
+  <data name="AsanaImportAddedProjectsFew" xml:space="preserve">
+    <value>{0} مشاريع</value>
+  </data>
+  <data name="AsanaImportAddedProjectsMany" xml:space="preserve">
+    <value>{0} مشروعًا</value>
+  </data>
+  <data name="AsanaImportAddedProjectsOther" xml:space="preserve">
+    <value>{0} مشروع</value>
+  </data>
+  <data name="AsanaImportAddedTasksZero" xml:space="preserve">
+    <value>لا مهام</value>
+  </data>
+  <data name="AsanaImportAddedTasksOne" xml:space="preserve">
+    <value>مهمة واحدة</value>
+  </data>
+  <data name="AsanaImportAddedTasksTwo" xml:space="preserve">
+    <value>مهمتان</value>
+  </data>
+  <data name="AsanaImportAddedTasksFew" xml:space="preserve">
+    <value>{0} مهام</value>
+  </data>
+  <data name="AsanaImportAddedTasksMany" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="AsanaImportAddedTasksOther" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="AsanaImportAddedCommentsZero" xml:space="preserve">
+    <value>لا تعليقات</value>
+  </data>
+  <data name="AsanaImportAddedCommentsOne" xml:space="preserve">
+    <value>تعليق واحد</value>
+  </data>
+  <data name="AsanaImportAddedCommentsTwo" xml:space="preserve">
+    <value>تعليقان</value>
+  </data>
+  <data name="AsanaImportAddedCommentsFew" xml:space="preserve">
+    <value>{0} تعليقات</value>
+  </data>
+  <data name="AsanaImportAddedCommentsMany" xml:space="preserve">
+    <value>{0} تعليقًا</value>
+  </data>
+  <data name="AsanaImportAddedCommentsOther" xml:space="preserve">
+    <value>{0} تعليق</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsZero" xml:space="preserve">
+    <value>لا مرفقات</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsOne" xml:space="preserve">
+    <value>مرفق واحد</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsTwo" xml:space="preserve">
+    <value>مرفقان</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsFew" xml:space="preserve">
+    <value>{0} مرفقات</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsMany" xml:space="preserve">
+    <value>{0} مرفقًا</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsOther" xml:space="preserve">
+    <value>{0} مرفق</value>
   </data>
   <data name="AsanaImportNoTeam" xml:space="preserve">
     <value>هذه المشاريع بلا فريق بعد:</value>

@@ -22,6 +22,10 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
         if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == loadId, cancellationToken))
             throw new ImportEndedException();
 
+        long[] listedTagIds = rows.OfType<ProjectTag>().Select(listing => listing.TagId).Distinct().ToArray();
+        if (listedTagIds.Length > 0)
+            await db.Tags.Include(tag => tag.Listings).Where(tag => listedTagIds.Contains(tag.Id)).LoadAsync(cancellationToken);
+
         db.AddRange(rows);
         await db.SaveChangesAsync(cancellationToken);
         foreach (string key in rows.OfType<Attachment>().Where(attachment => attachment.Scan == ScanState.Scanning && attachment.StorageKey != null).Select(attachment => attachment.StorageKey!))

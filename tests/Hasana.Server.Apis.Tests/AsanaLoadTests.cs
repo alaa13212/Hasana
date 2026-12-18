@@ -7,6 +7,8 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -291,6 +293,23 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Listing_an_existing_tag_in_an_imported_project_reaches_the_projects_that_already_list_it()
+    {
+        long other = await _lead.CreateProjectAsync("Autumn release", await TeamIdAsync("Art"));
+        await _lead.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = other, Name = "Urgent" }, Ct);
+        _crawl.Asana.Changed["workspaces/100/tags"] = """{"data":[{"gid":"700","name":"urgent","color":"dark-red"}]}""";
+        _crawl.Asana.Changed["projects/1001/tasks"] = """{"data":[{"gid":"2001","name":"Build the hero","tags":[{"gid":"700","name":"urgent"}],"num_subtasks":0}]}""";
+        await _crawl.CrawlAsync();
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(new LiveItem(LiveItemKind.ProjectTags, other), signal.SignalAsync);
+
+        await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await UntilLoadedAsync();
+
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task Each_project_gets_its_own_copy_of_a_custom_field_with_the_values_of_all_its_tasks_even_one_listed_in_two_projects()
     {
         _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Art"));
@@ -396,6 +415,12 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     private static ImportLoadForm Trial(long project) => new() { Kind = ImportLoadKind.Trial, ProjectIds = [project] };
 
     private static ImportLoadForm Bulk() => new() { Kind = ImportLoadKind.Bulk };
+
+    private async Task<long> TeamIdAsync(string name)
+    {
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        return await db.Teams.Where(team => team.Name == name).Select(team => team.Id).SingleAsync(Ct);
+    }
 
     private async Task<long> ProjectIdAsync(string name) => (await _crawl.Import.GetAsync(Ct)).Projects.Single(project => project.Name == name).Id;
 

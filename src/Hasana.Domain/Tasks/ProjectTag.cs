@@ -14,6 +14,5 @@ public sealed class ProjectTag : IWorkRecord
 
     public Project Project { get; set; } = null!;
 
-    /// <summary>The tag; null while only its id is known.</summary>
-    public Tag? Tag { get; set; }
+    public Tag Tag { get; set; } = null!;
 }
