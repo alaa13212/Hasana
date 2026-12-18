@@ -1,12 +1,14 @@
 @attribute [Route(ProjectPage.ROUTE)]
-@inherits FilteredPageBase
+@inherits DefaultedPageBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Deletion
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
+@using Hasana.Application.Views
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
+@using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
@@ -69,9 +71,10 @@ else
 
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ProjectLink.PathOf(ProjectId).WithFilter(Where)">@Localizer["ViewList"]</a>
-                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ProjectLink.BoardPathOf(ProjectId).WithFilter(Where)">@Localizer["ViewBoard"]</a>
+                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
+                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
                 </div>
+                <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
             </div>
 
             @if (IsBoard)
@@ -116,10 +119,10 @@ else
     private ProjectDetail? _detail;
     private bool _isMenuOpen;
     private TaskFilter? _filter;
+    private TaskFilter? _ownFilter;
     private int? _windowDays;
+    private int? _ownWindowDays;
     private DateOnly? _since;
-    private TaskSort _sort;
-    private bool _isSortDescending;
     private bool _isDoneGrouped;
     private long? _openTaskId;
     private long? _namedTaskId;
@@ -153,6 +156,8 @@ else
             ShowAfresh();
 
         await base.OnParametersSetAsync();
+        await ApplyDefaultOnceAsync(ProjectId);
+
         if (OpenTask != _namedTaskId && OpenTask is { } taskId)
             await OpenAsync(taskId, false);
 
@@ -160,17 +165,24 @@ else
         await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
         _detail = await ProjectService.GetProjectAsync(new ProjectQuery
         {
             ProjectId = ProjectId,
             Filter = _filter,
             WindowDays = _windowDays,
             Since = _since,
-            Sort = _sort,
-            IsSortDescending = _isSortDescending,
+            Sort = Sort,
+            IsSortDescending = IsSortDescending,
             Where = Filter,
         }, cancellationToken);
+        if (_filter is null)
+            _ownFilter = _detail.Filter;
+
+        if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
+            _ownWindowDays = _detail.WindowDays;
+    }
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
     private void ShowAfresh()
@@ -180,11 +192,44 @@ else
         _openTaskId = null;
         _namedTaskId = null;
         _filter = null;
+        _ownFilter = null;
         _windowDays = null;
+        _ownWindowDays = null;
         _since = null;
-        _sort = TaskSort.Position;
-        _isSortDescending = false;
+        ApplySort(TaskSort.Position, false);
         _isDoneGrouped = false;
+    }
+
+    protected override SavedViewTarget Target => new() { Page = SavedViewPage.Project, ProjectId = ProjectId };
+
+    protected override SavedViewSettings Current => new()
+    {
+        Layout = IsBoard ? ViewLayout.Board : ViewLayout.List,
+        CompletionFilter = _filter == _ownFilter ? null : _filter,
+        WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
+        Since = _since,
+        Where = Filter,
+        Sort = Sort,
+        IsSortDescending = IsSortDescending,
+        IsDoneGrouped = _isDoneGrouped,
+    };
+
+    protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
+
+    protected override void Show(SavedViewSettings settings)
+    {
+        _filter = settings.CompletionFilter;
+        _windowDays = settings.WindowDays;
+        _since = settings.Since;
+        _isDoneGrouped = settings.IsDoneGrouped;
+        base.Show(settings);
+    }
+
+    protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings)
+    {
+        Dictionary<string, object?> query = base.QueryOf(settings);
+        query[ProjectLink.VIEW_QUERY] = settings.Layout == ViewLayout.Board ? ProjectLink.BOARD_VIEW : null;
+        return query;
     }
 
     private bool IsBoard => View == ProjectLink.BOARD_VIEW;
@@ -215,18 +260,6 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
-
-    private Task SortAsync(TaskSort sort)
-    {
-        _sort = sort;
-        return LoadAsync();
-    }
-
-    private Task SortDescendingAsync(bool isDescending)
-    {
-        _isSortDescending = isDescending;
-        return LoadAsync();
-    }
 
     private async Task DeleteAsync()
     {

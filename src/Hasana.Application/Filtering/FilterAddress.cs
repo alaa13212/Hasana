@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Hasana.Application.Filtering;
 
@@ -13,6 +14,7 @@ public static class FilterAddress
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutUnavailable } },
     };
 
     /// <summary>The text of <paramref name="filter" />; null for none or one with nothing in it.</summary>
@@ -33,5 +35,12 @@ public static class FilterAddress
         {
             return null;
         }
+    }
+
+    /// <summary>Keeps <see cref="FilterCondition.IsUnavailable" /> out of an address: only the server says what is gone.</summary>
+    private static void LeaveOutUnavailable(JsonTypeInfo info)
+    {
+        if (info.Type == typeof(FilterCondition))
+            info.Properties.Remove(info.Properties.Single(property => property.Name == "isUnavailable"));
     }
 }

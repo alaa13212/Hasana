@@ -48,7 +48,7 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
         LiveItemKind.ProjectList => projects.GetProjectsAsync(Context.ConnectionAborted),
         LiveItemKind.Project => projects.GetProjectAsync(new ProjectQuery { ProjectId = item.Id }, Context.ConnectionAborted),
         LiveItemKind.Task => tasks.GetTaskAsync(item.Id, Context.ConnectionAborted),
-        LiveItemKind.Intake => intake.GetIntakeAsync(item.Id, Context.ConnectionAborted),
+        LiveItemKind.Intake => intake.GetIntakeAsync(new IntakeQuery { TeamId = item.Id }, Context.ConnectionAborted),
         LiveItemKind.ProjectFields => fields.GetProjectFieldsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.ProjectTags => tags.GetProjectTagsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Import => import.GetAsync(Context.ConnectionAborted),

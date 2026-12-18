@@ -21,6 +21,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
@@ -43,10 +44,14 @@ internal sealed class IntakeService(
     IWorkingCalendarService calendars,
     ITeamRights rights,
     ICurrentSession session,
+    ITaskFiltering filtering,
     TimeProvider clock) : IIntakeService
 {
-    public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(long teamId, CancellationToken cancellationToken)
+    private static readonly TaskSortKeys<TaskItem, DateTimeOffset> WAITING_ORDER = new(task => task, task => task.CreatedAt, task => task.Id);
+
+    public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(IntakeQuery query, CancellationToken cancellationToken)
     {
+        long teamId = query.TeamId;
         List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
         TeamTree tree = new(teams.Select(team => team.ToNode()));
         if (!tree.Contains(teamId))
@@ -56,11 +61,12 @@ internal sealed class IntakeService(
         long[] teamIds = shown.Select(team => team.Id).ToArray();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
-            .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value))
-            .Include(task => task.Requester).Include(task => task.SuggestedAssignee)
-            .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id)
-            .ToListAsync(cancellationToken);
+        IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks)
+            .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value));
+        if (await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken) is { } passes)
+            waitingTasks = waitingTasks.Where(passes);
+
+        List<TaskItem> waiting = await WAITING_ORDER.Order(waitingTasks, new TaskSortOrder(query.Sort, query.IsSortDescending)).Include(task => task.Requester).Include(task => task.SuggestedAssignee).ToListAsync(cancellationToken);
         ILookup<long, TaskItem> byTeam = waiting.ToLookup(task => task.AssigneeTeamId!.Value);
         List<TaskItem> leftBehind = await db.TasksToReassign.AsNoTracking().Where(scope.Tasks)
             .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value))

@@ -1,0 +1,91 @@
+using Hasana.Application.Filtering;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Views;
+
+namespace Hasana.Application.Views;
+
+/// <summary>What a page's default holds; a page ignores what it does not show.</summary>
+public sealed class SavedViewSettings
+{
+    [DefinedValue(Refusal.InvalidSavedViewSettings)]
+    public ViewLayout Layout { get; set; }
+
+    /// <summary>Which tasks a project page shows by whether they are completed; null for the project's own default.</summary>
+    public TaskFilter? CompletionFilter { get; set; }
+
+    /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>
+    [PositiveNumber(Refusal.InvalidCompletionWindow)]
+    public int? WindowDays { get; set; }
+
+    public DateOnly? Since { get; set; }
+
+    /// <summary>The filter builder's conditions; null for none. A condition naming something that is gone comes back with <see cref="FilterCondition.IsUnavailable" /> set.</summary>
+    public FilterGroup? Where { get; set; }
+
+    [DefinedValue(Refusal.InvalidSavedViewSettings)]
+    public TaskSort Sort { get; set; }
+
+    public bool IsSortDescending { get; set; }
+
+    /// <summary>Whether the closed tasks gather into one Done group.</summary>
+    public bool IsDoneGrouped { get; set; }
+
+    /// <summary>The queue the Inbox opens on; null for the first queue.</summary>
+    public InboxQueue? Queue { get; set; }
+
+    /// <summary>The settings <paramref name="view" /> holds, its conditions as <paramref name="where" />.</summary>
+    public static SavedViewSettings From(SavedView view, FilterGroup? where) => new()
+    {
+        Layout = view.Layout,
+        CompletionFilter = view.CompletionFilter,
+        WindowDays = view.WindowDays,
+        Since = view.Since,
+        Where = where,
+        Sort = view.Sort,
+        IsSortDescending = view.IsSortDescending,
+        IsDoneGrouped = view.IsDoneGrouped,
+        Queue = view.Queue,
+    };
+
+    /// <summary>Whether <paramref name="other" /> holds the same as these settings.</summary>
+    public bool IsSameAs(SavedViewSettings other) =>
+        Layout == other.Layout && CompletionFilter == other.CompletionFilter && WindowDays == other.WindowDays && Since == other.Since
+        && FilterAddress.Write(Where) == FilterAddress.Write(other.Where) && Sort == other.Sort && IsSortDescending == other.IsSortDescending
+        && IsDoneGrouped == other.IsDoneGrouped && Queue == other.Queue;
+
+    /// <summary>Puts these settings into <paramref name="view" />.</summary>
+    public void WriteTo(SavedView view)
+    {
+        view.Layout = Layout;
+        view.CompletionFilter = CompletionFilter;
+        view.WindowDays = WindowDays;
+        view.Since = Since;
+        view.FilterText = FilterAddress.Write(Where);
+        view.Sort = Sort;
+        view.IsSortDescending = IsSortDescending;
+        view.IsDoneGrouped = IsDoneGrouped;
+        view.Queue = Queue;
+    }
+
+    /// <summary>These settings with only what <paramref name="page" /> offers kept: the others go back to nothing.</summary>
+    public SavedViewSettings ForPage(SavedViewPage page) => page switch
+    {
+        SavedViewPage.Project => new SavedViewSettings
+        {
+            Layout = Layout,
+            CompletionFilter = CompletionFilter,
+            WindowDays = WindowDays,
+            Since = Since,
+            Where = Where,
+            Sort = Sort,
+            IsSortDescending = IsSortDescending,
+            IsDoneGrouped = IsDoneGrouped,
+        },
+        SavedViewPage.Intake => new SavedViewSettings { Where = Where, Sort = Sort, IsSortDescending = IsSortDescending },
+        SavedViewPage.MyTasks => new SavedViewSettings { Where = Where },
+        _ => new SavedViewSettings { Queue = Queue },
+    };
+}

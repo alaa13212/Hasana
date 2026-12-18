@@ -17,6 +17,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Views;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
@@ -71,6 +72,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ProjectRequiredReviewer> ProjectRequiredReviewers => Set<ProjectRequiredReviewer>();
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+
+    public DbSet<SavedView> SavedViews => Set<SavedView>();
 
     public DbSet<Section> Sections => Set<Section>();
 

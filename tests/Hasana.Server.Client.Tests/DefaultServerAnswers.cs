@@ -26,6 +26,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.Views;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
@@ -310,6 +311,9 @@ internal static class DefaultServerAnswers
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
         server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
+        server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));
+        server.Answer<ISavedViewService>(service => service.SaveDefaultAsync(default!, default));
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
@@ -397,8 +401,8 @@ internal static class DefaultServerAnswers
         server.Answer<IDecisionRequestService>(service => service.RouteAsync(default!, default));
         server.Answer<IDecisionRequestService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), []);
 
-        server.Answer<IIntakeService, long, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
-            teamId => teamId == ART ? INTAKE_GROUPS : throw new RefusedException(Refusal.UnknownTeam));
+        server.Answer<IIntakeService, IntakeQuery, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
+            query => query.TeamId == ART ? INTAKE_GROUPS : throw new RefusedException(Refusal.UnknownTeam));
         server.Answer<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default), [new OriginalChoice(31, "Rig the hero")]);
         server.Answer<IIntakeService>(service => service.AskRequesterAsync(default!, default));
         server.Answer<IIntakeService>(service => service.DeclineAsync(default!, default));

@@ -72,17 +72,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         if (await filtering.CompileAsync(new FilterRequest(query.Where, readScope, project.Id), cancellationToken) is { } passes)
             homes = homes.WherePart(home => home.Task, passes);
 
-        IOrderedQueryable<TaskHome> ordered = (query.Sort, query.IsSortDescending) switch
-        {
-            (TaskSort.DueDate, false) => homes.OrderBy(home => home.Task.DueDate == null).ThenBy(home => home.Task.DueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
-            (TaskSort.DueDate, true) => homes.OrderBy(home => home.Task.DueDate == null).ThenByDescending(home => home.Task.DueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
-            (TaskSort.OriginalDueDate, false) => homes.OrderBy(home => home.Task.OriginalDueDate == null).ThenBy(home => home.Task.OriginalDueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
-            (TaskSort.OriginalDueDate, true) => homes.OrderBy(home => home.Task.OriginalDueDate == null).ThenByDescending(home => home.Task.OriginalDueDate).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
-            (TaskSort.ManualPushCount, false) => homes.OrderByDescending(home => home.Task.ManualPushCount).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
-            (TaskSort.ManualPushCount, true) => homes.OrderBy(home => home.Task.ManualPushCount).ThenBy(home => home.Position).ThenBy(home => home.TaskId),
-            (_, true) => homes.OrderByDescending(home => home.Position).ThenByDescending(home => home.TaskId),
-            _ => homes.OrderBy(home => home.Position).ThenBy(home => home.TaskId),
-        };
+        IOrderedQueryable<TaskHome> ordered = new TaskSortKeys<TaskHome, int>(home => home.Task, home => home.Position, home => home.TaskId).Order(homes, new TaskSortOrder(query.Sort, query.IsSortDescending));
 
         List<TaskRowsSection> sections = await db.Sections.AsNoTracking()
             .Where(section => section.ProjectId == project.Id)

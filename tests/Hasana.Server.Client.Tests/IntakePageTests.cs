@@ -51,7 +51,7 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void Tasks_to_reassign_are_listed_apart_under_their_team(string code, string heading, string assigned)
     {
         UseLanguage(code);
-        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
         [
             DefaultServerAnswers.INTAKE_GROUPS[0],
             DefaultServerAnswers.INTAKE_GROUPS[1] with { ToReassign = [new ReassignmentRow(21, "Ink the hero", WorkStatus.InProgress, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"))] },
@@ -73,7 +73,7 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void Triagers_see_each_members_load_against_capacity_with_waiting_reviews(string code, string heading, string open, string due, string review, string waiting)
     {
         UseLanguage(code);
-        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
         [
             DefaultServerAnswers.INTAKE_GROUPS[0] with
             {
@@ -100,7 +100,7 @@ public sealed class IntakePageTests : LocalisedContextBase
     public void Items_past_triage_target_show_a_flag(string code, string flag)
     {
         UseLanguage(code);
-        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
         [
             DefaultServerAnswers.INTAKE_GROUPS[0] with
             {
@@ -131,7 +131,7 @@ public sealed class IntakePageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<IntakePage> page = Show();
-        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(0, default),
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
         [
             DefaultServerAnswers.INTAKE_GROUPS[0],
             DefaultServerAnswers.INTAKE_GROUPS[1] with { Tasks = [new IntakeRow(22, "Review shots", default, null, null)] },

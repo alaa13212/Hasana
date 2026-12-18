@@ -266,7 +266,7 @@ public sealed class ReassignmentTests(PostgresContainer postgres) : IAsyncLifeti
         (await _lina.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Sections.SelectMany(section => section.Tasks).Select(row => (row.Id, row.IsToReassign)).ToArray();
 
     private async Task<ReassignmentRow[]> ToReassignAsync(long teamId, TestWorkspace.Member? reader = null) =>
-        (await _workspace.Server.Api<IIntakeService>((reader ?? _lina).Browser).GetIntakeAsync(teamId, Ct))[0].ToReassign.ToArray();
+        (await _workspace.Server.Api<IIntakeService>((reader ?? _lina).Browser).GetIntakeAsync(new IntakeQuery { TeamId = teamId }, Ct))[0].ToReassign.ToArray();
 
     private async Task<IReadOnlyList<InboxItemView>> DeparturesAsync(TestWorkspace.Member member) =>
         (await _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct)).Where(item => item.Kind == NoticeKind.LeftTeam).ToList();

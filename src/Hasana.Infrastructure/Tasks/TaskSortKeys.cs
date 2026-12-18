@@ -1,0 +1,36 @@
+using System.Linq.Expressions;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+
+namespace Hasana.Infrastructure.Tasks;
+
+/// <summary>Orders rows of tasks by a <see cref="TaskSort" />, falling back to the rows' own order.</summary>
+/// <param name="Task">Where a row's task is.</param>
+/// <param name="Natural">The order the rows keep when the sort does not decide.</param>
+internal sealed record TaskSortKeys<T, TNatural>(Expression<Func<T, TaskItem>> Task, Expression<Func<T, TNatural>> Natural, Expression<Func<T, long>> Id)
+{
+    /// <summary>
+    ///     <paramref name="rows" /> in the order <paramref name="order" /> asks, tasks without the date last and the most pushed first; ties keep
+    ///     the natural order, which a descending <see cref="TaskSort.Position" /> reverses.
+    /// </summary>
+    public IOrderedQueryable<T> Order(IQueryable<T> rows, TaskSortOrder order)
+    {
+        (TaskSort sort, bool isDescending) = order;
+        if (sort is TaskSort.Position || !Enum.IsDefined(sort))
+            return isDescending ? rows.OrderByDescending(Natural).ThenByDescending(Id) : rows.OrderBy(Natural).ThenBy(Id);
+
+        IOrderedQueryable<T> ordered = (sort, isDescending) switch
+        {
+            (TaskSort.DueDate, false) => rows.OrderBy(Of(task => task.DueDate == null)).ThenBy(Of(task => task.DueDate)),
+            (TaskSort.DueDate, true) => rows.OrderBy(Of(task => task.DueDate == null)).ThenByDescending(Of(task => task.DueDate)),
+            (TaskSort.OriginalDueDate, false) => rows.OrderBy(Of(task => task.OriginalDueDate == null)).ThenBy(Of(task => task.OriginalDueDate)),
+            (TaskSort.OriginalDueDate, true) => rows.OrderBy(Of(task => task.OriginalDueDate == null)).ThenByDescending(Of(task => task.OriginalDueDate)),
+            (_, false) => rows.OrderByDescending(Of(task => task.ManualPushCount)),
+            _ => rows.OrderBy(Of(task => task.ManualPushCount)),
+        };
+        return ordered.ThenBy(Natural).ThenBy(Id);
+    }
+
+    private Expression<Func<T, TKey>> Of<TKey>(Expression<Func<TaskItem, TKey>> key) =>
+        Expression.Lambda<Func<T, TKey>>(Expression.Invoke(key, Task.Body), Task.Parameters);
+}

@@ -1,12 +1,13 @@
 @attribute [Route(InboxPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits DefaultedPageBase
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
+@using Hasana.Application.Views
 @using Hasana.Domain.Inbox
+@using Hasana.Domain.Views
 @inject IInboxService Inbox
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -28,6 +29,11 @@
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
+
+            @if (Queue is not null)
+            {
+                <PageDefaultBar Default="Default" Target="Target" Current="Current" Fallback="Fallback" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+            }
 
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
@@ -105,7 +111,17 @@
     [Parameter, SupplyParameterFromQuery(Name = ITEM_QUERY)]
     public long? Item { get; set; }
 
-    private InboxView Shown => Enum.TryParse(View, true, out InboxView view) && Enum.IsDefined(view) ? view : InboxView.AssignedToMe;
+    private InboxView Shown => Enum.TryParse(View, true, out InboxView view) && Enum.IsDefined(view) ? view : OpensOn;
+
+    private InboxView OpensOn => Default?.View?.Settings.Queue is { } queue ? ViewOf(queue) : InboxView.AssignedToMe;
+
+    protected override SavedViewTarget Target => new() { Page = SavedViewPage.Inbox };
+
+    protected override SavedViewSettings Current => new() { Queue = Queue };
+
+    protected override SavedViewSettings Fallback => new() { Queue = InboxQueue.AssignedToMe };
+
+    protected override bool IsAddressNaming => View is not null;
 
     private InboxQueue? Queue => QueueOf(Shown);
 
@@ -133,6 +149,16 @@
         _ => null,
     };
 
+    /// <summary>The view that shows <paramref name="queue" />.</summary>
+    private static InboxView ViewOf(InboxQueue queue) => queue switch
+    {
+        InboxQueue.TeamIntake => InboxView.TeamIntake,
+        InboxQueue.ReviewsForMe => InboxView.ReviewsForMe,
+        InboxQueue.WaitingOnOthers => InboxView.WaitingOnOthers,
+        InboxQueue.Activity => InboxView.Activity,
+        _ => InboxView.AssignedToMe,
+    };
+
     /// <summary>Whether a notice of <paramref name="kind" /> is about the import from Asana, which its page shows.</summary>
     private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
 
@@ -156,6 +182,8 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
+        await ApplyDefaultOnceAsync(ROUTE);
+
         if (_loaded != Shown)
         {
             _loaded = Shown;
@@ -175,6 +203,18 @@
             InboxView.Archived => await Inbox.GetArchivedAsync(cancellationToken),
             _ => await Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
         };
+    }
+
+    protected override void Show(SavedViewSettings settings)
+    {
+    }
+
+    protected override string AddressOf(SavedViewSettings settings) => PathOf(ViewOf(settings.Queue ?? InboxQueue.AssignedToMe));
+
+    protected override Task ResetAsync(SavedViewSettings settings)
+    {
+        Navigation.NavigateTo(AddressOf(settings), replace: true);
+        return Task.CompletedTask;
     }
 
     private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";

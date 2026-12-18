@@ -1,10 +1,12 @@
 @attribute [Route(IntakePage.ROUTE)]
-@inherits ActingComponentBase
+@inherits DefaultedPageBase
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Views
+@using Hasana.Domain.Projects
+@using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IIntakeService Intake
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -22,6 +24,15 @@
             <Breadcrumbs Items="Crumbs"/>
             <PageHeading Text="@Localizer["Intake"]"/>
 
+            <FilterBuilder Text="@Where" TextChanged="WriteFilter">
+                <div class="filter-panel flex flex-col">
+                    <section>
+                        <SortChoices Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                    </section>
+                </div>
+            </FilterBuilder>
+            <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+
             @foreach (IntakeGroup group in _groups)
             {
                 <PageSection @key="group.TeamId" Id="@($"intake-team-{group.TeamId}")" Heading="@group.TeamName">
@@ -31,7 +42,7 @@
                             <ItemList TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Items="group.ToReassign" EmptyText="@string.Empty" ItemId="@(row => $"reassign-task-{row.Id}")"
                                       ItemClass="row => RowClass(row.Id)">
                                 <ItemTemplate Context="row">
-                                    <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@PathOf(TeamId, row.Id)" IsOpen="row.Id == TaskId">
+                                    <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@WithPageState(PathOf(TeamId, row.Id))" IsOpen="row.Id == TaskId">
                                         <span class="reassign-assignee">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</span>
                                     </TaskListRow>
                                 </ItemTemplate>
@@ -40,10 +51,10 @@
                     }
                     @if (group.Tasks.Count > 0 || group.ToReassign.Count == 0)
                     {
-                        <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer["NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
+                        <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
                                   ItemClass="row => RowClass(row.Id)">
                             <ItemTemplate Context="row">
-                                <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@PathOf(TeamId, row.Id)" IsOpen="row.Id == TaskId">
+                                <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@WithPageState(PathOf(TeamId, row.Id))" IsOpen="row.Id == TaskId">
                                     @if (row.Requester is { } requester)
                                     {
                                         <span class="intake-requester">@Localizer.WithUserText("RequestedBy", requester.Name)</span>
@@ -131,26 +142,35 @@
     /// <summary>The address of a team's Intake with a task open beside it.</summary>
     public static string PathOf(long teamId, long taskId) => $"{PathOf(teamId)}?{TASK_QUERY}={taskId}";
 
+    protected override SavedViewTarget Target => new() { Page = SavedViewPage.Intake, TeamId = TeamId };
+
+    protected override SavedViewSettings Current => new() { Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending };
+
     protected override async Task OnParametersSetAsync()
     {
-        await base.OnParametersSetAsync();
-        if (_loaded == TeamId)
-            return;
+        bool isNewTeam = _loaded != TeamId;
+        if (isNewTeam)
+        {
+            _loaded = TeamId;
+            _groups = null;
+            ApplySort(TaskSort.Position, false);
+        }
 
-        _loaded = TeamId;
-        _groups = null;
-        await LoadAsync();
+        await base.OnParametersSetAsync();
+        await ApplyDefaultOnceAsync(TeamId);
+        if (isNewTeam || IsFilterChanged)
+            await LoadAsync();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _groups = await Intake.GetIntakeAsync(TeamId, cancellationToken);
+        _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending }, cancellationToken);
 
     private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
 
     private static string LoadBarClass(int openTasks, int capacity) =>
         openTasks >= capacity ? "progress progress-warning w-24" : "progress progress-primary w-24";
 
-    private void Open(long taskId) => Navigation.NavigateTo(PathOf(TeamId, taskId));
+    private void Open(long taskId) => Navigation.NavigateTo(WithPageState(PathOf(TeamId, taskId)));
 
-    private void Close() => Navigation.NavigateTo(PathOf(TeamId));
+    private void Close() => Navigation.NavigateTo(WithPageState(PathOf(TeamId)));
 }

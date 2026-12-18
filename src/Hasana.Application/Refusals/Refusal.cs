@@ -725,4 +725,13 @@ public enum Refusal
 
     /// <summary>The filter is too large or not a filter.</summary>
     InvalidFilter,
+
+    /// <summary>The page is not one that a default is saved for, or lacks the project or team it needs.</summary>
+    InvalidSavedViewTarget,
+
+    /// <summary>The layout or sort of a default is not one the pages offer.</summary>
+    InvalidSavedViewSettings,
+
+    /// <summary>The caller may not save the default of this page.</summary>
+    SavedDefaultNotAllowed,
 }
