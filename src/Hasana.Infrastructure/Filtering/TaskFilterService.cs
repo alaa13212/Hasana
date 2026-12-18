@@ -6,11 +6,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Filtering;
 
-internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibility, IProjectAccess access) : ITaskFilterService
+internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibility, IProjectAccess access, IStaleConditions stale) : ITaskFilterService
 {
     public async Task<FilterChoices> GetChoicesAsync(long? projectId, CancellationToken cancellationToken)
     {
@@ -38,6 +39,16 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
             .OrderBy(field => field.Position).ThenBy(field => field.Id)
             .ToListAsync(cancellationToken);
         return new FilterChoices(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields));
+    }
+
+    public async Task<FilterGroup?> MarkUnavailableAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken)
+    {
+        FilterRules.Enforce(filter);
+        if (projectId is { } shown)
+            await access.RequireReadAsync(shown, cancellationToken);
+
+        await stale.MarkAsync(filter, projectId, cancellationToken);
+        return filter;
     }
 
     /// <summary>The fields of one name, case ignored, and kind as one, with the option names of all of them.</summary>

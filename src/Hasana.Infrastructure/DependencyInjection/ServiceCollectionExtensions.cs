@@ -29,6 +29,8 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Application.Views;
+using Hasana.Infrastructure.Views;
 using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
@@ -134,6 +136,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<ISearchService, SearchService>();
+        services.AddScoped<ISearchSuggester, SearchSuggester>();
+        services.AddScoped<ISearchNamer, SearchNamer>();
         services.AddScoped<IAdminSignInLinkService, AdminSignInLinkService>();
         services.AddScoped<ISignInProviderService, SignInProviderService>();
         services.AddScoped<IAuthenticatorCodeChecks, AuthenticatorCodeChecks>();
@@ -145,7 +149,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();
+        services.AddScoped<ISavedViewService, SavedViewService>();
+        services.AddScoped<IStaleConditions, StaleConditions>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
+        services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskAccess, TaskAccess>();
         services.AddScoped<IWorkChanges, WorkChanges>();
@@ -169,6 +176,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IFollowerService, FollowerService>();
+        services.AddScoped<IMentionFollowing, MentionFollowing>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
@@ -257,6 +265,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAsanaClient, AsanaClient>();
         services.AddScoped<IRawCrawlItems, RawCrawlItems>();
         services.AddScoped<IAsanaImportService, AsanaImportService>();
+        services.AddScoped<IAsanaMappingService, AsanaMappingService>();
+        services.AddScoped<IMappingSigners, MappingSigners>();
+        services.AddScoped<IMappingNotices, MappingNotices>();
+        services.AddScoped<IMappingRows, MappingRows>();
         services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
         services.AddJob<CrawlSlice, CrawlSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
@@ -275,5 +287,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentConnectionService, AgentConnectionService>();
         services.AddScoped<IAgentTokenService, AgentTokenService>();
         services.AddScoped<IAgentProfileService, AgentProfileService>();
+        services.AddScoped<IAgentReader, AgentReader>();
+        services.AddScoped<IAgentProjectTasks, AgentProjectTasks>();
+        services.AddScoped<IAgentWriter, AgentWriter>();
+        services.AddScoped<IAgentAttachments, AgentAttachments>();
     }
 }

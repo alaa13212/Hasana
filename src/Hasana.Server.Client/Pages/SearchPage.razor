@@ -1,6 +1,5 @@
 @attribute [Route(SearchPage.ROUTE)]
 @inherits FilteredPageBase
-@using System.Web
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -13,18 +12,31 @@
 
 <PaneLayout>
     <ChildContent>
-        <PageHeading Text="@Localizer["Search"]"/>
+        <PageHeading Text="@Localizer["Search"]">
+            <Actions>
+                @if (IsSearchable)
+                {
+                    <CopyButton Id="search-copy-link" Class="btn-sm" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(SearchAddress.Write(Query)).ToString()"/>
+                }
+            </Actions>
+        </PageHeading>
 
-        <ReadyFilterLinks Text="@Text" Shown="@FilterAddress.Write(Filter)"/>
-        <FilterBuilder Text="@Where" TextChanged="WriteFilter" IsOpenAtFirst="true"/>
+        <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+        <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsOpenAtFirst="true"/>
 
-        @if (string.IsNullOrWhiteSpace(Text) && !IsFiltered)
+        @if (!IsSearchable)
         {
             <p id="search-hint" class="text-muted">@Localizer["SearchHint"]</p>
+            <p id="search-operators-hint" class="text-muted text-sm">@Localizer["SearchHintOperators"]</p>
         }
         else
         {
             <RefusalAlert Refusal="Refusal"/>
+
+            @foreach (string unpicked in UnpickedOperators)
+            {
+                <p class="search-operator-hint text-muted text-sm">@Localizer["SearchOperatorNotPicked", unpicked]</p>
+            }
 
             @if (_results is null)
             {
@@ -35,28 +47,28 @@
             }
             else
             {
-                @if (ShownKind is not null && !IsFiltered)
+                @if (ShownKind is not null && !IsTasksOnly)
                 {
-                    <a id="search-all-results" class="link text-sm" href="@SearchPage.PathOf(Text).WithFilter(Where)">@Localizer["AllResults"]</a>
+                    <a id="search-all-results" class="link text-sm" href="@SearchAddress.Write(Query with { Kind = null })">@Localizer["AllResults"]</a>
                 }
 
                 @if (_results.IsEmpty && !_isLoading)
                 {
                     <p id="search-empty" class="text-muted">
-                        @if (IsFiltered)
+                        @if (IsTasksOnly)
                         {
                             @Localizer["NoFilterResults"]
                         }
                         else
                         {
-                            @Localizer.WithUserText("NoSearchResults", Text ?? string.Empty)
+                            @Localizer.WithUserText("NoSearchResults", Query.Text)
                         }
                     </p>
                 }
 
-                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsFiltered ? null : SeeAllOf(SearchKind.Task))" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
+                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
                     <ItemTemplate Context="task">
-                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@SearchPage.PathOf(Text, ShownKind, task.Id).WithFilter(Where)" IsOpen="task.Id == _openTaskId">
+                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@PathOf(Query, task.Id)" IsOpen="task.Id == _openTaskId">
                             @if (task.ProjectName is not null)
                             {
                                 <UserText Text="@task.ProjectName"/>
@@ -106,68 +118,72 @@
 
 @code {
     /// <summary>Where search results are shown.</summary>
-    public const string ROUTE = "/search";
+    public const string ROUTE = SearchAddress.PATH;
 
-    private const string TEXT_QUERY = "q";
-    private const string KIND_QUERY = "kind";
     private const string TASK_QUERY = "task";
 
     private SearchResults? _results;
     private bool _isLoading;
     private long _searchCount;
-    private string? _loadedText;
-    private SearchKind? _loadedKind;
+    private string? _loadedAddress;
     private long? _openTaskId;
 
     /// <summary>The words the address searches for.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = TEXT_QUERY)]
+    [Parameter, SupplyParameterFromQuery(Name = SearchAddress.TEXT_QUERY)]
     public string? Text { get; set; }
 
     /// <summary>The kind whose most results the address shows; none for the first few of each kind.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = KIND_QUERY)]
+    [Parameter, SupplyParameterFromQuery(Name = SearchAddress.KIND_QUERY)]
     public string? Kind { get; set; }
+
+    /// <summary>The place the address limits the search to, as it writes it; none for the whole workspace.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = SearchAddress.SCOPE_QUERY)]
+    public string? ScopeText { get; set; }
 
     /// <summary>The id of the task the address opens beside the results; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
 
-    private SearchKind? ShownKind => ParseKind(Kind);
+    private SearchKind? ShownKind => Query.Kind;
+
+    /// <summary>The search the address holds, the operators typed in its words made conditions.</summary>
+    private SearchQuery Query { get; set; } = new(string.Empty);
+
+    private bool IsTasksOnly => Query.IsTasksOnly;
+
+    /// <summary>Whether the address holds words, a filter or a scope to search by.</summary>
+    private bool IsSearchable => !string.IsNullOrWhiteSpace(Query.Text) || IsTasksOnly;
+
+    /// <summary>What the builder shows: the filter the search runs by, or the address's own text when that cannot be read.</summary>
+    private string? BuilderText => IsFiltered || string.IsNullOrWhiteSpace(Where) ? FilterAddress.Write(Query.Where) : Where;
 
     private long? OpenProjectId => _results?.Tasks.Items.FirstOrDefault(task => task.Id == _openTaskId)?.ProjectId;
 
-    /// <summary>The address of a search for <paramref name="text" /> that shows the most results of <paramref name="kind" />, or the first few of each kind when it is null.</summary>
-    public static string PathOf(string? text, SearchKind? kind = null)
-    {
-        string path = $"{ROUTE}?{TEXT_QUERY}={Uri.EscapeDataString(text ?? string.Empty)}";
-        return kind is { } shown ? $"{path}&{KIND_QUERY}={shown.ToString().ToLowerInvariant()}" : path;
-    }
+    /// <summary>The operators typed in the words whose value was not picked, each as it was typed.</summary>
+    private IEnumerable<string> UnpickedOperators =>
+        SearchOperators.Tokens(Query.Text, SearchOperatorNames.Of(Localizer)).Select(token => Query.Text[token.Start..token.End]);
 
-    /// <summary>The address of a search for <paramref name="text" /> and <paramref name="kind" /> with the task <paramref name="taskId" /> open beside the results.</summary>
-    public static string PathOf(string? text, SearchKind? kind, long taskId) => $"{PathOf(text, kind)}&{TASK_QUERY}={taskId}";
+    /// <summary>The address of <paramref name="query" /> with the task <paramref name="taskId" /> open beside the results.</summary>
+    public static string PathOf(SearchQuery query, long taskId) => $"{SearchAddress.Write(query)}&{TASK_QUERY}={taskId}";
 
     /// <summary>Whether the page open in <paramref name="navigation" /> is the search page.</summary>
     public static bool IsSearching(NavigationManager navigation) => navigation.PagePath() == ROUTE.TrimStart('/');
 
-    /// <summary>The kind whose most results the page open in <paramref name="navigation" /> shows; null for none.</summary>
-    public static SearchKind? KindOf(NavigationManager navigation) => IsSearching(navigation) ? ParseKind(HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[KIND_QUERY]) : null;
-
-    /// <summary>The words the page open in <paramref name="navigation" /> searches for.</summary>
-    public static string TextOf(NavigationManager navigation) => HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[TEXT_QUERY] ?? string.Empty;
-
-    /// <summary>The filter the search page open in <paramref name="navigation" /> shows, as its address writes it; null on any other page.</summary>
-    public static string? FilterOf(NavigationManager navigation) => IsSearching(navigation) ? HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[FilterAddress.QUERY] : null;
+    /// <summary>The search the page open in <paramref name="navigation" /> shows; null on any other page.</summary>
+    public static SearchQuery? QueryOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.Read(new Uri(navigation.Uri).Query) : null;
 
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
         _openTaskId = OpenTask;
-        if (_loadedText == Text && _loadedKind == ShownKind && !IsFilterChanged)
+        Query = SearchAddress.Read(new SearchAddressParts(Text, Where, ScopeText, Kind));
+        string address = SearchAddress.Write(Query);
+        if (_loadedAddress == address)
             return;
 
-        _loadedText = Text;
-        _loadedKind = ShownKind;
+        _loadedAddress = address;
         long search = ++_searchCount;
-        if (string.IsNullOrWhiteSpace(Text) && !IsFiltered)
+        if (!IsSearchable)
         {
             _results = null;
             _isLoading = false;
@@ -185,15 +201,14 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _results = await Search.SearchAsync(new SearchForm { Text = Text ?? string.Empty, Kind = ShownKind, Where = Filter }, cancellationToken);
+        _results = await Search.SearchAsync(Query.ToForm(), cancellationToken);
 
-    private static SearchKind? ParseKind(string? kind) => Enum.TryParse(kind, true, out SearchKind parsed) && Enum.IsDefined(parsed) ? parsed : null;
-
-    private string? SeeAllOf(SearchKind kind) => ShownKind is null ? SearchPage.PathOf(Text, kind) : null;
+    private string? SeeAllOf(SearchKind kind) => ShownKind is null ? SearchAddress.Write(Query with { Kind = kind }) : null;
 
     private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
 
-    private void Close() => Navigation.NavigateTo(PathOf(Text, ShownKind).WithFilter(Where));
+    private void Close() => Navigation.NavigateTo(SearchAddress.Write(Query));
 
-    protected override void WriteFilter(string? filter) => Navigation.NavigateTo(SearchPage.PathOf(Text).WithFilter(filter), replace: true);
+    protected override void WriteFilter(string? filter) =>
+        Navigation.NavigateTo(SearchAddress.Write(Query with { Where = FilterAddress.Read(filter), Kind = null }), replace: true);
 }

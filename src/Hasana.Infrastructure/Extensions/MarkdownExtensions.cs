@@ -1,6 +1,7 @@
 using System.Text;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.RichText;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
@@ -142,6 +143,15 @@ internal static class MarkdownExtensions
     /// </summary>
     public static string RewriteMentions(this MarkdownDocument document, string markdown, MentionText textOf) =>
         document.ReplaceMentions(markdown, (kind, link) => $"{(link.IsImage ? "!" : string.Empty)}[{textOf(kind, link)}]({AddressOf(kind, link)})");
+
+    /// <summary>
+    ///     <paramref name="markdown" /> with every Hasana link of an item <paramref name="mentions" /> holds written as an inline link of its
+    ///     address around its current text, and every other one replaced by the private words of its kind, so its address is not told.
+    /// </summary>
+    public static string ShowMentions(this MarkdownDocument document, string markdown, ReaderMentions mentions) =>
+        document.ReplaceMentions(markdown, (kind, link) => link.ItemOf(kind, mentions.Items).PrivateKind is null && MentionLink.TryParse(link.Url, out MentionLink target)
+            ? $"{(link.IsImage ? "!" : string.Empty)}[{mentions.TextOf(kind, link).EscapeMarkdownLinkText()}]({target.ToAddress()})"
+            : mentions.PrivateWordsOf(kind));
 
     /// <summary><paramref name="markdown" /> as it is stored: no Hasana link keeps the text in its brackets or a title.</summary>
     public static string WithoutMentionNames(this string markdown) => markdown.ParseMarkdown().RewriteMentions(markdown, (_, _) => string.Empty);

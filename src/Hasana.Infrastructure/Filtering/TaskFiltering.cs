@@ -7,11 +7,12 @@ using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Filtering;
 
-internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService calendars, IComputedFilters computed, IFieldFilters fields, TimeProvider clock) : ITaskFiltering
+internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService calendars, IComputedFilters computed, IFieldFilters fields, IStaleConditions stale, TimeProvider clock) : ITaskFiltering
 {
     public async Task<Expression<Func<TaskItem, bool>>?> CompileAsync(FilterRequest request, CancellationToken cancellationToken)
     {
@@ -19,6 +20,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         if (request.Filter is null)
             return null;
 
+        await stale.MarkAsync(request.Filter, request.ProjectId, cancellationToken);
         long personId = request.Scope.PersonId;
         List<long> myTeamIds = await db.TeamMemberships.Where(membership => membership.PersonId == personId).Select(membership => membership.TeamId).ToListAsync(cancellationToken);
         FilterRun run = new(request.Scope, request.ProjectId, await calendars.ReadCalendarAsync(clock, cancellationToken), myTeamIds);
@@ -46,6 +48,9 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
     /// <summary>The test of one condition; null while it still misses its value.</summary>
     private async Task<Expression<Func<TaskItem, bool>>?> CompileConditionAsync(FilterCondition condition, FilterRun run, CancellationToken cancellationToken)
     {
+        if (condition.IsUnavailable)
+            return null;
+
         if (condition.Operator is FilterOperator.DoesNotContain or FilterOperator.IsNot or FilterOperator.IsEmpty)
             return (await CompileConditionAsync(condition.With(Opposite(condition.Operator)), run, cancellationToken))?.Not();
 

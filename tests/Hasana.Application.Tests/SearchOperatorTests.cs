@@ -1,0 +1,147 @@
+using Hasana.Application.Filtering;
+using Hasana.Application.Search;
+using Hasana.Domain.Tasks;
+
+namespace Hasana.Application.Tests;
+
+public sealed class SearchOperatorTests
+{
+    private static readonly IReadOnlyDictionary<string, SearchOperator> NAMES = SearchOperators.NamesWith([new KeyValuePair<string, SearchOperator>("المكلف", SearchOperator.Assignee)]);
+
+    [Fact]
+    public void English_names_work_in_any_case_beside_the_translated_ones()
+    {
+        IReadOnlyList<SearchToken> tokens = SearchOperators.Tokens("fix ASSIGNEE:me المكلف:me due:today", NAMES);
+
+        Assert.Equal([SearchOperator.Assignee, SearchOperator.Assignee, SearchOperator.Due], tokens.Select(token => token.Operator));
+        Assert.Equal(["me", "me", "today"], tokens.Select(token => token.Value));
+    }
+
+    [Fact]
+    public void A_quoted_value_holds_spaces_and_an_unclosed_quote_runs_to_the_end()
+    {
+        IReadOnlyList<SearchToken> tokens = SearchOperators.Tokens("project:\"Spring release\" tag:\"Big", NAMES);
+
+        Assert.Equal(["Spring release", "Big"], tokens.Select(token => token.Value));
+        Assert.Equal((0, 24), (tokens[0].Start, tokens[0].Length));
+    }
+
+    [Theory]
+    [InlineData("nothing here")]
+    [InlineData("unknown:me")]
+    [InlineData("a:b:c")]
+    [InlineData("http://example.test")]
+    public void Text_without_a_known_operator_has_no_tokens(string text) => Assert.Empty(SearchOperators.Tokens(text, NAMES));
+
+    [Fact]
+    public void An_operator_with_nothing_after_the_colon_is_a_token_with_an_empty_value()
+    {
+        SearchToken token = Assert.Single(SearchOperators.Tokens("fix tag:", NAMES));
+
+        Assert.Equal((SearchOperator.Tag, string.Empty), (token.Operator, token.Value));
+    }
+
+    [Fact]
+    public void Values_that_need_no_lookup_become_conditions_and_leave_the_words()
+    {
+        SearchTyped typed = SearchOperators.Extract("fix  assignee:me is:open due:next-week the bug", NAMES);
+
+        Assert.Equal("fix the bug", typed.Words);
+        Assert.Equal([FilterField.Assignee, FilterField.Status, FilterField.DueDate], typed.Conditions.Select(condition => condition.Field));
+        Assert.Equal([FilterValues.ME], typed.Conditions[0].Values);
+        Assert.Equal(FilterOperator.IsNot, typed.Conditions[1].Operator);
+        Assert.Equal(RelativeDay.NextWeek, typed.Conditions[2].Date!.Kind);
+    }
+
+    [Fact]
+    public void A_value_never_picked_stays_in_the_words()
+    {
+        SearchTyped typed = SearchOperators.Extract("assignee:mona is:later due:someday tag:me", NAMES);
+
+        Assert.Equal("assignee:mona is:later due:someday tag:me", typed.Words);
+        Assert.Empty(typed.Conditions);
+    }
+
+    [Fact]
+    public void A_settled_extract_leaves_the_token_still_being_typed()
+    {
+        SearchTyped typed = SearchOperators.ExtractSettled("is:done assignee:me", NAMES);
+
+        Assert.Equal("assignee:me", typed.Words);
+        Assert.Equal(FilterField.Status, Assert.Single(typed.Conditions).Field);
+    }
+
+    [Fact]
+    public void Open_means_not_closed_and_done_means_completed()
+    {
+        FilterCondition open = SearchOperators.ConditionOf(SearchOperator.Is, "open")!;
+        FilterCondition done = SearchOperators.ConditionOf(SearchOperator.Is, "DONE")!;
+
+        Assert.Equal(FilterOperator.IsNot, open.Operator);
+        Assert.Equal([nameof(WorkStatus.Done), nameof(WorkStatus.Approved), nameof(WorkStatus.Rejected)], open.Values);
+        Assert.Equal(FilterOperator.Is, done.Operator);
+        Assert.Equal([nameof(WorkStatus.Done), nameof(WorkStatus.Approved)], done.Values);
+    }
+
+    [Theory]
+    [InlineData("today", RelativeDay.Today, 0)]
+    [InlineData("this-month", RelativeDay.ThisMonth, 0)]
+    [InlineData("+3d", RelativeDay.DaysAhead, 3)]
+    [InlineData("-10d", RelativeDay.DaysAgo, 10)]
+    [InlineData("+999999d", RelativeDay.DaysAhead, FilterDate.MAX_COUNT)]
+    public void A_due_value_is_a_period_or_a_count_of_days(string value, RelativeDay kind, int count)
+    {
+        FilterDate date = SearchOperators.ConditionOf(SearchOperator.Due, value)!.Date!;
+
+        Assert.Equal((kind, count), (date.Kind, date.Count));
+    }
+
+    [Fact]
+    public void A_due_value_may_be_a_written_date_and_nothing_else_is_one()
+    {
+        Assert.Equal(new DateOnly(2026, 12, 25), SearchOperators.ConditionOf(SearchOperator.Due, "2026-12-25")!.Date!.On);
+        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Due, "2026-13-45"));
+        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Due, "3d"));
+        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Due, "soon"));
+    }
+
+    [Fact]
+    public void Every_condition_an_operator_writes_is_one_a_filter_can_run()
+    {
+        FilterGroup filter = new()
+        {
+            Conditions =
+            [
+                SearchOperators.ConditionOf(SearchOperator.Team, FilterValues.ME)!,
+                SearchOperators.ConditionOf(SearchOperator.Project, 4),
+                SearchOperators.ConditionOf(SearchOperator.Section, 5),
+                SearchOperators.ConditionOf(SearchOperator.Tag, 6),
+                SearchOperators.ConditionOf(SearchOperator.Follower, 7),
+                SearchOperators.ConditionOf(SearchOperator.Reviewer, 8),
+                SearchOperators.ConditionOf(SearchOperator.Requester, 9),
+                SearchOperators.ConditionOf(SearchOperator.Is, "open")!,
+                SearchOperators.ConditionOf(SearchOperator.Due, "+3d")!,
+            ],
+        };
+
+        Assert.True(FilterRules.IsValid(filter));
+        Assert.Equal(filter.Conditions.Count, FilterAddress.Read(FilterAddress.Write(filter))!.Conditions.Count);
+    }
+
+    [Fact]
+    public void Only_people_and_teams_take_me_and_the_other_names_take_none()
+    {
+        Assert.Equal([FilterValues.ME], SearchOperators.StaticValuesOf(SearchOperator.Requester));
+        Assert.Equal([FilterValues.ME], SearchOperators.StaticValuesOf(SearchOperator.Team));
+        Assert.Empty(SearchOperators.StaticValuesOf(SearchOperator.Project));
+        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Project, FilterValues.ME));
+    }
+
+    [Fact]
+    public void A_token_is_cut_out_of_the_text_with_the_spaces_around_it()
+    {
+        SearchToken token = Assert.Single(SearchOperators.Tokens("fix  tag:big  now", NAMES));
+
+        Assert.Equal("fix now", SearchOperators.Without("fix  tag:big  now", token));
+    }
+}

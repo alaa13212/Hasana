@@ -4,7 +4,7 @@ using Hasana.Application.Validation;
 
 namespace Hasana.Application.Search;
 
-/// <summary>What a search asks: the words to find and, to see more results of one kind, which kind.</summary>
+/// <summary>What a search asks: the words to find, the filter and scope that narrow it and, to see more results of one kind, which kind.</summary>
 public sealed class SearchForm
 {
     /// <summary>The longest search text a search takes.</summary>
@@ -22,6 +22,15 @@ public sealed class SearchForm
     /// <summary>The filter builder's conditions; when present, only tasks are searched and <see cref="Text" /> may be empty. A condition still missing its value narrows nothing.</summary>
     public FilterGroup? Where { get; set; }
 
+    /// <summary>The place to limit the search to; when present, only tasks are searched and <see cref="Text" /> may be empty. A scope the searcher may not read finds nothing.</summary>
+    public SearchScope? Scope { get; set; }
+
     /// <summary>The kind to show up to <see cref="MAX_COUNT" /> results of; null to show the first few of each kind.</summary>
     public SearchKind? Kind { get; set; }
+
+    /// <summary>How many results of the kind, or of the tasks a filter or scope finds, to skip, for the page after the first; 0 for the first.</summary>
+    public int Offset { get; set; }
+
+    /// <summary>How many results of that kind to show, at most <see cref="MAX_COUNT" />; null for <see cref="MAX_COUNT" />.</summary>
+    public int? Count { get; set; }
 }

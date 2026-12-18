@@ -1,0 +1,162 @@
+using Bunit;
+using Hasana.Application.Import;
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Domain.Import;
+using Hasana.Server.Client.Pages;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class AsanaMappingScreenTests : LocalisedContextBase
+{
+    private const long ART = DefaultServerAnswers.ART;
+    private const long ENGINEERING = DefaultServerAnswers.ENGINEERING;
+    private static readonly SignedInPerson LEAD = new(2, "Lina Haddad", false);
+    private static readonly PersonSummary LINA = new(2, "Lina Haddad", "lina@alnoor.example");
+    private static readonly DateTimeOffset DECIDED = new(2026, 12, 9, 9, 0, 0, TimeSpan.Zero);
+
+    private static readonly ProjectMappingRow AWAITING = new(1, "Spring release", false, "Art", ART, "Art", MappingSignOff.Awaiting, null, null, null, [LINA], false, true);
+    private static readonly ProjectMappingRow SENT_BACK = new(2, "Old site", true, "Web", ENGINEERING, "Engineering", MappingSignOff.SentBack, "Wrong team", LINA, DECIDED, [], true, false);
+    private static readonly ProjectMappingRow NO_TEAM = new(3, "Brand audit", false, "Brand", null, null, MappingSignOff.Awaiting, null, null, null, [], false, false);
+
+    private static readonly AsanaUserRow NEW_PERSON = new(10, "Noura", "noura@alnoor.example", false, true, PersonArrival.AwaitsInvite, null, false, true);
+    private static readonly AsanaUserRow NO_EMAIL = new(11, "Contractor", null, true, true, PersonArrival.Deactivated, null, false, false);
+    private static readonly AsanaUserRow JOINS = new(12, "Saad", "saad@alnoor.example", false, true, null, DefaultServerAnswers.SAAD, false, false);
+
+    private static readonly AsanaMappingView ADMIN_VIEW = new([AWAITING, SENT_BACK, NO_TEAM], 3, [new UnmatchedAsanaTeam("Brand", 1)], [NEW_PERSON, NO_EMAIL, JOINS], 3);
+
+    private string _code = "en";
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_sees_each_row_with_its_state_the_unmatched_teams_and_the_people(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code);
+
+        Assert.Equal(Localise("Awaiting sign-off", "بانتظار الموافقة"), page.Find("#mapping-state-1").TextContent.Trim());
+        Assert.Equal(Localise("Sent back", "أُعيد"), page.Find("#mapping-state-2").TextContent.Trim());
+        Assert.Equal("Wrong team", page.Find("#mapping-note-2").TextContent.Trim());
+        Assert.Contains("Brand audit", page.Find("#mapping-3").TextContent);
+        Assert.Contains("Brand", page.Find("#asana-unmatched-teams").TextContent);
+        Assert.NotNull(page.Find("#arrival-10"));
+        Assert.Empty(page.FindAll("#arrival-11, #arrival-12"));
+        Assert.Contains("noura@alnoor.example", page.Find("#asana-user-10").TextContent);
+        Assert.Empty(page.FindAll("#sign-off-2, #sign-off-3"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_changes_a_team_makes_a_team_and_chooses_how_a_person_arrives(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code);
+
+        page.Find("#mapping-team-3").Change("3");
+        page.Find("#create-team-Brand").Click();
+        page.Find("#arrival-10").Change("0");
+
+        ProjectTeamChoice team = Assert.Single(Server.Sent<IAsanaMappingService, ProjectTeamChoice>(service => service.ChangeTeamAsync(default!, default)));
+        Assert.Equal((3L, (long?)DefaultServerAnswers.ENGINEERING), (team.ProjectId, team.TeamId));
+        Assert.Equal("Brand", Assert.Single(Server.Sent<IAsanaMappingService, NewMappedTeamForm>(service => service.CreateTeamAsync(default!, default))).AsanaTeamName);
+        UserArrivalChoice arrival = Assert.Single(Server.Sent<IAsanaMappingService, UserArrivalChoice>(service => service.ChooseArrivalAsync(default!, default)));
+        Assert.Equal((10L, PersonArrival.AwaitsSignIn), (arrival.UserId, arrival.Arrival));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_lead_who_is_not_an_admin_sees_only_the_rows_they_sign_and_signs_one_off(string code)
+    {
+        UseLanguage(code);
+        AsanaMappingView view = new([AWAITING], 1, [], [], 0);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.SignOffAsync(default!, default), view);
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#mapping-1")));
+        page.Find("#sign-off-1").Click();
+
+        Assert.Equal(1L, Assert.Single(Server.Sent<IAsanaMappingService, ProjectSignOff>(service => service.SignOffAsync(default!, default))).ProjectId);
+        Assert.Empty(page.FindAll("#asana-token, #asana-people, #asana-unmatched-teams, #start-crawl, #mapping-team-1"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_lead_sends_a_row_back_with_a_note(string code)
+    {
+        UseLanguage(code);
+        AsanaMappingView view = new([AWAITING], 1, [], [], 0);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.SendBackAsync(default!, default), view);
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#send-back-1-form")));
+
+        page.Find("#send-back-note-1").Change("Wrong team");
+        page.Find("#send-back-1-form").Submit();
+
+        ProjectSendBack sent = Assert.Single(Server.Sent<IAsanaMappingService, ProjectSendBack>(service => service.SendBackAsync(default!, default)));
+        Assert.Equal((1L, "Wrong team"), (sent.ProjectId, sent.Note));
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing awaits your sign-off now.")]
+    [InlineData("ar", "لا شيء ينتظر موافقتك الآن.")]
+    public void A_lead_with_no_rows_left_is_told_that_nothing_awaits_them(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([], 0, [], [], 0));
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
+
+        page.WaitForAssertion(() => Assert.Equal(words, page.Find("#asana-mapping p.text-muted:last-of-type").TextContent.Trim()));
+        Assert.Empty(page.FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_reads_the_next_page_of_rows_and_of_people_while_more_exist(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, new AsanaMappingView([AWAITING], 2, [], [NEW_PERSON], 2));
+
+        page.Find("#show-more-projects").Click();
+        page.Find("#show-more-users").Click();
+
+        IReadOnlyList<AsanaMappingQuery> asked = Server.Sent<IAsanaMappingService, AsanaMappingQuery>(service => service.GetAsync(default!, default));
+        Assert.Equal((2, 2), (asked[^1].ProjectPages, asked[^1].UserPages));
+    }
+
+    [Theory]
+    [InlineData("en", "Only a workspace admin can do this.")]
+    [InlineData("ar", "لا يستطيع ذلك إلا مسؤول مساحة العمل.")]
+    public void A_person_with_no_row_to_sign_is_told_the_page_is_not_theirs(string code, string refusal)
+    {
+        UseLanguage(code);
+        Server.Refuse<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), Refusal.NotWorkspaceAdmin);
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
+
+        page.WaitForAssertion(() => Assert.Equal(refusal, page.Find("[role=alert]").TextContent.Trim()));
+        Assert.Empty(page.FindAll("li"));
+    }
+
+    private IRenderedComponent<ImportPage> ShowAsAdmin(string code, AsanaMappingView? view = null)
+    {
+        view ??= ADMIN_VIEW;
+        _code = code;
+        UseLanguage(code);
+        AsanaImportView import = new(new SavedAsanaToken("dddd", "Sara Nasser", DECIDED), new AsanaWorkspace("100", "Alnoor"), [],
+            new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), import);
+        Server.Answer<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), [new AsanaWorkspace("100", "Alnoor")]);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeTeamAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.CreateTeamAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChooseArrivalAsync(default!, default), view);
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#mapping-1")));
+        return page;
+    }
+
+    private string Localise(string english, string arabic) => _code == "ar" ? arabic : english;
+}

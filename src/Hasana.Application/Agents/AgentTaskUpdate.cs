@@ -1,0 +1,15 @@
+namespace Hasana.Application.Agents;
+
+/// <summary>What an agent updating a task asks; what it leaves out stays. A new description needs <c>PreviousDescription</c>, the one <c>get_task</c> gave, <c>SectionId</c> 0 means no section, and <c>TeamId</c> is only to be refused: an agent cannot hand a task to another team.</summary>
+public sealed record AgentTaskUpdate(
+    long TaskId,
+    string? Name = null,
+    string? Description = null,
+    string? PreviousDescription = null,
+    long? AssigneeId = null,
+    long? TeamId = null,
+    long? ProjectId = null,
+    long? SectionId = null,
+    IReadOnlyList<string>? AddTags = null,
+    IReadOnlyList<string>? RemoveTags = null,
+    IReadOnlyList<AgentFieldChange>? Fields = null);

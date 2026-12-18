@@ -1,11 +1,14 @@
 @attribute [Route(MyTasksPage.ROUTE)]
-@inherits FilteredPageBase
+@inherits DefaultedPageBase
+@using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
+@using Hasana.Application.Views
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
+@using Hasana.Domain.Views
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IMyWorkService MyWork
@@ -21,6 +24,7 @@
         <RefusalAlert Refusal="Refusal"/>
 
         <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+        <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
 
         @if (_mine is null)
         {
@@ -105,6 +109,8 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
+        await ApplyDefaultOnceAsync(ROUTE);
+
         if (_mine is null || IsFilterChanged)
             await LoadAsync();
     }
@@ -116,6 +122,14 @@
         _dragging ??= new ListDragging(Dragging, DropAsync);
         await _dragging.FollowAsync(_yourMove, _mine is { YourMove.Count: > 0 } && !IsFiltered ? "your-move" : string.Empty);
     }
+
+    protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
+
+    protected override SavedViewSettings Current => new() { Where = Filter };
+
+    protected override void Show(SavedViewSettings settings) => ApplyFilter(settings.Where);
+
+    protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new() { [FilterAddress.QUERY] = FilterAddress.Write(settings.Where) };
 
     private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
 

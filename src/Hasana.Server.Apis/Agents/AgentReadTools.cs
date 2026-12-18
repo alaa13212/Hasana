@@ -1,0 +1,30 @@
+using System.ComponentModel;
+using Hasana.Application.Agents;
+using ModelContextProtocol.Server;
+
+namespace Hasana.Server.Apis.Agents;
+
+/// <summary>The tools that only read, each as the agent's person may read.</summary>
+[McpServerToolType]
+internal sealed class AgentReadTools(IAgentReader reader)
+{
+    [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
+    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables. " +
+                 "Mentions are links such as [Huda](hasana:person/12), named as you may read them now; a private item reads as 'Private task' and the like. " +
+                 "Send the description back as previousDescription when you change it.")]
+    public Task<AgentTask> GetTaskAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);
+
+    [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
+    [Description("Finds tasks, projects, teams and people. The query is the words with typed operators such as assignee:me, or the query string of a Hasana search link (q, filter, scope). " +
+                 "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page.")]
+    public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
+
+    [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, UseStructuredContent = true)]
+    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee and due date of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
+    public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
+
+    [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]
+    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the group of each row. " +
+                 "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
+    public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
+}

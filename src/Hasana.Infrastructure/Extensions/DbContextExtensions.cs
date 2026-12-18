@@ -21,6 +21,12 @@ internal static class DbContextExtensions
     /// </summary>
     public static async Task ChangeResolvingConflictsAsync(this DbContext db, Func<Task> change)
     {
+        if (db.Database.CurrentTransaction is not null)
+        {
+            await change();
+            return;
+        }
+
         for (int attempt = 1; ; attempt++)
         {
             try
@@ -37,14 +43,36 @@ internal static class DbContextExtensions
 
     /// <summary>
     ///     Runs <paramref name="change" /> in one transaction that holds the rows <paramref name="hold" /> locks; it reads what it
-    ///     changes and saves it, and is run again as in <see cref="ChangeResolvingConflictsAsync" />.
+    ///     changes and saves it, and is run again as in <see cref="ChangeResolvingConflictsAsync" />. Inside the open transaction of
+    ///     <see cref="ChangeTogetherAsync" /> it joins that transaction, which commits and is run again as a whole.
     /// </summary>
-    public static Task ChangeHoldingAsync(this DbContext db, FormattableString hold, Func<Task> change) =>
-        db.ChangeResolvingConflictsAsync(async () =>
+    public static async Task ChangeHoldingAsync(this DbContext db, FormattableString hold, Func<Task> change)
+    {
+        if (db.Database.CurrentTransaction is not null)
+        {
+            await db.Database.ExecuteSqlAsync(hold);
+            await change();
+            return;
+        }
+
+        await db.ChangeResolvingConflictsAsync(async () =>
         {
             await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync();
             await db.Database.ExecuteSqlAsync(hold);
             await change();
+            await transaction.CommitAsync();
+        });
+    }
+
+    /// <summary>
+    ///     Runs <paramref name="steps" />, each a change of its own that joins one transaction, so a refusal in any of them leaves
+    ///     nothing of the others; the whole is run again as in <see cref="ChangeResolvingConflictsAsync" />.
+    /// </summary>
+    public static Task ChangeTogetherAsync(this DbContext db, Func<Task> steps) =>
+        db.ChangeResolvingConflictsAsync(async () =>
+        {
+            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync();
+            await steps();
             await transaction.CommitAsync();
         });
 

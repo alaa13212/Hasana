@@ -1,0 +1,125 @@
+@using System.Globalization
+@using Hasana.Application.Filtering
+@using Hasana.Application.Search
+@using Hasana.Domain.Reviews
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Scope is { } scope)
+{
+    string key = $"SearchScopeKind{scope.Kind}";
+    string place = NameOf(scope.ValueType, scope.Id);
+    <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", Localizer[key, place]]" OnRemove="OnRemoveScope">
+        <span id="search-chip-scope">@Localizer.WithUserText(key, place)</span>
+    </SearchChip>
+}
+
+@if (Where is { } filter)
+{
+    @if (IsFlat(filter))
+    {
+        @for (int index = 0; index < filter.Conditions.Count; index++)
+        {
+            int at = index;
+            string text = TextOf(filter.Conditions[at]);
+            <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", text]" OnRemove="() => OnRemoveCondition.InvokeAsync(at)">
+                <span class="search-chip-filter"><UserText Text="@text"/></span>
+            </SearchChip>
+        }
+    }
+    else
+    {
+        string text = Localizer["SearchChipGroup", filter.AllConditions().Count()];
+        <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", text]" OnRemove="OnClearFilter">
+            <span id="search-chip-group">@text</span>
+        </SearchChip>
+    }
+}
+
+@code {
+    private const string UNKNOWN_NAME = "\u2026";
+    private const string DATE_FORMAT = "d MMM yyyy";
+
+    /// <summary>The place the search is limited to; null for none.</summary>
+    [Parameter]
+    public SearchScope? Scope { get; set; }
+
+    /// <summary>The filter whose conditions show as chips; null for none.</summary>
+    [Parameter]
+    public FilterGroup? Where { get; set; }
+
+    /// <summary>What the people, teams, projects, sections and tags the chips point at are called; null while they are asked for.</summary>
+    [Parameter]
+    public SearchNames? Names { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnRemoveScope { get; set; }
+
+    /// <summary>Runs with the index of the condition whose chip was taken off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<int> OnRemoveCondition { get; set; }
+
+    /// <summary>Runs when the chip standing for a filter of groups is taken off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClearFilter { get; set; }
+
+    private static bool IsFlat(FilterGroup filter) => filter.Groups.Count == 0 && (!filter.IsAny || filter.Conditions.Count < 2);
+
+    private string TextOf(FilterCondition condition)
+    {
+        string field = condition.Field == FilterField.CustomField ? condition.CustomName ?? string.Empty : Localizer.Name(condition.Field);
+        string value = ValueOf(condition);
+        if (FilterFields.IsUnary(condition.Operator))
+            return $"{field} {Localizer.Name(condition.Operator)}";
+
+        bool isPlain = condition.Operator is FilterOperator.Is or FilterOperator.Contains || SearchOperators.ValueOf(condition) is SearchOperators.OPEN or SearchOperators.DONE;
+        return isPlain ? $"{field}: {value}" : $"{field} {Localizer.Name(condition.Operator)} {value}";
+    }
+
+    private string ValueOf(FilterCondition condition)
+    {
+        string? typed = SearchOperators.ValueOf(condition);
+        if (typed is SearchOperators.OPEN or SearchOperators.DONE)
+            return Localizer.StaticValue(SearchOperator.Is, typed);
+
+        if (condition.Date is { } date)
+            return DateText(date, typed);
+
+        return FilterFields.ShapeOf(condition).ValueType switch
+        {
+            FilterValueType.Status => Enums<WorkStatus>(condition),
+            FilterValueType.ReviewState => Enums<ReviewState>(condition),
+            FilterValueType.DueVersusRequested => Enums<DueVersusRequested>(condition),
+            FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag => string.Join(", ", condition.Values.Select(value => NamedValue(condition, value))),
+            FilterValueType.Flag => Localizer[condition.IsNo ? "FilterNo" : "FilterYes"],
+            _ => string.Join(", ", condition.Values),
+        };
+    }
+
+    private string DateText(FilterDate date, string? typed) => date.Kind switch
+    {
+        RelativeDay.DaysAgo or RelativeDay.DaysAhead => $"{Localizer.Name(date.Kind)} {typed ?? date.Count.ToString(CultureInfo.InvariantCulture)}",
+        RelativeDay.On => date.On?.ToString(DATE_FORMAT, CultureInfo.CurrentCulture) ?? string.Empty,
+        _ => Localizer.Name(date.Kind),
+    };
+
+    private string Enums<T>(FilterCondition condition) where T : struct, Enum => string.Join(", ", condition.Named<T>().Select(value => Localizer.Name(value)));
+
+    private string NamedValue(FilterCondition condition, string value)
+    {
+        FilterValueType type = FilterFields.ShapeOf(condition).ValueType;
+        if (value == FilterValues.ME)
+            return Localizer.Me(type);
+
+        return long.TryParse(value, out long id) ? NameOf(type, id) : value;
+    }
+
+    private string NameOf(FilterValueType type, long id)
+    {
+        if (Names is null)
+            return UNKNOWN_NAME;
+
+        return Names.NameOf(type, id) ?? Localizer[type == FilterValueType.Project ? "SearchPrivate" : "FilterUnavailable"];
+    }
+}

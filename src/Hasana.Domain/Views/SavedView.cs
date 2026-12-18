@@ -1,0 +1,69 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.Views;
+
+/// <summary>A named record of a page's layout, filter, sort and grouping; the page's default is the one with <see cref="IsDefault" />.</summary>
+[Index(nameof(ProjectId))]
+[Index(nameof(TeamId))]
+[Index(nameof(OwnerId))]
+public sealed class SavedView
+{
+    /// <summary>The name the default of a page carries.</summary>
+    public const string DEFAULT_NAME = "Default";
+
+    /// <summary>The longest name a view has.</summary>
+    public const int MAX_NAME_LENGTH = 100;
+
+    public long Id { get; set; }
+
+    [StringLength(MAX_NAME_LENGTH)] public string Name { get; set; } = DEFAULT_NAME;
+
+    /// <summary>Whether this is the default of its page, of which a page has one for its project, team or owner.</summary>
+    public bool IsDefault { get; set; }
+
+    public SavedViewPage Page { get; set; }
+
+    /// <summary>The project of a <see cref="SavedViewPage.Project" /> page.</summary>
+    public long? ProjectId { get; set; }
+
+    /// <summary>The team of an <see cref="SavedViewPage.Intake" /> page.</summary>
+    public long? TeamId { get; set; }
+
+    /// <summary>The person a personal view belongs to; null for one shared by everyone who opens the page.</summary>
+    public long? OwnerId { get; set; }
+
+    public ViewLayout Layout { get; set; }
+
+    /// <summary>Which tasks a project page shows by whether they are completed; null for the project's own default.</summary>
+    public TaskFilter? CompletionFilter { get; set; }
+
+    public int? WindowDays { get; set; }
+
+    public DateOnly? Since { get; set; }
+
+    /// <summary>The filter builder's conditions as a filter address writes them; null for none.</summary>
+    public string? FilterText { get; set; }
+
+    public TaskSort Sort { get; set; }
+
+    public bool IsSortDescending { get; set; }
+
+    /// <summary>Whether the closed tasks gather into one Done group.</summary>
+    public bool IsDoneGrouped { get; set; }
+
+    /// <summary>The queue the Inbox opens on, for an <see cref="SavedViewPage.Inbox" /> page.</summary>
+    public InboxQueue? Queue { get; set; }
+
+    public DateTimeOffset SavedAt { get; set; }
+
+    public Project? Project { get; set; }
+
+    public Team? Team { get; set; }
+
+    public Person? Owner { get; set; }
+}

@@ -10,20 +10,23 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices, ICurrentSession session, IMarkdownText markdown, TimeProvider clock) : ICommentWriter
+internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices, IMentionFollowing following, ICurrentSession session, IMarkdownText markdown, TimeProvider clock) : ICommentWriter
 {
     public async Task<Comment> AddAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         Comment added = new() { TaskId = form.TaskId, AuthorId = session.RequirePersonId(), IsByAgent = session.IsAgent, CreatedAt = clock.GetUtcNow() };
         added.Write(TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown));
-        added.Mentions.AddRange(added.Body.Mentions().Select(link => link.ToMention()));
+        IReadOnlyList<MentionLink> links = added.Body.Mentions();
+        added.Mentions.AddRange(links.Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);
+        await following.FollowMentionedPeopleAsync(added.TaskId, links, cancellationToken);
         await notices.ProduceMentionsAsync(added, cancellationToken);
         return added;
     }

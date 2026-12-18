@@ -3378,6 +3378,27 @@
   <data name="RefusalUnknownAsanaProject" xml:space="preserve">
     <value>That Asana project does not exist.</value>
   </data>
+  <data name="RefusalUnknownAsanaUser" xml:space="preserve">
+    <value>That Asana user does not exist.</value>
+  </data>
+  <data name="RefusalNotMappingSigner" xml:space="preserve">
+    <value>Only the lead who signs this project off may do that.</value>
+  </data>
+  <data name="RefusalProjectHasNoTeam" xml:space="preserve">
+    <value>Choose a team for the project first.</value>
+  </data>
+  <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
+    <value>No Asana team of that name is waiting for a team.</value>
+  </data>
+  <data name="RefusalMissingSendBackNote" xml:space="preserve">
+    <value>Write a note, at most 1,000 characters, to send the row back.</value>
+  </data>
+  <data name="RefusalUnknownArrival" xml:space="preserve">
+    <value>Choose how the person arrives.</value>
+  </data>
+  <data name="RefusalAsanaUserArrivalFixed" xml:space="preserve">
+    <value>This person has no email, or joins a person who has, so how they arrive cannot change.</value>
+  </data>
   <data name="Archived" xml:space="preserve">
     <value>Archived</value>
   </data>
@@ -3705,6 +3726,15 @@
   <data name="RefusalInvalidFilter" xml:space="preserve">
     <value>This filter can't be run.</value>
   </data>
+  <data name="RefusalInvalidSavedViewTarget" xml:space="preserve">
+    <value>This page can't have a default.</value>
+  </data>
+  <data name="RefusalInvalidSavedViewSettings" xml:space="preserve">
+    <value>This layout or sort isn't one the page offers.</value>
+  </data>
+  <data name="RefusalSavedDefaultNotAllowed" xml:space="preserve">
+    <value>Only people who can change this page may save its default.</value>
+  </data>
   <data name="FilterTooLarge" xml:space="preserve">
     <value>That is more than one filter holds, so it was left out.</value>
   </data>
@@ -3716,5 +3746,203 @@
   </data>
   <data name="FilterSummaryCount" xml:space="preserve">
     <value>{0} ({1})</value>
+  </data>
+  <data name="SaveAsDefault" xml:space="preserve">
+    <value>Save as default</value>
+  </data>
+  <data name="ResetToDefault" xml:space="preserve">
+    <value>Reset to default</value>
+  </data>
+  <data name="IntakeSortOldest" xml:space="preserve">
+    <value>Oldest first</value>
+  </data>
+  <data name="FilterUnavailable" xml:space="preserve">
+    <value>No longer available</value>
+  </data>
+  <data name="SearchOperatorAssignee" xml:space="preserve">
+    <value>assignee</value>
+  </data>
+  <data name="SearchOperatorRequester" xml:space="preserve">
+    <value>requester</value>
+  </data>
+  <data name="SearchOperatorFollower" xml:space="preserve">
+    <value>follower</value>
+  </data>
+  <data name="SearchOperatorReviewer" xml:space="preserve">
+    <value>reviewer</value>
+  </data>
+  <data name="SearchOperatorTeam" xml:space="preserve">
+    <value>team</value>
+  </data>
+  <data name="SearchOperatorProject" xml:space="preserve">
+    <value>project</value>
+  </data>
+  <data name="SearchOperatorSection" xml:space="preserve">
+    <value>section</value>
+  </data>
+  <data name="SearchOperatorTag" xml:space="preserve">
+    <value>tag</value>
+  </data>
+  <data name="SearchOperatorIs" xml:space="preserve">
+    <value>is</value>
+  </data>
+  <data name="SearchOperatorDue" xml:space="preserve">
+    <value>due</value>
+  </data>
+  <data name="SearchValueOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="SearchValueDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="SearchScopeKindProject" xml:space="preserve">
+    <value>In project: {0}</value>
+  </data>
+  <data name="SearchScopeKindTeam" xml:space="preserve">
+    <value>In team: {0}</value>
+  </data>
+  <data name="SearchScopeKindIntake" xml:space="preserve">
+    <value>In Intake: {0}</value>
+  </data>
+  <data name="SearchPrivate" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="SearchChipRemove" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="SearchChipGroup" xml:space="preserve">
+    <value>Advanced filter ({0})</value>
+  </data>
+  <data name="SearchSuggestions" xml:space="preserve">
+    <value>Suggestions</value>
+  </data>
+  <data name="SearchNoMatch" xml:space="preserve">
+    <value>Nothing matches “{0}”. It is searched as words.</value>
+  </data>
+  <data name="SearchOperatorNotPicked" xml:space="preserve">
+    <value>“{0}” was searched as words. Pick a match from the list to filter by it.</value>
+  </data>
+  <data name="SearchHintOperators" xml:space="preserve">
+    <value>Try assignee:me, is:open or due:today.</value>
+  </data>
+  <data name="CopySearchLink" xml:space="preserve">
+    <value>Copy link</value>
+  </data>
+  <data name="RefusalInvalidAgentPage" xml:space="preserve">
+    <value>Use the cursor the last page gave, or none for the first page.</value>
+  </data>
+  <data name="RefusalInvalidAgentFile" xml:space="preserve">
+    <value>Send each file with a name and its content as Base64.</value>
+  </data>
+  <data name="RefusalAgentListNeedsProjectOrQuery" xml:space="preserve">
+    <value>Name a project, or give a search query, to list tasks.</value>
+  </data>
+  <data name="RefusalAgentHandOffNotAllowed" xml:space="preserve">
+    <value>An agent cannot hand a task to another team. Hand it off in Hasana, or ask its team.</value>
+  </data>
+  <data name="AsanaMappingProjects" xml:space="preserve">
+    <value>Projects and teams</value>
+  </data>
+  <data name="AsanaMappingHint" xml:space="preserve">
+    <value>Each crawled project goes to a Hasana team. The team's lead signs its row off, or sends it back with a note. Sign-off advises the admin and never stops an import.</value>
+  </data>
+  <data name="AsanaMappingLeadHint" xml:space="preserve">
+    <value>These projects wait for your sign-off. Approve a row, or send it back with a note for the workspace admins.</value>
+  </data>
+  <data name="AsanaMappingNoProjects" xml:space="preserve">
+    <value>No crawled project is waiting to be mapped.</value>
+  </data>
+  <data name="AsanaMappingLeadNothing" xml:space="preserve">
+    <value>Nothing awaits your sign-off now.</value>
+  </data>
+  <data name="AsanaShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="AsanaChooseTeam" xml:space="preserve">
+    <value>Choose a team</value>
+  </data>
+  <data name="AsanaNoTeamYet" xml:space="preserve">
+    <value>No team yet</value>
+  </data>
+  <data name="AsanaSignedBy" xml:space="preserve">
+    <value>by {0}</value>
+  </data>
+  <data name="AsanaAwaitingLeads" xml:space="preserve">
+    <value>Awaiting {0}</value>
+  </data>
+  <data name="AsanaSignedByAdmins" xml:space="preserve">
+    <value>Workspace admins sign this one</value>
+  </data>
+  <data name="AsanaNeedsTeamToSign" xml:space="preserve">
+    <value>Choose a team before it can be signed off.</value>
+  </data>
+  <data name="AsanaAsanaTeam" xml:space="preserve">
+    <value>{0} team</value>
+  </data>
+  <data name="AsanaSignOff" xml:space="preserve">
+    <value>Sign off</value>
+  </data>
+  <data name="AsanaSendBack" xml:space="preserve">
+    <value>Send back</value>
+  </data>
+  <data name="AsanaSendBackNote" xml:space="preserve">
+    <value>Why is it sent back?</value>
+  </data>
+  <data name="AsanaUnmatchedTeams" xml:space="preserve">
+    <value>Asana teams without a Hasana team</value>
+  </data>
+  <data name="AsanaUnmatchedHint" xml:space="preserve">
+    <value>No Hasana team has the name of these Asana teams. Make a top-level team for one: it has no members or lead yet, so workspace admins sign its rows.</value>
+  </data>
+  <data name="AsanaCreateTeam" xml:space="preserve">
+    <value>Make team</value>
+  </data>
+  <data name="AsanaTeamProjects" xml:space="preserve">
+    <value>Projects: {0}</value>
+  </data>
+  <data name="AsanaPeople" xml:space="preserve">
+    <value>People from Asana</value>
+  </data>
+  <data name="AsanaPeopleHint" xml:space="preserve">
+    <value>How each Asana user arrives in Hasana. Nothing is sent now: the import makes the people, and invites go out afterwards.</value>
+  </data>
+  <data name="AsanaNoUsers" xml:space="preserve">
+    <value>No Asana user has been crawled yet.</value>
+  </data>
+  <data name="AsanaArrival" xml:space="preserve">
+    <value>How they arrive</value>
+  </data>
+  <data name="AsanaJoins" xml:space="preserve">
+    <value>Joins {0}</value>
+  </data>
+  <data name="AsanaJoinsDeactivated" xml:space="preserve">
+    <value>Joins {0}, who is deactivated and stays so</value>
+  </data>
+  <data name="AsanaNoEmail" xml:space="preserve">
+    <value>No email, so they arrive deactivated, by name only</value>
+  </data>
+  <data name="AsanaGuest" xml:space="preserve">
+    <value>Guest</value>
+  </data>
+  <data name="AsanaInactiveUser" xml:space="preserve">
+    <value>Inactive in Asana</value>
+  </data>
+  <data name="MappingSignOffAwaiting" xml:space="preserve">
+    <value>Awaiting sign-off</value>
+  </data>
+  <data name="MappingSignOffSignedOff" xml:space="preserve">
+    <value>Signed off</value>
+  </data>
+  <data name="MappingSignOffSentBack" xml:space="preserve">
+    <value>Sent back</value>
+  </data>
+  <data name="PersonArrivalAwaitsSignIn" xml:space="preserve">
+    <value>Awaits sign-in</value>
+  </data>
+  <data name="PersonArrivalAwaitsInvite" xml:space="preserve">
+    <value>Awaits invite</value>
+  </data>
+  <data name="PersonArrivalDeactivated" xml:space="preserve">
+    <value>Deactivated</value>
   </data>
 </root>

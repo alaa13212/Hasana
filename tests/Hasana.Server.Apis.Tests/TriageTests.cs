@@ -207,7 +207,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
 
         await ForwardAsync(_lina, (suggested, _design));
 
-        IReadOnlyList<IntakeRow> rows = Assert.Single(await Intake(dana).GetIntakeAsync(_design, Ct)).Tasks;
+        IReadOnlyList<IntakeRow> rows = Assert.Single(await Intake(dana).GetIntakeAsync(new IntakeQuery { TeamId = _design }, Ct)).Tasks;
         Assert.Equal([suggested, newer], rows.Select(row => row.Id));
         Assert.Equal(("Mona Al-Saud", "Omar Salem"), (rows[0].Requester!.Name, rows[0].SuggestedAssignee!.Name));
         Assert.Equal([_task], await WaitingAsync(_engineering));
@@ -358,7 +358,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         _workspace.Server.Api<ITaskActivityService>(member.Browser).GetActivityAsync(taskId, Ct);
 
     private async Task<IEnumerable<long>> WaitingAsync(long teamId) =>
-        (await Intake(_mona).GetIntakeAsync(teamId, Ct))[0].Tasks.Select(row => row.Id).ToList();
+        (await Intake(_mona).GetIntakeAsync(new IntakeQuery { TeamId = teamId }, Ct))[0].Tasks.Select(row => row.Id).ToList();
 
     private Task AskAsync(TestWorkspace.Member member, string question) =>
         Intake(member).AskRequesterAsync(new AskRequesterForm { TaskId = _task, Question = question }, Ct);

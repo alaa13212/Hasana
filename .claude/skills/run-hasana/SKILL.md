@@ -15,16 +15,16 @@ sh scripts/run-local.sh start
 sh scripts/run-local.sh seed
 ```
 
-`start` puts a throwaway PostgreSQL container on port 55432, launches the app and returns once http://localhost:5218 answers. `seed` sets up two people, a team, and a project with tasks in English and in Arabic, and prints how to sign in; leave it out to see the first-run `/setup` page.
+`start` puts a throwaway PostgreSQL container on this checkout's database port, launches the app and returns once it answers, then prints the URL, app port, database port and container name. `sh scripts/run-local.sh info` prints them again, and whether the app is running, without changing anything. Read the URL from the `start` or `info` output and use it wherever this skill says `<url>`; never assume a port. `seed` sets up two people, a team, and a project with tasks in English and in Arabic, and prints how to sign in; leave it out to see the first-run `/setup` page.
 
 - In PowerShell, which has no `sh`, write `& "C:\Program Files\Git\bin\sh.exe" scripts/run-local.sh start`.
 - Run the script as it is, in a command of its own: the owner has approved it, and any other Docker command can stop you at a prompt nobody is watching.
-- One run at a time fits on the machine, and the app, its port and its `hasana-run-pg` container belong to the checkout that ran `start`. `start`, `seed` and `stop` refuse, naming the owning checkout, when another checkout's app is running. When that happens, wait for that checkout to run `stop`; never remove its container or kill its process by hand, because that destroys another agent's run.
+- Each checkout has its own app port (7000-7999), database port (17000-17999) and `hasana-run-pg-<checksum>` container, derived from its path and the same on every run, so checkouts run side by side. Never remove another checkout's container or kill its process by hand, because that destroys another agent's run. `start` refuses with a clear message when a port is held by another program; set `HASANA_RUN_SLOT` to a number from 0 to 999 once: it is remembered for this checkout, so `seed`, `info` and `stop` use the same slot until you set it to another number. Leading zeros are dropped. `start`, `seed` and `stop` still refuse, naming the owning checkout, when the old shared `hasana-run-pg` run left from before belongs to another checkout.
 - After changing code, run `stop`, build, and `start` again, since the running app locks its files.
 
 ## 2. Drive it
 
-Open `http://localhost:5218` in the browser preview tools.
+Open `<url>` in the browser preview tools.
 
 - **First run**, without `seed`, lands on `/setup`. Fill organisation name, your name, email and a password of 14+ characters, then submit; you are signed in as workspace admin. Submitting it empty is a quick check of validation.
 - **Pages**: the sidebar menu lists every page the signed-in person may open. Navigate by URL path (`/teams`, `/organisation-settings`, …) rather than clicking sidebar links: at narrow viewports the sidebar collapses and clicks time out.

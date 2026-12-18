@@ -702,6 +702,48 @@ public enum Refusal
     /// <summary>The Asana project does not exist.</summary>
     UnknownAsanaProject,
 
+    /// <summary>The Asana user does not exist.</summary>
+    UnknownAsanaUser,
+
+    /// <summary>The caller may not sign off or send back the project's row.</summary>
+    NotMappingSigner,
+
+    /// <summary>The project's row has no Hasana team yet.</summary>
+    ProjectHasNoTeam,
+
+    /// <summary>No Asana team of that name is without a Hasana team.</summary>
+    UnknownAsanaTeam,
+
+    /// <summary>A row sent back needs a note, at most as long as a note may be.</summary>
+    MissingSendBackNote,
+
+    /// <summary>The arrival is not one a user can arrive with.</summary>
+    UnknownArrival,
+
+    /// <summary>The Asana user has no email or joins a person who has one, so how they arrive cannot change.</summary>
+    AsanaUserArrivalFixed,
+
     /// <summary>The filter is too large or not a filter.</summary>
     InvalidFilter,
+
+    /// <summary>The page is not one that a default is saved for, or lacks the project or team it needs.</summary>
+    InvalidSavedViewTarget,
+
+    /// <summary>The layout or sort of a default is not one the pages offer.</summary>
+    InvalidSavedViewSettings,
+
+    /// <summary>The caller may not save the default of this page.</summary>
+    SavedDefaultNotAllowed,
+
+    /// <summary>The cursor an agent sent for the next page of a list is not one the list gave.</summary>
+    InvalidAgentPage,
+
+    /// <summary>The content an agent sent for a file is not valid Base64, or the file has no name.</summary>
+    InvalidAgentFile,
+
+    /// <summary>An agent listed tasks with neither a project nor a search query to list them by.</summary>
+    AgentListNeedsProjectOrQuery,
+
+    /// <summary>An agent asked to hand a task to another team, which an agent may not do.</summary>
+    AgentHandOffNotAllowed,
 }

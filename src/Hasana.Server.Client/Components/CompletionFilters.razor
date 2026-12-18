@@ -27,14 +27,7 @@
         <ToggleField Id="group-done" Class="toggle-sm" Label="@Localizer["GroupDone"]" Value="IsDoneGrouped" ValueChanged="OnGroupDone" ValueExpression="() => IsDoneGrouped"/>
     </section>
     <section>
-        <h3>@Localizer["SortBy"]</h3>
-        <ChoiceChips TValue="TaskSort" Id="task-sort" Label="@Localizer["SortBy"]" Items="SORTS" ItemText="Localizer.Name"
-                     IsPicked="sort => sort == Detail.Sort" ValueChanged="OnSort"/>
-        @if (Detail.Sort != TaskSort.Position)
-        {
-            <ToggleField Id="sort-descending" Class="toggle-sm" Label="@Localizer["SortDescending"]" Value="Detail.IsSortDescending" ValueChanged="OnSortDescending"
-                         ValueExpression="() => Detail.IsSortDescending"/>
-        }
+        <SortChoices Sort="Detail.Sort" IsDescending="Detail.IsSortDescending" OnSort="OnSort" OnDescending="OnSortDescending"/>
     </section>
 </div>
 
@@ -43,7 +36,6 @@
 
     private static readonly IReadOnlyList<TaskFilter> FILTERS = Enum.GetValues<TaskFilter>();
     private static readonly IReadOnlyList<int?> WINDOWS = [7, 14, 30, 90, null];
-    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>();
 
     private bool _isCustomPicked;
 

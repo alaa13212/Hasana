@@ -51,6 +51,7 @@ internal sealed class TaskService(
     IDescriptionHistory descriptions,
     IDraftClearing drafts,
     INoticeProducer notices,
+    IMentionFollowing following,
     ICurrentSession session,
     IVisibility visibility,
     ITaskHands hands,
@@ -188,6 +189,7 @@ internal sealed class TaskService(
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
+            await following.FollowMentionedPeopleAsync(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }
