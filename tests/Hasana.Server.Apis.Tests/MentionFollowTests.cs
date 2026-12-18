@@ -1,12 +1,18 @@
 using Hasana.Application.Comments;
 using Hasana.Application.Drafts;
+using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -123,6 +129,62 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
         await CommentAsync($"[@x](hasana:person/{gone.Id}) [Art](hasana:team/{_art})");
 
         Assert.Empty(await FollowerIdsAsync(_task));
+    }
+
+    [Fact]
+    public async Task A_follower_of_a_subtask_finds_the_parent_in_search_but_not_its_other_subtasks()
+    {
+        await CommentAsync($"[@x](hasana:person/{_omar.Id})");
+
+        ISearchService search = _workspace.Server.Api<ISearchService>(_omar.Browser);
+
+        Assert.Equal([_parent], (await search.SearchAsync(new SearchForm { Text = "launch", Kind = SearchKind.Task }, Ct)).Tasks.Items.Select(task => task.Id));
+        Assert.Empty((await search.SearchAsync(new SearchForm { Text = "posters", Kind = SearchKind.Task }, Ct)).Tasks.Items);
+    }
+
+    [Fact]
+    public async Task A_follower_of_a_deleted_subtask_does_not_read_its_parents_until_it_is_restored()
+    {
+        await CommentAsync($"[@x](hasana:person/{_omar.Id})");
+        Assert.Equal(_parent, (await _omar.Tasks.GetTaskAsync(_parent, Ct)).Id);
+
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(_task, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_parent, Ct));
+        Assert.Empty((await _workspace.Server.Api<ISearchService>(_omar.Browser).SearchAsync(new SearchForm { Text = "launch", Kind = SearchKind.Task }, Ct)).Tasks.Items);
+    }
+
+    [Fact]
+    public async Task A_person_who_follows_in_the_same_change_is_not_added_again()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
+        IMentionFollowing following = scope.ServiceProvider.GetRequiredService<IMentionFollowing>();
+        db.TaskFollowers.Add(new TaskFollower { TaskId = _task, PersonId = _omar.Id });
+
+        await following.FollowMentionedPeopleAsync(_task, [new MentionLink(MentionKind.Person, _omar.Id)], Ct);
+        await db.SaveChangesAsync(Ct);
+
+        Assert.Equal([_omar.Id], await FollowerIdsAsync(_task));
+    }
+
+    [Fact]
+    public async Task Two_mentions_and_the_persons_own_follow_at_the_same_time_leave_one_follower_and_fail_nobody()
+    {
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Member));
+        string mention = $"[@x](hasana:person/{lina.Id})";
+        ICommentService other = _workspace.Server.Api<ICommentService>(_mona.Browser);
+        for (int race = 0; race < 5; race++)
+        {
+            long task = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _parent, Name = $"Race {race}" }, Ct);
+
+            await Task.WhenAll(
+                _monaComments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = mention }, Ct),
+                other.AddCommentAsync(new NewCommentForm { TaskId = task, Body = mention }, Ct),
+                lina.Followers.FollowTaskAsync(task, Ct));
+
+            Assert.Equal([lina.Id], await FollowerIdsAsync(task));
+        }
     }
 
     private async Task<long> CommentAsync(string body) => await _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body }, Ct);

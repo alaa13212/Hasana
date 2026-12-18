@@ -189,7 +189,7 @@ internal sealed class TaskService(
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            await following.FollowAsync(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+            await following.FollowMentionedPeopleAsync(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }
