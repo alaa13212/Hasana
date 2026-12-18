@@ -63,8 +63,8 @@ else
             <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
                            Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
                 <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                   OnGroupDone="GroupDone" OnOriginalDueFrom="OriginalDueFromAsync" OnOriginalDueTo="OriginalDueToAsync"
-                                   OnMinPushCount="MinPushCountAsync" OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
+                                   OnGroupDone="GroupDone"
+                                   OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
             </FilterBuilder>
 
             <div class="view-bar">
@@ -118,9 +118,6 @@ else
     private TaskFilter? _filter;
     private int? _windowDays;
     private DateOnly? _since;
-    private DateOnly? _originalDueFrom;
-    private DateOnly? _originalDueTo;
-    private int? _minManualPushCount;
     private TaskSort _sort;
     private bool _isSortDescending;
     private bool _isDoneGrouped;
@@ -170,9 +167,6 @@ else
             Filter = _filter,
             WindowDays = _windowDays,
             Since = _since,
-            OriginalDueFrom = _originalDueFrom,
-            OriginalDueTo = _originalDueTo,
-            MinManualPushCount = _minManualPushCount,
             Sort = _sort,
             IsSortDescending = _isSortDescending,
             Where = Filter,
@@ -188,9 +182,6 @@ else
         _filter = null;
         _windowDays = null;
         _since = null;
-        _originalDueFrom = null;
-        _originalDueTo = null;
-        _minManualPushCount = null;
         _sort = TaskSort.Position;
         _isSortDescending = false;
         _isDoneGrouped = false;
@@ -224,24 +215,6 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
-
-    private Task OriginalDueFromAsync(DateOnly? from)
-    {
-        _originalDueFrom = from;
-        return LoadAsync();
-    }
-
-    private Task OriginalDueToAsync(DateOnly? to)
-    {
-        _originalDueTo = to;
-        return LoadAsync();
-    }
-
-    private Task MinPushCountAsync(int? count)
-    {
-        _minManualPushCount = count;
-        return LoadAsync();
-    }
 
     private Task SortAsync(TaskSort sort)
     {

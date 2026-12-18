@@ -2442,21 +2442,6 @@
   <data name="SortDescending" xml:space="preserve">
     <value>Reverse order</value>
   </data>
-  <data name="OriginalDueFrom" xml:space="preserve">
-    <value>Original due from</value>
-  </data>
-  <data name="OriginalDueTo" xml:space="preserve">
-    <value>Original due to</value>
-  </data>
-  <data name="MinManualPushes" xml:space="preserve">
-    <value>Manual pushes</value>
-  </data>
-  <data name="AnyCount" xml:space="preserve">
-    <value>Any</value>
-  </data>
-  <data name="AtLeastPushes" xml:space="preserve">
-    <value>{0}+</value>
-  </data>
   <data name="ActivityRequestedDateSet" xml:space="preserve">
     <value>set the Requested date to {0}</value>
   </data>

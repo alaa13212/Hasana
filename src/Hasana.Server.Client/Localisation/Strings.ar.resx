@@ -2442,21 +2442,6 @@
   <data name="SortDescending" xml:space="preserve">
     <value>عكس الترتيب</value>
   </data>
-  <data name="OriginalDueFrom" xml:space="preserve">
-    <value>تاريخ الاستحقاق الأصلي من</value>
-  </data>
-  <data name="OriginalDueTo" xml:space="preserve">
-    <value>تاريخ الاستحقاق الأصلي إلى</value>
-  </data>
-  <data name="MinManualPushes" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
-  </data>
-  <data name="AnyCount" xml:space="preserve">
-    <value>الكل</value>
-  </data>
-  <data name="AtLeastPushes" xml:space="preserve">
-    <value>{0}+</value>
-  </data>
   <data name="ActivityRequestedDateSet" xml:space="preserve">
     <value>عيّن التاريخ المطلوب إلى {0}</value>
   </data>
