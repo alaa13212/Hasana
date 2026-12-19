@@ -72,7 +72,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         TaskRow row = new(1, "Task", WorkStatus.InProgress, 0, null, false, false, DUE, StartDate: START);
-        Server.Answer<Application.Projects.IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
             new ProjectDetail(1, "Release", ProjectKind.Delivery, ProjectVisibility.Public, 1, "Team", true, TaskFilter.All, 14, null, [new SectionView(null, null, [row])]));
 
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));
