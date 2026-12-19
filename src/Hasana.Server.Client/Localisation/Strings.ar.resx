@@ -4248,7 +4248,7 @@
   <data name="RefusalViewNameTaken" xml:space="preserve">
     <value>هناك عرض آخر في هذه الصفحة بالاسم نفسه.</value>
   </data>
-  <data name="RefusalUnknownSavedView" xml:space="preserve">
+  <data name="RefusalUnknownNamedView" xml:space="preserve">
     <value>هذا العرض لم يعد موجودًا.</value>
   </data>
 </root>

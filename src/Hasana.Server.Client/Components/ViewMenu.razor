@@ -3,7 +3,6 @@
 @using Hasana.Application.Views
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
-@using Hasana.Server.Client.Forms
 @inject ISavedViewService Views
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -131,7 +130,7 @@
         }
         catch (RefusedException)
         {
-            _listed ??= [];
+            _listed = null;
         }
     }
 

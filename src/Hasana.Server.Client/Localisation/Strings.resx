@@ -4248,7 +4248,7 @@
   <data name="RefusalViewNameTaken" xml:space="preserve">
     <value>Another view of this page has that name.</value>
   </data>
-  <data name="RefusalUnknownSavedView" xml:space="preserve">
+  <data name="RefusalUnknownNamedView" xml:space="preserve">
     <value>That view no longer exists.</value>
   </data>
 </root>

@@ -4,7 +4,7 @@ using Hasana.Domain.Views;
 
 namespace Hasana.Application.Views;
 
-/// <summary>The page a default belongs to: a project, a team's Intake, or the caller's own My Tasks or Inbox.</summary>
+/// <summary>The page a default or its shared views belong to: a project, a team's Intake, or the caller's own My Tasks or Inbox.</summary>
 public sealed class SavedViewTarget
 {
     [DefinedValue(Refusal.InvalidSavedViewTarget)]

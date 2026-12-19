@@ -147,7 +147,7 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
         long gonePerson = await Views(_mona).CreateViewAsync(On(Project(_project), New("Gone", Of(ViewLayout.List, gone))), Ct);
 
         Assert.Null((await Views(_mona).GetViewAsync(Ref(Project(_project), board), Ct)).View);
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSavedView, () => Views(_mona).DeleteViewAsync(Ref(Project(_project), board), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(_mona).DeleteViewAsync(Ref(Project(_project), board), Ct));
         Assert.True((await Views(_mona).GetViewAsync(Ref(Project(_project), gonePerson), Ct)).View!.Settings.Where!.Conditions.Single().IsUnavailable);
     }
 

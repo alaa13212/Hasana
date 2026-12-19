@@ -772,7 +772,7 @@ public enum Refusal
     ViewNameTaken,
 
     /// <summary>The view is gone, or is not one of the page.</summary>
-    UnknownSavedView,
+    UnknownNamedView,
 
     /// <summary>The cursor an agent sent for the next page of a list is not one the list gave.</summary>
     InvalidAgentPage,

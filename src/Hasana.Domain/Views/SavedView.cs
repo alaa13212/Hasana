@@ -13,7 +13,7 @@ namespace Hasana.Domain.Views;
 [Index(nameof(OwnerId))]
 public sealed class SavedView
 {
-    /// <summary>The name the default of a page carries.</summary>
+    /// <summary>The name a page's default gets when it is first saved.</summary>
     public const string DEFAULT_NAME = "Default";
 
     /// <summary>The longest name a view has.</summary>

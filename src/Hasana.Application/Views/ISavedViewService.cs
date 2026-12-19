@@ -36,10 +36,10 @@ public interface ISavedViewService
     /// </summary>
     Task<long> CreateViewAsync(NewViewForm form, CancellationToken cancellationToken);
 
-    /// <summary>Replaces what a shared view holds with what a page holds now. Refuses with <see cref="Refusal.UnknownSavedView" /> and as <see cref="CreateViewAsync" /> does.</summary>
+    /// <summary>Replaces what a shared view holds with what a page holds now. Refuses with <see cref="Refusal.UnknownNamedView" /> and as <see cref="CreateViewAsync" /> does.</summary>
     Task ChangeViewAsync(ChangeViewForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a shared view. Refuses as <see cref="CreateViewAsync" /> does, and with <see cref="Refusal.UnknownSavedView" />.</summary>
+    /// <summary>Renames a shared view. Refuses as <see cref="CreateViewAsync" /> does, and with <see cref="Refusal.UnknownNamedView" />.</summary>
     Task RenameViewAsync(RenameViewForm form, CancellationToken cancellationToken);
 
     /// <summary>Deletes a shared view, the default too, after which the page has no default. Refuses as <see cref="ChangeViewAsync" /> does.</summary>
