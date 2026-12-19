@@ -91,6 +91,17 @@ public sealed class MentionRelateTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_comment_relates_only_the_mentioned_tasks_held_by_its_writer_when_they_may_not_change_the_task()
+    {
+        long cape = await _mona.QuickAddAsync(_project, "Rig the cape");
+        await _mona.AssignTeamAsync(_hero, _engineering);
+
+        await CommentAsync(_lina, (_release, $"See {Mention(_hero)} {Mention(cape)}"));
+
+        Assert.Equal([_hero], await RelatedIdsAsync(_release));
+    }
+
+    [Fact]
     public async Task Asking_the_requester_about_a_mentioned_task_relates_it()
     {
         await _mona.AssignTeamAsync(_hero, _engineering);

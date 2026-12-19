@@ -183,7 +183,7 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
         string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
-        long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).TaskIds()];
+        long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).IdsOf(MentionKind.Task)];
         await changes.ChangeTasksAsync(held, async () =>
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);

@@ -17,6 +17,8 @@ namespace Hasana.Infrastructure.Comments;
 
 internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices, IMentionFollowing following, IMentionRelating relating, ICurrentSession session, IMarkdownText markdown, TimeProvider clock) : ICommentWriter
 {
+    public long[] TasksToHold(NewCommentForm form) => [form.TaskId, .. TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown).Value.Mentions().IdsOf(MentionKind.Task)];
+
     public async Task<Comment> AddAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
