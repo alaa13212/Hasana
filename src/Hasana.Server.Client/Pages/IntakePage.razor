@@ -28,7 +28,9 @@
                     <p class="text-muted text-sm">@Localizer["IntakeIntro"]</p>
                 </div>
                 <div class="view-tools">
-                    <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
+                              OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
+                    <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                     <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
                     <SortMenu Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                 </div>

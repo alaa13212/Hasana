@@ -3763,7 +3763,7 @@
     <value>This layout or sort isn't one the page offers.</value>
   </data>
   <data name="RefusalSavedDefaultNotAllowed" xml:space="preserve">
-    <value>Only people who can change this page may save its default.</value>
+    <value>Only people who can change this page may save its default or its views.</value>
   </data>
   <data name="FilterTooLarge" xml:space="preserve">
     <value>That is more than one filter holds, so it was left out.</value>
@@ -4202,6 +4202,54 @@
   </data>
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>This deletes the Asana token and ends the import for good. Nothing can be imported or changed afterwards, and it cannot be undone. The Raw crawl can still be downloaded and deleted.</value>
+  </data>
+  <data name="Views" xml:space="preserve">
+    <value>Views</value>
+  </data>
+  <data name="DefaultView" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="NoNamedViews" xml:space="preserve">
+    <value>No saved views yet.</value>
+  </data>
+  <data name="SaveAsNewView" xml:space="preserve">
+    <value>Save as new view</value>
+  </data>
+  <data name="SaveView" xml:space="preserve">
+    <value>Save view</value>
+  </data>
+  <data name="ViewName" xml:space="preserve">
+    <value>View name</value>
+  </data>
+  <data name="RenameView" xml:space="preserve">
+    <value>Rename view</value>
+  </data>
+  <data name="MakeDefaultView" xml:space="preserve">
+    <value>Make default</value>
+  </data>
+  <data name="DeleteView" xml:space="preserve">
+    <value>Delete view</value>
+  </data>
+  <data name="DeleteViewIntro" xml:space="preserve">
+    <value>The view {0} is deleted for everyone. The tasks stay as they are.</value>
+  </data>
+  <data name="ViewGoneNotice" xml:space="preserve">
+    <value>That view was deleted, so this page opened on its default.</value>
+  </data>
+  <data name="SaveViewChanges" xml:space="preserve">
+    <value>Save changes to view</value>
+  </data>
+  <data name="ResetToView" xml:space="preserve">
+    <value>Reset to view</value>
+  </data>
+  <data name="RefusalInvalidViewName" xml:space="preserve">
+    <value>Give the view a name of up to 100 characters.</value>
+  </data>
+  <data name="RefusalViewNameTaken" xml:space="preserve">
+    <value>Another view of this page has that name.</value>
+  </data>
+  <data name="RefusalUnknownNamedView" xml:space="preserve">
+    <value>That view no longer exists.</value>
   </data>
   <data name="ProjectSettings" xml:space="preserve">
     <value>Project settings</value>

@@ -3,14 +3,14 @@
 @inject ISavedViewService Views
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Default is not null && !Baseline.IsSameAs(Current))
+@if ((Default is not null || Active is not null) && !Baseline.IsSameAs(Current))
 {
     <div id="page-default" class="flex flex-wrap items-center gap-2">
-        @if (Default.CanSave)
+        @if (Default?.CanSave == true)
         {
-            <ActionButton Id="save-default" Class="btn-ghost btn-sm" Text="@Localizer["SaveAsDefault"]" OnClick="SaveAsync"/>
+            <ActionButton Id="@(Active is null ? "save-default" : "save-view")" Class="btn-ghost btn-sm" Text="@Localizer[Active is null ? "SaveAsDefault" : "SaveViewChanges"]" OnClick="SaveAsync"/>
         }
-        <ActionButton Id="reset-default" Class="btn-ghost btn-sm" Text="@Localizer["ResetToDefault"]" OnClick="ResetAsync"/>
+        <ActionButton Id="@(Active is null ? "reset-default" : "reset-view")" Class="btn-ghost btn-sm" Text="@Localizer[Active is null ? "ResetToDefault" : "ResetToView"]" OnClick="ResetAsync"/>
     </div>
 }
 <RefusalAlert Refusal="Refusal"/>
@@ -19,6 +19,10 @@
     /// <summary>The page's default as the server holds it; null while it is not read.</summary>
     [Parameter]
     public PageDefault? Default { get; set; }
+
+    /// <summary>The shared view the page shows, which it is then compared with in place of its default; null for none.</summary>
+    [Parameter]
+    public SavedViewSummary? Active { get; set; }
 
     /// <summary>The page the default belongs to.</summary>
     [Parameter, EditorRequired]
@@ -36,9 +40,12 @@
     [Parameter]
     public EventCallback<SavedViewSettings> OnReset { get; set; }
 
-    private SavedViewSettings Baseline => Default?.View?.Settings ?? Fallback;
+    private SavedViewSettings Baseline => Active?.Settings ?? Default?.View?.Settings ?? Fallback;
 
-    private Task SaveAsync() => ActAsync(() => Views.SaveDefaultAsync(new SaveDefaultForm { Target = Target, Settings = Current }, CancellationToken.None), shouldReload: false);
+    /// <summary>Saves what the page holds as the view it shows, or as its default when it shows none.</summary>
+    private Task SaveAsync() => ActAsync(() => Active is null
+        ? Views.SaveDefaultAsync(new SaveDefaultForm { Target = Target, Settings = Current }, CancellationToken.None)
+        : Views.ChangeViewAsync(new ChangeViewForm { Target = Target, ViewId = Active.Id, Settings = Current }, CancellationToken.None), shouldReload: false);
 
     private Task ResetAsync() => OnReset.InvokeAsync(Baseline);
 }

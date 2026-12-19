@@ -6,17 +6,28 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Pages;
 
-/// <summary>A page with a saved default: shows it when the address names nothing, and goes back to it on Reset to default.</summary>
+/// <summary>A page with a saved default and shared views: shows them when the address names nothing, and goes back to them on Reset.</summary>
 public abstract class DefaultedPageBase : FilteredPageBase
 {
     private object? _defaultKey;
+    private long? _appliedViewId;
 
     /// <summary>The sort order as the address writes it; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = SortAddress.QUERY)]
     public string? SortText { get; set; }
 
+    /// <summary>The id of the shared view the address names; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = NamedViewAddress.QUERY)]
+    public long? NamedView { get; set; }
+
     /// <summary>The page's default as the server holds it; null while it is not read.</summary>
     protected PageDefault? Default { get; private set; }
+
+    /// <summary>The shared view the page shows, as the server holds it; null while the page shows none.</summary>
+    protected SavedViewSummary? ActiveView { get; private set; }
+
+    /// <summary>Whether the address named a shared view that is gone, so the page opened on its default.</summary>
+    protected bool IsViewGone { get; private set; }
 
     /// <summary>The page the default belongs to.</summary>
     protected abstract SavedViewTarget Target { get; }
@@ -45,23 +56,72 @@ public abstract class DefaultedPageBase : FilteredPageBase
         return base.OnParametersSetAsync();
     }
 
-    /// <summary>Reads the page's default again, once it has been saved.</summary>
-    protected async Task ReadDefaultAsync() => Default = await Views.TryGetDefaultAsync(Target);
+    /// <summary>Reads the page's default and the shared view it shows again, once either has been saved.</summary>
+    protected async Task ReadDefaultAsync()
+    {
+        Default = await Views.TryGetDefaultAsync(Target);
+        if (ActiveView is { } active)
+            ActiveView = await Views.TryGetViewAsync(Target, active.Id);
+    }
 
-    /// <summary>Reads the default the first time the page shows <paramref name="key" />, and shows the page by it unless the address names something.</summary>
+    /// <summary>
+    ///     Reads the default the first time the page shows <paramref name="key" /> and the shared view whenever the address names another,
+    ///     and shows the page by it unless the address names something else. A shared view that is gone opens the default.
+    /// </summary>
     protected async Task ApplyDefaultOnceAsync(object key)
     {
-        if (Equals(_defaultKey, key))
+        bool isNewPage = !Equals(_defaultKey, key);
+        if (isNewPage)
+        {
+            _defaultKey = key;
+            _appliedViewId = null;
+            ActiveView = null;
+            IsViewGone = false;
+            await ReadDefaultAsync();
+        }
+
+        if (NamedView is not { } viewId)
+        {
+            _appliedViewId = null;
+            ActiveView = null;
+            if (isNewPage)
+                ShowDefault();
+
+            return;
+        }
+
+        if (viewId == _appliedViewId)
             return;
 
-        _defaultKey = key;
-        await ReadDefaultAsync();
-        if (Default?.View is not { } view || IsAddressNaming)
-            return;
+        _appliedViewId = viewId;
+        ActiveView = await Views.TryGetViewAsync(Target, viewId);
+        IsViewGone = ActiveView is null;
+        if (ActiveView is { } view)
+        {
+            if (!IsAddressNaming)
+                ShowAndNavigate(view.Settings);
 
-        Show(view.Settings);
-        NavigateAfterRender(AddressOf(view.Settings));
+            return;
+        }
+
+        if (!IsAddressNaming && Default?.View is { } fallback)
+            ShowAndNavigate(fallback.Settings);
+        else
+            NavigateAfterRender(AddressOf(Current));
     }
+
+    /// <summary>Leaves the shared view the page shows, for the default.</summary>
+    protected async Task LeaveViewAsync()
+    {
+        ActiveView = null;
+        _appliedViewId = null;
+        IsViewGone = false;
+        await ReadDefaultAsync();
+        await ResetAsync(Default?.View?.Settings ?? Fallback);
+    }
+
+    /// <summary>Puts the page back as the shared view it shows holds it.</summary>
+    protected Task ResetToActiveViewAsync() => ResetAsync(ActiveView!.Settings);
 
     /// <summary>Shows the page as <paramref name="settings" /> hold it, and its address with it.</summary>
     protected virtual Task ResetAsync(SavedViewSettings settings)
@@ -78,8 +138,21 @@ public abstract class DefaultedPageBase : FilteredPageBase
         ApplyFilter(settings.Where);
     }
 
-    /// <summary>The address of this page showing <paramref name="settings" />, keeping what else the address holds.</summary>
-    protected virtual string AddressOf(SavedViewSettings settings) => Navigation.GetUriWithQueryParameters(QueryOf(settings));
+    /// <summary>The address of this page showing <paramref name="settings" /> and the shared view it shows, keeping what else the address holds.</summary>
+    protected virtual string AddressOf(SavedViewSettings settings)
+    {
+        Dictionary<string, object?> query = QueryOf(settings);
+        query[NamedViewAddress.QUERY] = ActiveView?.Id;
+        return Navigation.GetUriWithQueryParameters(query);
+    }
+
+    /// <summary>The address of this page showing the shared view with <paramref name="viewId" /> alone, keeping what else the address holds.</summary>
+    protected string AddressOfView(long viewId)
+    {
+        Dictionary<string, object?> query = QueryOf(new SavedViewSettings());
+        query[NamedViewAddress.QUERY] = viewId;
+        return Navigation.GetUriWithQueryParameters(query);
+    }
 
     /// <summary>The query parameters that put <paramref name="settings" /> in the address, a null one taking its parameter out.</summary>
     protected virtual Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new()
@@ -93,14 +166,28 @@ public abstract class DefaultedPageBase : FilteredPageBase
 
     protected Task SortDescendingAsync(bool isDescending) => ChangeSortAsync(Sort, isDescending);
 
-    /// <summary><paramref name="address" /> keeping the filter and sort the page shows.</summary>
-    protected string WithPageState(string address) => address.WithFilter(Where).WithSort(SortText);
+    /// <summary><paramref name="address" /> keeping the filter, sort and shared view the page shows.</summary>
+    protected string WithPageState(string address) => address.WithFilter(Where).WithSort(SortText).WithNamedView(NamedView);
 
     /// <summary>Orders the page by <paramref name="sort" /> without naming it in the address.</summary>
     protected void ApplySort(TaskSort sort, bool isDescending)
     {
         Sort = sort;
         IsSortDescending = isDescending;
+    }
+
+    private void ShowDefault()
+    {
+        if (Default?.View is not { } view || IsAddressNaming)
+            return;
+
+        ShowAndNavigate(view.Settings);
+    }
+
+    private void ShowAndNavigate(SavedViewSettings settings)
+    {
+        Show(settings);
+        NavigateAfterRender(AddressOf(settings));
     }
 
     private Task ChangeSortAsync(TaskSort sort, bool isDescending)

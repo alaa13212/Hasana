@@ -3763,7 +3763,7 @@
     <value>هذا التخطيط أو الترتيب غير متاح في الصفحة.</value>
   </data>
   <data name="RefusalSavedDefaultNotAllowed" xml:space="preserve">
-    <value>لا يحفظ الإعداد الافتراضي لهذه الصفحة إلا من يحق له تعديلها.</value>
+    <value>لا يحفظ الإعداد الافتراضي لهذه الصفحة وعروضها إلا من يحق له تعديلها.</value>
   </data>
   <data name="FilterTooLarge" xml:space="preserve">
     <value>هذا أكثر مما يتسع له عامل تصفية واحد، فلم يُضَف.</value>
@@ -4202,6 +4202,54 @@
   </data>
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>سيُحذف رمز Asana وينتهي الاستيراد نهائيًا. لن يُستورد شيء بعده ولن يتغير شيء، ولا يمكن التراجع عن ذلك. ويمكن تنزيل ما جُلب وحذفه.</value>
+  </data>
+  <data name="Views" xml:space="preserve">
+    <value>العروض</value>
+  </data>
+  <data name="DefaultView" xml:space="preserve">
+    <value>الافتراضي</value>
+  </data>
+  <data name="NoNamedViews" xml:space="preserve">
+    <value>لا توجد عروض محفوظة بعد.</value>
+  </data>
+  <data name="SaveAsNewView" xml:space="preserve">
+    <value>حفظ كعرض جديد</value>
+  </data>
+  <data name="SaveView" xml:space="preserve">
+    <value>حفظ العرض</value>
+  </data>
+  <data name="ViewName" xml:space="preserve">
+    <value>اسم العرض</value>
+  </data>
+  <data name="RenameView" xml:space="preserve">
+    <value>إعادة تسمية العرض</value>
+  </data>
+  <data name="MakeDefaultView" xml:space="preserve">
+    <value>جعله الافتراضي</value>
+  </data>
+  <data name="DeleteView" xml:space="preserve">
+    <value>حذف العرض</value>
+  </data>
+  <data name="DeleteViewIntro" xml:space="preserve">
+    <value>يُحذف العرض {0} للجميع. وتبقى المهام كما هي.</value>
+  </data>
+  <data name="ViewGoneNotice" xml:space="preserve">
+    <value>حُذف ذلك العرض، لذلك فُتحت الصفحة على عرضها الافتراضي.</value>
+  </data>
+  <data name="SaveViewChanges" xml:space="preserve">
+    <value>حفظ التغييرات في العرض</value>
+  </data>
+  <data name="ResetToView" xml:space="preserve">
+    <value>العودة إلى العرض</value>
+  </data>
+  <data name="RefusalInvalidViewName" xml:space="preserve">
+    <value>اكتب اسمًا للعرض لا يزيد على 100 حرف.</value>
+  </data>
+  <data name="RefusalViewNameTaken" xml:space="preserve">
+    <value>هناك عرض آخر في هذه الصفحة بالاسم نفسه.</value>
+  </data>
+  <data name="RefusalUnknownNamedView" xml:space="preserve">
+    <value>هذا العرض لم يعد موجودًا.</value>
   </data>
   <data name="ProjectSettings" xml:space="preserve">
     <value>إعدادات المشروع</value>
