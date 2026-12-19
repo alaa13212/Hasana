@@ -254,11 +254,13 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         long duplicate = await _mona.QuickAddAsync(_project, "Draw the hero");
         await _mona.AssignTeamAsync(duplicate, _engineering);
         await RelateAsync(_mona, (duplicate, _release));
-        int before = _publisher.Items.Count;
+        LiveItem releasePage = new(LiveItemKind.Task, _release);
+        await _publisher.WaitForAsync(items => items.Contains(releasePage), Ct);
+        int before = _publisher.Items.Count(item => item == releasePage);
 
         await _workspace.Server.Api<IIntakeService>(_lina.Browser).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _hero }, Ct);
 
-        Assert.Contains(new LiveItem(LiveItemKind.Task, _release), _publisher.Items.Skip(before));
+        await _publisher.WaitForAsync(items => items.Count(item => item == releasePage) > before, Ct);
     }
 
     [Fact]
