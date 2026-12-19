@@ -33,8 +33,8 @@ public sealed class StartDateRuleTests
     {
         TaskItem task = new() { DueDate = DUE };
 
-        Assert.False(task.IsStartAfterDue(DUE));
-        Assert.True(task.IsStartAfterDue(DUE.AddDays(1)));
+        Assert.Equal(StartDateFault.None, task.CheckStartDate(DUE, task.DueDate));
+        Assert.Equal(StartDateFault.AfterDueDate, task.CheckStartDate(DUE.AddDays(1), task.DueDate));
     }
 
     [Fact]

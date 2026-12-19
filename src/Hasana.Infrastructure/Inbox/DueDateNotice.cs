@@ -1,4 +1,9 @@
+using Hasana.Domain.Tasks;
+
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>Who moved a Due date and who the move concerns.</summary>
-internal readonly record struct DueDateNotice(long ActorId, bool ShouldTellRequester, bool DidPassRequested);
+/// <summary>Who a change of a Due date concerns.</summary>
+internal readonly record struct DueDateNotice(bool ShouldTellRequester, bool DidPassRequested)
+{
+    public static DueDateNotice From(IDueDateConcern change) => new(change.ShouldTellRequester, change.DidPassRequested);
+}

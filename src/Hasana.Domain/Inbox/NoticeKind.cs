@@ -160,5 +160,5 @@ public enum NoticeKind
     BlockingTaskAdded,
 
     /// <summary>A move of the Due date the recipient was told of was undone.</summary>
-    DueDateMoveUndone,
+    DueDateChangeUndone,
 }

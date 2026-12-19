@@ -89,7 +89,7 @@ internal interface INoticeProducer
     Task ProduceDueDateChangeAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
 
     /// <summary>Tells those <see cref="ProduceDueDateChangeAsync" /> told that the move was undone.</summary>
-    Task ProduceDueDateUndoneAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
+    Task ProduceDueDateChangeUndoneAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the Requester of <paramref name="task" /> and the assignee team's leads, the caller too, that waiting moved its Due date past the

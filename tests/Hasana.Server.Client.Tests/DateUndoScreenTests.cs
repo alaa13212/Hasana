@@ -3,6 +3,7 @@ using Bunit;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Dates;
 using Microsoft.AspNetCore.Components.Web;
@@ -173,5 +174,5 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
     private IReadOnlyList<Guid> Closed() => Server.Sent<ITaskDateService, Guid>(service => service.CloseDateChangeAsync(default, default));
 
     private static DateUndoOffer Moved(DateOnly? from, DateOnly? to) =>
-        new("Ship feature", new DateChangeResult { UndoToken = TOKEN, PreviousDueDate = from, DueDate = to });
+        new("Ship feature", new DateChangeResult { UndoToken = TOKEN, Due = new DateMove(from, to) });
 }

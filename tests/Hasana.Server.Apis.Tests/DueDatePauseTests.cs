@@ -126,6 +126,20 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task A_change_by_hand_that_was_undone_leaves_the_paused_days_counting_as_before()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_sara);
+        GoTo(14);
+        DateChangeResult changed = await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, Day(17)), Ct);
+        await _mona.Dates.UndoDateChangeAsync(changed.UndoToken!.Value, Ct);
+        GoTo(15);
+        await VerdictAsync(_sara, Verdict.RequestChanges);
+
+        Assert.Equal(Day(17), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
     public async Task A_deliverable_back_with_the_assignee_runs_the_Due_date_and_an_optional_one_never_affects_it()
     {
         await DueOnAsync(10);

@@ -75,7 +75,7 @@
   <data name="DueDateChanged" xml:space="preserve">
     <value>{0} changed the Due date on {1}</value>
   </data>
-  <data name="DueDateMoveUndone" xml:space="preserve">
+  <data name="DueDateChangeUndone" xml:space="preserve">
     <value>{0} put the Due date on {1} back</value>
   </data>
   <data name="DueDatePassedRequested" xml:space="preserve">
