@@ -4698,6 +4698,15 @@
   <data name="ProjectActivityReviewRulesChanged" xml:space="preserve">
     <value>changed the review rules</value>
   </data>
+  <data name="ProjectActivityOwnerChanged" xml:space="preserve">
+    <value>changed the Project owner from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityOwnerNamed" xml:space="preserve">
+    <value>made {0} the Project owner</value>
+  </data>
+  <data name="ProjectActivityOwnerCleared" xml:space="preserve">
+    <value>removed {0} as Project owner</value>
+  </data>
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>Tasks</value>
   </data>
@@ -4961,5 +4970,8 @@
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>Only a workspace admin or a lead of one of the member's teams can set their weekly capacity.</value>
+  </data>
+  <data name="RefusalProjectOwnerNotInTeam" xml:space="preserve">
+    <value>This person does not work on the owning team’s projects.</value>
   </data>
 </root>

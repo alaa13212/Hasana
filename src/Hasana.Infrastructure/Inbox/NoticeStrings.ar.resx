@@ -177,4 +177,10 @@
   <data name="MentionedYourTeamInProject" xml:space="preserve">
     <value>تمت الإشارة إلى فريقك {2} في وصف المشروع {7} بواسطة {0}</value>
   </data>
+  <data name="NamedProjectOwner" xml:space="preserve">
+    <value>عيّنك {0} مالكًا للمشروع {7}</value>
+  </data>
+  <data name="AddedToProject" xml:space="preserve">
+    <value>أضافك {0} إلى المشروع {7}</value>
+  </data>
 </root>

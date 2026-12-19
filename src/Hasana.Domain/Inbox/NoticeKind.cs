@@ -158,4 +158,10 @@ public enum NoticeKind
 
     /// <summary>Someone else made a task assigned to the recipient wait on a blocking task that is still open, by a finish to start dependency.</summary>
     BlockingTaskAdded,
+
+    /// <summary>The recipient was named Project owner.</summary>
+    NamedProjectOwner,
+
+    /// <summary>The recipient was added as a Project member.</summary>
+    AddedToProject,
 }

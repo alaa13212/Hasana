@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219174228_AddRelatedTasks";
+    public override string LastMigrationId => "20261219220550_AddProjectOwner";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1825,6 +1825,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<long?>("OwnerId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("owner_id");
+
                 b.Property<string>("SearchText")
                     .IsRequired()
                     .HasColumnType("text")
@@ -1858,6 +1862,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DeletedById")
                     .HasDatabaseName("ix_projects_deleted_by_id");
 
+                b.HasIndex("OwnerId")
+                    .HasDatabaseName("ix_projects_owner_id");
+
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_projects_team_id");
 
@@ -1884,6 +1891,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
+                b.Property<long?>("FromOwnerId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("from_owner_id");
+
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
                     .HasColumnName("from_visibility");
@@ -1902,6 +1913,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
+                b.Property<long?>("ToOwnerId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("to_owner_id");
+
                 b.Property<int?>("ToVisibility")
                     .HasColumnType("integer")
                     .HasColumnName("to_visibility");
@@ -1911,6 +1926,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_project_activities_actor_id");
+
+                b.HasIndex("FromOwnerId")
+                    .HasDatabaseName("ix_project_activities_from_owner_id");
+
+                b.HasIndex("ToOwnerId")
+                    .HasDatabaseName("ix_project_activities_to_owner_id");
 
                 b.HasIndex("ProjectId", "At")
                     .HasDatabaseName("ix_project_activities_project_id_at");
@@ -4435,6 +4456,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ImportLoadId")
                     .HasConstraintName("fk_projects_import_loads_import_load_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .HasConstraintName("fk_projects_people_owner_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
@@ -4445,6 +4471,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DeletedBy");
 
                 b.Navigation("ImportLoad");
+
+                b.Navigation("Owner");
 
                 b.Navigation("Team");
             });
@@ -4458,6 +4486,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_project_activities_people_actor_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "FromOwner")
+                    .WithMany()
+                    .HasForeignKey("FromOwnerId")
+                    .HasConstraintName("fk_project_activities_people_from_owner_id");
+
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
@@ -4465,9 +4498,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_project_activities_projects_project_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "ToOwner")
+                    .WithMany()
+                    .HasForeignKey("ToOwnerId")
+                    .HasConstraintName("fk_project_activities_people_to_owner_id");
+
                 b.Navigation("Actor");
 
+                b.Navigation("FromOwner");
+
                 b.Navigation("Project");
+
+                b.Navigation("ToOwner");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.ProjectDescriptionRevision", b =>

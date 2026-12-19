@@ -58,7 +58,7 @@ public sealed class InboxItem
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; set; }
 
-    /// <summary>The id of the project whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, or whose description mentions the recipient; null for any other kind.</summary>
     public long? ProjectId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

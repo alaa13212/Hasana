@@ -27,7 +27,17 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The Visibility after, for a <see cref="ProjectActivityKind.VisibilityChanged" /> entry.</summary>
     public ProjectVisibility? ToVisibility { get; set; }
 
+    /// <summary>The Project owner before, for a <see cref="ProjectActivityKind.OwnerChanged" /> entry; null for none.</summary>
+    public long? FromOwnerId { get; set; }
+
+    /// <summary>The Project owner after, for a <see cref="ProjectActivityKind.OwnerChanged" /> entry; null for none.</summary>
+    public long? ToOwnerId { get; set; }
+
     public Project Project { get; set; } = null!;
+
+    public Person? FromOwner { get; set; }
+
+    public Person? ToOwner { get; set; }
 
     public Person Actor { get; set; } = null!;
 

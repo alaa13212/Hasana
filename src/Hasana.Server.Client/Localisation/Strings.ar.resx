@@ -4698,6 +4698,15 @@
   <data name="ProjectActivityReviewRulesChanged" xml:space="preserve">
     <value>غيّر قواعد المراجعة</value>
   </data>
+  <data name="ProjectActivityOwnerChanged" xml:space="preserve">
+    <value>غيّر مالك المشروع من {0} إلى {1}</value>
+  </data>
+  <data name="ProjectActivityOwnerNamed" xml:space="preserve">
+    <value>عيّن {0} مالكًا للمشروع</value>
+  </data>
+  <data name="ProjectActivityOwnerCleared" xml:space="preserve">
+    <value>أزال {0} من ملكية المشروع</value>
+  </data>
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>المهام</value>
   </data>
@@ -4961,5 +4970,8 @@
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>يستطيع مدير مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
+  </data>
+  <data name="RefusalProjectOwnerNotInTeam" xml:space="preserve">
+    <value>هذا الشخص لا يعمل على مشاريع الفريق المالك.</value>
   </data>
 </root>

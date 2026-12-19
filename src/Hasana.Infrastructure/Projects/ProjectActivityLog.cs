@@ -11,12 +11,14 @@ internal sealed class ProjectActivityLog(HasanaDbContext db, IChangeActor actor,
         ProjectActivity entry = new()
         {
             ProjectId = projectId,
-            ActorId = actor.RequirePersonId(),
+            ActorId = actor.PersonId ?? change.FallbackActorId ?? actor.RequirePersonId(),
             IsByAgent = actor.IsAgent,
             At = clock.GetUtcNow(),
             Kind = change.Kind,
             FromVisibility = change.FromVisibility,
             ToVisibility = change.ToVisibility,
+            FromOwnerId = change.FromOwnerId,
+            ToOwnerId = change.ToOwnerId,
         };
         db.ProjectActivities.Add(entry);
         return entry;

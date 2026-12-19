@@ -51,7 +51,9 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     {
         ProjectSettings settings = await projects.GetProjectSettingsAsync(projectId, cancellationToken);
         string stored = await db.Projects.AsNoTracking().Where(project => project.Id == projectId).Select(project => project.Description).SingleAsync(cancellationToken);
-        return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored, settings.CanEdit, cancellationToken), settings.CanEdit);
+        AgentNamed? owner = await db.Projects.Where(project => project.Id == projectId && project.OwnerId != null)
+            .Select(project => new AgentNamed(project.Owner!.Id, project.Owner.Name)).SingleOrDefaultAsync(cancellationToken);
+        return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored, settings.CanEdit, cancellationToken), settings.CanEdit, owner);
     }
 
     public async Task<AgentSearchResults> SearchAsync(AgentSearchRequest request, CancellationToken cancellationToken)

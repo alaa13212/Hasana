@@ -887,4 +887,7 @@ public enum Refusal
 
     /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
     WeeklyCapacityChangeNotAllowed,
+
+    /// <summary>The person to name Project owner does not work on the owning team's projects.</summary>
+    ProjectOwnerNotInTeam,
 }

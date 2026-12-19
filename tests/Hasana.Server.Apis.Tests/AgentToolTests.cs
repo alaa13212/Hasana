@@ -230,6 +230,21 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_reads_and_names_the_Project_owner_and_leaves_the_text_as_it_was()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        AgentProject first = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, ownerId = 0 } });
+        AgentProject cleared = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, ownerId = _mona.Id } });
+        AgentProject named = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        Assert.Equal((_mona.Id, null, _mona.Id), (first.Owner!.Id, cleared.Owner?.Id, named.Owner!.Id));
+        Assert.Equal(first.Description, named.Description);
+    }
+
+    [Fact]
     public async Task Completing_a_task_a_review_closed_fails_with_the_status_rule_and_changes_nothing()
     {
         await _workspace.ApproveAsync(_task, (_mona, _huda));

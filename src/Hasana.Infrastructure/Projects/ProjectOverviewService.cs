@@ -6,6 +6,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -30,9 +31,10 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         bool canEdit = await access.CanWorkAsync(project.TeamId, cancellationToken);
         IReadOnlyList<ProjectMemberSummary>? members = project.Visibility == ProjectVisibility.Private ? await ReadMembersAsync(projectId, cancellationToken) : null;
         IReadOnlyList<ProjectActivityView> latest = await ReadActivityAsync(projectId, LATEST_ACTIVITY + 1, cancellationToken);
+        Person? owner = await db.People.AsNoTracking().SingleOrDefaultAsync(person => person.Id == project.OwnerId, cancellationToken);
         return new ProjectOverview(canEdit, canEdit ? await richText.NameForEditingAsync(project.Description, cancellationToken) : string.Empty,
             await richText.RenderAsync(project.Description, cancellationToken), members, await CountAsync(projectId, cancellationToken),
-            latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY);
+            latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner));
     }
 
     public async Task<IReadOnlyList<ProjectActivityView>> GetActivityAsync(long projectId, CancellationToken cancellationToken)
@@ -99,7 +101,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
 
     private async Task<IReadOnlyList<ProjectActivityView>> ReadActivityAsync(long projectId, int? count, CancellationToken cancellationToken)
     {
-        IQueryable<ProjectActivity> newestFirst = db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor)
+        IQueryable<ProjectActivity> newestFirst = db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner)
             .Where(entry => entry.ProjectId == projectId)
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id);
         List<ProjectActivity> entries = await (count is { } take ? newestFirst.Take(take) : newestFirst).ToListAsync(cancellationToken);
@@ -107,6 +109,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         Dictionary<long, long> revisions = await db.ProjectDescriptionRevisions.AsNoTracking().Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
         return entries.Select(entry => new ProjectActivityView(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility,
-            revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null)).ToList();
+            revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
+            entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))).ToList();
     }
 }

@@ -86,6 +86,14 @@
         ProjectActivityKind.DescriptionChanged => Localizer["ActivityDescriptionChanged"],
         ProjectActivityKind.VisibilityChanged => Localizer["ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)],
         ProjectActivityKind.ReviewRulesChanged => Localizer["ProjectActivityReviewRulesChanged"],
+        ProjectActivityKind.OwnerChanged => OwnerSentence(entry),
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+    };
+
+    private string OwnerSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromOwner: { } from, ToOwner: { } to } => Localizer["ProjectActivityOwnerChanged", from.Name, to.Name],
+        { ToOwner: { } to } => Localizer["ProjectActivityOwnerNamed", to.Name],
+        _ => Localizer["ProjectActivityOwnerCleared", entry.FromOwner!.Name],
     };
 }

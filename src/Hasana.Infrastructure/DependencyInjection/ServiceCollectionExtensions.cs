@@ -229,6 +229,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPurges, Purges>();
         services.AddScoped<IDeletionService, DeletionService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
+        services.AddScoped<IDepartedOwners, DepartedOwners>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
         AddGitHub(services);
         AddAsanaImport(services);

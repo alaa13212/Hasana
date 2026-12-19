@@ -11,4 +11,7 @@ public enum ProjectActivityKind
 
     /// <summary>The Review rules changed.</summary>
     ReviewRulesChanged,
+
+    /// <summary>The Project owner changed, from and to a person or nobody.</summary>
+    OwnerChanged,
 }

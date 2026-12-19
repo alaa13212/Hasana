@@ -129,6 +129,32 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         Assert.Contains(described, entries[2].TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "made Huda Nasser the Project owner", "changed the Project owner from Huda Nasser to Mona Al-Saud", "removed Huda Nasser as Project owner")]
+    [InlineData("ar", "عيّن Huda Nasser مالكًا للمشروع", "غيّر مالك المشروع من Huda Nasser إلى Mona Al-Saud", "أزال Huda Nasser من ملكية المشروع")]
+    public void An_owner_change_reads_as_who_was_named_replaced_or_removed(string code, string named, string changed, string removed)
+    {
+        UseLanguage(code);
+        PersonSummary huda = new(9, "Huda Nasser", "h@alnoor.example");
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Activity =
+            [
+                OwnerEntry(null, huda),
+                OwnerEntry(huda, MONA),
+                OwnerEntry(huda, null),
+            ],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.WaitForAssertion(() =>
+        {
+            foreach (string sentence in new[] { named, changed, removed })
+                Assert.Contains(sentence, page.Find("#project-activity").TextContent);
+        });
+    }
+
     [Fact]
     public void Show_all_reads_the_whole_activity_and_Show_the_latest_only_goes_back()
     {
@@ -193,6 +219,9 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
     private static ProjectActivityView Entry(int index) =>
         new(MONA, DefaultServerAnswers.POSTED.AddMinutes(-index), ProjectActivityKind.ReviewRulesChanged, null, null);
+
+    private static ProjectActivityView OwnerEntry(PersonSummary? from, PersonSummary? to) =>
+        new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.OwnerChanged, null, null, FromOwner: from, ToOwner: to);
 
     private IRenderedComponent<ProjectPage> Show()
     {

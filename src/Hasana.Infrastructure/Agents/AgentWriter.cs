@@ -11,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -112,7 +112,14 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
     }
 
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) =>
-        overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = update.Description, PreviousDescription = update.PreviousDescription }, cancellationToken);
+        changes.ChangeTogetherAsync(async () =>
+        {
+            if (update.Description is { } description)
+                await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description, PreviousDescription = update.PreviousDescription ?? string.Empty }, cancellationToken);
+
+            if (update.OwnerId is { } ownerId)
+                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = ownerId == 0 ? null : ownerId }, cancellationToken);
+        }, cancellationToken);
 
     public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
 

@@ -53,6 +53,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, [file.AddedById], ShouldIncludeActor: true)], cancellationToken);
     }
 
+    public Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken) =>
+        ProduceAboutProjectAsync(new Notice { Kind = NoticeKind.NamedProjectOwner, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
+
+    public Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken) =>
+        ProduceAboutProjectAsync(new Notice { Kind = NoticeKind.AddedToProject, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
+
     public async Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken)
     {
         long actorId = actor.RequirePersonId();
@@ -300,6 +306,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
         await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
     }
+
+    private Task ProduceAboutProjectAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
+        DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
 
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
     {
