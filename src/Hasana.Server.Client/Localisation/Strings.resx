@@ -1662,10 +1662,10 @@
   <data name="RefusalVerdictCommentTooLong" xml:space="preserve">
     <value>The comment is too long.</value>
   </data>
-  <data name="RefusalStatusSetByReview" xml:space="preserve">
-    <value>A task with an open review or decision changes status through it: answer, resubmit or withdraw it.</value>
+  <data name="RefusalReviewOrDecisionOpen" xml:space="preserve">
+    <value>This task has an open review or decision. Answer it, resubmit it or withdraw it before changing the status.</value>
   </data>
-  <data name="RefusalStatusSetByWorkflow" xml:space="preserve">
+  <data name="RefusalStatusNotSetByHand" xml:space="preserve">
     <value>Only To do, In progress and Done are set by hand. Ask for a review or a decision, or answer one, to change the task's status that way.</value>
   </data>
   <data name="RefusalClosedByReviewNotReopened" xml:space="preserve">

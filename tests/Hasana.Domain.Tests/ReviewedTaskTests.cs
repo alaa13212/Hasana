@@ -285,20 +285,36 @@ public sealed class ReviewedTaskTests
     }
 
     [Theory]
-    [InlineData(WorkStatus.InProgress, WorkStatus.InReview, true, ReviewActionDenial.StatusSetByWorkflow)]
-    [InlineData(WorkStatus.InProgress, WorkStatus.Approved, false, ReviewActionDenial.StatusSetByWorkflow)]
-    [InlineData(WorkStatus.InProgress, WorkStatus.AwaitingDecision, false, ReviewActionDenial.StatusSetByWorkflow)]
-    [InlineData(WorkStatus.InProgress, WorkStatus.Rejected, false, ReviewActionDenial.StatusSetByWorkflow)]
-    [InlineData(WorkStatus.InProgress, WorkStatus.Done, false, ReviewActionDenial.RequiredDecisionOpen)]
-    [InlineData(WorkStatus.InProgress, WorkStatus.ToDo, false, ReviewActionDenial.StatusSetByReview)]
-    [InlineData(WorkStatus.Approved, WorkStatus.ToDo, false, ReviewActionDenial.ClosedByReviewNotReopened)]
-    public void Manual_status_checks_allow_only_the_hand_set_statuses_while_no_review_or_decision_is_open(WorkStatus from, WorkStatus to, bool hasWork, ReviewActionDenial? expected)
+    [InlineData(WorkStatus.InReview, true, ReviewActionDenial.StatusNotSetByHand)]
+    [InlineData(WorkStatus.Approved, false, ReviewActionDenial.StatusNotSetByHand)]
+    [InlineData(WorkStatus.AwaitingDecision, false, ReviewActionDenial.StatusNotSetByHand)]
+    [InlineData(WorkStatus.Rejected, false, ReviewActionDenial.StatusNotSetByHand)]
+    [InlineData(WorkStatus.Done, false, ReviewActionDenial.RequiredDecisionOpen)]
+    [InlineData(WorkStatus.ToDo, false, ReviewActionDenial.ReviewOrDecisionOpen)]
+    public void Manual_status_checks_allow_only_the_hand_set_statuses_while_no_review_or_decision_is_open(WorkStatus to, bool hasWork, ReviewActionDenial? expected)
     {
         WorkReview? work = hasWork ? NewWorkReview(SARA) : null;
         DecisionRequest required = NewDecisionRequest(OMAR, isRequired: true);
-        TaskReviewState state = new(work, [required], true);
+        ReviewedTask reviewed = new(NewTask(WorkStatus.InProgress), new TaskReviewState(work, [required], true));
 
-        Assert.Equal(expected, state.CheckManualStatus(from, to));
+        Assert.Equal(expected, reviewed.CheckManualStatus(to));
+    }
+
+    [Fact]
+    public void An_open_request_that_is_not_required_does_not_stop_completing_but_does_stop_other_moves()
+    {
+        ReviewedTask reviewed = new(NewTask(WorkStatus.AwaitingDecision), new TaskReviewState(null, [NewDecisionRequest(OMAR, isRequired: false)], true));
+
+        Assert.Null(reviewed.CheckManualStatus(WorkStatus.Done));
+        Assert.Equal(ReviewActionDenial.ReviewOrDecisionOpen, reviewed.CheckManualStatus(WorkStatus.InProgress));
+    }
+
+    [Fact]
+    public void An_open_review_stops_completing_even_when_no_request_is_open()
+    {
+        ReviewedTask reviewed = new(NewTask(WorkStatus.InReview), new TaskReviewState(NewWorkReview(SARA), [], true));
+
+        Assert.Equal(ReviewActionDenial.ReviewOrDecisionOpen, reviewed.CheckManualStatus(WorkStatus.Done));
     }
 
     [Theory]
@@ -306,25 +322,38 @@ public sealed class ReviewedTaskTests
     [InlineData(WorkStatus.ToDo, WorkStatus.Done)]
     [InlineData(WorkStatus.InProgress, WorkStatus.Done)]
     public void Manual_status_checks_allow_the_simple_path_in_any_order_without_reviews(WorkStatus from, WorkStatus to) =>
-        Assert.Null(new TaskReviewState(null, [], true).CheckManualStatus(from, to));
+        Assert.Null(new ReviewedTask(NewTask(from), new TaskReviewState(null, [], true)).CheckManualStatus(to));
 
     [Fact]
     public void A_task_declined_without_a_review_is_reopened_by_hand() =>
-        Assert.Null(new TaskReviewState(null, [], true).CheckManualStatus(WorkStatus.Rejected, WorkStatus.InProgress));
+        Assert.Null(new ReviewedTask(NewTask(WorkStatus.Rejected), new TaskReviewState(null, [], true)).CheckManualStatus(WorkStatus.InProgress));
+
+    [Fact]
+    public void A_task_a_review_approved_is_not_reopened_by_hand()
+    {
+        WorkReview approved = NewWorkReview(SARA);
+        approved.Answer(approved.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, Comment = string.Empty, At = NOW });
+        ReviewedTask reviewed = new(NewTask(WorkStatus.Approved), new TaskReviewState(approved, [], true));
+
+        Assert.True(reviewed.IsClosedByReview);
+        Assert.Equal(ReviewActionDenial.ClosedByReviewNotReopened, reviewed.CheckManualStatus(WorkStatus.ToDo));
+    }
 
     [Fact]
     public void A_task_a_review_closed_as_rejected_is_not_reopened_by_hand()
     {
         WorkReview rejected = NewWorkReview(SARA);
         rejected.Answer(rejected.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Reject, Comment = "No", At = NOW });
+        ReviewedTask reviewed = new(NewTask(WorkStatus.Rejected), new TaskReviewState(rejected, [], true));
 
-        Assert.Equal(ReviewActionDenial.ClosedByReviewNotReopened, new TaskReviewState(rejected, [], true).CheckManualStatus(WorkStatus.Rejected, WorkStatus.ToDo));
+        Assert.True(reviewed.IsClosedByReview);
+        Assert.Equal(ReviewActionDenial.ClosedByReviewNotReopened, reviewed.CheckManualStatus(WorkStatus.ToDo));
     }
 
     [Theory]
     [InlineData(WorkStatus.InProgress, null)]
     [InlineData(WorkStatus.Rejected, null)]
-    [InlineData(WorkStatus.ToDo, ReviewActionDenial.StatusSetByReview)]
+    [InlineData(WorkStatus.ToDo, ReviewActionDenial.ReviewOrDecisionOpen)]
     [InlineData(WorkStatus.Done, ReviewActionDenial.RejectedWorkNotCompleted)]
     public void A_Review_rejected_task_is_reworked_or_closed_as_rejected_and_nothing_else(WorkStatus to, ReviewActionDenial? expected)
     {
@@ -332,7 +361,7 @@ public sealed class ReviewedTaskTests
         rejected.Answer(rejected.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Reject, Comment = "No", At = NOW });
         Assert.Equal(ReviewOutcome.Rejected, rejected.Outcome);
 
-        Assert.Equal(expected, new TaskReviewState(rejected, [], true).CheckManualStatus(WorkStatus.ReviewRejected, to));
+        Assert.Equal(expected, new ReviewedTask(NewTask(WorkStatus.ReviewRejected), new TaskReviewState(rejected, [], true)).CheckManualStatus(to));
     }
 
     private static TaskItem NewTask(WorkStatus status) => new() { Id = 1, Status = status };

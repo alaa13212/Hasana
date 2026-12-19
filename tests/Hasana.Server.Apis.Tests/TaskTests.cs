@@ -154,7 +154,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         {
             await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = from }, Ct);
 
-            await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByWorkflow, () => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = status }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.StatusNotSetByHand, () => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = status }, Ct));
 
             Assert.Equal(from, (await _mona.Tasks.GetTaskAsync(id, Ct)).Status);
         }
@@ -163,8 +163,9 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_task_a_review_approved_is_not_reopened_by_hand()
     {
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        await _workspace.SetStatusDirectlyAsync(id, WorkStatus.Approved);
+        await _workspace.ApproveAsync(id, (_mona, sara));
 
         foreach (WorkStatus status in new[] { WorkStatus.ToDo, WorkStatus.InProgress, WorkStatus.Done })
             await TestWorkspace.AssertRefusedAsync(Refusal.ClosedByReviewNotReopened, () => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = status }, Ct));

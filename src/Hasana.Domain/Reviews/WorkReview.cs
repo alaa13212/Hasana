@@ -212,6 +212,9 @@ public sealed class WorkReview : ITaskScoped
         End(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
     }
 
+    /// <summary>Whether a task in <paramref name="status" /> was closed by this review: Approved, or Rejected with a rejection still open.</summary>
+    public bool IsClosing(WorkStatus status) => status == WorkStatus.Approved || (status == WorkStatus.Rejected && HasOpenRejection);
+
     /// <summary>What <paramref name="viewer" /> may do on this review.</summary>
     public WorkReviewRights RightsFor(ReviewViewer viewer) => new(
         CheckChange(viewer) is null,

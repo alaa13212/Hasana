@@ -1662,10 +1662,10 @@
   <data name="RefusalVerdictCommentTooLong" xml:space="preserve">
     <value>التعليق طويل جدًا.</value>
   </data>
-  <data name="RefusalStatusSetByReview" xml:space="preserve">
-    <value>المهمة التي لها مراجعة أو قرار مفتوح تتغير حالتها من خلاله: أجب عنه أو أعد تقديمه أو اسحبه.</value>
+  <data name="RefusalReviewOrDecisionOpen" xml:space="preserve">
+    <value>على هذه المهمة مراجعة أو قرار مفتوح. أجب عنه أو أعد تقديمه أو اسحبه قبل تغيير الحالة.</value>
   </data>
-  <data name="RefusalStatusSetByWorkflow" xml:space="preserve">
+  <data name="RefusalStatusNotSetByHand" xml:space="preserve">
     <value>لا تُحدَّد يدويًا إلا حالات: للتنفيذ وقيد التنفيذ وتم. اطلب مراجعة أو قرارًا، أو أجب عن أحدهما، لتغيير حالة المهمة بهذه الطريقة.</value>
   </data>
   <data name="RefusalClosedByReviewNotReopened" xml:space="preserve">

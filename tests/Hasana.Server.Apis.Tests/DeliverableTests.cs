@@ -210,7 +210,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         await RequestAsync(Asked(CODE, _sara), Asked(VIDEO, _omar));
         await VerdictAsync(_sara, (CODE, Verdict.RequestChanges));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByReview, () => StatusAsync(WorkStatus.InProgress));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => StatusAsync(WorkStatus.InProgress));
 
         Assert.False(Named(await DetailAsync(), VIDEO).IsOver);
         await VerdictAsync(_omar, (VIDEO, Verdict.Approve));

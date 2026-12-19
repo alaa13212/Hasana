@@ -344,7 +344,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await RequestAsync(_sara);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByWorkflow, () => StatusAsync(status));
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusNotSetByHand, () => StatusAsync(status));
     }
 
     [Theory]
@@ -356,7 +356,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         await RequestAsync(_sara, _omar);
         await VerdictAsync(_sara, Verdict.Approve);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByReview, () => StatusAsync(status));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => StatusAsync(status));
         await _mona.Reviews.CancelRequestAsync(_task, Ct);
 
         TaskDetail detail = await DetailAsync();
@@ -370,16 +370,61 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Asking_a_new_round_reopens_an_approved_task_into_review_and_nothing_else_does()
+    {
+        await RequestAsync(_sara);
+        await VerdictAsync(_sara, Verdict.Approve);
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+        Assert.True(Only(await DetailAsync()).CanResubmit);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedByReviewNotReopened, () => StatusAsync(WorkStatus.InProgress));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => ResubmitAsync(_omar));
+
+        await ResubmitAsync(_mona);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((WorkStatus.InReview, 2), (detail.Status, Only(detail).Rounds.Count));
+        Assert.True(Only(await _sara.Tasks.GetTaskAsync(_task, Ct)).CanAnswer);
+    }
+
+    [Fact]
+    public async Task Asking_a_new_round_reopens_a_task_closed_as_rejected_after_a_rejection()
+    {
+        await RequestAsync(_sara);
+        await VerdictAsync(_sara, (Verdict.Reject, "No"));
+        await StatusAsync(WorkStatus.Rejected);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedByReviewNotReopened, () => StatusAsync(WorkStatus.InProgress));
+        Assert.True(Only(await DetailAsync()).CanResubmit);
+
+        await ResubmitAsync(_mona);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((WorkStatus.InReview, 2), (detail.Status, Only(detail).Rounds.Count));
+    }
+
+    [Fact]
+    public async Task A_task_completed_by_hand_is_not_reopened_by_asking_again()
+    {
+        await RequestAsync(_sara);
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+        await StatusAsync(WorkStatus.Done);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotReviewed, () => ResubmitAsync(_mona));
+
+        Assert.False(Only(await DetailAsync()).CanResubmit);
+        Assert.Equal(WorkStatus.Done, (await DetailAsync()).Status);
+    }
+
+    [Fact]
     public async Task Work_sent_back_still_hears_its_other_reviewers_and_is_not_taken_up_by_hand()
     {
         await RequestAsync(_sara, _omar, _huda);
         await VerdictAsync(_sara, (Verdict.RequestChanges, "Darker"));
-        await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByReview, () => StatusAsync(WorkStatus.InProgress));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => StatusAsync(WorkStatus.InProgress));
 
         await VerdictAsync(_omar, (Verdict.RequestChanges, "Also bigger"));
         Assert.Equal(WorkStatus.ChangesRequested, (await DetailAsync()).Status);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByReview, () => StatusAsync(WorkStatus.ToDo));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => StatusAsync(WorkStatus.ToDo));
     }
 
     [Fact]

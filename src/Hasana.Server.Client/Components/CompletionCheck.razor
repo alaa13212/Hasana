@@ -22,9 +22,12 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
-    /// <summary>Runs with the status the click moves the task to: Done, or To do for a Done task.</summary>
+    /// <summary>Runs with whether the click completes the task, or reopens a closed one.</summary>
     [Parameter]
-    public EventCallback<WorkStatus> OnStatus { get; set; }
+    public EventCallback<bool> OnToggle { get; set; }
+
+    /// <summary>The status a click that completes, or reopens, a task moves it to: Done, or To do.</summary>
+    public static WorkStatus StatusOf(bool isDone) => isDone ? WorkStatus.Done : WorkStatus.ToDo;
 
     /// <summary>Whether a click may move the task: it has no review and is not on the review path, so the server accepts the move.</summary>
     private bool CanToggle => CanEdit && !Task.IsReviewed && !Task.Status.IsOnReviewPath();
@@ -41,5 +44,5 @@
         _ => IconName.Check,
     };
 
-    private Task ClickAsync() => OnStatus.InvokeAsync(Task.Status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done);
+    private Task ClickAsync() => OnToggle.InvokeAsync(!Task.Status.IsClosed());
 }

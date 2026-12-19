@@ -320,7 +320,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     public ReviewActionDenial? CheckResubmit(ReviewViewer viewer) =>
         !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         IsPending || (IsMirrored && !IsOver && !IsSentBack) ? ReviewActionDenial.ReviewStillPending :
-        viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
+        viewer.IsTaskClosed && !viewer.IsClosedByReview ? ReviewActionDenial.ClosedTaskNotReviewed :
         IsReviewer(viewer.PersonId) ? ReviewActionDenial.AuthorCannotReview :
         null;
 

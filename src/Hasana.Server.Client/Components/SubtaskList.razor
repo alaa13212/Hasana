@@ -98,7 +98,7 @@
                     {
                         <DragHandle Id="@HandleIdOf(subtask)" Name="@subtask.Name" OnKeyDown="args => NudgeItemAsync(subtask, args)"/>
                     }
-                    <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnStatus="status => SetStatusAsync(subtask, status)"/>
+                    <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnToggle="isDone => SetStatusAsync(subtask, CompletionCheck.StatusOf(isDone))"/>
                     <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
                     @if (subtask.IsToReassign)
                     {

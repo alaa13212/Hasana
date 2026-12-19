@@ -31,10 +31,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IReadOnlyDictionary<DeliverableForm, LinkedPullRequest> linked = await ReadLinksAsync(form.TaskId, form.Deliverables.Where(deliverable => deliverable.IsPullRequest).ToList(), cancellationToken);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            if (task.IsClosed)
+            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+            if (task.IsClosed && !new ReviewedTask(task, state).IsClosedByReview)
                 throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
-            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             if (form.Deliverables.Any(deliverable => deliverable.TypeId is not null))
             {
                 await AskWithTypeAsync(new TypedAsking(task, state, form), cancellationToken);
@@ -200,7 +200,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
             long authorId = session.RequirePersonId();
-            deliverable.CheckResubmit(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+            deliverable.CheckResubmit(new ReviewViewer(authorId, CanChange: true, task.IsClosed, IsClosedByReview: new ReviewedTask(task, state).IsClosedByReview)).ThrowIfDenied();
             if (deliverable.IsMirrored)
             {
                 await ResubmitPullRequestAsync(new MirroredResubmission(task, state, deliverable, read), cancellationToken);
@@ -397,8 +397,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         ReviewType type = offer.Type;
         Deliverable? existing = state.Work?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == typeId);
         long authorId = session.RequirePersonId();
+        if (existing is null && task.IsClosed)
+            throw new RefusedException(Refusal.ClosedTaskNotReviewed);
+
         if (existing is not null)
-            state.Work!.CheckAskAgain(existing, new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+            state.Work!.CheckAskAgain(existing, new ReviewViewer(authorId, CanChange: true, task.IsClosed, IsClosedByReview: new ReviewedTask(task, state).IsClosedByReview)).ThrowIfDenied();
 
         List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
         DeliverableTerms terms = TermsOf(asked, new Seating(required, authorId)) with { Name = existing?.Name ?? type.Name, IsTyped = true };

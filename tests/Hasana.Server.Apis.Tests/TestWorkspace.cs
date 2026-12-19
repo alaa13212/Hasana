@@ -8,6 +8,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -133,6 +134,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
         TaskItem task = await db.Tasks.SingleAsync(candidate => candidate.Id == taskId, Ct);
         task.SetStatus(status, Server.Clock.GetUtcNow());
         await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Has the author ask the reviewer to review the task and the reviewer approve, which brings the task to Approved.</summary>
+    public async Task ApproveAsync(long taskId, (Member Author, Member Reviewer) people)
+    {
+        await people.Author.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [new DeliverableForm { ReviewerIds = [people.Reviewer.Id] }] }, Ct);
+        long deliverableId = (await people.Reviewer.Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables[0].Id;
+        await people.Reviewer.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = taskId, DeliverableId = deliverableId, Round = 1, Verdict = Verdict.Approve }, Ct);
     }
 
     /// <summary>Makes a team lead-only.</summary>
