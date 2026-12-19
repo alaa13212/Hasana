@@ -5007,4 +5007,28 @@
   <data name="RefusalProjectRoleTooLong" xml:space="preserve">
     <value>A role can be at most 100 characters.</value>
   </data>
+  <data name="ProjectRoles" xml:space="preserve">
+    <value>Project roles</value>
+  </data>
+  <data name="AddProjectRole" xml:space="preserve">
+    <value>Add role</value>
+  </data>
+  <data name="ProjectRoleLabel" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="EditProjectRole" xml:space="preserve">
+    <value>Change the role of {0}</value>
+  </data>
+  <data name="RemoveProjectRole" xml:space="preserve">
+    <value>Remove the role of {0}</value>
+  </data>
+  <data name="NoProjectRoles" xml:space="preserve">
+    <value>No roles yet.</value>
+  </data>
+  <data name="KeyResources" xml:space="preserve">
+    <value>Key resources</value>
+  </data>
+  <data name="NoKeyResources" xml:space="preserve">
+    <value>No Key resources yet.</value>
+  </data>
 </root>

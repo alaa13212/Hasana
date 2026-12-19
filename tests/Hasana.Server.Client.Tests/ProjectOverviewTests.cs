@@ -40,7 +40,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-overview").TextContent);
         Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
-        Assert.Equal([description, activity, code == "en" ? "Project owner" : "مالك المشروع", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([description, activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
         Assert.Equal([intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
         Assert.Equal(["2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
@@ -292,7 +292,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
-        Assert.Equal(["project-description-section", "project-owner-card", "project-members-card", "overview-counts-card", "project-activity-section"],
+        Assert.Equal(["project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-members-card", "overview-counts-card", "project-activity-section"],
             page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
         Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
     }

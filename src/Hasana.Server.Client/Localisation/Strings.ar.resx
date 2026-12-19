@@ -5007,4 +5007,28 @@
   <data name="RefusalProjectRoleTooLong" xml:space="preserve">
     <value>لا يزيد الدور على 100 حرف.</value>
   </data>
+  <data name="ProjectRoles" xml:space="preserve">
+    <value>أدوار المشروع</value>
+  </data>
+  <data name="AddProjectRole" xml:space="preserve">
+    <value>إضافة دور</value>
+  </data>
+  <data name="ProjectRoleLabel" xml:space="preserve">
+    <value>الدور</value>
+  </data>
+  <data name="EditProjectRole" xml:space="preserve">
+    <value>تغيير دور {0}</value>
+  </data>
+  <data name="RemoveProjectRole" xml:space="preserve">
+    <value>إزالة دور {0}</value>
+  </data>
+  <data name="NoProjectRoles" xml:space="preserve">
+    <value>لا توجد أدوار بعد.</value>
+  </data>
+  <data name="KeyResources" xml:space="preserve">
+    <value>الموارد الأساسية</value>
+  </data>
+  <data name="NoKeyResources" xml:space="preserve">
+    <value>لا توجد موارد أساسية بعد.</value>
+  </data>
 </root>
