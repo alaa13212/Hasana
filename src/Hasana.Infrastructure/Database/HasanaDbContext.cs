@@ -14,6 +14,7 @@ using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -90,6 +91,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<MyTaskPlace> MyTaskPlaces => Set<MyTaskPlace>();
 
     public DbSet<MyTaskSection> MyTaskSections => Set<MyTaskSection>();
+
+    public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
 
     public DbSet<SubtaskSection> SubtaskSections => Set<SubtaskSection>();
 

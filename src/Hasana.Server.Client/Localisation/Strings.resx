@@ -4407,4 +4407,43 @@
   <data name="ShowProjectFields" xml:space="preserve">
     <value>Show the fields of {0}</value>
   </data>
+  <data name="SavedSearches" xml:space="preserve">
+    <value>Saved searches</value>
+  </data>
+  <data name="SaveSearch" xml:space="preserve">
+    <value>Save search</value>
+  </data>
+  <data name="SaveSearchCopy" xml:space="preserve">
+    <value>Save a copy</value>
+  </data>
+  <data name="SaveSearchChanges" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="SearchName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SavedSearchName" xml:space="preserve">
+    <value>Saved search</value>
+  </data>
+  <data name="RenameSavedSearch" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="DeleteSavedSearch" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="DeleteSavedSearchIntro" xml:space="preserve">
+    <value>The saved search {0} is deleted. Anyone it was shared with can no longer open it.</value>
+  </data>
+  <data name="SavedSearchGoneNotice" xml:space="preserve">
+    <value>That saved search was deleted.</value>
+  </data>
+  <data name="RefusalInvalidSavedSearchName" xml:space="preserve">
+    <value>Enter a name of at most 100 characters.</value>
+  </data>
+  <data name="RefusalUnknownSavedSearch" xml:space="preserve">
+    <value>That saved search no longer exists.</value>
+  </data>
+  <data name="RefusalEmptySavedSearch" xml:space="preserve">
+    <value>Type words or add a filter before saving the search.</value>
+  </data>
 </root>

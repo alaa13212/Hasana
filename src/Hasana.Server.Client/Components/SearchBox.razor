@@ -54,6 +54,9 @@
 
     private bool IsSearching => SearchPage.IsSearching(Navigation);
 
+    /// <summary>The saved search the page open shows or edits; null for none.</summary>
+    private long? SavedId => IsSearching ? SearchAddress.ReadSaved(new Uri(Navigation.Uri).Query) : null;
+
     private SearchScope? Scope => IsSearching ? _query.Scope : _isPlaceDismissed ? null : _place;
 
     private FilterGroup? Where => IsSearching ? _query.Where : null;
@@ -133,7 +136,7 @@
         Show(new SearchQuery(typed.Words, typed.Within(_draft is null ? Where : FilterAddress.Read(_draft)), Scope, _query.Kind));
     }
 
-    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query), replace: IsSearching);
+    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query, SavedId), replace: IsSearching);
 
     private void Submit()
     {
