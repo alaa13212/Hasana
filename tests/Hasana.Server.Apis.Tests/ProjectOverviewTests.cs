@@ -126,6 +126,17 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_description_mentioning_a_team_tells_its_lead_the_way_a_task_description_does()
+    {
+        await DescribeAsync(_mona, $"[Art](hasana:team/{_art})");
+        await DescribeAsync(_mona, $"[Art](hasana:team/{_art}) again");
+
+        InboxItemView told = Assert.Single(await _workspace.Server.Api<IInboxService>(_lina.Browser).GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Equal((NoticeKind.MentionedYourTeamInProject, _project), (told.Kind, told.ProjectId));
+        Assert.Empty(await _workspace.Server.Api<IInboxService>(_omar.Browser).GetItemsAsync(InboxQueue.Activity, Ct));
+    }
+
+    [Fact]
     public async Task A_mention_of_a_person_who_may_not_read_the_project_tells_them_nothing_they_can_see()
     {
         long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));

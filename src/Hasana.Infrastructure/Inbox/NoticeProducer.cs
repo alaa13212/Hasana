@@ -252,8 +252,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public async Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInProject, ActorId = actor.RequirePersonId(), ProjectId = project.Id, At = clock.GetUtcNow() };
-        long[] people = project.Description.Mentions().Except(previous.Mentions()).Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).ToArray();
-        await DeliverAsync([new Delivery(notice, people)], cancellationToken);
+        await TellMentionedAsync(notice, project.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
@@ -266,7 +265,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         foreach (long teamId in teams)
         {
             long[] leaders = addressed.Where(row => row.TeamId == teamId).Select(row => row.PersonId).Where(told.Add).ToArray();
-            deliveries.Add(new Delivery(notice with { Kind = NoticeKind.MentionedYourTeam, TeamId = teamId }, leaders));
+            deliveries.Add(new Delivery(notice with { Kind = notice.Kind == NoticeKind.MentionedInProject ? NoticeKind.MentionedYourTeamInProject : NoticeKind.MentionedYourTeam, TeamId = teamId }, leaders));
         }
 
         await DeliverAsync(deliveries, cancellationToken);

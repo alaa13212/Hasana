@@ -152,4 +152,7 @@ public enum NoticeKind
 
     /// <summary>A Project description mentions the recipient.</summary>
     MentionedInProject,
+
+    /// <summary>A Project description mentions a team the recipient leads or dispatches for.</summary>
+    MentionedYourTeamInProject,
 }

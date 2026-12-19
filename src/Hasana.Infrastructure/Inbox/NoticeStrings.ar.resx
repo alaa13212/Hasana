@@ -171,4 +171,7 @@
   <data name="MentionedInProject" xml:space="preserve">
     <value>تمت الإشارة إليك في وصف المشروع {7} بواسطة {0}</value>
   </data>
+  <data name="MentionedYourTeamInProject" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {2} في وصف المشروع {7} بواسطة {0}</value>
+  </data>
 </root>
