@@ -23,6 +23,8 @@ public sealed record AgentTask(
     DateOnly? StartDate,
     DateOnly? RequestedDate,
     bool CanEdit,
+    IReadOnlyList<AgentDependency> BlockingTasks,
+    IReadOnlyList<AgentDependency> BlockedTasks,
     IReadOnlyList<AgentHome> Homes,
     IReadOnlyList<AgentNamed> Tags,
     IReadOnlyList<AgentFieldValue> Fields,

@@ -5,7 +5,6 @@
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
 @using Hasana.Domain.Projects
-@using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
@@ -76,6 +75,7 @@ else
                 </div>
             </div>
 
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
             @if (IsOverview)
             {
                 @if (_overview is { } overview)
@@ -90,12 +90,12 @@ else
             else if (IsBoard)
             {
                 <Board Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                       OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
+                       OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
                 <ListView Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                          OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
+                          OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
         </ChildContent>
@@ -115,6 +115,7 @@ else
 
     private ProjectDetail? _detail;
     private ProjectOverview? _overview;
+    private StatusGuard _guard = null!;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -250,8 +251,8 @@ else
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
-    private Task SetStatusAsync(TaskRow task, WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = task.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private Task FilterAsync(TaskFilter filter)
     {

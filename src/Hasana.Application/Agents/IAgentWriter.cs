@@ -21,6 +21,9 @@ public interface IAgentWriter
     /// <summary>Changes a task's Due date as <see cref="Tasks.ITaskService.ChangeDueDateAsync" /> does.</summary>
     Task ChangeDueDateAsync(Tasks.ChangeDueDateForm form, CancellationToken cancellationToken);
 
+    /// <summary>Takes away and then adds the dependencies of one task the change names, each as <see cref="Tasks.IDependencyService" /> does, all or none.</summary>
+    Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);
+
     /// <summary>Marks a task Done, or To do when <paramref name="isCompleted" /> is false, as <see cref="Tasks.ITaskService.SetStatusAsync" /> does.</summary>
     Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken);
 

@@ -84,6 +84,12 @@
         ActivityKind.RequestedDateChanged => DateChange("RequestedDate"),
         ActivityKind.DueDateChanged => DueDateChangeSentence(),
         ActivityKind.StartDateChanged => DateChange("StartDate"),
+        ActivityKind.BlockingTaskAdded => Dependency("ActivityBlockingTaskAdded"),
+        ActivityKind.BlockingTaskTypeChanged => Dependency("ActivityBlockingTaskTypeChanged"),
+        ActivityKind.BlockingTaskRemoved => Dependency("ActivityBlockingTaskRemoved"),
+        ActivityKind.BlockedTaskAdded => Dependency("ActivityBlockedTaskAdded"),
+        ActivityKind.BlockedTaskTypeChanged => Dependency("ActivityBlockedTaskTypeChanged"),
+        ActivityKind.BlockedTaskRemoved => Dependency("ActivityBlockedTaskRemoved"),
         ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
@@ -98,6 +104,14 @@
 
         return Words(Localizer[$"Activity{prefix}Changed", FormatDate(Entry.From), FormatDate(Entry.To)]);
     }
+
+    /// <summary>A dependency change: the sentence naming the other task, "Private task" when the reader may not read it, and the dependency's type after it.</summary>
+    private RenderFragment Dependency(string key) => builder =>
+    {
+        RenderFragment words = Entry.To is null ? Words(Localizer[key, Localizer["PrivateTask"]]) : Localizer.WithUserText(key, Entry.To);
+        words(builder);
+        builder.AddContent(1, $" ({Localizer.Name(Enum.Parse<DependencyType>(Entry.From!))})");
+    };
 
     private RenderFragment DueDateChangeSentence() => builder =>
     {

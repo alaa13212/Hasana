@@ -3,7 +3,6 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
@@ -12,6 +11,7 @@
 
 <PageSection Id="subtasks-section" Heading="@Localizer["Subtasks"]" HeadingLevel="3" Actions="Detail.CanEdit ? AddSection : null">
     <RefusalAlert Refusal="Refusal"/>
+    <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
     <div id="subtask-drag" @ref="Root" data-drag-by-handle>
         @Subtasks("subtasks", Loose)
         @if (Detail.CanEdit && (Loose.Tasks.Count > 0 || Detail.SubtaskSections.Count == 1))
@@ -48,6 +48,7 @@
     private const string SECTION_PREFIX = "subtask-section-";
 
     private readonly NewSubtaskSectionForm _section = new();
+    private StatusGuard _guard = null!;
 
     /// <summary>The task whose subtasks are listed.</summary>
     [Parameter, EditorRequired]
@@ -98,7 +99,7 @@
                     {
                         <DragHandle Id="@HandleIdOf(subtask)" Name="@subtask.Name" OnKeyDown="args => NudgeItemAsync(subtask, args)"/>
                     }
-                    <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnStatus="status => SetStatusAsync(subtask, status)"/>
+                    <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnStatus="status => _guard.RequestAsync(StatusRequest.From(subtask, status))"/>
                     <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
                     @if (subtask.IsToReassign)
                     {
@@ -126,6 +127,6 @@
         return OnChanged.InvokeAsync();
     }
 
-    private Task SetStatusAsync(TaskRow subtask, WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = subtask.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 }

@@ -1284,6 +1284,96 @@
   <data name="PrivateTask" xml:space="preserve">
     <value>Private task</value>
   </data>
+  <data name="Dependencies" xml:space="preserve">
+    <value>Dependencies</value>
+  </data>
+  <data name="AddDependency" xml:space="preserve">
+    <value>Add a dependency</value>
+  </data>
+  <data name="DependencyDirection" xml:space="preserve">
+    <value>This task is</value>
+  </data>
+  <data name="DependencyDirectionBlockedBy" xml:space="preserve">
+    <value>Blocked by</value>
+  </data>
+  <data name="DependencyDirectionBlocking" xml:space="preserve">
+    <value>Blocking</value>
+  </data>
+  <data name="TaskPickerNoMatch" xml:space="preserve">
+    <value>No task matches “{0}”.</value>
+  </data>
+  <data name="DependencyTask" xml:space="preserve">
+    <value>Other task</value>
+  </data>
+  <data name="DependencyType" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="DependencyTypeFinishToStart" xml:space="preserve">
+    <value>Finish to start</value>
+  </data>
+  <data name="DependencyTypeStartToStart" xml:space="preserve">
+    <value>Start to start</value>
+  </data>
+  <data name="DependencyTypeFinishToFinish" xml:space="preserve">
+    <value>Finish to finish</value>
+  </data>
+  <data name="DependencyTypeStartToFinish" xml:space="preserve">
+    <value>Start to finish</value>
+  </data>
+  <data name="DependencyOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="DependencyDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="RemoveDependency" xml:space="preserve">
+    <value>Remove dependency</value>
+  </data>
+  <data name="NoDependencies" xml:space="preserve">
+    <value>This task has no dependencies.</value>
+  </data>
+  <data name="WaitsOnOpenTasks" xml:space="preserve">
+    <value>Open blocking tasks: {0}</value>
+  </data>
+  <data name="StatusWhileWaiting" xml:space="preserve">
+    <value>This task still waits on open blocking tasks ({0}).</value>
+  </data>
+  <data name="StartAnyway" xml:space="preserve">
+    <value>Start anyway</value>
+  </data>
+  <data name="CompleteAnyway" xml:space="preserve">
+    <value>Complete anyway</value>
+  </data>
+  <data name="FindTask" xml:space="preserve">
+    <value>Search for a task</value>
+  </data>
+  <data name="ChosenTask" xml:space="preserve">
+    <value>Chosen:</value>
+  </data>
+  <data name="ActivityBlockingTaskAdded" xml:space="preserve">
+    <value>made this task wait on “{0}”</value>
+  </data>
+  <data name="ActivityBlockingTaskTypeChanged" xml:space="preserve">
+    <value>changed the dependency on “{0}”</value>
+  </data>
+  <data name="ActivityBlockingTaskRemoved" xml:space="preserve">
+    <value>removed the dependency on “{0}”</value>
+  </data>
+  <data name="ActivityBlockedTaskAdded" xml:space="preserve">
+    <value>made “{0}” wait on this task</value>
+  </data>
+  <data name="ActivityBlockedTaskTypeChanged" xml:space="preserve">
+    <value>changed the dependency of “{0}” on this task</value>
+  </data>
+  <data name="ActivityBlockedTaskRemoved" xml:space="preserve">
+    <value>removed the dependency of “{0}” on this task</value>
+  </data>
+  <data name="RefusalDependencyCycle" xml:space="preserve">
+    <value>A task cannot wait on itself, directly or through other tasks.</value>
+  </data>
+  <data name="RefusalDependencyLimitReached" xml:space="preserve">
+    <value>A task has at most 30 dependencies and dependents together.</value>
+  </data>
   <data name="PrivateTeam" xml:space="preserve">
     <value>Private team</value>
   </data>

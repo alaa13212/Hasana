@@ -2533,6 +2533,75 @@
         padding-block: 0.15rem;
     }
 
+    /* The task's dependencies: the tasks it waits on and those waiting on it, a row each with its state, name and type. */
+    .task-dependencies {
+        gap: 0.35rem;
+    }
+
+    .dependency-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.1rem;
+    }
+
+    .dependency-heading {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .dependency-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        min-block-size: 2.25rem;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .dependency-state.is-open {
+        color: var(--color-warning);
+    }
+
+    .dependency-state.is-done {
+        color: var(--color-success);
+    }
+
+    .dependency-name {
+        flex: 1 1 9rem;
+        min-inline-size: 0;
+        overflow: hidden;
+        text-align: start;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.875rem;
+    }
+
+    button.dependency-name:hover {
+        text-decoration: underline;
+    }
+
+    .dependency-type {
+        flex: 0 0 auto;
+        inline-size: 9.5rem;
+    }
+
+    .task-status-warning {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-block-start: 0.5rem;
+    }
+
+    .task-status-warning > span {
+        flex: 1 1 100%;
+    }
+
+    .task-status-warning .btn {
+        white-space: nowrap;
+    }
+
     /* The task's projects: a row each with its section, and under it that project's own fields as a small table. */
     .task-projects {
         display: flex;

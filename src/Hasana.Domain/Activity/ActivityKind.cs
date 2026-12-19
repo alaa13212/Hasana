@@ -158,4 +158,21 @@ public enum ActivityKind
 
     /// <summary>The Start date changed, from and to ISO dates.</summary>
     StartDateChanged,
+    /// <summary>The task, now blocked, was made to wait on a blocking task: the dependency's type as the from value, the other task's name as the to value (null for one the reader may not read) and its id as the target id.</summary>
+    BlockingTaskAdded,
+
+    /// <summary>The type of a dependency on a blocking task changed, in the values of <see cref="BlockingTaskAdded" /> with the new type.</summary>
+    BlockingTaskTypeChanged,
+
+    /// <summary>The task no longer waits on a blocking task, in the values of <see cref="BlockingTaskAdded" /> with the removed type.</summary>
+    BlockingTaskRemoved,
+
+    /// <summary>A blocked task was made to wait on the task: the dependency's type as the from value, the other task's name as the to value (null for one the reader may not read) and its id as the target id.</summary>
+    BlockedTaskAdded,
+
+    /// <summary>The type of a dependency of a blocked task on the task changed, in the values of <see cref="BlockedTaskAdded" /> with the new type.</summary>
+    BlockedTaskTypeChanged,
+
+    /// <summary>A blocked task no longer waits on the task, in the values of <see cref="BlockedTaskAdded" /> with the removed type.</summary>
+    BlockedTaskRemoved,
 }

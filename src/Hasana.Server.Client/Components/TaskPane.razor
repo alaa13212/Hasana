@@ -47,7 +47,7 @@
                     {
                         <ActionButton Id="pane-complete" Class="@(acted.Status.IsClosed() ? "btn-sm btn-success btn-soft" : "btn-sm btn-outline")"
                                       Text="@Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]"
-                                      OnClick="() => SetStatusAsync(acted.Status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done)">
+                                      OnClick="() => RequestStatusAsync(acted.Status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done)">
                             <Icon Name="IconName.Check" Class="size-4"/>
                             @Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]
                         </ActionButton>
@@ -82,6 +82,7 @@
                 <ActionButton Id="close-task" Class="btn-ghost btn-sm btn-square" Text="@Localizer["CloseTask"]" Icon="IconName.Close" AriaLabel="@Localizer["CloseTask"]" OnClick="OnClose"/>
             </div>
         </div>
+        <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
         @if (_task?.ParentId is { } parentId && _parent is not null)
         {
             <button id="subtask-of" type="button" class="subtask-of" @onclick="() => OnOpen.InvokeAsync(parentId)">
@@ -259,6 +260,7 @@
                 </PageSection>
             }
 
+            <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
             <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
         }
@@ -295,6 +297,7 @@
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TeamChoice> _destinations = [];
     private bool _isMissing;
+    private StatusGuard _guard = null!;
     private bool _isMenuOpen;
     private bool _isDescriptionOvertaken;
     private bool _isNamePending;
@@ -594,11 +597,13 @@
     private Task MenuStatusAsync(WorkStatus status)
     {
         _isMenuOpen = false;
-        return SetStatusAsync(status);
+        return RequestStatusAsync(status);
     }
 
-    private Task SetStatusAsync(WorkStatus status) =>
-        ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));
+    private Task RequestStatusAsync(WorkStatus status) => _guard.RequestAsync(StatusRequest.From(_task!, status));
+
+    private Task SetStatusAsync(StatusRequest request) =>
+        ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = request.Status }, CancellationToken.None));
 
     private string AssigneeText(AssigneeChoice? choice)
     {

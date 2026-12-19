@@ -30,6 +30,7 @@ public sealed record TaskDetail(
     IReadOnlyList<PersonSummary> Followers,
     bool IsFollowing,
     bool CanAddToProject,
+    TaskDependencies Dependencies,
     AssigneeTeam? AssigneeTeam = null,
     PersonSummary? Requester = null,
     PersonSummary? SuggestedAssignee = null,

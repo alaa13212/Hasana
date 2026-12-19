@@ -38,6 +38,12 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     [Description("Changes a task's Due date, or clears it with no dueDate, with an optional preset reason and text.")]
     public Task ChangeDueDateAsync(ChangeDueDateForm dueDate, CancellationToken cancellationToken) => writer.ChangeDueDateAsync(dueDate, cancellationToken);
 
+    [McpServerTool(Name = "change_dependencies", Title = "Change a task's dependencies")]
+    [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +
+                 "and, in add, a type: FinishToStart by default, StartToStart, FinishToFinish or StartToFinish; adding a link the two tasks already have changes its type. A circle is refused as dependency-cycle and more than 30 dependencies and dependents together as dependency-limit-reached. " +
+                 "Both tasks must be readable, and one of them changeable.")]
+    public Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) => writer.ChangeDependenciesAsync(change, cancellationToken);
+
     [McpServerTool(Name = "set_completed", Title = "Complete or reopen a task")]
     [Description("Marks a task Done, or puts it back to To do with isCompleted false; a status a review or decision sets is refused.")]
     public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) => writer.SetCompletedAsync(taskId, isCompleted, cancellationToken);

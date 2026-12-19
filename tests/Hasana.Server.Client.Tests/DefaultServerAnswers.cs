@@ -138,15 +138,15 @@ internal static class DefaultServerAnswers
             new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null, ProjectId: IDEAS),
             new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11, ProjectId: IDEAS),
         ],
-        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true);
+        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true, TaskDependencies.None);
 
     private static readonly TaskDetail REVIEW_TASK_DETAIL = new(
         REVIEW_TASK, LAUNCH, "Launch", null, "Review shots",
-        string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
+        string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true, TaskDependencies.None);
 
     public static readonly TaskDetail SKELETON_TASK_DETAIL = new(
         SKELETON_TASK, LAUNCH, "Launch", SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true,
-        [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
+        [new SectionView(null, null, [])], null, true, [], [], [], [], false, true, TaskDependencies.None);
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
     [
@@ -371,6 +371,8 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.RemoveHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.MoveTaskAsync(default!, default));
+        server.Answer<IDependencyService>(service => service.SetDependencyAsync(default!, default));
+        server.Answer<IDependencyService>(service => service.RemoveDependencyAsync(default!, default));
 
         server.Answer<ISubtaskSectionService, long>(service => service.AddSectionAsync(default!, default), 501L);
         server.Answer<ISubtaskSectionService>(service => service.RenameSectionAsync(default!, default));

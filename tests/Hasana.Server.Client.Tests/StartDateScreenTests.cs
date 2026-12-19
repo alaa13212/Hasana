@@ -121,6 +121,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         Followers: [],
         IsFollowing: false,
         CanAddToProject: false,
+        Dependencies: TaskDependencies.None,
         DueDate: DUE,
         StartDate: hasStart ? START : null,
         CanEditStartDate: canEditStartDate);

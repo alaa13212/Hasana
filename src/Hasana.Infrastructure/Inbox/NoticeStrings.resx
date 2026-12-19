@@ -78,6 +78,9 @@
   <data name="DueDatePassedRequested" xml:space="preserve">
     <value>{0} moved the Due date on {1} past the Requested date</value>
   </data>
+  <data name="BlockingTaskAdded" xml:space="preserve">
+    <value>{0} made {1} wait on a task that is still open</value>
+  </data>
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>{1} in {2}'s Intake has passed the triage target</value>
   </data>

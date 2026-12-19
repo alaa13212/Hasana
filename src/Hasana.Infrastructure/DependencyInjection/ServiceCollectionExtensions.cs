@@ -44,6 +44,7 @@ using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Calendar;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
+using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Email;
 using Hasana.Infrastructure.GitHub;
@@ -177,6 +178,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDescriptionHistory, DescriptionHistory>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
+        services.AddScoped<IDependencyService, DependencyService>();
+        services.AddScoped<IDependencyLinks, DependencyLinks>();
         services.AddScoped<ITaskOwnership, TaskOwnership>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();

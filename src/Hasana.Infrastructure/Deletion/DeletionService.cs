@@ -7,6 +7,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
@@ -25,6 +26,7 @@ internal sealed class DeletionService(
     IDeletedKinds kinds,
     IPurges purges,
     ITaskOwnership ownership,
+    IDependencyLinks dependencies,
     IActivityLog activity,
     ILiveReach reach,
     ICurrentSession session,
@@ -45,6 +47,7 @@ internal sealed class DeletionService(
                 setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me).SetProperty(item => item.DeletedWithTaskId, taskId),
                 await reach.ReachOfTasksAsync(db, new TaskReach(task.ProjectId, [taskId, .. subtaskIds]), cancellationToken)), cancellationToken);
             activity.RecordAll([taskId, .. subtaskIds], new ActivityChange(ActivityKind.TaskDeleted));
+            await dependencies.RemoveOfAsync([taskId, .. subtaskIds], cancellationToken);
             if (task.ParentId is { } parentId)
                 activity.RecordAll([parentId], new ActivityChange(ActivityKind.SubtaskDeleted, From: task.Name, TargetId: taskId));
         }, cancellationToken);
@@ -70,6 +73,7 @@ internal sealed class DeletionService(
                 setters => setters.SetProperty(task => task.DeletedAt, now).SetProperty(task => task.DeletedById, me).SetProperty(task => task.DeletedWithProjectId, projectId),
                 await reach.ReachOfTasksAsync(db, new TaskReach(projectId, taskIds), cancellationToken)), cancellationToken);
             activity.RecordAll(taskIds, new ActivityChange(ActivityKind.TaskDeleted));
+            await dependencies.RemoveOfAsync(taskIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.Where(item => item.Id == projectId),
                 setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me), reach.ProjectAccess(projectId)), cancellationToken);
         }, cancellationToken);

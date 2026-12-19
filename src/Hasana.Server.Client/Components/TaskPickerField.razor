@@ -1,0 +1,62 @@
+@using System.Linq.Expressions
+@using Hasana.Application.Search
+@using Hasana.Application.Tasks
+@inject IDependencyService Dependencies
+@inject IStringLocalizer<Strings> Localizer
+
+<TaskPicker Id="@Id" Label="@Label" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="PickAsync"/>
+@if (_chosen is { } chosen)
+{
+    <p id="@($"{Id}-chosen")" class="text-sm"><span class="text-muted">@Localizer["ChosenTask"]</span> <UserText Text="@chosen.Name"/></p>
+}
+<FieldMessages Id="@MessageId" Field="Field"/>
+
+@code {
+    private SearchSuggestion? _chosen;
+
+    /// <summary>The element id of the picker, which the ids of its parts and refusal start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The id of the task picked; null until one is.</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    /// <summary>The form property the id of the picked task goes to.</summary>
+    [Parameter, EditorRequired]
+    public Expression<Func<long?>> ValueExpression { get; set; } = null!;
+
+    /// <summary>The id of the task the picked one is linked to, which the results leave out.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string MessageId => $"{Id}-refusal";
+
+    protected override void OnParametersSet()
+    {
+        if (Value is null)
+            _chosen = null;
+    }
+
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
+        Dependencies.FindLinkableAsync(new LinkableQuery { TaskId = TaskId, Text = text }, CancellationToken.None);
+
+    private async Task PickAsync(SearchSuggestion picked)
+    {
+        _chosen = picked;
+        await ValueChanged.InvokeAsync(picked.Id);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}

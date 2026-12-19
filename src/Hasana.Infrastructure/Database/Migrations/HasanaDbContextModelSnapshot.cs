@@ -2824,6 +2824,29 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("custom_field_options");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.Dependency", b =>
+            {
+                b.Property<long>("BlockingTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("blocking_task_id");
+
+                b.Property<long>("BlockedTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("blocked_task_id");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer")
+                    .HasColumnName("type");
+
+                b.HasKey("BlockingTaskId", "BlockedTaskId")
+                    .HasName("pk_dependencies");
+
+                b.HasIndex("BlockedTaskId")
+                    .HasDatabaseName("ix_dependencies_blocked_task_id");
+
+                b.ToTable("dependencies");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.DueDatePause", b =>
             {
                 var id = b.Property<long>("Id")
@@ -4541,6 +4564,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_custom_field_options_custom_fields_custom_field_id");
 
                 b.Navigation("CustomField");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.Dependency", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "BlockedTask")
+                    .WithMany()
+                    .HasForeignKey("BlockedTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_dependencies_tasks_blocked_task_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "BlockingTask")
+                    .WithMany()
+                    .HasForeignKey("BlockingTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_dependencies_tasks_blocking_task_id");
+
+                b.Navigation("BlockedTask");
+
+                b.Navigation("BlockingTask");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.DueDatePause", b =>

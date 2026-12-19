@@ -34,6 +34,8 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             detail.StartDate,
             detail.RequestedDate,
             detail.CanEdit,
+            detail.Dependencies.BlockingTasks.Select(AgentDependency.From).ToList(),
+            detail.Dependencies.BlockedTasks.Select(AgentDependency.From).ToList(),
             detail.Homes.Select(home => new AgentHome(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName)).ToList(),
             detail.Tags.Select(tag => new AgentNamed(tag.Id, tag.Name)).ToList(),
             detail.Fields.Select(AgentFieldValue.From).ToList(),
