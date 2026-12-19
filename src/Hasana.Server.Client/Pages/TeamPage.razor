@@ -70,7 +70,7 @@ else
                             <ItemList TItem="TeamMember" Id="members" Items="_members" EmptyText="@Localizer["NoMembers"]">
                                 <ItemTemplate Context="member">
                                     <PersonAvatar PersonId="member.PersonId" Name="@member.Name"/>
-                                    <span class="list-col-grow font-medium"><UserText Text="@member.Name"/></span>
+                                    <span class="list-col-grow min-w-16 font-medium"><UserText Text="@member.Name"/></span>
                                     @if (CanSetCapacity && _capacities.GetValueOrDefault(member.PersonId) is { } capacities)
                                     {
                                         <MemberWeeklyCapacityDialog Id="@($"capacity-{member.PersonId}")" Name="@member.Name" Capacities="capacities" OnChanged="ReloadAsync"/>

@@ -3,7 +3,7 @@
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"{Id}-open")" type="button" class="btn btn-ghost btn-sm" commandfor="@Id" command="show-modal" aria-label="@Localizer["WeeklyCapacityOf", Name]"
+<button id="@($"{Id}-open")" type="button" class="btn btn-ghost btn-sm whitespace-nowrap px-2" commandfor="@Id" command="show-modal" aria-label="@Localizer["WeeklyCapacityOf", Name]"
         title="@Localizer["WeeklyCapacityOf", Name]">
     @Localizer["WeeklyCapacityButton", Tasks]
 </button>
