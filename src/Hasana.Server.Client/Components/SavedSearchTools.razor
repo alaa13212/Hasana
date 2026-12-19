@@ -1,0 +1,63 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Search
+@using Hasana.Application.SavedSearches
+@using Hasana.Domain.SavedSearches
+@inject ISavedSearchService SavedSearches
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Saved is { IsOwn: true } owned && !owned.Holds(Query))
+{
+    <ActionButton Id="save-search-changes" Class="btn-sm" Text="@Localizer["SaveSearchChanges"]" OnClick="ChangeAsync"/>
+}
+<FormDialog Id="save-search" Title="@(Saved is null ? Localizer["SaveSearch"] : Localizer["SaveSearchCopy"])" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pin"
+            Model="_new" Send="SaveAsync" OnAccepted="SavedAsync">
+    <TextField Id="save-search-name" Label="@Localizer["SearchName"]" MaxLength="SavedSearch.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
+</FormDialog>
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    private NewSavedSearchForm _new = new();
+    private string? _prefilledFor;
+    private long _savedId;
+
+    /// <summary>The search the page shows now.</summary>
+    [Parameter, EditorRequired]
+    public SearchQuery Query { get; set; } = null!;
+
+    /// <summary>The saved search the page shows; null when the search is not one.</summary>
+    [Parameter]
+    public SavedSearchSummary? Saved { get; set; }
+
+    /// <summary>Runs with the id of the saved search made.</summary>
+    [Parameter]
+    public EventCallback<long> OnSaved { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        string prefilledFor = SearchAddress.Write(Query, Saved?.Id);
+        if (_prefilledFor == prefilledFor)
+            return;
+
+        _prefilledFor = prefilledFor;
+        _new = new NewSavedSearchForm { Name = NameOf(Query, Saved) };
+    }
+
+    /// <summary>The name a saved search starts with: the name of the one it copies, else the words typed, else the plain one.</summary>
+    private string NameOf(SearchQuery query, SavedSearchSummary? saved)
+    {
+        string words = saved?.Name ?? query.Text.Trim();
+        return words.Length == 0 ? Localizer["SavedSearchName"] : words[..Math.Min(words.Length, SavedSearch.MAX_NAME_LENGTH)];
+    }
+
+    private async Task SaveAsync(NewSavedSearchForm form)
+    {
+        form.Content = SavedSearchContent.From(Query);
+        _savedId = await SavedSearches.SaveSearchAsync(form, CancellationToken.None);
+    }
+
+    private Task SavedAsync() => OnSaved.InvokeAsync(_savedId);
+
+    private Task ChangeAsync() =>
+        ActAsync(() => SavedSearches.ChangeSavedSearchAsync(new ChangeSavedSearchForm { SavedSearchId = Saved!.Id, Content = SavedSearchContent.From(Query) }, CancellationToken.None));
+}

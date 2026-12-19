@@ -1,0 +1,36 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.People;
+using Hasana.Domain.Positions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.SavedSearches;
+
+/// <summary>A search, its words, filter and scope, that a person keeps under a name in their own sidebar.</summary>
+[Index(nameof(OwnerId), nameof(Position))]
+public sealed class SavedSearch : IPositioned
+{
+    /// <summary>The longest name a saved search has.</summary>
+    public const int MAX_NAME_LENGTH = 100;
+
+    /// <summary>The longest words a saved search holds.</summary>
+    public const int MAX_TEXT_LENGTH = 200;
+
+    public long Id { get; set; }
+
+    public long OwnerId { get; set; }
+
+    [StringLength(MAX_NAME_LENGTH)] public string Name { get; set; } = string.Empty;
+
+    /// <summary>Where the saved search stands among its owner's, counting from 1.</summary>
+    public int Position { get; set; }
+
+    [StringLength(MAX_TEXT_LENGTH)] public string Text { get; set; } = string.Empty;
+
+    /// <summary>The filter builder's conditions as a filter address writes them; null for none.</summary>
+    public string? FilterText { get; set; }
+
+    /// <summary>The place the search is limited to as a search address writes it, such as <c>project:12</c>; null for the whole workspace.</summary>
+    public string? ScopeText { get; set; }
+
+    public Person Owner { get; set; } = null!;
+}

@@ -53,7 +53,7 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
         LiveItemKind.ProjectTags => tags.GetProjectTagsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Import => import.GetAsync(Context.ConnectionAborted),
         LiveItemKind.ImportMapping => mapping.GetAsync(new AsanaMappingQuery(), Context.ConnectionAborted),
-        LiveItemKind.Drafts or LiveItemKind.Inbox or LiveItemKind.MyWork when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,
+        LiveItemKind.Drafts or LiveItemKind.Inbox or LiveItemKind.MyWork or LiveItemKind.SavedSearches when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,
         _ => throw new HubException(WATCH_REFUSED),
     };
 }
