@@ -181,7 +181,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Live_updates_tell_the_recipient_when_a_snooze_ends()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member huda = await workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
         IInboxService inbox = workspace.Server.Api<IInboxService>(huda.Browser);

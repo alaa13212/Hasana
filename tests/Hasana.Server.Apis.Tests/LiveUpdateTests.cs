@@ -22,6 +22,9 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    /// <summary>How long a test whose change would hang on a publisher that never answers runs before it fails.</summary>
+    private const int HANG_LIMIT_MILLISECONDS = 60_000;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -274,17 +277,26 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal("Sketch the hero", (await mona.Tasks.GetTaskAsync(task, Ct)).Name);
     }
 
-    [Fact]
+    [Fact(Timeout = HANG_LIMIT_MILLISECONDS)]
     public async Task A_change_is_saved_without_waiting_for_a_publisher_that_never_answers()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.HangingPublisher);
-        long art = await workspace.CreateTeamAsync("Art");
-        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        long project = await mona.CreateProjectAsync("Spring release", art);
+        HeldChangePublisher publisher = new();
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.HeldPublisher(publisher));
+        try
+        {
+            long art = await workspace.CreateTeamAsync("Art");
+            TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+            long project = await mona.CreateProjectAsync("Spring release", art);
 
-        long task = await mona.QuickAddAsync(project, "Sketch the hero").WaitAsync(TimeSpan.FromSeconds(2), Ct);
+            long task = await mona.QuickAddAsync(project, "Sketch the hero");
 
-        Assert.Equal("Sketch the hero", (await mona.Tasks.GetTaskAsync(task, Ct)).Name);
+            await publisher.WaitForStartAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("Sketch the hero", (await mona.Tasks.GetTaskAsync(task, Ct)).Name);
+        }
+        finally
+        {
+            publisher.Release();
+        }
     }
 
     [Fact]

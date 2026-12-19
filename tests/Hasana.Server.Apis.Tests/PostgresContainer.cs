@@ -3,6 +3,7 @@ using System.Net;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -36,10 +37,11 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
     private readonly SemaphoreSlim _templateLock = new(1, 1);
-    private readonly ConcurrentBag<IsolatedSlot> _isolatedServers = new();
+    private readonly ConcurrentDictionary<IsolatedServer, ConcurrentBag<IsolatedSlot>> _isolatedServers = new();
     private readonly ConcurrentBag<string> _isolatedDatabases = new();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
     private readonly Outbox _sharedOutbox = new();
+    private readonly FakeClamAv _scanner = new();
     private readonly Lazy<HasanaServer> _emailServer;
     private readonly Lazy<HasanaServer> _agentToolsServer;
     private string _sharedDatabase = string.Empty;
@@ -63,11 +65,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     public PostgresContainer()
     {
         _emailServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, HasanaServer.Email(_sharedOutbox))));
-        _agentToolsServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            AgentTestTools.Configure(builder);
-        })));
+        _agentToolsServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, AgentTestTools.ConfigureWebOnly)));
     }
 
     public async ValueTask InitializeAsync()
@@ -99,6 +97,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         foreach (HasanaServer server in _ownedServers)
             await server.DisposeAsync();
 
+        _scanner.Dispose();
         _templateLock.Dispose();
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
     }
@@ -126,13 +125,21 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>A lightweight session on the shared server with the extra MCP test tools registered.</summary>
     internal HasanaSession AgentToolsSession() => new(_agentToolsServer.Value, new FakeTimeProvider(HasanaServer.START));
 
-    /// <summary>Checks out a pooled isolated server with an empty migrated database and resets it for one test.</summary>
-    internal async Task<HasanaSession> TakeIsolatedSessionAsync()
+    /// <summary>
+    ///     Checks out a pooled isolated server of <paramref name="kind" /> with an empty migrated database, reset for one
+    ///     test, whose background workers start afresh and stop again when the test returns it.
+    /// </summary>
+    internal async Task<HasanaSession> TakeIsolatedSessionAsync(IsolatedServer kind = IsolatedServer.Web)
     {
-        if (!_isolatedServers.TryTake(out IsolatedSlot? slot))
+        ConcurrentBag<IsolatedSlot> pool = _isolatedServers.GetOrAdd(kind, _ => new ConcurrentBag<IsolatedSlot>());
+        if (!pool.TryTake(out IsolatedSlot? slot))
         {
             string database = await CloneFromTemplateAsync($"hasana_iso_{Interlocked.Increment(ref _databaseCounter)}");
-            HasanaServer server = Track(new HasanaServer(database, HasanaServer.WebOnly));
+            HasanaServer server = Track(new HasanaServer(database, builder =>
+            {
+                ConfigurationOf(kind)(builder);
+                HasanaServer.WorkersStartedByTests(builder);
+            }));
             slot = new IsolatedSlot(database, server);
         }
         else
@@ -141,10 +148,12 @@ public sealed class PostgresContainer : IAsyncLifetime
             slot.Server.ResetForReuse();
         }
 
-        return new HasanaSession(slot.Server, slot.Server.Clock, () =>
+        await slot.Server.StartWorkersAsync();
+
+        return new HasanaSession(slot.Server, slot.Server.Clock, async () =>
         {
-            _isolatedServers.Add(slot);
-            return ValueTask.CompletedTask;
+            await slot.Server.StopWorkersAsync();
+            pool.Add(slot);
         });
     }
 
@@ -195,6 +204,15 @@ public sealed class PostgresContainer : IAsyncLifetime
             _templateLock.Release();
         }
     }
+
+    private Action<IWebHostBuilder> ConfigurationOf(IsolatedServer kind) => kind switch
+    {
+        IsolatedServer.Web => HasanaServer.WebOnly,
+        IsolatedServer.WebAndWorkers => HasanaServer.AllInOne,
+        IsolatedServer.WebAndWorkersWithScanner => builder => HasanaServer.AllInOne(builder.UseSetting(FakeClamAv.SETTING, _scanner.Address)),
+        IsolatedServer.AgentTools => AgentTestTools.ConfigureWebOnly,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
 
     private Task TerminateConnectionsAsync(string databaseName) => ExecuteAsync(
         _container.GetConnectionString(),

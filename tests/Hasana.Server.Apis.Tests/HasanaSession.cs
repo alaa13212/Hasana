@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Jobs;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -85,6 +86,10 @@ internal sealed class HasanaSession : IAsyncDisposable
         await signIn.FinishProviderSignInAsync(answer, TestContext.Current.CancellationToken);
         return (await signIn.GetStateAsync(TestContext.Current.CancellationToken)).Person;
     }
+
+    /// <summary>Runs one check of the background worker <typeparamref name="TWorker" /> on this server, as it runs each quarter of an hour.</summary>
+    public Task RunCheckAsync<TWorker>() where TWorker : PeriodicWorkerBase =>
+        ActivatorUtilities.CreateInstance<TWorker>(Services).CheckOnceAsync(TestContext.Current.CancellationToken);
 
     /// <summary>Runs <c>admin-link</c> against this session's database using this session's clock.</summary>
     public Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers) =>

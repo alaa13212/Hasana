@@ -27,6 +27,7 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -148,6 +149,20 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         ClearClientCache();
     }
 
+    /// <summary>Starts the background workers of a server built with <see cref="WorkersStartedByTests" />, as a fresh server starts them.</summary>
+    public async Task StartWorkersAsync()
+    {
+        foreach (BackgroundService worker in Services.GetServices<BackgroundService>())
+            await worker.StartAsync(CancellationToken.None);
+    }
+
+    /// <summary>Stops the background workers of a server built with <see cref="WorkersStartedByTests" />, cancelling whatever they run.</summary>
+    public async Task StopWorkersAsync()
+    {
+        foreach (BackgroundService worker in Services.GetServices<BackgroundService>())
+            await worker.StopAsync(CancellationToken.None);
+    }
+
     public override async ValueTask DisposeAsync()
     {
         ClearClientCache();
@@ -178,9 +193,29 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services => services.AddSingleton(inbox).AddJob<Greeting, GreetingHandler>());
     };
 
+    /// <summary>Configuration for a server that serves HTTP and runs every background worker.</summary>
+    internal static void AllInOne(IWebHostBuilder builder) =>
+        builder.UseSetting(InstallConfiguration.ROLE_KEY, nameof(ProcessRole.All));
+
     /// <summary>Configuration for a server that serves HTTP without running the background job worker.</summary>
     internal static void WebOnly(IWebHostBuilder builder) =>
         builder.UseSetting(InstallConfiguration.ROLE_KEY, nameof(ProcessRole.Web));
+
+    /// <summary>
+    ///     Configuration for a server whose background workers the host leaves alone, so tests start and stop them around
+    ///     each reuse of the server.
+    /// </summary>
+    internal static void WorkersStartedByTests(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
+    {
+        List<ServiceDescriptor> workers = services
+            .Where(descriptor => descriptor.ServiceType == typeof(IHostedService) && descriptor.ImplementationType?.IsSubclassOf(typeof(BackgroundService)) == true)
+            .ToList();
+        foreach (ServiceDescriptor worker in workers)
+        {
+            services.Remove(worker);
+            services.AddSingleton(typeof(BackgroundService), worker.ImplementationType!);
+        }
+    });
 
     /// <summary>Configuration for a server whose install shares live updates between web containers through the Redis at <paramref name="address" />.</summary>
     internal static Action<IWebHostBuilder> Redis(string address) => builder =>
@@ -203,12 +238,12 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher, UnreachablePublisher>());
     }
 
-    /// <summary>Configuration for a server whose live updates never finish publishing, as when the Redis server accepts the connection and then says nothing.</summary>
-    internal static void HangingPublisher(IWebHostBuilder builder)
+    /// <summary>Configuration for a server whose live updates stay unanswered in <paramref name="publisher" />, as when the Redis server accepts the connection and then says nothing.</summary>
+    internal static Action<IWebHostBuilder> HeldPublisher(HeldChangePublisher publisher) => builder =>
     {
         WebOnly(builder);
-        builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher, SilentPublisher>());
-    }
+        builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher>(publisher));
+    };
 
     /// <summary>Configuration for a server whose install sends email, into <paramref name="outbox" />.</summary>
     internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
@@ -296,11 +331,6 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             request.Method == HttpMethod.Post && Interlocked.Increment(ref _posts) > REQUESTS_TO_START
                 ? throw new HttpRequestException("The connection dropped.")
                 : base.SendAsync(request, cancellationToken);
-    }
-
-    private sealed class SilentPublisher : IChangePublisher
-    {
-        public Task PublishAsync(IReadOnlyList<LiveItem> items, CancellationToken cancellationToken) => new TaskCompletionSource().Task.WaitAsync(cancellationToken);
     }
 
     private sealed class UnreachablePublisher : IChangePublisher

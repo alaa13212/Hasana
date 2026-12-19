@@ -415,7 +415,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _workspace.DisposeAsync();
         _workspace = shouldRunJobs
-            ? await TestWorkspace.StartIsolatedAsync(postgres, _ => { })
+            ? await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers)
             : await TestWorkspace.StartIsolatedAsync(postgres);
         await SeedWorkspaceAsync();
     }

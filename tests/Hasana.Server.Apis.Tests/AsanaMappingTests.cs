@@ -31,7 +31,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
         _crawl = new AsanaCrawlDriver(_workspace);
         _art = await _workspace.CreateTeamAsync("Art");
         _games = await _workspace.CreateTeamAsync("Games");
