@@ -2580,6 +2580,12 @@
   <data name="RefusalRequestedDateNotAllowed" xml:space="preserve">
     <value>مقدم الطلب وحده يستطيع تغيير التاريخ المطلوب بعد تعيين مقدم الطلب.</value>
   </data>
+  <data name="RefusalDateUndoExpired" xml:space="preserve">
+    <value>لم يعد بالإمكان التراجع عن تغيير التواريخ هذا.</value>
+  </data>
+  <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
+    <value>تغيّرت هذه التواريخ منذ ذلك الحين، فلا يمكن التراجع عن التغيير.</value>
+  </data>
   <data name="RefusalDueDateNotAllowed" xml:space="preserve">
     <value>المسنَد إليه أو قائد الفريق أو المنسق وحدهم يستطيعون تغيير تاريخ الاستحقاق.</value>
   </data>

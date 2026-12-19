@@ -2580,6 +2580,12 @@
   <data name="RefusalRequestedDateNotAllowed" xml:space="preserve">
     <value>Only the Requester can change the Requested date once a Requester is set.</value>
   </data>
+  <data name="RefusalDateUndoExpired" xml:space="preserve">
+    <value>This change of dates can no longer be undone.</value>
+  </data>
+  <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
+    <value>Those dates have changed since, so the change cannot be undone.</value>
+  </data>
   <data name="RefusalDueDateNotAllowed" xml:space="preserve">
     <value>Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.</value>
   </data>

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219174228_AddRelatedTasks";
+    public override string LastMigrationId => "20261219220651_AddDateChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2968,6 +2968,129 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("custom_field_options");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.DateChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.PrimitiveCollection<long[]>("ActivityIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("activity_ids");
+
+                b.Property<long>("ActorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("actor_id");
+
+                b.Property<bool>("DidCountPush")
+                    .HasColumnType("boolean")
+                    .HasColumnName("did_count_push");
+
+                b.Property<bool>("DidPassRequested")
+                    .HasColumnType("boolean")
+                    .HasColumnName("did_pass_requested");
+
+                b.Property<DateOnly?>("DueDateAfter")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date_after");
+
+                b.Property<DateOnly?>("DueDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date_before");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<bool>("IsDueDateMoved")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_due_date_moved");
+
+                b.Property<bool>("IsNoticeHeld")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_notice_held");
+
+                b.Property<bool>("IsStartDateMoved")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_start_date_moved");
+
+                b.Property<DateOnly?>("OriginalDueDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("original_due_date_before");
+
+                b.Property<DateTimeOffset?>("PauseDueDateChangedAtBefore")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("pause_due_date_changed_at_before");
+
+                b.Property<long?>("PauseId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("pause_id");
+
+                b.Property<bool>("ShouldTellRequester")
+                    .HasColumnType("boolean")
+                    .HasColumnName("should_tell_requester");
+
+                b.Property<DateOnly?>("StartDateAfter")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date_after");
+
+                b.Property<DateOnly?>("StartDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date_before");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uuid")
+                    .HasColumnName("token");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "StoppedRepeat", "Hasana.Domain.Tasks.DateChange.StoppedRepeat#Repeat", b1 =>
+                    {
+                        b1.Property<int>("Anchor")
+                            .HasColumnType("integer")
+                            .HasColumnName("stopped_repeat_anchor");
+
+                        b1.Property<int>("Interval")
+                            .HasColumnType("integer")
+                            .HasColumnName("stopped_repeat_interval");
+
+                        b1.Property<int>("Kind")
+                            .HasColumnType("integer")
+                            .HasColumnName("stopped_repeat_kind");
+
+                        b1.Property<DateOnly>("ScheduledDate")
+                            .HasColumnType("date")
+                            .HasColumnName("stopped_repeat_scheduled_date");
+
+                        b1.Property<int>("Unit")
+                            .HasColumnType("integer")
+                            .HasColumnName("stopped_repeat_unit");
+
+                        b1.PrimitiveCollection<int[]>("Weekdays")
+                            .IsRequired()
+                            .HasColumnType("integer[]")
+                            .HasColumnName("stopped_repeat_weekdays");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_date_changes");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_date_changes_task_id");
+
+                b.HasIndex("Token")
+                    .IsUnique()
+                    .HasDatabaseName("ix_date_changes_token");
+
+                b.ToTable("date_changes");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.Dependency", b =>
             {
                 b.Property<long>("BlockingTaskId")
@@ -4806,6 +4929,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_custom_field_options_custom_fields_custom_field_id");
 
                 b.Navigation("CustomField");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.DateChange", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_date_changes_tasks_task_id");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.Dependency", b =>

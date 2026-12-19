@@ -119,13 +119,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
-    public async Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken)
+    public async Task ProduceDueDateChangeAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken)
     {
-        long actorId = actor.RequirePersonId();
         DateTimeOffset now = clock.GetUtcNow();
         List<Delivery> deliveries = [];
         if (change.ShouldTellRequester && task.RequesterId is { } requesterId)
-            deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDateChanged, ActorId = actorId, TaskId = task.Id, At = now }, [requesterId]));
+            deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDateChanged, ActorId = change.ActorId, TaskId = task.Id, At = now }, [requesterId]));
 
         if (change.DidPassRequested)
         {
@@ -133,10 +132,23 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
                 .Where(personId => !change.ShouldTellRequester || personId != task.RequesterId)
                 .ToArray();
             if (leads.Length > 0)
-                deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDatePassedRequested, ActorId = actorId, TaskId = task.Id, At = now }, leads));
+                deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDatePassedRequested, ActorId = change.ActorId, TaskId = task.Id, At = now }, leads));
         }
 
         await DeliverAsync(deliveries, cancellationToken);
+    }
+
+    public async Task ProduceDueDateUndoneAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken)
+    {
+        List<long> told = [];
+        if (change.ShouldTellRequester && task.RequesterId is { } requesterId)
+            told.Add(requesterId);
+
+        if (change.DidPassRequested)
+            told.AddRange(await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken));
+
+        Notice notice = new() { Kind = NoticeKind.DueDateMoveUndone, ActorId = change.ActorId, TaskId = task.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, told.Distinct().ToArray())], cancellationToken);
     }
 
     public async Task ProduceDueDateExtendedAsync(TaskItem task, CancellationToken cancellationToken)

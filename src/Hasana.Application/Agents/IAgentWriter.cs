@@ -18,8 +18,11 @@ public interface IAgentWriter
     /// <summary>Changes a project's Overview text as <see cref="Projects.IProjectOverviewService.DescribeProjectAsync" /> does.</summary>
     Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken);
 
-    /// <summary>Changes a task's Due date as <see cref="Tasks.ITaskService.ChangeDueDateAsync" /> does.</summary>
-    Task ChangeDueDateAsync(Tasks.ChangeDueDateForm form, CancellationToken cancellationToken);
+    /// <summary>Moves a task's dates as <see cref="Tasks.ITaskDateService.ChangeDatesAsync" /> does, telling those concerned at once.</summary>
+    Task<Tasks.DateChangeResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken);
+
+    /// <summary>Undoes a move as <see cref="Tasks.ITaskDateService.UndoDateChangeAsync" /> does.</summary>
+    Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken);
 
     /// <summary>Takes away and then adds the dependencies of one task the change names, each as <see cref="Tasks.IDependencyService" /> does, all or none.</summary>
     Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);

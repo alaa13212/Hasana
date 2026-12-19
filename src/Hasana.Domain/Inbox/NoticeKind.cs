@@ -158,4 +158,7 @@ public enum NoticeKind
 
     /// <summary>Someone else made a task assigned to the recipient wait on a blocking task that is still open, by a finish to start dependency.</summary>
     BlockingTaskAdded,
+
+    /// <summary>A move of the Due date the recipient was told of was undone.</summary>
+    DueDateMoveUndone,
 }

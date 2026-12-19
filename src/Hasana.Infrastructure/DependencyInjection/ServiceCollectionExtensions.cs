@@ -183,6 +183,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<IDescriptionHistory, DescriptionHistory>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<ITaskDateService, TaskDateService>();
+        services.AddJob<DateChangeExpiry, DateChangeExpiryHandler>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<IDependencyService, DependencyService>();
         services.AddScoped<IDependencyLinks, DependencyLinks>();

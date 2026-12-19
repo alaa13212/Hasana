@@ -11,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -26,11 +26,15 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             if (task.RequestToTeamId is { } teamId)
                 await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
 
-            if (task.DueDate is not null)
-                await tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = id, DueDate = task.DueDate }, cancellationToken);
-
-            if (task.StartDate is not null)
-                await tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = id, Date = task.StartDate }, cancellationToken);
+            if (task.DueDate is not null || task.StartDate is not null)
+            {
+                await dates.ChangeDatesAsync(new ChangeDatesForm
+                {
+                    TaskId = id,
+                    Due = task.DueDate is { } due ? new DateUpdate(due) : null,
+                    Start = task.StartDate is { } start ? new DateUpdate(start) : null,
+                }, cancellationToken);
+            }
 
             if (task.Repeat?.Kind is not null)
                 await tasks.ChangeRepeatAsync(task.Repeat.ToForm(id), cancellationToken);
@@ -114,7 +118,17 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) =>
         overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = update.Description, PreviousDescription = update.PreviousDescription }, cancellationToken);
 
-    public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
+    public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken) =>
+        dates.ChangeDatesAsync(new ChangeDatesForm
+        {
+            TaskId = change.TaskId,
+            Due = change.Due,
+            Start = change.Start,
+            ReasonPreset = change.ReasonPreset,
+            ReasonText = change.ReasonText ?? string.Empty,
+        }, cancellationToken);
+
+    public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => dates.UndoDateChangeAsync(undoToken, cancellationToken);
 
     public Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) =>
         changes.ChangeTogetherAsync(async () =>

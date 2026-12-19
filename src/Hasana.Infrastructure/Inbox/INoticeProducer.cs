@@ -85,8 +85,11 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);
 
-    /// <summary>Tells the Requester of a Due date change and the assignee team's leads once the Due date passes the Requested date.</summary>
-    Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken);
+    /// <summary>Tells the Requester of a move of the Due date and, when it passed the Requested date, the leads.</summary>
+    Task ProduceDueDateChangeAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
+
+    /// <summary>Tells those <see cref="ProduceDueDateChangeAsync" /> told that the move was undone.</summary>
+    Task ProduceDueDateUndoneAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the Requester of <paramref name="task" /> and the assignee team's leads, the caller too, that waiting moved its Due date past the

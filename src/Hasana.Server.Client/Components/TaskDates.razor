@@ -6,6 +6,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
+@inject ITaskDateService DateService
 @inject IWorkingCalendarService CalendarService
 @inject IOrganisationSettingsService SettingsService
 @inject TimeProvider Clock
@@ -20,16 +21,16 @@
             @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
             {
                 <FormDialog Id="change-due-date" Title="@Localizer["ChangeDueDate"]" ButtonClass="btn-ghost btn-sm property-button" Model="_dueForm"
-                            Send="form => TaskService.ChangeDueDateAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                            Send="form => DateService.ChangeDatesAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
                     <ButtonContent>
                         <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
                         <DueDateText Detail="Detail"/>
                     </ButtonContent>
                     <ChildContent>
-                        <DatePicker Id="due-date-pick" Label="@Localizer["DueDate"]" Calendar="dueCalendar" IsClearable="true" @bind-Value="_dueForm.DueDate"/>
+                        <DatePicker Id="due-date-pick" Label="@Localizer["DueDate"]" Calendar="dueCalendar" IsClearable="true" @bind-Value="_due.Date"/>
                         <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
                                      @bind-Value="_dueForm.ReasonPreset"/>
-                        <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDueDateForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
+                        <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDatesForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
                                    @bind-Value="_dueForm.ReasonText"/>
                     </ChildContent>
                 </FormDialog>
@@ -91,7 +92,8 @@
 }
 
 @code {
-    private readonly ChangeDueDateForm _dueForm = new();
+    private readonly DateUpdate _due = new();
+    private readonly ChangeDatesForm _dueForm = new();
     private WorkingCalendar? _calendar;
     private IReadOnlyList<string> _presets = [];
     private TaskDetail? _shown;
@@ -117,7 +119,8 @@
 
         _shown = Detail;
         _dueForm.TaskId = Detail.Id;
-        _dueForm.DueDate = Detail.DueDate;
+        _due.Date = Detail.DueDate;
+        _dueForm.Due = _due;
         _dueForm.ReasonPreset = null;
         _dueForm.ReasonText = string.Empty;
     }
@@ -125,7 +128,7 @@
     private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
 
     private Task SetStartDateAsync(DateOnly? date) =>
-        ActAsync(() => TaskService.ChangeStartDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
+        ActAsync(() => DateService.ChangeDatesAsync(ChangeDatesForm.ForStartDate(Detail.Id, date), CancellationToken.None));
 
     private Task SetRequestedDateAsync(DateOnly? date) =>
         ActAsync(() => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));

@@ -70,7 +70,8 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("move_subtask", new { move = new { subtaskId = _task } }),
             Named("update_task", new { update = new { taskId = _task, name = "Renamed" } }),
             Named("update_project", new { update = new { projectId = _project, description = "New", previousDescription = "" } }),
-            Named("change_due_date", new { dueDate = new { taskId = _task, dueDate = "2027-01-15" } }),
+            Named("change_dates", new { dates = new { taskId = _task, due = new { date = "2027-01-15" } } }),
+            Named("undo_date_change", new { undoToken = Guid.NewGuid() }),
             Named("set_completed", new { taskId = _task, isCompleted = true }),
             Named("add_comment", new { comment = new { taskId = _task, body = "Hello" } }),
             Named("add_attachments", new { attachments = new { taskId = _task, links = new[] { new { url = "https://example.com" } } } }),
@@ -158,7 +159,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_create_task_whose_Repeat_is_refused_creates_no_task_and_clearing_the_Due_date_by_change_due_date_stops_the_Repeat()
+    public async Task A_create_task_whose_Repeat_is_refused_creates_no_task_and_clearing_the_Due_date_by_change_dates_stops_the_Repeat()
     {
         await using McpClient agent = await OpenAsync(_mona);
 
@@ -169,7 +170,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty((await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "ferns" } })).Items);
 
         long created = (await agent.ReadAsync<CreatedItem>("create_task", new { task = new { projectId = _project, name = "Water the ferns", dueDate = "2027-01-15", repeat = new { kind = "WorkingDays" } } })).Id;
-        await agent.CallOkAsync("change_due_date", new { dueDate = new { taskId = created } });
+        await agent.CallOkAsync("change_dates", new { dates = new { taskId = created, due = new { } } });
         Assert.Null((await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat);
     }
 
@@ -192,7 +193,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         long commentId = (await agent.ReadAsync<CreatedItem>("add_comment", new { comment = new { taskId = created, body = "Started." } })).Id;
         await agent.CallOkAsync("update_task", new { update = new { taskId = created, name = "Paint the dawn sky" } });
         await _mona.AssignAsync(created, _huda.Id);
-        await agent.CallOkAsync("change_due_date", new { dueDate = new { taskId = created, dueDate = "2027-01-15" } });
+        await agent.CallOkAsync("change_dates", new { dates = new { taskId = created, due = new { date = "2027-01-15" } } });
         await agent.CallOkAsync("set_completed", new { taskId = created, isCompleted = true });
 
         TaskDetail detail = await _huda.Tasks.GetTaskAsync(created, Ct);
@@ -346,7 +347,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         long done = await _mona.QuickAddAsync(project, "Done task");
         await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = loose, Name = "A subtask" }, Ct);
         await _mona.AssignAsync(inReview, _huda.Id);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = inReview, DueDate = new DateOnly(2031, 5, 4) }, Ct);
+        await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = inReview, Due = new DateUpdate(new DateOnly(2031, 5, 4)) }, Ct);
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
         ProjectDetail list = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct);
         await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
@@ -393,7 +394,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         long review = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = project, Name = "Review" }, Ct);
         long found = await _mona.Tasks.QuickAddAsync(new QuickAddForm { ProjectId = project, SectionId = review, Name = "Needle task" }, Ct);
         await _mona.AssignAsync(found, _huda.Id);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = found, DueDate = new DateOnly(2031, 6, 1) }, Ct);
+        await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = found, Due = new DateUpdate(new DateOnly(2031, 6, 1)) }, Ct);
         await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
 
         AgentPage<AgentTaskRow> listed = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "Needle" } });

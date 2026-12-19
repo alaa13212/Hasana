@@ -347,6 +347,10 @@ A day of the organisation's one work week, in the organisation's time zone; holi
 **Original due date**:
 The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers or a decider.
 
+**Date change**:
+One move of a task's Start date, Due date or both. For five minutes whoever made it may undo it, which erases its activity entries and manual push as if it never happened, unless a date it moved has changed since. The app holds its notices until the maker closes the offer to undo or those five minutes end; an agent's move tells at once, and its undo tells again.
+_Avoid_: Reschedule
+
 **Start date**:
 The day a task's work is planned to begin; a task has one only while it has a Due date, and the same people who may change the Due date set it. It falls on or before the Due date, moves back with a Due date moved before it and goes when the Due date goes or the task enters Intake. Lateness is never measured against it, a Due date pause leaves it where it is, and changing it is recorded on the task but is not a push and tells nobody.
 

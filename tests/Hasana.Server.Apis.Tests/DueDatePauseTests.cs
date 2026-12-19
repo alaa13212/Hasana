@@ -493,7 +493,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         return pauses.Select(pause => (pause.PausedAt, pause.ResumedAt)).ToList();
     }
 
-    private Task DueOnAsync(int day) => _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = Day(day) }, Ct);
+    private Task DueOnAsync(int day) => _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, Day(day)), Ct);
 
     private Task StatusAsync(WorkStatus status) => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = status }, Ct);
 

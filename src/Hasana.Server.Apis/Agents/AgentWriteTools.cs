@@ -35,9 +35,14 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
                  "It needs previousDescription, the description get_project gave: a change by someone else since is refused.")]
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) => writer.UpdateProjectAsync(update, cancellationToken);
 
-    [McpServerTool(Name = "change_due_date", Title = "Change the due date")]
-    [Description("Changes a task's Due date, or clears it with no dueDate, with an optional preset reason and text.")]
-    public Task ChangeDueDateAsync(ChangeDueDateForm dueDate, CancellationToken cancellationToken) => writer.ChangeDueDateAsync(dueDate, cancellationToken);
+    [McpServerTool(Name = "change_dates", Title = "Change a task's dates", UseStructuredContent = true)]
+    [Description("Moves a task's Due date (due), Start date (start) or both: what you leave out stays, and a due or start with no date clears it. Ask for a reason (reasonPreset, reasonText) only when the Due date moves; it is optional. " +
+                 "Those concerned are told at once. The answer's undoToken undoes the move within five minutes with undo_date_change.")]
+    public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange dates, CancellationToken cancellationToken) => writer.ChangeDatesAsync(dates, cancellationToken);
+
+    [McpServerTool(Name = "undo_date_change", Title = "Undo a date change")]
+    [Description("Undoes a change_dates move by its undoToken, within five minutes, as if it never happened; those told of it are told the dates are back. Refused as undo-dates-changed-since when a date it moved has changed since.")]
+    public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => writer.UndoDateChangeAsync(undoToken, cancellationToken);
 
     [McpServerTool(Name = "change_dependencies", Title = "Change a task's dependencies")]
     [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +
