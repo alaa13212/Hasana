@@ -1,0 +1,42 @@
+@using System.Globalization
+@using Hasana.Application.Intake
+@inject IStringLocalizer<Strings> Localizer
+
+<svg class="load-bar" viewBox="0 0 @SCALE @HEIGHT" preserveAspectRatio="none" role="img" aria-label="@Localizer["MemberLoadCapacity", Load.OpenTasks, Capacity]">
+    @{
+        double due = Share(Math.Min(Load.DueThisWeek, Load.OpenTasks));
+        double open = Share(Math.Max(0, Load.OpenTasks - Load.DueThisWeek));
+        double review = Share(Load.ReviewsWaiting);
+    }
+    <rect class="load-segment is-due" x="0" y="0" width="@Number(due)" height="@HEIGHT"/>
+    <rect class="load-segment is-open" x="@Number(due)" y="0" width="@Number(open)" height="@HEIGHT"/>
+    <rect class="load-segment is-review" x="@Number(due + open)" y="0" width="@Number(review)" height="@HEIGHT"/>
+    @if (Capacity > 0)
+    {
+        <rect class="load-capacity" x="@Number(Math.Min(SCALE - MARKER_WIDTH, Share(Capacity)))" y="0" width="@MARKER_WIDTH" height="@HEIGHT"/>
+    }
+</svg>
+
+@code {
+    /// <summary>The member's open work, what of it is due this week, and the reviews waiting on them.</summary>
+    [Parameter, EditorRequired]
+    public MemberLoad Load { get; set; } = null!;
+
+    /// <summary>How many open tasks make a member full, marked on the bar.</summary>
+    [Parameter]
+    public int Capacity { get; set; }
+
+    /// <summary>What the whole bar stands for: the capacity with room to spare, or the work when it runs past it.</summary>
+    private int Scale => Math.Max(1, Math.Max((int)Math.Ceiling(Capacity * 1.25), Load.OpenTasks + Load.ReviewsWaiting));
+
+    /// <summary>The bar's length in its own units: a share of 100 for each count.</summary>
+    private const int SCALE = 100;
+
+    private const int HEIGHT = 10;
+
+    private const double MARKER_WIDTH = 1.2;
+
+    private double Share(int count) => (double)SCALE * count / Scale;
+
+    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

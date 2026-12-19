@@ -9,6 +9,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,8 +28,8 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Intake", "Requested by Mona Al-Saud", "Suggested assignee: Huda Karim", "Nothing is waiting here.")]
-    [InlineData("ar", "طلبات الفريق", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Huda Karim", "لا شيء ينتظر هنا.")]
+    [InlineData("en", "Art intake", "Requested by Mona Al-Saud", "Suggested assignee: Huda Karim", "Nothing is waiting here.")]
+    [InlineData("ar", "وارد Art", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Huda Karim", "لا شيء ينتظر هنا.")]
     public void The_Intake_lists_each_teams_waiting_tasks_under_its_name(string code, string title, string requester, string suggested, string empty)
     {
         UseLanguage(code);
@@ -68,9 +69,9 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Member load", "4 / 6 open", "2 due this week", "1 in review", "3 waiting review")]
-    [InlineData("ar", "حِمل الأعضاء", "4 / 6 مفتوحة", "2 مستحقة هذا الأسبوع", "1 قيد المراجعة", "3 مراجعة منتظرة")]
-    public void Triagers_see_each_members_load_against_capacity_with_waiting_reviews(string code, string heading, string open, string due, string review, string waiting)
+    [InlineData("en", "Room for 2", "4 open", "2 due this week", "3 to review")]
+    [InlineData("ar", "متسع لـ 2", "4 مفتوحة", "2 مستحقة هذا الأسبوع", "3 للمراجعة")]
+    public void Triagers_see_each_members_load_against_capacity_with_waiting_reviews(string code, string room, string open, string due, string waiting)
     {
         UseLanguage(code);
         Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
@@ -85,10 +86,10 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         IRenderedComponent<IntakePage> page = Show();
 
-        Assert.Equal(heading, page.Find("#load-team-1 h3").TextContent.Trim());
+        Assert.Equal(room, page.Find("#member-load-1-7 .load-room").TextContent.Trim());
         Assert.Equal(open, page.Find("#member-load-1-7 .member-load-capacity").TextContent.Trim());
         Assert.Equal(due, page.Find("#member-load-1-7 .member-load-due").TextContent.Trim());
-        Assert.Equal(review, page.Find("#member-load-1-7 .member-load-review").TextContent.Trim());
+        Assert.Single(page.FindAll("#member-load-1-7 .load-capacity"));
         Assert.Equal(waiting, page.Find("#member-load-1-7 .member-load-waiting").TextContent.Trim());
         Assert.Empty(page.FindAll("#load-team-2"));
         AssertFitsAPhone(page);
@@ -113,6 +114,29 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         Assert.Equal(flag, page.Find("#intake-task-21 .intake-past-target").TextContent.Trim());
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_request_is_assigned_to_a_member_from_its_card_with_room_shown_beside_each_name()
+    {
+        UseLanguage("en");
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
+        [
+            DefaultServerAnswers.INTAKE_GROUPS[0] with
+            {
+                Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3), new MemberLoad(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), 6, 0, 0, 0)],
+                MemberCapacity = 6,
+            },
+            DefaultServerAnswers.INTAKE_GROUPS[1],
+        ]);
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Equal("Assign member", page.Find("#intake-assign-21").TextContent.Trim());
+        Assert.Equal(2, page.OptionsOf("intake-assign-21").Count);
+        page.Pick("intake-assign-21", 0);
+
+        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        Assert.Equal((21L, (long?)7, (long?)1), (sent.TaskId, sent.PersonId, sent.TeamId));
     }
 
     [Fact]
@@ -166,8 +190,8 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
-        Assert.Equal([own, "Mona Al-Saud", elsewhere], pane.FindAll("#task-assignee option").Skip(1).Select(option => option.TextContent));
-        Assert.Equal(["Engineering", team], pane.FindAll("#task-team option").Select(option => option.TextContent));
+        Assert.Equal([own, "Mona Al-Saud", elsewhere], pane.OptionsOf("task-assignee").Skip(1));
+        Assert.Equal(["Engineering", team], pane.OptionsOf("task-team"));
         Assert.Equal(requester, pane.Find("#task-requester").TextContent.Trim());
         Assert.Equal(suggested, pane.Find("#task-suggested").TextContent.Trim());
         AssertFitsAPhone(pane);
@@ -181,8 +205,8 @@ public sealed class IntakePageTests : LocalisedContextBase
             [new TeamChoice(5, "Engineering", [new PersonSummary(9, "Omar Salem", "omar@alnoor.example")])]);
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
-        pane.Find("#task-assignee").Change("3");
-        pane.Find("#task-team").Change("1");
+        pane.Pick("task-assignee", 3);
+        pane.Pick("task-team", 1);
 
         Assert.Equal([(9, 5), (null, 5)],
             Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))

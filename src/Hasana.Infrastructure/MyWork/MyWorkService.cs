@@ -4,6 +4,7 @@ using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
@@ -55,7 +56,15 @@ internal sealed class MyWorkService(
         IQueryable<TaskItem> onPage = shown.Where(task => pageIds.Contains(task.Id));
         Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(onPage, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, onPage, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
-        return new MyTasks(RowsOf(board.YourMove), RowsOf(board.Waiting), RowsOf(completed));
+        List<MyTaskSection> sections = await db.MyTaskSections.AsNoTracking().Where(section => section.PersonId == scope.PersonId)
+            .OrderBy(section => section.Position).ToListAsync(cancellationToken);
+        HashSet<long> sectionIds = sections.Select(section => section.Id).ToHashSet();
+        return new MyTasks(
+            RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) is not { } sectionId || !sectionIds.Contains(sectionId))),
+            RowsOf(board.Waiting),
+            RowsOf(completed),
+            sections.Select(section => new MyTaskSectionView(section.Id, section.Name,
+                RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) == section.Id)))).ToList());
 
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey).Select(taskId =>
         {
@@ -80,10 +89,56 @@ internal sealed class MyWorkService(
             List<long> order = board.YourMove.ToList();
             if (!order.Remove(form.TaskId))
                 throw new RefusedException(Refusal.UnknownTask);
+            if (form.SectionId is { } sectionId && !await db.MyTaskSections.AnyAsync(section => section.Id == sectionId && section.PersonId == personId, cancellationToken))
+                throw new RefusedException(Refusal.UnknownSection);
 
-            int before = form.BeforeTaskId is { } beforeId ? order.IndexOf(beforeId) : -1;
+            int before = form.BeforeTaskId is { } beforeId ? order.IndexOf(beforeId) : board.EndOf(order, form.SectionId);
             order.Insert(before < 0 ? order.Count : before, form.TaskId);
             await places.ArrangeAsync(new Arrangement(personId, order, board.Back.Where(taskId => taskId != form.TaskId).ToHashSet()), cancellationToken);
+            MyTaskPlace moved = await db.MyTaskPlaces.SingleAsync(place => place.PersonId == personId && place.TaskId == form.TaskId, cancellationToken);
+            moved.SectionId = form.SectionId;
+            await db.SaveChangesAsync(cancellationToken);
+        });
+    }
+
+    public async Task<long> AddSectionAsync(NewMyTaskSectionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long personId = session.RequirePersonId();
+        MyTaskSection? added = null;
+        await db.ChangeHoldingPersonAsync(personId, async () =>
+        {
+            int place = await db.MyTaskSections.Where(section => section.PersonId == personId).NextPlaceAsync(cancellationToken);
+            added = new MyTaskSection { PersonId = personId, Name = form.Name.Trim(), Position = place };
+            db.MyTaskSections.Add(added);
+            await db.SaveChangesAsync(cancellationToken);
+        });
+        return added!.Id;
+    }
+
+    public Task RenameSectionAsync(RenameMyTaskSectionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long personId = session.RequirePersonId();
+        return db.ChangeHoldingPersonAsync(personId, async () =>
+        {
+            MyTaskSection section = await OwnSectionAsync(personId, form.SectionId, cancellationToken);
+            section.Name = form.Name.Trim();
+            await db.SaveChangesAsync(cancellationToken);
+        });
+    }
+
+    public Task RemoveSectionAsync(long sectionId, CancellationToken cancellationToken)
+    {
+        long personId = session.RequirePersonId();
+        return db.ChangeHoldingPersonAsync(personId, async () =>
+        {
+            MyTaskSection section = await OwnSectionAsync(personId, sectionId, cancellationToken);
+            foreach (MyTaskPlace place in await db.MyTaskPlaces.Where(place => place.SectionId == sectionId).ToListAsync(cancellationToken))
+                place.SectionId = null;
+
+            db.MyTaskSections.Remove(section);
+            await db.SaveChangesAsync(cancellationToken);
         });
     }
 
@@ -165,12 +220,25 @@ internal sealed class MyWorkService(
             ordered.Where(taskId => owed.ContainsKey(taskId) || !waiting.Contains(taskId)).ToList(),
             ordered.Where(taskId => !owed.ContainsKey(taskId) && waiting.Contains(taskId)).ToList(),
             owed,
-            ordered.Where(taskId => kept.TryGetValue(taskId, out MyTaskPlace? place) && place.IsBack && place.Rank <= MyTaskPlace.RankOf(arrived[taskId])).ToHashSet());
+            ordered.Where(taskId => kept.TryGetValue(taskId, out MyTaskPlace? place) && place.IsBack && place.Rank <= MyTaskPlace.RankOf(arrived[taskId])).ToHashSet(),
+            kept.ToDictionary(pair => pair.Key, pair => pair.Value.SectionId));
 
         long RankOf(long taskId) => Math.Min(kept.TryGetValue(taskId, out MyTaskPlace? place) ? place.Rank : long.MaxValue, MyTaskPlace.RankOf(arrived[taskId]));
     }
 
-    private sealed record Board(List<long> YourMove, List<long> Waiting, Dictionary<long, OwedAnswer> Owed, HashSet<long> Back);
+    private async Task<MyTaskSection> OwnSectionAsync(long personId, long sectionId, CancellationToken cancellationToken) =>
+        await db.MyTaskSections.SingleOrDefaultAsync(section => section.Id == sectionId && section.PersonId == personId, cancellationToken)
+        ?? throw new RefusedException(Refusal.UnknownSection);
+
+    private sealed record Board(List<long> YourMove, List<long> Waiting, Dictionary<long, OwedAnswer> Owed, HashSet<long> Back, Dictionary<long, long?> SectionOf)
+    {
+        /// <summary>Where in <paramref name="order" />, the whole of Your move, a task goes to stand last in <paramref name="sectionId" />'s group; -1 for the end.</summary>
+        public int EndOf(List<long> order, long? sectionId)
+        {
+            int last = order.FindLastIndex(taskId => SectionOf.GetValueOrDefault(taskId) == sectionId);
+            return last < 0 ? -1 : last + 1;
+        }
+    }
 
     private sealed record DueOnTask(TaskItem Task, OwedKind Kind, DateOnly DueDate);
 

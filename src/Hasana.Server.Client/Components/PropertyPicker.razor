@@ -1,0 +1,92 @@
+@typeparam TValue
+
+<div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="CloseOnEscape">
+    <button id="@Id" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
+            aria-label="@Label" @onclick="() => _isOpen = !_isOpen">
+        @if (Leading is not null && Value is { } shown)
+        {
+            @Leading(shown)
+        }
+        <span class="@($"truncate {(IsEmpty(Value) ? "text-muted font-normal" : null)}")">@ItemText(Value!)</span>
+        <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
+    </button>
+    @if (_isOpen)
+    {
+        <MenuBackdrop OnClick="Close"/>
+        <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" class="dropdown-content picker-menu z-20">
+            @for (int index = 0; index < Items.Count; index++)
+            {
+                TValue item = Items[index];
+                bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
+                <li role="option" aria-selected="@(isCurrent ? "true" : "false")">
+                    <button id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" @onclick="() => PickAsync(item)">
+                        @if (Leading is not null && !IsEmpty(item))
+                        {
+                            @Leading(item)
+                        }
+                        <span class="truncate">@ItemText(item)</span>
+                        @if (isCurrent)
+                        {
+                            <Icon Name="IconName.Check" Class="size-4 ms-auto shrink-0 text-primary"/>
+                        }
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>The button's element id; each option's id starts with it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name what is picked, for screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The options, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The option picked now.</summary>
+    [Parameter]
+    public TValue? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>The words shown for an option.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = item => item?.ToString() ?? string.Empty;
+
+    /// <summary>What leads an option's words, such as a person's avatar; none when null.</summary>
+    [Parameter]
+    public RenderFragment<TValue>? Leading { get; set; }
+
+    /// <summary>Classes added to the picker.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private static bool IsEmpty(TValue? item) => item is null;
+
+    private async Task PickAsync(TValue item)
+    {
+        _isOpen = false;
+        if (EqualityComparer<TValue>.Default.Equals(item, Value))
+            return;
+
+        Value = item;
+        await ValueChanged.InvokeAsync(item);
+    }
+
+    private void Close() => _isOpen = false;
+
+    private void CloseOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            Close();
+    }
+}

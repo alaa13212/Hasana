@@ -17,7 +17,12 @@ public sealed class MyTaskPlace
     /// <summary>Whether the task came back to the person, which it shows until they move it.</summary>
     public bool IsBack { get; set; }
 
+    /// <summary>The person's own section the task is kept in while it is their move; null for none, at the top of Your move.</summary>
+    public long? SectionId { get; set; }
+
     public Person Person { get; set; } = null!;
+
+    public MyTaskSection? Section { get; set; }
 
     public TaskItem Task { get; set; } = null!;
 
