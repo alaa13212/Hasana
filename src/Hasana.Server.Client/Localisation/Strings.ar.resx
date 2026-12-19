@@ -2664,6 +2664,18 @@
   <data name="DeleteProjectIntro" xml:space="preserve">
     <value>يُحذف المشروع {0} والمهام التي لا توجد إلا فيه. وتنتقل المهمة التي يدرجها مشروع آخر إلى ذلك المشروع. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا.</value>
   </data>
+  <data name="ProjectSettings" xml:space="preserve">
+    <value>إعدادات المشروع</value>
+  </data>
+  <data name="ProjectChangeNote" xml:space="preserve">
+    <value>يستطيع تغيير هذا العاملون على مشاريع {0} فقط.</value>
+  </data>
+  <data name="ReviewRulesChangeNote" xml:space="preserve">
+    <value>يستطيع تغيير هذا قادة {0} أو قادة أي فريق أعلى منه فقط.</value>
+  </data>
+  <data name="DeleteProjectChangeNote" xml:space="preserve">
+    <value>يستطيع حذف هذا المشروع قادة {0} وقادة أي فريق أعلى منه ومديرو مساحة العمل فقط.</value>
+  </data>
   <data name="DeletedItems" xml:space="preserve">
     <value>العناصر المحذوفة</value>
   </data>
@@ -4202,9 +4214,6 @@
   </data>
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>سيُحذف رمز Asana وينتهي الاستيراد نهائيًا. لن يُستورد شيء بعده ولن يتغير شيء، ولا يمكن التراجع عن ذلك. ويمكن تنزيل ما جُلب وحذفه.</value>
-  </data>
-  <data name="ProjectSettings" xml:space="preserve">
-    <value>إعدادات المشروع</value>
   </data>
   <data name="GreetingMorning" xml:space="preserve">
     <value>صباح الخير، {0}</value>

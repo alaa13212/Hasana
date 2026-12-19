@@ -1,0 +1,16 @@
+@using Hasana.Application.Projects
+
+@if (!Settings.CanEdit)
+{
+    <SettingNote Id="@Id" Key="ProjectChangeNote" TeamName="@Settings.TeamName"/>
+}
+
+@code {
+    /// <summary>The element id of the note.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The project's settings: the note shows only to someone who may not change them and names the owning team.</summary>
+    [Parameter, EditorRequired]
+    public ProjectSettings Settings { get; set; } = null!;
+}

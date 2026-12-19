@@ -20,5 +20,4 @@ public sealed record ProjectDetail(
     IReadOnlyList<SectionView> Sections,
     bool IsPinned = false,
     TaskSort Sort = TaskSort.Position,
-    bool IsSortDescending = false,
-    bool CanDelete = false);
+    bool IsSortDescending = false);

@@ -38,10 +38,14 @@ else
                         <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
                     </div>
                 </div>
-                <a id="project-settings-link" class="btn btn-ghost btn-sm shrink-0" href="@ProjectSettingsPage.RouteOf(ProjectId)">
-                    <Icon Name="IconName.Settings" Class="size-4"/>
-                    @Localizer["Settings"]
-                </a>
+                <div class="flex shrink-0 items-center gap-3">
+                    <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
+                        <a id="project-settings" class="btn btn-ghost btn-sm justify-start" href="@ProjectSettingsPage.RouteOf(ProjectId)">
+                            <Icon Name="IconName.Settings" Class="size-4"/>
+                            @Localizer["ProjectSettings"]
+                        </a>
+                    </MoreActionsMenu>
+                </div>
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
@@ -100,6 +104,7 @@ else
     private long? _namedTaskId;
     private bool _isNameSelected;
     private int _paneKey;
+    private bool _isMenuOpen;
     private long _shownProjectId;
 
     /// <summary>The id of the project the page shows.</summary>

@@ -66,6 +66,20 @@ public sealed class ProjectTagsTests : LocalisedContextBase
         Assert.Equal(others, list.Find("#edit-tag-4-shared").TextContent.Trim());
     }
 
+    [Theory]
+    [InlineData("en", "Only people who work on Art's projects can change this.")]
+    [InlineData("ar", "يستطيع تغيير هذا العاملون على مشاريع Art فقط.")]
+    public void Someone_who_may_not_change_the_tags_reads_them_and_is_told_who_may(string code, string note)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ProjectTags> list = Show(canEdit: false);
+
+        Assert.Equal(note, list.Find("#project-tags-note").TextContent);
+        Assert.NotEmpty(list.FindAll("#project-tags li"));
+        Assert.Empty(list.FindAll("#new-project-tag-open, [id^=edit-tag-], [id^=unlist-tag-]"));
+    }
+
     [Fact]
     public void A_tag_is_added_renamed_recoloured_and_taken_off_the_list()
     {
@@ -119,5 +133,6 @@ public sealed class ProjectTagsTests : LocalisedContextBase
         Assert.Contains("Villain", list.Find("#project-tags").TextContent);
     }
 
-    private IRenderedComponent<ProjectTags> Show() => Render<ProjectTags>(parameters => parameters.Add(tags => tags.ProjectId, 5));
+    private IRenderedComponent<ProjectTags> Show(bool canEdit = true) =>
+        Render<ProjectTags>(parameters => parameters.Add(tags => tags.ProjectId, 5).Add(tags => tags.Settings, DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", CanEdit = canEdit }));
 }
