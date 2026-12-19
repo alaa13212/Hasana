@@ -161,4 +161,7 @@ public enum NoticeKind
 
     /// <summary>A move of the Due date the recipient was told of was undone.</summary>
     DueDateMoveUndone,
+
+    /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
+    BlockingTaskCompleted,
 }

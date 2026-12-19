@@ -57,19 +57,36 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Status: Open", "Open", "Done")]
-    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة")]
-    public void The_open_and_done_values_show_as_a_chip_that_says_so(string code, string chip, string open, string done)
+    [InlineData("en", "Status: Open", "Open", "Done", "Blocked", "Blocking")]
+    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة", "بانتظار مهمة أخرى", "تعترض مهام")]
+    public void The_open_and_done_values_show_as_a_chip_that_says_so(string code, string chip, string open, string done, string blocked, string blocking)
     {
         UseLanguage(code);
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
         box.Find("#search-box").Input("is:");
 
-        box.WaitForAssertion(() => Assert.Equal([open, done], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
+        box.WaitForAssertion(() => Assert.Equal([open, done, blocked, blocking], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
         Assert.Empty(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default)));
         box.Find("#search-suggestion-0").Click();
         box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+    }
+
+    [Theory]
+    [InlineData("en", "is:blocked", FilterField.Blocked, "Blocked")]
+    [InlineData("en", "is:blocking", FilterField.Blocking, "Blocking")]
+    [InlineData("ar", "الحالة:blocked", FilterField.Blocked, "بانتظار مهمة أخرى")]
+    [InlineData("ar", "الحالة:blocking", FilterField.Blocking, "تعترض مهام")]
+    public void Blocked_and_blocking_are_typed_and_show_as_chips_with_their_label_alone(string code, string typed, FilterField field, string chip)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input($"{typed} ");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        Assert.Equal(field, Assert.Single(Address.Where!.Conditions).Field);
     }
 
     [Fact]

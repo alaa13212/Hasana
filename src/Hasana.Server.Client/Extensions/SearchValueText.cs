@@ -11,7 +11,13 @@ public static class SearchValueText
     /// <summary>The words for <paramref name="key" />, one of <see cref="SearchOperators.StaticValuesOf" /> of <paramref name="searchOperator" />.</summary>
     public static string StaticValue(this IStringLocalizer<Strings> localizer, SearchOperator searchOperator, string key) => searchOperator switch
     {
-        SearchOperator.Is => localizer[key == SearchOperators.OPEN ? "SearchValueOpen" : "SearchValueDone"],
+        SearchOperator.Is => localizer[key switch
+        {
+            SearchOperators.OPEN => "SearchValueOpen",
+            SearchOperators.DONE => "SearchValueDone",
+            SearchOperators.BLOCKED => "FilterFieldBlocked",
+            _ => "FilterFieldBlocking",
+        }],
         SearchOperator.Due or SearchOperator.Start => localizer.Name(SearchOperators.PeriodOf(key)!.Value),
         _ => localizer.Me(SearchOperators.NamedTypeOf(searchOperator)),
     };

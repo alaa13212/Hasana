@@ -153,6 +153,14 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     [InverseProperty(nameof(TaskAncestor.Ancestor))]
     public List<TaskAncestor> Descendants { get; set; } = new();
 
+    /// <summary>The dependencies in which the task is the blocked one.</summary>
+    [InverseProperty(nameof(Dependency.BlockedTask))]
+    public List<Dependency> LinksToBlockingTasks { get; set; } = new();
+
+    /// <summary>The dependencies in which the task is the blocking one.</summary>
+    [InverseProperty(nameof(Dependency.BlockingTask))]
+    public List<Dependency> LinksToBlockedTasks { get; set; } = new();
+
     public TaskItem? Parent { get; set; }
 
     public SubtaskSection? Section { get; set; }

@@ -4923,6 +4923,12 @@
   <data name="RefusalUnknownRepeatKind" xml:space="preserve">
     <value>Choose how the task repeats.</value>
   </data>
+  <data name="FilterFieldBlocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="FilterFieldBlocking" xml:space="preserve">
+    <value>Blocking</value>
+  </data>
   <data name="FilterFieldRepeats" xml:space="preserve">
     <value>Repeats</value>
   </data>

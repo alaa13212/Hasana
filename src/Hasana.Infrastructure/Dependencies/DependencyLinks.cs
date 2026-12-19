@@ -3,12 +3,39 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.MyWork;
+using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes) : IDependencyLinks
+internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places) : IDependencyLinks
 {
+    public async Task ReleaseAsync(TaskItem closed, CancellationToken cancellationToken)
+    {
+        IQueryable<TaskItem> waiting = OpenDependentsOf(closed.Id);
+        if (!await waiting.AnyAsync(cancellationToken))
+            return;
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        await db.HoldDependenciesAsync(cancellationToken);
+        List<TaskItem> dependents = await waiting.AsNoTracking().OrderBy(task => task.Id).ToListAsync(cancellationToken);
+        HashSet<long> free = (await waiting.Where(TaskWaits.IS_WAITING_ON_OTHERS.Not()).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (TaskItem dependent in dependents)
+        {
+            await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
+            if (free.Contains(dependent.Id))
+                await places.BringBackAsync(dependent, cancellationToken);
+        }
+    }
+
+    public async Task HoldAgainAsync(TaskItem reopened, CancellationToken cancellationToken)
+    {
+        foreach (TaskItem dependent in await OpenDependentsOf(reopened.Id).AsNoTracking().OrderBy(task => task.Id).ToListAsync(cancellationToken))
+            await places.ForgetBackAsync(dependent, cancellationToken);
+    }
+
     public async Task<bool> WouldCircleAsync(long blockingTaskId, long blockedTaskId, CancellationToken cancellationToken)
     {
         if (blockingTaskId == blockedTaskId)
@@ -54,6 +81,10 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes) 
             await changes.SaveSoFarAsync(cancellationToken);
         }
     }
+
+    private IQueryable<TaskItem> OpenDependentsOf(long blockingTaskId) =>
+        db.Tasks.Where(task => task.ClosedAt == null
+                               && task.LinksToBlockingTasks.Any(link => link.BlockingTaskId == blockingTaskId && link.Type == DependencyType.FinishToStart));
 
     /// <summary>Whether <paramref name="candidate" />, which gives <paramref name="survivorId" /> one more dependency, is new, within the limit and no circle.</summary>
     private async Task<bool> CanKeepAsync(Dependency candidate, long survivorId, CancellationToken cancellationToken) =>

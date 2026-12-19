@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
@@ -9,6 +10,10 @@ public sealed class Dependency : IWorkRecord
 {
     /// <summary>The most links, as blocked and as blocking task together, one task has.</summary>
     public const int MAX_PER_TASK = 30;
+
+    /// <summary>Whether the link makes the blocked task wait now: finish to start, its blocking task still open.</summary>
+    public static readonly Expression<Func<Dependency, bool>> IS_HOLDING = link =>
+        link.Type == DependencyType.FinishToStart && link.BlockingTask.ClosedAt == null;
 
     public long BlockingTaskId { get; set; }
 

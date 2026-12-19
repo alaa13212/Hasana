@@ -82,14 +82,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
-    public async Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken)
-    {
-        if (blocked.AssigneeId is not { } assigneeId)
-            return;
+    public Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
+        ProduceToAssigneeAsync(blocked, NoticeKind.BlockingTaskAdded, cancellationToken);
 
-        Notice notice = new() { Kind = NoticeKind.BlockingTaskAdded, ActorId = actor.RequirePersonId(), TaskId = blocked.Id, At = clock.GetUtcNow() };
-        await DeliverAsync([new Delivery(notice, [assigneeId])], cancellationToken);
-    }
+    public Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
+        ProduceToAssigneeAsync(blocked, NoticeKind.BlockingTaskCompleted, cancellationToken);
 
     public async Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken)
     {
@@ -334,6 +331,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             foreach (INoticeChannel channel in channels)
                 await channel.DeliverAsync(delivery.Notice with { IsByAgent = isByAgent, RequesterId = task?.RequesterId, AssigneeId = task?.AssigneeId }, recipients, cancellationToken);
         }
+    }
+
+    private async Task ProduceToAssigneeAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken)
+    {
+        if (task.AssigneeId is not { } assigneeId)
+            return;
+
+        Notice notice = new() { Kind = kind, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, [assigneeId])], cancellationToken);
     }
 
     private async Task ProduceTeamRoutingNoticeAsync(TaskItem task, TeamRoutingNotice routing, CancellationToken cancellationToken)

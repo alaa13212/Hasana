@@ -142,6 +142,7 @@ public sealed class InboxItem
             or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed or NoticeKind.QuestionAnswered => (InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee),
         NoticeKind.QuestionAsked or NoticeKind.Declined or NoticeKind.MergedAsDuplicate or NoticeKind.DueDateChanged or NoticeKind.DueDateMoveUndone or NoticeKind.DueDateExtendedPastRequested
             or NoticeKind.WorkRejected or NoticeKind.ClosedAsRejected => (InboxQueue.Activity, NoticeStake.Requester),
+        NoticeKind.BlockingTaskCompleted => (InboxQueue.WaitingOnOthers, NoticeStake.None),
         _ => (InboxQueue.Activity, NoticeStake.None),
     };
 

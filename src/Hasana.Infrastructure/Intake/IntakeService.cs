@@ -152,8 +152,12 @@ internal sealed class IntakeService(
             activity.Record(task, new ActivityChange(ActivityKind.MergedInto, To: original.Name, TargetId: original.Id));
             activity.Record(original, new ActivityChange(ActivityKind.MergedFrom, To: task.Name, TargetId: task.Id));
             await relatedTasks.MergeAsync(task.Id, original.Id, cancellationToken);
-            await RejectAsync(task, cancellationToken);
+            if (original.IsClosed)
+                await RejectAsync(task, cancellationToken);
+
             await dependencies.MoveAsync(task.Id, original.Id, cancellationToken);
+            if (!original.IsClosed)
+                await RejectAsync(task, cancellationToken);
             await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
         }, cancellationToken);
     }

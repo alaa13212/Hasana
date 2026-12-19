@@ -4923,6 +4923,12 @@
   <data name="RefusalUnknownRepeatKind" xml:space="preserve">
     <value>اختر كيف تتكرر المهمة.</value>
   </data>
+  <data name="FilterFieldBlocked" xml:space="preserve">
+    <value>بانتظار مهمة أخرى</value>
+  </data>
+  <data name="FilterFieldBlocking" xml:space="preserve">
+    <value>تعترض مهام</value>
+  </data>
   <data name="FilterFieldRepeats" xml:space="preserve">
     <value>متكررة</value>
   </data>

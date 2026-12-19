@@ -1,3 +1,5 @@
+using Hasana.Domain.Tasks;
+
 namespace Hasana.Infrastructure.Dependencies;
 
 /// <summary>What the dependencies of all tasks together allow, and what becomes of them when tasks go.</summary>
@@ -5,6 +7,15 @@ internal interface IDependencyLinks
 {
     /// <summary>Whether a dependency of <paramref name="blockedTaskId" /> on <paramref name="blockingTaskId" /> would make a task wait on itself, directly or through others; within an open change, which it holds apart from the others that add dependencies.</summary>
     Task<bool> WouldCircleAsync(long blockingTaskId, long blockedTaskId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells the assignees of the open tasks that waited on <paramref name="closed" />, which has just closed, and brings back to them
+    ///     those that wait on nothing any more, within an open change holding it.
+    /// </summary>
+    Task ReleaseAsync(TaskItem closed, CancellationToken cancellationToken);
+
+    /// <summary>Takes the back mark off the open tasks that wait on <paramref name="reopened" /> again, within an open change holding it.</summary>
+    Task HoldAgainAsync(TaskItem reopened, CancellationToken cancellationToken);
 
     /// <summary>How many dependencies the task has, as blocked and as blocking task together.</summary>
     Task<int> CountOfAsync(long taskId, CancellationToken cancellationToken);

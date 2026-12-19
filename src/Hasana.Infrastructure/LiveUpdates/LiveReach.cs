@@ -54,6 +54,18 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             }
         }
 
+        if (reach.ClosingTaskIds.Count > 0)
+        {
+            long[] closing = reach.ClosingTaskIds.ToArray();
+            IQueryable<Dependency> links = db.Dependencies.AsNoTracking().IgnoreQueryFilters();
+            List<long> linkedIds = await links.Where(link => closing.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId)
+                .Concat(links.Where(link => closing.Contains(link.BlockedTaskId)).Select(link => link.BlockingTaskId))
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            reach.Items.UnionWith(linkedIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
+            reach.TaskIds.AddRange(linkedIds);
+        }
+
         if (reach.TaskIds.Count > 0)
         {
             long[] distinctTaskIds = reach.TaskIds.Distinct().ToArray();
@@ -203,7 +215,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         bool isVisibilityChanged = IsPropertyChanged(entry, nameof(TaskItem.AssigneeId))
                                    || IsPropertyChanged(entry, nameof(TaskItem.AssigneeTeamId))
                                    || IsPropertyChanged(entry, nameof(TaskItem.RequesterId));
-        return new PendingChange(entry.Entity, entry.State, originalAssigneeTeamId, isVisibilityChanged, entry.Property(nameof(TaskItem.AssigneeId)).OriginalValue as long?);
+        return new PendingChange(entry.Entity, entry.State, originalAssigneeTeamId, isVisibilityChanged, entry.Property(nameof(TaskItem.AssigneeId)).OriginalValue as long?,
+            IsClosingChanged: IsPropertyChanged(entry, nameof(TaskItem.ClosedAt)));
     }
 
     /// <summary>The team a deliverable or decision round asked to route, or a team sat under, until this save; null for any other row.</summary>
@@ -340,6 +353,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.Items.Add(new LiveItem(LiveItemKind.Task, task.Id));
         reach.Items.Add(new LiveItem(LiveItemKind.Project, task.ProjectId));
         reach.TaskIds.Add(task.Id);
+        if (change.IsClosingChanged)
+            reach.ClosingTaskIds.Add(task.Id);
+
         if (change.OriginalPersonId is { } oldAssigneeId)
             reach.PersonIds.Add(oldAssigneeId);
 
@@ -404,6 +420,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         public HashSet<LiveItem> Items { get; } = new();
 
         public List<long> TaskIds { get; } = new();
+
+        public List<long> ClosingTaskIds { get; } = new();
 
         public List<long> DescendantRoots { get; } = new();
 
