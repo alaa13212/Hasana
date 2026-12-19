@@ -22,6 +22,9 @@ internal interface ILiveReach
     /// <summary>Records the project list and private project items that a membership or tree change on <paramref name="teamId" /> reaches.</summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
 
+    /// <summary>Records the Workloads a change of Weekly capacity reaches: those showing <paramref name="personId" />, or every one when it is null.</summary>
+    Task RecordCapacityAsync(HasanaDbContext db, long? personId, CancellationToken cancellationToken);
+
     /// <summary>Records <paramref name="items" /> for the open transaction on <paramref name="db" />, or publishes them now when none is open.</summary>
     void Record(HasanaDbContext db, IEnumerable<LiveItem> items);
 

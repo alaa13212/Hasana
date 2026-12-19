@@ -100,6 +100,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
 
         await AddMyWorkAsync(db, reach, cancellationToken);
+        await AddWorkloadsAsync(db, reach, cancellationToken);
         return reach.Items.ToList();
     }
 
@@ -115,6 +116,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .. teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)),
             .. tasks.TaskIds.Select(id => new LiveItem(LiveItemKind.Task, id)),
             .. await ReachOfMyWorkAsync(db, tasks.TaskIds, cancellationToken),
+            .. await ReachOfWorkloadsAsync(db, tasks.TaskIds, cancellationToken),
         ];
     }
 
@@ -129,7 +131,17 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         ];
 
     public async Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken) =>
-        Record(db, await ReachOfTeamsAsync(db, [teamId], cancellationToken));
+        Record(db, [.. await ReachOfTeamsAsync(db, [teamId], cancellationToken), .. await WorkloadsAboveAsync(db, [teamId], cancellationToken)]);
+
+    public async Task RecordCapacityAsync(HasanaDbContext db, long? personId, CancellationToken cancellationToken)
+    {
+        IQueryable<TeamMembership> memberships = db.TeamMemberships.AsNoTracking();
+        if (personId is { } id)
+            memberships = memberships.Where(membership => membership.PersonId == id);
+
+        long[] teamIds = await memberships.Select(membership => membership.TeamId).Distinct().ToArrayAsync(cancellationToken);
+        Record(db, await WorkloadsAboveAsync(db, teamIds, cancellationToken));
+    }
 
     public void Record(HasanaDbContext db, IEnumerable<LiveItem> items)
     {
@@ -146,6 +158,46 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         List<LiveItem> items = _uncommitted.Distinct().ToList();
         _uncommitted.Clear();
         Publish(items);
+    }
+
+    /// <summary>The Workloads of <paramref name="teamIds" /> and of every team above one of them, which show their members.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> WorkloadsAboveAsync(HasanaDbContext db, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken)
+    {
+        if (teamIds.Count == 0)
+            return [];
+
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        return teamIds.SelectMany(teamId => tree.SelfAndAbove(teamId)).Distinct().Select(id => new LiveItem(LiveItemKind.Workload, id)).ToList();
+    }
+
+    /// <summary>The Workloads that count the tasks with <paramref name="taskIds" />, deleted or not.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> ReachOfWorkloadsAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    {
+        SaveReach reach = new();
+        reach.Items.UnionWith(taskIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
+        await AddWorkloadsAsync(db, reach, cancellationToken);
+        return reach.Items.Where(item => item.Kind == LiveItemKind.Workload).ToList();
+    }
+
+    /// <summary>Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team.</summary>
+    private static async Task AddWorkloadsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        long[] taskIds = reach.Items.Where(item => item.Kind == LiveItemKind.Task).Select(item => item.Id).ToArray();
+        HashSet<long> memberIds = [.. reach.FormerAssigneeIds, .. reach.DeactivationIds];
+        if (taskIds.Length > 0)
+        {
+            memberIds.UnionWith(await db.Tasks.AsNoTracking().IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.AssigneeId != null)
+                .Select(task => task.AssigneeId!.Value).ToListAsync(cancellationToken));
+        }
+
+        HashSet<long> teamIds = [.. reach.ReseatedTeamIds];
+        if (memberIds.Count > 0)
+        {
+            teamIds.UnionWith(await db.TeamMemberships.AsNoTracking().Where(membership => memberIds.Contains(membership.PersonId))
+                .Select(membership => membership.TeamId).ToListAsync(cancellationToken));
+        }
+
+        reach.Items.UnionWith(await WorkloadsAboveAsync(db, teamIds, cancellationToken));
     }
 
     /// <summary>The My Tasks of everyone the tasks with <paramref name="taskIds" /> show on, deleted or not.</summary>
@@ -357,7 +409,10 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             reach.ClosedAtChangedTaskIds.Add(task.Id);
 
         if (change.OriginalPersonId is { } oldAssigneeId)
+        {
             reach.PersonIds.Add(oldAssigneeId);
+            reach.FormerAssigneeIds.Add(oldAssigneeId);
+        }
 
         if (task.AssigneeTeamId is { } teamId)
             reach.Items.Add(new LiveItem(LiveItemKind.Intake, teamId));
@@ -430,6 +485,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         public List<long> TeamIds { get; } = new();
 
         public HashSet<long> PersonIds { get; } = new();
+
+        public HashSet<long> FormerAssigneeIds { get; } = new();
 
         public HashSet<long> RoutingTeamIds { get; } = new();
 

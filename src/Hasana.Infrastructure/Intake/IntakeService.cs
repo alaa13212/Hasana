@@ -60,7 +60,7 @@ internal sealed class IntakeService(
         if (!tree.Contains(teamId))
             throw new RefusedException(Refusal.UnknownTeam);
 
-        List<Team> shown = InTreeOrder(teams, teams.Single(team => team.Id == teamId)).ToList();
+        List<Team> shown = teams.InTreeOrder(teams.Single(team => team.Id == teamId)).ToList();
         long[] teamIds = shown.Select(team => team.Id).ToArray();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -281,9 +281,6 @@ internal sealed class IntakeService(
 
         return waiting;
     }
-
-    private static IEnumerable<Team> InTreeOrder(List<Team> teams, Team top) =>
-        teams.Where(team => team.ParentId == top.Id).SelectMany(child => InTreeOrder(teams, child)).Prepend(top);
 
     private static IntakeRow RowOf(TaskItem task, bool isPastTriageTarget) =>
         new(task.Id, task.Name, task.Status,

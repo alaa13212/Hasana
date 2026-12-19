@@ -34,7 +34,7 @@ public sealed class TeamTree
     /// <summary>
     ///     What the person with <paramref name="standing" /> may do to <paramref name="teamId" />: leads and Dispatchers of
     ///     the team or a team above act as its lead and Dispatcher, leads and workspace admins manage its members and
-    ///     sub-teams, admins move it, and its leads, Dispatchers and members work on its projects.
+    ///     sub-teams, admins move it, those who are more than a guest of it or of a team above, and admins, see its Workload, and its leads, Dispatchers and members work on its projects.
     /// </summary>
     public TeamRights RightsIn(long teamId, WorkspaceStanding standing)
     {
@@ -47,7 +47,9 @@ public sealed class TeamTree
         bool isDispatcher = isLead || role == TeamRole.Dispatcher || rolesAbove.Contains(TeamRole.Dispatcher);
         bool canManage = isLead || standing.IsWorkspaceAdmin;
         bool canWorkOnProjects = isDispatcher || role == TeamRole.Member;
-        TeamRight rights = (isLead ? TeamRight.Lead : TeamRight.None)
+        bool isInTree = role is not (null or TeamRole.Guest) || rolesAbove.Any(above => above != TeamRole.Guest);
+        TeamRight rights = (isInTree || standing.IsWorkspaceAdmin ? TeamRight.SeeWorkload : TeamRight.None)
+                           | (isLead ? TeamRight.Lead : TeamRight.None)
                            | (isDispatcher ? TeamRight.Dispatch : TeamRight.None)
                            | (canManage ? TeamRight.ManageMembers | TeamRight.CreateSubTeam : TeamRight.None)
                            | (standing.IsWorkspaceAdmin ? TeamRight.Move : TeamRight.None)

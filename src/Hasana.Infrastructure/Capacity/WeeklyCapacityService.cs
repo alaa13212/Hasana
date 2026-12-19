@@ -7,12 +7,13 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Capacity;
 
-internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson currentPerson, ICurrentSession session) : IWeeklyCapacityService
+internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson currentPerson, ICurrentSession session, ILiveReach reach) : IWeeklyCapacityService
 {
     public async Task<IReadOnlyList<WeeklyCapacityLine>> GetDefaultsAsync(CancellationToken cancellationToken) => await ReadDefaultLinesAsync(cancellationToken);
 
@@ -34,6 +35,8 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
             await UpsertAsync(db.WeeklyCapacityDefaults, new WeeklyCapacityDefault { Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, cancellationToken);
         else
             await RemoveAsync(db.WeeklyCapacityDefaults, measure, cancellationToken);
+
+        await reach.RecordCapacityAsync(db, personId: null, cancellationToken);
     }
 
     public async Task SetOverrideAsync(MemberWeeklyCapacityForm form, CancellationToken cancellationToken)
@@ -56,6 +59,8 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
             await UpsertAsync(own, new WeeklyCapacityOverride { PersonId = form.PersonId, Kind = measure.Kind, FieldName = measure.FieldName, Value = capacityValue }, cancellationToken);
         else
             await RemoveAsync(own, measure, cancellationToken);
+
+        await reach.RecordCapacityAsync(db, form.PersonId, cancellationToken);
     }
 
     private Task UpsertAsync<T>(IQueryable<T> scope, T capacity, CancellationToken cancellationToken) where T : WeeklyCapacityBase =>
