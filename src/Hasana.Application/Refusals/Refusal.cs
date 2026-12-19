@@ -555,6 +555,12 @@ public enum Refusal
     /// <summary>A Start date was set after the task's Due date.</summary>
     StartDateAfterDueDate,
 
+    /// <summary>A dependency would make a task wait on itself, directly or through other tasks.</summary>
+    DependencyCycle,
+
+    /// <summary>A dependency would give a task more than 30 dependencies and dependents together.</summary>
+    DependencyLimitReached,
+
     /// <summary>Only the team's lead or a lead of a team above may change its policies.</summary>
     TeamPolicyChangeNotAllowed,
 

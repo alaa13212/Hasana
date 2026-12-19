@@ -1284,6 +1284,105 @@
   <data name="PrivateTask" xml:space="preserve">
     <value>مهمة خاصة</value>
   </data>
+  <data name="Dependencies" xml:space="preserve">
+    <value>الاعتماديات</value>
+  </data>
+  <data name="AddDependency" xml:space="preserve">
+    <value>إضافة اعتماد</value>
+  </data>
+  <data name="DependencyDirection" xml:space="preserve">
+    <value>هذه المهمة</value>
+  </data>
+  <data name="DependencyDirectionBlockedBy" xml:space="preserve">
+    <value>بانتظار</value>
+  </data>
+  <data name="DependencyDirectionBlocking" xml:space="preserve">
+    <value>تعترض</value>
+  </data>
+  <data name="DependencyBlockedBy" xml:space="preserve">
+    <value>بانتظار</value>
+  </data>
+  <data name="DependencyBlocking" xml:space="preserve">
+    <value>تعترض</value>
+  </data>
+  <data name="DependencyTask" xml:space="preserve">
+    <value>المهمة الأخرى</value>
+  </data>
+  <data name="DependencyType" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="DependencyTypeFinishToStart" xml:space="preserve">
+    <value>من النهاية إلى البداية</value>
+  </data>
+  <data name="DependencyTypeStartToStart" xml:space="preserve">
+    <value>من البداية إلى البداية</value>
+  </data>
+  <data name="DependencyTypeFinishToFinish" xml:space="preserve">
+    <value>من النهاية إلى النهاية</value>
+  </data>
+  <data name="DependencyTypeStartToFinish" xml:space="preserve">
+    <value>من البداية إلى النهاية</value>
+  </data>
+  <data name="DependencyOpen" xml:space="preserve">
+    <value>مفتوحة</value>
+  </data>
+  <data name="DependencyDone" xml:space="preserve">
+    <value>منجزة</value>
+  </data>
+  <data name="RemoveDependency" xml:space="preserve">
+    <value>إزالة الاعتماد</value>
+  </data>
+  <data name="NoDependencies" xml:space="preserve">
+    <value>لا اعتماديات لهذه المهمة.</value>
+  </data>
+  <data name="WaitsOnOpenTasks" xml:space="preserve">
+    <value>مهام معترضة ما زالت مفتوحة: {0}</value>
+  </data>
+  <data name="StatusWhileWaiting" xml:space="preserve">
+    <value>ما زالت هذه المهمة تنتظر مهام معترضة مفتوحة ({0}).</value>
+  </data>
+  <data name="StartAnyway" xml:space="preserve">
+    <value>ابدأ على أي حال</value>
+  </data>
+  <data name="CompleteAnyway" xml:space="preserve">
+    <value>أكمل على أي حال</value>
+  </data>
+  <data name="FindTask" xml:space="preserve">
+    <value>ابحث عن مهمة</value>
+  </data>
+  <data name="ChosenTask" xml:space="preserve">
+    <value>المختارة:</value>
+  </data>
+  <data name="TaskSearchResults" xml:space="preserve">
+    <value>المهام المطابقة</value>
+  </data>
+  <data name="NoTasksFound" xml:space="preserve">
+    <value>لم تُعثر على مهام.</value>
+  </data>
+  <data name="ActivityBlockingTaskAdded" xml:space="preserve">
+    <value>جعل هذه المهمة تنتظر «{0}»</value>
+  </data>
+  <data name="ActivityBlockingTaskTypeChanged" xml:space="preserve">
+    <value>غيّر نوع الاعتماد على «{0}»</value>
+  </data>
+  <data name="ActivityBlockingTaskRemoved" xml:space="preserve">
+    <value>أزال الاعتماد على «{0}»</value>
+  </data>
+  <data name="ActivityBlockedTaskAdded" xml:space="preserve">
+    <value>جعل «{0}» تنتظر هذه المهمة</value>
+  </data>
+  <data name="ActivityBlockedTaskTypeChanged" xml:space="preserve">
+    <value>غيّر نوع اعتماد «{0}» على هذه المهمة</value>
+  </data>
+  <data name="ActivityBlockedTaskRemoved" xml:space="preserve">
+    <value>أزال اعتماد «{0}» على هذه المهمة</value>
+  </data>
+  <data name="RefusalDependencyCycle" xml:space="preserve">
+    <value>لا يمكن أن تنتظر مهمة نفسها، مباشرة أو عبر مهام أخرى.</value>
+  </data>
+  <data name="RefusalDependencyLimitReached" xml:space="preserve">
+    <value>للمهمة الواحدة 30 رابطًا كحد أقصى، بين ما تنتظره وما ينتظرها.</value>
+  </data>
   <data name="PrivateTeam" xml:space="preserve">
     <value>فريق خاص</value>
   </data>

@@ -10,7 +10,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -104,6 +104,16 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
     }
 
     public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
+
+    public Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) =>
+        changes.ChangeTogetherAsync(async () =>
+        {
+            foreach (AgentDependencyLink link in change.Remove ?? [])
+                await dependencies.RemoveDependencyAsync(new RemoveDependencyForm { TaskId = change.TaskId, OtherTaskId = link.OtherTaskId, Direction = link.Direction }, cancellationToken);
+
+            foreach (AgentDependencyLink link in change.Add ?? [])
+                await dependencies.SetDependencyAsync(new DependencyForm { TaskId = change.TaskId, OtherTaskId = link.OtherTaskId, Direction = link.Direction, Type = link.Type }, cancellationToken);
+        }, cancellationToken);
 
     public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) =>
         tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = isCompleted ? WorkStatus.Done : WorkStatus.ToDo }, cancellationToken);

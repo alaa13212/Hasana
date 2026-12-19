@@ -1,0 +1,119 @@
+@using System.Linq.Expressions
+@using Hasana.Application.Search
+@inject ISearchService Searching
+@inject IStringLocalizer<Strings> Localizer
+
+<label class="label" for="@Id">@Label</label>
+<input id="@Id" type="search" class="input w-full" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["FindTask"]"
+       aria-describedby="@MessageId" value="@_text" @oninput="TypedAsync"/>
+@if (_chosen is { } chosen)
+{
+    <p id="@($"{Id}-chosen")" class="text-sm"><span class="text-muted">@Localizer["ChosenTask"]</span> <UserText Text="@chosen.Name"/></p>
+}
+@if (_found.Count > 0)
+{
+    <ul id="@($"{Id}-results")" class="task-picker-results" aria-label="@Localizer["TaskSearchResults"]">
+        @foreach (TaskResult found in _found)
+        {
+            <li @key="found.Id">
+                <button id="@($"{Id}-result-{found.Id}")" type="button" class="picker-option" @onclick="() => PickAsync(found)">
+                    <span class="truncate"><UserText Text="@found.Name"/></span>
+                    @if (found.ProjectName is { } project)
+                    {
+                        <span class="text-muted truncate text-sm"><UserText Text="@project"/></span>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+}
+else if (_isSearched)
+{
+    <p id="@($"{Id}-none")" class="text-muted text-sm">@Localizer["NoTasksFound"]</p>
+}
+<FieldMessages Id="@MessageId" Field="Field"/>
+
+@code {
+    private const int MAX_RESULTS = 8;
+
+    private IReadOnlyList<TaskResult> _found = [];
+    private TaskResult? _chosen;
+    private string _text = string.Empty;
+    private long _version;
+    private bool _isSearched;
+
+    /// <summary>The search box's element id, which the ids of its results and refusal start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The id of the task picked; null until one is.</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    /// <summary>The form property the id of the picked task goes to.</summary>
+    [Parameter, EditorRequired]
+    public Expression<Func<long?>> ValueExpression { get; set; } = null!;
+
+    /// <summary>The id of a task left out of the results, such as the one the pane shows; null for none.</summary>
+    [Parameter]
+    public long? ExcludedId { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string MessageId => $"{Id}-refusal";
+
+    protected override void OnParametersSet()
+    {
+        if (Value is null && _chosen is not null)
+            Clear();
+    }
+
+    /// <summary>Searches the tasks the person may read for the words typed; a later keystroke leaves an earlier answer unshown.</summary>
+    private async Task TypedAsync(ChangeEventArgs args)
+    {
+        _text = args.Value?.ToString() ?? string.Empty;
+        long version = ++_version;
+        if (string.IsNullOrWhiteSpace(_text))
+        {
+            _found = [];
+            _isSearched = false;
+            return;
+        }
+
+        SearchResults results = await Searching.SearchAsync(new SearchForm { Text = _text, Kind = SearchKind.Task, Count = MAX_RESULTS }, CancellationToken.None);
+        if (version != _version)
+            return;
+
+        _found = results.Tasks.Items.Where(task => task.Id != ExcludedId).ToList();
+        _isSearched = true;
+    }
+
+    private async Task PickAsync(TaskResult found)
+    {
+        _chosen = found;
+        _found = [];
+        _isSearched = false;
+        _text = string.Empty;
+        _version++;
+        await ValueChanged.InvokeAsync(found.Id);
+        EditContext.NotifyFieldChanged(Field);
+    }
+
+    private void Clear()
+    {
+        _chosen = null;
+        _found = [];
+        _isSearched = false;
+        _text = string.Empty;
+    }
+}

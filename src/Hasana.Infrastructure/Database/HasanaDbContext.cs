@@ -111,6 +111,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
+    public DbSet<Dependency> Dependencies => Set<Dependency>();
+
     public DbSet<HandOff> HandOffs => Set<HandOff>();
 
     public DbSet<ReviewType> ReviewTypes => Set<ReviewType>();

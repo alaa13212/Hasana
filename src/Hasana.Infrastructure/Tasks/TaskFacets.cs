@@ -65,9 +65,32 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         return people.Select(PersonSummary.From).ToList();
     }
 
+    public async Task<TaskDependencies> ReadDependenciesAsync(long taskId, bool canChange, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks);
+        List<DependencyEntry> blocking = await db.Dependencies.AsNoTracking().Where(dependency => dependency.BlockedTaskId == taskId)
+            .Select(dependency => new DependencyEntry(dependency.BlockingTaskId, dependency.BlockingTask.Name, dependency.Type, dependency.BlockingTask.ClosedAt == null,
+                readable.Any(task => task.Id == dependency.BlockingTaskId)))
+            .ToListAsync(cancellationToken);
+        List<DependencyEntry> blocked = await db.Dependencies.AsNoTracking().Where(dependency => dependency.BlockingTaskId == taskId)
+            .Select(dependency => new DependencyEntry(dependency.BlockedTaskId, dependency.BlockedTask.Name, dependency.Type, dependency.BlockedTask.ClosedAt == null,
+                readable.Any(task => task.Id == dependency.BlockedTaskId)))
+            .ToListAsync(cancellationToken);
+        int openBlocking = blocking.Count(entry => entry is { IsOpen: true, Type: DependencyType.FinishToStart });
+        return new TaskDependencies(ViewsOf(blocking, canChange), ViewsOf(blocked, canChange), openBlocking);
+    }
+
+    private static List<DependencyView> ViewsOf(List<DependencyEntry> entries, bool canChange) =>
+        entries.OrderByDescending(entry => entry.IsOpen).ThenBy(entry => entry.Name, StringComparer.Ordinal).ThenBy(entry => entry.TaskId)
+            .Select(entry => new DependencyView(entry.IsReadable ? entry.TaskId : null, entry.IsReadable ? entry.Name : null, entry.Type, entry.IsOpen, canChange && entry.IsReadable)).ToList();
+
     private static TaskFieldView ViewOf(CustomField field, TaskFieldValue? value) =>
         new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
             value?.Text, value?.Number, value?.OptionId);
+
+    /// <summary>The task at the other end of a dependency, whether it is open and whether the caller may read it.</summary>
+    private sealed record DependencyEntry(long TaskId, string Name, DependencyType Type, bool IsOpen, bool IsReadable);
 
     /// <summary>A home with the project's name and team and the section's name, and whether it is that of a task above.</summary>
     private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName, bool IsInherited);

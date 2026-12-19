@@ -1,0 +1,81 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@inject IDependencyService Dependencies
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-dependencies">
+    <Actions>
+        @if (Detail.CanEdit)
+        {
+            <FormDialog Id="add-dependency" Title="@Localizer["AddDependency"]" Model="_form" Send="SetAsync" OnAccepted="AddedAsync" IsIconOnly="true" ButtonClass="btn-ghost btn-xs btn-square">
+                <EnumField TEnum="DependencyDirection" Id="dependency-direction" Label="@Localizer["DependencyDirection"]" @bind-Value="_form.Direction"/>
+                <TaskPicker Id="dependency-task" Label="@Localizer["DependencyTask"]" ExcludedId="Detail.Id" Value="_form.OtherTaskId" ValueChanged="Picked" ValueExpression="() => _form.OtherTaskId"/>
+                <EnumField TEnum="DependencyType" Id="dependency-type" Label="@Localizer["DependencyType"]" @bind-Value="_form.Type"/>
+            </FormDialog>
+        }
+    </Actions>
+    <ChildContent>
+    <RefusalAlert Refusal="Refusal"/>
+    @if (Links.OpenBlockingCount > 0)
+    {
+        <p id="task-waiting-note" class="alert alert-warning alert-soft text-sm" role="note">@Localizer["WaitsOnOpenTasks", Links.OpenBlockingCount]</p>
+    }
+    @if (Links.BlockingTasks.Count + Links.BlockedTasks.Count == 0)
+    {
+        <p id="task-no-dependencies" class="text-muted text-sm">@Localizer["NoDependencies"]</p>
+    }
+    @foreach (DependencyGroup group in Groups.Where(group => group.Views.Count > 0))
+    {
+        <div @key="group.Direction" id="@($"task-{group.IdPrefix}")" class="dependency-group">
+            <h4 class="dependency-heading">@Localizer[group.HeadingKey]</h4>
+            @foreach (DependencyView view in group.Views)
+            {
+                <DependencyRow @key="@($"{group.Direction}-{view.TaskId}-{view.Name}-{view.IsOpen}")" View="view" IdPrefix="@group.IdPrefix" OnOpen="OnOpen"
+                               OnRetype="type => ChangeTypeAsync(group.Direction, view, type)" OnRemove="() => RemoveAsync(group.Direction, view)"/>
+            }
+        </div>
+    }
+    </ChildContent>
+</PageSection>
+
+@code {
+    private DependencyForm _form = new();
+
+    /// <summary>The task whose dependencies are shown.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs with the id of the other task when the person opens it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    private TaskDependencies Links => Detail.Dependencies ?? TaskDependencies.None;
+
+    private IReadOnlyList<DependencyGroup> Groups =>
+    [
+        new(DependencyDirection.BlockedBy, "DependencyBlockedBy", "blocked-by", Links.BlockingTasks),
+        new(DependencyDirection.Blocking, "DependencyBlocking", "blocking", Links.BlockedTasks),
+    ];
+
+    protected override void OnParametersSet() => _form.TaskId = Detail.Id;
+
+    private Task SetAsync(DependencyForm form) => Dependencies.SetDependencyAsync(form, CancellationToken.None);
+
+    private void Picked(long? taskId) => _form.OtherTaskId = taskId;
+
+    private async Task AddedAsync()
+    {
+        _form = new DependencyForm { TaskId = Detail.Id };
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task ChangeTypeAsync(DependencyDirection direction, DependencyView view, DependencyType type) =>
+        ActAsync(() => Dependencies.SetDependencyAsync(new DependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId, Direction = direction, Type = type }, CancellationToken.None));
+
+    private Task RemoveAsync(DependencyDirection direction, DependencyView view) =>
+        ActAsync(() => Dependencies.RemoveDependencyAsync(new RemoveDependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction }, CancellationToken.None));
+
+    /// <summary>One side of the task's dependencies: the heading's string key, the ids its rows start with and the dependencies.</summary>
+    private sealed record DependencyGroup(DependencyDirection Direction, string HeadingKey, string IdPrefix, IReadOnlyList<DependencyView> Views);
+}

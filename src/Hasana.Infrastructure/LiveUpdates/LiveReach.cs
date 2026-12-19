@@ -270,6 +270,10 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, home.ProjectId));
                 reach.DescendantRoots.Add(home.TaskId);
                 break;
+            case Dependency link:
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, link.BlockingTaskId));
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, link.BlockedTaskId));
+                break;
             case Draft draft:
                 reach.Items.Add(new LiveItem(LiveItemKind.Drafts, draft.AuthorId));
                 break;

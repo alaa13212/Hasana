@@ -347,6 +347,8 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.RemoveHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.MoveTaskAsync(default!, default));
+        server.Answer<IDependencyService>(service => service.SetDependencyAsync(default!, default));
+        server.Answer<IDependencyService>(service => service.RemoveDependencyAsync(default!, default));
 
         server.Answer<ISubtaskSectionService, long>(service => service.AddSectionAsync(default!, default), 501L);
         server.Answer<ISubtaskSectionService>(service => service.RenameSectionAsync(default!, default));

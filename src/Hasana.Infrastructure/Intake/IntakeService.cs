@@ -20,6 +20,7 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
@@ -45,6 +46,7 @@ internal sealed class IntakeService(
     ITeamRights rights,
     ICurrentSession session,
     ITaskFiltering filtering,
+    IDependencyLinks dependencies,
     TimeProvider clock) : IIntakeService
 {
     private static readonly TaskSortKeys<TaskItem, DateTimeOffset> WAITING_ORDER = new(task => task, task => task.CreatedAt, task => task.Id);
@@ -149,6 +151,7 @@ internal sealed class IntakeService(
             activity.Record(task, new ActivityChange(ActivityKind.MergedInto, To: original.Name, TargetId: original.Id));
             activity.Record(original, new ActivityChange(ActivityKind.MergedFrom, To: task.Name, TargetId: task.Id));
             await RejectAsync(task, cancellationToken);
+            await dependencies.MoveAsync(task.Id, original.Id, cancellationToken);
             await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
         }, cancellationToken);
     }
