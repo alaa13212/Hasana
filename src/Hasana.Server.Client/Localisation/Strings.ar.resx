@@ -4506,6 +4506,9 @@
   <data name="DeleteViewIntro" xml:space="preserve">
     <value>يُحذف العرض {0} للجميع. وتبقى المهام كما هي.</value>
   </data>
+  <data name="DeletePersonalViewIntro" xml:space="preserve">
+    <value>يُحذف العرض {0}. وتبقى المهام كما هي.</value>
+  </data>
   <data name="ViewGoneNotice" xml:space="preserve">
     <value>حُذف ذلك العرض، لذلك فُتحت الصفحة على عرضها الافتراضي.</value>
   </data>

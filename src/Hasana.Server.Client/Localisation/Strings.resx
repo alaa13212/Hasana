@@ -4506,6 +4506,9 @@
   <data name="DeleteViewIntro" xml:space="preserve">
     <value>The view {0} is deleted for everyone. The tasks stay as they are.</value>
   </data>
+  <data name="DeletePersonalViewIntro" xml:space="preserve">
+    <value>The view {0} is deleted. The tasks stay as they are.</value>
+  </data>
   <data name="ViewGoneNotice" xml:space="preserve">
     <value>That view was deleted, so this page opened on its default.</value>
   </data>

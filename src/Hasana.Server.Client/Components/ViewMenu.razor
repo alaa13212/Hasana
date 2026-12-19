@@ -22,6 +22,12 @@
                     @ItemBody(view, true)
                 </button>
             }
+            else if (AddressOf is null)
+            {
+                <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" @onclick="() => PickAsync(view.Id)">
+                    @ItemBody(view, false)
+                </button>
+            }
             else
             {
                 <a id="@($"view-item-{view.Id}")" class="btn btn-ghost btn-sm justify-start gap-2" href="@AddressOf(view.Id)" @onclick="CloseAsync">
@@ -47,7 +53,7 @@
                     <ActionButton Id="make-default-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
                 }
                 <ConfirmButton Id="delete-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteView"]" Title="@Localizer["DeleteView"]" OnConfirm="DeleteAsync">
-                    <Message>@Localizer.WithUserText("DeleteViewIntro", Active.Name)</Message>
+                    <Message>@Localizer.WithUserText(AddressOf is null ? "DeletePersonalViewIntro" : "DeleteViewIntro", Active.Name)</Message>
                 </ConfirmButton>
             </MoreActionsMenu>
         }
@@ -74,7 +80,7 @@
     [Parameter]
     public PageDefault? Default { get; set; }
 
-    /// <summary>The shared view the page shows; null for none.</summary>
+    /// <summary>The named view the page shows; null for none.</summary>
     [Parameter]
     public SavedViewSummary? Active { get; set; }
 
@@ -86,9 +92,13 @@
     [Parameter]
     public bool IsViewGone { get; set; }
 
-    /// <summary>Gives the address of the page showing the view with an id.</summary>
-    [Parameter, EditorRequired]
-    public Func<long, string> AddressOf { get; set; } = null!;
+    /// <summary>Gives the address of the page showing the view with an id; null for personal views, which have no link.</summary>
+    [Parameter]
+    public Func<long, string>? AddressOf { get; set; }
+
+    /// <summary>Runs with the id of a view to show, for views that have no link.</summary>
+    [Parameter]
+    public EventCallback<long> OnPick { get; set; }
 
     /// <summary>Runs when the person picks the view the page already shows, which puts the page back as the view holds it.</summary>
     [Parameter]
@@ -151,6 +161,12 @@
         return Task.CompletedTask;
     }
 
+    private Task PickAsync(long viewId)
+    {
+        IsOpen = false;
+        return OnPick.InvokeAsync(viewId);
+    }
+
     private Task PickActiveAsync()
     {
         IsOpen = false;
@@ -164,11 +180,15 @@
         _createdId = await Views.CreateViewAsync(form, CancellationToken.None);
     }
 
-    private Task CreatedAsync()
+    private async Task CreatedAsync()
     {
         _new.Name = string.Empty;
-        Navigation.NavigateTo(AddressOf(_createdId));
-        return OnChanged.InvokeAsync();
+        if (AddressOf is null)
+            await OnPick.InvokeAsync(_createdId);
+        else
+            Navigation.NavigateTo(AddressOf(_createdId));
+
+        await OnChanged.InvokeAsync();
     }
 
     private Task RenameAsync(RenameViewForm form)

@@ -34,7 +34,9 @@
                 </a>
             </div>
             <div class="view-tools">
-                <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" OnPick="PickViewAsync" OnPickActive="ResetToActiveViewAsync"
+                          OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
+                <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                 <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu">
                     <div class="filter-popover-section">
                         <h3 class="filter-popover-heading">@Localizer["QuickFilters"]</h3>
@@ -186,11 +188,19 @@
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
 
-    protected override SavedViewSettings Current => new() { Where = Filter };
+    protected override bool IsViewLinked => false;
+
+    protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
+
+    protected override SavedViewSettings Current => new() { Layout = IsBoard ? ViewLayout.Board : ViewLayout.List, Where = Filter };
 
     protected override void Show(SavedViewSettings settings) => ApplyFilter(settings.Where);
 
-    protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new() { [FilterAddress.QUERY] = FilterAddress.Write(settings.Where) };
+    protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new()
+    {
+        [VIEW_QUERY] = settings.Layout == ViewLayout.Board ? BOARD_VIEW : null,
+        [FilterAddress.QUERY] = FilterAddress.Write(settings.Where),
+    };
 
     private static FilterGroup DueIn(RelativeDay period) => new()
     {
@@ -199,10 +209,15 @@
 
     private static string TabClass(bool isSelected) => isSelected ? "tab tab-active gap-1.5" : "tab gap-1.5";
 
-    private string ViewPath(string? view)
+    private string ViewPath(string? view) => PathWith(view, OpenTask);
+
+    /// <summary>The address of the layout the page shows with the pane of the task <paramref name="taskId" /> open, or none for null.</summary>
+    private string PathWith(long? taskId) => PathWith(IsBoard ? BOARD_VIEW : null, taskId);
+
+    private string PathWith(string? view, long? taskId)
     {
         string path = view is null ? ROUTE : $"{ROUTE}?{VIEW_QUERY}={view}";
-        return OpenTask is { } taskId ? $"{path}{(view is null ? "?" : "&")}{TASK_QUERY}={taskId}".WithFilter(Where) : path.WithFilter(Where);
+        return taskId is { } id ? $"{path}{(view is null ? "?" : "&")}{TASK_QUERY}={id}".WithFilter(Where) : path.WithFilter(Where);
     }
 
     private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
@@ -260,7 +275,7 @@
                              class="board-card row-linked flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(row.IsAssigned ? "my-task-assigned" : null)">
                         <div class="flex items-start gap-2">
                             <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
-                            <a class="row-link link min-w-0 flex-1" href="@PathOf(row.Task.Id).WithFilter(Where)"><UserText Text="@row.Task.Name"/></a>
+                            <a class="row-link link min-w-0 flex-1" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <TaskRowFacts Task="row.Task"/>
@@ -278,7 +293,7 @@
         <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
         <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
             <div class="flex min-w-40 flex-1 flex-wrap items-center gap-x-2">
-                <a class="row-link" href="@PathOf(row.Task.Id).WithFilter(Where)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
+                <a class="row-link" href="@PathWith(row.Task.Id)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
                 @if (row.IsBack)
                 {
                     <span class="badge badge-primary badge-sm back-mark">@Localizer["BackToYou"]</span>
@@ -314,9 +329,9 @@
     private string RowClass(MyTaskRow row) =>
         $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)} {(row.IsAssigned ? "my-task-assigned" : null)}";
 
-    private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId).WithFilter(Where));
+    private void Open(long taskId) => Navigation.NavigateTo(PathWith(taskId));
 
-    private void Close() => Navigation.NavigateTo(ROUTE.WithFilter(Where));
+    private void Close() => Navigation.NavigateTo(PathWith(null));
 
     private string EmptyText(string unfiltered) => Localizer[IsFiltered ? "NothingMatchesFilter" : unfiltered];
 
