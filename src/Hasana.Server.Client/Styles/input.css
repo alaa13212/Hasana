@@ -751,6 +751,14 @@
         margin-block-end: 0.4rem;
     }
 
+    .view-bar > .view-menu-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.75rem;
+        margin-block-end: 0;
+    }
+
     .view-bar > .btn {
         margin-inline: -0.75rem;
     }

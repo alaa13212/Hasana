@@ -326,6 +326,13 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
         server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));
         server.Answer<ISavedViewService>(service => service.SaveDefaultAsync(default!, default));
+        server.Answer<ISavedViewService, PageViews>(service => service.GetViewsAsync(default!, default), new PageViews([], true));
+        server.Answer<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default), new FoundView(null));
+        server.Answer<ISavedViewService, long>(service => service.CreateViewAsync(default!, default), 50L);
+        server.Answer<ISavedViewService>(service => service.ChangeViewAsync(default!, default));
+        server.Answer<ISavedViewService>(service => service.RenameViewAsync(default!, default));
+        server.Answer<ISavedViewService>(service => service.DeleteViewAsync(default!, default));
+        server.Answer<ISavedViewService>(service => service.SetDefaultViewAsync(default!, default));
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));

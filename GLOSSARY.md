@@ -294,7 +294,7 @@ A project's other view beside the List, with each section a column of task cards
 _Avoid_: Kanban
 
 **Named view**:
-A page's layout, Filter, sort and grouping saved under a name and picked from the view menu beside the page's layout tabs. A project's or an Intake's named views are shared: every reader of the page sees them, and whoever may save the page's default creates, changes, renames and deletes them and marks any one as the default; "Me" in one means each viewer. My Tasks' named views are personal: only their owner sees them, and they have no link. A link to a shared named view opens its latest version, and once it is deleted opens the page's default with a notice. The Inbox has none.
+A page's layout, Filter, sort and grouping saved under a name and picked from the view menu beside the page's layout tabs. A project's or an Intake's named views are shared: every reader of the page sees them, and whoever may save the page's default creates, changes, renames and deletes them and marks any one as the default; "Me" in one means each viewer. My Tasks' named views are personal: only their owner sees them, and they have no link. A link to a shared named view opens its latest version, and once it is deleted opens the page's default with a notice. Names are unique on a page, letter case ignored; the menu lists the default first and the rest alphabetically. Marking another view the default leaves the old default as a Named view, and deleting the default leaves the page with none, which then opens as an unfiltered List. Picking another layout tab keeps the view's Filter, sort and grouping and shows the page as differing from the view, with Reset to view. The Inbox has none.
 _Avoid_: Saved view, custom view, tab (a tab is a layout)
 
 **Subtask**:
