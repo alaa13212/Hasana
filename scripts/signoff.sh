@@ -1,8 +1,8 @@
 #!/bin/sh
 # Checks the checked-out commit against the branch it is based on: whitespace, build and tests for the projects its
 # changes can break (scripts/affected-projects.sh). Against development it also runs inspectcode and signs the commit
-# off with a `signoff` commit status, which development's ruleset requires. A ticket branch stacked on an integration
-# branch skips both: its integration pull request is inspected and signed off once its tickets are merged.
+# off with a `signoff` commit status; the ruleset requires only CI's `build-and-test`. A ticket branch stacked on an
+# integration branch skips both: its integration pull request is inspected and signed off once its tickets are merged.
 # A tree signed off before, in any worktree of this clone, is signed off again without running anything.
 # Run it before pushing: sh scripts/signoff.sh [base, such as origin/development]
 set -eu

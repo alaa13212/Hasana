@@ -1,7 +1,7 @@
-# Hooks run only quick checks, none that builds. scripts/signoff.sh, run by hand before a push, checks whitespace, builds
-# and tests the projects the changes can break; against development it also runs inspectcode and posts the `signoff`
-# status that development's ruleset requires. CI inspects pull requests into development, and builds and tests the whole
-# solution on every push to development.
+# Hooks run only quick checks, none that builds. scripts/signoff.sh, run by hand before a push, checks whitespace,
+# builds and tests the projects the changes can break; against development it also runs inspectcode and posts the
+# `signoff` status. CI inspects pull requests into development, and builds and tests the whole solution on every push to
+# development.
 # Only CI runs the script self-checks every time; here each runs when its script changes.
 output: [summary, failure]
 

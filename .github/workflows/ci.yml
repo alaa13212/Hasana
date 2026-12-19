@@ -1,8 +1,8 @@
 # Every push to development, so every merge, builds and tests the whole solution on Linux. A pull request into
 # development, an integration pull request, only builds and inspects the projects it can break; scripts/signoff.sh, run
-# by hand, has already built and tested it and posted the `signoff` status that the ruleset requires. Ticket pull
-# requests stacked on an integration branch run no CI. The build job builds once and shares that build with the jobs
-# after it.
+# by hand, has already built and tested it and posted a `signoff` status. This run's `build-and-test` result is the
+# check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI. The build job builds once
+# and shares that build with the jobs after it.
 name: CI
 
 on:
