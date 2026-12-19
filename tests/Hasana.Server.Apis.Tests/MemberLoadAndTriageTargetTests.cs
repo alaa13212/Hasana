@@ -102,7 +102,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
     [Fact]
     public async Task Crossing_triage_target_sends_one_inbox_reminder_to_leads_and_dispatchers_or_ancestor_lead()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
         long parent = await workspace.CreateTeamAsync("Product");
         long engineering = await workspace.CreateTeamAsync("Engineering", parent);
         long subteam = await workspace.CreateTeamAsync("Platform", parent);
@@ -137,7 +137,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
     [Fact]
     public async Task Closing_and_reopening_an_intake_task_starts_a_fresh_triage_target_spell()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
         long engineering = await workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));
         long project = await lina.CreateProjectAsync("Core", engineering);

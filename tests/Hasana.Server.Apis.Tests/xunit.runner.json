@@ -1,0 +1,5 @@
+{
+  "parallelMode": "all",
+  "parallelAlgorithm": "conservative",
+  "maxParallelThreads": 16
+}

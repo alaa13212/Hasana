@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
@@ -12,6 +11,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Reviews;
 using Microsoft.EntityFrameworkCore;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
@@ -32,7 +32,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
@@ -205,7 +205,8 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         TestWorkspace.Member printLead = await _workspace.AddPersonToAsync("Nadia Omar", (print, TeamRole.Lead));
         await RequestAsync(new DeliverableForm { TeamId = design });
         GoTo(14);
-        await WaitForAsync(designLead, (InboxQueue.TeamIntake, NoticeKind.TeamReviewLate));
+        await RemindAsync();
+        await AssertToldAsync(designLead, (InboxQueue.TeamIntake, NoticeKind.TeamReviewLate));
 
         await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm
         {
@@ -213,7 +214,8 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
             Deliverables = [new DeliverableForm { Id = (await OnlyAsync()).Id, TeamId = print }],
         }, Ct);
 
-        await WaitForAsync(printLead, (InboxQueue.TeamIntake, NoticeKind.TeamReviewLate));
+        await RemindAsync();
+        await AssertToldAsync(printLead, (InboxQueue.TeamIntake, NoticeKind.TeamReviewLate));
     }
 
     [Fact]
@@ -330,8 +332,9 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     {
         await RequestAsync(new DeliverableForm { Name = "Code", ReviewerIds = [_sara.Id] }, new DeliverableForm { Name = "Video", ReviewerIds = [_sara.Id] });
         GoTo(13);
-        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewLate));
-        await WaitForAsync(_mona, (InboxQueue.Activity, NoticeKind.ReviewLateForAuthor));
+        await RemindAsync();
+        await AssertToldAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewLate));
+        await AssertToldAsync(_mona, (InboxQueue.Activity, NoticeKind.ReviewLateForAuthor));
 
         Assert.Single(await ItemsAsync(_sara, InboxQueue.ReviewsForMe), item => item.Kind == NoticeKind.ReviewLate);
         Assert.Single(await ItemsAsync(_mona, InboxQueue.Activity), item => item.Kind == NoticeKind.ReviewLateForAuthor);
@@ -436,14 +439,16 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     {
         await RequestAsync(_sara);
         GoTo(9);
-        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewDueSoon));
+        await RemindAsync();
+        await AssertToldAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewDueSoon));
 
         GoTo(13);
-        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewLate));
-        await WaitForAsync(_mona, (InboxQueue.Activity, NoticeKind.ReviewLateForAuthor));
+        await RemindAsync();
+        await AssertToldAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.ReviewLate));
+        await AssertToldAsync(_mona, (InboxQueue.Activity, NoticeKind.ReviewLateForAuthor));
 
         GoTo(14);
-        await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
+        await RemindAsync();
         IReadOnlyList<InboxItemView> items = await ItemsAsync(_sara, InboxQueue.ReviewsForMe);
         Assert.Single(items, item => item.Kind == NoticeKind.ReviewDueSoon);
         Assert.Single(items, item => item.Kind == NoticeKind.ReviewLate);
@@ -456,8 +461,9 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await AskAsync();
         GoTo(13);
 
-        await WaitForAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.DecisionLate));
-        await WaitForAsync(_mona, (InboxQueue.Activity, NoticeKind.DecisionLateForAuthor));
+        await RemindAsync();
+        await AssertToldAsync(_sara, (InboxQueue.ReviewsForMe, NoticeKind.DecisionLate));
+        await AssertToldAsync(_mona, (InboxQueue.Activity, NoticeKind.DecisionLateForAuthor));
     }
 
     /// <summary>The given day of December 2026; the tests start on Tuesday the 8th in a Sunday to Thursday work week.</summary>
@@ -518,19 +524,11 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         }, Ct);
     }
 
-    private async Task WaitForAsync(TestWorkspace.Member member, (InboxQueue Queue, NoticeKind Kind) expected)
+    private Task RemindAsync() => _workspace.Server.RunCheckAsync<ReviewReminderWorker>();
+
+    private async Task AssertToldAsync(TestWorkspace.Member member, (InboxQueue Queue, NoticeKind Kind) expected)
     {
         (InboxQueue queue, NoticeKind kind) = expected;
-        Stopwatch elapsed = Stopwatch.StartNew();
-        while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
-        {
-            if ((await ItemsAsync(member, queue)).Any(item => item.Kind == kind && item.TaskId == _task))
-                return;
-
-            _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
-        }
-
-        Assert.Fail($"Expected a {kind} notice in Inbox.");
+        Assert.Contains(await ItemsAsync(member, queue), item => item.Kind == kind && item.TaskId == _task);
     }
 }

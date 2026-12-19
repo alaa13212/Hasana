@@ -20,13 +20,12 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly FakeClamAv _clamAv = new();
     private TestWorkspace _workspace = null!;
     private AsanaCrawlDriver _crawl = null!;
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder => builder.UseSetting(FakeClamAv.SETTING, _clamAv.Address));
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
         _crawl = new AsanaCrawlDriver(_workspace);
         long team = await _workspace.CreateTeamAsync("Art");
         await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
@@ -34,11 +33,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         _crawl.Staff([("600", "Lina Haddad", "lina@example.com"), ("601", "Nour Aziz", "nour@example.com")]);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _workspace.DisposeAsync();
-        _clamAv.Dispose();
-    }
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
     public async Task A_pending_approval_of_a_person_opens_a_round_that_puts_the_task_in_review_and_pauses_its_due_date()

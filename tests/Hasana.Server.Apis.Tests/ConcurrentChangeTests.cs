@@ -18,6 +18,8 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Changes to one task or project made at the same time.</summary>
 public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const string NO_DEADLOCK_CHECK = "SET LOCAL deadlock_timeout = '1h'";
+
     private const int RACES = 5;
     private static readonly TimeSpan BLOCKED_POLL = TimeSpan.FromMilliseconds(20);
 
@@ -287,7 +289,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     public async Task A_change_that_deadlocks_as_it_takes_its_rows_is_made_again()
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
+        await using IDbContextTransaction rival = await BeginRivalAsync(db);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR UPDATE", Ct);
 
         Task move = _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = _task, ProjectId = _project }, Ct);
@@ -304,7 +306,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         ProjectMemberForm form = new() { ProjectId = _project, PersonId = _omar.Id };
         await _mona.Projects.AddMemberAsync(form, Ct);
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
+        await using IDbContextTransaction rival = await BeginRivalAsync(db);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM project_members WHERE project_id = {_project} FOR UPDATE", Ct);
 
         Task removal = _mona.Projects.RemoveMemberAsync(form, Ct);
@@ -363,6 +365,17 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     }
 
     /// <summary>Waits until that many calls wait for a lock in this workspace's database.</summary>
+    /// <summary>
+    ///     Begins a transaction that never looks for a deadlock itself, so in a deadlock with Hasana's change it is the
+    ///     change that is cancelled.
+    /// </summary>
+    private static async Task<IDbContextTransaction> BeginRivalAsync(HasanaDbContext db)
+    {
+        IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlRawAsync(NO_DEADLOCK_CHECK, Ct);
+        return rival;
+    }
+
     private async Task WaitForBlockedAsync(int count)
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();

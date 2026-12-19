@@ -71,26 +71,17 @@ internal sealed class TestWorkspace : IAsyncDisposable
         return Task.FromResult(workspace);
     }
 
-    /// <summary>Starts a workspace on its own isolated database, using a pooled server unless <paramref name="configure" /> is set.</summary>
-    public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null)
-    {
-        HasanaSession session;
-        IsolatedDatabase? isolatedDatabase = null;
-        if (configure is null)
-            session = await postgres.TakeIsolatedSessionAsync();
-        else
-        {
-            isolatedDatabase = await postgres.TakeIsolatedDatabaseAsync();
-            HasanaServer server = new(isolatedDatabase.ConnectionString, configure);
-            session = new HasanaSession(server, server.Clock, () => server.DisposeAsync());
-        }
+    /// <summary>Starts a workspace on its own isolated database and a pooled server that runs <paramref name="kind" />.</summary>
+    public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, IsolatedServer kind = IsolatedServer.Web) =>
+        await SetUpAsync(new TestWorkspace(postgres, await postgres.TakeIsolatedSessionAsync(kind)));
 
-        TestWorkspace workspace = new(postgres, session, isolatedDatabase);
-        CookieContainer browser = new();
-        await workspace.Server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
-        SignInState state = await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct);
-        workspace.Admin = workspace.SignedIn(browser, (state.Person!.Id, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
-        return workspace;
+    /// <summary>Starts a workspace on its own isolated database and a server built for it with <paramref name="configure" />.</summary>
+    public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
+    {
+        IsolatedDatabase isolatedDatabase = await postgres.TakeIsolatedDatabaseAsync();
+        HasanaServer server = new(isolatedDatabase.ConnectionString, configure);
+        HasanaSession session = new(server, server.Clock, () => server.DisposeAsync());
+        return await SetUpAsync(new TestWorkspace(postgres, session, isolatedDatabase));
     }
 
     /// <summary>Fails unless <paramref name="call" /> is refused with <paramref name="expected" />.</summary>
@@ -211,6 +202,15 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     private Member SignedIn(CookieContainer browser, (long Id, string Email) account) =>
         new(account.Id, account.Email, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionRequestService>(browser));
+
+    private static async Task<TestWorkspace> SetUpAsync(TestWorkspace workspace)
+    {
+        CookieContainer browser = new();
+        await workspace.Server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
+        SignInState state = await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct);
+        workspace.Admin = workspace.SignedIn(browser, (state.Person!.Id, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
+        return workspace;
+    }
 
     private static string CreateFastPasswordHash()
     {

@@ -11,7 +11,6 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
@@ -35,7 +34,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, ConfigureAgentTools);
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.AgentTools);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));
@@ -459,12 +458,6 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         ActivityView entry = Assert.Single(await DescriptionEntriesAsync());
         string current = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Description;
         Assert.Equal([(DiffKind.Added, current)], PartsOf(await DiffOfAsync(_mona, entry)));
-    }
-
-    private static void ConfigureAgentTools(IWebHostBuilder builder)
-    {
-        HasanaServer.WebOnly(builder);
-        AgentTestTools.Configure(builder);
     }
 
     private static string Everything(DescriptionDiff diff) => string.Concat(diff.Lines.SelectMany(line => line.Parts).Select(part => part.Text));

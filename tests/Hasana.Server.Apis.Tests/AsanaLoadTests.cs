@@ -21,7 +21,6 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly FakeClamAv _clamAv = new();
     private TestWorkspace _workspace = null!;
     private AsanaCrawlDriver _crawl = null!;
     private TestWorkspace.Member _lead = null!;
@@ -30,7 +29,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder => builder.UseSetting(FakeClamAv.SETTING, _clamAv.Address));
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
         _crawl = new AsanaCrawlDriver(_workspace);
         long team = await _workspace.CreateTeamAsync("Art");
         _lead = await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
@@ -38,11 +37,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         _crawl.Staff([("600", "Lina Haddad", "lina@example.com"), ("601", "Nour Aziz", "nour@example.com")]);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _workspace.DisposeAsync();
-        _clamAv.Dispose();
-    }
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
     public async Task Only_a_workspace_admin_loads_stops_or_removes()

@@ -15,6 +15,7 @@ using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.GitHub;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -37,7 +38,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, _ => { });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
         _art = await _workspace.CreateTeamAsync("Art");
         _lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
@@ -313,8 +314,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         FakePullRequest pull = GitHub.Pull(7);
         await RequestAsync(Linked(pull));
         pull.Decision = "APPROVED";
+        await PollAsync();
+        Assert.Equal(WorkStatus.InReview, await OnlyRowStatusAsync());
 
-        await WaitForAsync(async () => (await OnlyRowStatusAsync()) == WorkStatus.Approved);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(30));
+        await PollAsync();
+
+        Assert.Equal(WorkStatus.Approved, await OnlyRowStatusAsync());
     }
 
     [Fact]
@@ -451,7 +457,11 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
             await WaitForAsync(async () => (await OnlyAsync()).Rounds.Count == 2, TimeSpan.FromSeconds(1));
         }
         else
-            await WaitForAsync(async () => (await OnlyRowStatusAsync()) == WorkStatus.InReview);
+        {
+            _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(30));
+            await PollAsync();
+            Assert.Equal(WorkStatus.InReview, await OnlyRowStatusAsync());
+        }
     }
 
     [Fact]
@@ -640,6 +650,8 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         request.Headers.Add("X-Hub-Signature-256", "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), bytes)));
         return await client.SendAsync(request, sender ?? Ct);
     }
+
+    private Task PollAsync() => _workspace.Server.RunCheckAsync<PullRequestPollWorker>();
 
     /// <summary>Lets the workers run, the clock moving <paramref name="step" /> at a time, until <paramref name="isDone" />.</summary>
     private async Task WaitForAsync(Func<Task<bool>> isDone, TimeSpan? step = null)

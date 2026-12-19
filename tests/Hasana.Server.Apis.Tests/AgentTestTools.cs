@@ -16,8 +16,12 @@ namespace Hasana.Server.Apis.Tests;
 [McpServerToolType]
 internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches)
 {
-    public static void Configure(IWebHostBuilder builder) =>
+    /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
+    public static void ConfigureWebOnly(IWebHostBuilder builder)
+    {
+        HasanaServer.WebOnly(builder);
         builder.ConfigureTestServices(services => services.AddMcpServer().WithTools<AgentTestTools>());
+    }
 
     [McpServerTool(Name = "test_assign")]
     public Task AssignAsync(long taskId, long personId, CancellationToken cancellationToken) =>

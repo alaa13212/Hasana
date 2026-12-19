@@ -15,8 +15,7 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
         {
             try
             {
-                await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-                await CheckAsync(scope.ServiceProvider, stoppingToken);
+                await CheckOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -29,6 +28,13 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
 
             await Task.Delay(CHECK_INTERVAL, clock, stoppingToken);
         }
+    }
+
+    /// <summary>Runs the check once in its own service scope.</summary>
+    internal async Task CheckOnceAsync(CancellationToken cancellationToken)
+    {
+        await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+        await CheckAsync(scope.ServiceProvider, cancellationToken);
     }
 
     protected abstract Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken);

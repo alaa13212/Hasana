@@ -18,7 +18,6 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly FakeClamAv _clamAv = new();
     private TestWorkspace _workspace = null!;
     private AsanaCrawlDriver _crawl = null!;
     private TestWorkspace.Member _lead = null!;
@@ -27,7 +26,7 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder => builder.UseSetting(FakeClamAv.SETTING, _clamAv.Address));
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
         _crawl = new AsanaCrawlDriver(_workspace);
         long team = await _workspace.CreateTeamAsync("Art");
         _lead = await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
@@ -36,11 +35,7 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
         _crawl.Asana.Changed["projects/1002/tasks"] = SHARED_TASKS;
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _workspace.DisposeAsync();
-        _clamAv.Dispose();
-    }
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
     public async Task A_project_is_imported_later_only_after_the_bulk_import()
