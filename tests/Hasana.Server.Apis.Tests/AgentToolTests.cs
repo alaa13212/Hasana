@@ -230,6 +230,19 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Completing_a_task_a_review_closed_fails_with_the_status_rule_and_changes_nothing()
+    {
+        await _workspace.ApproveAsync(_task, (_mona, _huda));
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("set_completed", Named("set_completed", new { taskId = _task, isCompleted = false })["args"] as Dictionary<string, object?>, cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: ClosedByReviewNotReopened.", TextOf(refused));
+        Assert.Equal(WorkStatus.Approved, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Status);
+    }
+
+    [Fact]
     public async Task A_forbidden_action_fails_with_its_reason_and_changes_nothing()
     {
         await using McpClient agent = await OpenAsync(_omar);

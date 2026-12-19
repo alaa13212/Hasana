@@ -143,11 +143,8 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task A_status_set_by_hand_never_pauses_and_the_Due_date_runs_while_every_reviewer_declined_until_someone_is_named()
+    public async Task The_Due_date_runs_while_every_reviewer_declined_until_someone_is_named_and_cancelling_stops_the_pause()
     {
-        await StatusAsync(WorkStatus.InReview);
-        Assert.Null((await DetailAsync()).Pause);
-
         await RequestAsync(_sara);
         await _sara.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id, Comment = "Away" }, Ct);
         Assert.Null((await DetailAsync()).Pause);
@@ -159,7 +156,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         }, Ct);
         Assert.NotNull((await DetailAsync()).Pause);
 
-        await StatusAsync(WorkStatus.InProgress);
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
         Assert.Null((await DetailAsync()).Pause);
         Assert.Equal(2, (await PausesAsync()).Count);
     }
@@ -395,6 +392,8 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
 
         await StatusAsync(WorkStatus.Rejected);
         Assert.Single(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.ClosedAsRejected);
+        foreach (WorkStatus reopened in new[] { WorkStatus.ToDo, WorkStatus.InProgress, WorkStatus.Done })
+            await TestWorkspace.AssertRefusedAsync(Refusal.ClosedByReviewNotReopened, () => StatusAsync(reopened));
     }
 
     [Fact]

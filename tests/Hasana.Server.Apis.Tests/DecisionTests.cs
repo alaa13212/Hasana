@@ -284,20 +284,18 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((WorkStatus.AwaitingDecision, 3), (detail.Status, detail.DecisionRequests!.Count));
     }
 
-    [Theory]
-    [InlineData(WorkStatus.Done)]
-    [InlineData(WorkStatus.Approved)]
-    public async Task An_open_required_request_keeps_the_task_from_being_completed(WorkStatus completed)
+    [Fact]
+    public async Task An_open_required_request_keeps_the_task_from_being_completed()
     {
         await AskAsync(_omar, true);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.RequiredDecisionOpen, () => StatusAsync(completed));
+        await TestWorkspace.AssertRefusedAsync(Refusal.RequiredDecisionOpen, () => StatusAsync(WorkStatus.Done));
         await DecideAsync(_omar, DecisionOutcome.RevisionAsked);
-        await TestWorkspace.AssertRefusedAsync(Refusal.RequiredDecisionOpen, () => StatusAsync(completed));
+        await TestWorkspace.AssertRefusedAsync(Refusal.RequiredDecisionOpen, () => StatusAsync(WorkStatus.Done));
         await WithdrawAsync();
-        await StatusAsync(completed);
+        await StatusAsync(WorkStatus.Done);
 
-        Assert.Equal(completed, (await DetailAsync()).Status);
+        Assert.Equal(WorkStatus.Done, (await DetailAsync()).Status);
     }
 
     [Fact]
@@ -318,11 +316,12 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     [Theory]
     [InlineData(WorkStatus.ToDo, false)]
     [InlineData(WorkStatus.InProgress, true)]
-    [InlineData(WorkStatus.Rejected, true)]
-    public async Task A_status_set_by_hand_on_a_task_awaiting_a_decision_withdraws_the_request(WorkStatus status, bool isRequired)
+    public async Task A_task_with_an_open_request_is_not_moved_by_hand_until_the_request_is_withdrawn(WorkStatus status, bool isRequired)
     {
         await AskAsync(_omar, isRequired);
 
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => StatusAsync(status));
+        await WithdrawAsync();
         await StatusAsync(status);
 
         TaskDetail detail = await DetailAsync();
@@ -330,16 +329,13 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_status_set_by_hand_leaves_a_request_sent_back_open_while_the_task_stays_open()
+    public async Task A_task_a_decision_awaits_is_not_set_to_a_status_the_decision_gives()
     {
-        await AskAsync(_omar, true);
-        await DecideAsync(_omar, DecisionOutcome.RevisionAsked);
+        await AskAsync(_omar);
 
-        await StatusAsync(WorkStatus.ToDo);
-
-        Assert.True((await OnlyAsync(_mona)).IsOpen);
-        await StatusAsync(WorkStatus.Rejected);
-        Assert.False((await OnlyAsync(_mona)).IsOpen);
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusNotSetByHand, () => StatusAsync(WorkStatus.InReview));
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusNotSetByHand, () => StatusAsync(WorkStatus.Rejected));
+        Assert.Equal(WorkStatus.AwaitingDecision, (await DetailAsync()).Status);
     }
 
     [Fact]
@@ -458,28 +454,16 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_request_on_a_task_moved_on_by_hand_after_being_sent_back_shows_Awaiting_decision()
-    {
-        await RequestReviewAsync(_sara);
-        await VerdictAsync(_sara, Verdict.RequestChanges);
-        await StatusAsync(WorkStatus.InProgress);
-
-        await AskAsync(_omar);
-
-        Assert.Equal(WorkStatus.AwaitingDecision, (await DetailAsync()).Status);
-    }
-
-    [Fact]
-    public async Task A_task_sent_back_and_moved_on_by_hand_shows_the_decision_it_still_waits_for()
+    public async Task A_task_sent_back_while_a_request_waits_is_not_moved_on_by_hand()
     {
         await RequestReviewAsync(_sara);
         await AskAsync(_omar);
         await VerdictAsync(_sara, Verdict.RequestChanges);
 
-        await StatusAsync(WorkStatus.InProgress);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => StatusAsync(WorkStatus.InProgress));
 
         TaskDetail detail = await DetailAsync();
-        Assert.Equal((WorkStatus.AwaitingDecision, true), (detail.Status, Assert.Single(detail.DecisionRequests!).IsWaiting));
+        Assert.Equal((WorkStatus.ChangesRequested, true), (detail.Status, Assert.Single(detail.DecisionRequests!).IsWaiting));
     }
 
     [Fact]

@@ -351,8 +351,14 @@ public enum Refusal
     /// <summary>The verdict's comment is longer than the limit.</summary>
     VerdictCommentTooLong,
 
-    /// <summary>In review, Changes requested, Review rejected and Approved come from a task's review, so are not set by hand on a task with one.</summary>
-    StatusSetByReview,
+    /// <summary>The task has an open review or Decision request, so its status is not set by hand.</summary>
+    ReviewOrDecisionOpen,
+
+    /// <summary>The status asked for is not To do, In progress or Done, the only ones a person sets by hand.</summary>
+    StatusNotSetByHand,
+
+    /// <summary>The task is closed as Approved, or as Rejected after a review rejected its work, and a person does not set its status; only a new review round does.</summary>
+    ClosedByReviewNotReopened,
 
     /// <summary>Every deliverable of a review is optional, or it has none.</summary>
     NoRequiredDeliverable,
