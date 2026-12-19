@@ -20,7 +20,7 @@ Done when you can name, for each acceptance criterion, the test that will prove 
 ## 2. Build
 
 - Call the Skill tool with `mattpocock-skills:tdd`. Behaviour is tested through the HTTP API against PostgreSQL (`tests/Hasana.Server.Apis.Tests`); screens with bUnit in every listed language.
-- Run the tests for what you are changing with `dotnet test --filter`. `scripts/signoff.sh` runs every affected test before you push, so that is the one full run.
+- Run the tests for what you are changing with `dotnet test --filter`. `scripts/check.sh` runs every affected test before you push, so that is the one full run.
 - Build exactly what the ticket and spec ask for. Work that belongs to another ticket gets no placeholder, link or hook.
 - Screens are low-friction and Asana-like: large click targets, drag to reorder, dialogs for creating things, and create buttons in the same place on every page. Arabic strings are real Arabic in the tone of the existing ones.
 - Migrations change the schema only, because Hasana has no release and so no old rows. One migration per ticket, generated once the model is final.
@@ -44,7 +44,7 @@ Done when everything is in one commit.
 
 ## 5. Finish
 
-1. Merge `origin/<base>` in if it moved, then run `sh scripts/signoff.sh` with a 10 minute timeout. It checks whitespace, builds and tests the projects your changes can break, which is the only check your commit gets; when your base is `development` it also runs inspectcode and signs the commit off. Fix what it reports, amend, and run it again. A test that fails and then passes is flaky: follow [Flaky tests](../../../CODE_STANDARDS.md#flaky-tests).
+1. Merge `origin/<base>` in if it moved, then run `sh scripts/check.sh` with a 10 minute timeout. It checks whitespace, builds and tests the projects your changes can break; a ticket pull request runs no CI, so that is the only check it gets. A pull request into `development` also gets CI, which runs inspectcode too. Fix what it reports, amend, and run it again. A test that fails and then passes is flaky: follow [Flaky tests](../../../CODE_STANDARDS.md#flaky-tests).
 2. Push.
 3. Open a pull request into the base branch. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then the tickets it depends on, if any. The owner merges it.
 

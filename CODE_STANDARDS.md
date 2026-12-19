@@ -232,7 +232,7 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 
 ## Flaky Tests
 
-A test that fails and then passes on a rerun is flaky, and its failure is a bug in the test or the code. Find out why it failed from the failure `scripts/signoff.sh` prints, fix the cause, and never retry, skip or loosen the test to get past it. If the fix is not yours to make, open an issue with the failure and say so in your report.
+A test that fails and then passes on a rerun is flaky, and its failure is a bug in the test or the code. Find out why it failed from the failure `scripts/check.sh` or CI prints, fix the cause, and never retry, skip or loosen the test to get past it. If the fix is not yours to make, open an issue with the failure and say so in your report.
 
 ## Logging
 

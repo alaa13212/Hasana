@@ -1,7 +1,7 @@
-# Every push to development, so every merge, builds and tests the whole solution on Linux. A pull request into
-# development, an integration pull request, builds, inspects and tests the projects it can break. This run's
-# `build-and-test` result is the check the ruleset requires. Ticket pull requests stacked on an integration branch run
-# no CI. The build job builds once and shares that build with the jobs after it.
+# Every push to development, so every merge, checks the whole solution on Linux. A pull request into development, an
+# integration pull request, checks the projects it can break, inspectcode included; its `build-and-test` result is the
+# check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI: scripts/check.sh checks
+# them before the push. The build job builds once and shares that build with the jobs after it.
 name: CI
 
 on:
@@ -20,7 +20,6 @@ permissions:
 
 jobs:
   scripts:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -101,7 +100,7 @@ jobs:
 
   format:
     needs: build
-    if: github.event_name == 'push' && needs.build.outputs.projects
+    if: needs.build.outputs.projects
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
