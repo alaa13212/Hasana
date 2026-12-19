@@ -3,6 +3,7 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
+@using Hasana.Application.Projects
 @using Hasana.Application.SignIn
 @using Hasana.Application.Views
 @using Hasana.Application.Tasks
@@ -26,10 +27,10 @@
 
         <div class="view-bar">
             <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ViewPath(null)">
+                <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ViewPath(ViewLayout.List)">
                     <Icon Name="IconName.LayoutList" Class="size-4"/>@Localizer["ViewList"]
                 </a>
-                <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ViewPath(BOARD_VIEW)">
+                <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ViewPath(ViewLayout.Board)">
                     <Icon Name="IconName.LayoutBoard" Class="size-4"/>@Localizer["ViewBoard"]
                 </a>
             </div>
@@ -122,11 +123,7 @@
 
     private const string TASK_QUERY = "task";
 
-    private const string VIEW_QUERY = "view";
-
     private StatusGuard _guard = null!;
-
-    private const string BOARD_VIEW = "board";
 
     /// <summary>The filters offered with one click, by the key their button id and name are made from.</summary>
     private static readonly IReadOnlyList<(string Key, FilterGroup Filter)> QUICK_FILTERS =
@@ -146,7 +143,7 @@
     public long? OpenTask { get; set; }
 
     /// <summary>How the tasks are shown: "board" for columns, anything else for lists.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = VIEW_QUERY)]
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
 
     [CascadingParameter]
@@ -154,10 +151,7 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.MyWork, Me.Id)];
 
-    /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
-    public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
-
-    private bool IsBoard => View == BOARD_VIEW;
+    private bool IsBoard => LayoutAddress.Read(View) == ViewLayout.Board;
 
     private IReadOnlyList<MyTaskSectionView> Sections => _mine?.Sections ?? [];
 
@@ -188,8 +182,6 @@
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
 
-    protected override bool IsViewLinked => false;
-
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
     protected override SavedViewSettings Current => new() { Layout = IsBoard ? ViewLayout.Board : ViewLayout.List, Where = Filter };
@@ -198,7 +190,7 @@
 
     protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new()
     {
-        [VIEW_QUERY] = settings.Layout == ViewLayout.Board ? BOARD_VIEW : null,
+        [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(settings.Layout),
         [FilterAddress.QUERY] = FilterAddress.Write(settings.Where),
     };
 
@@ -209,16 +201,17 @@
 
     private static string TabClass(bool isSelected) => isSelected ? "tab tab-active gap-1.5" : "tab gap-1.5";
 
-    private string ViewPath(string? view) => PathWith(view, OpenTask);
+    private string ViewPath(ViewLayout layout) => PathWith(layout, OpenTask);
 
     /// <summary>The address of the layout the page shows with the pane of the task <paramref name="taskId" /> open, or none for null.</summary>
-    private string PathWith(long? taskId) => PathWith(IsBoard ? BOARD_VIEW : null, taskId);
+    private string PathWith(long? taskId) => PathWith(Current.Layout, taskId);
 
-    private string PathWith(string? view, long? taskId)
+    private string PathWith(ViewLayout layout, long? taskId) => Navigation.GetUriWithQueryParameters(ROUTE, new Dictionary<string, object?>
     {
-        string path = view is null ? ROUTE : $"{ROUTE}?{VIEW_QUERY}={view}";
-        return taskId is { } id ? $"{path}{(view is null ? "?" : "&")}{TASK_QUERY}={id}".WithFilter(Where) : path.WithFilter(Where);
-    }
+        [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(layout),
+        [TASK_QUERY] = taskId,
+        [FilterAddress.QUERY] = string.IsNullOrEmpty(Where) ? null : Where,
+    });
 
     private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
 

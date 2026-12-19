@@ -33,7 +33,7 @@ public abstract class DefaultedPageBase : FilteredPageBase
     protected abstract SavedViewTarget Target { get; }
 
     /// <summary>Whether the address names the view the page shows, as it does for a shared one; a personal one has no link.</summary>
-    protected virtual bool IsViewLinked => true;
+    private bool IsViewLinked => !Target.IsPersonal;
 
     /// <summary>What the page holds now, of what it offers.</summary>
     protected abstract SavedViewSettings Current { get; }

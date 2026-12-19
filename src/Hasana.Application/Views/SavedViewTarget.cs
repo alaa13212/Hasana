@@ -16,6 +16,9 @@ public sealed class SavedViewTarget
     /// <summary>The team, for an <see cref="SavedViewPage.Intake" /> page; null for any other.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>Whether the page's default and views are the caller's own, which nobody else sees and no link names.</summary>
+    public bool IsPersonal => Page is SavedViewPage.MyTasks or SavedViewPage.Inbox;
+
     /// <summary>Whether the page is named by what it needs: a project or a team where it takes one, and nothing else.</summary>
     public bool IsComplete => Page switch
     {

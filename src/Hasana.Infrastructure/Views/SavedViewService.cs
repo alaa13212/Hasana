@@ -62,7 +62,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
     {
         RefusalRules.Enforce(reference.Target);
         RequireViews(reference.Target);
-        await MaySaveAsync(reference.Target, cancellationToken);
+        await RequireReadAsync(reference.Target, cancellationToken);
         SavedView? view = await Scope(reference.Target).AsNoTracking().SingleOrDefaultAsync(found => found.Id == reference.ViewId, cancellationToken);
         if (view is null)
             return new FoundView(null);
@@ -168,7 +168,8 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
 
     private static void RequireViews(SavedViewTarget target)
     {
-        if (!target.IsComplete || target.Page == SavedViewPage.Inbox)
+        RequireComplete(target);
+        if (target.Page is not (SavedViewPage.Project or SavedViewPage.Intake or SavedViewPage.MyTasks))
             throw new RefusedException(Refusal.InvalidSavedViewTarget);
     }
 
@@ -178,21 +179,33 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
             throw new RefusedException(Refusal.InvalidSavedViewTarget);
     }
 
-    /// <summary>Whether the caller may save the default of <paramref name="target" />; refuses when the page is unknown or the caller may not read it.</summary>
+    /// <summary>Whether the caller may save the default of <paramref name="target" />; refuses as <see cref="RequireReadAsync" /> does.</summary>
     private async Task<bool> MaySaveAsync(SavedViewTarget target, CancellationToken cancellationToken)
+    {
+        long? teamId = await RequireReadAsync(target, cancellationToken);
+        return target.Page switch
+        {
+            SavedViewPage.Project => await access.CanWorkAsync(teamId!.Value, cancellationToken),
+            SavedViewPage.Intake => TriageRule.MayTriage(await rights.GetAsync(session.RequirePersonId(), teamId!.Value, cancellationToken)),
+            _ => true,
+        };
+    }
+
+    /// <summary>Refuses when the page is unknown or the caller may not read it; returns the team a shared page belongs to, null for a personal one.</summary>
+    private async Task<long?> RequireReadAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
         switch (target.Page)
         {
             case SavedViewPage.Project:
                 Project project = await access.RequireReadAsync(target.ProjectId!.Value, cancellationToken);
-                return await access.CanWorkAsync(project.TeamId, cancellationToken);
+                return project.TeamId;
             case SavedViewPage.Intake:
                 if (!await db.Teams.AnyAsync(team => team.Id == target.TeamId, cancellationToken))
                     throw new RefusedException(Refusal.UnknownTeam);
 
-                return TriageRule.MayTriage(await rights.GetAsync(session.RequirePersonId(), target.TeamId!.Value, cancellationToken));
+                return target.TeamId;
             default:
-                return true;
+                return null;
         }
     }
 
@@ -254,7 +267,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
     }
 
     /// <summary>The person a page's default belongs to: the caller for their own My Tasks and Inbox, nobody for a shared page.</summary>
-    private long? OwnerOf(SavedViewTarget target) => target.Page is SavedViewPage.MyTasks or SavedViewPage.Inbox ? session.RequirePersonId() : null;
+    private long? OwnerOf(SavedViewTarget target) => target.IsPersonal ? session.RequirePersonId() : null;
 
     /// <summary>A name to look for among the views of a page, leaving out the view with <paramref name="OwnId" />.</summary>
     private readonly record struct NameCheck(SavedViewTarget Target, long? OwnId, string Name);

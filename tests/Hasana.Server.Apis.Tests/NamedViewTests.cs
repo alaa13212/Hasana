@@ -196,7 +196,7 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
         long mine = await Views(_reader).CreateViewAsync(On(MyTasks(), New("Board", Of(ViewLayout.Board))), Ct);
         TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
 
-        foreach (TestWorkspace.Member other in new[] { _mona, lead })
+        foreach (TestWorkspace.Member other in new[] { _mona, lead, _workspace.Admin })
         {
             Assert.Empty((await Views(other).GetViewsAsync(MyTasks(), Ct)).Views);
             Assert.Null((await Views(other).GetViewAsync(Ref(MyTasks(), mine), Ct)).View);
@@ -209,6 +209,23 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
         await Views(_mona).CreateViewAsync(On(MyTasks(), New("Board", Of(ViewLayout.List))), Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.ViewNameTaken, () => Views(_reader).CreateViewAsync(On(MyTasks(), New("BOARD", Of(ViewLayout.List))), Ct));
         Assert.Equal(ViewLayout.Board, (await Views(_reader).GetViewAsync(Ref(MyTasks(), mine), Ct)).View!.Settings.Layout);
+    }
+
+    [Fact]
+    public async Task A_personal_views_id_finds_nothing_on_a_shared_page()
+    {
+        long mine = await Views(_mona).CreateViewAsync(On(MyTasks(), New("Board", Of(ViewLayout.Board))), Ct);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+
+        foreach ((TestWorkspace.Member member, SavedViewTarget page) in new[] { (_mona, Project(_project)), (lead, Intake(_art)) })
+        {
+            Assert.Empty((await Views(member).GetViewsAsync(page, Ct)).Views);
+            Assert.Null((await Views(member).GetViewAsync(Ref(page, mine), Ct)).View);
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).RenameViewAsync(new RenameViewForm { Target = page, ViewId = mine, Name = "Shared" }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).ChangeViewAsync(new ChangeViewForm { Target = page, ViewId = mine, Settings = Of(ViewLayout.List) }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).SetDefaultViewAsync(Ref(page, mine), Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).DeleteViewAsync(Ref(page, mine), Ct));
+        }
     }
 
     [Fact]

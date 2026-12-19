@@ -209,7 +209,7 @@ else
 
     protected override SavedViewSettings Current => new()
     {
-        Layout = IsOverview ? ViewLayout.Overview : IsBoard ? ViewLayout.Board : ViewLayout.List,
+        Layout = LayoutAddress.Read(View),
         CompletionFilter = _filter == _ownFilter ? null : _filter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
@@ -233,18 +233,13 @@ else
     protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings)
     {
         Dictionary<string, object?> query = base.QueryOf(settings);
-        query[ProjectLink.VIEW_QUERY] = settings.Layout switch
-        {
-            ViewLayout.Board => ProjectLink.BOARD_VIEW,
-            ViewLayout.Overview => ProjectLink.OVERVIEW_VIEW,
-            _ => null,
-        };
+        query[ProjectLink.VIEW_QUERY] = LayoutAddress.Write(settings.Layout);
         return query;
     }
 
-    private bool IsBoard => View == ProjectLink.BOARD_VIEW;
+    private bool IsBoard => LayoutAddress.Read(View) == ViewLayout.Board;
 
-    private bool IsOverview => View == ProjectLink.OVERVIEW_VIEW;
+    private bool IsOverview => LayoutAddress.Read(View) == ViewLayout.Overview;
 
     private bool IsList => !IsBoard && !IsOverview;
 

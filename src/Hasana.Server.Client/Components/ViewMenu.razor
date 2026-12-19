@@ -16,21 +16,17 @@
         }
         @foreach (ViewListing view in _listed ?? [])
         {
-            @if (view.Id == Active?.Id)
+            bool isActive = view.Id == Active?.Id;
+            @if (isActive || Target.IsPersonal)
             {
-                <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="true" @onclick="PickActiveAsync">
-                    @ItemBody(view, true)
-                </button>
-            }
-            else if (AddressOf is null)
-            {
-                <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" @onclick="() => PickAsync(view.Id)">
-                    @ItemBody(view, false)
+                <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="@(isActive ? "true" : null)"
+                        @onclick="() => isActive ? PickActiveAsync() : PickAsync(view.Id)">
+                    @ItemBody(view, isActive)
                 </button>
             }
             else
             {
-                <a id="@($"view-item-{view.Id}")" class="btn btn-ghost btn-sm justify-start gap-2" href="@AddressOf(view.Id)" @onclick="CloseAsync">
+                <a id="@($"view-item-{view.Id}")" class="btn btn-ghost btn-sm justify-start gap-2" href="@AddressOf!(view.Id)" @onclick="CloseAsync">
                     @ItemBody(view, false)
                 </a>
             }
@@ -53,7 +49,7 @@
                     <ActionButton Id="make-default-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
                 }
                 <ConfirmButton Id="delete-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteView"]" Title="@Localizer["DeleteView"]" OnConfirm="DeleteAsync">
-                    <Message>@Localizer.WithUserText(AddressOf is null ? "DeletePersonalViewIntro" : "DeleteViewIntro", Active.Name)</Message>
+                    <Message>@Localizer.WithUserText(Target.IsPersonal ? "DeletePersonalViewIntro" : "DeleteViewIntro", Active.Name)</Message>
                 </ConfirmButton>
             </MoreActionsMenu>
         }
@@ -92,7 +88,7 @@
     [Parameter]
     public bool IsViewGone { get; set; }
 
-    /// <summary>Gives the address of the page showing the view with an id; null for personal views, which have no link.</summary>
+    /// <summary>Gives the address of the page showing the view with an id; a shared page sets it, personal views having no link.</summary>
     [Parameter]
     public Func<long, string>? AddressOf { get; set; }
 
@@ -183,10 +179,10 @@
     private async Task CreatedAsync()
     {
         _new.Name = string.Empty;
-        if (AddressOf is null)
+        if (Target.IsPersonal)
             await OnPick.InvokeAsync(_createdId);
         else
-            Navigation.NavigateTo(AddressOf(_createdId));
+            Navigation.NavigateTo(AddressOf!(_createdId));
 
         await OnChanged.InvokeAsync();
     }

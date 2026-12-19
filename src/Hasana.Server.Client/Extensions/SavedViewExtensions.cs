@@ -3,7 +3,7 @@ using Hasana.Application.Views;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>Reads a page's default and its shared views.</summary>
+/// <summary>Reads a page's default and its named views.</summary>
 public static class SavedViewExtensions
 {
     /// <summary>The default of <paramref name="target" />; null when it is refused.</summary>
@@ -19,7 +19,7 @@ public static class SavedViewExtensions
         }
     }
 
-    /// <summary>The latest version of the shared view with <paramref name="viewId" /> of <paramref name="target" />; null once it is gone or when the page refuses.</summary>
+    /// <summary>The latest version of the named view with <paramref name="viewId" /> of <paramref name="target" />; null once it is gone or when the page refuses.</summary>
     public static async Task<SavedViewSummary?> TryGetViewAsync(this ISavedViewService views, SavedViewTarget target, long viewId)
     {
         try

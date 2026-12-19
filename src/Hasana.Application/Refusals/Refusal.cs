@@ -846,7 +846,7 @@ public enum Refusal
     /// <summary>The caller may not save the default of this page.</summary>
     SavedDefaultNotAllowed,
 
-    /// <summary>A shared view has no name or a name longer than the limit.</summary>
+    /// <summary>A named view has no name or a name longer than the limit.</summary>
     InvalidViewName,
 
     /// <summary>Another view of the page has the name, whatever its letter case.</summary>
