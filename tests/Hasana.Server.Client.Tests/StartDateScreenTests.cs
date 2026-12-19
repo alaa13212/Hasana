@@ -90,7 +90,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
-            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com"), default, ActivityKind.StartDateChanged, null, "2026-12-21", null, null)));
+            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com"), default, ActivityKind.StartDateChanged, null, "2026-12-21", null)));
 
         Assert.Contains(words, sentence.Markup);
         Assert.Contains(START.ToString("d", CultureInfo.CurrentCulture), sentence.Markup);

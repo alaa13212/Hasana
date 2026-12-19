@@ -34,7 +34,8 @@ public sealed class StartDateRuleTests
         DueDateChange change = task.ChangeDueDate(null);
 
         Assert.Null(task.StartDate);
-        Assert.Equal((START, (DateOnly?)null), (change.StartFrom, change.StartTo));
+        Assert.Equal(START, change.StartFrom);
+        Assert.Null(change.StartTo);
     }
 
     [Fact]
