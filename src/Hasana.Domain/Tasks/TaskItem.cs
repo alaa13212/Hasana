@@ -70,6 +70,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The date the team committed to deliver the task; null when none is set.</summary>
     public DateOnly? DueDate { get; set; }
 
+    /// <summary>The day the task's work is planned to begin; null when none is set, and always null while <see cref="DueDate" /> is.</summary>
+    public DateOnly? StartDate { get; set; }
+
     /// <summary>The first Due date the team committed to, kept across manual pushes and hand-offs; null while no Due date was ever set.</summary>
     public DateOnly? OriginalDueDate { get; set; }
 
@@ -163,6 +166,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task waits in a team's Intake: open, with a team and no person.</summary>
     public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed;
 
+    /// <summary>Whether the task may carry a Start date: it has a committed Due date and is not waiting in Intake.</summary>
+    public bool CanHaveStartDate => DueDate is not null && !IsInIntake;
+
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
 
@@ -178,23 +184,24 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         DeletedWithProjectId = null;
     }
 
-    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen.</summary>
-    public void SetStatus(WorkStatus status, DateTimeOffset now)
+    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen; answers the Start date a reopen into Intake dropped.</summary>
+    public DateMove SetStatus(WorkStatus status, DateTimeOffset now)
     {
         bool isAlreadyClosed = IsClosed;
         Status = status;
         if (!IsClosed)
         {
             ClosedAt = null;
-            if (isAlreadyClosed && IsInIntake)
-                EnterIntake(now);
+            return isAlreadyClosed && IsInIntake ? EnterIntake(now) : default;
         }
-        else if (!isAlreadyClosed)
-        {
-            ClosedAt = now;
-            QuestionAskedById = null;
-            LeaveIntake();
-        }
+
+        if (isAlreadyClosed)
+            return default;
+
+        ClosedAt = now;
+        QuestionAskedById = null;
+        LeaveIntake();
+        return default;
     }
 
     /// <summary>Whether the person with <paramref name="personId" /> moving the task to <paramref name="placement" /> hands it off: it is open, theirs and leaves them for another team.</summary>
@@ -242,6 +249,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
         !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
 
+    /// <summary>Whether <paramref name="startDate" /> falls after the Due date.</summary>
+    public bool IsStartAfterDue(DateOnly startDate) => DueDate is { } due && startDate > due;
+
     /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
     public void Place(AssignmentPlacement placement, DateTimeOffset now)
     {
@@ -256,11 +266,14 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 
-    /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set.</summary>
-    public void EnterIntake(DateTimeOffset now, bool shouldKeepAge = false)
+    /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set; answers the Start date it dropped, as Intake holds none.</summary>
+    public DateMove EnterIntake(DateTimeOffset now, bool shouldKeepAge = false)
     {
+        DateMove dropped = new(StartDate, null);
+        StartDate = null;
         IntakeEnteredAt = shouldKeepAge ? IntakeEnteredAt ?? now : now;
         TriageTargetRemindedAt = null;
+        return dropped;
     }
 
     /// <summary>Clears Intake ageing and reminder state when the task leaves Intake.</summary>
@@ -280,7 +293,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
         bool didPassRequested = DidPassRequested(from, dueDate);
         bool shouldTellRequester = RequesterId is not null && dueDate != RequestedDate && (dueDate != from || from is null);
-        return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester);
+        DateMove start = StartMovedBy(from, dueDate);
+        StartDate = start.To;
+        return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester) { Start = start };
     }
 
     /// <summary>Changes or clears the Due date by hand, incrementing <see cref="ManualPushCount" /> when moved later.</summary>
@@ -294,7 +309,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             OriginalDueDate ??= chosen;
 
         DueDate = dueDate;
-        return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null);
+        DateMove start = StartMovedBy(from, dueDate);
+        StartDate = start.To;
+        return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null) { Start = start };
     }
 
     /// <summary>
@@ -319,6 +336,18 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     {
         SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
         NameSearchText = SearchFolding.Index(Name);
+    }
+
+    /// <summary>The move of the Start date when the Due date goes from <paramref name="from" /> to <paramref name="to" />: cleared with the Due date, and back by the same days when the Due date lands before it.</summary>
+    private DateMove StartMovedBy(DateOnly? from, DateOnly? to)
+    {
+        if (StartDate is not { } start)
+            return default;
+
+        if (to is not { } due)
+            return new DateMove(start, null);
+
+        return due < start && from is { } was ? new DateMove(start, start.AddDays(due.DayNumber - was.DayNumber)) : new DateMove(start, start);
     }
 
     private bool DidPassRequested(DateOnly? from, DateOnly? to) =>

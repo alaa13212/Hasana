@@ -348,7 +348,7 @@ A day of the organisation's one work week, in the organisation's time zone; holi
 The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers or a decider.
 
 **Start date**:
-The day a task's work is planned to begin; a task has one only while it has a Due date, and the same people who may change the Due date set it. Lateness is never measured against it, a Due date pause leaves it where it is, and changing it is recorded on the task but is not a push and tells nobody.
+The day a task's work is planned to begin; a task has one only while it has a Due date, and the same people who may change the Due date set it. It falls on or before the Due date, moves back with a Due date moved before it and goes when the Due date goes or the task enters Intake. Lateness is never measured against it, a Due date pause leaves it where it is, and changing it is recorded on the task but is not a push and tells nobody.
 
 **Dependency**:
 A link saying one task, the blocked task, waits on another, the blocking task: finish to start unless it names start to start, finish to finish or start to finish. Any two tasks of the workspace may be linked, never in a circle and at most 30 links to one task, by whoever may change either task and read the other. A blocked task may still start and complete, with a warning. A blocking task the reader may not read shows as "Private task" with whether it still blocks. A task counts as Blocked while a finish to start blocking task of it is still open, the same wait that puts it in Waiting on others.
@@ -519,7 +519,7 @@ Finding tasks, projects, teams and people by the words typed in the top bar. Eve
 _Avoid_: Lookup, find box
 
 **Search operator**:
-A word and a colon typed in the search box that turns the value after it into a chip of the Filter: `assignee:`, `requester:`, `follower:`, `reviewer:`, `team:` (Assignee team), `project:`, `section:`, `tag:`, `is:open` or `is:done`, and `due:` with a relative day (`today`, `next-week`, `+3d`), a written date or none. English names always work and the interface's language adds its own. For a person, team, project, section or tag, suggestions list the matches the searcher may read and picking one makes the chip; `me` works as in the Filter. A value never picked stays in the words, with a short hint.
+A word and a colon typed in the search box that turns the value after it into a chip of the Filter: `assignee:`, `requester:`, `follower:`, `reviewer:`, `team:` (Assignee team), `project:`, `section:`, `tag:`, `is:open` or `is:done`, and `due:` or `start:` with a relative day (`today`, `next-week`, `+3d`), a written date or none. English names always work and the interface's language adds its own. For a person, team, project, section or tag, suggestions list the matches the searcher may read and picking one makes the chip; `me` works as in the Filter. A value never picked stays in the words, with a short hint.
 _Avoid_: Prefix, keyword
 
 **Search scope**:

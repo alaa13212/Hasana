@@ -17,4 +17,5 @@ public sealed record TaskRow(
     int ManualPushCount = 0,
     bool IsLate = false,
     bool IsPaused = false,
-    string? StatusName = null);
+    string? StatusName = null,
+    DateOnly? StartDate = null);

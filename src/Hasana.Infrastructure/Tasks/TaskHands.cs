@@ -124,7 +124,7 @@ internal sealed class TaskHands(
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
             await notices.ProduceLandedAsync(task, teamId, cancellationToken);
             task.Place(new AssignmentPlacement(teamId), clock.GetUtcNow());
-            task.EnterIntake(clock.GetUtcNow());
+            activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow()));
         }, cancellationToken);
     }
 
@@ -222,6 +222,7 @@ internal sealed class TaskHands(
         if (applied.From != applied.To)
         {
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, applied.From.ToIsoDate(), applied.To.ToIsoDate()));
+            activity.RecordStartMoved(task, applied.Start);
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);
         }
 
@@ -260,7 +261,7 @@ internal sealed class TaskHands(
 
         await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
         task.Place(placement, clock.GetUtcNow());
-        task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward);
+        activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward));
     }
 
     private async Task<AssignmentPlacement> PlaceAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)

@@ -93,6 +93,27 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_start_date_is_given_on_create_task_and_read_by_get_task_and_the_lists()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        long created = (await agent.ReadAsync<CreatedItem>("create_task", new
+        {
+            task = new { projectId = _project, name = "Plan the shoot", dueDate = "2027-01-15", startDate = "2027-01-10" },
+        })).Id;
+
+        AgentTask read = await agent.ReadAsync<AgentTask>("get_task", new { taskId = created });
+        AgentPage<AgentTaskRow> listed = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = _project } });
+        AgentPage<AgentTaskRow> searched = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "shoot" } });
+        Assert.Equal((new DateOnly(2027, 1, 10), new DateOnly(2027, 1, 15)), (read.StartDate, read.DueDate));
+        Assert.Equal(new DateOnly(2027, 1, 10), listed.Items.Single(row => row.Id == created).StartDate);
+        Assert.Equal(new DateOnly(2027, 1, 10), searched.Items.Single().StartDate);
+
+        await _mona.AssignAsync(created, _mona.Id);
+        Assert.Equal(new DateOnly(2027, 1, 10), (await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_my_tasks", new { mine = new { } })).Items.Single(row => row.Id == created).StartDate);
+    }
+
+    [Fact]
     public async Task A_connection_that_may_change_does_the_days_work_as_its_person()
     {
         await using McpClient agent = await OpenAsync(_huda);

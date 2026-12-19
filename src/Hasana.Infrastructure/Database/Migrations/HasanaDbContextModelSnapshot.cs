@@ -3293,6 +3293,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("section_id");
 
+                b.Property<DateOnly?>("StartDate")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(30)

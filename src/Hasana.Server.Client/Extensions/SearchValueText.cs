@@ -12,7 +12,7 @@ public static class SearchValueText
     public static string StaticValue(this IStringLocalizer<Strings> localizer, SearchOperator searchOperator, string key) => searchOperator switch
     {
         SearchOperator.Is => localizer[key == SearchOperators.OPEN ? "SearchValueOpen" : "SearchValueDone"],
-        SearchOperator.Due => localizer.Name(SearchOperators.PeriodOf(key)!.Value),
+        SearchOperator.Due or SearchOperator.Start => localizer.Name(SearchOperators.PeriodOf(key)!.Value),
         _ => localizer.Me(SearchOperators.NamedTypeOf(searchOperator)),
     };
 

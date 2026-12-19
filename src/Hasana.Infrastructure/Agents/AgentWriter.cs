@@ -26,6 +26,12 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             if (task.RequestToTeamId is { } teamId)
                 await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
 
+            if (task.DueDate is not null)
+                await tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = id, DueDate = task.DueDate }, cancellationToken);
+
+            if (task.StartDate is not null)
+                await tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = id, Date = task.StartDate }, cancellationToken);
+
             AttachmentPlace place = new() { TaskId = id };
             await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
             await attachments.StoreAsync(place, files, cancellationToken);

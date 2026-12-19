@@ -155,4 +155,7 @@ public enum ActivityKind
 
     /// <summary>The task was brought in from Asana by an import.</summary>
     ImportedFromAsana,
+
+    /// <summary>The Start date changed, from and to ISO dates.</summary>
+    StartDateChanged,
 }
