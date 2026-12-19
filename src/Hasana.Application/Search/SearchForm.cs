@@ -1,14 +1,15 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.SavedSearches;
 
 namespace Hasana.Application.Search;
 
 /// <summary>What a search asks: the words to find, the filter and scope that narrow it and, to see more results of one kind, which kind.</summary>
 public sealed class SearchForm
 {
-    /// <summary>The longest search text a search takes.</summary>
-    public const int MAX_TEXT_LENGTH = 200;
+    /// <summary>The longest search text a search takes, the same as a saved search holds.</summary>
+    public const int MAX_TEXT_LENGTH = SavedSearch.MAX_TEXT_LENGTH;
 
     /// <summary>How many results of each kind a search shows without a kind named.</summary>
     public const int PREVIEW_COUNT = 5;

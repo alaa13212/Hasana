@@ -2620,6 +2620,52 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("work_reviews");
             });
 
+        modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FilterText")
+                    .HasColumnType("text")
+                    .HasColumnName("filter_text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<long>("OwnerId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("owner_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<string>("ScopeText")
+                    .HasColumnType("text")
+                    .HasColumnName("scope_text");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("text");
+
+                b.HasKey("Id")
+                    .HasName("pk_saved_searches");
+
+                b.HasIndex("OwnerId", "Position")
+                    .HasDatabaseName("ix_saved_searches_owner_id_position");
+
+                b.ToTable("saved_searches");
+            });
+
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
             {
                 var id = b.Property<long>("Id")
@@ -4443,6 +4489,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_work_reviews_tasks_task_id");
 
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_saved_searches_people_owner_id");
+
+                b.Navigation("Owner");
             });
 
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>

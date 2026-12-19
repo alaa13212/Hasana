@@ -200,7 +200,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<SearchPage> page = Show(SearchPage.PathOf(new SearchQuery("rig"), 21));
+        IRenderedComponent<SearchPage> page = Show($"{SearchAddress.Write(new SearchQuery("rig"))}&task=21");
 
         Assert.Equal("Set up the rig", page.Find("#task-pane #task-name").GetAttribute("value"));
         Assert.Equal("true", page.Find("#search-task-21 a").GetAttribute("aria-current"));

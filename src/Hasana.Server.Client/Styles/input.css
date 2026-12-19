@@ -528,6 +528,34 @@
         font-weight: 600;
     }
 
+    /* A saved search in the sidebar: its handle, its link and what changes it, the handle and the actions waiting for the row to be pointed at. */
+    .saved-search {
+        display: flex;
+        align-items: center;
+        gap: 0.1rem;
+        border-radius: var(--radius-field);
+        padding-inline: 0.15rem;
+    }
+
+    .saved-search-link {
+        display: flex;
+        flex: 1;
+        min-inline-size: 0;
+        align-items: center;
+        gap: 0.6rem;
+        padding-block: 0.4rem;
+    }
+
+    @media (hover: hover) {
+        .saved-search:not(:hover, :focus-within) :is(.drag-handle, .dropdown) {
+            opacity: 0;
+        }
+
+        .saved-search:hover .drag-handle {
+            opacity: 1;
+        }
+    }
+
     .app-topbar {
         min-block-size: 3rem;
         padding-block: 0.25rem;

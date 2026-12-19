@@ -6,6 +6,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.SavedSearches;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -275,6 +276,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 break;
             case Draft draft:
                 reach.Items.Add(new LiveItem(LiveItemKind.Drafts, draft.AuthorId));
+                break;
+            case SavedSearch saved:
+                reach.Items.Add(new LiveItem(LiveItemKind.SavedSearches, saved.OwnerId));
                 break;
             case InboxItem item:
                 reach.Items.Add(new LiveItem(LiveItemKind.Inbox, item.RecipientId));

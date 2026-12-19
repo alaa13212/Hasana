@@ -58,7 +58,7 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(Descriptors.WORK_BULK_CHANGE, invocation.Syntax.GetLocation()));
         else if (SAVES.Contains(method.Name) && types.IsContext(receiver))
             types.Saves.Add((context.ContainingSymbol.OutermostType(), invocation.Syntax.GetLocation()));
-        else if (IsChange(invocation, types) || types.IsOutsideChangeThroughInterface(method))
+        else if (IsChange(invocation, types) || types.IsOutsideChangeThroughInterface(invocation))
             types.AddWriter(context.ContainingSymbol);
         else
             types.Calls.Add((context.ContainingSymbol.OriginalDefinition, (method.ReducedFrom ?? method).OriginalDefinition));
@@ -145,9 +145,15 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
         ///     Whether the method is compiled elsewhere and takes what tasks or projects are through an interface it can set, as
         ///     numbering a list does.
         /// </summary>
-        public bool IsOutsideChangeThroughInterface(IMethodSymbol method) =>
-            !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, compilation.Assembly)
-            && method.OriginalDefinition.Parameters.Any(parameter => TakesSettableInterface(ElementOf(parameter.Type)));
+        public bool IsOutsideChangeThroughInterface(IInvocationOperation invocation) =>
+            !SymbolEqualityComparer.Default.Equals(invocation.TargetMethod.ContainingAssembly, compilation.Assembly)
+            && invocation.Arguments.Any(argument => argument.Parameter is { } parameter
+                && TakesSettableInterface(ElementOf(parameter.OriginalDefinition.Type))
+                && !(Unconverted(argument.Value).Type is { } given && IsPlainNonWork(ElementOf(given))));
+
+        /// <summary>Whether the type is a class that is neither a task nor a project, nor part of one: numbering its list changes none.</summary>
+        private bool IsPlainNonWork(ITypeSymbol? type) =>
+            type is { TypeKind: TypeKind.Class } && !IsWork(type) && !IsWorkOrPartOfIt(type);
 
         /// <summary>Whether a property of the type is one of a task or project: its own, or of an interface it sets them through.</summary>
         public bool IsWorkOrPartOfIt(ITypeSymbol type) => IsWork(type) || SettableInterfaces.Value.Contains(type.OriginalDefinition);
