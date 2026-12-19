@@ -561,6 +561,15 @@ public enum Refusal
     /// <summary>A dependency would give a task more than 30 dependencies and dependents together.</summary>
     DependencyLimitReached,
 
+    /// <summary>A task was related to itself, to its parent or to one of its subtasks, at any depth.</summary>
+    RelatedToOwnSubtask,
+
+    /// <summary>A task already has the most Related tasks, or the task to relate does.</summary>
+    RelatedLimitReached,
+
+    /// <summary>The caller may change neither of the two tasks to relate or unrelate.</summary>
+    RelatedTaskChangeNotAllowed,
+
     /// <summary>Only the team's lead or a lead of a team above may change its policies.</summary>
     TeamPolicyChangeNotAllowed,
 

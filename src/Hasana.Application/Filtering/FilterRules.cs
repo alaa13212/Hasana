@@ -64,7 +64,7 @@ public static class FilterRules
             FilterValueType.ReviewState => IsName<ReviewState>,
             FilterValueType.DueVersusRequested => IsName<DueVersusRequested>,
             FilterValueType.Person or FilterValueType.Team => value => value == FilterValues.ME || IsId(value),
-            FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag => IsId,
+            FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => IsId,
             _ => _ => true,
         };
         return values.All(isValue);

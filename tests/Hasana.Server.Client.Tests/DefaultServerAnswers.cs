@@ -400,6 +400,10 @@ internal static class DefaultServerAnswers
         server.Answer<IFollowerService>(service => service.FollowTaskAsync(0, default));
         server.Answer<IFollowerService>(service => service.UnfollowTaskAsync(0, default));
 
+        server.Answer<IRelatedTaskService>(service => service.RelateAsync(default!, default));
+        server.Answer<IRelatedTaskService>(service => service.UnrelateAsync(default!, default));
+        server.Answer<IRelatedTaskService, IReadOnlyList<SearchSuggestion>>(service => service.FindRelatableAsync(default!, default), []);
+
         server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), COMMENTS);
         server.Answer<ICommentService, long>(service => service.AddCommentAsync(default!, default), 101L);
         server.Answer<ICommentService, string, string>(service => service.PreviewCommentAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");

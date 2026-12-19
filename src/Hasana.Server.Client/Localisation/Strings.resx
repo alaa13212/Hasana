@@ -4611,4 +4611,52 @@
   <data name="RefusalEmptySavedSearch" xml:space="preserve">
     <value>Type words or add a filter before saving the search.</value>
   </data>
+  <data name="ActivityRelatedTaskAdded" xml:space="preserve">
+    <value>related the task “{0}” to this one</value>
+  </data>
+  <data name="ActivityRelatedTaskRemoved" xml:space="preserve">
+    <value>stopped relating the task “{0}” to this one</value>
+  </data>
+  <data name="RelatedTasks" xml:space="preserve">
+    <value>Related tasks</value>
+  </data>
+  <data name="RelatedTasksCompleted" xml:space="preserve">
+    <value>{0} of {1} completed</value>
+  </data>
+  <data name="NoRelatedTasks" xml:space="preserve">
+    <value>No related tasks yet.</value>
+  </data>
+  <data name="AddRelatedTask" xml:space="preserve">
+    <value>Add a related task</value>
+  </data>
+  <data name="AddRelatedTaskPlaceholder" xml:space="preserve">
+    <value>Add related task…</value>
+  </data>
+  <data name="RemoveRelatedTask" xml:space="preserve">
+    <value>Stop relating “{0}”</value>
+  </data>
+  <data name="RefusalRelatedToOwnSubtask" xml:space="preserve">
+    <value>A task cannot be related to itself, its parent or one of its subtasks.</value>
+  </data>
+  <data name="RefusalRelatedLimitReached" xml:space="preserve">
+    <value>A task can have at most 100 related tasks.</value>
+  </data>
+  <data name="RefusalRelatedTaskChangeNotAllowed" xml:space="preserve">
+    <value>You can relate or unrelate tasks only when you may change one of them.</value>
+  </data>
+  <data name="FilterFieldRelatedTo" xml:space="preserve">
+    <value>Related to</value>
+  </data>
+  <data name="SearchOperatorRelated" xml:space="preserve">
+    <value>related</value>
+  </data>
+  <data name="FilterTaskPickerLabel" xml:space="preserve">
+    <value>Find a task</value>
+  </data>
+  <data name="FilterTaskPickerPlaceholder" xml:space="preserve">
+    <value>Find a task…</value>
+  </data>
+  <data name="FilterRemoveTask" xml:space="preserve">
+    <value>Remove “{0}”</value>
+  </data>
 </root>

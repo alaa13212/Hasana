@@ -127,6 +127,28 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.Empty(box.FindAll("#search-suggestions")));
     }
 
+    [Theory]
+    [InlineData("en", "fix related:cap", "Related to: Rig the cape")]
+    [InlineData("ar", "fix مرتبطة:cap", "مرتبطة بـ: Rig the cape")]
+    public void A_related_value_suggests_tasks_and_picking_one_makes_a_Related_to_chip(string code, string typed, string chip)
+    {
+        UseLanguage(code);
+        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), [new SearchSuggestion(7, "Rig the cape")]);
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Task, 7, "Rig the cape")]));
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input(typed);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        box.WaitForAssertion(() => Assert.Equal(["Rig the cape"], box.FindAll("#search-suggestions button .font-medium").Select(name => name.TextContent)));
+        Assert.Equal(SearchOperator.Related, Assert.Single(Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default))).Operator);
+        box.Find("#search-suggestion-0").Click();
+
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        FilterCondition picked = SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions[0];
+        Assert.Equal(FilterField.RelatedTo, picked.Field);
+        Assert.Equal(["7"], picked.Values);
+    }
+
     [Fact]
     public void The_arrow_keys_and_enter_pick_a_suggestion()
     {

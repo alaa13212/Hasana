@@ -1,0 +1,71 @@
+@using Hasana.Application.Filtering
+@using Hasana.Application.Refusals
+@using Hasana.Application.Search
+@inject ISearchService Searching
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="flex min-w-48 flex-wrap items-center gap-1">
+    @foreach (string value in Condition.Values)
+    {
+        string name = NameOf(value);
+        <SearchChip @key="value" RemoveLabel="@Localizer["FilterRemoveTask", name]" OnRemove="() => RemoveAsync(value)"><UserText Text="@name"/></SearchChip>
+    }
+    <div class="w-56">
+        <TaskPicker Id="@($"{Id}-picker")" Label="@Localizer["FilterTaskPickerLabel"]" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Find="FindAsync" OnPick="PickAsync"/>
+    </div>
+</div>
+
+@code {
+    private readonly Dictionary<long, string?> _names = new();
+
+    /// <summary>The element id of the values.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The condition whose tasks are listed.</summary>
+    [Parameter, EditorRequired]
+    public FilterCondition Condition { get; set; } = null!;
+
+    /// <summary>Runs once a task was added to or taken off the condition.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        List<long> unknown = Condition.NamedIds().Where(id => !_names.ContainsKey(id)).ToList();
+        if (unknown.Count == 0)
+            return;
+
+        try
+        {
+            SearchNames names = await Searching.NameAsync(new SearchNameForm { Where = new FilterGroup { Conditions = [Condition] } }, CancellationToken.None);
+            foreach (long id in unknown)
+                _names[id] = names.NameOf(FilterValueType.Task, id);
+        }
+        catch (RefusedException)
+        {
+        }
+    }
+
+    private string NameOf(string value) =>
+        long.TryParse(value, out long id) && _names.GetValueOrDefault(id) is { } name ? name : Localizer["FilterUnavailable"].Value;
+
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
+        Searching.SuggestAsync(new SearchSuggestForm { Operator = SearchOperator.Related, Text = text }, CancellationToken.None);
+
+    private Task PickAsync(SearchSuggestion task)
+    {
+        _names[task.Id] = task.Name;
+        string value = task.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!Condition.Values.Contains(value))
+            Condition.Values = [.. Condition.Values, value];
+
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveAsync(string value)
+    {
+        Condition.Values = Condition.Values.Where(existing => existing != value).ToList();
+        return OnChanged.InvokeAsync();
+    }
+}

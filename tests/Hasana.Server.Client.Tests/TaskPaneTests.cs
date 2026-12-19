@@ -30,16 +30,16 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Attachments", "Dependencies", "Subtasks", "Activity")]
-    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المرفقات", "الاعتماديات", "المهام الفرعية", "النشاط")]
-    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string attachments, string dependencies, string subtasks, string activity)
+    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Attachments", "Dependencies", "Subtasks", "Related tasks", "Activity")]
+    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المرفقات", "الاعتماديات", "المهام الفرعية", "المهام المرتبطة", "النشاط")]
+    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string attachments, string dependencies, string subtasks, string related, string activity)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Equal(fields, pane.Find(".task-fields").GetAttribute("aria-label"));
-        Assert.Equal([projects, tags, followers, attachments, dependencies, subtasks, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != projects));
+        Assert.Equal([projects, tags, followers, attachments, dependencies, subtasks, related, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != projects));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
     }

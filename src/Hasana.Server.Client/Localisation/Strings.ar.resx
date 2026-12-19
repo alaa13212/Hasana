@@ -4611,4 +4611,52 @@
   <data name="RefusalEmptySavedSearch" xml:space="preserve">
     <value>اكتب كلمات أو أضف مرشحًا قبل حفظ البحث.</value>
   </data>
+  <data name="ActivityRelatedTaskAdded" xml:space="preserve">
+    <value>ربط المهمة «{0}» بهذه المهمة</value>
+  </data>
+  <data name="ActivityRelatedTaskRemoved" xml:space="preserve">
+    <value>أزال ارتباط المهمة «{0}» بهذه المهمة</value>
+  </data>
+  <data name="RelatedTasks" xml:space="preserve">
+    <value>المهام المرتبطة</value>
+  </data>
+  <data name="RelatedTasksCompleted" xml:space="preserve">
+    <value>{0} من {1} مكتملة</value>
+  </data>
+  <data name="NoRelatedTasks" xml:space="preserve">
+    <value>لا توجد مهام مرتبطة بعد.</value>
+  </data>
+  <data name="AddRelatedTask" xml:space="preserve">
+    <value>إضافة مهمة مرتبطة</value>
+  </data>
+  <data name="AddRelatedTaskPlaceholder" xml:space="preserve">
+    <value>أضف مهمة مرتبطة…</value>
+  </data>
+  <data name="RemoveRelatedTask" xml:space="preserve">
+    <value>إزالة ارتباط «{0}»</value>
+  </data>
+  <data name="RefusalRelatedToOwnSubtask" xml:space="preserve">
+    <value>لا يمكن ربط المهمة بنفسها ولا بمهمتها الأم ولا بإحدى مهامها الفرعية.</value>
+  </data>
+  <data name="RefusalRelatedLimitReached" xml:space="preserve">
+    <value>لا يمكن أن يزيد عدد المهام المرتبطة بالمهمة على 100.</value>
+  </data>
+  <data name="RefusalRelatedTaskChangeNotAllowed" xml:space="preserve">
+    <value>لا يمكنك ربط المهام أو فك ارتباطها إلا إذا كان لك أن تغيّر إحداها.</value>
+  </data>
+  <data name="FilterFieldRelatedTo" xml:space="preserve">
+    <value>مرتبطة بـ</value>
+  </data>
+  <data name="SearchOperatorRelated" xml:space="preserve">
+    <value>مرتبطة</value>
+  </data>
+  <data name="FilterTaskPickerLabel" xml:space="preserve">
+    <value>ابحث عن مهمة</value>
+  </data>
+  <data name="FilterTaskPickerPlaceholder" xml:space="preserve">
+    <value>ابحث عن مهمة…</value>
+  </data>
+  <data name="FilterRemoveTask" xml:space="preserve">
+    <value>إزالة «{0}»</value>
+  </data>
 </root>

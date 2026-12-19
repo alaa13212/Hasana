@@ -228,6 +228,7 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **Visibility.** Names, counts, mentions and live updates reveal only what the reader may read.
 - **Helpers that fail or hang.** File storage, the live connection, the scanner or a database read that only dresses a page throws or never answers, and takes the main action down with it. Limit the wait, finish the action without the helper and log it. Test a helper that fails and one that never answers.
 - **Rights.** A right is exactly as wide as the user story's actor: "As an assignee" means every assignee.
+- **Screen asks less than the service.** A service rule such as "may change either task" while the screen gates only on the open task's right: the screen asks the same rule as the service.
 - **Unbounded loads.** A query that loads every row of a kind (every readable review, every crawled item) into memory to filter or count in C#, or sends a list of ids back to SQL, grows with the workspace. Filter, count and delete in SQL, and page or batch what must be read.
 
 ## Logging

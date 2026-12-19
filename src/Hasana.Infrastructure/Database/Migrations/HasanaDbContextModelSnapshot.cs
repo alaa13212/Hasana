@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219133957_AddProjectOverview";
+    public override string LastMigrationId => "20261219174228_AddRelatedTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3006,6 +3006,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("project_tags");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.RelatedTask", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("RelatedId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("related_id");
+
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.HasKey("TaskId", "RelatedId")
+                    .HasName("pk_related_tasks");
+
+                b.HasIndex("Id")
+                    .IsUnique()
+                    .HasDatabaseName("ix_related_tasks_id");
+
+                b.HasIndex("RelatedId")
+                    .HasDatabaseName("ix_related_tasks_related_id");
+
+                b.ToTable("related_tasks");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.SubtaskSection", b =>
             {
                 var id = b.Property<long>("Id")
@@ -4688,6 +4718,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Project");
 
                 b.Navigation("Tag");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.RelatedTask", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Related")
+                    .WithMany()
+                    .HasForeignKey("RelatedId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_related_tasks_tasks_related_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_related_tasks_tasks_task_id");
+
+                b.Navigation("Related");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.SubtaskSection", b =>

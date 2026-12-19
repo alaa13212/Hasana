@@ -1,0 +1,98 @@
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.Refusals;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Tasks;
+
+internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes, IActivityLog activity) : IRelatedTaskLinks
+{
+    public async Task<Refusal?> CheckAsync(long taskId, long otherId, CancellationToken cancellationToken)
+    {
+        if (await IsKinAsync(taskId, otherId, cancellationToken))
+            return Refusal.RelatedToOwnSubtask;
+
+        if (await db.RelatedTasks.AnyAsync(link => link.TaskId == taskId && link.RelatedId == otherId, cancellationToken))
+            return null;
+
+        bool isFull = await db.RelatedTasks.CountAsync(link => link.TaskId == taskId, cancellationToken) >= RelatedTask.MAX_PER_TASK
+                      || await db.RelatedTasks.CountAsync(link => link.TaskId == otherId, cancellationToken) >= RelatedTask.MAX_PER_TASK;
+        return isFull ? Refusal.RelatedLimitReached : null;
+    }
+
+    public async Task RelateAsync(long taskId, long otherId, CancellationToken cancellationToken)
+    {
+        if (await db.RelatedTasks.AnyAsync(link => link.TaskId == taskId && link.RelatedId == otherId, cancellationToken))
+            return;
+
+        db.RelatedTasks.AddRange(new RelatedTask { TaskId = taskId, RelatedId = otherId }, new RelatedTask { TaskId = otherId, RelatedId = taskId });
+        await RecordAsync(new LinkChange(ActivityKind.RelatedTaskAdded, taskId, otherId), cancellationToken);
+    }
+
+    public async Task UnrelateAsync(long taskId, long otherId, CancellationToken cancellationToken)
+    {
+        List<RelatedTask> links = await db.RelatedTasks.Where(link => (link.TaskId == taskId && link.RelatedId == otherId) || (link.TaskId == otherId && link.RelatedId == taskId))
+            .ToListAsync(cancellationToken);
+        if (links.Count == 0)
+            return;
+
+        db.RelatedTasks.RemoveRange(links);
+        await RecordAsync(new LinkChange(ActivityKind.RelatedTaskRemoved, taskId, otherId), cancellationToken);
+    }
+
+    public async Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken)
+    {
+        List<RelatedTask> duplicateLinks = await db.RelatedTasks.Where(link => link.TaskId == duplicateId || link.RelatedId == duplicateId).ToListAsync(cancellationToken);
+        long[] moving = duplicateLinks.Where(link => link.TaskId == duplicateId).Select(link => link.RelatedId).Order().ToArray();
+        if (moving.Length == 0)
+            return;
+
+        HashSet<long> kept = (await db.RelatedTasks.Where(link => link.TaskId == originalId).Select(link => link.RelatedId).ToListAsync(cancellationToken)).ToHashSet();
+        HashSet<long> kin = (await db.TaskAncestors.Where(above => (above.TaskId == originalId && moving.Contains(above.AncestorId)) || (above.AncestorId == originalId && moving.Contains(above.TaskId)))
+            .Select(above => above.TaskId == originalId ? above.AncestorId : above.TaskId).ToListAsync(cancellationToken)).ToHashSet();
+        long[] adding = moving.Where(id => id != originalId && !kept.Contains(id) && !kin.Contains(id)).Take(Math.Max(0, RelatedTask.MAX_PER_TASK - kept.Count)).ToArray();
+
+        Dictionary<long, string> names = await NamesAsync([duplicateId, originalId, .. moving], cancellationToken);
+        db.RelatedTasks.RemoveRange(duplicateLinks);
+        foreach (long otherId in moving)
+            Record(new LinkChange(ActivityKind.RelatedTaskRemoved, duplicateId, otherId), names);
+
+        foreach (long otherId in adding)
+        {
+            db.RelatedTasks.AddRange(new RelatedTask { TaskId = originalId, RelatedId = otherId }, new RelatedTask { TaskId = otherId, RelatedId = originalId });
+            Record(new LinkChange(ActivityKind.RelatedTaskAdded, originalId, otherId), names);
+        }
+    }
+
+    public async Task RemoveAllAsync(long[] taskIds, CancellationToken cancellationToken)
+    {
+        IQueryable<RelatedTask> links = db.RelatedTasks.Where(link => taskIds.Contains(link.TaskId) || taskIds.Contains(link.RelatedId));
+        long[] losing = await links.Where(link => !taskIds.Contains(link.TaskId)).Select(link => link.TaskId).Distinct().ToArrayAsync(cancellationToken);
+        await changes.DeleteInBulkAsync(links, losing.Select(id => new LiveItem(LiveItemKind.Task, id)).ToList(), cancellationToken);
+    }
+
+    /// <summary>Whether the tasks are one and the same or one is above the other, at any depth.</summary>
+    private async Task<bool> IsKinAsync(long taskId, long otherId, CancellationToken cancellationToken) =>
+        taskId == otherId
+        || await db.TaskAncestors.AnyAsync(above => (above.TaskId == taskId && above.AncestorId == otherId) || (above.TaskId == otherId && above.AncestorId == taskId), cancellationToken);
+
+    /// <summary>Records the change in the activity of both tasks, each naming the other.</summary>
+    private async Task RecordAsync(LinkChange change, CancellationToken cancellationToken) =>
+        Record(change, await NamesAsync([change.TaskId, change.OtherId], cancellationToken));
+
+    private void Record(LinkChange change, Dictionary<long, string> names)
+    {
+        activity.RecordAll([change.TaskId], new ActivityChange(change.Kind, To: names[change.OtherId], TargetId: change.OtherId));
+        activity.RecordAll([change.OtherId], new ActivityChange(change.Kind, To: names[change.TaskId], TargetId: change.TaskId));
+    }
+
+    private Task<Dictionary<long, string>> NamesAsync(long[] taskIds, CancellationToken cancellationToken) =>
+        db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, task => task.Name, cancellationToken);
+
+    /// <summary>An addition or removal of the link of two tasks.</summary>
+    private readonly record struct LinkChange(ActivityKind Kind, long TaskId, long OtherId);
+}

@@ -61,6 +61,8 @@ public static class ActivityKindExtensions
         ActivityKind.StartDateChanged => ActivityTarget.Task,
         ActivityKind.BlockingTaskAdded or ActivityKind.BlockingTaskTypeChanged or ActivityKind.BlockingTaskRemoved
             or ActivityKind.BlockedTaskAdded or ActivityKind.BlockedTaskTypeChanged or ActivityKind.BlockedTaskRemoved => ActivityTarget.RelatedTask,
+        ActivityKind.RelatedTaskAdded => ActivityTarget.RelatedTask,
+        ActivityKind.RelatedTaskRemoved => ActivityTarget.RelatedTask,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }
