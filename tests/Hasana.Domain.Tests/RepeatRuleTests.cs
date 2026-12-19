@@ -102,6 +102,36 @@ public sealed class RepeatRuleTests
     }
 
     [Fact]
+    public void A_fixed_pattern_never_dates_the_copy_on_the_completion_day()
+    {
+        DateOnly completedOn = new(2026, 12, 9);
+        RepeatPattern[] patterns =
+        [
+            new(RepeatKind.WorkingDays, RepeatUnit.Day, 1, []),
+            new(RepeatKind.Weekly, RepeatUnit.Day, 1, [DayOfWeek.Wednesday]),
+            new(RepeatKind.Monthly, RepeatUnit.Day, 1, []),
+            new(RepeatKind.MonthlyWeekday, RepeatUnit.Day, 1, []),
+            new(RepeatKind.Yearly, RepeatUnit.Day, 1, []),
+            new(RepeatKind.Custom, RepeatUnit.Day, 7, []),
+        ];
+        DateOnly[] expected = [new(2026, 12, 10), new(2026, 12, 16), new(2027, 1, 9), new(2027, 1, 13), new(2027, 12, 9), new(2026, 12, 16)];
+        DateOnly[] scheduled = [new(2026, 12, 8), new(2026, 12, 2), new(2026, 11, 9), new(2026, 11, 11), new(2025, 12, 9), new(2026, 12, 2)];
+
+        for (int i = 0; i < patterns.Length; i++)
+            Assert.Equal(expected[i], Repeat.Start(patterns[i], scheduled[i]).NextDate(completedOn, Riyadh()));
+    }
+
+    [Fact]
+    public void A_fixed_pattern_completed_before_or_long_after_a_scheduled_day_lands_on_the_next_one()
+    {
+        Repeat weekly = Repeat.Start(new RepeatPattern(RepeatKind.Weekly, RepeatUnit.Day, 1, [DayOfWeek.Wednesday]), new DateOnly(2026, 12, 16));
+        Assert.Equal(new DateOnly(2026, 12, 23), weekly.NextDate(WEDNESDAY, Riyadh()));
+
+        Repeat stale = Repeat.Start(new RepeatPattern(RepeatKind.Weekly, RepeatUnit.Day, 1, [DayOfWeek.Wednesday]), new DateOnly(2026, 6, 3));
+        Assert.Equal(new DateOnly(2026, 12, 16), stale.NextDate(WEDNESDAY, Riyadh()));
+    }
+
+    [Fact]
     public void Only_a_changed_pattern_differs_from_the_one_a_repeat_has()
     {
         Repeat repeat = Repeat.Start(new RepeatPattern(RepeatKind.Weekly, RepeatUnit.Day, 1, [DayOfWeek.Friday, DayOfWeek.Monday]), new DateOnly(2026, 12, 29));

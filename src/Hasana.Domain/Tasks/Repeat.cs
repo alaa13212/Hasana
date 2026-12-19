@@ -62,14 +62,14 @@ public sealed class Repeat
         return (Kind, Unit, Interval) == (chosen.Kind, chosen.Unit, chosen.Interval) && Weekdays.SequenceEqual(chosen.Weekdays);
     }
 
-    /// <summary>The Due date of the copy made when the task is completed on <paramref name="completedOn" />.</summary>
+    /// <summary>The Due date of the copy made when the task is completed on <paramref name="completedOn" />: the next occurrence strictly after that day.</summary>
     public DateOnly NextDate(DateOnly completedOn, WorkingCalendar calendar)
     {
         if (Kind == RepeatKind.AfterCompletion)
             return completedOn.AddDays(Interval);
 
         DateOnly next = After(ScheduledDate, calendar);
-        while (next < completedOn)
+        while (next <= completedOn)
             next = After(next, calendar);
 
         return next;
