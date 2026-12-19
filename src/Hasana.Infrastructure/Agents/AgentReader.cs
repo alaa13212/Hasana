@@ -3,6 +3,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Comments;
 using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
@@ -13,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IMyWorkService myWork, IAgentProjectTasks projectTasks) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -39,6 +40,13 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             (detail.Attachments ?? []).Select(AgentAttachment.From).ToList(),
             (detail.Review?.Deliverables ?? []).Select(ToDeliverable).ToList(),
             await ReadCommentsAsync(detail, cancellationToken));
+    }
+
+    public async Task<AgentProject> GetProjectAsync(long projectId, CancellationToken cancellationToken)
+    {
+        ProjectSettings settings = await projects.GetProjectSettingsAsync(projectId, cancellationToken);
+        string stored = await db.Projects.AsNoTracking().Where(project => project.Id == projectId).Select(project => project.Description).SingleAsync(cancellationToken);
+        return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored, settings.CanEdit, cancellationToken), settings.CanEdit);
     }
 
     public async Task<AgentSearchResults> SearchAsync(AgentSearchRequest request, CancellationToken cancellationToken)

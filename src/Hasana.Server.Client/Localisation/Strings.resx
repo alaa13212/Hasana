@@ -4368,4 +4368,37 @@
   <data name="ShowProjectFields" xml:space="preserve">
     <value>Show the fields of {0}</value>
   </data>
+  <data name="ViewOverview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="ProjectDescriptionPlaceholder" xml:space="preserve">
+    <value>What is this project for?</value>
+  </data>
+  <data name="ProjectActivity" xml:space="preserve">
+    <value>Project activity</value>
+  </data>
+  <data name="NoProjectActivity" xml:space="preserve">
+    <value>Nothing has changed in this project yet.</value>
+  </data>
+  <data name="ShowAllActivity" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="ShowLatestActivity" xml:space="preserve">
+    <value>Show the latest only</value>
+  </data>
+  <data name="ProjectActivityVisibilityChanged" xml:space="preserve">
+    <value>changed who can read this project from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityReviewRulesChanged" xml:space="preserve">
+    <value>changed the review rules</value>
+  </data>
+  <data name="OverviewTaskCounts" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="OverviewWaitingInIntake" xml:space="preserve">
+    <value>Waiting in Intake</value>
+  </data>
+  <data name="OverviewCountLink" xml:space="preserve">
+    <value>{0}: {1} tasks</value>
+  </data>
 </root>

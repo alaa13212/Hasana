@@ -154,6 +154,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
+        services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
+        services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
         services.AddScoped<IWorkChanges, WorkChanges>();
         services.AddScoped<ICommentWriter, CommentWriter>();

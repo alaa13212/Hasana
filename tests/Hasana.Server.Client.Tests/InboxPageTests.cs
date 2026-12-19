@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Inbox;
@@ -336,6 +337,22 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Equal([5L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
         Assert.EndsWith(IntakePage.PathOf(1), navigation.Uri);
+    }
+
+    [Fact]
+    public void Opening_a_mention_in_a_Project_description_goes_to_the_Overview_of_the_project()
+    {
+        UseLanguage("en");
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
+            queue => queue == InboxQueue.Activity
+                ? [new InboxItemView(6, NoticeKind.MentionedInProject, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, DefaultServerAnswers.LAUNCH, "Omar Salem mentioned you in the description of the project Launch", DefaultServerAnswers.POSTED, true)]
+                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        Show(InboxPage.PathOf(InboxView.Activity, 6));
+
+        Assert.Equal([6L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
+        Assert.EndsWith(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH), navigation.Uri);
     }
 
     private void AnswerInbox(params InboxItemView[] items) =>

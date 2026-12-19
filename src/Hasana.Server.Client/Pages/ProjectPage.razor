@@ -10,6 +10,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
+@inject IProjectOverviewService OverviewService
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -52,22 +53,37 @@ else
 
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
+                    <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["ViewOverview"]</a>
+                    <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
                     <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
                 </div>
                 <div class="view-tools">
                     <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
-                    @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
-                    <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                   Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
-                        <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                           OnGroupDone="GroupDone"/>
-                    </FilterBuilder>
-                    <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                    @if (!IsOverview)
+                    {
+                        string completion = CompletionFilters.SummaryOf(detail, Localizer);
+                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                                       Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
+                            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                               OnGroupDone="GroupDone"/>
+                        </FilterBuilder>
+                        <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                    }
                 </div>
             </div>
 
-            @if (IsBoard)
+            @if (IsOverview)
+            {
+                @if (_overview is { } overview)
+                {
+                    <ProjectOverviewTab ProjectId="ProjectId" Overview="overview" OnChanged="ReloadAsync"/>
+                }
+                else
+                {
+                    <p>@Localizer["Loading"]</p>
+                }
+            }
+            else if (IsBoard)
             {
                 <Board Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
                        OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
@@ -94,6 +110,7 @@ else
     public const string ROUTE = "/projects/{ProjectId:long}";
 
     private ProjectDetail? _detail;
+    private ProjectOverview? _overview;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -153,7 +170,12 @@ else
             Sort = Sort,
             IsSortDescending = IsSortDescending,
             Where = Filter,
+            IsHeaderOnly = IsOverview,
         }, cancellationToken);
+        _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
+        if (IsOverview)
+            return;
+
         if (_filter is null)
             _ownFilter = _detail.Filter;
 
@@ -166,6 +188,7 @@ else
     {
         _shownProjectId = ProjectId;
         _detail = null;
+        _overview = null;
         _openTaskId = null;
         _namedTaskId = null;
         _filter = null;
@@ -181,7 +204,7 @@ else
 
     protected override SavedViewSettings Current => new()
     {
-        Layout = IsBoard ? ViewLayout.Board : ViewLayout.List,
+        Layout = IsOverview ? ViewLayout.Overview : IsBoard ? ViewLayout.Board : ViewLayout.List,
         CompletionFilter = _filter == _ownFilter ? null : _filter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
@@ -205,11 +228,20 @@ else
     protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings)
     {
         Dictionary<string, object?> query = base.QueryOf(settings);
-        query[ProjectLink.VIEW_QUERY] = settings.Layout == ViewLayout.Board ? ProjectLink.BOARD_VIEW : null;
+        query[ProjectLink.VIEW_QUERY] = settings.Layout switch
+        {
+            ViewLayout.Board => ProjectLink.BOARD_VIEW,
+            ViewLayout.Overview => ProjectLink.OVERVIEW_VIEW,
+            _ => null,
+        };
         return query;
     }
 
     private bool IsBoard => View == ProjectLink.BOARD_VIEW;
+
+    private bool IsOverview => View == ProjectLink.OVERVIEW_VIEW;
+
+    private bool IsList => !IsBoard && !IsOverview;
 
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 
