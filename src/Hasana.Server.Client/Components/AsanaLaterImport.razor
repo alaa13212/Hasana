@@ -1,0 +1,27 @@
+@using Hasana.Application.Import
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-col gap-2">
+    <h3 class="font-medium">@Localizer["AsanaLaterImportHeading"]</h3>
+    <p class="text-muted text-sm">@Localizer["AsanaLaterImportHint"]</p>
+    <ItemList TItem="AsanaProjectView" Items="Waiting" EmptyText="@Localizer["AsanaLaterImportNone"]" ItemKey="project => project.Id" ItemId="@(project => $"later-{project.Id}")">
+        <ItemTemplate Context="project">
+            <span class="list-col-grow min-w-0"><UserText Text="@project.Name"/></span>
+            @if (!project.HasTeam)
+            {
+                <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaImportNoTeamBadge"]</span>
+            }
+            <ActionButton Id="@($"import-{project.Id}")" Class="btn-sm" Text="@Localizer["AsanaLaterImport"]" IsDisabled="!project.HasTeam" OnClick="() => OnImport.InvokeAsync(project)"/>
+        </ItemTemplate>
+    </ItemList>
+</div>
+
+@code {
+    /// <summary>The crawled projects not yet in Hasana.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AsanaProjectView> Waiting { get; set; } = [];
+
+    /// <summary>Runs with the project to import on its own.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<AsanaProjectView> OnImport { get; set; }
+}

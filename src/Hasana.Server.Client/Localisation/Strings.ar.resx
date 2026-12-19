@@ -4152,4 +4152,55 @@
   <data name="ImportLoadKindBulk" xml:space="preserve">
     <value>استيراد كامل</value>
   </data>
+  <data name="RefusalImportClosed" xml:space="preserve">
+    <value>أُغلق الاستيراد، فلا يمكن تغييره.</value>
+  </data>
+  <data name="RefusalBulkNotImported" xml:space="preserve">
+    <value>شغّل الاستيراد الكامل أولًا. لا تُستورد المشاريع منفردة إلا بعده.</value>
+  </data>
+  <data name="RefusalProjectImported" xml:space="preserve">
+    <value>هذا المشروع موجود في Hasana بالفعل.</value>
+  </data>
+  <data name="ImportLoadKindProject" xml:space="preserve">
+    <value>استيراد لاحق</value>
+  </data>
+  <data name="AsanaMappingClosedHint" xml:space="preserve">
+    <value>أُغلق الاستيراد، فلم يعد الربط قابلًا للتغيير.</value>
+  </data>
+  <data name="AsanaTokenDeleted" xml:space="preserve">
+    <value>حُذف الرمز عند إغلاق الاستيراد.</value>
+  </data>
+  <data name="AsanaImportClosedNote" xml:space="preserve">
+    <value>أُغلق الاستيراد، ولن يُستورد شيء بعد الآن.</value>
+  </data>
+  <data name="AsanaLaterImportHeading" xml:space="preserve">
+    <value>استورد مشروعًا منفردًا</value>
+  </data>
+  <data name="AsanaLaterImportHint" xml:space="preserve">
+    <value>يُستورد المشروع الذي جُلب ولم يدخل Hasana بعد من جديد. أما المهمة المستوردة من مشروع آخر فيُضاف هذا المشروع موطنًا آخر لها فقط.</value>
+  </data>
+  <data name="AsanaLaterImportNone" xml:space="preserve">
+    <value>كل مشروع جُلب موجود في Hasana. لإضافة مشروع تم تخطّيه، فعّله أعلاه ثم اجلب البيانات مرة أخرى ثم استورده هنا.</value>
+  </data>
+  <data name="AsanaLaterImport" xml:space="preserve">
+    <value>استورد</value>
+  </data>
+  <data name="AsanaCloseSection" xml:space="preserve">
+    <value>إغلاق الاستيراد</value>
+  </data>
+  <data name="AsanaImportClosed" xml:space="preserve">
+    <value>مغلق</value>
+  </data>
+  <data name="AsanaClosedHint" xml:space="preserve">
+    <value>حُذف الرمز ولا يمكن فتح الاستيراد مرة أخرى. يمكنك مع ذلك تنزيل ما جُلب وحذفه.</value>
+  </data>
+  <data name="AsanaCloseHint" xml:space="preserve">
+    <value>أغلق الاستيراد عند انتهائك من Asana. يحذف الرمز ويجعل هذه الصفحة للقراءة فقط، عدا تنزيل ما جُلب وحذفه.</value>
+  </data>
+  <data name="AsanaCloseImport" xml:space="preserve">
+    <value>أغلق الاستيراد</value>
+  </data>
+  <data name="AsanaCloseMessage" xml:space="preserve">
+    <value>سيُحذف رمز Asana وينتهي الاستيراد نهائيًا. لن يُستورد شيء بعده ولن يتغير شيء، ولا يمكن التراجع عن ذلك. ويمكن تنزيل ما جُلب وحذفه.</value>
+  </data>
 </root>

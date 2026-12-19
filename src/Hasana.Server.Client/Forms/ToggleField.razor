@@ -1,7 +1,7 @@
 @using System.Linq.Expressions
 
 <label class="label max-w-full gap-2 py-1 whitespace-normal" for="@Id">
-    <InputCheckbox id="@Id" class="@($"toggle toggle-primary shrink-0 {Class}")" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+    <InputCheckbox id="@Id" class="@($"toggle toggle-primary shrink-0 {Class}")" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression" disabled="@IsDisabled"/>
     <span class="text-base-content min-w-0 wrap-anywhere">
         @if (IsTypedLabel)
         {
@@ -26,6 +26,10 @@
     /// <summary>Whether the words are ones a person typed, such as a project's name, rather than Hasana's.</summary>
     [Parameter]
     public bool IsTypedLabel { get; set; }
+
+    /// <summary>Whether the toggle shows its value and cannot be changed.</summary>
+    [Parameter]
+    public bool IsDisabled { get; set; }
 
     /// <summary>Extra classes for the switch, such as a smaller size.</summary>
     [Parameter]

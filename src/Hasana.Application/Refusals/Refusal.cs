@@ -744,6 +744,15 @@ public enum Refusal
     /// <summary>There is no trial import to remove.</summary>
     NoTrial,
 
+    /// <summary>The import was closed, which ended it for good.</summary>
+    ImportClosed,
+
+    /// <summary>The bulk import has not run, so no project is imported later.</summary>
+    BulkNotImported,
+
+    /// <summary>The project is already in Hasana.</summary>
+    ProjectImported,
+
     /// <summary>The filter is too large or not a filter.</summary>
     InvalidFilter,
 

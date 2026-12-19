@@ -1,0 +1,73 @@
+# Install Hasana with Docker Compose
+
+Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at the root of the repository runs both and nothing else: a `hasana` service and a `db` service.
+
+## Before you start
+
+- Docker with the Compose plugin.
+- A machine that keeps running, and a place to keep backups. See [Back up Hasana](backups.md).
+- For people other than you to reach Hasana: a name for it and a reverse proxy that serves it over HTTPS. The `hasana` container speaks plain HTTP on port 8080.
+
+## Start it
+
+1. Copy `compose.yaml` to the server, or clone the repository.
+2. Next to it, create a `.env` file that Compose reads:
+
+   ```sh
+   POSTGRES_PASSWORD=pick-a-long-password
+   HASANA_SECRET_KEY=at-least-32-random-characters
+   HASANA_PORT=8080
+   ```
+
+   - `POSTGRES_PASSWORD` is the database password. Without it `compose.yaml` falls back to `hasana`, so set it before the database holds anything. The password is fixed when the `db` volume is first created; changing it later means changing it in PostgreSQL too.
+   - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret and the Asana token. Hasana connects neither until it is set. Keep it with your backups: without it a stored secret cannot be read.
+   - `HASANA_PORT` is the port the host publishes; it defaults to `8080`.
+3. Start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   The `hasana` service waits for the `db` service's health check, migrates the database and then serves pages.
+4. Open `http://localhost:8080` (or your port). A new install offers the setup page, `/setup`: name your organisation, set the time zone, the work week and the default language, create the first workspace admin (you), and optionally connect a [sign-in provider](sign-in-google-workspace.md). Setup works once.
+
+The image is `ghcr.io/alaa13212/hasana:0`: it tracks the major version, so minor and patch releases arrive when you pull and restart. Moving to a new major version is a deliberate edit of the tag in `compose.yaml`.
+
+## Put it behind HTTPS
+
+Point your reverse proxy at the published port. Then:
+
+- Set `Hasana__PublicUrl` to the address people open, such as `https://hasana.example.com`. Behind a proxy that ends TLS, requests reach Hasana as `http`, and AI agents' tokens are bound to this address.
+- A proxy must pass `/mcp`, `/oauth/` and `/.well-known/` along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`.
+- Add the variable under `environment:` of the `hasana` service in `compose.yaml`.
+
+## Configure it
+
+Every setting is an environment variable on the `hasana` service. The [README](../README.md#run-it) lists them all with their defaults: the role of the container, email, Redis, ClamAV malware scanning, upload limits and [file storage](../README.md#file-storage) (local disk, S3-compatible or Azure Blob).
+
+Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and passwords cannot be reset by email.
+
+## Upgrade
+
+1. [Back up](backups.md) the database, then the files.
+2. `docker compose pull && docker compose up -d`.
+
+Migrations run when the container starts. Of several containers that start together, one migrates under a PostgreSQL lock while the others wait.
+
+To migrate on your own schedule, set `Hasana__MigrateOnStart=false` and run `docker compose run --rm hasana migrate` before the upgrade; it applies pending migrations and exits. With automatic migration off, a container still refuses to start on a schema newer than it knows.
+
+**There is no downgrade.** A container older than the database's schema stops with "The database schema is newer than this Hasana release" and changes nothing. To go back, restore the backup you took before upgrading, then run the older image.
+
+## When nobody can sign in
+
+If the sign-in provider fails and nobody can sign in, print a one-time link on the server:
+
+```sh
+docker compose run --rm hasana admin-link you@example.com https://hasana.example.com/
+```
+
+The link signs in the workspace admin with that email (the first workspace admin when you give none) and works once, within an hour. Without the address it prints a path to open on your Hasana address.
+
+## Bigger installs
+
+The same image can run as web containers and worker containers (`Hasana__Role` set to `web` or `worker`; the default `all` does both). Jobs queue in PostgreSQL, so no broker is needed. Set `Hasana__Redis` when you run more than one web container or a separate worker, so live updates reach everyone, and use S3 or Azure Blob storage or a shared folder for files. Web and worker containers must share the same storage settings.

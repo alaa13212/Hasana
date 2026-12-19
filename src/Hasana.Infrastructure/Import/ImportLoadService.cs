@@ -19,6 +19,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         await db.ChangeHoldingImportAsync(async () =>
         {
             db.ChangeTracker.Clear();
+            await db.RequireOpenImportAsync(cancellationToken);
             await RequireReadyAsync(form.Kind, cancellationToken);
             List<ProjectMapping> rows = await ChooseProjectsAsync(form, cancellationToken);
             if (rows.Any(row => row.TeamId is null))
@@ -47,6 +48,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         await db.ChangeHoldingImportAsync(async () =>
         {
             db.ChangeTracker.Clear();
+            await db.RequireOpenImportAsync(cancellationToken);
             if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
                 throw new RefusedException(Refusal.ImportRunning);
 
@@ -74,6 +76,9 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
 
         if (kind == ImportLoadKind.Bulk && await db.Tasks.AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.WorkspaceHasTasks);
+
+        if (kind == ImportLoadKind.Project && !await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Bulk && load.State == ImportLoadState.Finished, cancellationToken))
+            throw new RefusedException(Refusal.BulkNotImported);
     }
 
     private async Task<List<ProjectMapping>> ChooseProjectsAsync(ImportLoadForm form, CancellationToken cancellationToken)
@@ -83,11 +88,17 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             return await OrderedAsync(crawled, cancellationToken);
 
         long[] ids = form.ProjectIds.Distinct().ToArray();
-        if (ids.Length == 0)
+        if (ids.Length == 0 || (form.Kind == ImportLoadKind.Project && ids.Length != 1))
             throw new RefusedException(Refusal.NoImportProjects);
 
         List<ProjectMapping> rows = await OrderedAsync(crawled.Where(row => ids.Contains(row.ProjectId)), cancellationToken);
-        return rows.Count == ids.Length ? rows : throw new RefusedException(Refusal.UnknownAsanaProject);
+        if (rows.Count != ids.Length)
+            throw new RefusedException(Refusal.UnknownAsanaProject);
+
+        if (form.Kind == ImportLoadKind.Project && await db.ImportedProjectIds().ContainsAsync(ids[0], cancellationToken))
+            throw new RefusedException(Refusal.ProjectImported);
+
+        return rows;
     }
 
     private static Task<List<ProjectMapping>> OrderedAsync(IQueryable<ProjectMapping> rows, CancellationToken cancellationToken) =>

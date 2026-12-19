@@ -25,6 +25,8 @@ public sealed class ImportPageTests : LocalisedContextBase
 
     private static readonly ImportLoadView LOAD = new(ImportLoadKind.Trial, ImportLoadState.Finished, 2, 1, new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), null, new ImportAdded(1, 5, 2, 1));
 
+    private static readonly DateTimeOffset CLOSED = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
+
     private static readonly AsanaImportView RUNNING = READY with { Crawl = new CrawlView(CrawlState.Running, 12, 30, 4, null, null, null, true) };
 
     [Theory]
@@ -247,6 +249,93 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         Assert.True(page.Find("#start-bulk").HasAttribute("disabled"));
         Assert.NotNull(page.Find("#import-has-tasks"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void After_the_bulk_import_a_crawled_project_not_yet_in_Hasana_is_imported_on_its_own(string code)
+    {
+        AsanaProjectView later = CRAWLED with { Id = 3, Name = "Old site" };
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED with { IsImported = true }, later], HasBulkImport = true, Load = LOAD with { Kind = ImportLoadKind.Bulk } });
+        Server.Answer<IImportLoadService>(service => service.StartAsync(default!, default));
+
+        Assert.Empty(page.FindAll("#start-trial, #start-bulk, #import-1, #later-1"));
+        page.Find("#import-3").Click();
+
+        System.Text.Json.JsonElement form = Assert.Single(Server.CallsTo<IImportLoadService>(service => service.StartAsync(default!, default))).Arguments[0];
+        Assert.Equal([3L], form.GetProperty("projectIds").EnumerateArray().Select(id => id.GetInt64()));
+        Assert.Equal(nameof(ImportLoadKind.Project), form.GetProperty("kind").GetString());
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_later_import_shows_it_has_nothing_to_import_only_when_every_crawled_project_is_in_Hasana(string code)
+    {
+        IRenderedComponent<ImportPage> everything = Show(code, READY with { Projects = [CRAWLED with { IsImported = true }], HasBulkImport = true, Load = LOAD with { Kind = ImportLoadKind.Bulk } });
+        Assert.Empty(everything.FindAll("#asana-import li, #asana-import button[id^=import-]"));
+        Assert.Contains(code == "ar" ? "كل مشروع جُلب موجود في Hasana" : "Every crawled project is in Hasana", everything.Find("#asana-import").TextContent);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_later_import_of_a_project_with_no_team_is_marked_and_cannot_start(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED with { HasTeam = false }], HasBulkImport = true, Load = LOAD with { Kind = ImportLoadKind.Bulk } });
+
+        Assert.True(page.Find("#import-1").HasAttribute("disabled"));
+        Assert.Single(page.FindAll("#later-1 .badge-warning"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_closes_the_import_after_confirming_when_nothing_runs_and_no_trial_remains(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED] });
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.CloseImportAsync(default), READY with { ClosedAt = CLOSED });
+
+        page.Find("#close-import-confirm").Click();
+
+        Assert.Single(Server.CallsTo<IAsanaImportService>(service => service.CloseImportAsync(default)));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_import_cannot_be_closed_while_a_crawl_or_a_load_runs_or_a_trial_remains(string code)
+    {
+        AsanaImportView[] views =
+        [
+            RUNNING with { CloseRefusal = Refusal.CrawlRunning },
+            READY with { Projects = [CRAWLED], Load = LOAD with { State = ImportLoadState.Running }, CloseRefusal = Refusal.ImportRunning },
+            READY with { Projects = [CRAWLED], Load = LOAD, CloseRefusal = Refusal.TrialLoaded },
+        ];
+
+        foreach (AsanaImportView view in views)
+        {
+            IRenderedComponent<ImportPage> page = Show(code, view);
+
+            Assert.Empty(page.FindAll("#close-import"));
+            Assert.NotNull(page.Find("#close-blocked"));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_closed_import_is_read_only_but_the_Raw_crawl_can_still_be_downloaded_and_deleted(string code)
+    {
+        AsanaImportView closed = READY with { Token = null, ClosedAt = CLOSED, HasBulkImport = true, Projects = [CRAWLED with { IsImported = true }], Load = LOAD with { Kind = ImportLoadKind.Bulk } };
+
+        IRenderedComponent<ImportPage> page = Show(code, closed);
+
+        Assert.NotNull(page.Find("#import-closed"));
+        Assert.NotNull(page.Find("#asana-token-deleted"));
+        Assert.Empty(page.FindAll("#asana-token-form, #start-crawl, #stop-crawl, #choose-100, #start-trial, #start-bulk, #close-import, [id^=import-1], [id^=later-]"));
+        Assert.True(page.Find("#include-1").HasAttribute("disabled"));
+        Assert.NotNull(page.Find("#download-1"));
+        Assert.NotNull(page.Find("#delete-1"));
+        Assert.NotNull(page.Find("#delete-raw-crawl"));
+        AssertFitsAPhone(page);
     }
 
     private static string Plain(string text) => text.Replace("\u2068", "").Replace("\u2069", "");

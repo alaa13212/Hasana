@@ -4152,4 +4152,55 @@
   <data name="ImportLoadKindBulk" xml:space="preserve">
     <value>Bulk import</value>
   </data>
+  <data name="RefusalImportClosed" xml:space="preserve">
+    <value>The import was closed, so it cannot change.</value>
+  </data>
+  <data name="RefusalBulkNotImported" xml:space="preserve">
+    <value>Run the bulk import first. Projects are imported on their own only after it.</value>
+  </data>
+  <data name="RefusalProjectImported" xml:space="preserve">
+    <value>This project is already in Hasana.</value>
+  </data>
+  <data name="ImportLoadKindProject" xml:space="preserve">
+    <value>Later import</value>
+  </data>
+  <data name="AsanaMappingClosedHint" xml:space="preserve">
+    <value>The import was closed, so the mapping can no longer change.</value>
+  </data>
+  <data name="AsanaTokenDeleted" xml:space="preserve">
+    <value>The token was deleted when the import was closed.</value>
+  </data>
+  <data name="AsanaImportClosedNote" xml:space="preserve">
+    <value>The import was closed. Nothing more is imported.</value>
+  </data>
+  <data name="AsanaLaterImportHeading" xml:space="preserve">
+    <value>Import a project on its own</value>
+  </data>
+  <data name="AsanaLaterImportHint" xml:space="preserve">
+    <value>A crawled project not yet in Hasana is imported fresh. A task already imported through another project only gains this project as another home.</value>
+  </data>
+  <data name="AsanaLaterImportNone" xml:space="preserve">
+    <value>Every crawled project is in Hasana. To bring in a skipped project, tick it above, crawl again, then import it here.</value>
+  </data>
+  <data name="AsanaLaterImport" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="AsanaCloseSection" xml:space="preserve">
+    <value>Close the import</value>
+  </data>
+  <data name="AsanaImportClosed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="AsanaClosedHint" xml:space="preserve">
+    <value>The token is deleted and the import can never be opened again. You can still download and delete the Raw crawl.</value>
+  </data>
+  <data name="AsanaCloseHint" xml:space="preserve">
+    <value>Close the import when you are done with Asana. It deletes the token and leaves this page read only, apart from downloading and deleting the Raw crawl.</value>
+  </data>
+  <data name="AsanaCloseImport" xml:space="preserve">
+    <value>Close the import</value>
+  </data>
+  <data name="AsanaCloseMessage" xml:space="preserve">
+    <value>This deletes the Asana token and ends the import for good. Nothing can be imported or changed afterwards, and it cannot be undone. The Raw crawl can still be downloaded and deleted.</value>
+  </data>
 </root>

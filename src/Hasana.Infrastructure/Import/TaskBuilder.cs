@@ -11,16 +11,16 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Builds the rows of crawled tasks, their subtasks and everything on them, adding nothing to the database.</summary>
+/// <summary>Builds the rows of crawled tasks, their subtasks, the reviews of their approvals and everything on them, adding nothing to the database.</summary>
 internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 {
     private const string SECTION_SUBTYPE = "section";
 
     private const string KEPT_BY_ASANA = "asana";
 
-    private const string COMMENT_STORY = "comment";
-
     private readonly List<IWorkRecord> _rows = new();
+
+    private readonly ImportedReview _reviews = new(scope);
 
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
@@ -84,7 +84,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         AddTags(task, node);
         AddLikes(task, json);
         AddFieldValues(task, json);
-        AddComments(task, node);
+        AddComments(new CommentBatch(task, node.Comments, null));
         AddAttachments(task, node);
         return task;
     }
@@ -94,8 +94,17 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         SubtaskSection? section = null;
         int sectionPosition = 0;
         int position = 0;
+        List<TaskNode> approvals = new();
         foreach (TaskNode child in node.Children)
         {
+            if (_reviews.IsMatched(child))
+            {
+                approvals.Add(child);
+                AddApprovalComments(parent, child);
+                AddAttachments(parent, child);
+                continue;
+            }
+
             if (child.Task["resource_subtype"].AsText() == SECTION_SUBTYPE)
             {
                 section = new SubtaskSection { Task = parent, Name = child.Task["name"].AsName(DisplayName.MAX_LENGTH), Position = ++sectionPosition };
@@ -109,6 +118,9 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             subtask.Position = ++position;
             AddSubtasks(subtask, child);
         }
+
+        if (approvals.Count > 0)
+            _rows.AddRange(_reviews.Build(parent, approvals));
     }
 
     private void AddFollowers(TaskItem task, JsonObject json)
@@ -176,13 +188,24 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         return chosen["name"].AsText() is { } name && field.OptionsByName.TryGetValue(name.Trim().ToLowerInvariant(), out long byName) ? byName : null;
     }
 
-    private void AddComments(TaskItem task, TaskNode node)
+    /// <summary>The comments of an approval that its review does not use, on the approval's parent task.</summary>
+    private void AddApprovalComments(TaskItem parent, TaskNode approval)
     {
-        foreach (JsonObject story in node.Stories.RecordsOf().Where(story => story["type"].AsText() == COMMENT_STORY))
+        JsonObject? used = ImportedReview.UsedStory(approval);
+        AddComments(new CommentBatch(parent, approval.Comments.Where(story => !ReferenceEquals(story, used)), ImportedReview.NameOf(approval)));
+    }
+
+    private void AddComments(CommentBatch batch)
+    {
+        (TaskItem task, IEnumerable<JsonObject> stories, string? approval) = batch;
+        foreach (JsonObject story in stories)
         {
             string body = AsanaText.ToMarkdown(story["text"].AsText(), Comment.MAX_BODY_LENGTH);
             if (body.Length == 0)
                 continue;
+
+            if (approval is not null)
+                body = $"**{approval}**\n\n{body}".CutTo(Comment.MAX_BODY_LENGTH);
 
             Comment comment = new() { Task = task, AuthorId = PersonOf(story["created_by"].GidOf()) ?? scope.StarterId, CreatedAt = story["created_at"].AsMoment() ?? scope.Now };
             comment.Write(StoredText.Of(body, markdown));
@@ -232,4 +255,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private static IEnumerable<long> IdsOf(IEnumerable<string?> gids, IReadOnlyDictionary<string, long> known) =>
         gids.OfType<string>().Distinct().Where(known.ContainsKey).Select(gid => known[gid]);
+
+    /// <summary>The comment stories to put on a task, each opening with <paramref name="Approval" /> in bold when it is not null.</summary>
+    private sealed record CommentBatch(TaskItem Task, IEnumerable<JsonObject> Stories, string? Approval);
 }

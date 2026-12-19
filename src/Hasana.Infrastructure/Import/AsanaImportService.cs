@@ -4,6 +4,7 @@ using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Import;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -28,7 +29,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     public async Task<IReadOnlyList<AsanaWorkspace>> GetWorkspacesAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        AsanaImport import = await RequireImportAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
+        AsanaImport import = await RequireOpenAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
         return await ReadWorkspacesAsync(TokenOf(import), cancellationToken);
     }
 
@@ -36,11 +37,13 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     {
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
+        await db.RequireOpenImportAsync(cancellationToken);
         string token = form.Token.Trim();
         string encrypted = secrets.Encrypt(token);
         IReadOnlyList<AsanaWorkspace> workspaces = await ReadWorkspacesAsync(token, cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await db.RequireOpenImportAsync(cancellationToken);
             AsanaImport import = await db.AsanaImports.SingleOrDefaultAsync(cancellationToken) ?? db.AsanaImports.Add(new AsanaImport()).Entity;
             if (import.WorkspaceGid is { } picked && workspaces.All(workspace => workspace.Gid != picked))
             {
@@ -63,14 +66,14 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     public async Task<AsanaImportView> ChooseWorkspaceAsync(AsanaWorkspaceChoice choice, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        AsanaImport read = await RequireImportAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
+        AsanaImport read = await RequireOpenAsync(db.AsanaImports.AsNoTracking(), cancellationToken);
         string token = TokenOf(read);
         AsanaWorkspace workspace = (await ReadWorkspacesAsync(token, cancellationToken)).FirstOrDefault(candidate => candidate.Gid == choice.Gid)
                                    ?? throw new RefusedException(Refusal.AsanaWorkspaceUnseen);
         JsonArray projects = await AskAsync(limit => asana.ReadListAsync(new AsanaRequest(token, AsanaKinds.Of(RawItemKind.Projects).Address(workspace.Gid)), limit), cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
-            AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
+            AsanaImport import = await RequireOpenAsync(db.AsanaImports, cancellationToken);
             RefuseWhileRunning(import);
             await RefuseWhileLoadingAsync(cancellationToken);
             if (import.WorkspaceGid != workspace.Gid)
@@ -98,6 +101,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await db.RequireOpenImportAsync(cancellationToken);
             await RefuseWhileLoadingAsync(cancellationToken);
             AsanaProject project = await db.AsanaProjects.SingleOrDefaultAsync(candidate => candidate.Id == choice.ProjectId, cancellationToken)
                                    ?? throw new RefusedException(Refusal.UnknownAsanaProject);
@@ -115,7 +119,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
-            AsanaImport import = await RequireImportAsync(db.AsanaImports, cancellationToken);
+            AsanaImport import = await RequireOpenAsync(db.AsanaImports, cancellationToken);
             if (import.WorkspaceGid is null)
                 throw new RefusedException(Refusal.AsanaNotReady);
 
@@ -141,6 +145,22 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
             import.End(CrawlState.Stopped, clock.GetUtcNow());
             await items.RemoveUnusedSharedAsync(cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        });
+        return await ViewAsync(cancellationToken);
+    }
+
+    public async Task<AsanaImportView> CloseImportAsync(CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        await db.ChangeHoldingImportAsync(async () =>
+        {
+            AsanaImport import = await RequireOpenAsync(db.AsanaImports, cancellationToken);
+            if (await CloseRefusalAsync(import, cancellationToken) is { } refusal)
+                throw new RefusedException(refusal);
+
+            import.Close(clock.GetUtcNow());
+            await db.InboxItems.Where(item => item.Kind == NoticeKind.MappingAwaitsSignOff || item.Kind == NoticeKind.MappingSentBack).ExecuteDeleteAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
         return await ViewAsync(cancellationToken);
@@ -172,6 +192,24 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
     private static async Task<AsanaImport> RequireImportAsync(IQueryable<AsanaImport> imports, CancellationToken cancellationToken) =>
         await imports.SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.AsanaNotReady);
+
+    private static async Task<AsanaImport> RequireOpenAsync(IQueryable<AsanaImport> imports, CancellationToken cancellationToken)
+    {
+        AsanaImport import = await RequireImportAsync(imports, cancellationToken);
+        return import.IsClosed ? throw new RefusedException(Refusal.ImportClosed) : import;
+    }
+
+    /// <summary>What keeps the import from closing now: the crawl or a load running, or a trial still loaded; null when it can close.</summary>
+    private async Task<Refusal?> CloseRefusalAsync(AsanaImport import, CancellationToken cancellationToken)
+    {
+        if (import.State == CrawlState.Running)
+            return Refusal.CrawlRunning;
+
+        if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
+            return Refusal.ImportRunning;
+
+        return await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Trial && load.State == ImportLoadState.Finished, cancellationToken) ? Refusal.TrialLoaded : null;
+    }
 
     private static void RefuseWhileRunning(AsanaImport import)
     {
@@ -232,14 +270,18 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         int fetched = counts.Values.Sum(count => count.Fetched);
         int waiting = counts.Where(count => !left.Contains(count.Key)).Sum(count => count.Value.Waiting);
 
-        List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, counts.GetValueOrDefault(project.Id))).ToList();
+        HashSet<long> imported = (await db.ImportedProjectIds().ToListAsync(cancellationToken)).ToHashSet();
+        List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, counts.GetValueOrDefault(project.Id)) with { IsImported = imported.Contains(project.Id) }).ToList();
         CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow())
         {
             Refused = await items.Refused(round).CountAsync(cancellationToken),
             HasSharedData = await db.RawItems.Where(AsanaKinds.IS_ZIPPED).AnyAsync(item => item.ProjectId == null && item.IsStored, cancellationToken),
         };
-        return new AsanaImportView(SavedAsanaToken.From(import), AsanaWorkspace.From(import), views, CrawlView.From(import, tally))
+        return new AsanaImportView(import.IsClosed ? null : SavedAsanaToken.From(import), AsanaWorkspace.From(import), views, CrawlView.From(import, tally))
         {
+            ClosedAt = import.ClosedAt,
+            CloseRefusal = import.IsClosed ? null : await CloseRefusalAsync(import, cancellationToken),
+            HasBulkImport = await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Bulk && load.State == ImportLoadState.Finished, cancellationToken),
             Load = await ReadLoadAsync(cancellationToken),
             HasTasks = await db.Tasks.AnyAsync(cancellationToken),
         };
