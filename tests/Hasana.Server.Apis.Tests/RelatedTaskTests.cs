@@ -2,6 +2,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Intake;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
@@ -18,6 +19,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private readonly RecordingChangePublisher _publisher = new();
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _lina = null!;
@@ -32,7 +34,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     /// <summary>Mona works on Art's projects, Lina leads Engineering, Dana is in Engineering, Omar is in no team.</summary>
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Changes(_publisher));
         _art = await _workspace.CreateTeamAsync("Art");
         _engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
@@ -147,7 +149,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
 
         RelatedTasksView seen = await Related(_mona, _release);
         Assert.Equal([soon, later, undated, second, first], seen.Items.Take(5).Select(item => item.Id!.Value));
-        Assert.Equal((null, true, secret, 2, 5), (seen.Items[5].Name, seen.Items[5].IsPrivate, seen.Items[5].Id, seen.CompletedCount, seen.ReadableCount));
+        Assert.Equal((null, true, null, 2, 5), (seen.Items[5].Name, seen.Items[5].IsPrivate, seen.Items[5].Id, seen.CompletedCount, seen.ReadableCount));
         RelatedTasksView outsider = await Related(_omar, _release);
         Assert.Equal((2, 5, null), (outsider.CompletedCount, outsider.ReadableCount, outsider.Items[5].Id));
         RelatedTasksView engineer = await Related(_lina, _release);
@@ -170,7 +172,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         await _mona.AssignTeamAsync(_hero, _engineering);
         await _lina.AssignAsync(_hero, _dana.Id);
         RelatedTaskView forAssignee = Assert.Single((await Related(_dana, _hero)).Items);
-        Assert.Equal((secret, null, true), (forAssignee.Id, forAssignee.Name, forAssignee.IsPrivate));
+        Assert.Equal((null, null, true, true), (forAssignee.Id, forAssignee.Name, forAssignee.IsPrivate, forAssignee.CanRemove));
 
         await UnrelateAsync(_dana, (_hero, secret));
 
@@ -225,6 +227,63 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal([_hero], (await Related(_mona, _release)).Items.Select(item => item.Id!.Value));
         Assert.Empty((await Related(_mona, child)).Items);
         Assert.Contains(await ActivityAsync(_release), entry => entry is { Kind: ActivityKind.RelatedTaskAdded, To: "Sketch the hero" });
+    }
+
+    [Fact]
+    public async Task A_reader_may_take_off_a_link_when_they_may_change_either_task_and_read_the_other()
+    {
+        long engineeringProject = await _lina.CreateProjectAsync("Platform", _engineering);
+        long platform = await _lina.QuickAddAsync(engineeringProject, "Upgrade the renderer");
+        await RelateAsync(_mona, (_hero, platform));
+        await RelateAsync(_mona, (_hero, _release));
+
+        RelatedTasksView seen = await Related(_lina, _hero);
+
+        Assert.Equal([(platform, true), (_release, false)], seen.Items.OrderBy(item => item.Id == platform ? 0 : 1).Select(item => (item.Id!.Value, item.CanRemove)));
+        Assert.DoesNotContain(true, (await Related(_omar, _hero)).Items.Select(item => item.CanRemove));
+        await TestWorkspace.AssertRefusedAsync(Refusal.RelatedTaskChangeNotAllowed, () => UnrelateAsync(_lina, (_hero, _release)));
+
+        await UnrelateAsync(_lina, (_hero, platform));
+
+        Assert.Equal([_release], (await Related(_mona, _hero)).Items.Select(item => item.Id!.Value));
+    }
+
+    [Fact]
+    public async Task Merging_a_duplicate_reaches_the_pages_of_the_tasks_it_moves_links_between()
+    {
+        long duplicate = await _mona.QuickAddAsync(_project, "Draw the hero");
+        await _mona.AssignTeamAsync(duplicate, _engineering);
+        await RelateAsync(_mona, (duplicate, _release));
+        int before = _publisher.Items.Count;
+
+        await _workspace.Server.Api<IIntakeService>(_lina.Browser).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _hero }, Ct);
+
+        Assert.Contains(new LiveItem(LiveItemKind.Task, _release), _publisher.Items.Skip(before));
+    }
+
+    [Fact]
+    public async Task Merging_a_duplicate_keeps_at_most_a_hundred_links_on_the_original()
+    {
+        long duplicate = await _mona.QuickAddAsync(_project, "Draw the hero");
+        await _mona.AssignTeamAsync(duplicate, _engineering);
+        for (int index = 0; index < 60; index++)
+        {
+            await RelateAsync(_mona, (duplicate, await _mona.QuickAddAsync(_project, $"Duplicate part {index}")));
+            await RelateAsync(_mona, (_hero, await _mona.QuickAddAsync(_project, $"Original part {index}")));
+        }
+
+        await _workspace.Server.Api<IIntakeService>(_lina.Browser).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _hero }, Ct);
+
+        Assert.Equal(RelatedTask.MAX_PER_TASK, (await Related(_mona, _hero)).Items.Count);
+        Assert.Empty((await Related(_mona, duplicate)).Items);
+    }
+
+    [Fact]
+    public async Task Suggesting_tasks_for_the_related_operator_lists_tasks_by_name_when_nothing_is_typed()
+    {
+        IReadOnlyList<SearchSuggestion> found = await _workspace.Server.Api<ISearchService>(_mona.Browser).SuggestAsync(new SearchSuggestForm { Operator = SearchOperator.Related }, Ct);
+
+        Assert.Equal(["Ship the spring release", "Sketch the hero"], found.Select(task => task.Name).Order());
     }
 
     [Fact]
@@ -303,7 +362,12 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
 
     private Task RelateAsync(TestWorkspace.Member member, (long TaskId, long RelatedId) link) => Api(member).RelateAsync(new RelateTaskForm { TaskId = link.TaskId, RelatedId = link.RelatedId }, Ct);
 
-    private Task UnrelateAsync(TestWorkspace.Member member, (long TaskId, long RelatedId) link) => Api(member).UnrelateAsync(new RelateTaskForm { TaskId = link.TaskId, RelatedId = link.RelatedId }, Ct);
+    private async Task UnrelateAsync(TestWorkspace.Member member, (long TaskId, long RelatedId) link)
+    {
+        IReadOnlyList<RelatedTaskView> items = (await Related(member, link.TaskId)).Items;
+        RelatedTaskView? found = items.FirstOrDefault(item => item.Id == link.RelatedId) ?? items.FirstOrDefault(item => item.IsPrivate);
+        await Api(member).UnrelateAsync(new UnrelateTaskForm { TaskId = link.TaskId, LinkId = found?.LinkId ?? 0 }, Ct);
+    }
 
     private Task<IReadOnlyList<ActivityView>> ActivityAsync(long taskId) => ActivityForAsync(_workspace.Admin, taskId);
 

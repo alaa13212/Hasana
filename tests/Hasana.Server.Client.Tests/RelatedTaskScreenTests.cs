@@ -23,10 +23,10 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
 
     private static readonly RelatedTasksView RELATED = new(
     [
-        new RelatedTaskView(7, "Rig the cape", WorkStatus.InProgress, DueDate: DUE),
-        new RelatedTaskView(8, "Colour the mask", WorkStatus.ToDo),
-        new RelatedTaskView(9, "Draw the boots", WorkStatus.Done),
-        new RelatedTaskView(10, null),
+        new RelatedTaskView(107, 7, "Rig the cape", WorkStatus.InProgress, DueDate: DUE, CanRemove: true),
+        new RelatedTaskView(108, 8, "Colour the mask", WorkStatus.ToDo, CanRemove: true),
+        new RelatedTaskView(109, 9, "Draw the boots", WorkStatus.Done, CanRemove: true),
+        new RelatedTaskView(110, null, null, CanRemove: true),
     ], 1, 3);
 
     public RelatedTaskScreenTests()
@@ -56,20 +56,37 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         Assert.Contains("Draw the boots", rows[2]);
         Assert.Contains(privateTask, rows[3]);
         Assert.DoesNotContain("button.link", pane.FindAll("#related-tasks .list-row")[3].InnerHtml);
-        Assert.Empty(pane.FindAll("#related-open-10"));
+        Assert.Empty(pane.FindAll("[id^=related-open-1]"));
         AssertFitsAPhone(pane);
     }
 
     [Fact]
     public void A_reader_who_may_not_change_the_task_sees_the_list_without_a_picker_or_remove_buttons()
     {
-        Answer(RELATED, canEdit: false);
+        Answer(new RelatedTasksView([.. RELATED.Items.Select(item => item with { CanRemove = false })], 1, 3), canEdit: false);
 
         IRenderedComponent<TaskPane> pane = OpenPane();
 
         Assert.Equal(4, pane.FindAll("#related-tasks .list-row").Count);
         Assert.Empty(pane.FindAll("#related-picker"));
         Assert.Empty(pane.FindAll("[id^=related-remove-]"));
+    }
+
+    [Fact]
+    public void A_reader_who_may_change_only_a_linked_task_can_take_off_that_link_and_no_other_and_has_no_picker()
+    {
+        Answer(new RelatedTasksView([RELATED.Items[0], RELATED.Items[1] with { CanRemove = false }, RELATED.Items[3] with { CanRemove = false }], 0, 2), canEdit: false);
+
+        IRenderedComponent<TaskPane> pane = OpenPane();
+        pane.Find("#related-remove-107").Click();
+
+        pane.WaitForAssertion(() =>
+        {
+            UnrelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, UnrelateTaskForm>(service => service.UnrelateAsync(default!, default)));
+            Assert.Equal((1L, 107L), (sent.TaskId, sent.LinkId));
+        });
+        Assert.Equal(["related-remove-107"], pane.FindAll("[id^=related-remove-]").Select(button => button.Id!));
+        Assert.Empty(pane.FindAll("#related-picker"));
     }
 
     [Fact]
@@ -125,24 +142,24 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         pane.Find("#related-picker-text").Input("zzz");
         pane.WaitForAssertion(() => Assert.Equal("No task matches “zzz”.", pane.Find("#related-picker-none").TextContent));
 
-        pane.Find("#related-remove-8").Click();
+        pane.Find("#related-remove-108").Click();
         pane.WaitForAssertion(() =>
         {
-            RelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.UnrelateAsync(default!, default)));
-            Assert.Equal((1L, 8L), (sent.TaskId, sent.RelatedId));
-            Assert.Single(pane.FindAll("#related-remove-10"));
+            UnrelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, UnrelateTaskForm>(service => service.UnrelateAsync(default!, default)));
+            Assert.Equal((1L, 108L), (sent.TaskId, sent.LinkId));
+            Assert.Single(pane.FindAll("#related-remove-110"));
         });
     }
 
     [Fact]
-    public void A_private_related_task_with_an_id_can_be_taken_off_by_someone_who_may_change_the_task()
+    public void A_private_related_task_is_taken_off_by_its_link_without_its_id()
     {
-        Answer(new RelatedTasksView([new RelatedTaskView(10, null)], 0, 0), canEdit: true);
+        Answer(new RelatedTasksView([new RelatedTaskView(110, null, null, CanRemove: true)], 0, 0), canEdit: true);
 
         IRenderedComponent<TaskPane> pane = OpenPane();
-        pane.Find("#related-remove-10").Click();
+        pane.Find("#related-remove-110").Click();
 
-        pane.WaitForAssertion(() => Assert.Equal(10, Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.UnrelateAsync(default!, default))).RelatedId));
+        pane.WaitForAssertion(() => Assert.Equal(110, Assert.Single(Server.Sent<IRelatedTaskService, UnrelateTaskForm>(service => service.UnrelateAsync(default!, default))).LinkId));
         Assert.Empty(pane.FindAll("#related-progress"));
     }
 

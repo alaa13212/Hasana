@@ -218,8 +218,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
 
     private async Task ChangeRelatedAsync(long taskId, AgentTaskUpdate update, CancellationToken cancellationToken)
     {
-        foreach (long relatedId in update.RemoveRelatedTaskIds ?? [])
-            await related.UnrelateAsync(new RelateTaskForm { TaskId = taskId, RelatedId = relatedId }, cancellationToken);
+        foreach (long linkId in update.RemoveRelatedLinkIds ?? [])
+            await related.UnrelateAsync(new UnrelateTaskForm { TaskId = taskId, LinkId = linkId }, cancellationToken);
 
         foreach (long relatedId in update.AddRelatedTaskIds ?? [])
             await related.RelateAsync(new RelateTaskForm { TaskId = taskId, RelatedId = relatedId }, cancellationToken);

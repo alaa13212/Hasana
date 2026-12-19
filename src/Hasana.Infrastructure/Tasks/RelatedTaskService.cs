@@ -3,7 +3,6 @@ using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
-using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
@@ -33,17 +32,21 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
         }, cancellationToken);
     }
 
-    public async Task UnrelateAsync(RelateTaskForm form, CancellationToken cancellationToken)
+    public async Task UnrelateAsync(UnrelateTaskForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        long otherId = form.RelatedId!.Value;
-        await changes.ChangeTasksAsync([form.TaskId, otherId], async () =>
+        await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        long? otherId = await db.RelatedTasks.Where(link => link.Id == form.LinkId && link.TaskId == form.TaskId).Select(link => (long?)link.RelatedId).SingleOrDefaultAsync(cancellationToken);
+        if (otherId is null)
+            return;
+
+        await changes.ChangeTasksAsync([form.TaskId, otherId.Value], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            if (!await tasks.CanChangeAsync(task, cancellationToken) && !await MayChangeReadableAsync(otherId, cancellationToken))
+            if (!await tasks.CanChangeAsync(task, cancellationToken) && !await MayChangeReadableAsync(otherId.Value, cancellationToken))
                 throw new RefusedException(Refusal.RelatedTaskChangeNotAllowed);
 
-            await links.UnrelateAsync(task.Id, otherId, cancellationToken);
+            await links.UnrelateAsync(task.Id, otherId.Value, cancellationToken);
         }, cancellationToken);
     }
 
@@ -56,8 +59,7 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
             .Concat(db.TaskAncestors.Where(above => above.AncestorId == task.Id).Select(above => above.TaskId));
         IQueryable<long> related = db.RelatedTasks.Where(link => link.TaskId == task.Id).Select(link => link.RelatedId);
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        return await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(other => other.Id != task.Id && !kin.Contains(other.Id) && !related.Contains(other.Id))
-            .MatchingAll(other => other.NameSearchText, SearchFolding.Terms(query.Text))
+        return await db.Tasks.AsNoTracking().ReadableNamed(scope, query.Text).Where(other => other.Id != task.Id && !kin.Contains(other.Id) && !related.Contains(other.Id))
             .OrderBy(other => other.Name).ThenBy(other => other.Id).Take(RelatableQuery.MAX_COUNT)
             .Select(other => new SearchSuggestion(other.Id, other.Name, readableProjects.Contains(other.ProjectId) ? other.Project.Name : null))
             .ToListAsync(cancellationToken);

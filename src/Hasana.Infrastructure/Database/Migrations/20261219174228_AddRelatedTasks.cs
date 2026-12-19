@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
@@ -15,7 +16,9 @@ internal partial class AddRelatedTasks : Migration
             columns: table => new
             {
                 task_id = table.Column<long>(type: "bigint", nullable: false),
-                related_id = table.Column<long>(type: "bigint", nullable: false)
+                related_id = table.Column<long>(type: "bigint", nullable: false),
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
             },
             constraints: table =>
             {
@@ -33,6 +36,12 @@ internal partial class AddRelatedTasks : Migration
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
             });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_related_tasks_id",
+            table: "related_tasks",
+            column: "id",
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_related_tasks_related_id",

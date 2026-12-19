@@ -125,12 +125,12 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal((0, 1), (seenByMember.CompletedCount, seenByMember.ReadableCount));
         Assert.Equal(("Rig the cape", false), (seenByMember.Items[0].Name, seenByMember.Items[0].IsPrivate));
-        Assert.Equal((null, true, null), (seenByMember.Items[1].Name, seenByMember.Items[1].IsPrivate, seenByMember.Items[1].Status));
+        Assert.Equal((null, true, null, null), (seenByMember.Items[1].Name, seenByMember.Items[1].IsPrivate, seenByMember.Items[1].Status, seenByMember.Items[1].Id));
         Assert.Equal([_task], seenByLead.Items.Select(item => item.Id!.Value));
         CallToolResult refused = await member.CallToolAsync("update_task", Args(new { update = new { taskId = _task, addRelatedTaskIds = new[] { _secretTask } } }), cancellationToken: Ct);
         Assert.Equal("Refused: UnknownTask.", TextOf(refused));
 
-        await member.CallOkAsync("update_task", new { update = new { taskId = _task, removeRelatedTaskIds = new[] { _secretTask, other } } });
+        await member.CallOkAsync("update_task", new { update = new { taskId = _task, removeRelatedLinkIds = seenByMember.Items.Select(item => item.LinkId).ToArray() } });
         Assert.Empty((await lead.ReadAsync<AgentTask>("get_task", new { taskId = _task })).RelatedTasks.Items);
         Assert.Empty((await lead.ReadAsync<AgentTask>("get_task", new { taskId = _secretTask })).RelatedTasks.Items);
     }

@@ -36,10 +36,10 @@
                             <span class="text-muted text-sm">@(related.DueDate is { } due ? due.ToShortDate() : null)</span>
                             <StatusBadge Status="related.Status!.Value" TypeName="@related.StatusName"/>
                         }
-                        @if (Detail.CanEdit && related.Id is { } id)
+                        @if (related.CanRemove)
                         {
-                            <ActionButton Id="@($"related-remove-{id}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close"
-                                          AriaLabel="@Localizer["RemoveRelatedTask", related.Name ?? Localizer["PrivateTask"]]" OnClick="() => UnrelateAsync(id)"/>
+                            <ActionButton Id="@($"related-remove-{related.LinkId}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close"
+                                          AriaLabel="@Localizer["RemoveRelatedTask", related.Name ?? Localizer["PrivateTask"]]" OnClick="() => UnrelateAsync(related.LinkId)"/>
                         }
                     </ItemTemplate>
                 </ItemList>
@@ -75,6 +75,6 @@
     private Task RelateAsync(SearchSuggestion picked) =>
         ActAsync(() => RelatedService.RelateAsync(new RelateTaskForm { TaskId = Detail.Id, RelatedId = picked.Id }, CancellationToken.None));
 
-    private Task UnrelateAsync(long relatedId) =>
-        ActAsync(() => RelatedService.UnrelateAsync(new RelateTaskForm { TaskId = Detail.Id, RelatedId = relatedId }, CancellationToken.None));
+    private Task UnrelateAsync(long linkId) =>
+        ActAsync(() => RelatedService.UnrelateAsync(new UnrelateTaskForm { TaskId = Detail.Id, LinkId = linkId }, CancellationToken.None));
 }

@@ -13,8 +13,8 @@ public interface IRelatedTaskService
     /// </summary>
     Task RelateAsync(RelateTaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Takes the relation of two tasks away, for whoever may change either and read the one it is taken from; tasks that are not related change nothing. Refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.RelatedTaskChangeNotAllowed" />.</summary>
-    Task UnrelateAsync(RelateTaskForm form, CancellationToken cancellationToken);
+    /// <summary>Takes the relation of two tasks away, for whoever may change either and read the task of the form; a link that is gone changes nothing. Refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.RelatedTaskChangeNotAllowed" />.</summary>
+    Task UnrelateAsync(UnrelateTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     At most <see cref="RelatableQuery.MAX_COUNT" /> tasks the caller may read whose name has the typed words, in name order, that the task of the query may be related to:

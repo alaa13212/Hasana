@@ -25,7 +25,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 
     [McpServerTool(Name = "update_task", Title = "Update a task")]
     [Description("Changes a task's name, description, assignee, section, tags, custom field values and Related tasks; what you leave out stays. " +
-                 "addRelatedTaskIds and removeRelatedTaskIds relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
+                 "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
                  "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);

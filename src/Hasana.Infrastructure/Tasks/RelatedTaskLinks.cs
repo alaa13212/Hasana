@@ -44,18 +44,27 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
         await RecordAsync(new LinkChange(ActivityKind.RelatedTaskRemoved, taskId, otherId), cancellationToken);
     }
 
-    public async Task MoveAsync(long fromId, long toId, CancellationToken cancellationToken)
+    public async Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken)
     {
-        List<long> moving = await db.RelatedTasks.Where(link => link.TaskId == fromId).Select(link => link.RelatedId).ToListAsync(cancellationToken);
-        HashSet<long> kept = (await db.RelatedTasks.Where(link => link.TaskId == toId).Select(link => link.RelatedId).ToListAsync(cancellationToken)).ToHashSet();
-        foreach (long otherId in moving)
-        {
-            await UnrelateAsync(fromId, otherId, cancellationToken);
-            if (kept.Count >= RelatedTask.MAX_PER_TASK || kept.Contains(otherId) || await IsKinAsync(toId, otherId, cancellationToken))
-                continue;
+        List<RelatedTask> duplicateLinks = await db.RelatedTasks.Where(link => link.TaskId == duplicateId || link.RelatedId == duplicateId).ToListAsync(cancellationToken);
+        long[] moving = duplicateLinks.Where(link => link.TaskId == duplicateId).Select(link => link.RelatedId).Order().ToArray();
+        if (moving.Length == 0)
+            return;
 
-            kept.Add(otherId);
-            await RelateAsync(toId, otherId, cancellationToken);
+        HashSet<long> kept = (await db.RelatedTasks.Where(link => link.TaskId == originalId).Select(link => link.RelatedId).ToListAsync(cancellationToken)).ToHashSet();
+        HashSet<long> kin = (await db.TaskAncestors.Where(above => (above.TaskId == originalId && moving.Contains(above.AncestorId)) || (above.AncestorId == originalId && moving.Contains(above.TaskId)))
+            .Select(above => above.TaskId == originalId ? above.AncestorId : above.TaskId).ToListAsync(cancellationToken)).ToHashSet();
+        long[] adding = moving.Where(id => id != originalId && !kept.Contains(id) && !kin.Contains(id)).Take(Math.Max(0, RelatedTask.MAX_PER_TASK - kept.Count)).ToArray();
+
+        Dictionary<long, string> names = await NamesAsync([duplicateId, originalId, .. moving], cancellationToken);
+        db.RelatedTasks.RemoveRange(duplicateLinks);
+        foreach (long otherId in moving)
+            Record(new LinkChange(ActivityKind.RelatedTaskRemoved, duplicateId, otherId), names);
+
+        foreach (long otherId in adding)
+        {
+            db.RelatedTasks.AddRange(new RelatedTask { TaskId = originalId, RelatedId = otherId }, new RelatedTask { TaskId = otherId, RelatedId = originalId });
+            Record(new LinkChange(ActivityKind.RelatedTaskAdded, originalId, otherId), names);
         }
     }
 
@@ -71,14 +80,18 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
         taskId == otherId
         || await db.TaskAncestors.AnyAsync(above => (above.TaskId == taskId && above.AncestorId == otherId) || (above.TaskId == otherId && above.AncestorId == taskId), cancellationToken);
 
-    /// <summary>Records <paramref name="change" /> in the activity of both of its tasks, each naming the other.</summary>
-    private async Task RecordAsync(LinkChange change, CancellationToken cancellationToken)
+    /// <summary>Records the change in the activity of both tasks, each naming the other.</summary>
+    private async Task RecordAsync(LinkChange change, CancellationToken cancellationToken) =>
+        Record(change, await NamesAsync([change.TaskId, change.OtherId], cancellationToken));
+
+    private void Record(LinkChange change, Dictionary<long, string> names)
     {
-        Dictionary<long, string> names = await db.Tasks.IgnoreQueryFilters().Where(task => task.Id == change.TaskId || task.Id == change.OtherId)
-            .ToDictionaryAsync(task => task.Id, task => task.Name, cancellationToken);
         activity.RecordAll([change.TaskId], new ActivityChange(change.Kind, To: names[change.OtherId], TargetId: change.OtherId));
         activity.RecordAll([change.OtherId], new ActivityChange(change.Kind, To: names[change.TaskId], TargetId: change.TaskId));
     }
+
+    private Task<Dictionary<long, string>> NamesAsync(long[] taskIds, CancellationToken cancellationToken) =>
+        db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, task => task.Name, cancellationToken);
 
     /// <summary>An addition or removal of the link of two tasks.</summary>
     private readonly record struct LinkChange(ActivityKind Kind, long TaskId, long OtherId);

@@ -13,8 +13,8 @@ public sealed record AgentRelatedTasks(int CompletedCount, int ReadableCount, IR
 {
     /// <summary>The related tasks as <paramref name="view" /> lists them.</summary>
     public static AgentRelatedTasks From(RelatedTasksView view) =>
-        new(view.CompletedCount, view.ReadableCount, view.Items.Select(item => new AgentRelatedTask(item.Id, item.Name, item.IsPrivate, item.Status, item.DueDate)).ToList());
+        new(view.CompletedCount, view.ReadableCount, view.Items.Select(item => new AgentRelatedTask(item.LinkId, item.Id, item.Name, item.IsPrivate, item.Status, item.DueDate)).ToList());
 }
 
-/// <summary>A related task with its id, name, status and Due date; a task the person may not read is <c>IsPrivate</c> and has no name, status or date, and an id only where they may change the task.</summary>
-public sealed record AgentRelatedTask(long? Id, string? Name, bool IsPrivate, WorkStatus? Status = null, DateOnly? DueDate = null);
+/// <summary>A related task with its link id, task id, name, status and Due date; a task the person may not read is <c>IsPrivate</c> and has no task id, name, status or date.</summary>
+public sealed record AgentRelatedTask(long LinkId, long? Id, string? Name, bool IsPrivate, WorkStatus? Status = null, DateOnly? DueDate = null);
