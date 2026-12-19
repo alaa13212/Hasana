@@ -113,6 +113,27 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_Repeat_is_given_on_create_task_read_by_get_task_and_changed_or_stopped_by_update_task()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        long created = (await agent.ReadAsync<CreatedItem>("create_task", new
+        {
+            task = new { projectId = _project, name = "Water the plants", dueDate = "2027-01-15", repeat = new { kind = "Weekly", weekdays = new[] { "Friday" } } },
+        })).Id;
+
+        AgentRepeat? set = (await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat;
+        Assert.Equal((RepeatKind.Weekly, new DateOnly(2027, 1, 15)), (set!.Kind, set.ScheduledDate));
+        Assert.Equal([DayOfWeek.Friday], set.Weekdays);
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = created, repeat = new { kind = "Monthly", interval = 2 } } });
+        AgentRepeat? changed = (await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat;
+        Assert.Equal((RepeatKind.Monthly, 2), (changed!.Kind, changed.Interval));
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = created, repeat = new { } } });
+        Assert.Null((await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat);
+    }
+
+    [Fact]
     public async Task A_connection_that_may_change_does_the_days_work_as_its_person()
     {
         await using McpClient agent = await OpenAsync(_huda);

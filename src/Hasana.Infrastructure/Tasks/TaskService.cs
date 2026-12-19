@@ -112,7 +112,8 @@ internal sealed class TaskService(
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
             task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
-            task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights));
+            task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
+            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, canChange && (task.Repeat is not null || task.CanHaveRepeat));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -287,6 +288,7 @@ internal sealed class TaskService(
             DueDateChange change = task.ChangeDueDate(form.DueDate);
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, change.From.ToIsoDate(), change.To.ToIsoDate(), Reason: reason));
             activity.RecordStartMoved(task, change.Start);
+            activity.RecordRepeatStopped(task, change);
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);
             await notices.ProduceDueDateChangeAsync(task, change, cancellationToken);
         }, cancellationToken);
@@ -315,6 +317,38 @@ internal sealed class TaskService(
             RecordStartChange(task, start);
         }, cancellationToken);
 
+    public async Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        List<long> related = await db.TaskAncestors.Where(link => link.AncestorId == form.TaskId).Select(link => link.TaskId)
+            .Concat(db.TaskAncestors.Where(link => link.TaskId == form.TaskId).Select(link => link.AncestorId)).ToListAsync(cancellationToken);
+        long[] held = [.. related, form.TaskId];
+        await changes.ChangeTasksAsync(held, async () =>
+        {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+            if (form.Pattern is not { } pattern)
+            {
+                StopRepeat(task);
+                return;
+            }
+
+            if (task.IsClosed)
+                throw new RefusedException(Refusal.RepeatOnClosedTask);
+
+            if (task.DueDate is not { } due)
+                throw new RefusedException(Refusal.RepeatNeedsDueDate);
+
+            if (await IsAboveOrBelowRepeatAsync(task.Id, cancellationToken))
+                throw new RefusedException(Refusal.RepeatAboveOrBelow);
+
+            if (task.Repeat is { } current && current.IsSamePattern(pattern))
+                return;
+
+            activity.Record(task, new ActivityChange(ActivityKind.RepeatChanged, task.Repeat?.Kind.ToString(), pattern.Kind.ToString()));
+            task.Repeat = Repeat.Start(pattern, due);
+        }, cancellationToken);
+    }
+
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)
     {
@@ -326,6 +360,20 @@ internal sealed class TaskService(
         long me = session.RequirePersonId();
         return attachments.ToViews(attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
     }
+
+    private void StopRepeat(TaskItem task)
+    {
+        if (task.Repeat is null)
+            return;
+
+        activity.Record(task, new ActivityChange(ActivityKind.RepeatStopped));
+        task.Repeat = null;
+    }
+
+    /// <summary>Whether a task above or below the task with <paramref name="taskId" /> repeats.</summary>
+    private Task<bool> IsAboveOrBelowRepeatAsync(long taskId, CancellationToken cancellationToken) =>
+        db.Tasks.AnyAsync(other => other.Repeat != null && (db.TaskAncestors.Any(link => link.TaskId == taskId && link.AncestorId == other.Id)
+                                                            || db.TaskAncestors.Any(link => link.TaskId == other.Id && link.AncestorId == taskId)), cancellationToken);
 
     private void RecordStartChange(TaskItem task, DateOnly? start)
     {

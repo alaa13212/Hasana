@@ -84,6 +84,13 @@
         ActivityKind.RequestedDateChanged => DateChange("RequestedDate"),
         ActivityKind.DueDateChanged => DueDateChangeSentence(),
         ActivityKind.StartDateChanged => DateChange("StartDate"),
+        ActivityKind.RepeatChanged when Entry.From is null => Words(Localizer["ActivityRepeatSet", Localizer.Name(Enum.Parse<RepeatKind>(Entry.To!))]),
+        ActivityKind.RepeatChanged => Words(Localizer["ActivityRepeatChanged", Localizer.Name(Enum.Parse<RepeatKind>(Entry.From)), Localizer.Name(Enum.Parse<RepeatKind>(Entry.To!))]),
+        ActivityKind.RepeatStopped => Words(Localizer["ActivityRepeatStopped"]),
+        ActivityKind.CreatedByRepeat when Entry.To is null => Words(Localizer["ActivityCreatedByRepeat", Localizer["PrivateTask"]]),
+        ActivityKind.CreatedByRepeat => Localizer.WithUserText("ActivityCreatedByRepeat", Entry.To),
+        ActivityKind.NextCopyCreated when Entry.To is null => Words(Localizer["ActivityNextCopyCreated", Localizer["PrivateTask"]]),
+        ActivityKind.NextCopyCreated => Localizer.WithUserText("ActivityNextCopyCreated", Entry.To),
         ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };

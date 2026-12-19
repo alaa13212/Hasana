@@ -94,4 +94,6 @@ public enum IconName
     LayoutList,
 
     LayoutBoard,
+
+    Repeat,
 }

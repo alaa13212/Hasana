@@ -555,6 +555,24 @@ public enum Refusal
     /// <summary>A Start date was set after the task's Due date.</summary>
     StartDateAfterDueDate,
 
+    /// <summary>A Repeat was set on a task with no Due date to schedule from.</summary>
+    RepeatNeedsDueDate,
+
+    /// <summary>A Repeat was set on a task above or below a task that already repeats.</summary>
+    RepeatAboveOrBelow,
+
+    /// <summary>A Repeat was set on a task that is already closed.</summary>
+    RepeatOnClosedTask,
+
+    /// <summary>A weekly or custom weekly Repeat names no weekday.</summary>
+    RepeatNeedsWeekdays,
+
+    /// <summary>A Repeat's interval is not a whole number from 1 up to the most allowed.</summary>
+    InvalidRepeatInterval,
+
+    /// <summary>A Repeat's kind or unit is not one Hasana knows.</summary>
+    UnknownRepeatKind,
+
     /// <summary>Only the team's lead or a lead of a team above may change its policies.</summary>
     TeamPolicyChangeNotAllowed,
 

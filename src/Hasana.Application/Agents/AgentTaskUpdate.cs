@@ -12,4 +12,5 @@ public sealed record AgentTaskUpdate(
     long? SectionId = null,
     IReadOnlyList<string>? AddTags = null,
     IReadOnlyList<string>? RemoveTags = null,
-    IReadOnlyList<AgentFieldChange>? Fields = null);
+    IReadOnlyList<AgentFieldChange>? Fields = null,
+    AgentRepeat? Repeat = null);

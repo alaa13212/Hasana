@@ -223,6 +223,7 @@ internal sealed class TaskHands(
         {
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, applied.From.ToIsoDate(), applied.To.ToIsoDate()));
             activity.RecordStartMoved(task, applied.Start);
+            activity.RecordRepeatStopped(task, applied);
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);
         }
 

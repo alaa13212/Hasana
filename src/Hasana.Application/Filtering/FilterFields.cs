@@ -21,7 +21,7 @@ public static class FilterFields
         FilterField.Name or FilterField.Description => TEXT,
         FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.ManualPushCount => NUMBER,
         FilterField.DueDate or FilterField.StartDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
-        FilterField.Late or FilterField.StaleApprovals => FLAG,
+        FilterField.Late or FilterField.StaleApprovals or FilterField.Repeats => FLAG,
         FilterField.Status => new(FilterFieldKind.Fixed, FilterValueType.Status),
         FilterField.ReviewState => new(FilterFieldKind.Fixed, FilterValueType.ReviewState),
         FilterField.DueVersusRequested => new(FilterFieldKind.Fixed, FilterValueType.DueVersusRequested),

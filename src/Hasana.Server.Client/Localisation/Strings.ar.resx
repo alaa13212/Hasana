@@ -4389,4 +4389,130 @@
   <data name="ShowProjectFields" xml:space="preserve">
     <value>إظهار حقول {0}</value>
   </data>
+  <data name="Repeat" xml:space="preserve">
+    <value>التكرار</value>
+  </data>
+  <data name="ChangeRepeat" xml:space="preserve">
+    <value>تكرار هذه المهمة</value>
+  </data>
+  <data name="NoRepeat" xml:space="preserve">
+    <value>لا تتكرر</value>
+  </data>
+  <data name="RepeatPattern" xml:space="preserve">
+    <value>كم مرة</value>
+  </data>
+  <data name="RepeatUnit" xml:space="preserve">
+    <value>الوحدة</value>
+  </data>
+  <data name="RepeatInterval" xml:space="preserve">
+    <value>كل</value>
+  </data>
+  <data name="RepeatWeekdays" xml:space="preserve">
+    <value>في هذه الأيام</value>
+  </data>
+  <data name="RepeatKindWorkingDays" xml:space="preserve">
+    <value>كل يوم عمل</value>
+  </data>
+  <data name="RepeatKindWeekly" xml:space="preserve">
+    <value>أسبوعيًا في أيام محددة</value>
+  </data>
+  <data name="RepeatKindMonthly" xml:space="preserve">
+    <value>شهريًا في نفس التاريخ</value>
+  </data>
+  <data name="RepeatKindMonthlyWeekday" xml:space="preserve">
+    <value>شهريًا في نفس يوم الأسبوع</value>
+  </data>
+  <data name="RepeatKindYearly" xml:space="preserve">
+    <value>سنويًا</value>
+  </data>
+  <data name="RepeatKindAfterCompletion" xml:space="preserve">
+    <value>بعد عدد من الأيام من إنجازها</value>
+  </data>
+  <data name="RepeatKindCustom" xml:space="preserve">
+    <value>مخصص</value>
+  </data>
+  <data name="RepeatUnitDay" xml:space="preserve">
+    <value>أيام</value>
+  </data>
+  <data name="RepeatUnitWeek" xml:space="preserve">
+    <value>أسابيع</value>
+  </data>
+  <data name="RepeatUnitMonth" xml:space="preserve">
+    <value>أشهر</value>
+  </data>
+  <data name="RepeatUnitYear" xml:space="preserve">
+    <value>سنوات</value>
+  </data>
+  <data name="RepeatEveryWorkingDay" xml:space="preserve">
+    <value>كل يوم عمل</value>
+  </data>
+  <data name="RepeatEveryDay" xml:space="preserve">
+    <value>كل يوم</value>
+  </data>
+  <data name="RepeatEveryWeek" xml:space="preserve">
+    <value>كل أسبوع</value>
+  </data>
+  <data name="RepeatEveryMonth" xml:space="preserve">
+    <value>كل شهر</value>
+  </data>
+  <data name="RepeatEveryYear" xml:space="preserve">
+    <value>كل سنة</value>
+  </data>
+  <data name="RepeatEveryNDays" xml:space="preserve">
+    <value>كل {0} يوم</value>
+  </data>
+  <data name="RepeatEveryNWeeks" xml:space="preserve">
+    <value>كل {0} أسبوع</value>
+  </data>
+  <data name="RepeatEveryNMonths" xml:space="preserve">
+    <value>كل {0} شهر</value>
+  </data>
+  <data name="RepeatEveryNYears" xml:space="preserve">
+    <value>كل {0} سنة</value>
+  </data>
+  <data name="RepeatWithDays" xml:space="preserve">
+    <value>{0} في {1}</value>
+  </data>
+  <data name="RepeatOnSameWeekday" xml:space="preserve">
+    <value>{0} في نفس يوم الأسبوع</value>
+  </data>
+  <data name="RepeatAfterCompletion" xml:space="preserve">
+    <value>بعد {0} يوم من إنجازها</value>
+  </data>
+  <data name="ActivityRepeatSet" xml:space="preserve">
+    <value>عيّن التكرار إلى «{0}»</value>
+  </data>
+  <data name="ActivityRepeatChanged" xml:space="preserve">
+    <value>غيّر التكرار من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="ActivityRepeatStopped" xml:space="preserve">
+    <value>أوقف التكرار</value>
+  </data>
+  <data name="ActivityCreatedByRepeat" xml:space="preserve">
+    <value>أنشأ المهمة بالتكرار من «{0}»</value>
+  </data>
+  <data name="ActivityNextCopyCreated" xml:space="preserve">
+    <value>أنشأ النسخة التالية «{0}»</value>
+  </data>
+  <data name="RefusalRepeatNeedsDueDate" xml:space="preserve">
+    <value>يحتاج التكرار إلى تاريخ استحقاق يبدأ منه الجدول.</value>
+  </data>
+  <data name="RefusalRepeatAboveOrBelow" xml:space="preserve">
+    <value>مهمة فوق هذه المهمة أو تحتها تتكرر بالفعل، ولا تتداخل النسخ أبدًا.</value>
+  </data>
+  <data name="RefusalRepeatOnClosedTask" xml:space="preserve">
+    <value>لا يمكن تكرار مهمة مغلقة.</value>
+  </data>
+  <data name="RefusalRepeatNeedsWeekdays" xml:space="preserve">
+    <value>اختر يومًا واحدًا على الأقل من أيام الأسبوع.</value>
+  </data>
+  <data name="RefusalInvalidRepeatInterval" xml:space="preserve">
+    <value>يجب أن تكون الفترة عددًا صحيحًا من 1 إلى 365.</value>
+  </data>
+  <data name="RefusalUnknownRepeatKind" xml:space="preserve">
+    <value>اختر كيف تتكرر المهمة.</value>
+  </data>
+  <data name="FilterFieldRepeats" xml:space="preserve">
+    <value>متكررة</value>
+  </data>
 </root>

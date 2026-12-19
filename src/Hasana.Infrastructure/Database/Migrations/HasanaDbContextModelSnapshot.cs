@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219085629_AddStartDate";
+    public override string LastMigrationId => "20261219135514_AddRepeat";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3165,6 +3165,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("TriageTargetRemindedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("triage_target_reminded_at");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Repeat", "Hasana.Domain.Tasks.TaskItem.Repeat#Repeat", b1 =>
+                    {
+                        b1.Property<int>("Anchor")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_anchor");
+
+                        b1.Property<int>("Interval")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_interval");
+
+                        b1.Property<int>("Kind")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_kind");
+
+                        b1.Property<DateOnly>("ScheduledDate")
+                            .HasColumnType("date")
+                            .HasColumnName("repeat_scheduled_date");
+
+                        b1.Property<int>("Unit")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_unit");
+
+                        b1.PrimitiveCollection<int[]>("Weekdays")
+                            .IsRequired()
+                            .HasColumnType("integer[]")
+                            .HasColumnName("repeat_weekdays");
+                    });
 
                 b.HasKey("Id")
                     .HasName("pk_tasks");

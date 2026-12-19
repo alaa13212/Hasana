@@ -158,4 +158,16 @@ public enum ActivityKind
 
     /// <summary>The Start date changed, from and to ISO dates.</summary>
     StartDateChanged,
+
+    /// <summary>The Repeat was set or changed, from the kind it had (none when it was set) to the kind it has.</summary>
+    RepeatChanged,
+
+    /// <summary>The Repeat was stopped.</summary>
+    RepeatStopped,
+
+    /// <summary>The task was made by the Repeat of an earlier task, with that task's name as the to value and its id as the target id.</summary>
+    CreatedByRepeat,
+
+    /// <summary>The task's completion made its next copy, with the copy's name as the to value and its id as the target id.</summary>
+    NextCopyCreated,
 }
