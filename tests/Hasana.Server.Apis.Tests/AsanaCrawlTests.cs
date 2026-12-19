@@ -307,7 +307,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_list_Asana_rejects_fails_the_crawl_instead_of_leaving_it_out()
     {
         await ReadyAsync();
-        Asana.Rejected["projects/1001/tasks"] = true;
+        Asana.Errors["projects/1001/tasks"] = HttpStatusCode.BadRequest;
         await Import.StartCrawlAsync(Ct);
 
         AsanaImportView failed = await UntilAsync(CrawlState.Failed, TimeSpan.FromMinutes(30));
@@ -319,7 +319,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_workspace_without_teams_is_crawled_all_the_same()
     {
         await ReadyAsync();
-        Asana.Rejected["workspaces/100/teams"] = true;
+        Asana.Errors["workspaces/100/teams"] = HttpStatusCode.BadRequest;
         await Import.StartCrawlAsync(Ct);
 
         await UntilAsync(CrawlState.Finished);
@@ -448,7 +448,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task What_Asana_does_not_share_is_counted_shown_and_told()
     {
         await ReadyAsync();
-        Asana.Forbidden["projects/1002"] = true;
+        Asana.Errors["projects/1002"] = HttpStatusCode.Forbidden;
         await Import.StartCrawlAsync(Ct);
 
         AsanaImportView done = await UntilAsync(CrawlState.Finished);
@@ -487,6 +487,34 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(2, done.Crawl.RefusedItems);
         Assert.DoesNotContain("shared/portfolios/4002/items.json", (await ZipAsync("Spring release")).Keys);
+    }
+
+    [Fact]
+    public async Task Portfolios_holding_each_other_are_each_read_once()
+    {
+        await ReadyAsync();
+        Asana.Changed["portfolios/4002/items"] = """{"data":[{"gid":"4001","resource_type":"portfolio","name":"Launches"}]}""";
+        Asana.Changed["portfolios/4001"] = """{"data":{"gid":"4001","resource_type":"portfolio","name":"Launches"}}""";
+        await Import.StartCrawlAsync(Ct);
+
+        await UntilAsync(CrawlState.Finished);
+
+        foreach (string path in new[] { "portfolios/4001", "portfolios/4001/items", "portfolios/4002", "portfolios/4002/items" })
+            Assert.Equal(1, Asana.TimesAsked(path));
+    }
+
+    [Fact]
+    public async Task Crawling_again_after_a_finished_crawl_reads_the_portfolios_again()
+    {
+        await ReadyAsync();
+        await Import.StartCrawlAsync(Ct);
+        await UntilAsync(CrawlState.Finished);
+
+        await Import.StartCrawlAsync(Ct);
+        await UntilAsync(CrawlState.Finished);
+
+        foreach (string path in new[] { "workspaces/100/portfolios", "portfolios/4001/items", "memberships/4001", "portfolios/4002", "portfolios/4002/items" })
+            Assert.Equal(2, Asana.TimesAsked(path));
     }
 
     [Fact]

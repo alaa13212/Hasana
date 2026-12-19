@@ -34,12 +34,6 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
 
-    /// <summary>The paths Asana answers with a bad-request reply.</summary>
-    public ConcurrentDictionary<string, bool> Rejected { get; } = new();
-
-    /// <summary>The paths Asana will not show to any token.</summary>
-    public ConcurrentDictionary<string, bool> Forbidden { get; } = new();
-
     /// <summary>The paths Asana answers with an error reply, by the status of the reply.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
 
@@ -67,8 +61,6 @@ internal sealed class FakeAsana : HttpMessageHandler
         _asked.Clear();
         Used.Clear();
         Changed.Clear();
-        Rejected.Clear();
-        Forbidden.Clear();
         Errors.Clear();
         _gates.Clear();
         IsDown = false;
@@ -145,14 +137,10 @@ internal sealed class FakeAsana : HttpMessageHandler
             return limited;
         }
 
-        if (Rejected.ContainsKey(asked))
-            return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
-        if (Forbidden.ContainsKey(asked))
-            return Reply(HttpStatusCode.Forbidden, """{"errors":[]}""");
-        if (Changed.TryGetValue(page, out string? changed))
-            return Reply(HttpStatusCode.OK, changed);
         if (Errors.TryGetValue(asked, out HttpStatusCode error))
             return Reply(error, """{"errors":[]}""");
+        if (Changed.TryGetValue(page, out string? changed))
+            return Reply(HttpStatusCode.OK, changed);
         if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
 

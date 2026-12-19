@@ -30,7 +30,7 @@ public enum RawItemKind
     /// <summary>The content of an attached file.</summary>
     File,
 
-    /// <summary>The portfolios the token is listed.</summary>
+    /// <summary>The portfolios Asana lists to the token.</summary>
     Portfolios,
 
     /// <summary>A portfolio another one holds.</summary>

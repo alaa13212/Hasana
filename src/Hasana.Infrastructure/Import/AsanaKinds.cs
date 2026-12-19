@@ -41,7 +41,7 @@ internal static class AsanaKinds
     private static readonly AsanaKind[] ALL =
     [
         new(RawItemKind.Projects, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/projects", "name,archived")) { ZipPath = _ => "shared/projects.json" },
-        new(RawItemKind.Teams, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/teams", "name,description,visibility")) { ZipPath = _ => "shared/teams.json", IsOptional = true },
+        new(RawItemKind.Teams, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/teams", "name,description,visibility")) { ZipPath = _ => "shared/teams.json", WhenRefused = WhenRefused.LeaveOut },
         new(RawItemKind.Users, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users?workspace={gid}", "name,email,photo")) { ZipPath = _ => "shared/users.json" },
         new(RawItemKind.WorkspaceMemberships, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/workspace_memberships", "user.name,is_active,is_guest,is_admin"))
             { ZipPath = _ => "shared/workspace_memberships.json" },
@@ -52,7 +52,7 @@ internal static class AsanaKinds
         {
             ZipPath = _ => "shared/portfolios.json",
             Find = portfolios => portfolios.SelectMany(portfolio => FoundInPortfolio(portfolio.GidOf()!)),
-            IsNoneWhenRefused = true,
+            WhenRefused = WhenRefused.StoreEmpty,
         },
         new(RawItemKind.Project, AsanaScope.Project, AsanaReading.Record, gid => Fields($"projects/{gid}", PROJECT_FIELDS)) { ZipPath = _ => "project.json" },
         new(RawItemKind.Sections, AsanaScope.Project, AsanaReading.List, gid => Fields($"projects/{gid}/sections", "name,created_at")) { ZipPath = _ => "sections.json" },
@@ -103,7 +103,7 @@ internal static class AsanaKinds
     /// <summary>What there is to read about a portfolio besides its record.</summary>
     private static IEnumerable<FoundItem> FoundInPortfolio(string gid) => [Of(RawItemKind.PortfolioItems).ItemOf(gid), Of(RawItemKind.PortfolioMembers).ItemOf(gid)];
 
-    /// <summary>What there is to read about each portfolio a portfolio holds, its record among it since the list of portfolios may lack it.</summary>
+    /// <summary>What there is to read about each portfolio a portfolio holds, its record among it.</summary>
     private static IEnumerable<FoundItem> FoundInPortfolioItems(IEnumerable<JsonObject> items) => items
         .Where(item => item["resource_type"].AsText() == PORTFOLIO_TYPE)
         .Select(item => item.GidOf()!)
