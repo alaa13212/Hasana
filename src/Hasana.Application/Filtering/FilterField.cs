@@ -66,6 +66,9 @@ public enum FilterField
     /// <summary>The Start date.</summary>
     StartDate,
 
+    /// <summary>Whether the task repeats.</summary>
+    Repeats,
+
     /// <summary>The Original due date.</summary>
     OriginalDueDate,
 

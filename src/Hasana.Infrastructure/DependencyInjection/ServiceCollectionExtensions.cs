@@ -64,6 +64,7 @@ using Hasana.Infrastructure.Settings;
 using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Repeats;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Visibility;
 using Hasana.Infrastructure.RichText;
@@ -173,6 +174,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IReviewFollowUp, ReviewFollowUp>();
+        services.AddScoped<IRepeatCopies, RepeatCopies>();
         services.AddScoped<IDecisionRequestService, DecisionRequestService>();
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<IDescriptionHistory, DescriptionHistory>();

@@ -30,6 +30,6 @@ internal sealed class DeletionRights(HasanaDbContext db, ITeamRights teams, ICur
         if (task.RequesterId is { } requesterId)
             return requesterId == personId;
 
-        return await db.TaskActivities.AnyAsync(entry => entry.TaskId == task.Id && entry.Kind == ActivityKind.Created && entry.ActorId == personId, cancellationToken);
+        return await db.TaskActivities.AnyAsync(entry => entry.TaskId == task.Id && (entry.Kind == ActivityKind.Created || entry.Kind == ActivityKind.CreatedByRepeat) && entry.ActorId == personId, cancellationToken);
     }
 }

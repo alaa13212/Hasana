@@ -73,6 +73,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The day the task's work is planned to begin; null when none is set, and always null while <see cref="DueDate" /> is.</summary>
     public DateOnly? StartDate { get; set; }
 
+    /// <summary>How the task repeats when it is completed; null for a task that does not repeat, and always null while <see cref="DueDate" /> is.</summary>
+    public Repeat? Repeat { get; set; }
+
     /// <summary>The first Due date the team committed to, kept across manual pushes and hand-offs; null while no Due date was ever set.</summary>
     public DateOnly? OriginalDueDate { get; set; }
 
@@ -168,6 +171,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>Whether the task may carry a Start date: it has a committed Due date and is not waiting in Intake.</summary>
     public bool CanHaveStartDate => DueDate is not null && !IsInIntake;
+
+    /// <summary>Whether the task may be given a Repeat: it is open and has a Due date to schedule from.</summary>
+    public bool CanHaveRepeat => !IsClosed && DueDate is not null;
 
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
@@ -295,7 +301,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         bool shouldTellRequester = RequesterId is not null && dueDate != RequestedDate && (dueDate != from || from is null);
         DateMove start = StartMovedBy(from, dueDate);
         StartDate = start.To;
-        return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester) { Start = start };
+        return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester) { Start = start, DidStopRepeat = StopRepeatWithoutDueDate() };
     }
 
     /// <summary>Changes or clears the Due date by hand, incrementing <see cref="ManualPushCount" /> when moved later.</summary>
@@ -311,7 +317,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         DueDate = dueDate;
         DateMove start = StartMovedBy(from, dueDate);
         StartDate = start.To;
-        return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null) { Start = start };
+        return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null)
+        {
+            Start = start,
+            DidStopRepeat = StopRepeatWithoutDueDate(),
+        };
     }
 
     /// <summary>
@@ -327,6 +337,36 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
         bool didPassRequested = DidPassRequested(from, DueDate);
         return new DueDateChange(from, DueDate, didPassRequested, didPassRequested && RequesterId is not null);
+    }
+
+    /// <summary>
+    ///     A new open task as the task's next copy, its dates <paramref name="days" /> later and made at <paramref name="now" />: it keeps the name,
+    ///     description, Requester, assignee and project, and nothing of the task's comments, Reviews, Decisions, subtasks or Suggested assignee.
+    /// </summary>
+    public TaskItem CopyShiftedBy(int days, DateTimeOffset now)
+    {
+        TaskItem copy = new()
+        {
+            ProjectId = ProjectId,
+            Name = Name,
+            Description = Description,
+            Status = WorkStatus.ToDo,
+            CreatedAt = now,
+            RequestedDate = RequestedDate?.AddDays(days),
+            DueDate = DueDate?.AddDays(days),
+            StartDate = StartDate?.AddDays(days),
+            RequesterId = RequesterId,
+            AssigneeId = AssigneeId,
+            AssigneeTeamId = AssigneeTeamId,
+            AssignedAt = AssigneeId is null ? null : now,
+            SearchText = SearchText,
+            NameSearchText = NameSearchText,
+        };
+        copy.OriginalDueDate = copy.DueDate;
+        if (copy.IsInIntake)
+            copy.EnterIntake(now);
+
+        return copy;
     }
 
     public void Describe(StoredText description) => Description = description.Value;
@@ -348,6 +388,15 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             return new DateMove(start, null);
 
         return due < start && from is { } was ? new DateMove(start, start.AddDays(due.DayNumber - was.DayNumber)) : new DateMove(start, start);
+    }
+
+    private bool StopRepeatWithoutDueDate()
+    {
+        if (DueDate is not null || Repeat is null)
+            return false;
+
+        Repeat = null;
+        return true;
     }
 
     private bool DidPassRequested(DateOnly? from, DateOnly? to) =>

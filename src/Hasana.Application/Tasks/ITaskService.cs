@@ -76,4 +76,10 @@ public interface ITaskService
 
     /// <summary>Sets, changes or clears an open task's Start date under the Due date's right; it needs a Due date it falls on or before, and no task waiting in Intake has one.</summary>
     Task ChangeStartDateAsync(TaskDateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Sets, changes or, with no kind, stops an open task's Repeat for whoever may change the task; refuses with <see cref="Refusal.RepeatNeedsDueDate" />,
+    ///     <see cref="Refusal.RepeatAboveOrBelow" /> or <see cref="Refusal.RepeatOnClosedTask" />.
+    /// </summary>
+    Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken);
 }

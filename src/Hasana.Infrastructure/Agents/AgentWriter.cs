@@ -32,6 +32,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             if (task.StartDate is not null)
                 await tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = id, Date = task.StartDate }, cancellationToken);
 
+            if (task.Repeat?.Kind is not null)
+                await tasks.ChangeRepeatAsync(task.Repeat.ToForm(id), cancellationToken);
+
             AttachmentPlace place = new() { TaskId = id };
             await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
             await attachments.StoreAsync(place, files, cancellationToken);
@@ -97,6 +100,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
 
             if (move is not null)
                 await homes.MoveTaskAsync(move, cancellationToken);
+
+            if (update.Repeat is { } repeat)
+                await tasks.ChangeRepeatAsync(repeat.ToForm(task.Id), cancellationToken);
 
             await ChangeTagsAsync(task, update, cancellationToken);
             await ChangeRelatedAsync(task.Id, update, cancellationToken);

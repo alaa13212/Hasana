@@ -200,6 +200,7 @@
                     }
                 </PageSection>
                 <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
+                <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
                 <TaskProjects Detail="task" OnChanged="ReloadPaneAsync"/>
                 @if (Decided is [_, ..] decided)
                 {

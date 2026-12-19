@@ -11,7 +11,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 {
     [McpServerTool(Name = "create_task", Title = "Create a task", UseStructuredContent = true)]
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
-                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. Give dueDate, and a startDate on or before it, to plan the dates as the app does. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
+                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. Give dueDate, and a startDate on or before it, to plan the dates as the app does; give repeat (a kind such as Weekly with weekdays, or Monthly with an interval) to make the task repeat from its dueDate, which a repeat needs. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
                  "under the size limit and the malware scan of the app.")]
     public async Task<CreatedItem> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => new(await writer.CreateTaskAsync(task, cancellationToken));
 
@@ -24,7 +24,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task MoveSubtaskAsync(AgentSubtaskMove move, CancellationToken cancellationToken) => writer.MoveSubtaskAsync(move, cancellationToken);
 
     [McpServerTool(Name = "update_task", Title = "Update a task")]
-    [Description("Changes a task's name, description, assignee, section, tags, custom field values and Related tasks; what you leave out stays. " +
+    [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it) and Related tasks; what you leave out stays. " +
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
                  "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]

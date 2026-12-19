@@ -3,7 +3,8 @@ namespace Hasana.Domain.Calendar;
 /// <summary>Working days in the organisation's work week and time zone.</summary>
 public sealed class WorkingCalendar
 {
-    private const int DAYS_IN_WEEK = 7;
+    /// <summary>The days in a week.</summary>
+    public const int DAYS_IN_WEEK = 7;
 
     private readonly TimeProvider _clock;
     private readonly HashSet<DayOfWeek> _workWeek;

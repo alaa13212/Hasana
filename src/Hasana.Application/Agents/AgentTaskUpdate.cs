@@ -14,4 +14,5 @@ public sealed record AgentTaskUpdate(
     IReadOnlyList<string>? RemoveTags = null,
     IReadOnlyList<AgentFieldChange>? Fields = null,
     IReadOnlyList<long>? AddRelatedTaskIds = null,
-    IReadOnlyList<long>? RemoveRelatedLinkIds = null);
+    IReadOnlyList<long>? RemoveRelatedLinkIds = null,
+    AgentRepeat? Repeat = null);

@@ -13,6 +13,13 @@ internal static class ActivityLogExtensions
             activity.Record(task, entry);
     }
 
+    /// <summary>Records on <paramref name="task" /> that clearing its Due date stopped its Repeat, when it did.</summary>
+    public static void RecordRepeatStopped(this IActivityLog activity, TaskItem task, DueDateChange change)
+    {
+        if (change.DidStopRepeat)
+            activity.Record(task, new ActivityChange(ActivityKind.RepeatStopped));
+    }
+
     /// <summary>Records on <paramref name="task" /> that its Start date moved by <paramref name="move" />, when it did.</summary>
     public static void RecordStartMoved(this IActivityLog activity, TaskItem task, DateMove move)
     {

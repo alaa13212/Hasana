@@ -43,7 +43,8 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             (detail.Attachments ?? []).Select(AgentAttachment.From).ToList(),
             (detail.Review?.Deliverables ?? []).Select(ToDeliverable).ToList(),
             await ReadCommentsAsync(detail, cancellationToken),
-            AgentRelatedTasks.From(detail.RelatedTasks ?? RelatedTasksView.None));
+            AgentRelatedTasks.From(detail.RelatedTasks ?? RelatedTasksView.None),
+            AgentRepeat.From(detail.Repeat));
     }
 
     public async Task<AgentProject> GetProjectAsync(long projectId, CancellationToken cancellationToken)

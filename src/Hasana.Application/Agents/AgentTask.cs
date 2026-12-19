@@ -32,4 +32,5 @@ public sealed record AgentTask(
     IReadOnlyList<AgentAttachment> Attachments,
     IReadOnlyList<AgentDeliverable> Review,
     IReadOnlyList<AgentComment> Comments,
-    AgentRelatedTasks RelatedTasks);
+    AgentRelatedTasks RelatedTasks,
+    AgentRepeat? Repeat = null);

@@ -1,0 +1,71 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject ITaskService TaskService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Detail.CanEditRepeat || Detail.Repeat is not null)
+{
+    <PageSection Heading="@Localizer["Repeat"]" HeadingLevel="3" Class="task-property">
+        @if (Detail.CanEditRepeat)
+        {
+            <FormDialog Id="change-repeat" Title="@Localizer["ChangeRepeat"]" ButtonClass="btn-ghost btn-sm property-button" Model="_form"
+                        Send="form => TaskService.ChangeRepeatAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                <ButtonContent>
+                    <Icon Name="IconName.Repeat" Class="size-4 shrink-0 opacity-70"/>
+                    <span id="task-repeat" class="@($"truncate {(Detail.Repeat is null ? "text-muted font-normal" : null)}")">@Summary</span>
+                </ButtonContent>
+                <ChildContent>
+                    <OptionField TValue="RepeatKind?" Id="repeat-kind" Label="@Localizer["RepeatPattern"]" Items="_kinds" ItemText="KindText" @bind-Value="_form.Kind"/>
+                    @if (_form.Kind == RepeatKind.Custom)
+                    {
+                        <EnumField TEnum="RepeatUnit" Id="repeat-unit" Label="@Localizer["RepeatUnit"]" @bind-Value="_form.Unit"/>
+                    }
+                    @if (_form.HasInterval)
+                    {
+                        <NumberField TValue="int" Id="repeat-interval" Label="@Localizer["RepeatInterval"]" InputClass="w-24" @bind-Value="_form.Interval"/>
+                    }
+                    @if (_form.ShouldHaveWeekdays)
+                    {
+                        <DaysOfWeekField Id="repeat-weekdays" Legend="@Localizer["RepeatWeekdays"]" @bind-Value="_form.Weekdays"/>
+                    }
+                </ChildContent>
+            </FormDialog>
+        }
+        else if (Detail.Repeat is not null)
+        {
+            <p id="task-repeat" class="text-sm">@Summary</p>
+        }
+    </PageSection>
+}
+
+@code {
+    private static readonly IReadOnlyList<RepeatKind?> KINDS = [null, .. Enum.GetValues<RepeatKind>().Cast<RepeatKind?>()];
+
+    private readonly RepeatForm _form = new();
+    private readonly IReadOnlyList<RepeatKind?> _kinds = KINDS;
+    private TaskDetail? _shown;
+
+    /// <summary>The task whose Repeat this section shows and changes.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    private string Summary => Detail.Repeat is { } repeat ? Localizer.Describe(repeat.Pattern) : Localizer["NoRepeat"];
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_shown, Detail))
+            return;
+
+        _shown = Detail;
+        _form.TaskId = Detail.Id;
+        RepeatPattern? pattern = Detail.Repeat?.Pattern;
+        _form.Kind = pattern?.Kind;
+        _form.Unit = pattern?.Unit ?? RepeatUnit.Day;
+        _form.Interval = pattern?.Interval ?? 1;
+        _form.Weekdays = pattern?.Weekdays ?? (Detail.DueDate is { } due ? [due.DayOfWeek] : []);
+    }
+
+    private string KindText(RepeatKind? kind) => kind is { } named ? Localizer.Name(named) : Localizer["NoRepeat"];
+}

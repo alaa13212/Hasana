@@ -4659,4 +4659,130 @@
   <data name="FilterRemoveTask" xml:space="preserve">
     <value>Remove “{0}”</value>
   </data>
+  <data name="Repeat" xml:space="preserve">
+    <value>Repeat</value>
+  </data>
+  <data name="ChangeRepeat" xml:space="preserve">
+    <value>Repeat this task</value>
+  </data>
+  <data name="NoRepeat" xml:space="preserve">
+    <value>Does not repeat</value>
+  </data>
+  <data name="RepeatPattern" xml:space="preserve">
+    <value>How often</value>
+  </data>
+  <data name="RepeatUnit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="RepeatInterval" xml:space="preserve">
+    <value>Every</value>
+  </data>
+  <data name="RepeatWeekdays" xml:space="preserve">
+    <value>On these days</value>
+  </data>
+  <data name="RepeatKindWorkingDays" xml:space="preserve">
+    <value>Every working day</value>
+  </data>
+  <data name="RepeatKindWeekly" xml:space="preserve">
+    <value>Weekly on chosen days</value>
+  </data>
+  <data name="RepeatKindMonthly" xml:space="preserve">
+    <value>Monthly, on the same date</value>
+  </data>
+  <data name="RepeatKindMonthlyWeekday" xml:space="preserve">
+    <value>Monthly, on the same weekday</value>
+  </data>
+  <data name="RepeatKindYearly" xml:space="preserve">
+    <value>Yearly</value>
+  </data>
+  <data name="RepeatKindAfterCompletion" xml:space="preserve">
+    <value>Some days after it is completed</value>
+  </data>
+  <data name="RepeatKindCustom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="RepeatUnitDay" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="RepeatUnitWeek" xml:space="preserve">
+    <value>Weeks</value>
+  </data>
+  <data name="RepeatUnitMonth" xml:space="preserve">
+    <value>Months</value>
+  </data>
+  <data name="RepeatUnitYear" xml:space="preserve">
+    <value>Years</value>
+  </data>
+  <data name="RepeatEveryWorkingDay" xml:space="preserve">
+    <value>Every working day</value>
+  </data>
+  <data name="RepeatEveryDay" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="RepeatEveryWeek" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="RepeatEveryMonth" xml:space="preserve">
+    <value>Every month</value>
+  </data>
+  <data name="RepeatEveryYear" xml:space="preserve">
+    <value>Every year</value>
+  </data>
+  <data name="RepeatEveryNDays" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="RepeatEveryNWeeks" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="RepeatEveryNMonths" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="RepeatEveryNYears" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="RepeatWithDays" xml:space="preserve">
+    <value>{0} on {1}</value>
+  </data>
+  <data name="RepeatOnSameWeekday" xml:space="preserve">
+    <value>{0} on the same weekday</value>
+  </data>
+  <data name="RepeatAfterCompletion" xml:space="preserve">
+    <value>{0} days after it is completed</value>
+  </data>
+  <data name="ActivityRepeatSet" xml:space="preserve">
+    <value>set the Repeat to “{0}”</value>
+  </data>
+  <data name="ActivityRepeatChanged" xml:space="preserve">
+    <value>changed the Repeat from “{0}” to “{1}”</value>
+  </data>
+  <data name="ActivityRepeatStopped" xml:space="preserve">
+    <value>stopped the Repeat</value>
+  </data>
+  <data name="ActivityCreatedByRepeat" xml:space="preserve">
+    <value>created the task by Repeat from “{0}”</value>
+  </data>
+  <data name="ActivityNextCopyCreated" xml:space="preserve">
+    <value>created the next copy “{0}”</value>
+  </data>
+  <data name="RefusalRepeatNeedsDueDate" xml:space="preserve">
+    <value>A Repeat needs a Due date to schedule from.</value>
+  </data>
+  <data name="RefusalRepeatAboveOrBelow" xml:space="preserve">
+    <value>A task above or below this one already repeats, and copies never nest.</value>
+  </data>
+  <data name="RefusalRepeatOnClosedTask" xml:space="preserve">
+    <value>A closed task cannot be given a Repeat.</value>
+  </data>
+  <data name="RefusalRepeatNeedsWeekdays" xml:space="preserve">
+    <value>Choose at least one weekday.</value>
+  </data>
+  <data name="RefusalInvalidRepeatInterval" xml:space="preserve">
+    <value>The interval must be a whole number from 1 to 365.</value>
+  </data>
+  <data name="RefusalUnknownRepeatKind" xml:space="preserve">
+    <value>Choose how the task repeats.</value>
+  </data>
+  <data name="FilterFieldRepeats" xml:space="preserve">
+    <value>Repeats</value>
+  </data>
 </root>
