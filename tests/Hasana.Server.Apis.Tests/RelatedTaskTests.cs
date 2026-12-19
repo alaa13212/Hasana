@@ -271,6 +271,17 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Api(_omar).FindRelatableAsync(new RelatableQuery { TaskId = 0, Text = "hero" }, Ct));
     }
 
+    [Fact]
+    public async Task Finding_a_task_to_relate_with_no_text_lists_tasks_by_name()
+    {
+        long free = await _mona.QuickAddAsync(_project, "Hero mask");
+
+        IReadOnlyList<SearchSuggestion> found = await Api(_mona).FindRelatableAsync(new RelatableQuery { TaskId = _hero, Text = string.Empty }, Ct);
+
+        Assert.Contains(free, found.Select(task => task.Id));
+        Assert.DoesNotContain(_hero, found.Select(task => task.Id));
+    }
+
     private async Task<long> DatedAsync(string name, DateOnly due)
     {
         long task = await _mona.QuickAddAsync(_project, name);

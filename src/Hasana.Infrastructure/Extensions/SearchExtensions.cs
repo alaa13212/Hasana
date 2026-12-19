@@ -16,8 +16,8 @@ internal static class SearchExtensions
     /// <summary>The rows whose <paramref name="text" /> has <paramref name="term" />, as <see cref="Matches{T}" /> says.</summary>
     public static IQueryable<T> Matching<T>(this IQueryable<T> rows, Expression<Func<T, string>> text, SearchTerm term) => rows.Where(Matches(text, term));
 
-    /// <summary>The rows whose <paramref name="text" /> has every one of <paramref name="terms" />.</summary>
-    public static IQueryable<T> MatchingAll<T>(this IQueryable<T> rows, Expression<Func<T, string>> text, IReadOnlyList<SearchTerm> terms) => rows.Where(MatchesAll(text, terms));
+    /// <summary>The rows whose <paramref name="text" /> has every one of <paramref name="terms" />; with no terms, every row.</summary>
+    public static IQueryable<T> MatchingAll<T>(this IQueryable<T> rows, Expression<Func<T, string>> text, IReadOnlyList<SearchTerm> terms) => terms.Count == 0 ? rows : rows.Where(MatchesAll(text, terms));
 
     /// <summary>
     ///     Whether the <paramref name="text" /> of a row has <paramref name="term" />: a word that starts with it once English word forms
