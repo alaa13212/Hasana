@@ -204,7 +204,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .Where(membership => teamIds.Contains(membership.TeamId) && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
         return memberships.GroupBy(membership => membership.PersonId)
-            .Where(held => Project.CanBeOwner(tree.RightsIn(project.TeamId, new WorkspaceStanding(false, held.ToDictionary(membership => membership.TeamId, membership => membership.Role)))))
+            .Where(held => Project.CanBeOwner(tree.RightsIn(project.TeamId, held)))
             .Select(held => held.First().Person)
             .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(person => person.Id)
             .Select(PersonSummary.From)

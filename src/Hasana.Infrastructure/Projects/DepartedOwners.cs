@@ -10,9 +10,11 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class DepartedOwners(HasanaDbContext db, IWorkChanges changes, IProjectActivityLog activity) : IDepartedOwners
 {
+    /// <remarks>The projects are held before they are read, so an owner named meanwhile is neither cleared nor recorded as cleared.</remarks>
     public async Task ClearAsync(IReadOnlyList<Departure> departures, IReadOnlyList<long> deactivatedIds, CancellationToken cancellationToken)
     {
         long[] personIds = departures.Select(departure => departure.PersonId).Concat(deactivatedIds).Distinct().ToArray();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE owner_id = ANY({personIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
         List<OwnedProject> owned = await db.Projects.IgnoreQueryFilters().AsNoTracking()
             .Where(project => project.OwnerId != null && personIds.Contains(project.OwnerId.Value))
             .Select(project => new OwnedProject(project.Id, project.TeamId, project.OwnerId!.Value))
@@ -27,12 +29,10 @@ internal sealed class DepartedOwners(HasanaDbContext db, IWorkChanges changes, I
         {
             long ownerId = ofOwner.Key;
             long[] left = departures.Where(departure => departure.PersonId == ownerId).Select(departure => departure.TeamId).ToArray();
-            WorkspaceStanding standing = new(false, memberships
-                .Where(membership => membership.PersonId == ownerId && !left.Contains(membership.TeamId))
-                .ToDictionary(membership => membership.TeamId, membership => membership.Role));
+            TeamMembership[] kept = memberships.Where(membership => membership.PersonId == ownerId && !left.Contains(membership.TeamId)).ToArray();
             long[] cleared = ofOwner
                 .Where(project => deactivatedIds.Contains(ownerId)
-                                  || (tree.SelfAndAbove(project.TeamId).Intersect(left).Any() && !Project.CanBeOwner(tree.RightsIn(project.TeamId, standing))))
+                                  || (tree.SelfAndAbove(project.TeamId).Intersect(left).Any() && !Project.CanBeOwner(tree.RightsIn(project.TeamId, kept))))
                 .Select(project => project.Id)
                 .ToArray();
             if (cleared.Length == 0)
