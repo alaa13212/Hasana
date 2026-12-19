@@ -254,6 +254,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         if (import is null)
             return new AsanaImportView(null, null, [], CrawlView.NOT_STARTED);
 
+        ImportLoadView? current = await ReadLoadAsync(cancellationToken);
         int round = import.Round;
         Dictionary<long, AsanaItemCount> counts = await db.RawItems
             .GroupBy(item => item.ProjectId)
@@ -282,7 +283,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             ClosedAt = import.ClosedAt,
             CloseRefusal = import.IsClosed ? null : await CloseRefusalAsync(import, cancellationToken),
             HasBulkImport = await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Bulk && load.State == ImportLoadState.Finished, cancellationToken),
-            Load = await ReadLoadAsync(cancellationToken),
+            Load = current,
             HasTasks = await db.Tasks.AnyAsync(cancellationToken),
         };
     }
