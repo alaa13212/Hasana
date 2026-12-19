@@ -53,6 +53,22 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         AssertFitsAPhone(list);
     }
 
+    [Theory]
+    [InlineData("en", "Only people who work on Art's projects can change this.")]
+    [InlineData("ar", "يستطيع تغيير هذا العاملون على مشاريع Art فقط.")]
+    public void Someone_who_may_not_change_the_fields_reads_them_and_is_told_who_may(string code, string note)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ProjectFields> list = Show(canEdit: false);
+
+        Assert.Equal(note, list.Find("#project-fields-note").TextContent);
+        Assert.Equal(["Notes", "Size"], list.FindAll("#project-fields li bdi").Select(name => name.TextContent));
+        Assert.Empty(list.FindAll("#fields-off-list"));
+        Assert.Empty(list.FindAll("#new-field-open, #copy-field-open, #field-handle-1, #edit-field-1-open, #unlist-field-1, #relist-field-4"));
+        Assert.Empty(Server.CallsTo<ICustomFieldService>(service => service.GetCloneableFieldsAsync(0, default)));
+    }
+
     [Fact]
     public async Task Listed_fields_are_moved_by_the_arrow_keys_on_their_handles_and_by_dragging()
     {
@@ -201,5 +217,6 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         Assert.Contains("Theme", list.Find("#project-fields").TextContent);
     }
 
-    private IRenderedComponent<ProjectFields> Show() => Render<ProjectFields>(parameters => parameters.Add(fields => fields.ProjectId, 5));
+    private IRenderedComponent<ProjectFields> Show(bool canEdit = true) =>
+        Render<ProjectFields>(parameters => parameters.Add(fields => fields.ProjectId, 5).Add(fields => fields.Settings, DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", CanEdit = canEdit }));
 }

@@ -61,6 +61,25 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
 
         Assert.NotEmpty(section.FindAll("#review-rules li"));
         Assert.Empty(section.FindAll("#edit-review-rules-open"));
+        Assert.Equal("Only the leads of Art, or of a team above it, can change this.", section.Find("#review-rules-note").TextContent);
+    }
+
+    [Fact]
+    public void Someone_who_may_change_the_rules_is_not_told_who_may()
+    {
+        UseLanguage("en");
+
+        Assert.Empty(Show().FindAll("#review-rules-note"));
+    }
+
+    [Fact]
+    public void The_note_for_read_only_rules_speaks_Arabic()
+    {
+        UseLanguage("ar");
+        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
+            new ProjectReviewRules(true, false, [], false));
+
+        Assert.Equal("يستطيع تغيير هذا قادة Art أو قادة أي فريق أعلى منه فقط.", Show().Find("#review-rules-note").TextContent);
     }
 
     [Fact]
@@ -77,5 +96,5 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
     }
 
     private IRenderedComponent<ReviewRulesSection> Show() =>
-        Render<ReviewRulesSection>(parameters => parameters.Add(section => section.ProjectId, DefaultServerAnswers.LAUNCH));
+        Render<ReviewRulesSection>(parameters => parameters.Add(section => section.ProjectId, DefaultServerAnswers.LAUNCH).Add(section => section.TeamName, "Art"));
 }

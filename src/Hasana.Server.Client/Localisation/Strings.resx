@@ -2664,6 +2664,18 @@
   <data name="DeleteProjectIntro" xml:space="preserve">
     <value>The project {0} and the tasks that live only in it are deleted. A task another project lists moves to that project. A workspace admin can restore it for {1} days.</value>
   </data>
+  <data name="ProjectSettings" xml:space="preserve">
+    <value>Project settings</value>
+  </data>
+  <data name="ProjectChangeNote" xml:space="preserve">
+    <value>Only people who work on {0}'s projects can change this.</value>
+  </data>
+  <data name="ReviewRulesChangeNote" xml:space="preserve">
+    <value>Only the leads of {0}, or of a team above it, can change this.</value>
+  </data>
+  <data name="DeleteProjectChangeNote" xml:space="preserve">
+    <value>Only the leads of {0}, the leads of a team above it and workspace admins can delete this project.</value>
+  </data>
   <data name="DeletedItems" xml:space="preserve">
     <value>Deleted items</value>
   </data>
@@ -4202,9 +4214,6 @@
   </data>
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>This deletes the Asana token and ends the import for good. Nothing can be imported or changed afterwards, and it cannot be undone. The Raw crawl can still be downloaded and deleted.</value>
-  </data>
-  <data name="ProjectSettings" xml:space="preserve">
-    <value>Project settings</value>
   </data>
   <data name="GreetingMorning" xml:space="preserve">
     <value>Good morning, {0}</value>

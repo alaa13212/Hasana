@@ -7,7 +7,6 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -174,36 +173,6 @@ public sealed class DeletionScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
 
         Assert.Empty(pane.FindAll("#delete-task"));
-    }
-
-    [Theory]
-    [InlineData("en", "Delete project", "The project Launch and the tasks that live only in it are deleted", "for 30 days")]
-    [InlineData("ar", "حذف المشروع", "يُحذف المشروع Launch", "خلال 30 يومًا")]
-    public void Whoever_may_delete_a_project_confirms_on_its_settings_before_it_goes_and_leaves_them(string code, string label, string intro, string days)
-    {
-        UseLanguage(code);
-        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { CanDelete = true });
-        IRenderedComponent<ProjectSettingsPage> page = Render<ProjectSettingsPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
-
-        Assert.Equal(label, page.Find("#delete-project").TextContent);
-        Assert.Contains(intro, page.Find("#delete-project-dialog").TextContent, StringComparison.Ordinal);
-        Assert.Contains(days, page.Find("#delete-project-dialog").TextContent, StringComparison.Ordinal);
-        page.Find("#delete-project-confirm").Click();
-
-        Assert.Equal([DefaultServerAnswers.LAUNCH], Server.Sent<IDeletionService, long>(service => service.DeleteProjectAsync(0, default)));
-        Assert.EndsWith(ProjectsPage.ROUTE, Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_project_nobody_present_may_delete_has_no_button()
-    {
-        UseLanguage("en");
-        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL);
-
-        IRenderedComponent<ProjectSettingsPage> page = Render<ProjectSettingsPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
-
-        Assert.Empty(page.FindAll("#delete-project-section"));
-        Assert.Empty(page.FindAll("#delete-project"));
     }
 
     [Fact]

@@ -1,6 +1,5 @@
 using AngleSharp.Dom;
 using Bunit;
-using Bunit.TestDoubles;
 using Hasana.Application.Sections;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
@@ -10,7 +9,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Pages;
@@ -29,8 +27,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     public ProjectPageTests()
     {
-        ComponentFactories.AddStub<ProjectFields>();
-        ComponentFactories.AddStub<ProjectTags>();
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
@@ -230,26 +226,20 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#status-menu-21"));
     }
 
-    [Fact]
-    public void The_field_list_is_on_the_settings_only_for_whoever_may_change_the_project()
+    [Theory]
+    [InlineData("en", "Project settings")]
+    [InlineData("ar", "إعدادات المشروع")]
+    public void Every_reader_opens_the_project_settings_from_the_more_actions_menu_and_the_page_holds_none_of_them(string code, string label)
     {
-        UseLanguage("en");
-
-        Assert.Equal(DefaultServerAnswers.LAUNCH, ShowSettings().FindComponent<Stub<ProjectFields>>().Instance.Parameters.Get(fields => fields.ProjectId));
+        UseLanguage(code);
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
 
-        Assert.Empty(ShowSettings().FindComponents<Stub<ProjectFields>>());
-    }
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#project-actions-button").Click();
 
-    [Fact]
-    public void The_tag_list_is_on_the_settings_only_for_whoever_may_change_the_project()
-    {
-        UseLanguage("en");
-
-        Assert.Equal(DefaultServerAnswers.LAUNCH, ShowSettings().FindComponent<Stub<ProjectTags>>().Instance.Parameters.Get(tags => tags.ProjectId));
-        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
-
-        Assert.Empty(ShowSettings().FindComponents<Stub<ProjectTags>>());
+        Assert.Equal(label, page.Find("#project-settings").TextContent.Trim());
+        Assert.Equal($"/projects/{DefaultServerAnswers.LAUNCH}/settings", page.Find("#project-settings").GetAttribute("href"));
+        Assert.Empty(page.FindAll("#project-visibility, #delete-project, #review-rules-section, #project-fields-section, #project-tags-section"));
     }
 
     [Fact]
@@ -483,8 +473,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Someone_who_may_not_change_the_project_sees_tasks_and_only_a_comment_form()
     {
         UseLanguage("en");
-        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
-            new ProjectReviewRules(true, false, [], false));
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false });
@@ -993,45 +981,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.DoesNotContain(DefaultServerAnswers.SAAD.Email, page.Find("#new-project-member").InnerHtml);
     }
 
-    [Theory]
-    [InlineData("en", "Visibility", "Public to the workspace", "Private")]
-    [InlineData("ar", "الرؤية", "عام لمساحة العمل", "خاص")]
-    public void An_editor_changes_the_visibility_of_a_project(string code, string label, string publicText, string privateText)
-    {
-        UseLanguage(code);
-        IRenderedComponent<ProjectSettingsPage> page = ShowSettings();
-        Assert.Equal([publicText, privateText], page.FindAll("#project-visibility option").Select(option => option.TextContent));
-        Assert.Equal(label, page.Find("label:has(#project-visibility) .label").TextContent);
-
-        page.Find("#project-visibility").Change("1");
-
-        ProjectVisibilityForm change = Assert.Single(Server.Sent<IProjectService, ProjectVisibilityForm>(service => service.SetVisibilityAsync(default!, default)));
-        Assert.Equal((DefaultServerAnswers.LAUNCH, ProjectVisibility.Private), (change.ProjectId, change.Visibility));
-    }
-
-    [Fact]
-    public void Someone_who_cannot_edit_cannot_change_the_visibility()
-    {
-        MakeLaunchPrivate(canEdit: false);
-
-        Assert.Empty(ShowSettings().FindAll("#project-visibility"));
-    }
-
-    [Theory]
-    [InlineData("en", "Settings")]
-    [InlineData("ar", "الإعدادات")]
-    public void A_project_links_to_its_settings_and_keeps_them_off_its_list(string code, string text)
-    {
-        UseLanguage(code);
-
-        IRenderedComponent<ProjectPage> page = Show();
-
-        Assert.Equal(text, page.Find("#project-settings-link").TextContent.Trim());
-        Assert.Equal($"/projects/{DefaultServerAnswers.LAUNCH}/settings", page.Find("#project-settings-link").GetAttribute("href"));
-        Assert.Empty(page.FindAll("#project-visibility"));
-        Assert.Empty(page.FindAll("#review-rules-section"));
-    }
-
     [Fact]
     public void A_public_project_has_no_member_list() => Assert.Empty(ShowSettings().FindAll("#project-members-section"));
 
@@ -1278,8 +1227,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
             Sections = [new SectionView(null, null, [new TaskRow(DefaultServerAnswers.SETUP_TASK, "Set up the rig", status, 0)])],
         });
 
-    private void MakeLaunchPrivate(bool canEdit = true) =>
+    private void MakeLaunchPrivate(bool canEdit = true)
+    {
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Visibility = ProjectVisibility.Private, CanEdit = canEdit });
+        Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default),
+            DefaultServerAnswers.LAUNCH_SETTINGS with { Visibility = ProjectVisibility.Private, CanEdit = canEdit });
+    }
 
     private static void Open(IRenderedComponent<ProjectPage> page, long taskId) => page.Find($"#task-{taskId}").Click();
 
