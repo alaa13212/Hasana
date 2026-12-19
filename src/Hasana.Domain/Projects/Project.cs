@@ -1,3 +1,4 @@
+using Hasana.Domain.Import;
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
@@ -9,7 +10,8 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A project owned by one team, holding sections and tasks.</summary>
 [Index(nameof(TeamId))]
-public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
+public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported
 {
     public long Id { get; set; }
 
@@ -36,6 +38,15 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable
 
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public long? ImportLoadId { get; set; }
+
+    /// <inheritdoc />
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
+    /// <inheritdoc />
+    public ImportLoad? ImportLoad { get; set; }
 
     public Team Team { get; set; } = null!;
 

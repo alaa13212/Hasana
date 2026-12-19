@@ -3291,8 +3291,23 @@
   <data name="AsanaStopCrawl" xml:space="preserve">
     <value>إيقاف</value>
   </data>
-  <data name="AsanaFetchedOf" xml:space="preserve">
-    <value>جُلب {0} من {1} من العناصر</value>
+  <data name="AsanaFetchedOfZero" xml:space="preserve">
+    <value>جُلب {0} من {1} عنصر</value>
+  </data>
+  <data name="AsanaFetchedOfOne" xml:space="preserve">
+    <value>جُلب {0} من عنصر واحد</value>
+  </data>
+  <data name="AsanaFetchedOfTwo" xml:space="preserve">
+    <value>جُلب {0} من عنصرين</value>
+  </data>
+  <data name="AsanaFetchedOfFew" xml:space="preserve">
+    <value>جُلب {0} من {1} عناصر</value>
+  </data>
+  <data name="AsanaFetchedOfMany" xml:space="preserve">
+    <value>جُلب {0} من {1} عنصرًا</value>
+  </data>
+  <data name="AsanaFetchedOfOther" xml:space="preserve">
+    <value>جُلب {0} من {1} عنصر</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
     <value>عناصر لم يشاركها {0}: {1}</value>
@@ -3300,8 +3315,23 @@
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>مشاريع لم يشاركها {0}:</value>
   </data>
-  <data name="AsanaMinutesLeft" xml:space="preserve">
-    <value>يتبقى نحو {0} من الدقائق</value>
+  <data name="AsanaMinutesLeftZero" xml:space="preserve">
+    <value>يتبقى أقل من دقيقة</value>
+  </data>
+  <data name="AsanaMinutesLeftOne" xml:space="preserve">
+    <value>يتبقى نحو دقيقة واحدة</value>
+  </data>
+  <data name="AsanaMinutesLeftTwo" xml:space="preserve">
+    <value>يتبقى نحو دقيقتين</value>
+  </data>
+  <data name="AsanaMinutesLeftFew" xml:space="preserve">
+    <value>يتبقى نحو {0} دقائق</value>
+  </data>
+  <data name="AsanaMinutesLeftMany" xml:space="preserve">
+    <value>يتبقى نحو {0} دقيقة</value>
+  </data>
+  <data name="AsanaMinutesLeftOther" xml:space="preserve">
+    <value>يتبقى نحو {0} دقيقة</value>
   </data>
   <data name="AsanaWaitsUntil" xml:space="preserve">
     <value>طلبت Asana الانتظار. يستأنف جلب البيانات عند {0:t}.</value>
@@ -3944,5 +3974,233 @@
   </data>
   <data name="PersonArrivalDeactivated" xml:space="preserve">
     <value>معطَّل</value>
+  </data>
+  <data name="RefusalImportRunning" xml:space="preserve">
+    <value>يجري الآن استيراد البيانات. أوقفه أولًا.</value>
+  </data>
+  <data name="RefusalCrawlNotFinished" xml:space="preserve">
+    <value>أكمل جلب البيانات من Asana أولًا.</value>
+  </data>
+  <data name="RefusalTrialLoaded" xml:space="preserve">
+    <value>ما زال استيراد تجريبي في Hasana. أزله أولًا.</value>
+  </data>
+  <data name="RefusalWorkspaceHasTasks" xml:space="preserve">
+    <value>في مساحة العمل هذه مهام بالفعل، فلا يمكن إجراء الاستيراد الكامل.</value>
+  </data>
+  <data name="RefusalImportProjectsHaveNoTeam" xml:space="preserve">
+    <value>بعض المشاريع بلا فريق بعد. اختر فريقًا لكل منها أولًا.</value>
+  </data>
+  <data name="RefusalNoImportProjects" xml:space="preserve">
+    <value>اختر مشروعًا واحدًا على الأقل من المشاريع التي جُلبت.</value>
+  </data>
+  <data name="RefusalNoTrial" xml:space="preserve">
+    <value>لا يوجد استيراد تجريبي لإزالته.</value>
+  </data>
+  <data name="ActivityImportedFromAsana" xml:space="preserve">
+    <value>استُوردت من Asana</value>
+  </data>
+  <data name="AsanaImportSection" xml:space="preserve">
+    <value>الاستيراد إلى Hasana</value>
+  </data>
+  <data name="AsanaImportHint" xml:space="preserve">
+    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
+  </data>
+  <data name="AsanaImportStartTrial" xml:space="preserve">
+    <value>ابدأ الاستيراد التجريبي</value>
+  </data>
+  <data name="AsanaImportStartBulk" xml:space="preserve">
+    <value>ابدأ الاستيراد الكامل</value>
+  </data>
+  <data name="AsanaImportStop" xml:space="preserve">
+    <value>أوقف الاستيراد</value>
+  </data>
+  <data name="AsanaImportRemoveTrial" xml:space="preserve">
+    <value>أزل الاستيراد التجريبي</value>
+  </data>
+  <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
+    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومهام وتعليقات ومرفقات ووسوم. أما الأشخاص الذين أضافهم فيبقون.</value>
+  </data>
+  <data name="AsanaImportStopMessage" xml:space="preserve">
+    <value>سيتوقف الاستيراد ويُزال كل ما أضافه حتى الآن. أما الأشخاص الذين أضافهم فيبقون.</value>
+  </data>
+  <data name="AsanaImportPickProjects" xml:space="preserve">
+    <value>اختر مشاريع الاستيراد التجريبي</value>
+  </data>
+  <data name="AsanaImportNoCrawledProjects" xml:space="preserve">
+    <value>لم يُجلب أي مشروع بعد.</value>
+  </data>
+  <data name="AsanaImportNeedsCrawl" xml:space="preserve">
+    <value>أكمل جلب البيانات من Asana قبل الاستيراد.</value>
+  </data>
+  <data name="AsanaImportHasTasks" xml:space="preserve">
+    <value>في مساحة العمل هذه مهام بالفعل، فلا يجري إلا الاستيراد التجريبي.</value>
+  </data>
+  <data name="AsanaImportProgressZero" xml:space="preserve">
+    <value>استُورد {0} من {1} مشروع</value>
+  </data>
+  <data name="AsanaImportProgressOne" xml:space="preserve">
+    <value>استُورد {0} من مشروع واحد</value>
+  </data>
+  <data name="AsanaImportProgressTwo" xml:space="preserve">
+    <value>استُورد {0} من مشروعين</value>
+  </data>
+  <data name="AsanaImportProgressFew" xml:space="preserve">
+    <value>استُورد {0} من {1} مشاريع</value>
+  </data>
+  <data name="AsanaImportProgressMany" xml:space="preserve">
+    <value>استُورد {0} من {1} مشروعًا</value>
+  </data>
+  <data name="AsanaImportProgressOther" xml:space="preserve">
+    <value>استُورد {0} من {1} مشروع</value>
+  </data>
+  <data name="AsanaImportAdded" xml:space="preserve">
+    <value>المضاف: {0}، و{1}، و{2}، و{3}</value>
+  </data>
+  <data name="AsanaImportAddedProjectsZero" xml:space="preserve">
+    <value>لا مشاريع</value>
+  </data>
+  <data name="AsanaImportAddedProjectsOne" xml:space="preserve">
+    <value>مشروع واحد</value>
+  </data>
+  <data name="AsanaImportAddedProjectsTwo" xml:space="preserve">
+    <value>مشروعان</value>
+  </data>
+  <data name="AsanaImportAddedProjectsFew" xml:space="preserve">
+    <value>{0} مشاريع</value>
+  </data>
+  <data name="AsanaImportAddedProjectsMany" xml:space="preserve">
+    <value>{0} مشروعًا</value>
+  </data>
+  <data name="AsanaImportAddedProjectsOther" xml:space="preserve">
+    <value>{0} مشروع</value>
+  </data>
+  <data name="AsanaImportAddedTasksZero" xml:space="preserve">
+    <value>لا مهام</value>
+  </data>
+  <data name="AsanaImportAddedTasksOne" xml:space="preserve">
+    <value>مهمة واحدة</value>
+  </data>
+  <data name="AsanaImportAddedTasksTwo" xml:space="preserve">
+    <value>مهمتان</value>
+  </data>
+  <data name="AsanaImportAddedTasksFew" xml:space="preserve">
+    <value>{0} مهام</value>
+  </data>
+  <data name="AsanaImportAddedTasksMany" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="AsanaImportAddedTasksOther" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="AsanaImportAddedCommentsZero" xml:space="preserve">
+    <value>لا تعليقات</value>
+  </data>
+  <data name="AsanaImportAddedCommentsOne" xml:space="preserve">
+    <value>تعليق واحد</value>
+  </data>
+  <data name="AsanaImportAddedCommentsTwo" xml:space="preserve">
+    <value>تعليقان</value>
+  </data>
+  <data name="AsanaImportAddedCommentsFew" xml:space="preserve">
+    <value>{0} تعليقات</value>
+  </data>
+  <data name="AsanaImportAddedCommentsMany" xml:space="preserve">
+    <value>{0} تعليقًا</value>
+  </data>
+  <data name="AsanaImportAddedCommentsOther" xml:space="preserve">
+    <value>{0} تعليق</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsZero" xml:space="preserve">
+    <value>لا مرفقات</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsOne" xml:space="preserve">
+    <value>مرفق واحد</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsTwo" xml:space="preserve">
+    <value>مرفقان</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsFew" xml:space="preserve">
+    <value>{0} مرفقات</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsMany" xml:space="preserve">
+    <value>{0} مرفقًا</value>
+  </data>
+  <data name="AsanaImportAddedAttachmentsOther" xml:space="preserve">
+    <value>{0} مرفق</value>
+  </data>
+  <data name="AsanaImportNoTeam" xml:space="preserve">
+    <value>هذه المشاريع بلا فريق بعد:</value>
+  </data>
+  <data name="AsanaImportNoTeamBadge" xml:space="preserve">
+    <value>بلا فريق</value>
+  </data>
+  <data name="ImportLoadStateRunning" xml:space="preserve">
+    <value>قيد الاستيراد</value>
+  </data>
+  <data name="ImportLoadStateFinished" xml:space="preserve">
+    <value>تم الاستيراد</value>
+  </data>
+  <data name="ImportLoadStateFailed" xml:space="preserve">
+    <value>تعذّر</value>
+  </data>
+  <data name="ImportLoadStateStopped" xml:space="preserve">
+    <value>أُوقف</value>
+  </data>
+  <data name="ImportLoadKindTrial" xml:space="preserve">
+    <value>استيراد تجريبي</value>
+  </data>
+  <data name="ImportLoadKindBulk" xml:space="preserve">
+    <value>استيراد كامل</value>
+  </data>
+  <data name="RefusalImportClosed" xml:space="preserve">
+    <value>أُغلق الاستيراد، فلا يمكن تغييره.</value>
+  </data>
+  <data name="RefusalBulkNotImported" xml:space="preserve">
+    <value>شغّل الاستيراد الكامل أولًا. لا تُستورد المشاريع منفردة إلا بعده.</value>
+  </data>
+  <data name="RefusalProjectImported" xml:space="preserve">
+    <value>هذا المشروع موجود في Hasana بالفعل.</value>
+  </data>
+  <data name="ImportLoadKindProject" xml:space="preserve">
+    <value>استيراد لاحق</value>
+  </data>
+  <data name="AsanaMappingClosedHint" xml:space="preserve">
+    <value>أُغلق الاستيراد، فلم يعد الربط قابلًا للتغيير.</value>
+  </data>
+  <data name="AsanaTokenDeleted" xml:space="preserve">
+    <value>حُذف الرمز عند إغلاق الاستيراد.</value>
+  </data>
+  <data name="AsanaImportClosedNote" xml:space="preserve">
+    <value>أُغلق الاستيراد، ولن يُستورد شيء بعد الآن.</value>
+  </data>
+  <data name="AsanaLaterImportHeading" xml:space="preserve">
+    <value>استورد مشروعًا منفردًا</value>
+  </data>
+  <data name="AsanaLaterImportHint" xml:space="preserve">
+    <value>يُستورد المشروع الذي جُلب ولم يدخل Hasana بعد من جديد. أما المهمة المستوردة من مشروع آخر فيُضاف هذا المشروع موطنًا آخر لها فقط.</value>
+  </data>
+  <data name="AsanaLaterImportNone" xml:space="preserve">
+    <value>كل مشروع جُلب موجود في Hasana. لإضافة مشروع تم تخطّيه، فعّله أعلاه ثم اجلب البيانات مرة أخرى ثم استورده هنا.</value>
+  </data>
+  <data name="AsanaLaterImport" xml:space="preserve">
+    <value>استورد</value>
+  </data>
+  <data name="AsanaCloseSection" xml:space="preserve">
+    <value>إغلاق الاستيراد</value>
+  </data>
+  <data name="AsanaImportClosed" xml:space="preserve">
+    <value>مغلق</value>
+  </data>
+  <data name="AsanaClosedHint" xml:space="preserve">
+    <value>حُذف الرمز ولا يمكن فتح الاستيراد مرة أخرى. يمكنك مع ذلك تنزيل ما جُلب وحذفه.</value>
+  </data>
+  <data name="AsanaCloseHint" xml:space="preserve">
+    <value>أغلق الاستيراد عند انتهائك من Asana. يحذف الرمز ويجعل هذه الصفحة للقراءة فقط، عدا تنزيل ما جُلب وحذفه.</value>
+  </data>
+  <data name="AsanaCloseImport" xml:space="preserve">
+    <value>أغلق الاستيراد</value>
+  </data>
+  <data name="AsanaCloseMessage" xml:space="preserve">
+    <value>سيُحذف رمز Asana وينتهي الاستيراد نهائيًا. لن يُستورد شيء بعده ولن يتغير شيء، ولا يمكن التراجع عن ذلك. ويمكن تنزيل ما جُلب وحذفه.</value>
   </data>
 </root>

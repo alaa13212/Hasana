@@ -43,6 +43,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<RawItem> RawItems => Set<RawItem>();
 
+    public DbSet<ImportLoad> ImportLoads => Set<ImportLoad>();
+
+    public DbSet<ImportLoadProject> ImportLoadProjects => Set<ImportLoadProject>();
+
+    public DbSet<TaskLike> TaskLikes => Set<TaskLike>();
+
+    public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
+
     public DbSet<Organisation> Organisations => Set<Organisation>();
 
     public DbSet<BrandLogo> BrandLogos => Set<BrandLogo>();

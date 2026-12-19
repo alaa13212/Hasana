@@ -57,6 +57,7 @@ public static class ActivityKindExtensions
         ActivityKind.DueDateExtended => ActivityTarget.Task,
         ActivityKind.ReturnedOnApproval => ActivityTarget.Person,
         ActivityKind.ReturnedOnApprovalToIntake => ActivityTarget.Team,
+        ActivityKind.ImportedFromAsana => ActivityTarget.Task,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }

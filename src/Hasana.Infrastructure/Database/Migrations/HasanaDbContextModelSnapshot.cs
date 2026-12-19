@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218154325_AddSavedViews";
+    public override string LastMigrationId => "20261218180609_CloseAsanaImport";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -517,6 +517,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("comments");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Comments.CommentLike", b =>
+            {
+                b.Property<long>("CommentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("comment_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("CommentId", "PersonId")
+                    .HasName("pk_comment_likes");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_comment_likes_person_id");
+
+                b.ToTable("comment_likes");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Comments.Mention", b =>
             {
                 var id = b.Property<long>("Id")
@@ -795,6 +814,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
                 b.Property<DateTimeOffset?>("EndedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
@@ -965,6 +988,75 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_asana_users_gid");
 
                 b.ToTable("asana_users");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<int>("Slice")
+                    .HasColumnType("integer")
+                    .HasColumnName("slice");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<long>("StartedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("started_by_id");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
+
+                b.HasKey("Id")
+                    .HasName("pk_import_loads");
+
+                b.HasIndex("StartedById")
+                    .HasDatabaseName("ix_import_loads_started_by_id");
+
+                b.ToTable("import_loads");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportLoadProject", b =>
+            {
+                b.Property<long>("LoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("load_id");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<bool>("IsDone")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_done");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("LoadId", "ProjectId")
+                    .HasName("pk_import_load_projects");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_import_load_projects_project_id");
+
+                b.ToTable("import_load_projects");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ProjectMapping", b =>
@@ -1617,6 +1709,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("AsanaGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("asana_gid");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -1628,6 +1725,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("DeletedById")
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_by_id");
+
+                b.Property<long?>("ImportLoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("import_load_id");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -1676,6 +1777,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_projects_team_id");
+
+                b.HasIndex("ImportLoadId", "AsanaGid")
+                    .HasDatabaseName("ix_projects_import_load_id_asana_gid");
 
                 b.ToTable("projects");
             });
@@ -2736,9 +2840,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("AsanaGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("asana_gid");
+
                 b.Property<int>("Colour")
                     .HasColumnType("integer")
                     .HasColumnName("colour");
+
+                b.Property<long?>("ImportLoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("import_load_id");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -2748,6 +2861,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_tags");
+
+                b.HasIndex("ImportLoadId", "AsanaGid")
+                    .HasDatabaseName("ix_tags_import_load_id_asana_gid");
 
                 b.ToTable("tags");
             });
@@ -2873,6 +2989,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("AsanaGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("asana_gid");
+
                 b.Property<DateTimeOffset?>("AssignedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("assigned_at");
@@ -2918,6 +3039,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("DueDate")
                     .HasColumnType("date")
                     .HasColumnName("due_date");
+
+                b.Property<long?>("ImportLoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("import_load_id");
 
                 b.Property<DateTimeOffset?>("IntakeEnteredAt")
                     .HasColumnType("timestamp with time zone")
@@ -3022,10 +3147,32 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AssigneeTeamId", "AssigneeId")
                     .HasDatabaseName("ix_tasks_assignee_team_id_assignee_id");
 
+                b.HasIndex("ImportLoadId", "AsanaGid")
+                    .HasDatabaseName("ix_tasks_import_load_id_asana_gid");
+
                 b.HasIndex("ParentId", "Position")
                     .HasDatabaseName("ix_tasks_parent_id_position");
 
                 b.ToTable("tasks");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskLike", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("TaskId", "PersonId")
+                    .HasName("pk_task_likes");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_task_likes_person_id");
+
+                b.ToTable("task_likes");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskTag", b =>
@@ -3531,6 +3678,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Comments.CommentLike", b =>
+            {
+                b.HasOne("Hasana.Domain.Comments.Comment", "Comment")
+                    .WithMany()
+                    .HasForeignKey("CommentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_comment_likes_comments_comment_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_comment_likes_people_person_id");
+
+                b.Navigation("Comment");
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Comments.Mention", b =>
             {
                 b.HasOne("Hasana.Domain.Comments.Comment", "Comment")
@@ -3628,6 +3796,39 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_asana_imports_people_token_saved_by_id");
 
                 b.Navigation("TokenSavedBy");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "StartedBy")
+                    .WithMany()
+                    .HasForeignKey("StartedById")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_import_loads_people_started_by_id");
+
+                b.Navigation("StartedBy");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportLoadProject", b =>
+            {
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "Load")
+                    .WithMany("Projects")
+                    .HasForeignKey("LoadId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_import_load_projects_import_loads_load_id");
+
+                b.HasOne("Hasana.Domain.Import.AsanaProject", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_import_load_projects_asana_projects_project_id");
+
+                b.Navigation("Load");
+
+                b.Navigation("Project");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ProjectMapping", b =>
@@ -3796,6 +3997,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("DeletedById")
                     .HasConstraintName("fk_projects_people_deleted_by_id");
 
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
+                    .WithMany()
+                    .HasForeignKey("ImportLoadId")
+                    .HasConstraintName("fk_projects_import_loads_import_load_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
@@ -3804,6 +4010,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_projects_teams_team_id");
 
                 b.Navigation("DeletedBy");
+
+                b.Navigation("ImportLoad");
 
                 b.Navigation("Team");
             });
@@ -4190,6 +4398,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
+            {
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
+                    .WithMany()
+                    .HasForeignKey("ImportLoadId")
+                    .HasConstraintName("fk_tags_import_loads_import_load_id");
+
+                b.Navigation("ImportLoad");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskAncestor", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Ancestor")
@@ -4305,6 +4523,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("DeletedById")
                     .HasConstraintName("fk_tasks_people_deleted_by_id");
 
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
+                    .WithMany()
+                    .HasForeignKey("ImportLoadId")
+                    .HasConstraintName("fk_tasks_import_loads_import_load_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Parent")
                     .WithMany()
                     .HasForeignKey("ParentId")
@@ -4338,6 +4561,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("DeletedBy");
 
+                b.Navigation("ImportLoad");
+
                 b.Navigation("Parent");
 
                 b.Navigation("Project");
@@ -4347,6 +4572,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Section");
 
                 b.Navigation("SuggestedAssignee");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskLike", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_task_likes_people_person_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_task_likes_tasks_task_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.TaskTag", b =>
@@ -4482,6 +4728,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Items");
 
                 b.Navigation("Mapping");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>
+            {
+                b.Navigation("Projects");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>

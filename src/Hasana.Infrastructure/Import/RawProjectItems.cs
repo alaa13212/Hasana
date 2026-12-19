@@ -1,0 +1,27 @@
+using System.Text.Json.Nodes;
+using Hasana.Application.Attachments;
+using Hasana.Domain.Import;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Import;
+
+/// <summary>The stored items of one crawled project, each found and read from storage when asked for.</summary>
+internal sealed class RawProjectItems(HasanaDbContext db, IAttachmentStorage storage, long projectId)
+{
+    /// <summary>The content of the item of <paramref name="kind" /> about <paramref name="gid" />; null when none is stored.</summary>
+    public async Task<JsonNode?> ReadAsync(RawItemKind kind, string gid, CancellationToken cancellationToken)
+    {
+        if (await KeyOfAsync(kind, gid, cancellationToken) is not { } key)
+            return null;
+
+        await using Stream? content = await storage.OpenAsync(key, cancellationToken);
+        return content is null ? null : await JsonNode.ParseAsync(content, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>The key the content of the attached file <paramref name="gid" /> is stored under; null when it is not.</summary>
+    public Task<string?> FileKeyOfAsync(string gid, CancellationToken cancellationToken) => KeyOfAsync(RawItemKind.File, gid, cancellationToken);
+
+    private Task<string?> KeyOfAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) =>
+        db.RawItems.AsNoTracking().Where(item => item.ProjectId == projectId && item.IsStored && item.Kind == kind && item.Gid == gid).Select(item => item.StorageKey).FirstOrDefaultAsync(cancellationToken);
+}

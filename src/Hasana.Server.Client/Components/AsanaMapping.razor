@@ -9,17 +9,17 @@
 <RefusalAlert Refusal="Refusal"/>
 @if (_view is { } view)
 {
-    @if (Person.IsWorkspaceAdmin && view.UnmatchedTeams.Count > 0)
+    @if (Person.IsWorkspaceAdmin && !view.IsClosed && view.UnmatchedTeams.Count > 0)
     {
         <AsanaUnmatchedTeams Teams="view.UnmatchedTeams" OnCreateTeam="CreateTeamAsync"/>
     }
 
-    <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnSignOff="SignOffAsync"
+    <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnSignOff="SignOffAsync"
                       OnSentBack="() => ReloadAsync()" OnShowMore="ShowMoreProjectsAsync"/>
 
     @if (Person.IsWorkspaceAdmin)
     {
-        <AsanaPeopleTable Users="view.Users" TotalCount="view.UserCount" OnChooseArrival="ChooseArrivalAsync" OnShowMore="ShowMoreUsersAsync"/>
+        <AsanaPeopleTable IsClosed="view.IsClosed" Users="view.Users" TotalCount="view.UserCount" OnChooseArrival="ChooseArrivalAsync" OnShowMore="ShowMoreUsersAsync"/>
     }
 }
 

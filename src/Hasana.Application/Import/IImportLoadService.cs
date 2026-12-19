@@ -1,0 +1,22 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Import;
+
+/// <summary>Loads the Raw crawl into Hasana, as a trial that can be removed, as the one bulk import or later, one project at a time; every call refuses anyone but a workspace admin.</summary>
+[RemoteService]
+public interface IImportLoadService
+{
+    /// <summary>
+    ///     Starts a load; refuses with <see cref="Refusal.CrawlNotFinished" />, <see cref="Refusal.CrawlRunning" />, <see cref="Refusal.ImportRunning" />, <see cref="Refusal.TrialLoaded" />,
+    ///     <see cref="Refusal.WorkspaceHasTasks" /> for a bulk import into a workspace with tasks, <see cref="Refusal.NoImportProjects" />, <see cref="Refusal.UnknownAsanaProject" />,
+    ///     <see cref="Refusal.ImportProjectsHaveNoTeam" />, <see cref="Refusal.BulkNotImported" />, <see cref="Refusal.ProjectImported" /> and <see cref="Refusal.ImportClosed" />.
+    /// </summary>
+    Task StartAsync(ImportLoadForm form, CancellationToken cancellationToken);
+
+    /// <summary>Stops the running load and removes everything it added.</summary>
+    Task StopAsync(CancellationToken cancellationToken);
+
+    /// <summary>Removes the trial and everything it added; refuses with <see cref="Refusal.ImportRunning" /> while it runs and <see cref="Refusal.NoTrial" /> when none remains.</summary>
+    Task RemoveTrialAsync(CancellationToken cancellationToken);
+}

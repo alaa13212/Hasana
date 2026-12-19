@@ -1,0 +1,146 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Import
+@using Hasana.Domain.Import
+@using Hasana.Server.Client.Extensions
+@inject IImportLoadService Loads
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="asana-import" Heading="@Localizer["AsanaImportSection"]">
+    @if (!View.IsClosed)
+    {
+        <p class="text-muted text-sm">@Localizer["AsanaImportHint"]</p>
+    }
+
+    <RefusalAlert Refusal="Refusal"/>
+    @if (Refusal == Application.Refusals.Refusal.ImportProjectsHaveNoTeam && WithoutTeam.Count > 0)
+    {
+        <p id="import-no-team" class="flex flex-wrap items-center gap-2 text-sm">
+            <span>@Localizer["AsanaImportNoTeam"]</span>
+            @foreach (AsanaProjectView project in WithoutTeam)
+            {
+                <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@project.Name"/></span>
+            }
+        </p>
+    }
+
+    @if (View.Load is { } load)
+    {
+        <div id="import-load" class="flex flex-col gap-2">
+            <p id="import-state" class="flex flex-wrap items-center gap-2">
+                <span class="font-medium">@Localizer.Name(load.Kind)</span>
+                <span class="badge @(load.State == ImportLoadState.Failed ? "badge-error" : "badge-primary")">@Localizer.Name(load.State)</span>
+                <RelativeTime At="load.EndedAt ?? load.StartedAt"/>
+            </p>
+            @if (load.State == ImportLoadState.Running)
+            {
+                <progress id="import-progress" class="progress progress-primary w-full" value="@load.DoneProjects" max="@load.ProjectCount"></progress>
+                <p id="import-count" class="text-sm">@Localizer["AsanaImportProgress".PluralKey(load.ProjectCount), load.DoneProjects, load.ProjectCount]</p>
+            }
+            @if (load.State is ImportLoadState.Running or ImportLoadState.Finished)
+            {
+                <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", Localizer["AsanaImportAddedProjects".PluralKey(load.Added.Projects), load.Added.Projects], Localizer["AsanaImportAddedTasks".PluralKey(load.Added.Tasks), load.Added.Tasks], Localizer["AsanaImportAddedComments".PluralKey(load.Added.Comments), load.Added.Comments], Localizer["AsanaImportAddedAttachments".PluralKey(load.Added.Attachments), load.Added.Attachments]]</p>
+            }
+        </div>
+    }
+
+    @if (View.IsClosed)
+    {
+        <p id="import-closed-note" class="text-muted text-sm">@Localizer["AsanaImportClosedNote"]</p>
+    }
+    else if (IsRunning)
+    {
+        <ConfirmButton Id="stop-import" Class="btn-outline btn-error self-start" Text="@Localizer["AsanaImportStop"]" Title="@Localizer["AsanaImportStop"]" OnConfirm="StopAsync">
+            <Message>@Localizer["AsanaImportStopMessage"]</Message>
+        </ConfirmButton>
+    }
+    else if (HasTrial)
+    {
+        <ConfirmButton Id="remove-trial" Class="btn-outline btn-error self-start" Text="@Localizer["AsanaImportRemoveTrial"]" Title="@Localizer["AsanaImportRemoveTrial"]" OnConfirm="RemoveTrialAsync">
+            <Message>@Localizer["AsanaImportRemoveTrialMessage"]</Message>
+        </ConfirmButton>
+    }
+    else if (View.Crawl.State != CrawlState.Finished)
+    {
+        <p id="import-needs-crawl" class="text-muted text-sm">@Localizer["AsanaImportNeedsCrawl"]</p>
+    }
+    else if (View.HasBulkImport)
+    {
+        <AsanaLaterImport Waiting="Waiting" OnImport="StartLaterAsync"/>
+    }
+    else
+    {
+        <div class="flex flex-col gap-2">
+            <h3 class="font-medium">@Localizer["AsanaImportPickProjects"]</h3>
+            @if (Crawled.Count == 0)
+            {
+                <p id="import-no-projects" class="text-muted text-sm">@Localizer["AsanaImportNoCrawledProjects"]</p>
+            }
+            else
+            {
+                <Checkboxes TValue="AsanaProjectView" Id="import-pick" Items="Crawled" ItemKey="project => project.Id.ToString()" IsPicked="project => _picked.Contains(project.Id)" OnToggle="TogglePick" LabelClass="min-h-11 cursor-pointer justify-start gap-3">
+                    <ItemTemplate Context="project">
+                        <span class="min-w-0 grow"><UserText Text="@project.Name"/></span>
+                        @if (!project.HasTeam)
+                        {
+                            <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaImportNoTeamBadge"]</span>
+                        }
+                    </ItemTemplate>
+                </Checkboxes>
+            }
+
+            <div class="flex flex-wrap gap-2">
+                <ActionButton Id="start-trial" Class="btn-primary" Text="@Localizer["AsanaImportStartTrial"]" IsDisabled="_picked.Count == 0" OnClick="() => StartAsync(ImportLoadKind.Trial)"/>
+                <ActionButton Id="start-bulk" Class="btn-outline" Text="@Localizer["AsanaImportStartBulk"]" IsDisabled="View.HasTasks || Crawled.Count == 0" OnClick="() => StartAsync(ImportLoadKind.Bulk)"/>
+            </div>
+            @if (View.HasTasks)
+            {
+                <p id="import-has-tasks" class="text-muted text-sm">@Localizer["AsanaImportHasTasks"]</p>
+            }
+        </div>
+    }
+</PageSection>
+
+@code {
+    private readonly HashSet<long> _picked = new();
+    private ImportLoadKind _lastKind;
+
+    /// <summary>The import as its page reads it.</summary>
+    [Parameter, EditorRequired]
+    public AsanaImportView View { get; set; } = null!;
+
+    private bool IsRunning => View.Load?.State == ImportLoadState.Running;
+
+    private bool HasTrial => View.Load is { Kind: ImportLoadKind.Trial, State: ImportLoadState.Finished };
+
+    private IReadOnlyList<AsanaProjectView> Crawled => View.Projects.Where(project => project is { IsCrawled: true, IsIncluded: true, IsUnavailable: false }).ToList();
+
+    private IReadOnlyList<AsanaProjectView> Waiting => Crawled.Where(project => !project.IsImported).ToList();
+
+    private IReadOnlyList<AsanaProjectView> WithoutTeam => Crawled.Where(project => !project.HasTeam && (_lastKind == ImportLoadKind.Bulk || _picked.Contains(project.Id))).ToList();
+
+    private void TogglePick(AsanaProjectView project)
+    {
+        if (!_picked.Remove(project.Id))
+            _picked.Add(project.Id);
+    }
+
+    private Task StartAsync(ImportLoadKind kind)
+    {
+        _lastKind = kind;
+        return ActAsync(async () =>
+        {
+            await Loads.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = _picked.ToList() }, CancellationToken.None);
+            _picked.Clear();
+        });
+    }
+
+    private Task StartLaterAsync(AsanaProjectView project)
+    {
+        _lastKind = ImportLoadKind.Project;
+        return ActAsync(() => Loads.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Project, ProjectIds = [project.Id] }, CancellationToken.None));
+    }
+
+    private Task StopAsync() => ActAsync(() => Loads.StopAsync(CancellationToken.None));
+
+    private Task RemoveTrialAsync() => ActAsync(() => Loads.RemoveTrialAsync(CancellationToken.None));
+}

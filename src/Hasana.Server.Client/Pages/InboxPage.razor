@@ -160,7 +160,7 @@
     };
 
     /// <summary>Whether a notice of <paramref name="kind" /> is about the import from Asana, which its page shows.</summary>
-    private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
+    private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.ImportFinished or NoticeKind.ImportFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
 
     /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
     private static IconName? IconOf(NoticeKind kind) => kind switch
