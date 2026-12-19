@@ -9,6 +9,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +17,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -58,6 +59,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         StatusUpdateList updates = await statusUpdates.GetStatusUpdatesAsync(projectId, cancellationToken);
         return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored, settings.CanEdit, cancellationToken), settings.CanEdit, owner)
         {
+            BacklogHealth = await health.ReadAsync(projectId, cancellationToken),
             LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),
             EarlierStatusUpdates = updates.Earlier,
             RequestedStatusUpdate = statusUpdateId is { } requested ? await ReadStatusUpdateAsync(projectId, requested, cancellationToken) : null,

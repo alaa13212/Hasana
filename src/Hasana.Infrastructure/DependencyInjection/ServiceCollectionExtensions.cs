@@ -162,6 +162,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IBacklogHealthReader, BacklogHealthReader>();
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
         services.AddScoped<IProjectRoleService, ProjectRoleService>();
         services.AddScoped<IStatusUpdateService, StatusUpdateService>();

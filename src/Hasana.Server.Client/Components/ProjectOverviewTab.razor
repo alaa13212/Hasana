@@ -11,6 +11,10 @@
         {
             <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         }
+        else if (Overview.Health is { } health)
+        {
+            <ProjectBacklogHealth ProjectId="ProjectId" Health="health" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
+        }
         <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="rounded-box border border-base-300 bg-base-100 p-4 order-7 lg:order-none"/>
     </div>
@@ -44,7 +48,7 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The project's kind; only a Delivery project shows Status updates.</summary>
+    /// <summary>The project's kind; a Delivery project shows Status updates and a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectKind Kind { get; set; }
 

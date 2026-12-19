@@ -22,7 +22,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IBacklogHealthReader health) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -37,6 +37,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             await richText.RenderAsync(project.Description, cancellationToken), members, await CountAsync(projectId, cancellationToken),
             latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
         {
+            Health = await health.ReadAsync(projectId, cancellationToken),
             Roles = await ReadRolesAsync(project, cancellationToken),
             KeyResources = (await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId).ToListAsync(cancellationToken))
                 .ToViews(_ => canEdit),

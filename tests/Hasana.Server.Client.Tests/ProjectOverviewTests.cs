@@ -318,6 +318,45 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
     }
 
+    [Theory]
+    [InlineData("en", "Backlog health", "Open tasks", "Oldest open task", "Completed", "23 days", "12 in 14 days")]
+    [InlineData("ar", "صحة قائمة الأعمال", "المهام المفتوحة", "أقدم مهمة مفتوحة", "المنجزة", "الأيام: 23", "12 خلال 14 يومًا")]
+    public void A_Backlog_shows_its_health_instead_of_Status_updates_with_the_oldest_task_linked(
+        string code, string heading, string open, string oldest, string completed, string age, string count)
+    {
+        UseLanguage(code);
+        ShowBacklog(new BacklogHealth(7, new OldestOpenTask(23, 31, "Fix the roof"), 12, 14));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Empty(page.FindAll("#project-status-updates"));
+        Assert.Equal(heading, page.Find("#project-backlog-health h2").TextContent.Trim());
+        Assert.Equal([open, oldest, completed], page.FindAll("#project-backlog-health .text-muted").Select(label => label.TextContent));
+        Assert.Equal("7", page.Find("#backlog-health-open").TextContent);
+        Assert.Equal([age, "Fix the roof"], page.FindAll("#backlog-health-oldest > span").Select(part => part.TextContent.Trim()));
+        Assert.Equal(ProjectLink.OverviewTaskPathOf(DefaultServerAnswers.LAUNCH, 31), page.Find("a#backlog-health-oldest").GetAttribute("href"));
+        Assert.Equal(count, page.Find("#backlog-health-completed").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "23 days", "No open tasks")]
+    [InlineData("ar", "الأيام: 23", "لا مهام مفتوحة")]
+    public void An_oldest_task_the_reader_may_not_read_shows_its_age_alone_and_no_open_task_says_so(string code, string age, string none)
+    {
+        UseLanguage(code);
+        ShowBacklog(new BacklogHealth(1, new OldestOpenTask(23, null, null), 0, 14));
+
+        IRenderedComponent<ProjectPage> hidden = Show();
+
+        Assert.Equal(age, hidden.Find("#backlog-health-oldest").TextContent);
+        Assert.Empty(hidden.FindAll("#project-backlog-health a"));
+
+        ShowBacklog(new BacklogHealth(0, null, 0, 14));
+
+        Assert.Equal(none, Show().Find("#backlog-health-oldest").TextContent);
+    }
+
     [Fact]
     public void A_public_project_shows_no_members_card()
     {
@@ -333,6 +372,12 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
     private static ProjectActivityView OwnerEntry(PersonSummary? from, PersonSummary? to) =>
         new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.OwnerChanged, null, null, FromOwner: from, ToOwner: to);
+
+    private void ShowBacklog(BacklogHealth health)
+    {
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Health = health });
+    }
 
     private IRenderedComponent<ProjectPage> Show()
     {

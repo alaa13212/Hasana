@@ -5139,4 +5139,22 @@
   <data name="ProgressLateTasks" xml:space="preserve">
     <value>Late open tasks: {0}</value>
   </data>
+  <data name="BacklogHealth" xml:space="preserve">
+    <value>Backlog health</value>
+  </data>
+  <data name="BacklogHealthOpenTasks" xml:space="preserve">
+    <value>Open tasks</value>
+  </data>
+  <data name="BacklogHealthOldestOpen" xml:space="preserve">
+    <value>Oldest open task</value>
+  </data>
+  <data name="BacklogHealthNoOpenTasks" xml:space="preserve">
+    <value>No open tasks</value>
+  </data>
+  <data name="BacklogHealthCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="BacklogHealthCompletedCount" xml:space="preserve">
+    <value>{0} in {1} days</value>
+  </data>
 </root>

@@ -5139,4 +5139,22 @@
   <data name="ProgressLateTasks" xml:space="preserve">
     <value>المهام المفتوحة المتأخرة: {0}</value>
   </data>
+  <data name="BacklogHealth" xml:space="preserve">
+    <value>صحة قائمة الأعمال</value>
+  </data>
+  <data name="BacklogHealthOpenTasks" xml:space="preserve">
+    <value>المهام المفتوحة</value>
+  </data>
+  <data name="BacklogHealthOldestOpen" xml:space="preserve">
+    <value>أقدم مهمة مفتوحة</value>
+  </data>
+  <data name="BacklogHealthNoOpenTasks" xml:space="preserve">
+    <value>لا مهام مفتوحة</value>
+  </data>
+  <data name="BacklogHealthCompleted" xml:space="preserve">
+    <value>المنجزة</value>
+  </data>
+  <data name="BacklogHealthCompletedCount" xml:space="preserve">
+    <value>{0} خلال {1} يومًا</value>
+  </data>
 </root>

@@ -42,6 +42,9 @@ public static class ProjectLink
     /// <summary>The path of a project's page showing its Overview tab.</summary>
     public static string OverviewPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={OVERVIEW_VIEW}";
 
+    /// <summary>The path of a project's Overview tab with the pane of the task <paramref name="taskId" /> open.</summary>
+    public static string OverviewTaskPathOf(long projectId, long taskId) => $"{OverviewPathOf(projectId)}&{TASK_QUERY}={taskId}";
+
     /// <summary>The path of the page that composes a new Status update of a project.</summary>
     public static string NewStatusUpdatePathOf(long projectId) => $"{PathOf(projectId)}/{STATUS_UPDATES_SEGMENT}/{NEW_SEGMENT}";
 

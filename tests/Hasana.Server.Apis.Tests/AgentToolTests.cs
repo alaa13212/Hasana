@@ -626,6 +626,19 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((first, 0), (left.LatestStatusUpdate!.Summary.Id, left.EarlierStatusUpdates.Count));
     }
 
+    [Fact]
+    public async Task An_agent_reads_a_Backlog_s_health()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Daily", _art);
+        long task = await _mona.QuickAddAsync(backlog, "Sweep");
+        await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
+
+        AgentProject read = await agent.ReadAsync<AgentProject>("get_project", new { projectId = backlog });
+
+        Assert.Equal(new BacklogHealth(1, new OldestOpenTask(0, task, "Sweep"), 0, 14), read.BacklogHealth);
+        Assert.Null((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).BacklogHealth);
+    }
+
     private async Task Mention(TestWorkspace.Member person) =>
         await _mona.DescribeAsync(_task, $"[{person.Id}](hasana:person/{person.Id})");
 
