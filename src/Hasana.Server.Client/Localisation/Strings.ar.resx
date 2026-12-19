@@ -4980,4 +4980,31 @@
   <data name="NoProjectOwner" xml:space="preserve">
     <value>بلا مالك</value>
   </data>
+  <data name="ProjectActivityRoleChanged" xml:space="preserve">
+    <value>غيّر دور {0} في المشروع من «{1}» إلى «{2}»</value>
+  </data>
+  <data name="ProjectActivityRoleGiven" xml:space="preserve">
+    <value>منح {0} دور «{1}» في المشروع</value>
+  </data>
+  <data name="ProjectActivityRoleRemoved" xml:space="preserve">
+    <value>أزال دور «{1}» في المشروع عن {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceAdded" xml:space="preserve">
+    <value>أضاف المورد الأساسي {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRemoved" xml:space="preserve">
+    <value>أزال المورد الأساسي {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRestored" xml:space="preserve">
+    <value>استعاد المورد الأساسي {0}</value>
+  </data>
+  <data name="RefusalProjectRolePersonCannotRead" xml:space="preserve">
+    <value>لا يستطيع هذا الشخص قراءة المشروع.</value>
+  </data>
+  <data name="RefusalMissingProjectRole" xml:space="preserve">
+    <value>أدخل الدور.</value>
+  </data>
+  <data name="RefusalProjectRoleTooLong" xml:space="preserve">
+    <value>لا يزيد الدور على 100 حرف.</value>
+  </data>
 </root>

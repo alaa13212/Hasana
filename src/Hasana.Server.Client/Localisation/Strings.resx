@@ -4980,4 +4980,31 @@
   <data name="NoProjectOwner" xml:space="preserve">
     <value>No owner</value>
   </data>
+  <data name="ProjectActivityRoleChanged" xml:space="preserve">
+    <value>changed the Project role of {0} from “{1}” to “{2}”</value>
+  </data>
+  <data name="ProjectActivityRoleGiven" xml:space="preserve">
+    <value>gave {0} the Project role “{1}”</value>
+  </data>
+  <data name="ProjectActivityRoleRemoved" xml:space="preserve">
+    <value>removed the Project role “{1}” of {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceAdded" xml:space="preserve">
+    <value>added the Key resource {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRemoved" xml:space="preserve">
+    <value>took off the Key resource {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRestored" xml:space="preserve">
+    <value>restored the Key resource {0}</value>
+  </data>
+  <data name="RefusalProjectRolePersonCannotRead" xml:space="preserve">
+    <value>This person can’t read the project.</value>
+  </data>
+  <data name="RefusalMissingProjectRole" xml:space="preserve">
+    <value>Enter a role.</value>
+  </data>
+  <data name="RefusalProjectRoleTooLong" xml:space="preserve">
+    <value>A role can be at most 100 characters.</value>
+  </data>
 </root>

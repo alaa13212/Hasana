@@ -890,4 +890,13 @@ public enum Refusal
 
     /// <summary>The person to name Project owner does not work on the owning team's projects.</summary>
     ProjectOwnerNotInTeam,
+
+    /// <summary>The person to give a Project role may not read the project.</summary>
+    ProjectRolePersonCannotRead,
+
+    /// <summary>A Project role has no label.</summary>
+    MissingProjectRole,
+
+    /// <summary>A Project role's label is too long.</summary>
+    ProjectRoleTooLong,
 }

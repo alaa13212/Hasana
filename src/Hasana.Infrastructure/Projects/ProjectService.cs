@@ -26,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, INoticeProducer notices, ITeamRights teamRights, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -166,9 +166,12 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         long personId = form.PersonId!.Value;
-        await changes.ChangeProjectAsync(form.ProjectId, () => changes.DeleteInBulkAsync(
-            db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId),
-            reach.ProjectAccess(form.ProjectId), cancellationToken), cancellationToken);
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            await changes.DeleteInBulkAsync(db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId),
+                reach.ProjectAccess(form.ProjectId), cancellationToken);
+            await roles.DropAsync(role => role.ProjectId == form.ProjectId && role.PersonId == personId, cancellationToken);
+        }, cancellationToken);
     }
 
     public async Task SetOwnerAsync(ProjectOwnerForm form, CancellationToken cancellationToken) =>
@@ -224,6 +227,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
                 new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
                     setters => setters.SetProperty(project => project.Visibility, form.Visibility),
                     reach.ProjectAccess(form.ProjectId)), cancellationToken);
+            await roles.DropAsync(role => role.ProjectId == form.ProjectId, cancellationToken);
         }, cancellationToken);
     }
 

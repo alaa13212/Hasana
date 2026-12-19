@@ -290,6 +290,15 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case Attachment { IsDraft: true } upload:
                 reach.Items.Add(new LiveItem(LiveItemKind.Drafts, upload.AddedById));
                 break;
+            case Attachment { ProjectId: { } keyResourceOf }:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, keyResourceOf));
+                break;
+            case Attachment file:
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, file.TaskId!.Value));
+                break;
+            case ProjectRole role:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, role.ProjectId));
+                break;
             case ITaskScoped scoped:
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, scoped.TaskId));
                 if (scoped is TaskFollower or DecisionRequest)

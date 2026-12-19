@@ -46,7 +46,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     {
         string key = job.Key;
         IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey == key);
-        var found = await rows.Select(attachment => new { attachment.TaskId, attachment.Scan }).ToListAsync(cancellationToken);
+        var found = await rows.Select(attachment => new { attachment.TaskId, attachment.ProjectId, attachment.Scan }).ToListAsync(cancellationToken);
         bool isInfected = found.Any(row => row.Scan == ScanState.Infected);
         if (found.Any(row => row.Scan == ScanState.Scanning))
         {
@@ -54,7 +54,11 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
                 return false;
 
             ScanState state = await ScanAsync(job, cancellationToken);
-            await changes.ChangeTasksAsync(found.Select(row => row.TaskId).Distinct().ToArray(), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
+            long[] projectIds = found.Select(row => row.ProjectId).OfType<long>().Distinct().ToArray();
+            if (projectIds.Length > 0)
+                await changes.ChangeProjectsAsync(projectIds, () => RecordAsync(rows, state, cancellationToken), cancellationToken);
+            else
+                await changes.ChangeTasksAsync(found.Select(row => row.TaskId!.Value).Distinct().ToArray(), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
             isInfected = state == ScanState.Infected;
         }
 

@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.People;
 
 namespace Hasana.Application.Projects;
@@ -12,4 +13,11 @@ public sealed record ProjectOverview(
     OverviewCounts Counts,
     IReadOnlyList<ProjectActivityView> Activity,
     bool HasMoreActivity,
-    PersonSummary? Owner = null);
+    PersonSummary? Owner = null)
+{
+    /// <summary>The Project roles, the Project owner's first when they hold one, the rest by name.</summary>
+    public IReadOnlyList<ProjectRoleView> Roles { get; init; } = [];
+
+    /// <summary>The Key resources, the first added first, each removable when the caller may change them.</summary>
+    public IReadOnlyList<AttachmentView> KeyResources { get; init; } = [];
+}

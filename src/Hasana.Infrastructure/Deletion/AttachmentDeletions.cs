@@ -3,17 +3,19 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted attachments.</summary>
-internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
+internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Attachment;
 
@@ -26,8 +28,8 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
                 attachment.Id,
                 attachment.Name,
                 attachment.TaskId,
-                Within = attachment.Task.Name,
-                attachment.Task.ProjectId,
+                Within = attachment.Task != null ? attachment.Task.Name : attachment.Project!.Name,
+                ProjectId = attachment.Task != null ? attachment.Task.ProjectId : attachment.ProjectId!.Value,
                 CommentBody = attachment.Comment != null && attachment.Comment.DeletedAt != null
                     ? attachment.Comment.Body
                     : null,
@@ -36,18 +38,28 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
                 DeletedAt = attachment.DeletedAt!.Value,
             })
             .ToListAsync(cancellationToken);
-        DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.TaskId).Distinct().ToArray(), cancellationToken);
+        DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken);
         IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => CommentDeletions.WordsOf(row.CommentBody ?? string.Empty, row.CommentFileIds)).ToList(), CommentDeletions.EXCERPT_LENGTH, cancellationToken);
         return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedRow(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt)
         {
-            DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) ?? (row.CommentBody is null ? null : new DeletedContainer(DeletedKind.Comment, excerpts[index])),
+            DeletedWithin = row.TaskId is { } taskId
+                ? lookup.OfTask(new TaskPlace(taskId, row.ProjectId), true) ?? (row.CommentBody is null ? null : new DeletedContainer(DeletedKind.Comment, excerpts[index]))
+                : lookup.OfProject(row.ProjectId),
         })).ToList();
     }
 
     public async Task RestoreAsync(long id, CancellationToken cancellationToken)
     {
-        long taskId = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id && attachment.DeletedAt != null).Select(attachment => (long?)attachment.TaskId).SingleOrDefaultAsync(cancellationToken)
-                      ?? throw new RefusedException(Refusal.UnknownDeletedItem);
+        var owner = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id && attachment.DeletedAt != null).Select(attachment => new { attachment.TaskId, attachment.ProjectId })
+                        .SingleOrDefaultAsync(cancellationToken)
+                    ?? throw new RefusedException(Refusal.UnknownDeletedItem);
+        if (owner.ProjectId is { } projectId)
+        {
+            await changes.ChangeProjectsAsync([projectId], () => RestoreKeyResourceAsync(id, cancellationToken), cancellationToken);
+            return;
+        }
+
+        long taskId = owner.TaskId!.Value;
         await changes.ChangeTasksAsync([taskId], async () =>
         {
             Attachment attachment = await db.Attachments.IgnoreQueryFilters().Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
@@ -65,12 +77,13 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
     public async Task<bool> PurgeAsync(PurgeTarget target, CancellationToken cancellationToken)
     {
         long id = target.Id;
-        long? taskId = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id).Select(attachment => (long?)attachment.TaskId).SingleOrDefaultAsync(cancellationToken);
-        if (taskId is null)
+        var owner = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id).Select(attachment => new { attachment.TaskId, attachment.ProjectId }).SingleOrDefaultAsync(cancellationToken);
+        if (owner is null)
             return false;
 
+        LiveItem changed = owner.ProjectId is { } projectId ? new LiveItem(LiveItemKind.Project, projectId) : new LiveItem(LiveItemKind.Task, owner.TaskId!.Value);
         bool isPurged = false;
-        await changes.ChangeTasksAsync([taskId.Value], async () =>
+        Func<Task> purge = async () =>
         {
             IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id && attachment.DeletedAt != null && (target.OlderThan == null || attachment.DeletedAt <= target.OlderThan));
             string[] keys = await rows.Where(attachment => attachment.StorageKey != null).Select(attachment => attachment.StorageKey!).ToArrayAsync(cancellationToken);
@@ -78,12 +91,30 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             if (!isPurged)
                 return;
 
-            await changes.DeleteInBulkAsync(rows, [new LiveItem(LiveItemKind.Task, taskId.Value)], cancellationToken);
+            await changes.DeleteInBulkAsync(rows, [changed], cancellationToken);
             await removal.ReleaseAsync(keys, cancellationToken);
-        }, cancellationToken);
+        };
+        if (changed.Kind == LiveItemKind.Project)
+            await changes.ChangeProjectsAsync([changed.Id], purge, cancellationToken);
+        else
+            await changes.ChangeTasksAsync([changed.Id], purge, cancellationToken);
+
         return isPurged;
     }
 
     public async Task<IReadOnlyList<long>> ExpiredAsync(DateTimeOffset cutOff, CancellationToken cancellationToken) =>
         await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.DeletedAt <= cutOff).Select(attachment => attachment.Id).ToListAsync(cancellationToken);
+
+    /// <summary>Restores a Key resource to its project, whose row is held.</summary>
+    private async Task RestoreKeyResourceAsync(long id, CancellationToken cancellationToken)
+    {
+        Attachment attachment = await db.Attachments.IgnoreQueryFilters().SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
+                                ?? throw new RefusedException(Refusal.UnknownDeletedItem);
+        long projectId = attachment.ProjectId!.Value;
+        if (!await db.Projects.AnyAsync(project => project.Id == projectId, cancellationToken))
+            throw new RefusedException(Refusal.DeletedWithin);
+
+        attachment.Restore();
+        projectActivity.Record(projectId, new ProjectActivityChange(ProjectActivityKind.KeyResourceRestored) { ToText = attachment.Name });
+    }
 }

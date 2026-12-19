@@ -87,8 +87,9 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         if (form.ParentId is { } parent && tree.IsSameOrBelow(parent, form.TeamId))
             throw new RefusedException(Refusal.TeamBelowItself);
 
-        await db.Teams.Where(team => team.Id == form.TeamId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(team => team.ParentId, form.ParentId), cancellationToken);
+        Team moved = await db.Teams.SingleAsync(team => team.Id == form.TeamId, cancellationToken);
+        moved.ParentId = form.ParentId;
+        await db.SaveChangesAsync(cancellationToken);
         await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -104,6 +105,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
 
         await db.ChangeHoldingTeamAsync(form.TeamId, async () =>
         {
+            await db.HoldPersonAsync(personId, cancellationToken);
             List<TeamMembership> memberships = await db.TeamMemberships
                 .Include(membership => membership.Person)
                 .Where(membership => membership.TeamId == form.TeamId)

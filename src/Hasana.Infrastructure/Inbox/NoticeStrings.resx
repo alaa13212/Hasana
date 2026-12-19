@@ -147,6 +147,9 @@
   <data name="FileInfected" xml:space="preserve">
     <value>Malware was found in {4}, which you uploaded to {1}. The file is blocked</value>
   </data>
+  <data name="FileInfectedOnProject" xml:space="preserve">
+    <value>Malware was found in {4}, which you uploaded to {7}. The file is blocked</value>
+  </data>
   <data name="CrawlFinished" xml:space="preserve">
     <value>The crawl of Asana finished</value>
   </data>

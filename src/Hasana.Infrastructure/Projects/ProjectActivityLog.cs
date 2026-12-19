@@ -19,6 +19,9 @@ internal sealed class ProjectActivityLog(HasanaDbContext db, IChangeActor actor,
             ToVisibility = change.ToVisibility,
             FromOwnerId = change.FromOwnerId,
             ToOwnerId = change.ToOwnerId,
+            RolePersonId = change.RolePersonId,
+            FromText = change.FromText,
+            ToText = change.ToText,
         };
         db.ProjectActivities.Add(entry);
         return entry;

@@ -85,6 +85,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectRequiredReviewer> ProjectRequiredReviewers => Set<ProjectRequiredReviewer>();
 
+    public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
+
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();

@@ -49,7 +49,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.FileInfected, ActorId = file.AddedById, TaskId = file.TaskId, FileName = file.Name, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.FileInfected, ActorId = file.AddedById, TaskId = file.TaskId, ProjectId = file.ProjectId, FileName = file.Name, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, [file.AddedById], ShouldIncludeActor: true)], cancellationToken);
     }
 

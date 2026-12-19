@@ -87,7 +87,18 @@
         ProjectActivityKind.VisibilityChanged => Localizer["ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)],
         ProjectActivityKind.ReviewRulesChanged => Localizer["ProjectActivityReviewRulesChanged"],
         ProjectActivityKind.OwnerChanged => OwnerSentence(entry),
+        ProjectActivityKind.RoleChanged => RoleSentence(entry),
+        ProjectActivityKind.KeyResourceAdded => Localizer["ProjectActivityKeyResourceAdded", entry.ToText!],
+        ProjectActivityKind.KeyResourceRemoved => Localizer["ProjectActivityKeyResourceRemoved", entry.FromText!],
+        ProjectActivityKind.KeyResourceRestored => Localizer["ProjectActivityKeyResourceRestored", entry.ToText!],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+    };
+
+    private string RoleSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromText: { } from, ToText: { } to } => Localizer["ProjectActivityRoleChanged", entry.RolePerson!.Name, from, to],
+        { ToText: { } to } => Localizer["ProjectActivityRoleGiven", entry.RolePerson!.Name, to],
+        _ => Localizer["ProjectActivityRoleRemoved", entry.RolePerson!.Name, entry.FromText!],
     };
 
     private string OwnerSentence(ProjectActivityView entry) => entry switch

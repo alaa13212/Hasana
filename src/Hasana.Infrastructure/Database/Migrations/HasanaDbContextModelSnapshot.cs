@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219220550_AddProjectOwner";
+    public override string LastMigrationId => "20261219223337_AddProjectRolesAndKeyResources";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -397,6 +397,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(255)")
                     .HasColumnName("name");
 
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
                 b.Property<long?>("ReviewRoundId")
                     .HasColumnType("bigint")
                     .HasColumnName("review_round_id");
@@ -419,7 +423,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("storage_key");
 
-                b.Property<long>("TaskId")
+                b.Property<long?>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
 
@@ -446,6 +450,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DraftId")
                     .HasDatabaseName("ix_attachments_draft_id");
 
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_attachments_project_id");
+
                 b.HasIndex("ReviewRoundId")
                     .HasDatabaseName("ix_attachments_review_round_id");
 
@@ -455,7 +462,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_attachments_task_id");
 
-                b.ToTable("attachments");
+                b.ToTable("attachments", t =>
+                    {
+                        t.HasCheckConstraint("ck_attachments_one_owner", "(task_id IS NULL) <> (project_id IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityDefault", b =>
@@ -1895,6 +1905,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("from_owner_id");
 
+                b.Property<string>("FromText")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("from_text");
+
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
                     .HasColumnName("from_visibility");
@@ -1913,9 +1928,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
+                b.Property<long?>("RolePersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("role_person_id");
+
                 b.Property<long?>("ToOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("to_owner_id");
+
+                b.Property<string>("ToText")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("to_text");
 
                 b.Property<int?>("ToVisibility")
                     .HasColumnType("integer")
@@ -1929,6 +1953,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FromOwnerId")
                     .HasDatabaseName("ix_project_activities_from_owner_id");
+
+                b.HasIndex("RolePersonId")
+                    .HasDatabaseName("ix_project_activities_role_person_id");
 
                 b.HasIndex("ToOwnerId")
                     .HasDatabaseName("ix_project_activities_to_owner_id");
@@ -2029,6 +2056,31 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_project_required_reviewers_person_id");
 
                 b.ToTable("project_required_reviewers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectRole", b =>
+            {
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("label");
+
+                b.HasKey("ProjectId", "PersonId")
+                    .HasName("pk_project_roles");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_project_roles_person_id");
+
+                b.ToTable("project_roles");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
@@ -4055,6 +4107,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_attachments_drafts_draft_id");
 
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_projects_project_id");
+
                 b.HasOne("Hasana.Domain.Reviews.ReviewRound", "ReviewRound")
                     .WithMany("Attachments")
                     .HasForeignKey("ReviewRoundId")
@@ -4065,7 +4123,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("TaskId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
                     .HasConstraintName("fk_attachments_tasks_task_id");
 
                 b.Navigation("AddedBy");
@@ -4077,6 +4134,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DeletedBy");
 
                 b.Navigation("Draft");
+
+                b.Navigation("Project");
 
                 b.Navigation("ReviewRound");
 
@@ -4498,6 +4557,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_project_activities_projects_project_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "RolePerson")
+                    .WithMany()
+                    .HasForeignKey("RolePersonId")
+                    .HasConstraintName("fk_project_activities_people_role_person_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "ToOwner")
                     .WithMany()
                     .HasForeignKey("ToOwnerId")
@@ -4508,6 +4572,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("FromOwner");
 
                 b.Navigation("Project");
+
+                b.Navigation("RolePerson");
 
                 b.Navigation("ToOwner");
             });
@@ -4581,6 +4647,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_project_required_reviewers_projects_project_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectRole", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_roles_people_person_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_roles_projects_project_id");
 
                 b.Navigation("Person");
 
