@@ -21,7 +21,7 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         await changes.SaveSoFarAsync(cancellationToken);
         await db.HoldDependenciesAsync(cancellationToken);
         List<TaskItem> dependents = await waiting.AsNoTracking().OrderBy(task => task.Id).ToListAsync(cancellationToken);
-        HashSet<long> free = (await waiting.Where(TaskWaits.IS_WAITING_ON_OTHERS.Not()).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        HashSet<long> free = (await waiting.Where(TaskWaits.IS_WAITING_ON_A_PERSON.Not()).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         foreach (TaskItem dependent in dependents)
         {
             await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
@@ -70,21 +70,29 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
             return;
 
         await RemoveOfAsync([fromTaskId], cancellationToken);
+        List<long> gainedIds = new();
         foreach (Dependency link in moving)
         {
             long blockingId = link.BlockingTaskId == fromTaskId ? toTaskId : link.BlockingTaskId;
             long blockedId = link.BlockedTaskId == fromTaskId ? toTaskId : link.BlockedTaskId;
             Dependency moved = new() { BlockingTaskId = blockingId, BlockedTaskId = blockedId, Type = link.Type };
             if (await CanKeepAsync(moved, toTaskId, cancellationToken))
+            {
                 db.Dependencies.Add(moved);
+                gainedIds.Add(blockedId);
+            }
 
             await changes.SaveSoFarAsync(cancellationToken);
         }
+
+        IQueryable<TaskItem> nowBlocked = db.Tasks.AsNoTracking().Where(task => gainedIds.Contains(task.Id)).Where(TaskWaits.IS_BLOCKED);
+        foreach (TaskItem blocked in await nowBlocked.OrderBy(task => task.Id).ToListAsync(cancellationToken))
+            await places.ForgetBackAsync(blocked, cancellationToken);
     }
 
     private IQueryable<TaskItem> OpenDependentsOf(long blockingTaskId) =>
         db.Tasks.Where(task => task.ClosedAt == null
-                               && task.LinksToBlockingTasks.Any(link => link.BlockingTaskId == blockingTaskId && link.Type == DependencyType.FinishToStart));
+                               && task.LinksToBlockingTasks.AsQueryable().Where(Dependency.IS_FINISH_TO_START).Any(link => link.BlockingTaskId == blockingTaskId));
 
     /// <summary>Whether <paramref name="candidate" />, which gives <paramref name="survivorId" /> one more dependency, is new, within the limit and no circle.</summary>
     private async Task<bool> CanKeepAsync(Dependency candidate, long survivorId, CancellationToken cancellationToken) =>

@@ -135,6 +135,20 @@ public sealed class BlockedTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Merging_a_blocked_duplicate_into_a_task_that_is_back_to_you_takes_the_mark_off()
+    {
+        await BlocksAsync(_sketch, _paint);
+        await SetAsync(_sketch, WorkStatus.Done);
+        long duplicate = await _mona.QuickAddAsync(_project, "Paint again");
+        await _mona.AssignTeamAsync(duplicate, _art);
+        await BlocksAsync(_ink, duplicate);
+
+        await _workspace.Server.Api<IIntakeService>(_mona.Browser).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _paint }, Ct);
+
+        Assert.False(Assert.Single((await MineAsync(_sara)).WaitingOnOthers).IsBack);
+    }
+
+    [Fact]
     public async Task Two_blocking_tasks_closing_at_once_still_bring_the_task_back()
     {
         for (int round = 0; round < 5; round++)
@@ -190,11 +204,14 @@ public sealed class BlockedTests(PostgresContainer postgres) : IAsyncLifetime
         await Dependencies(lina).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = secret }, Ct);
         await BlocksAsync(_sketch, _paint);
         await TypedAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = _ink, Type = DependencyType.StartToStart });
+        await TaskOfAsync(_sara, "Frame");
 
         Assert.Equal([_ink, _paint], await FindAsync(Flag(FilterField.Blocked)));
         Assert.Equal([_sketch], await FindAsync(Flag(FilterField.Blocking)));
         Assert.Contains(_sketch, await FindAsync(Flag(FilterField.Blocked, isNo: true)));
-        Assert.Equal([_paint], Ids((await Work(_sara).GetMyTasksAsync(new MyTasksQuery { Where = Flag(FilterField.Blocked) }, Ct)).WaitingOnOthers));
+        MyTasks blockedOnly = await Work(_sara).GetMyTasksAsync(new MyTasksQuery { Where = Flag(FilterField.Blocked) }, Ct);
+        Assert.Equal([_paint], Ids(blockedOnly.WaitingOnOthers));
+        Assert.Empty(blockedOnly.YourMove);
 
         await SetAsync(_sketch, WorkStatus.Done);
         Assert.Equal([_ink], await FindAsync(Flag(FilterField.Blocked)));

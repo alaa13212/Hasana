@@ -152,12 +152,7 @@ internal sealed class IntakeService(
             activity.Record(task, new ActivityChange(ActivityKind.MergedInto, To: original.Name, TargetId: original.Id));
             activity.Record(original, new ActivityChange(ActivityKind.MergedFrom, To: task.Name, TargetId: task.Id));
             await relatedTasks.MergeAsync(task.Id, original.Id, cancellationToken);
-            if (original.IsClosed)
-                await RejectAsync(task, cancellationToken);
-
-            await dependencies.MoveAsync(task.Id, original.Id, cancellationToken);
-            if (!original.IsClosed)
-                await RejectAsync(task, cancellationToken);
+            await RejectMovingDependenciesAsync(task, original, cancellationToken);
             await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
         }, cancellationToken);
     }
@@ -181,6 +176,23 @@ internal sealed class IntakeService(
         RequireWaiting(task);
         if (!await triage.MayTriageAsync(task, cancellationToken))
             throw new RefusedException(Refusal.TriageNotAllowed);
+    }
+
+    /// <summary>
+    ///     Rejects a duplicate and gives its dependencies to the original: tasks it blocked are released by the rejection when the original
+    ///     is closed, and wait on the original when it is open.
+    /// </summary>
+    private async Task RejectMovingDependenciesAsync(TaskItem duplicate, TaskItem original, CancellationToken cancellationToken)
+    {
+        if (original.IsClosed)
+        {
+            await RejectAsync(duplicate, cancellationToken);
+            await dependencies.MoveAsync(duplicate.Id, original.Id, cancellationToken);
+            return;
+        }
+
+        await dependencies.MoveAsync(duplicate.Id, original.Id, cancellationToken);
+        await RejectAsync(duplicate, cancellationToken);
     }
 
     /// <summary>Makes the task Rejected, ending the round of a review of it and withdrawing its open Decision requests.</summary>
