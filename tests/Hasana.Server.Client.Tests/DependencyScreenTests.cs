@@ -84,10 +84,13 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         pane.Find("select#blocked-by-type-7").Change("2");
         pane.Find("#blocking-remove-9").Click();
 
-        DependencyForm retyped = Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default)));
-        Assert.Equal((1L, (long?)7, DependencyDirection.BlockedBy, DependencyType.FinishToFinish), (retyped.TaskId, retyped.OtherTaskId, retyped.Direction, retyped.Type));
-        RemoveDependencyForm removed = Assert.Single(Server.Sent<IDependencyService, RemoveDependencyForm>(service => service.RemoveDependencyAsync(default!, default)));
-        Assert.Equal((1L, 9L, DependencyDirection.Blocking), (removed.TaskId, removed.OtherTaskId, removed.Direction));
+        pane.WaitForAssertion(() =>
+        {
+            DependencyForm retyped = Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default)));
+            Assert.Equal((1L, (long?)7, DependencyDirection.BlockedBy, DependencyType.FinishToFinish), (retyped.TaskId, retyped.OtherTaskId, retyped.Direction, retyped.Type));
+            RemoveDependencyForm removed = Assert.Single(Server.Sent<IDependencyService, RemoveDependencyForm>(service => service.RemoveDependencyAsync(default!, default)));
+            Assert.Equal((1L, 9L, DependencyDirection.Blocking), (removed.TaskId, removed.OtherTaskId, removed.Direction));
+        });
     }
 
     [Fact]
@@ -101,14 +104,18 @@ public sealed class DependencyScreenTests : LocalisedContextBase
 
         pane.Find("#dependency-direction").Change("1");
         pane.Find("input#dependency-task").Input("sketch");
+        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#dependency-task-result-7")));
         Assert.Empty(pane.FindAll("#dependency-task-result-1"));
         pane.Find("#dependency-task-result-7").Click();
         Assert.Equal("Sketch the hero", pane.Find("#dependency-task-chosen").TextContent.Replace("Chosen:", string.Empty).Trim());
         pane.Find("#dependency-type").Change("1");
         pane.Find("#add-dependency-form").Submit();
 
-        DependencyForm sent = Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default)));
-        Assert.Equal((1L, (long?)7, DependencyDirection.Blocking, DependencyType.StartToStart), (sent.TaskId, sent.OtherTaskId, sent.Direction, sent.Type));
+        pane.WaitForAssertion(() =>
+        {
+            DependencyForm sent = Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default)));
+            Assert.Equal((1L, (long?)7, DependencyDirection.Blocking, DependencyType.StartToStart), (sent.TaskId, sent.OtherTaskId, sent.Direction, sent.Type));
+        });
     }
 
     [Fact]
@@ -141,9 +148,12 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Assert.Equal("Complete anyway", pane.Find("#status-anyway").TextContent.Trim());
         pane.Find("#status-anyway").Click();
 
-        TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
-        Assert.Equal(WorkStatus.Done, sent.Status);
-        Assert.Empty(pane.FindAll("#task-status-warning"));
+        pane.WaitForAssertion(() =>
+        {
+            TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
+            Assert.Equal(WorkStatus.Done, sent.Status);
+            Assert.Empty(pane.FindAll("#task-status-warning"));
+        });
     }
 
     [Fact]
@@ -169,8 +179,8 @@ public sealed class DependencyScreenTests : LocalisedContextBase
 
         pane.Find("#pane-complete").Click();
 
+        pane.WaitForAssertion(() => Assert.Single(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default))));
         Assert.Empty(pane.FindAll("#task-status-warning"));
-        Assert.Single(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
     }
 
     [Theory]
@@ -192,7 +202,12 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Assert.Contains(words, System.Text.RegularExpressions.Regex.Replace(sentence.Markup, "<[^>]+>", string.Empty));
     }
 
-    private IRenderedComponent<TaskPane> ShowPane() => Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+    private IRenderedComponent<TaskPane> ShowPane()
+    {
+        IRenderedComponent<TaskPane> pane = WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)));
+        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-dependencies-section")));
+        return pane;
+    }
 
     private void Answer(TaskDetail detail)
     {
