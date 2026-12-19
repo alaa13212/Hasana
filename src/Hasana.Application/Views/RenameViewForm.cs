@@ -4,7 +4,7 @@ using Hasana.Domain.Views;
 
 namespace Hasana.Application.Views;
 
-/// <summary>What renaming a shared view asks.</summary>
+/// <summary>What renaming a named view asks.</summary>
 public sealed class RenameViewForm : ViewReference
 {
     [RequiredText(Refusal.InvalidViewName, SavedView.MAX_NAME_LENGTH)]
