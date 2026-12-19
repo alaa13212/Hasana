@@ -5,7 +5,7 @@ using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
 
-/// <summary>What is asked of one deliverable: its name, whether it is optional, its reviewers and its approval rule.</summary>
+/// <summary>What is asked of one deliverable: its name, whether it is optional, its kind and link, its reviewers and its approval rule.</summary>
 public sealed class DeliverableForm
 {
     /// <summary>The id of the deliverable changed; null for a new one.</summary>
@@ -19,6 +19,13 @@ public sealed class DeliverableForm
     public string Name { get; set; } = string.Empty;
 
     public bool IsOptional { get; set; }
+
+    /// <summary>The kind a new deliverable is asked as, among those the task offers; null for a plain deliverable. A deliverable that exists keeps its kind.</summary>
+    public long? KindId { get; set; }
+
+    /// <summary>The link a deliverable of a kind that carries one has.</summary>
+    [MaxTextLength(Refusal.InvalidDeliverableLink, DeliverableLink.MAX_LENGTH)]
+    public string Link { get; set; } = string.Empty;
 
     /// <summary>
     ///     The address of the GitHub pull request the deliverable is, which GitHub then decides; empty for any other work.

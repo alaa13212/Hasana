@@ -83,7 +83,9 @@
                 </dl>
             }
 
-            <ReviewTypesSection TeamId="TeamId" Types="_policies.ReviewTypes" CanEdit="CanEdit" OnChanged="LoadAsync"/>
+            <DeliverableKindsSection TeamId="TeamId" Kinds="_policies.DeliverableKinds" CanEdit="CanEdit" OnChanged="LoadAsync"/>
+
+            <ReviewTypesSection TeamId="TeamId" Types="_policies.ReviewTypes" Kinds="_policies.DeliverableKinds" CanEdit="CanEdit" OnChanged="LoadAsync"/>
 
             <PageSection Id="team-policy-changes" Heading="@Localizer["ChangeList"]">
                 <TeamPolicyChangeList Changes="_policies.Changes"/>

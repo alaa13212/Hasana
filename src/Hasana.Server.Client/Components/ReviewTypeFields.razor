@@ -1,5 +1,6 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Reviews
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -25,6 +26,11 @@
     {
         <NumberField TValue="int?" Id="@($"{Id}-approvals")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="Form.ApprovalsAsked"/>
     }
+    @if (PreselectableIds is { Count: > 1 })
+    {
+        <OptionField TValue="long?" Id="@($"{Id}-deliverable-kind")" Label="@Localizer["ReviewTypeDeliverableKind"]" Items="PreselectableIds" ItemText="KindText"
+                     @bind-Value="Form.DeliverableKindId"/>
+    }
 }
 else
 {
@@ -46,4 +52,13 @@ else
     /// <summary>The answers the fields fill in.</summary>
     [Parameter, EditorRequired]
     public ReviewTypeForm Form { get; set; } = null!;
+
+    /// <summary>The deliverable kinds the type's team offers.</summary>
+    [Parameter]
+    public IReadOnlyList<DeliverableKindView> Kinds { get; set; } = [];
+
+    /// <summary>None, then the kinds that carry a link or a file.</summary>
+    private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => !kind.Carries.IsMirrored()).Select(kind => (long?)kind.Id)];
+
+    private string KindText(long? kindId) => Kinds.FirstOrDefault(kind => kind.Id == kindId) is { } picked ? Localizer.KindName(picked.Carries, picked.Name) : Localizer["NoPreselectedKind"].Value;
 }

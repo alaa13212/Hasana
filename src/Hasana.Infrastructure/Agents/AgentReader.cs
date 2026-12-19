@@ -122,7 +122,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     private static AgentDeliverable ToDeliverable(DeliverableView deliverable)
     {
         ReviewRoundView? round = deliverable.Rounds.MaxBy(candidate => candidate.Number);
-        return new AgentDeliverable(deliverable.Id, deliverable.Name, deliverable.Outcome, round?.Number, deliverable.CanAttach, (round?.Attachments ?? []).Select(AgentAttachment.From).ToList());
+        return new AgentDeliverable(deliverable.Id, deliverable.Name, deliverable.Outcome, round?.Number, deliverable.CanAttach, (round?.Attachments ?? []).Select(AgentAttachment.From).ToList(), deliverable.Kind is { } kind ? kind.Name.Length > 0 ? kind.Name : kind.Carries.ToString() : null, deliverable.Link.Length == 0 ? null : deliverable.Link);
     }
 
     private async Task<IReadOnlyList<AgentComment>> ReadCommentsAsync(TaskDetail task, CancellationToken cancellationToken)

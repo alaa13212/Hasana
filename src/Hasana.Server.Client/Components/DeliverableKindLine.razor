@@ -1,0 +1,32 @@
+@using Hasana.Application.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@Id" class="flex flex-wrap items-center gap-2 text-sm">
+    <Icon Name="Kind.Icon.ToIconName()" Class="size-4 shrink-0"/>
+    @if (Link.Length > 0)
+    {
+        <a id="@($"{Id}-link")" class="link link-hover font-medium" href="@Link" target="_blank" rel="noopener noreferrer" title="@Localizer["OpenDeliverableLink"]"><UserText Text="@KindName"/></a>
+        <bdi dir="ltr" class="text-muted min-w-0 break-all">@Link</bdi>
+    }
+    else
+    {
+        <span class="font-medium"><UserText Text="@KindName"/></span>
+    }
+</p>
+
+@code {
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The kind the deliverable was asked as.</summary>
+    [Parameter, EditorRequired]
+    public DeliverableKindSummary Kind { get; set; } = null!;
+
+    /// <summary>The link the deliverable carries; empty for none.</summary>
+    [Parameter]
+    public string Link { get; set; } = string.Empty;
+
+    private string KindName => Localizer.KindName(Kind.Carries, Kind.Name);
+}

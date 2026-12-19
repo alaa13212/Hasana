@@ -96,4 +96,12 @@ public enum IconName
     LayoutBoard,
 
     Repeat,
+
+    Video,
+
+    Design,
+
+    Image,
+
+    PullRequest,
 }

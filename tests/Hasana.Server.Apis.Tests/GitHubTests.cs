@@ -10,6 +10,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
@@ -30,6 +31,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     private long _art;
     private long _project;
     private long _task;
+    private long _pullKind;
 
     private FakeGitHub GitHub => _workspace.Server.GitHub;
 
@@ -43,6 +45,8 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _task = await _mona.QuickAddAsync(_project, "Build the hero");
         await _lead.AssignAsync(_task, _mona.Id);
+        _pullKind = await _workspace.KindIdAsync(_art, DeliverableCarries.PullRequest);
+        await _workspace.TurnOnPullRequestKindAsync(_art);
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -84,13 +88,27 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_pull_request_kind_is_turned_on_only_while_an_app_is_connected_and_offered_only_then()
+    {
+        DeliverableKindView kind = (await _lead.Teams.GetPoliciesAsync(_art, Ct)).DeliverableKinds.Single(candidate => candidate.Carries == DeliverableCarries.PullRequest);
+        Assert.DoesNotContain(kind.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.Select(offered => offered.Id));
+        await _lead.Teams.SaveDeliverableKindAsync(KindForm(kind, isOffered: false), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubKindNeedsApp, () => _lead.Teams.SaveDeliverableKindAsync(KindForm(kind, isOffered: true), Ct));
+        await ConnectAsync();
+        await _lead.Teams.SaveDeliverableKindAsync(KindForm(kind, isOffered: true), Ct);
+
+        Assert.Contains(kind.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.Select(offered => offered.Id));
+    }
+
+    [Fact]
     public async Task A_link_Hasana_cannot_read_is_refused_saying_why()
     {
         FakePullRequest pull = GitHub.Pull(7);
         await TestWorkspace.AssertRefusedAsync(Refusal.GitHubNotConnected, () => RequestAsync(Linked(pull)));
         await ConnectAsync();
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPullRequestAddress, () => RequestAsync(new DeliverableForm { PullRequestUrl = "https://gitlab.com/alnoor/site/pull/7" }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPullRequestAddress, () => RequestAsync(new DeliverableForm { PullRequestUrl = "https://gitlab.com/alnoor/site/pull/7", KindId = _pullKind }));
         GitHub.Uninstalled["alnoor/site"] = true;
         await TestWorkspace.AssertRefusedAsync(Refusal.GitHubAppNotInstalled, () => RequestAsync(Linked(pull)));
         GitHub.Uninstalled.Clear();
@@ -568,7 +586,10 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
     private static GitHubKeysForm Keys(string server = "") => new() { ServerAddress = server, AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };
 
-    private static DeliverableForm Linked(FakePullRequest pull) => new() { PullRequestUrl = pull.Url };
+    private DeliverableKindForm KindForm(DeliverableKindView kind, bool isOffered) =>
+        new() { TeamId = _art, Id = kind.Id, Name = kind.Name, Carries = kind.Carries, Icon = kind.Icon, IsOffered = isOffered };
+
+    private DeliverableForm Linked(FakePullRequest pull) => new() { PullRequestUrl = pull.Url, KindId = _pullKind };
 
     private Task<GitHubSettings> ConnectAsync() => Settings(_workspace.Admin).SaveKeysAsync(Keys(), Ct);
 

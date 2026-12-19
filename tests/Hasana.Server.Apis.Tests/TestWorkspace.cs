@@ -120,8 +120,24 @@ internal sealed class TestWorkspace : IAsyncDisposable
         Team team = new() { Name = name.Trim(), ParentId = parentId, CreatedAt = Server.Clock.GetUtcNow() };
         await using HasanaDbContext db = Server.OpenDatabase();
         db.Teams.Add(team);
+        db.DeliverableKinds.AddRange(DeliverableKind.BuiltInFor(team));
         await db.SaveChangesAsync(Ct);
         return team.Id;
+    }
+
+    /// <summary>The id of the team's built-in kind that carries <paramref name="carries" /> (a link or a pull request); a team may hold other kinds that carry a link too.</summary>
+    public async Task<long> KindIdAsync(long teamId, DeliverableCarries carries)
+    {
+        await using HasanaDbContext db = Server.OpenDatabase();
+        return await db.DeliverableKinds.Where(kind => kind.TeamId == teamId && kind.Carries == carries && kind.IsBuiltIn).Select(kind => kind.Id).FirstAsync(Ct);
+    }
+
+    /// <summary>Turns on the team's GitHub pull request kind straight in the database, whether or not a GitHub App is connected.</summary>
+    public async Task TurnOnPullRequestKindAsync(long teamId)
+    {
+        await using HasanaDbContext db = Server.OpenDatabase();
+        await db.DeliverableKinds.Where(kind => kind.TeamId == teamId && kind.Carries == DeliverableCarries.PullRequest)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(kind => kind.IsOffered, true), Ct);
     }
 
     /// <summary>Direct access to this workspace's database.</summary>
