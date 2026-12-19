@@ -20,7 +20,7 @@ Done when you can name, for each acceptance criterion, the test that will prove 
 ## 2. Build
 
 - Call the Skill tool with `mattpocock-skills:tdd`. Behaviour is tested through the HTTP API against PostgreSQL (`tests/Hasana.Server.Apis.Tests`); screens with bUnit in every listed language.
-- Run the tests for what you are changing with `dotnet test --filter`. The push hook runs every test, so that is the one full run.
+- Run the tests for what you are changing with `dotnet test --filter`. `scripts/signoff.sh` runs every affected test before you push, so that is the one full run.
 - Build exactly what the ticket and spec ask for. Work that belongs to another ticket gets no placeholder, link or hook.
 - Screens are low-friction and Asana-like: large click targets, drag to reorder, dialogs for creating things, and create buttons in the same place on every page. Arabic strings are real Arabic in the tone of the existing ones.
 - Migrations change the schema only, because Hasana has no release and so no old rows. One migration per ticket, generated once the model is final.
@@ -38,15 +38,15 @@ Done when you have a screenshot of each touched page in all three forms.
 
 The coordinator reviews your pull request; you run no code review of your own.
 
-1. Build, run `sh scripts/inspect.sh` and fix what it reports.
-2. Commit everything as one commit, with an imperative sentence as its subject, like `git log`.
+Commit everything as one commit, with an imperative sentence as its subject, like `git log`. Hooks run only quick checks; a failing hook is a finding to fix.
 
-Done when the build and inspection are clean and everything is in one commit.
+Done when everything is in one commit.
 
 ## 5. Finish
 
-1. Merge `origin/<base>` in if it moved, then push in the foreground and wait for it: the push hook builds, inspects and tests the projects your changes can break, then signs the commit off, which is the only check it gets. Give the command a 10 minute timeout. Hooks always run; a failing hook is a finding to fix.
-2. Open a pull request into the base branch. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then the tickets it depends on, if any. The owner merges it.
+1. Merge `origin/<base>` in if it moved, then run `sh scripts/signoff.sh` with a 10 minute timeout. It checks whitespace, builds and tests the projects your changes can break, which is the only check your commit gets; when your base is `development` it also runs inspectcode and signs the commit off. Fix what it reports, amend, and run it again. A test that fails and then passes is flaky: follow [Flaky tests](../../../CODE_STANDARDS.md#flaky-tests).
+2. Push.
+3. Open a pull request into the base branch. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then the tickets it depends on, if any. The owner merges it.
 
 A fix round pushes to the ticket's branch and leaves its pull request open as it is.
 

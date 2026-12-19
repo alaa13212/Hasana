@@ -1,87 +1,102 @@
 #!/bin/sh
-# Checks a commit once and signs it off: builds, inspects and tests the projects its changes can break
-# (scripts/affected-projects.sh), then posts a `signoff` commit status on GitHub, which the development ruleset requires.
-# A tree that passed before, in any worktree of this clone, is signed off again without running anything.
-#
-# As the pre-push hook it reads git's "<local ref> <local sha> <remote ref> <remote sha>" lines on stdin and checks
-# each pushed commit against what the remote branch held, or, for a new branch, against the remote branch it was
-# made from. Run by hand, it signs off HEAD, such as an integration branch after merges on GitHub:
-# sh scripts/signoff.sh --head [base commit]
+# Checks the checked-out commit against the branch it is based on: whitespace, build and tests for the projects its
+# changes can break (scripts/affected-projects.sh). Against development it also runs inspectcode and signs the commit
+# off with a `signoff` commit status, which development's ruleset requires. A ticket branch stacked on an integration
+# branch skips both: its integration pull request is inspected and signed off once its tickets are merged.
+# A tree signed off before, in any worktree of this clone, is signed off again without running anything.
+# Run it before pushing: sh scripts/signoff.sh [base, such as origin/development]
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 stamps="$(git rev-parse --path-format=absolute --git-common-dir)/signoff"
 mkdir -p "$stamps"
-zero=0000000000000000000000000000000000000000
+short() { printf '%.7s' "$1"; }
 
-# The remote branch with the fewest commits between it and $1: the branch it was made from.
+# The remote branch with the fewest commits between it and HEAD: the branch it was made from.
 closest_base() {
   best=origin/development
-  best_count=$(git rev-list --count "origin/development..$1")
+  best_count=$(git rev-list --count origin/development..HEAD)
   for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin); do
-    [ "$ref" = "origin/HEAD" ] && continue
-    [ "$ref" = "origin/$2" ] && continue
-    count=$(git rev-list --count "$ref..$1")
+    case "$ref" in origin/HEAD | "origin/$(git branch --show-current)") continue ;; esac
+    count=$(git rev-list --count "$ref..HEAD")
     if [ "$count" -lt "$best_count" ]; then best=$ref; best_count=$count; fi
   done
-  git rev-parse "$best"
+  echo "$best"
 }
 
-# Posts the status once the commit has reached GitHub: the hook runs before the push sends it.
+# Posts the status once the commit has reached GitHub, so it can run before the push.
 post_status() {
-  sha=$1
-  tree=$(git rev-parse "$sha^{tree}")
   nohup sh -c '
-    for attempt in $(seq 1 60); do
+    for attempt in $(seq 1 120); do
       gh api "repos/{owner}/{repo}/statuses/$0" -f state=success -f context=signoff \
-        -f description="Built, inspected and tested tree ${1%"${1#???????}"}" > /dev/null 2>&1 && exit 0
+        -f description="Built, inspected and tested tree $1" > /dev/null 2>&1 && exit 0
       sleep 5
-    done' "$sha" "$tree" > /dev/null 2>&1 < /dev/null &
+    done' "$sha" "$(short "$tree")" > /dev/null 2>&1 < /dev/null &
+  echo "signoff: $(short "$sha") signed off; the status reaches GitHub once the commit does"
 }
 
-check() {
-  sha=$1
-  base=$2
-  tree=$(git rev-parse "$sha^{tree}")
-  if [ -f "$stamps/$tree" ]; then
-    echo "signoff: tree ${tree%"${tree#???????}"} passed before"
-    post_status "$sha"
-    return
-  fi
-  if [ "$tree" != "$(git rev-parse 'HEAD^{tree}')" ] || [ -n "$(git status --porcelain)" ]; then
-    echo "signoff: ${sha%"${sha#???????}"} must be the checked-out commit, with nothing uncommitted: the checks build the working tree." >&2
-    exit 1
-  fi
-  projects=$(sh scripts/affected-projects.sh "$base")
-  if [ -n "$projects" ]; then
-    echo "signoff: checking"
-    echo "$projects" | sed 's/^/  /'
-    dotnet build affected.slnf -warnaserror -v q -nologo
-    sh scripts/inspect.sh affected.slnf
-    dotnet test --solution affected.slnf --no-build
-  else
-    echo "signoff: no project affected"
-  fi
-  sh scripts/next-version.test.sh > /dev/null
-  touch "$stamps/$tree"
-  post_status "$sha"
+# Prints each failed test with its message and the first lines of its stack.
+failed_tests() {
+  awk '/^failed / { shown = 0; keep = 1; print ""; print; next }
+       keep && /^  / { if (shown++ < 14) print; next }
+       { keep = 0 }' "$1"
 }
 
-if [ "${1:-}" = "--head" ]; then
-  git fetch -q origin
-  sha=$(git rev-parse HEAD)
-  check "$sha" "${2:-$(closest_base "$sha" "$(git branch --show-current)")}"
+git fetch -q origin
+base=${1:-$(closest_base)}
+sha=$(git rev-parse HEAD)
+tree=$(git rev-parse 'HEAD^{tree}')
+full=false
+[ "$(git rev-parse "$base")" = "$(git rev-parse origin/development)" ] && full=true
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "signoff: commit everything first: the checks build the working tree." >&2
+  exit 1
+fi
+if $full && [ -f "$stamps/$tree" ]; then
+  echo "signoff: tree $(short "$tree") passed before"
+  post_status
   exit 0
 fi
 
-while read -r local_ref local_sha remote_ref remote_sha; do
-  [ "$local_sha" = "$zero" ] && continue # deleting a ref
-  branch=${remote_ref#refs/heads/}
-  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha" 2> /dev/null \
-    && [ -f "$stamps/$(git rev-parse "$remote_sha^{tree}")" ]; then
-    # What the branch held passed, so only the changes since can break anything.
-    base=$remote_sha
-  else
-    base=$(closest_base "$local_sha" "$branch")
+echo "signoff: checking $(short "$sha") against $base"
+projects=$(sh scripts/affected-projects.sh "$base")
+if [ -n "$projects" ]; then
+  echo "$projects" | sed 's/^/  /'
+  started=$(date +%s)
+  step() {
+    now=$(date +%s)
+    echo "signoff: $1 took $((now - started)) s"
+    started=$now
+  }
+  dotnet format whitespace affected.slnf --verify-no-changes --no-restore
+  step whitespace
+  dotnet build affected.slnf -warnaserror -v q -nologo
+  step build
+  if $full; then
+    sh scripts/inspect.sh affected.slnf
+    step inspectcode
   fi
-  check "$local_sha" "$base"
-done
+  log=$(mktemp)
+  trap 'rm -f "$log"' EXIT
+  if ! dotnet test --solution affected.slnf --no-build > "$log" 2>&1; then
+    cat "$log"
+    {
+      echo
+      echo "signoff: these tests failed. One that passes on a rerun is flaky: find out why it failed and fix it."
+      failed_tests "$log"
+    } >&2
+    exit 1
+  fi
+  grep -E '^  (total|failed|succeeded|skipped|duration):' "$log" || true
+  step tests
+else
+  echo "signoff: no project affected"
+fi
+sh scripts/next-version.test.sh > /dev/null
+
+if $full; then
+  touch "$stamps/$tree"
+  post_status
+else
+  echo "signoff: $(short "$sha") checked against $base; its integration pull request gets inspectcode and the sign-off"
+fi

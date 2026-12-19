@@ -230,6 +230,10 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **Rights.** A right is exactly as wide as the user story's actor: "As an assignee" means every assignee.
 - **Unbounded loads.** A query that loads every row of a kind (every readable review, every crawled item) into memory to filter or count in C#, or sends a list of ids back to SQL, grows with the workspace. Filter, count and delete in SQL, and page or batch what must be read.
 
+## Flaky Tests
+
+A test that fails and then passes on a rerun is flaky, and its failure is a bug in the test or the code. Find out why it failed from the failure `scripts/signoff.sh` prints, fix the cause, and never retry, skip or loosen the test to get past it. If the fix is not yours to make, open an issue with the failure and say so in your report.
+
 ## Logging
 
 Write actionable log messages. Include the subsystem, the identifying context and what went wrong.

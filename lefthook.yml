@@ -1,8 +1,7 @@
-# Quick checks before a commit. Before a push, scripts/signoff.sh builds, inspects and tests the projects the pushed
-# changes can break and posts the `signoff` status that development's ruleset requires; pull requests run no CI.
-# CI checks the whole solution on every push to development.
-# No hook runs `dotnet format` beyond whitespace: EnforceCodeStyleInBuild with warnings as errors makes the build enforce
-# the same style and analyzer rules.
+# Hooks run only quick checks, none that builds. scripts/signoff.sh, run by hand before a push, checks whitespace, builds
+# and tests the projects the changes can break; against development it also runs inspectcode and posts the `signoff`
+# status that development's ruleset requires. CI inspects pull requests into development, and builds and tests the whole
+# solution on every push to development.
 # Only CI runs the script self-checks every time; here each runs when its script changes.
 output: [summary, failure]
 
@@ -23,9 +22,6 @@ pre-commit:
       priority: 4
       glob: "scripts/affected-projects*.sh"
       run: sh scripts/affected-projects.test.sh
-    whitespace:
-      priority: 6
-      run: dotnet format whitespace Hasana.slnx --verify-no-changes --no-restore
     no-ponytail-comments:
       priority: 7
       run: sh scripts/no-ponytail.sh
@@ -39,8 +35,4 @@ pre-push:
     leak-guard:
       priority: 1
       run: sh scripts/leak-guard.sh
-      use_stdin: true
-    signoff:
-      priority: 2
-      run: sh scripts/signoff.sh
       use_stdin: true

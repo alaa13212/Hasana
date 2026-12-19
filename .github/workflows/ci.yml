@@ -1,10 +1,14 @@
-# Every push to development, so every merge, checks the whole solution on Linux. Pull requests run no CI: the pre-push
-# hook checks them once and posts the `signoff` status that the ruleset requires (scripts/signoff.sh). The build job
-# builds once and shares that build with the jobs after it.
+# Every push to development, so every merge, builds and tests the whole solution on Linux. A pull request into
+# development, an integration pull request, only builds and inspects the projects it can break; scripts/signoff.sh, run
+# by hand, has already built and tested it and posted the `signoff` status that the ruleset requires. Ticket pull
+# requests stacked on an integration branch run no CI. The build job builds once and shares that build with the jobs
+# after it.
 name: CI
 
 on:
   push:
+    branches: [development]
+  pull_request:
     branches: [development]
 
 # A newer push makes the run in progress useless: its commits are in the newer one.
@@ -17,6 +21,7 @@ permissions:
 
 jobs:
   scripts:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -35,10 +40,17 @@ jobs:
       projects: ${{ steps.affected.outputs.projects }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A pull request checks out its merge commit, whose first parent is development.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - name: Find the affected projects
         id: affected
         run: |
-          projects=$(sh scripts/affected-projects.sh)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            projects=$(sh scripts/affected-projects.sh HEAD^1)
+          else
+            projects=$(sh scripts/affected-projects.sh)
+          fi
           {
             echo 'projects<<END'
             echo "$projects"
@@ -90,7 +102,7 @@ jobs:
 
   format:
     needs: build
-    if: needs.build.outputs.projects
+    if: github.event_name == 'push' && needs.build.outputs.projects
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -104,7 +116,7 @@ jobs:
 
   inspectcode:
     needs: build
-    if: needs.build.outputs.projects
+    if: github.event_name == 'pull_request' && needs.build.outputs.projects
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -114,7 +126,7 @@ jobs:
 
   test:
     needs: build
-    if: needs.build.outputs.projects
+    if: github.event_name == 'push' && needs.build.outputs.projects
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -122,7 +134,7 @@ jobs:
       - name: Test
         run: dotnet test --solution affected.slnf --no-build --max-parallel-test-modules "$(nproc)"
 
-  # One result for the whole run. The jobs above are skipped when no project is affected.
+  # One result for the whole run. The jobs above are skipped when no project is affected or the event does not run them.
   build-and-test:
     needs: [scripts, build, format, inspectcode, test]
     if: always()
