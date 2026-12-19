@@ -112,7 +112,7 @@
     public long ProjectId { get; set; }
 
     /// <summary>Whether the person may change the fields; otherwise the list is read only and says who may.</summary>
-    [Parameter]
+    [Parameter, EditorRequired]
     public bool CanEdit { get; set; }
 
     /// <summary>The name of the team that owns the project, which the note for a read-only list names.</summary>
