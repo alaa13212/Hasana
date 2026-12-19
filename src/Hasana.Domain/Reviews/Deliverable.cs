@@ -47,7 +47,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>The name of that Review type when it was asked; empty for none.</summary>
     [StringLength(ReviewType.MAX_NAME_LENGTH)] public string TypeName { get; set; } = string.Empty;
 
-    /// <summary>The id of the kind it was asked as, which stays when the kind is turned off; null for a plain deliverable.</summary>
+    /// <summary>The id of the kind it was asked as; null for a plain deliverable.</summary>
     public long? KindId { get; set; }
 
     /// <summary>The link it carries, for a kind that carries one; empty for none.</summary>

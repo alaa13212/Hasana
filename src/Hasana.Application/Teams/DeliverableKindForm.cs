@@ -21,7 +21,7 @@ public sealed class DeliverableKindForm
     public DeliverableCarries Carries { get; set; }
 
     /// <summary>The website a link must be on, such as figma.com; empty for any.</summary>
-    [MaxTextLength(Refusal.InvalidLinkHost, DeliverableLink.MAX_LENGTH)]
+    [MaxTextLength(Refusal.InvalidLinkHost, DeliverableKind.MAX_HOST_LENGTH)]
     public string LinkHost { get; set; } = string.Empty;
 
     [DefinedValue(Refusal.UnknownDeliverableKind)]
