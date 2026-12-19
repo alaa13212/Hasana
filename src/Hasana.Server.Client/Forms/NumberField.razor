@@ -4,7 +4,7 @@
 
 <label class="label" for="@Id">@Label</label>
 <InputNumber id="@Id" class="@($"input w-full {InputClass}")" min="@(IsWhole ? MIN : null)" step="@(IsWhole ? "1" : "any")"
-             inputmode="@(IsWhole ? "numeric" : "decimal")" aria-describedby="@DescribedBy"
+             inputmode="@(IsWhole ? "numeric" : "decimal")" placeholder="@Placeholder" aria-describedby="@DescribedBy"
              ParsingErrorMessage="@(UnreadableMessage ?? Localizer[IsWhole ? "WholeNumberNeeded" : "NumberNeeded"])" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 @if (Hint is not null)
 {
@@ -45,6 +45,10 @@
     /// <summary>The words shown when what is typed is not a number the field reads; null for the field's own.</summary>
     [Parameter]
     public string? UnreadableMessage { get; set; }
+
+    /// <summary>The words shown in the input while it is empty; null for none.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
 
     /// <summary>The words shown under the input before anything is refused.</summary>
     [Parameter]

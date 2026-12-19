@@ -278,12 +278,7 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            if (task.IsClosed)
-                throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
-
-            TeamRights teamRights = await rights.GetAsync(session.RequirePersonId(), task.AssigningTeamId, cancellationToken);
-            if (!task.MayChangeDueDate(session.RequirePersonId(), teamRights))
-                throw new RefusedException(Refusal.DueDateNotAllowed);
+            await RequireMayChangeDatesAsync(task, cancellationToken);
 
             string? reason = await FormatReasonAsync(form, cancellationToken);
             if (form.DueDate == task.DueDate)
@@ -291,7 +286,7 @@ internal sealed class TaskService(
 
             DueDateChange change = task.ChangeDueDate(form.DueDate);
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, change.From.ToIsoDate(), change.To.ToIsoDate(), Reason: reason));
-            activity.RecordStartMoved(task, change);
+            activity.RecordStartMoved(task, change.Start);
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);
             await notices.ProduceDueDateChangeAsync(task, change, cancellationToken);
         }, cancellationToken);
@@ -300,18 +295,16 @@ internal sealed class TaskService(
     public async Task ChangeStartDateAsync(TaskDateForm form, CancellationToken cancellationToken) =>
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            if (task.IsClosed)
-                throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
-
-            TeamRights teamRights = await rights.GetAsync(session.RequirePersonId(), task.AssigningTeamId, cancellationToken);
-            if (!task.MayChangeDueDate(session.RequirePersonId(), teamRights))
-                throw new RefusedException(Refusal.DueDateNotAllowed);
+            await RequireMayChangeDatesAsync(task, cancellationToken);
 
             if (form.Date is not { } start)
             {
                 RecordStartChange(task, null);
                 return;
             }
+
+            if (task.IsInIntake)
+                throw new RefusedException(Refusal.StartDateNotInIntake);
 
             if (!task.CanHaveStartDate)
                 throw new RefusedException(Refusal.StartDateNeedsDueDate);
@@ -339,8 +332,18 @@ internal sealed class TaskService(
         if (start == task.StartDate)
             return;
 
-        activity.Record(task, new ActivityChange(ActivityKind.StartDateChanged, task.StartDate.ToIsoDate(), start.ToIsoDate()));
-        task.ChangeStartDate(start);
+        activity.Record(task, ActivityChange.StartDateMoved(new DateMove(task.StartDate, start)));
+        task.StartDate = start;
+    }
+
+    private async Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        if (task.IsClosed)
+            throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
+
+        TeamRights teamRights = await rights.GetAsync(session.RequirePersonId(), task.AssigningTeamId, cancellationToken);
+        if (!task.MayChangeDueDate(session.RequirePersonId(), teamRights))
+            throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);

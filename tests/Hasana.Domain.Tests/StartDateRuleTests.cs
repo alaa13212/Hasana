@@ -22,9 +22,10 @@ public sealed class StartDateRuleTests
     {
         TaskItem task = new() { DueDate = DUE, StartDate = DUE.AddDays(-2) };
 
-        task.EnterIntake(DateTimeOffset.UnixEpoch);
+        DateMove dropped = task.EnterIntake(DateTimeOffset.UnixEpoch);
 
         Assert.Null(task.StartDate);
+        Assert.Equal(new DateMove(DUE.AddDays(-2), null), dropped);
     }
 
     [Fact]
@@ -44,8 +45,8 @@ public sealed class StartDateRuleTests
         DueDateChange change = task.ChangeDueDate(null);
 
         Assert.Null(task.StartDate);
-        Assert.Equal(START, change.StartFrom);
-        Assert.Null(change.StartTo);
+        Assert.Equal(START, change.Start.From);
+        Assert.Null(change.Start.To);
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public sealed class StartDateRuleTests
         DueDateChange change = task.ChangeDueDate(DUE.AddDays(-7));
 
         Assert.Equal(START.AddDays(-7), task.StartDate);
-        Assert.True(change.DidMoveStart);
+        Assert.True(change.Start.IsMoved);
         Assert.Equal(0, task.ManualPushCount);
     }
 
@@ -65,8 +66,8 @@ public sealed class StartDateRuleTests
     {
         TaskItem task = new() { DueDate = DUE, StartDate = START };
 
-        Assert.False(task.ChangeDueDate(START).DidMoveStart);
-        Assert.False(task.ChangeDueDate(DUE.AddDays(10)).DidMoveStart);
+        Assert.False(task.ChangeDueDate(START).Start.IsMoved);
+        Assert.False(task.ChangeDueDate(DUE.AddDays(10)).Start.IsMoved);
         Assert.Equal(START, task.StartDate);
     }
 

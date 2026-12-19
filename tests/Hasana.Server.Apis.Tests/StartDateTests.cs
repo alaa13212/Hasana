@@ -87,7 +87,9 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
         long asked = await _mona.QuickAddAsync(_project, "Rig the cape");
         await _mona.AssignTeamAsync(asked, _engineering);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNeedsDueDate, () => _lina.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNotInIntake, () => _lina.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START }, Ct));
+        await _lina.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = asked, DueDate = DUE }, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNotInIntake, () => _lina.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START }, Ct));
         TaskDetail inIntake = await _lina.Tasks.GetTaskAsync(asked, Ct);
         Assert.Equal((null, false), (inIntake.StartDate, inIntake.CanEditStartDate));
 
@@ -111,6 +113,19 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
 
         IReadOnlyList<ActivityView> starts = (await Activity()).Where(entry => entry.Kind == ActivityKind.StartDateChanged).ToList();
         Assert.Equal([("2026-12-12", null), ("2026-12-21", "2026-12-12"), (null, "2026-12-21")], starts.Select(entry => (entry.From, entry.To)));
+    }
+
+    [Fact]
+    public async Task Returning_a_task_to_Intake_drops_its_start_date_and_says_so_in_the_history()
+    {
+        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = DUE }, Ct);
+        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = START }, Ct);
+
+        await _omar.ReturnAsync(_task, "Not mine");
+
+        Assert.Null((await _lina.Tasks.GetTaskAsync(_task, Ct)).StartDate);
+        IReadOnlyList<ActivityView> starts = (await Activity()).Where(entry => entry.Kind == ActivityKind.StartDateChanged).ToList();
+        Assert.Equal([("2026-12-21", null), (null, "2026-12-21")], starts.Select(entry => (entry.From, entry.To)));
     }
 
     [Fact]

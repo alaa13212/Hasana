@@ -1,0 +1,13 @@
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span id="task-due-date" class="@($"text-sm {(Detail.IsLate ? "text-error font-medium" : Detail.DueDate is null || Detail.Pause is not null ? "text-muted" : null)}")">
+    @(Detail.DueDate is { } due ? due.ToShortDate() : Localizer["NoDueDate"].Value)
+</span>
+
+@code {
+    /// <summary>The task whose Due date is shown: red when late, muted while paused or unset.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+}

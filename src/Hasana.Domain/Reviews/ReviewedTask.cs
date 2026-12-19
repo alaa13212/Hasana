@@ -239,7 +239,9 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             if (status != Task.Status)
                 Entries.Add(new ActivityChange(ActivityKind.StatusChanged, Task.Status.ToString(), status.ToString()));
 
-            Task.SetStatus(status, At);
+            DateMove droppedStart = Task.SetStatus(status, At);
+            if (droppedStart.IsMoved)
+                Entries.Add(ActivityChange.StartDateMoved(droppedStart));
         }
 
         public void Withdraw(IReadOnlyList<DecisionRequest> requests)

@@ -13,57 +13,44 @@
 
 <RefusalAlert Refusal="Refusal"/>
 
-@if (Detail.CanEditRequestedDate || Detail.RequestedDate is not null)
-{
-    <PageSection Heading="@Localizer["RequestedDate"]" HeadingLevel="3" Class="task-property">
-        @if (Detail.CanEditRequestedDate && _calendar is { } calendar)
-        {
-            <DatePicker Id="task-requested-date" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true"
-                        Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>
-        }
-        else if (Detail.RequestedDate is { } requested)
-        {
-            <p id="task-requested-date" class="text-sm">@requested.ToShortDate()</p>
-        }
-    </PageSection>
-}
-
-@if (Detail.CanEditStartDate || Detail.StartDate is not null)
-{
-    <PageSection Heading="@Localizer["StartDate"]" HeadingLevel="3" Class="task-property">
-        @if (Detail.CanEditStartDate && _calendar is { } startCalendar)
-        {
-            <DatePicker Id="task-start-date" Label="@Localizer["StartDate"]" IsLabelHidden="true" Calendar="startCalendar" IsClearable="true"
-                        Value="Detail.StartDate" ValueChanged="SetStartDateAsync"/>
-        }
-        else if (Detail.StartDate is { } start)
-        {
-            <p id="task-start-date" class="text-sm">@start.ToShortDate()</p>
-        }
-    </PageSection>
-}
-
 @if (Detail.CanEditDueDate || Detail.DueDate is not null || Detail.Pause is not null)
 {
     <PageSection Heading="@Localizer["DueDate"]" HeadingLevel="3" Class="task-property">
-        <div class="flex flex-wrap items-center gap-2">
-            <span id="task-due-date" class="text-sm @(Detail.IsLate ? "text-error font-medium" : Detail.Pause is not null ? "text-muted" : null)">
-                @(Detail.DueDate is { } due ? due.ToShortDate() : Localizer["NoDueDate"].Value)
-            </span>
+        <div class="due-date-line">
+            @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
+            {
+                <FormDialog Id="change-due-date" Title="@Localizer["ChangeDueDate"]" ButtonClass="btn-ghost btn-sm property-button" Model="_dueForm"
+                            Send="form => TaskService.ChangeDueDateAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                    <ButtonContent>
+                        <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
+                        <DueDateText Detail="Detail"/>
+                    </ButtonContent>
+                    <ChildContent>
+                        <DatePicker Id="due-date-pick" Label="@Localizer["DueDate"]" Calendar="dueCalendar" IsClearable="true" @bind-Value="_dueForm.DueDate"/>
+                        <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
+                                     @bind-Value="_dueForm.ReasonPreset"/>
+                        <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDueDateForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
+                                   @bind-Value="_dueForm.ReasonText"/>
+                    </ChildContent>
+                </FormDialog>
+            }
+            else
+            {
+                <DueDateText Detail="Detail"/>
+            }
             @if (Detail.IsLate)
             {
                 <LateBadge Id="task-late-badge"/>
             }
-            @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
+            @if (Detail.OriginalDueDate is { } original && original != Detail.DueDate)
             {
-                <FormDialog Id="change-due-date" Title="@Localizer["ChangeDueDate"]" ButtonClass="btn-ghost btn-xs" Model="_dueForm"
-                            Send="form => TaskService.ChangeDueDateAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-                    <DatePicker Id="due-date-pick" Label="@Localizer["DueDate"]" Calendar="dueCalendar" IsClearable="true" @bind-Value="_dueForm.DueDate"/>
-                    <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
-                                 @bind-Value="_dueForm.ReasonPreset"/>
-                    <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDueDateForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
-                               @bind-Value="_dueForm.ReasonText"/>
-                </FormDialog>
+                <span id="task-original-due-date" class="text-muted text-xs" title="@Localizer["OriginalDueDate"]">@Localizer["WasDate", original.ToShortDate()]</span>
+            }
+            @if (Detail.ManualPushCount > 0)
+            {
+                <span id="task-push-count" class="badge badge-ghost badge-sm" title="@Localizer["ManualPushCount"]">
+                    @Localizer["PushedCount", Detail.ManualPushCount.ToString(CultureInfo.CurrentCulture)]
+                </span>
             }
         </div>
         @if (Detail.Pause is { } pause)
@@ -73,17 +60,33 @@
     </PageSection>
 }
 
-@if (Detail.OriginalDueDate is { } original)
+@if (Detail.CanEditStartDate || Detail.StartDate is not null)
 {
-    <PageSection Heading="@Localizer["OriginalDueDate"]" HeadingLevel="3" Class="task-property">
-        <p id="task-original-due-date" class="text-sm">@original.ToShortDate()</p>
+    <PageSection Heading="@Localizer["StartDate"]" HeadingLevel="3" Class="task-property">
+        @if (Detail.CanEditStartDate && _calendar is { } startCalendar)
+        {
+            <DatePicker Id="task-start-date" Label="@Localizer["StartDate"]" IsLabelHidden="true" Calendar="startCalendar" IsClearable="true" IsIconShown="true"
+                        Placeholder="@Localizer["NoStartDate"]" Value="Detail.StartDate" ValueChanged="SetStartDateAsync"/>
+        }
+        else if (Detail.StartDate is { } start)
+        {
+            <p id="task-start-date" class="text-sm">@start.ToShortDate()</p>
+        }
     </PageSection>
 }
 
-@if (Detail.ManualPushCount > 0 || Detail.OriginalDueDate is not null)
+@if (Detail.CanEditRequestedDate || Detail.RequestedDate is not null)
 {
-    <PageSection Heading="@Localizer["ManualPushCount"]" HeadingLevel="3" Class="task-property">
-        <p id="task-push-count" class="text-sm">@Detail.ManualPushCount.ToString(CultureInfo.CurrentCulture)</p>
+    <PageSection Heading="@Localizer["RequestedDate"]" HeadingLevel="3" Class="task-property">
+        @if (Detail.CanEditRequestedDate && _calendar is { } calendar)
+        {
+            <DatePicker Id="task-requested-date" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="true"
+                        Placeholder="@Localizer["NoRequestedDate"]" Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>
+        }
+        else if (Detail.RequestedDate is { } requested)
+        {
+            <p id="task-requested-date" class="text-sm">@requested.ToShortDate()</p>
+        }
     </PageSection>
 }
 

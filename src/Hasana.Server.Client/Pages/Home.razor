@@ -1,12 +1,26 @@
 @attribute [Route(Home.ROUTE)]
+@using System.Globalization
 @using Hasana.Application.About
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
 @inject IAboutService AboutService
+@inject TimeProvider Clock
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
     <ChildContent>
-        <PageHeading Text="Hasana"/>
+        <div class="home-head">
+            <p id="home-date" class="text-muted">@Now.ToString(DATE_FORMAT, CultureInfo.CurrentCulture)</p>
+            @if (Person is { } person)
+            {
+                <PageHeading Text="@Localizer["Home"]" Title="@Localizer.WithUserText(GreetingKey, person.Name)"/>
+            }
+            else
+            {
+                <PageHeading Text="@Localizer["Home"]"/>
+            }
+        </div>
 
         <TodayStrip @ref="_today"/>
 
@@ -18,7 +32,7 @@
         }
         else
         {
-            <p id="release" class="text-muted text-sm">@Localizer["VersionAndSchema", _about.Version, _about.Schema]</p>
+            <p id="release" class="home-release text-muted text-sm">@Localizer["VersionAndSchema", _about.Version, _about.Schema]</p>
         }
     </ChildContent>
     <Pane>
@@ -34,10 +48,27 @@
     public const string ROUTE = "/";
 
     private const string TASK_QUERY = "task";
+    private const string DATE_FORMAT = "dddd, d MMMM";
+    private const int AFTERNOON_HOUR = 12;
+    private const int EVENING_HOUR = 17;
 
     private AboutInfo? _about;
     private DraftList? _drafts;
     private TodayStrip? _today;
+
+    /// <summary>The person the page greets; null when no one is signed in.</summary>
+    [CascadingParameter]
+    private SignedInPerson? Person { get; set; }
+
+    private DateTimeOffset Now => Clock.GetLocalNow();
+
+    /// <summary>The greeting that fits the hour on this device's clock.</summary>
+    private string GreetingKey => Now.Hour switch
+    {
+        < AFTERNOON_HOUR => "GreetingMorning",
+        < EVENING_HOUR => "GreetingAfternoon",
+        _ => "GreetingEvening",
+    };
 
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]

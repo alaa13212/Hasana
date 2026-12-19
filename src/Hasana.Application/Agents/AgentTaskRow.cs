@@ -11,8 +11,8 @@ public sealed record AgentTaskRow(long Id, string Name, WorkStatus Status, strin
 {
     /// <summary>The row of <paramref name="task" />, listed under <paramref name="project" />.</summary>
     public static AgentTaskRow From(TaskRow task, string? project) =>
-        new(task.Id, task.Name, task.Status, task.StatusName, task.Assignee?.Name, task.DueDate, task.StartDate, project, null, null);
+        new(task.Id, task.Name, task.Status, task.StatusName, task.Assignee?.Name, task.DueDate, task.StartDate, project, Section: null, Part: null);
 
     /// <summary>The row of a task a search found.</summary>
-    public static AgentTaskRow From(TaskResult task) => new(task.Id, task.Name, task.Status, task.StatusName, null, null, null, task.ProjectName, null, null);
+    public static AgentTaskRow From(TaskResult task) => new(task.Id, task.Name, task.Status, task.StatusName, Assignee: null, DueDate: null, StartDate: null, task.ProjectName, Section: null, Part: null);
 }

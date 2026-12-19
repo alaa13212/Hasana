@@ -21,6 +21,9 @@ public static class ProjectLink
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";
 
+    /// <summary>The path of a project's settings page.</summary>
+    public static string SettingsPathOf(long projectId) => $"{PathOf(projectId)}/settings";
+
     /// <summary>The path of a project's page showing its Board view.</summary>
     public static string BoardPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={BOARD_VIEW}";
 }

@@ -54,7 +54,7 @@
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
 
-    private string FormClass => IsInline ? "inline-add" : $"flex max-w-xl flex-col gap-2 {Class}".TrimEnd();
+    private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class}".TrimEnd();
 
     private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start";
 
