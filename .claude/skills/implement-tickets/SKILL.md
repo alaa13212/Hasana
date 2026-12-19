@@ -31,7 +31,7 @@ Create `feat/implement-issues-<numbers>` from `origin/development` in a worktree
 
 Start every ticket whose dependencies are done, all at once; start the rest as their dependencies finish. For each ticket:
 
-1. **Delegate** it to a fresh implementer in its own worktree, with the model and effort [below](#model-and-effort). Branch `issue-<n>-<topic>`, based on the integration branch, or on the branch of the ticket it depends on. A ticket with two dependencies in the batch waits until both are merged into the integration branch, and branches from there. The task holds only:
+1. **Delegate** it to a fresh implementer in its own worktree. Branch `issue-<n>-<topic>`, based on the integration branch, or on the branch of the ticket it depends on. A ticket with two dependencies in the batch waits until both are merged into the integration branch, and branches from there. The task holds only:
    - "Call the Skill tool with `implement-ticket` and follow it", the ticket number, the branch, the base and the tickets it depends on;
    - what tickets being built at the same time own;
    - paths to material outside the repo, such as design inspiration in the main checkout's ignored `private/` folder, marked as never to be copied or mentioned.
@@ -42,17 +42,6 @@ Start every ticket whose dependencies are done, all at once; start the rest as t
 A ticket is done when its findings are fixed or listed as left, and its last commit is pushed. A fix to a ticket that others are based on is merged up into their branches.
 
 When a usage limit stops an implementer, continue its worktree and branch once the limit resets.
-
-### Model and effort
-
-Set both explicitly on every implementer, for tickets and for fixes. Effort is always medium. The model follows yours, unless the owner names one:
-
-| You are | Implementer |
-|---|---|
-| Opus | Sonnet |
-| Neon | Hydrogen |
-
-On any other model, or when the implementer's model is not available, ask the owner.
 
 ## 5. Hand over
 
