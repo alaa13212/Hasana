@@ -195,6 +195,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRelatedTaskLinks, RelatedTaskLinks>();
         services.AddScoped<IRelatedTaskViews, RelatedTaskViews>();
         services.AddScoped<IMentionFollowing, MentionFollowing>();
+        services.AddScoped<IMentionRelating, MentionRelating>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();

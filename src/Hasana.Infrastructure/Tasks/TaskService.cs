@@ -52,6 +52,7 @@ internal sealed class TaskService(
     IDraftClearing drafts,
     INoticeProducer notices,
     IMentionFollowing following,
+    IMentionRelating relating,
     ICurrentSession session,
     IVisibility visibility,
     ITaskHands hands,
@@ -182,8 +183,10 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
         string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
-        await changes.ChangeTaskAsync(form.TaskId, async task =>
+        long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).TaskIds()];
+        await changes.ChangeTasksAsync(held, async () =>
         {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             string previous = task.Description;
             await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
             if (description.Value == previous)
@@ -194,8 +197,10 @@ internal sealed class TaskService(
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            await following.FollowMentionedPeopleAsync(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+            List<MentionLink> added = description.Value.Mentions().Except(previous.Mentions()).ToList();
+            await following.FollowMentionedPeopleAsync(task.Id, added, cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
+            await relating.RelateMentionedTasksAsync(task.Id, added, cancellationToken);
         }, cancellationToken);
     }
 

@@ -13,6 +13,7 @@ using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -24,6 +25,7 @@ using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +41,7 @@ internal sealed class IntakeService(
     ITaskHands hands,
     ITaskReviews reviews,
     ICommentWriter comments,
+    IMarkdownText markdown,
     IActivityLog activity,
     IRelatedTaskLinks relatedTasks,
     IReviewFollowUp followUp,
@@ -91,8 +94,10 @@ internal sealed class IntakeService(
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        long[] held = [form.TaskId, .. TextLimit.OF_POSTED_COMMENT.Store(form.Question, markdown).Value.Mentions().TaskIds()];
+        await changes.ChangeTasksAsync(held, async () =>
         {
+            TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             await RequireTriageAsync(task, cancellationToken);
             if (task.RequesterId is null)
                 throw new RefusedException(Refusal.NoRequester);

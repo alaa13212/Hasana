@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices, IMentionFollowing following, ICurrentSession session, IMarkdownText markdown, TimeProvider clock) : ICommentWriter
+internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices, IMentionFollowing following, IMentionRelating relating, ICurrentSession session, IMarkdownText markdown, TimeProvider clock) : ICommentWriter
 {
     public async Task<Comment> AddAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
@@ -28,6 +28,7 @@ internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices,
         await AttachAsync(added, form, cancellationToken);
         await following.FollowMentionedPeopleAsync(added.TaskId, links, cancellationToken);
         await notices.ProduceMentionsAsync(added, cancellationToken);
+        await relating.RelateMentionedTasksAsync(added.TaskId, links, cancellationToken);
         return added;
     }
 
