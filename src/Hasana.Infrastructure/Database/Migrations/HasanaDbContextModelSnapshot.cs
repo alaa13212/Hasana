@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219072429_Throwaway";
+    public override string LastMigrationId => "20261219135525_AddDeliverableKinds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2115,6 +2115,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
 
+                b.Property<long?>("KindId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("kind_id");
+
+                b.Property<string>("Link")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("link");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -2180,6 +2190,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_deliverables");
 
+                b.HasIndex("KindId")
+                    .HasDatabaseName("ix_deliverables_kind_id");
+
                 b.HasIndex("ReviewId")
                     .HasDatabaseName("ix_deliverables_review_id");
 
@@ -2187,6 +2200,60 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_deliverables_team_id");
 
                 b.ToTable("deliverables");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.DeliverableKind", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Carries")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("carries");
+
+                b.Property<string>("Icon")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("icon");
+
+                b.Property<bool>("IsBuiltIn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_built_in");
+
+                b.Property<bool>("IsOffered")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_offered");
+
+                b.Property<string>("LinkHost")
+                    .IsRequired()
+                    .HasMaxLength(253)
+                    .HasColumnType("character varying(253)")
+                    .HasColumnName("link_host");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_deliverable_kinds");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_deliverable_kinds_team_id");
+
+                b.ToTable("deliverable_kinds");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewReviewer", b =>
@@ -2340,6 +2407,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("default_reviewer");
 
+                b.Property<long?>("DeliverableKindId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deliverable_kind_id");
+
                 b.Property<int>("DueWorkingDays")
                     .HasColumnType("integer")
                     .HasColumnName("due_working_days");
@@ -2416,6 +2487,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_review_types");
+
+                b.HasIndex("DeliverableKindId")
+                    .HasDatabaseName("ix_review_types_deliverable_kind_id");
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_review_types_team_id");
@@ -4193,6 +4267,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.Deliverable", b =>
             {
+                b.HasOne("Hasana.Domain.Reviews.DeliverableKind", "Kind")
+                    .WithMany()
+                    .HasForeignKey("KindId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_deliverables_deliverable_kinds_kind_id");
+
                 b.HasOne("Hasana.Domain.Reviews.WorkReview", "Review")
                     .WithMany("Deliverables")
                     .HasForeignKey("ReviewId")
@@ -4206,7 +4286,21 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_deliverables_teams_team_id");
 
+                b.Navigation("Kind");
+
                 b.Navigation("Review");
+
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.DeliverableKind", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deliverable_kinds_teams_team_id");
 
                 b.Navigation("Team");
             });
@@ -4262,12 +4356,20 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewType", b =>
             {
+                b.HasOne("Hasana.Domain.Reviews.DeliverableKind", "DeliverableKind")
+                    .WithMany()
+                    .HasForeignKey("DeliverableKindId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_review_types_deliverable_kinds_deliverable_kind_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_review_types_teams_team_id");
+
+                b.Navigation("DeliverableKind");
 
                 b.Navigation("Team");
             });

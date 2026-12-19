@@ -55,6 +55,9 @@ public sealed class ReviewTypeForm
 
     public bool IsRequired { get; set; }
 
+    /// <summary>The deliverable kind a Work review type preselects, among those its team offers; null for none.</summary>
+    public long? DeliverableKindId { get; set; }
+
     /// <summary>Whether the rule takes a number of Approves.</summary>
     public bool IsCounted => Kind == ReviewKind.WorkReview && Rule == ApprovalRule.AtLeast;
 }

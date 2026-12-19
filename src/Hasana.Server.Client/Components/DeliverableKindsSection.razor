@@ -1,0 +1,101 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="team-deliverable-kinds" Heading="@Localizer["DeliverableKinds"]" Actions="@(CanEdit ? AddDialog : null)">
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="DeliverableKindView" Id="deliverable-kind-list" Items="Kinds" EmptyText="@Localizer["NoDeliverableKinds"]" ItemId="@(kind => $"deliverable-kind-{kind.Id}")"
+              ItemKey="@(kind => kind.Id)">
+        <ItemTemplate Context="kind">
+            <Icon Name="kind.Icon.ToIconName()" Class="size-5 shrink-0"/>
+            <div class="list-col-grow flex min-w-0 flex-col">
+                <span class="flex flex-wrap items-center gap-2 font-medium">
+                    <UserText Text="@kind.Name"/>
+                    @if (!kind.IsOffered)
+                    {
+                        <span class="badge badge-ghost badge-sm">@Localizer["DeliverableKindOff"]</span>
+                    }
+                </span>
+                <span class="text-muted text-sm">
+                    @Localizer.Name(kind.Carries)
+                    @if (kind.LinkHost.Length > 0)
+                    {
+                        <span> · </span>
+                        <bdi dir="ltr">@Localizer["DeliverableKindLinkOn", kind.LinkHost]</bdi>
+                    }
+                </span>
+                @if (kind.TeamId != TeamId)
+                {
+                    <span class="text-muted text-sm">@Localizer.WithUserText("DeliverableKindFrom", kind.TeamName)</span>
+                }
+            </div>
+            @if (CanEdit && kind.TeamId == TeamId)
+            {
+                DeliverableKindForm form = FormFor(kind);
+                <FormDialog Id="@($"edit-deliverable-kind-{kind.Id}")" Title="@Localizer["ChangeDeliverableKind"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Remove(kind.Id)">
+                    <DeliverableKindFields Id="@($"deliverable-kind-{kind.Id}-fields")" Form="form"/>
+                </FormDialog>
+            }
+        </ItemTemplate>
+    </ItemList>
+</PageSection>
+
+@code {
+    private readonly Dictionary<long, DeliverableKindForm> _forms = new();
+    private DeliverableKindForm _new = new();
+
+    /// <summary>The id of the team whose panel this is.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>The team's deliverable kinds and those it inherits.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DeliverableKindView> Kinds { get; set; } = [];
+
+    /// <summary>Whether the caller leads this team or a team above it.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-primary btn-sm" Model="NewForm"
+                                                     Send="SaveAsync" OnAccepted="AddedAsync">
+        <DeliverableKindFields Id="new-deliverable-kind-fields" Form="NewForm"/>
+    </FormDialog>;
+
+    private DeliverableKindForm NewForm
+    {
+        get
+        {
+            _new.TeamId = TeamId;
+            return _new;
+        }
+    }
+
+    private Task SaveAsync(DeliverableKindForm form) => TeamService.SaveDeliverableKindAsync(form, CancellationToken.None);
+
+    private DeliverableKindForm FormFor(DeliverableKindView kind) =>
+        _forms.TryGetValue(kind.Id, out DeliverableKindForm? form) ? form : _forms[kind.Id] = new DeliverableKindForm
+        {
+            TeamId = TeamId,
+            Id = kind.Id,
+            Name = kind.Name,
+            Carries = kind.Carries,
+            LinkHost = kind.LinkHost,
+            Icon = kind.Icon,
+            IsOffered = kind.IsOffered,
+        };
+
+    private async Task SavedAsync()
+    {
+        _forms.Clear();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AddedAsync()
+    {
+        _new = new DeliverableKindForm();
+        await OnChanged.InvokeAsync();
+    }
+}

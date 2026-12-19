@@ -115,6 +115,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ReviewType> ReviewTypes => Set<ReviewType>();
 
+    public DbSet<DeliverableKind> DeliverableKinds => Set<DeliverableKind>();
+
     public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
 
     public DbSet<Comment> Comments => Set<Comment>();

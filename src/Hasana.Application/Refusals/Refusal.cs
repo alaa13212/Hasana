@@ -606,6 +606,39 @@ public enum Refusal
     /// <summary>A Review type's name is too long.</summary>
     ReviewTypeNameTooLong,
 
+    /// <summary>The deliverable kind is not one the task offers, or the team has none such.</summary>
+    UnknownDeliverableKind,
+
+    /// <summary>The team already has a deliverable kind of that name.</summary>
+    DuplicateDeliverableKindName,
+
+    /// <summary>A deliverable kind has no name.</summary>
+    MissingDeliverableKindName,
+
+    /// <summary>A deliverable kind's name is too long.</summary>
+    DeliverableKindNameTooLong,
+
+    /// <summary>A deliverable kind's link host is not a host name.</summary>
+    InvalidLinkHost,
+
+    /// <summary>A deliverable kind is added carrying something a team may not add, such as a pull request.</summary>
+    DeliverableKindNotAddable,
+
+    /// <summary>The GitHub pull request kind is turned on while the workspace has no GitHub App.</summary>
+    GitHubKindNeedsApp,
+
+    /// <summary>A deliverable of a kind that carries a link has none.</summary>
+    MissingDeliverableLink,
+
+    /// <summary>The link of a deliverable is not an http or https address, or is too long.</summary>
+    InvalidDeliverableLink,
+
+    /// <summary>The link of a deliverable is not on the host its kind asks.</summary>
+    DeliverableLinkWrongHost,
+
+    /// <summary>A deliverable carries a link or a pull request address its kind does not carry.</summary>
+    DeliverableKindCarriesOther,
+
     /// <summary>A verdict name is too long.</summary>
     VerdictNameTooLong,
 

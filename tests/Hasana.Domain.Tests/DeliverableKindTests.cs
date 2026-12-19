@@ -1,0 +1,65 @@
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Domain.Tests;
+
+public sealed class DeliverableKindTests
+{
+    private const string PULL = "https://github.com/alnoor/site/pull/7";
+
+    [Theory]
+    [InlineData("https://www.figma.com/file/abc", "figma.com", null)]
+    [InlineData("https://EMBED.Figma.com/x", "figma.com", null)]
+    [InlineData("https://figma.com", "figma.com", null)]
+    [InlineData("https://example.com/anything", "", null)]
+    [InlineData("https://notfigma.com/x", "figma.com", KindDenial.OtherHost)]
+    [InlineData("https://figma.com.evil.test/x", "figma.com", KindDenial.OtherHost)]
+    [InlineData("figma.com/file/abc", "figma.com", KindDenial.NotAWebAddress)]
+    [InlineData("ftp://figma.com/x", "figma.com", KindDenial.NotAWebAddress)]
+    [InlineData("  ", "figma.com", KindDenial.MissingLink)]
+    public void A_link_kind_takes_a_web_address_on_its_host(string link, string host, KindDenial? expected)
+    {
+        DeliverableKind kind = new() { Carries = DeliverableCarries.Link, LinkHost = host };
+
+        Assert.Equal(expected, kind.Check(link, string.Empty));
+    }
+
+    [Fact]
+    public void A_kind_carries_only_what_it_carries()
+    {
+        DeliverableKind link = new() { Carries = DeliverableCarries.Link };
+        DeliverableKind file = new() { Carries = DeliverableCarries.File };
+        DeliverableKind pull = new() { Carries = DeliverableCarries.PullRequest };
+
+        Assert.Equal(KindDenial.CarriesOther, link.Check("https://example.com", PULL));
+        Assert.Equal(KindDenial.CarriesOther, file.Check("https://example.com", string.Empty));
+        Assert.Equal(KindDenial.CarriesOther, file.Check(string.Empty, PULL));
+        Assert.Null(file.Check(string.Empty, string.Empty));
+        Assert.Equal(KindDenial.CarriesOther, pull.Check("https://example.com", PULL));
+        Assert.Equal(KindDenial.MissingPullRequest, pull.Check(string.Empty, string.Empty));
+        Assert.Null(pull.Check(string.Empty, PULL));
+    }
+
+    [Theory]
+    [InlineData("figma.com", "figma.com")]
+    [InlineData("https://www.Figma.com/files/x?y=1", "figma.com")]
+    [InlineData("  Docs.Google.com/document ", "docs.google.com")]
+    [InlineData("not a host", "")]
+    [InlineData("", "")]
+    public void A_host_is_read_from_what_was_typed(string typed, string expected) => Assert.Equal(expected, DeliverableLink.HostOf(typed));
+
+    [Fact]
+    public void A_built_in_kind_of_a_team_replaces_the_one_of_the_teams_above_it()
+    {
+        TeamTree tree = new([new TeamNode(1, null), new TeamNode(2, 1), new TeamNode(3, null)]);
+        DeliverableKind studioLink = new() { Id = 1, TeamId = 1, Carries = DeliverableCarries.Link, IsBuiltIn = true };
+        DeliverableKind artLink = new() { Id = 2, TeamId = 2, Carries = DeliverableCarries.Link, IsBuiltIn = true };
+        DeliverableKind studioFigma = new() { Id = 3, TeamId = 1, Carries = DeliverableCarries.Link };
+        DeliverableKind otherLink = new() { Id = 4, TeamId = 3, Carries = DeliverableCarries.Link, IsBuiltIn = true };
+
+        IReadOnlyList<DeliverableKind> kept = new[] { studioLink, artLink, studioFigma, otherLink }.ToList().WithoutShadowed(tree);
+
+        Assert.Equal([2L, 3L, 4L], kept.Select(kind => kind.Id).Order());
+    }
+}

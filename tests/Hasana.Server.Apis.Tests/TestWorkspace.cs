@@ -8,6 +8,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -118,8 +119,24 @@ internal sealed class TestWorkspace : IAsyncDisposable
         Team team = new() { Name = name.Trim(), ParentId = parentId, CreatedAt = Server.Clock.GetUtcNow() };
         await using HasanaDbContext db = Server.OpenDatabase();
         db.Teams.Add(team);
+        db.DeliverableKinds.AddRange(DeliverableKind.BuiltInFor(team));
         await db.SaveChangesAsync(Ct);
         return team.Id;
+    }
+
+    /// <summary>The id of the team's kind that carries <paramref name="carries" />, which every team starts with for a link and a pull request.</summary>
+    public async Task<long> KindIdAsync(long teamId, DeliverableCarries carries)
+    {
+        await using HasanaDbContext db = Server.OpenDatabase();
+        return await db.DeliverableKinds.Where(kind => kind.TeamId == teamId && kind.Carries == carries).Select(kind => kind.Id).FirstAsync(Ct);
+    }
+
+    /// <summary>Turns on the team's GitHub pull request kind straight in the database, whether or not a GitHub App is connected.</summary>
+    public async Task TurnOnPullRequestKindAsync(long teamId)
+    {
+        await using HasanaDbContext db = Server.OpenDatabase();
+        await db.DeliverableKinds.Where(kind => kind.TeamId == teamId && kind.Carries == DeliverableCarries.PullRequest)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(kind => kind.IsOffered, true), Ct);
     }
 
     /// <summary>Direct access to this workspace's database.</summary>

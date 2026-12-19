@@ -237,6 +237,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 4,
                 [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
                 [new PolicyChange { Policy = TeamPolicy.WhoAssignsInsideTeam, From = ["False"], To = ["True"], ChangedBy = changedBy, ChangedAt = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero) }],
+                [],
                 []));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
@@ -301,6 +302,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 false,
                 2,
                 [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
+                [],
                 [],
                 []));
 

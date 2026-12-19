@@ -2934,6 +2934,99 @@
   <data name="ReviewTypeFrom" xml:space="preserve">
     <value>من {0}</value>
   </data>
+  <data name="DeliverableKinds" xml:space="preserve">
+    <value>أنواع المُخرَجات</value>
+  </data>
+  <data name="NoDeliverableKinds" xml:space="preserve">
+    <value>لا توجد أنواع مُخرَجات بعد.</value>
+  </data>
+  <data name="NewDeliverableKind" xml:space="preserve">
+    <value>نوع جديد</value>
+  </data>
+  <data name="ChangeDeliverableKind" xml:space="preserve">
+    <value>تعديل النوع</value>
+  </data>
+  <data name="DeliverableKindName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="DeliverableKindCarries" xml:space="preserve">
+    <value>يحمل</value>
+  </data>
+  <data name="DeliverableKindLinkHost" xml:space="preserve">
+    <value>روابط هذا الموقع فقط</value>
+  </data>
+  <data name="DeliverableKindLinkHostHint" xml:space="preserve">
+    <value>مثل figma.com. الفارغ يقبل أي موقع.</value>
+  </data>
+  <data name="DeliverableKindIcon" xml:space="preserve">
+    <value>الأيقونة</value>
+  </data>
+  <data name="DeliverableKindOffered" xml:space="preserve">
+    <value>اعرضه عند طلب المراجعة</value>
+  </data>
+  <data name="DeliverableKindFrom" xml:space="preserve">
+    <value>من {0}</value>
+  </data>
+  <data name="DeliverableKindOff" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="DeliverableKindLinkOn" xml:space="preserve">
+    <value>روابط {0}</value>
+  </data>
+  <data name="DeliverableKindCarriesFixed" xml:space="preserve">
+    <value>لا يمكن تغيير ما يحمله.</value>
+  </data>
+  <data name="DeliverableCarriesLink" xml:space="preserve">
+    <value>رابط</value>
+  </data>
+  <data name="DeliverableCarriesFile" xml:space="preserve">
+    <value>ملف مرفوع</value>
+  </data>
+  <data name="DeliverableCarriesPullRequest" xml:space="preserve">
+    <value>طلب دمج على GitHub</value>
+  </data>
+  <data name="DeliverableIconLink" xml:space="preserve">
+    <value>رابط</value>
+  </data>
+  <data name="DeliverableIconFile" xml:space="preserve">
+    <value>مستند</value>
+  </data>
+  <data name="DeliverableIconVideo" xml:space="preserve">
+    <value>فيديو</value>
+  </data>
+  <data name="DeliverableIconDesign" xml:space="preserve">
+    <value>تصميم</value>
+  </data>
+  <data name="DeliverableIconImage" xml:space="preserve">
+    <value>صورة</value>
+  </data>
+  <data name="DeliverableIconCode" xml:space="preserve">
+    <value>برمجة</value>
+  </data>
+  <data name="DeliverableIconPullRequest" xml:space="preserve">
+    <value>طلب دمج</value>
+  </data>
+  <data name="DeliverableKindLabel" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="DeliverableLinkLabel" xml:space="preserve">
+    <value>الرابط</value>
+  </data>
+  <data name="DeliverableLinkOnHost" xml:space="preserve">
+    <value>رابط على {0}</value>
+  </data>
+  <data name="DeliverableFileHint" xml:space="preserve">
+    <value>أرفق الملف بالمُخرَج بعد الطلب.</value>
+  </data>
+  <data name="OpenDeliverableLink" xml:space="preserve">
+    <value>فتح الرابط في تبويب جديد</value>
+  </data>
+  <data name="ReviewTypeDeliverableKind" xml:space="preserve">
+    <value>نوع المُخرَج الذي يبدأ به</value>
+  </data>
+  <data name="NoPreselectedKind" xml:space="preserve">
+    <value>بلا</value>
+  </data>
   <data name="NewReviewType" xml:space="preserve">
     <value>نوع مراجعة جديد</value>
   </data>
@@ -2963,6 +3056,39 @@
   </data>
   <data name="RefusalReviewTypeNameTooLong" xml:space="preserve">
     <value>الاسم طويل جدًا.</value>
+  </data>
+  <data name="RefusalUnknownDeliverableKind" xml:space="preserve">
+    <value>هذا النوع من المخرجات غير متاح هنا.</value>
+  </data>
+  <data name="RefusalDuplicateDeliverableKindName" xml:space="preserve">
+    <value>لدى الفريق نوع مخرجات بهذا الاسم بالفعل.</value>
+  </data>
+  <data name="RefusalMissingDeliverableKindName" xml:space="preserve">
+    <value>أعطِ نوع المخرجات اسمًا.</value>
+  </data>
+  <data name="RefusalDeliverableKindNameTooLong" xml:space="preserve">
+    <value>الاسم طويل جدًا.</value>
+  </data>
+  <data name="RefusalInvalidLinkHost" xml:space="preserve">
+    <value>أدخل موقعًا مثل figma.com، أو اتركه فارغًا لأي موقع.</value>
+  </data>
+  <data name="RefusalDeliverableKindNotAddable" xml:space="preserve">
+    <value>يمكن للفريق إضافة الأنواع التي تحمل رابطًا أو ملفًا فقط.</value>
+  </data>
+  <data name="RefusalGitHubKindNeedsApp" xml:space="preserve">
+    <value>اربط تطبيق GitHub بمساحة العمل قبل تفعيل هذا النوع.</value>
+  </data>
+  <data name="RefusalMissingDeliverableLink" xml:space="preserve">
+    <value>أدخل رابط المخرجات.</value>
+  </data>
+  <data name="RefusalInvalidDeliverableLink" xml:space="preserve">
+    <value>أدخل رابطًا يبدأ بـ http:// أو https://.</value>
+  </data>
+  <data name="RefusalDeliverableLinkWrongHost" xml:space="preserve">
+    <value>الرابط ليس على الموقع الذي يطلبه هذا النوع.</value>
+  </data>
+  <data name="RefusalDeliverableKindCarriesOther" xml:space="preserve">
+    <value>هذا النوع من المخرجات لا يحمل ذلك.</value>
   </data>
   <data name="RefusalVerdictNameTooLong" xml:space="preserve">
     <value>اسم القرار طويل جدًا.</value>
@@ -4241,9 +4367,6 @@
   </data>
   <data name="DeliverableType" xml:space="preserve">
     <value>النوع</value>
-  </data>
-  <data name="PullRequestKind" xml:space="preserve">
-    <value>طلب دمج على GitHub</value>
   </data>
   <data name="PlainDeliverable" xml:space="preserve">
     <value>عمل آخر</value>

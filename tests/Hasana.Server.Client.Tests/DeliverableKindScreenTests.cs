@@ -1,0 +1,223 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
+using Hasana.Domain.Reviews;
+using Hasana.Server.Client.Components;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class DeliverableKindScreenTests : LocalisedContextBase
+{
+    private const long TEAM = 2;
+    private const string FIGMA = "https://www.figma.com/file/abc/hero";
+
+    private static readonly DeliverableKindView LINK = Kind(11, "Link");
+    private static readonly DeliverableKindView FIGMA_KIND = Kind(12, "Figma file") with { Icon = DeliverableIcon.Design, LinkHost = "figma.com" };
+    private static readonly DeliverableKindView DECK = Kind(13, "Brand deck") with { Carries = DeliverableCarries.File, Icon = DeliverableIcon.File };
+
+    [Theory]
+    [InlineData("en", "Deliverable kinds", "From Studio", "Turned off")]
+    [InlineData("ar", "أنواع المُخرَجات", "من Studio", "متوقف")]
+    public void A_lead_adds_and_changes_kinds_and_sees_inherited_ones_read_only(string code, string heading, string from, string off)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default));
+        IRenderedComponent<DeliverableKindsSection> section = Render<DeliverableKindsSection>(parameters => parameters
+            .Add(component => component.TeamId, TEAM)
+            .Add(component => component.CanEdit, true)
+            .Add(component => component.Kinds, new[] { LINK, FIGMA_KIND with { IsOffered = false }, DECK with { TeamId = 1, TeamName = "Studio" } }));
+
+        Assert.Equal(heading, section.Find("h2").TextContent);
+        Assert.NotNull(section.Find("#edit-deliverable-kind-11"));
+        Assert.Empty(section.FindAll("#edit-deliverable-kind-13"));
+        Assert.Equal(from, section.Find("#deliverable-kind-13 .text-muted:last-child").TextContent.Trim());
+        Assert.Contains(off, section.Find("#deliverable-kind-12").TextContent);
+        Assert.Empty(section.FindAll("#deliverable-kind-11-fields-carries"));
+        Assert.Empty(section.FindAll("#deliverable-kind-12-fields-carries"));
+
+        section.Find("#new-deliverable-kind-fields-name").Change("Loom video");
+        section.Find("#new-deliverable-kind-fields-host").Change("loom.com");
+        section.Find("#new-deliverable-kind-fields-icon").Change(((int)DeliverableIcon.Video).ToString());
+        section.Find("#new-deliverable-kind-form").Submit();
+
+        DeliverableKindForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default))).Argument<DeliverableKindForm>();
+        Assert.Equal((TEAM, (long?)null, "Loom video", "loom.com", DeliverableIcon.Video, true), (sent.TeamId, sent.Id, sent.Name, sent.LinkHost, sent.Icon, sent.IsOffered));
+        AssertFitsAPhone(section);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_file_kind_takes_no_link_host_and_a_kind_may_be_turned_off(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default));
+        IRenderedComponent<DeliverableKindsSection> section = Render<DeliverableKindsSection>(parameters => parameters
+            .Add(component => component.TeamId, TEAM)
+            .Add(component => component.CanEdit, true)
+            .Add(component => component.Kinds, new[] { DECK }));
+
+        Assert.Empty(section.FindAll("#deliverable-kind-13-fields-host"));
+        section.Find("#deliverable-kind-13-fields-offered").Change(false);
+        section.Find("#edit-deliverable-kind-13-form").Submit();
+
+        DeliverableKindForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default))).Argument<DeliverableKindForm>();
+        Assert.Equal((13L, false), (sent.Id, sent.IsOffered));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_request_form_offers_the_kinds_and_asks_for_the_link_of_the_one_picked(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RequestApproval> ask = Ask(LINK, FIGMA_KIND, DECK);
+
+        Assert.Empty(ask.FindAll("#review-link-0"));
+        Assert.Equal(["Other work", "Link", "Figma file", "Brand deck"], ask.FindAll("#review-kind-0 option").Select(option => option.TextContent.Trim()).Select(Plain).ToArray());
+        ask.Find("#review-kind-0").Change("2");
+
+        Assert.Contains("figma.com", ask.Find("#review-link-0").ParentElement!.TextContent);
+        ask.Find("#review-link-0").Change(FIGMA);
+        ask.Find("#review-reviewers-0").Change("1");
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
+        Assert.Equal((FIGMA_KIND.Id, FIGMA), (sent.KindId, sent.Link));
+        AssertFitsAPhone(ask);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_file_kind_asks_for_no_link_and_leaving_a_kind_clears_the_link(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RequestApproval> ask = Ask(LINK, DECK);
+
+        ask.Find("#review-kind-0").Change("1");
+        ask.Find("#review-link-0").Change(FIGMA);
+        ask.Find("#review-kind-0").Change("2");
+
+        Assert.Empty(ask.FindAll("#review-link-0"));
+        Assert.NotNull(ask.Find("#review-file-hint-0"));
+        ask.Find("#review-reviewers-0").Change("1");
+        ask.Find("#request-approval-form").Submit();
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
+        Assert.Equal((DECK.Id, string.Empty), (sent.KindId, sent.Link));
+    }
+
+    [Fact]
+    public void A_request_without_kinds_offers_no_kind_picker()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<RequestApproval> ask = Ask();
+
+        Assert.Empty(ask.FindAll("#review-kind-0"));
+        Assert.Empty(ask.FindAll("#review-link-0"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_Review_type_starts_its_deliverable_with_the_kind_it_preselects(string code)
+    {
+        UseLanguage(code);
+        OfferedReviewType artCheck = new(8, ReviewKind.WorkReview, "Art check", null, 2, null, new DateOnly(2026, 12, 18), ApprovalRule.AnyOne, null, false, false, FIGMA_KIND.Id);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [artCheck], [LINK, FIGMA_KIND]));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+
+        ask.Find("#ask-type-8").Click();
+        ask.Find("#review-link-0").Change(FIGMA);
+        ask.Find("#review-reviewers-0").Change("1");
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
+        Assert.Equal((8L, FIGMA_KIND.Id, FIGMA), (sent.TypeId, sent.KindId, sent.Link));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_Work_review_type_lists_the_kinds_it_may_start_with_but_never_a_pull_request(string code)
+    {
+        UseLanguage(code);
+        DeliverableKindView pull = Kind(14, "GitHub pull request") with { Carries = DeliverableCarries.PullRequest, Icon = DeliverableIcon.PullRequest };
+        IRenderedComponent<ReviewTypesSection> section = Render<ReviewTypesSection>(parameters => parameters
+            .Add(component => component.TeamId, TEAM)
+            .Add(component => component.CanEdit, true)
+            .Add(component => component.Types, Array.Empty<ReviewTypeView>())
+            .Add(component => component.Kinds, new[] { LINK, FIGMA_KIND, pull }));
+
+        string[] options = section.FindAll("#new-review-type-fields-deliverable-kind option").Select(option => option.TextContent.Trim()).ToArray();
+
+        Assert.Equal(3, options.Length);
+        Assert.DoesNotContain(options, text => text.Contains("GitHub", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_task_shows_the_kind_with_its_icon_and_opens_the_link_in_a_new_tab(string code)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(FIGMA_KIND, FIGMA)));
+
+        IElement link = review.Find("#deliverable-kind-5-link");
+        Assert.Equal((FIGMA, "_blank", "noopener noreferrer"), (link.GetAttribute("href"), link.GetAttribute("target"), link.GetAttribute("rel")));
+        Assert.Equal("Figma file", link.TextContent.Trim());
+        Assert.NotNull(review.Find("#deliverable-kind-5 svg"));
+        AssertFitsAPhone(review);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_kind_that_carries_a_file_shows_no_link(string code)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(DECK, string.Empty)));
+
+        Assert.Equal("Brand deck", review.Find("#deliverable-kind-5").TextContent.Trim());
+        Assert.Empty(review.FindAll("#deliverable-kind-5-link"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Asking_again_offers_the_link_to_change_for_a_kind_that_carries_one(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IReviewService>(service => service.ResubmitAsync(default!, default));
+        TaskDetail detail = Asked(FIGMA_KIND, FIGMA);
+        detail = detail with { Review = detail.Review! with { Deliverables = [detail.Review.Deliverables[0] with { CanResubmit = true }] } };
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, detail));
+
+        Assert.Equal(FIGMA, review.Find("#resubmit-link-5").GetAttribute("value"));
+        review.Find("#resubmit-link-5").Change("https://www.figma.com/file/second");
+        review.Find("#resubmit-review-dialog-5-form").Submit();
+
+        ResubmitForm sent = Assert.Single(Server.CallsTo<IReviewService>(service => service.ResubmitAsync(default!, default))).Argument<ResubmitForm>();
+        Assert.Equal((5L, "https://www.figma.com/file/second"), (sent.DeliverableId, sent.Link));
+    }
+
+    private IRenderedComponent<RequestApproval> Ask(params DeliverableKindView[] kinds)
+    {
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], null, kinds));
+        return Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+    }
+
+    private static string Plain(string text) => text == "عمل آخر" ? "Other work" : text;
+
+    private static TaskDetail Asked(DeliverableKindView kind, string link) => DefaultServerAnswers.SETUP_TASK_DETAIL with
+    {
+        CanEdit = true,
+        Review = new WorkReviewView(ReviewOutcome.Pending, false,
+        [
+            new DeliverableView(5, "", false, ApprovalRule.AnyOne, ReviewOutcome.Pending, false, 0, 1, [], [],
+                [new ReviewRoundView(1, DefaultServerAnswers.SARA, DateTimeOffset.UnixEpoch, [])], IsPending: true,
+                Kind: new DeliverableKindSummary(kind.Id, kind.Name, kind.Carries, kind.Icon), Link: link),
+        ], true),
+    };
+
+    private static DeliverableKindView Kind(long id, string name) => new(id, TEAM, "Art", name, DeliverableCarries.Link, string.Empty, DeliverableIcon.Link, true, false);
+}

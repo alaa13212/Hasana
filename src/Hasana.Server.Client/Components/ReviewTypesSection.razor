@@ -21,7 +21,7 @@
                 ReviewTypeForm form = FormFor(type);
                 <FormDialog Id="@($"edit-review-type-{type.Id}")" Title="@Localizer["ChangeReviewType"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
                             ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Remove(type.Id)">
-                    <ReviewTypeFields Id="@($"review-type-{type.Id}-fields")" Form="form"/>
+                    <ReviewTypeFields Id="@($"review-type-{type.Id}-fields")" Form="form" Kinds="Kinds"/>
                 </FormDialog>
                 <ConfirmButton Id="@($"remove-review-type-{type.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RemoveReviewType"]" Title="@Localizer["RemoveReviewType"]"
                                Message="RemoveMessage(type)" OnConfirm="() => RemoveAsync(type)"/>
@@ -42,13 +42,17 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<ReviewTypeView> Types { get; set; } = [];
 
+    /// <summary>The deliverable kinds the team offers, among which a Work review type may preselect one.</summary>
+    [Parameter]
+    public IReadOnlyList<DeliverableKindView> Kinds { get; set; } = [];
+
     /// <summary>Whether the caller leads this team or a team above it.</summary>
     [Parameter]
     public bool CanEdit { get; set; }
 
     private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-primary btn-sm" Model="NewForm"
                                                      Send="SaveAsync" OnAccepted="AddedAsync">
-        <ReviewTypeFields Id="new-review-type-fields" Form="NewForm"/>
+        <ReviewTypeFields Id="new-review-type-fields" Form="NewForm" Kinds="Kinds"/>
     </FormDialog>;
 
     private ReviewTypeForm NewForm
@@ -81,6 +85,7 @@
             RevisionName = type.Outcomes.RevisionAsked,
             DeclineName = type.Outcomes.Declined,
             IsDeclineHidden = type.Outcomes.IsDeclineHidden,
+            DeliverableKindId = type.DeliverableKindId,
         };
 
     private RenderFragment RemoveMessage(ReviewTypeView type) => builder => Localizer.WithUserText("RemoveReviewTypeConfirm", type.Name)(builder);

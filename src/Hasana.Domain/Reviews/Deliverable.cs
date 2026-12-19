@@ -47,6 +47,12 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>The name of that Review type when it was asked; empty for none.</summary>
     [StringLength(ReviewType.MAX_NAME_LENGTH)] public string TypeName { get; set; } = string.Empty;
 
+    /// <summary>The id of the kind it was asked as, which stays when the kind is turned off; null for a plain deliverable.</summary>
+    public long? KindId { get; set; }
+
+    /// <summary>The link it carries, for a kind that carries one; empty for none.</summary>
+    [StringLength(DeliverableLink.MAX_LENGTH)] public string Link { get; set; } = string.Empty;
+
     /// <summary>The words for its verdicts.</summary>
     public VerdictNames Verdicts { get; set; } = VerdictNames.Standard;
 
@@ -58,6 +64,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     public WorkReview Review { get; set; } = null!;
 
     public Team? Team { get; set; }
+
+    public DeliverableKind? Kind { get; set; }
 
     /// <summary>The pull request the deliverable is; null for any other work.</summary>
     public PullRequest? PullRequest { get; set; }
@@ -228,6 +236,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         Rule = terms.Rule;
         ApprovalsAsked = terms.Rule == ApprovalRule.AtLeast ? terms.ApprovalsAsked : null;
         TeamId = terms.TeamId;
+        Link = terms.Link ?? Link;
         Reviewers.RemoveAll(reviewer => !terms.ReviewerIds.Contains(reviewer.PersonId));
         Reviewers.AddRange(terms.ReviewerIds.Where(id => Reviewers.All(reviewer => reviewer.PersonId != id)).Select(id => new ReviewReviewer { PersonId = id }).ToList());
         foreach (ReviewReviewer reviewer in Reviewers)

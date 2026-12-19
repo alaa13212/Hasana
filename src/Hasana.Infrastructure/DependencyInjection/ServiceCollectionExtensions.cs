@@ -163,6 +163,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskRows, TaskRows>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewTypes, ReviewTypes>();
+        services.AddScoped<IDeliverableKinds, DeliverableKinds>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IReviewFollowUp, ReviewFollowUp>();

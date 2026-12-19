@@ -6,6 +6,7 @@ using Hasana.Application.Validation;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -90,6 +91,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
                 throw new RefusedException(Refusal.UnknownAsanaTeam);
 
             Team team = db.Teams.Add(new Team { Name = name, CreatedAt = clock.GetUtcNow() }).Entity;
+            db.DeliverableKinds.AddRange(DeliverableKind.BuiltInFor(team));
             await db.SaveChangesAsync(cancellationToken);
             foreach (ProjectMapping row in rows)
                 row.ChangeTeam(team.Id);

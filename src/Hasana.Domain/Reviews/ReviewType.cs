@@ -37,5 +37,10 @@ public sealed class ReviewType
     /// <summary>Whether a Decision request type asks Required requests.</summary>
     public bool IsRequired { get; set; }
 
+    /// <summary>The id of the deliverable kind a Work review type preselects; null for none.</summary>
+    public long? DeliverableKindId { get; set; }
+
     public Team Team { get; set; } = null!;
+
+    public DeliverableKind? DeliverableKind { get; set; }
 }

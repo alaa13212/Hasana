@@ -52,6 +52,12 @@ public interface ITeamService
     /// </summary>
     Task SaveReviewTypeAsync(ReviewTypeForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Adds a deliverable kind to a team, or renames, limits, re-icons, turns on or turns off one of its own; only the team's lead or a
+    ///     lead above may (<see cref="Refusal.TeamPolicyChangeNotAllowed" />). It lists nothing in the policy change list and tells nobody.
+    /// </summary>
+    Task SaveDeliverableKindAsync(DeliverableKindForm form, CancellationToken cancellationToken);
+
     /// <summary>Removes a Review type of a team, under the same rule; reviews asked with it stay as they are.</summary>
     Task RemoveReviewTypeAsync(long teamId, long reviewTypeId, CancellationToken cancellationToken);
 }

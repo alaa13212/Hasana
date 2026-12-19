@@ -2934,6 +2934,99 @@
   <data name="ReviewTypeFrom" xml:space="preserve">
     <value>From {0}</value>
   </data>
+  <data name="DeliverableKinds" xml:space="preserve">
+    <value>Deliverable kinds</value>
+  </data>
+  <data name="NoDeliverableKinds" xml:space="preserve">
+    <value>No kinds of deliverable yet.</value>
+  </data>
+  <data name="NewDeliverableKind" xml:space="preserve">
+    <value>New kind</value>
+  </data>
+  <data name="ChangeDeliverableKind" xml:space="preserve">
+    <value>Change the kind</value>
+  </data>
+  <data name="DeliverableKindName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="DeliverableKindCarries" xml:space="preserve">
+    <value>Carries</value>
+  </data>
+  <data name="DeliverableKindLinkHost" xml:space="preserve">
+    <value>Only links on this website</value>
+  </data>
+  <data name="DeliverableKindLinkHostHint" xml:space="preserve">
+    <value>For example figma.com. Empty takes any website.</value>
+  </data>
+  <data name="DeliverableKindIcon" xml:space="preserve">
+    <value>Icon</value>
+  </data>
+  <data name="DeliverableKindOffered" xml:space="preserve">
+    <value>Offer it when asking for a review</value>
+  </data>
+  <data name="DeliverableKindFrom" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="DeliverableKindOff" xml:space="preserve">
+    <value>Turned off</value>
+  </data>
+  <data name="DeliverableKindLinkOn" xml:space="preserve">
+    <value>Links on {0}</value>
+  </data>
+  <data name="DeliverableKindCarriesFixed" xml:space="preserve">
+    <value>What it carries cannot be changed.</value>
+  </data>
+  <data name="DeliverableCarriesLink" xml:space="preserve">
+    <value>A link</value>
+  </data>
+  <data name="DeliverableCarriesFile" xml:space="preserve">
+    <value>An uploaded file</value>
+  </data>
+  <data name="DeliverableCarriesPullRequest" xml:space="preserve">
+    <value>A GitHub pull request</value>
+  </data>
+  <data name="DeliverableIconLink" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="DeliverableIconFile" xml:space="preserve">
+    <value>Document</value>
+  </data>
+  <data name="DeliverableIconVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="DeliverableIconDesign" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="DeliverableIconImage" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="DeliverableIconCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="DeliverableIconPullRequest" xml:space="preserve">
+    <value>Pull request</value>
+  </data>
+  <data name="DeliverableKindLabel" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="DeliverableLinkLabel" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="DeliverableLinkOnHost" xml:space="preserve">
+    <value>A link on {0}</value>
+  </data>
+  <data name="DeliverableFileHint" xml:space="preserve">
+    <value>Attach the file to the deliverable after asking.</value>
+  </data>
+  <data name="OpenDeliverableLink" xml:space="preserve">
+    <value>Open the link in a new tab</value>
+  </data>
+  <data name="ReviewTypeDeliverableKind" xml:space="preserve">
+    <value>Deliverable kind it starts with</value>
+  </data>
+  <data name="NoPreselectedKind" xml:space="preserve">
+    <value>None</value>
+  </data>
   <data name="NewReviewType" xml:space="preserve">
     <value>New review type</value>
   </data>
@@ -2963,6 +3056,39 @@
   </data>
   <data name="RefusalReviewTypeNameTooLong" xml:space="preserve">
     <value>The name is too long.</value>
+  </data>
+  <data name="RefusalUnknownDeliverableKind" xml:space="preserve">
+    <value>That kind of deliverable is not available here.</value>
+  </data>
+  <data name="RefusalDuplicateDeliverableKindName" xml:space="preserve">
+    <value>The team already has a kind of deliverable with that name.</value>
+  </data>
+  <data name="RefusalMissingDeliverableKindName" xml:space="preserve">
+    <value>Give the kind of deliverable a name.</value>
+  </data>
+  <data name="RefusalDeliverableKindNameTooLong" xml:space="preserve">
+    <value>The name is too long.</value>
+  </data>
+  <data name="RefusalInvalidLinkHost" xml:space="preserve">
+    <value>Enter a website such as figma.com, or leave it empty for any.</value>
+  </data>
+  <data name="RefusalDeliverableKindNotAddable" xml:space="preserve">
+    <value>A team can add only kinds that carry a link or a file.</value>
+  </data>
+  <data name="RefusalGitHubKindNeedsApp" xml:space="preserve">
+    <value>Connect a GitHub App to the workspace before turning this kind on.</value>
+  </data>
+  <data name="RefusalMissingDeliverableLink" xml:space="preserve">
+    <value>Enter the link of the deliverable.</value>
+  </data>
+  <data name="RefusalInvalidDeliverableLink" xml:space="preserve">
+    <value>Enter a link that starts with http:// or https://.</value>
+  </data>
+  <data name="RefusalDeliverableLinkWrongHost" xml:space="preserve">
+    <value>The link is not on the website this kind asks for.</value>
+  </data>
+  <data name="RefusalDeliverableKindCarriesOther" xml:space="preserve">
+    <value>This kind of deliverable does not carry that.</value>
   </data>
   <data name="RefusalVerdictNameTooLong" xml:space="preserve">
     <value>The verdict name is too long.</value>
@@ -4241,9 +4367,6 @@
   </data>
   <data name="DeliverableType" xml:space="preserve">
     <value>Type</value>
-  </data>
-  <data name="PullRequestKind" xml:space="preserve">
-    <value>GitHub pull request</value>
   </data>
   <data name="PlainDeliverable" xml:space="preserve">
     <value>Other work</value>

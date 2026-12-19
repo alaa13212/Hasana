@@ -9,30 +9,35 @@ namespace Hasana.Infrastructure.Reviews;
 
 internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
 {
-    public async Task<IReadOnlyList<TypeOffer>> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<TypeOffering?> ReadOfferingAsync(TaskItem task, CancellationToken cancellationToken)
     {
         List<HandOff> handOffs = await ReadHandOffsAsync(task.Id, cancellationToken);
         if (task.PersonIdBeforeAssignee(handOffs) is not { } beforeId)
+            return null;
+
+        List<long> sources = task.HandOffBeforeAssignee(handOffs) is { } link ? [link.TeamId] : await ReadTeamIdsOfAsync(beforeId, cancellationToken);
+        return await OfferingOfAsync(sources, beforeId, cancellationToken);
+    }
+
+    public async Task<TypeOffering?> ReadKindOfferingAsync(TaskItem task, long callerId, CancellationToken cancellationToken)
+    {
+        if (await ReadOfferingAsync(task, cancellationToken) is { } offering)
+            return offering;
+
+        long personId = task.RequesterId ?? task.AssigneeId ?? callerId;
+        return await OfferingOfAsync(await ReadTeamIdsOfAsync(personId, cancellationToken), personId, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TypeOffer>> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        if (await ReadOfferingAsync(task, cancellationToken) is not { } offering)
             return [];
 
-        List<long> sources = task.HandOffBeforeAssignee(handOffs) is { } link
-            ? [link.TeamId]
-            : await db.TeamMemberships.AsNoTracking()
-                .Where(membership => membership.PersonId == beforeId)
-                .OrderBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
-                .Select(membership => membership.TeamId)
-                .ToListAsync(cancellationToken);
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        Dictionary<long, long> sourceOf = new();
-        foreach (long source in sources)
-        {
-            foreach (long teamId in tree.AncestorsOf(source).Prepend(source))
-                sourceOf.TryAdd(teamId, source);
-        }
-
+        (IReadOnlyDictionary<long, long> sourceOf, long beforeId) = offering;
+        long[] teamIds = sourceOf.Keys.ToArray();
         List<ReviewType> types = await db.ReviewTypes.AsNoTracking()
             .Include(type => type.Team)
-            .Where(type => sourceOf.Keys.Contains(type.TeamId))
+            .Where(type => teamIds.Contains(type.TeamId))
             .OrderBy(type => type.Team.Name).ThenBy(type => type.Name).ThenBy(type => type.Id)
             .ToListAsync(cancellationToken);
         return types.Select(type => new TypeOffer(type, sourceOf[type.TeamId], beforeId)).ToList();
@@ -59,6 +64,26 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
             .Select(membership => membership.PersonId)
             .ToListAsync(cancellationToken);
         return new ChainReturn(link.Id, link.PersonId, link.TeamId, members.Append(link.PersonId).ToHashSet());
+    }
+
+    private async Task<List<long>> ReadTeamIdsOfAsync(long personId, CancellationToken cancellationToken) =>
+        await db.TeamMemberships.AsNoTracking()
+            .Where(membership => membership.PersonId == personId)
+            .OrderBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
+            .Select(membership => membership.TeamId)
+            .ToListAsync(cancellationToken);
+
+    private async Task<TypeOffering> OfferingOfAsync(IReadOnlyList<long> sources, long beforeId, CancellationToken cancellationToken)
+    {
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        Dictionary<long, long> sourceOf = new();
+        foreach (long source in sources)
+        {
+            foreach (long teamId in tree.AncestorsOf(source).Prepend(source))
+                sourceOf.TryAdd(teamId, source);
+        }
+
+        return new TypeOffering(sourceOf, beforeId);
     }
 
     private Task<List<HandOff>> ReadHandOffsAsync(long taskId, CancellationToken cancellationToken) =>

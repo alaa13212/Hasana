@@ -70,6 +70,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
 
         Team team = new() { Name = form.Name.Trim(), ParentId = form.ParentId, CreatedAt = clock.GetUtcNow() };
         db.Teams.Add(team);
+        db.DeliverableKinds.AddRange(DeliverableKind.BuiltInFor(team));
         await db.SaveChangesAsync(cancellationToken);
         return team.Id;
     }
@@ -172,7 +173,8 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             team.TriageTargetWorkingDays,
             dispatchers.OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(member => member.PersonId).ToList(),
             changes.Select(PolicyChange.FromEntity).ToList(),
-            await ReadReviewTypesAsync(teamId, cancellationToken));
+            await ReadReviewTypesAsync(teamId, cancellationToken),
+            await ReadDeliverableKindsAsync(teamId, cancellationToken));
     }
 
     public async Task ChangePoliciesAsync(TeamPoliciesForm form, CancellationToken cancellationToken)
@@ -236,6 +238,8 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             if (own.Any(other => other != type && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)))
                 throw new RefusedException(Refusal.DuplicateReviewTypeName);
 
+            await RequirePreselectableAsync(form, cancellationToken);
+
             string[] before = form.Id is null ? [] : ReviewTypeRecord.From(type).ToValues();
             Fill(type, form);
             if (form.Id is null)
@@ -244,6 +248,39 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             string[] after = ReviewTypeRecord.From(type).ToValues();
             if (!before.SequenceEqual(after))
                 await AddPolicyChangeAsync(new PolicyEdit(form.TeamId, TeamPolicy.ReviewTypes, before, after), cancellationToken);
+
+            await db.SaveChangesAsync(cancellationToken);
+            await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
+        });
+    }
+
+    public async Task SaveDeliverableKindAsync(DeliverableKindForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await RefuseUnlessPolicyLeadAsync(form.TeamId, cancellationToken);
+        string host = form.LinkHost.Trim().Length == 0 ? string.Empty : DeliverableLink.HostOf(form.LinkHost);
+        if (form.LinkHost.Trim().Length > 0 && host.Length == 0)
+            throw new RefusedException(Refusal.InvalidLinkHost);
+
+        await db.ChangeHoldingTeamAsync(form.TeamId, async () =>
+        {
+            List<DeliverableKind> own = await db.DeliverableKinds.Where(kind => kind.TeamId == form.TeamId).ToListAsync(cancellationToken);
+            DeliverableKind kind = form.Id is { } id
+                ? own.SingleOrDefault(candidate => candidate.Id == id) ?? throw new RefusedException(Refusal.UnknownDeliverableKind)
+                : NewKind(form);
+            string name = form.Name.Trim();
+            if (own.Any(other => other != kind && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new RefusedException(Refusal.DuplicateDeliverableKindName);
+
+            if (form.IsOffered && !kind.IsOffered && kind.Carries == DeliverableCarries.PullRequest && !await db.GitHubConnections.AnyAsync(cancellationToken))
+                throw new RefusedException(Refusal.GitHubKindNeedsApp);
+
+            kind.Name = name;
+            kind.LinkHost = kind.Carries == DeliverableCarries.Link ? host : string.Empty;
+            kind.Icon = form.Icon;
+            kind.IsOffered = form.IsOffered;
+            if (form.Id is null)
+                db.DeliverableKinds.Add(kind);
 
             await db.SaveChangesAsync(cancellationToken);
             await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
@@ -291,6 +328,19 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         type.Rule = isWork ? form.Rule : ApprovalRule.All;
         type.ApprovalsAsked = form.IsCounted ? form.ApprovalsAsked : null;
         type.IsRequired = !isWork && form.IsRequired;
+        type.DeliverableKindId = isWork ? form.DeliverableKindId : null;
+    }
+
+    /// <summary>Refuses a preselected kind that the team and the teams above it do not have, or that carries a pull request.</summary>
+    private async Task RequirePreselectableAsync(ReviewTypeForm form, CancellationToken cancellationToken)
+    {
+        if (form.DeliverableKindId is not { } kindId || form.Kind != ReviewKind.WorkReview)
+            return;
+
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        long[] teamIds = tree.AncestorsOf(form.TeamId).Prepend(form.TeamId).ToArray();
+        if (!await db.DeliverableKinds.AnyAsync(kind => kind.Id == kindId && teamIds.Contains(kind.TeamId) && kind.Carries != DeliverableCarries.PullRequest, cancellationToken))
+            throw new RefusedException(Refusal.UnknownDeliverableKind);
     }
 
     private async Task<IReadOnlyList<ReviewTypeView>> ReadReviewTypesAsync(long teamId, CancellationToken cancellationToken)
@@ -305,6 +355,27 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             .ThenBy(type => type.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(type => type.Id)
             .Select(ReviewTypeView.From)
+            .ToList();
+    }
+
+    private static DeliverableKind NewKind(DeliverableKindForm form) =>
+        form.Carries == DeliverableCarries.PullRequest
+            ? throw new RefusedException(Refusal.DeliverableKindNotAddable)
+            : new DeliverableKind { TeamId = form.TeamId, Carries = form.Carries };
+
+    private async Task<IReadOnlyList<DeliverableKindView>> ReadDeliverableKindsAsync(long teamId, CancellationToken cancellationToken)
+    {
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        long[] teamIds = tree.AncestorsOf(teamId).Prepend(teamId).ToArray();
+        List<DeliverableKind> kinds = await db.DeliverableKinds.AsNoTracking().Include(kind => kind.Team)
+            .Where(kind => teamIds.Contains(kind.TeamId))
+            .ToListAsync(cancellationToken);
+        return kinds.WithoutShadowed(tree)
+            .OrderBy(kind => Array.IndexOf(teamIds, kind.TeamId))
+            .ThenBy(kind => kind.IsBuiltIn ? 0 : 1)
+            .ThenBy(kind => kind.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(kind => kind.Id)
+            .Select(DeliverableKindView.From)
             .ToList();
     }
 

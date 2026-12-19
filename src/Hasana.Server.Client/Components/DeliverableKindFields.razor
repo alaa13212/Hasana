@@ -1,0 +1,29 @@
+@using Hasana.Server.Client.Extensions
+@using Hasana.Application.Teams
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+<TextField Id="@($"{Id}-name")" Label="@Localizer["DeliverableKindName"]" MaxLength="DeliverableKind.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
+@if (Form.Id is null)
+{
+    <OptionField TValue="DeliverableCarries" Id="@($"{Id}-carries")" Label="@Localizer["DeliverableKindCarries"]" Items="ADDABLE" ItemText="Localizer.Name" @bind-Value="Form.Carries"/>
+}
+@if (Form.Carries == DeliverableCarries.Link)
+{
+    <TextField Id="@($"{Id}-host")" Label="@Localizer["DeliverableKindLinkHost"]" Hint="@Localizer["DeliverableKindLinkHostHint"]" Direction="TextDirection.Ltr"
+               MaxLength="DeliverableKind.MAX_HOST_LENGTH" @bind-Value="Form.LinkHost"/>
+}
+<EnumField TEnum="DeliverableIcon" Id="@($"{Id}-icon")" Label="@Localizer["DeliverableKindIcon"]" @bind-Value="Form.Icon"/>
+<ToggleField Id="@($"{Id}-offered")" Label="@Localizer["DeliverableKindOffered"]" @bind-Value="Form.IsOffered"/>
+
+@code {
+    private static readonly IReadOnlyList<DeliverableCarries> ADDABLE = [DeliverableCarries.Link, DeliverableCarries.File];
+
+    /// <summary>What the element ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The answers the fields fill in.</summary>
+    [Parameter, EditorRequired]
+    public DeliverableKindForm Form { get; set; } = null!;
+}
