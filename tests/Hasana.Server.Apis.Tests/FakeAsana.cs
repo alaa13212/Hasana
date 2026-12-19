@@ -40,6 +40,9 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>The paths Asana will not show to any token.</summary>
     public ConcurrentDictionary<string, bool> Forbidden { get; } = new();
 
+    /// <summary>The paths Asana answers with an error reply, by the status of the reply.</summary>
+    public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
+
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
 
@@ -66,6 +69,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         Changed.Clear();
         Rejected.Clear();
         Forbidden.Clear();
+        Errors.Clear();
         _gates.Clear();
         IsDown = false;
         Restore(Tokens, KNOWN_TOKENS);
@@ -120,8 +124,8 @@ internal sealed class FakeAsana : HttpMessageHandler
         string asked = address.AbsolutePath[API_PATH.Length..];
         if (query["parent"] is { } parent)
             asked = $"{asked}/{parent}";
-        if (asked == "users" && query["workspace"] is { } workspaceGid)
-            asked = $"workspaces/{workspaceGid}/users";
+        if (asked is "users" or "portfolios" && query["workspace"] is { } workspaceGid)
+            asked = $"workspaces/{workspaceGid}/{asked}";
         else if (asked.EndsWith("/users", StringComparison.Ordinal) && query["limit"] is not null)
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
 
@@ -147,6 +151,8 @@ internal sealed class FakeAsana : HttpMessageHandler
             return Reply(HttpStatusCode.Forbidden, """{"errors":[]}""");
         if (Changed.TryGetValue(page, out string? changed))
             return Reply(HttpStatusCode.OK, changed);
+        if (Errors.TryGetValue(asked, out HttpStatusCode error))
+            return Reply(error, """{"errors":[]}""");
         if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
 
@@ -161,6 +167,10 @@ internal sealed class FakeAsana : HttpMessageHandler
         ["workspaces", var workspace, "workspace_memberships"] => $"memberships-{workspace}",
         ["workspaces", var workspace, var list] => offset is null ? $"{list}-{workspace}" : $"{list}-{workspace}-{offset}",
         ["projects", var project] => $"project-{project}",
+        ["portfolios", var portfolio] => $"portfolio-{portfolio}",
+        ["portfolios", var portfolio, var list] => $"{list}-{portfolio}",
+        ["memberships", var parent] => $"memberships-{parent}",
+        ["status_updates", var parent] => $"status_updates-{parent}",
         ["projects", var project, var list] => $"{list}-{project}",
         ["tasks", var task, var list] => $"{list}-{task}",
         ["attachments", var task] when task.StartsWith('2') => $"attachments-{task}",

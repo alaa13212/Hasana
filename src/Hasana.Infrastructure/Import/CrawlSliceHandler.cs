@@ -197,6 +197,10 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             }
             while (offset is not null);
         }
+        catch (AsanaException refused) when (offset is null && AsanaKinds.Of(item.Kind).IsNoneWhenRefused && refused.Fault is AsanaFault.Unavailable or AsanaFault.Rejected)
+        {
+            logger.LogInformation(refused, "Asana crawl: a list counts as empty because Asana refuses it. Item={Path}", item.Path);
+        }
         catch (AsanaException exception) when (offset is not null)
         {
             if (exception.Fault == AsanaFault.Rejected)

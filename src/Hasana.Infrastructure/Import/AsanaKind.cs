@@ -15,6 +15,9 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>Whether Asana rejecting the read means it has nothing of this kind.</summary>
     public bool IsOptional { get; init; }
 
+    /// <summary>Whether Asana refusing or rejecting the list, as a plan without it may, means there is none.</summary>
+    public bool IsNoneWhenRefused { get; init; }
+
     /// <summary>The item of this kind about <paramref name="gid" />.</summary>
     public FoundItem ItemOf(string gid) => new(Kind, gid, ZipPath!(gid));
 }
