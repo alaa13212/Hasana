@@ -28,8 +28,10 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary>The browser's side of branding in this test.</summary>
     private protected StubBrowserBranding Branding { get; } = new();
 
+    /// <summary>Starts in the default language, because a previous test's <see cref="UseLanguage" /> would otherwise stay on the thread it ran on.</summary>
     protected LocalisedContextBase()
     {
+        UseLanguage(Language.WORKSPACE_DEFAULT.Code);
         Services.AddServerClient();
         Services.AddSingleton(Server);
         Services.AddSingleton<IRemoteServiceInvoker>(Server);
