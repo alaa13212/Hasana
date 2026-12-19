@@ -4,5 +4,5 @@ namespace Hasana.Domain.Tasks;
 public readonly record struct AcceptDates(DateOnly? Requested, DateOnly? Due, bool IsRepeatCopy)
 {
     /// <summary>The Due date an accept sets when it names none: the Requested date, but a Repeat copy keeps the Due date its pattern gave it.</summary>
-    public DateOnly? Default => IsRepeatCopy ? Due ?? Requested : Requested ?? Due;
+    public DateOnly? DueDateWhenNoneNamed => IsRepeatCopy ? Due ?? Requested : Requested ?? Due;
 }

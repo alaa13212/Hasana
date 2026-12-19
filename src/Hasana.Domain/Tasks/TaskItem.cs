@@ -278,6 +278,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 
+    /// <summary>Takes the task from whoever has it to the Intake of the team with <paramref name="teamId" />; answers the Start date it dropped.</summary>
+    public DateMove SendToIntake(long teamId, DateTimeOffset now)
+    {
+        Place(new AssignmentPlacement(teamId), now);
+        return EnterIntake(now);
+    }
+
     /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set; answers the Start date it dropped, as Intake holds none.</summary>
     public DateMove EnterIntake(DateTimeOffset now, bool shouldKeepAge = false)
     {

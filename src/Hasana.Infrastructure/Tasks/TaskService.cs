@@ -355,9 +355,7 @@ internal sealed class TaskService(
                 return;
 
             activity.Record(task, new ActivityChange(ActivityKind.RepeatChanged, task.Repeat?.Kind.ToString(), pattern.Kind.ToString()));
-            Repeat chosen = Repeat.Start(pattern, due);
-            chosen.StartedById = task.Repeat is { } before ? before.StartedById : callerId;
-            task.Repeat = chosen;
+            task.Repeat = task.Repeat?.ChangedTo(pattern, due) ?? Repeat.Start(pattern, due).FirstSetBy(callerId);
         }, cancellationToken);
     }
 

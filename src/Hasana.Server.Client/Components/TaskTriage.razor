@@ -86,7 +86,7 @@
 
         _shown = Detail;
         _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
-        _accept.DueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopy).Default;
+        _accept.DueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
         _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
         _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, CancellationToken.None) : [];
         _accept.PersonId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)

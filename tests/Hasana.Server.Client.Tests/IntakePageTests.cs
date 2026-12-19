@@ -355,7 +355,7 @@ public sealed class IntakePageTests : LocalisedContextBase
             Triage = new TriageRights(CanTriage: true, CanClaim: false),
             RequestedDate = new DateOnly(2026, 12, 10),
             DueDate = new DateOnly(2026, 12, 20),
-            IsRepeatCopy = isRepeatCopy,
+            IsRepeatCopyInIntake = isRepeatCopy,
         });
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 

@@ -58,7 +58,7 @@ public sealed record TaskDetail(
     RelatedTasksView? RelatedTasks = null,
     RepeatView? Repeat = null,
     bool CanEditRepeat = false,
-    bool IsRepeatCopy = false)
+    bool IsRepeatCopyInIntake = false)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

@@ -79,8 +79,8 @@ public interface ITaskService
 
     /// <summary>
     ///     Sets, changes or, with no kind, stops an open task's Repeat for whoever may change the task,
-    ///     and changes or stops it for the Requester who first set it; refuses with <see cref="Refusal.RepeatNeedsDueDate" />,
-    ///     <see cref="Refusal.RepeatAboveOrBelow" /> or <see cref="Refusal.RepeatOnClosedTask" />.
+    ///     and changes or stops it for the Requester who first set it; refuses with <see cref="Refusal.ProjectChangeNotAllowed" />,
+    ///     <see cref="Refusal.RepeatNeedsDueDate" />, <see cref="Refusal.RepeatAboveOrBelow" /> or <see cref="Refusal.RepeatOnClosedTask" />.
     /// </summary>
     Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken);
 }

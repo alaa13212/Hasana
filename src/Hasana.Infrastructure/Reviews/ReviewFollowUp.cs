@@ -64,14 +64,13 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     private async Task ReturnAsync(TaskItem task, ChainReturn back, CancellationToken cancellationToken)
     {
         db.HandOffs.RemoveRange(await db.HandOffs.Where(handOff => handOff.TaskId == task.Id && handOff.Id >= back.HandOffId).ToListAsync(cancellationToken));
-        bool isThere = await db.HoldsAssignableSeatAsync(new AssignmentPlacement(back.TeamId, back.PersonId), cancellationToken);
+        bool isThere = await db.HoldsAssignableSeatAsync(back.TeamId, back.PersonId, cancellationToken);
         if (!isThere)
         {
             string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId));
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
-            task.Place(new AssignmentPlacement(back.TeamId), clock.GetUtcNow());
-            activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow()));
+            activity.RecordStartMoved(task, task.SendToIntake(back.TeamId, clock.GetUtcNow()));
             return;
         }
 

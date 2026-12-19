@@ -51,20 +51,17 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
     /// <summary>Sends to their team's Intake the copies whose assignee may no longer have them.</summary>
     private async Task LandWithoutAssigneeAsync(CancellationToken cancellationToken)
     {
-        IEnumerable<IGrouping<(long TeamId, long PersonId), TaskItem>> seats = _copies.Values
+        var seats = _copies.Values
             .Where(copy => copy.AssigneeId is not null)
-            .GroupBy(copy => (copy.AssigneeTeamId!.Value, copy.AssigneeId!.Value))
-            .OrderBy(group => group.Key.Item2);
-        foreach (IGrouping<(long TeamId, long PersonId), TaskItem> seat in seats)
+            .GroupBy(copy => new { TeamId = copy.AssigneeTeamId!.Value, PersonId = copy.AssigneeId!.Value })
+            .OrderBy(copiesInSeat => copiesInSeat.Key.PersonId);
+        foreach (var copiesInSeat in seats)
         {
-            if (await db.HoldsAssignableSeatAsync(new AssignmentPlacement(seat.Key.TeamId, seat.Key.PersonId), cancellationToken))
+            if (await db.HoldsAssignableSeatAsync(copiesInSeat.Key.TeamId, copiesInSeat.Key.PersonId, cancellationToken))
                 continue;
 
-            foreach (TaskItem copy in seat)
-            {
-                copy.Place(new AssignmentPlacement(seat.Key.TeamId), plan.Now);
-                copy.EnterIntake(plan.Now);
-            }
+            foreach (TaskItem copy in copiesInSeat)
+                copy.SendToIntake(copiesInSeat.Key.TeamId, plan.Now);
         }
     }
 

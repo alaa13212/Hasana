@@ -13,6 +13,7 @@ namespace Hasana.Infrastructure.Agents;
 
 internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
+    /// <summary>Creates the task, sending its Due date and Repeat before any hand-off, as its Requester may, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
@@ -23,17 +24,17 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             if (!string.IsNullOrWhiteSpace(task.Description))
                 await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
 
-            if (task.RequestToTeamId is { } teamId)
-                await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
-
             if (task.DueDate is not null)
                 await tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = id, DueDate = task.DueDate }, cancellationToken);
 
-            if (task.StartDate is not null)
-                await tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = id, Date = task.StartDate }, cancellationToken);
-
             if (task.Repeat?.Kind is not null)
                 await tasks.ChangeRepeatAsync(task.Repeat.ToForm(id), cancellationToken);
+
+            if (task.RequestToTeamId is { } teamId)
+                await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
+
+            if (task.StartDate is not null)
+                await tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = id, Date = task.StartDate }, cancellationToken);
 
             AttachmentPlace place = new() { TaskId = id };
             await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);

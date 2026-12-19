@@ -50,6 +50,16 @@ public sealed class Repeat
         return repeat;
     }
 
+    /// <summary>Notes the person with <paramref name="personId" /> as the one who first set this Repeat, and answers it.</summary>
+    public Repeat FirstSetBy(long? personId)
+    {
+        StartedById = personId;
+        return this;
+    }
+
+    /// <summary>This Repeat changed to <paramref name="pattern" /> from <paramref name="scheduled" />, still first set by the same person.</summary>
+    public Repeat ChangedTo(RepeatPattern pattern, DateOnly scheduled) => Start(pattern, scheduled).FirstSetBy(StartedById);
+
     /// <summary>The same Repeat once its copy is due on <paramref name="scheduled" />.</summary>
     public Repeat MovedTo(DateOnly scheduled)
     {
