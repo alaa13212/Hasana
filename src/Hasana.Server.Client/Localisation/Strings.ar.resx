@@ -4974,4 +4974,10 @@
   <data name="RefusalProjectOwnerNotInTeam" xml:space="preserve">
     <value>هذا الشخص لا يعمل على مشاريع الفريق المالك.</value>
   </data>
+  <data name="ProjectOwner" xml:space="preserve">
+    <value>مالك المشروع</value>
+  </data>
+  <data name="NoProjectOwner" xml:space="preserve">
+    <value>بلا مالك</value>
+  </data>
 </root>

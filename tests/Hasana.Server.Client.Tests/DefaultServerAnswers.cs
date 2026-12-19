@@ -322,6 +322,8 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), LAUNCH_OVERVIEW);
         server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ProjectActivityView>());
         server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
+        server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), Array.Empty<PersonSummary>());
+        server.Answer<IProjectService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IProjectOverviewService, string>(service => service.PreviewDescriptionAsync(default!, default), "<p>Preview</p>");
         server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], true));
         server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default), Array.Empty<ProjectMemberSummary>());

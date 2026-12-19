@@ -40,7 +40,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-overview").TextContent);
         Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
-        Assert.Equal([description, activity, tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([description, activity, code == "en" ? "Project owner" : "مالك المشروع", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
         Assert.Equal([intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
         Assert.Equal(["2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
@@ -155,6 +155,65 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         });
     }
 
+    [Theory]
+    [InlineData("en", "Project owner", "No owner")]
+    [InlineData("ar", "مالك المشروع", "بلا مالك")]
+    public void Whoever_may_work_on_the_project_names_its_owner_or_none_in_place(string code, string heading, string none)
+    {
+        UseLanguage(code);
+        PersonSummary huda = new(9, "Huda Nasser", "h@alnoor.example");
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Owner = MONA });
+        Server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), new[] { huda, MONA });
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#project-owner-card h2").TextContent.Trim());
+        Assert.Equal(MONA.Name, page.Find("#project-owner").TextContent.Trim());
+        page.Find("#project-owner").Click();
+        Assert.Equal([none, huda.Name, MONA.Name], page.FindAll("#project-owner-options button").Select(option => option.TextContent.Trim()));
+        page.Find("#project-owner-option-1").Click();
+        page.Find("#project-owner").Click();
+        page.Find("#project-owner-option-0").Click();
+
+        Assert.Equal([(DefaultServerAnswers.LAUNCH, (long?)huda.Id), (DefaultServerAnswers.LAUNCH, null)],
+            Server.Sent<IProjectService, ProjectOwnerForm>(service => service.SetOwnerAsync(default!, default)).Select(form => (form.ProjectId, form.PersonId)));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "No owner")]
+    [InlineData("ar", "بلا مالك")]
+    public void A_reader_sees_the_owner_or_that_there_is_none_and_changes_nothing(string code, string none)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { CanEdit = false, Owner = MONA });
+
+        IRenderedComponent<ProjectPage> owned = Show();
+
+        Assert.Equal(MONA.Name, owned.Find("#project-owner").TextContent.Trim());
+        Assert.Empty(owned.FindAll("#project-owner-card button"));
+
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { CanEdit = false });
+
+        Assert.Equal(none, Show().Find("#project-owner").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_refused_owner_says_why(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), new[] { MONA });
+        Server.Refuse<IProjectService>(service => service.SetOwnerAsync(default!, default), Refusal.ProjectOwnerNotInTeam);
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#project-owner").Click();
+        page.Find("#project-owner-option-1").Click();
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#project-owner-card [role=alert]")));
+    }
+
     [Fact]
     public void Show_all_reads_the_whole_activity_and_Show_the_latest_only_goes_back()
     {
@@ -202,7 +261,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
-        Assert.Equal(["project-description-section", "project-members-card", "overview-counts-card", "project-activity-section"],
+        Assert.Equal(["project-description-section", "project-owner-card", "project-members-card", "overview-counts-card", "project-activity-section"],
             page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
         Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
     }
