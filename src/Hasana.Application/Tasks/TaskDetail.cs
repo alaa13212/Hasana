@@ -51,7 +51,9 @@ public sealed record TaskDetail(
     bool CanDelete = false,
     DuePauseView? Pause = null,
     string? StatusName = null,
-    string StoredDescription = "")
+    string StoredDescription = "",
+    DateOnly? StartDate = null,
+    bool CanEditStartDate = false)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

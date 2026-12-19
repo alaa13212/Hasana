@@ -83,6 +83,7 @@
         ActivityKind.SubtaskRestored => Localizer.WithUserText("ActivitySubtaskRestored", Entry.To!),
         ActivityKind.RequestedDateChanged => DateChange("RequestedDate"),
         ActivityKind.DueDateChanged => DueDateChangeSentence(),
+        ActivityKind.StartDateChanged => DateChange("StartDate"),
         ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };

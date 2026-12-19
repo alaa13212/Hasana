@@ -55,7 +55,7 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
         Dictionary<long, Facts> facts = await db.Tasks.AsNoTracking()
             .Where(task => ids.Contains(task.Id))
             .WherePart(task => task, scope.Tasks)
-            .Select(task => new Facts(task.Id, task.Assignee == null ? null : task.Assignee.Name, task.DueDate))
+            .Select(task => new Facts(task.Id, task.Assignee == null ? null : task.Assignee.Name, task.DueDate, task.StartDate))
             .ToDictionaryAsync(fact => fact.TaskId, cancellationToken);
         List<Placement> placements = await db.TaskHomes.AsNoTracking()
             .Where(home => ids.Contains(home.TaskId) && home.SectionId != null)
@@ -65,9 +65,9 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
     }
 
     private static AgentTaskRow Show(TaskResult task, Facts? facts) =>
-        AgentTaskRow.From(task) with { Assignee = facts?.AssigneeName, DueDate = facts?.DueDate };
+        AgentTaskRow.From(task) with { Assignee = facts?.AssigneeName, DueDate = facts?.DueDate, StartDate = facts?.StartDate };
 
-    private sealed record Facts(long TaskId, string? AssigneeName, DateOnly? DueDate);
+    private sealed record Facts(long TaskId, string? AssigneeName, DateOnly? DueDate, DateOnly? StartDate);
 
     private sealed record Placement(long TaskId, long ProjectId, string SectionName);
 }

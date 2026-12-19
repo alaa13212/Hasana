@@ -32,4 +32,7 @@ public enum SearchOperator
 
     /// <summary>The day or period the task is due.</summary>
     Due,
+
+    /// <summary>The day or period the task starts.</summary>
+    Start,
 }

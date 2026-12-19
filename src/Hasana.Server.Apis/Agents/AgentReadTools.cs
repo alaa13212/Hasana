@@ -9,7 +9,7 @@ namespace Hasana.Server.Apis.Agents;
 internal sealed class AgentReadTools(IAgentReader reader)
 {
     [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables. " +
+    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, and its due date and start date. " +
                  "Mentions are links such as [Huda](hasana:person/12), named as you may read them now; a private item reads as 'Private task' and the like. " +
                  "Send the description back as previousDescription when you change it.")]
     public Task<AgentTask> GetTaskAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);
@@ -20,7 +20,7 @@ internal sealed class AgentReadTools(IAgentReader reader)
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee and due date of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
+    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee, due date and start date of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
 
     [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]

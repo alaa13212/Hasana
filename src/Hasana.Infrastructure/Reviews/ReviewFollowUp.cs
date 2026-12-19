@@ -70,7 +70,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId));
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
             task.Place(new AssignmentPlacement(back.TeamId), clock.GetUtcNow());
-            task.EnterIntake(clock.GetUtcNow());
+            activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow()));
             return;
         }
 

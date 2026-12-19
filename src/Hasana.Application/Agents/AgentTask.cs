@@ -20,6 +20,7 @@ public sealed record AgentTask(
     string? AssigneeTeam,
     string? Requester,
     DateOnly? DueDate,
+    DateOnly? StartDate,
     DateOnly? RequestedDate,
     bool CanEdit,
     IReadOnlyList<AgentHome> Homes,

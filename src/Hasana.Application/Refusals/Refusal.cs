@@ -546,6 +546,15 @@ public enum Refusal
     /// <summary>The Due date reason text is longer than the limit.</summary>
     DueDateReasonTooLong,
 
+    /// <summary>A Start date was set on a task with no Due date.</summary>
+    StartDateNeedsDueDate,
+
+    /// <summary>A Start date was set on a task waiting in a team's Intake, which holds none until a person takes it.</summary>
+    StartDateNotInIntake,
+
+    /// <summary>A Start date was set after the task's Due date.</summary>
+    StartDateAfterDueDate,
+
     /// <summary>Only the team's lead or a lead of a team above may change its policies.</summary>
     TeamPolicyChangeNotAllowed,
 

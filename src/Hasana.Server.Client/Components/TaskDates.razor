@@ -60,6 +60,21 @@
     </PageSection>
 }
 
+@if (Detail.CanEditStartDate || Detail.StartDate is not null)
+{
+    <PageSection Heading="@Localizer["StartDate"]" HeadingLevel="3" Class="task-property">
+        @if (Detail.CanEditStartDate && _calendar is { } startCalendar)
+        {
+            <DatePicker Id="task-start-date" Label="@Localizer["StartDate"]" IsLabelHidden="true" Calendar="startCalendar" IsClearable="true" IsIconShown="true"
+                        Placeholder="@Localizer["NoStartDate"]" Value="Detail.StartDate" ValueChanged="SetStartDateAsync"/>
+        }
+        else if (Detail.StartDate is { } start)
+        {
+            <p id="task-start-date" class="text-sm">@start.ToShortDate()</p>
+        }
+    </PageSection>
+}
+
 @if (Detail.CanEditRequestedDate || Detail.RequestedDate is not null)
 {
     <PageSection Heading="@Localizer["RequestedDate"]" HeadingLevel="3" Class="task-property">
@@ -108,6 +123,9 @@
     }
 
     private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
+
+    private Task SetStartDateAsync(DateOnly? date) =>
+        ActAsync(() => TaskService.ChangeStartDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
 
     private Task SetRequestedDateAsync(DateOnly? date) =>
         ActAsync(() => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
