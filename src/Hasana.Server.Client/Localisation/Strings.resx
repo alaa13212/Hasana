@@ -2664,6 +2664,18 @@
   <data name="DeleteProjectIntro" xml:space="preserve">
     <value>The project {0} and the tasks that live only in it are deleted. A task another project lists moves to that project. A workspace admin can restore it for {1} days.</value>
   </data>
+  <data name="ProjectSettings" xml:space="preserve">
+    <value>Project settings</value>
+  </data>
+  <data name="ProjectChangeNote" xml:space="preserve">
+    <value>Only people who work on {0}'s projects can change this.</value>
+  </data>
+  <data name="ReviewRulesChangeNote" xml:space="preserve">
+    <value>Only the leads of {0} can change this.</value>
+  </data>
+  <data name="DeleteProjectChangeNote" xml:space="preserve">
+    <value>Only the leads of {0} and workspace admins can delete this project.</value>
+  </data>
   <data name="DeletedItems" xml:space="preserve">
     <value>Deleted items</value>
   </data>

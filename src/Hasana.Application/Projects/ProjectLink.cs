@@ -15,8 +15,14 @@ public static class ProjectLink
     /// <summary>The query name that opens a task's pane on a project's page.</summary>
     public const string TASK_QUERY = "task";
 
+    /// <summary>The last segment of the path of a project's settings page.</summary>
+    public const string SETTINGS_SEGMENT = "settings";
+
     /// <summary>The path of a project's page.</summary>
     public static string PathOf(long projectId) => $"{ROOT}/{projectId}";
+
+    /// <summary>The path of a project's settings page.</summary>
+    public static string SettingsPathOf(long projectId) => $"{PathOf(projectId)}/{SETTINGS_SEGMENT}";
 
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";

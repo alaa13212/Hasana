@@ -44,6 +44,30 @@ public sealed class ProjectTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task Every_reader_opens_the_settings_of_a_project_and_is_told_which_of_them_they_may_change()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Farouk", (art, TeamRole.Lead));
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        TestWorkspace.Member guest = await workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Guest));
+        TestWorkspace.Member outsider = await workspace.AddPersonAsync("Omar Haddad");
+        long project = await mona.CreateProjectAsync("Spring release", art);
+
+        ProjectSettings asLead = await lead.Projects.GetProjectSettingsAsync(project, Ct);
+
+        Assert.Equal((project, "Spring release", art, "Art", ProjectVisibility.Public), (asLead.Id, asLead.Name, asLead.TeamId, asLead.TeamName, asLead.Visibility));
+        Assert.Equal([(true, true), (true, false), (false, false), (false, false), (false, true)], new[]
+        {
+            await RightsAsync(lead, project), await RightsAsync(mona, project), await RightsAsync(guest, project), await RightsAsync(outsider, project), await RightsAsync(workspace.Admin, project),
+        });
+
+        await mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Private }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => outsider.Projects.GetProjectSettingsAsync(project, Ct));
+    }
+
+    [Fact]
     public async Task Guests_outsiders_and_admins_with_no_role_in_the_team_create_no_project_there()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
@@ -298,4 +322,10 @@ public sealed class ProjectTests(PostgresContainer postgres)
     private static async Task<string[]> NamesAsync(TestWorkspace.Member member, ProjectQuery query) => Names(await member.Projects.GetProjectAsync(query, Ct));
 
     private static string[] Names(ProjectDetail view) => view.Sections.SelectMany(section => section.Tasks).Select(task => task.Name).ToArray();
+
+    private static async Task<(bool CanEdit, bool CanDelete)> RightsAsync(TestWorkspace.Member member, long project)
+    {
+        ProjectSettings settings = await member.Projects.GetProjectSettingsAsync(project, Ct);
+        return (settings.CanEdit, settings.CanDelete);
+    }
 }

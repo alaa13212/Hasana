@@ -20,6 +20,10 @@
         }
     </Actions>
     <ChildContent>
+        @if (_rules is { CanEdit: false })
+        {
+            <SettingNote Id="review-rules-note" Key="ReviewRulesChangeNote" TeamName="@TeamName"/>
+        }
         @if (_rules is { } rules)
         {
             <ul id="review-rules" class="flex flex-col gap-1 text-sm">
@@ -53,6 +57,10 @@
     /// <summary>The id of the project whose rules are shown.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
+
+    /// <summary>The name of the team that owns the project, which the note for read-only rules names.</summary>
+    [Parameter, EditorRequired]
+    public string TeamName { get; set; } = string.Empty;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 

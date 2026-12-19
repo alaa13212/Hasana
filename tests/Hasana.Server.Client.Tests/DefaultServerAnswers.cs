@@ -100,6 +100,8 @@ internal static class DefaultServerAnswers
             new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
         ]);
 
+    public static readonly ProjectSettings LAUNCH_SETTINGS = new(LAUNCH, "Launch", CHARACTERS, "الشخصيات", ProjectVisibility.Public, true, false);
+
     public static readonly ProjectDetail LAUNCH_WITH_CLOSED_TASKS = LAUNCH_DETAIL with
     {
         Sections =
@@ -296,6 +298,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
+        server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
         server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], true));
         server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default), Array.Empty<ProjectMemberSummary>());
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);

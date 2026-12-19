@@ -20,6 +20,9 @@ public interface IProjectService
     /// <summary>A project's List view; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken);
 
+    /// <summary>What the project's settings page shows; refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken);
+
     /// <summary>Adds a section after the project's last one and answers its id, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken);
 

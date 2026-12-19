@@ -1,0 +1,117 @@
+@attribute [Route(ProjectSettingsPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Deletion
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Domain.Deletion
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IProjectService ProjectService
+@inject IDeletionService Deletion
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["ProjectNotFound"]"/>
+}
+else if (_settings is not { } settings)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else
+{
+    <div class="flex max-w-3xl flex-col gap-8">
+        <div class="flex flex-col gap-2">
+            <Breadcrumbs Items="Crumbs(settings)"/>
+            <PageHeading Text="@Localizer["ProjectSettings"]"/>
+        </div>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        <ReviewRulesSection @key="@($"rules-{ProjectId}")" ProjectId="ProjectId" TeamName="@settings.TeamName"/>
+        <ProjectFields @key="@($"fields-{ProjectId}")" ProjectId="ProjectId" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
+        <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
+
+        <PageSection Id="project-visibility-section" Heading="@Localizer["ProjectVisibility"]">
+            @if (settings.CanEdit)
+            {
+                <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" IsLabelHidden="true" Items="VISIBILITIES"
+                              ItemText="Localizer.Name" Value="settings.Visibility" ValueChanged="VisibilityAsync" Class="w-full sm:w-80"/>
+            }
+            else
+            {
+                <p id="project-visibility-text">@Localizer.Name(settings.Visibility)</p>
+                <SettingNote Id="project-visibility-note" Key="ProjectChangeNote" TeamName="@settings.TeamName"/>
+            }
+        </PageSection>
+
+        <PageSection Id="delete-project-section" Heading="@Localizer["DeleteProject"]">
+            @if (settings.CanDelete)
+            {
+                <div>
+                    <ConfirmButton Id="delete-project" Class="btn-error btn-outline" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
+                        <Message>@Localizer.WithUserText("DeleteProjectIntro", settings.Name, DeletionRetention.DAYS)</Message>
+                    </ConfirmButton>
+                </div>
+            }
+            else
+            {
+                <SettingNote Id="delete-project-note" Key="DeleteProjectChangeNote" TeamName="@settings.TeamName"/>
+            }
+        </PageSection>
+    </div>
+}
+
+@code {
+    /// <summary>Where a project's settings page lives.</summary>
+    public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.SETTINGS_SEGMENT;
+
+    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
+
+    private ProjectSettings? _settings;
+    private long _shownProjectId;
+
+    /// <summary>The id of the project whose settings the page shows.</summary>
+    [Parameter]
+    public long ProjectId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching =>
+        IsMissing ? [LiveItem.ProjectList]
+        : _settings is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : [];
+
+    /// <summary>The settings page of the project with <paramref name="projectId" />.</summary>
+    public static string RouteOf(long projectId) => ProjectLink.SettingsPathOf(projectId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_shownProjectId != ProjectId)
+        {
+            _shownProjectId = ProjectId;
+            _settings = null;
+        }
+
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _settings = await ProjectService.GetProjectSettingsAsync(ProjectId, cancellationToken);
+
+    private IReadOnlyList<Crumb> Crumbs(ProjectSettings settings) =>
+    [
+        new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
+        new(ProjectLink.PathOf(settings.Id), settings.Name, IsTyped: true),
+    ];
+
+    private Task VisibilityAsync(ProjectVisibility visibility) =>
+        ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
+
+    private async Task DeleteAsync()
+    {
+        await ActAsync(() => Deletion.DeleteProjectAsync(ProjectId, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            Navigation.NavigateTo(ProjectsPage.ROUTE);
+    }
+}

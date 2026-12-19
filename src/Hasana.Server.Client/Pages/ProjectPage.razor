@@ -1,18 +1,15 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits DefaultedPageBase
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Deletion
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
-@using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
-@inject IDeletionService Deletion
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -42,20 +39,12 @@ else
                     </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-3">
-                    @if (detail.CanEdit)
-                    {
-                        <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
-                                      Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
-                    }
-
-                    @if (detail.CanDelete)
-                    {
-                        <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
-                            <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
-                                <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name, DeletionRetention.DAYS)</Message>
-                            </ConfirmButton>
-                        </MoreActionsMenu>
-                    }
+                    <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
+                        <a id="project-settings" class="btn btn-ghost btn-sm justify-start" href="@ProjectSettingsPage.RouteOf(ProjectId)">
+                            <Icon Name="IconName.Settings" Class="size-4"/>
+                            @Localizer["ProjectSettings"]
+                        </a>
+                    </MoreActionsMenu>
                 </div>
             </div>
 
@@ -88,13 +77,6 @@ else
                           OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 
-            @if (detail.CanEdit)
-            {
-                <ProjectFields @key="ProjectId" ProjectId="ProjectId"/>
-                <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId"/>
-            }
-            <ReviewRulesSection @key="@($"rules-{ProjectId}")" ProjectId="ProjectId"/>
-
             @if (detail.Visibility == ProjectVisibility.Private)
             {
                 <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
@@ -113,8 +95,6 @@ else
 @code {
     /// <summary>Where a project's List view lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}";
-
-    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
 
     private ProjectDetail? _detail;
     private bool _isMenuOpen;
@@ -260,17 +240,6 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
-
-    private async Task DeleteAsync()
-    {
-        _isMenuOpen = false;
-        await ActAsync(() => Deletion.DeleteProjectAsync(ProjectId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(ProjectsPage.ROUTE);
-    }
-
-    private Task VisibilityAsync(ProjectVisibility visibility) =>
-        ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
 
     private Task OpenAsync(long taskId, bool isNameSelected)
     {

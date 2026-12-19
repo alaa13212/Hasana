@@ -1,0 +1,18 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@Id" class="text-muted text-sm">@Localizer.WithUserText(Key, TeamName)</p>
+
+@code {
+    /// <summary>The element id of the note; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The key of the words that say who may change the setting; they name the owning team where they place <c>{0}</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Key { get; set; } = string.Empty;
+
+    /// <summary>The name of the team that owns the project.</summary>
+    [Parameter, EditorRequired]
+    public string TeamName { get; set; } = string.Empty;
+}

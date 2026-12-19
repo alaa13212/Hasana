@@ -1,6 +1,5 @@
 using AngleSharp.Dom;
 using Bunit;
-using Bunit.TestDoubles;
 using Hasana.Application.Sections;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
@@ -10,7 +9,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -28,8 +26,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     public ProjectPageTests()
     {
-        ComponentFactories.AddStub<ProjectFields>();
-        ComponentFactories.AddStub<ProjectTags>();
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
@@ -229,26 +225,20 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#status-menu-21"));
     }
 
-    [Fact]
-    public void The_field_list_is_on_the_page_only_for_whoever_may_change_the_project()
+    [Theory]
+    [InlineData("en", "Project settings")]
+    [InlineData("ar", "إعدادات المشروع")]
+    public void Every_reader_opens_the_project_settings_from_the_more_actions_menu_and_the_page_holds_none_of_them(string code, string label)
     {
-        UseLanguage("en");
-
-        Assert.Equal(DefaultServerAnswers.LAUNCH, Show().FindComponent<Stub<ProjectFields>>().Instance.Parameters.Get(fields => fields.ProjectId));
+        UseLanguage(code);
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
 
-        Assert.Empty(Show().FindComponents<Stub<ProjectFields>>());
-    }
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#project-actions-button").Click();
 
-    [Fact]
-    public void The_tag_list_is_on_the_page_only_for_whoever_may_change_the_project()
-    {
-        UseLanguage("en");
-
-        Assert.Equal(DefaultServerAnswers.LAUNCH, Show().FindComponent<Stub<ProjectTags>>().Instance.Parameters.Get(tags => tags.ProjectId));
-        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
-
-        Assert.Empty(Show().FindComponents<Stub<ProjectTags>>());
+        Assert.Equal(label, page.Find("#project-settings").TextContent.Trim());
+        Assert.Equal($"/projects/{DefaultServerAnswers.LAUNCH}/settings", page.Find("#project-settings").GetAttribute("href"));
+        Assert.Empty(page.FindAll("#project-visibility, #delete-project, #review-rules-section, #project-fields-section, #project-tags-section"));
     }
 
     [Fact]
@@ -482,8 +472,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
     public void Someone_who_may_not_change_the_project_sees_tasks_and_only_a_comment_form()
     {
         UseLanguage("en");
-        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
-            new ProjectReviewRules(true, false, [], false));
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false });
@@ -990,30 +978,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(add, page.Find("#add-project-member-form button[type=submit]").TextContent);
         Assert.Equal(2, page.Find("#new-project-member").QuerySelectorAll("option").Length - 1);
         Assert.DoesNotContain(DefaultServerAnswers.SAAD.Email, page.Find("#new-project-member").InnerHtml);
-    }
-
-    [Theory]
-    [InlineData("en", "Visibility", "Public to the workspace", "Private")]
-    [InlineData("ar", "الرؤية", "عام لمساحة العمل", "خاص")]
-    public void An_editor_changes_the_visibility_of_a_project(string code, string label, string publicText, string privateText)
-    {
-        UseLanguage(code);
-        IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal([publicText, privateText], page.FindAll("#project-visibility option").Select(option => option.TextContent));
-        Assert.Equal(label, page.Find("label:has(#project-visibility) .label").TextContent);
-
-        page.Find("#project-visibility").Change("1");
-
-        ProjectVisibilityForm change = Assert.Single(Server.Sent<IProjectService, ProjectVisibilityForm>(service => service.SetVisibilityAsync(default!, default)));
-        Assert.Equal((DefaultServerAnswers.LAUNCH, ProjectVisibility.Private), (change.ProjectId, change.Visibility));
-    }
-
-    [Fact]
-    public void Someone_who_cannot_edit_cannot_change_the_visibility()
-    {
-        MakeLaunchPrivate(canEdit: false);
-
-        Assert.Empty(Show().FindAll("#project-visibility"));
     }
 
     [Fact]
