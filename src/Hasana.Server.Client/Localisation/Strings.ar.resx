@@ -4215,9 +4215,6 @@
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>سيُحذف رمز Asana وينتهي الاستيراد نهائيًا. لن يُستورد شيء بعده ولن يتغير شيء، ولا يمكن التراجع عن ذلك. ويمكن تنزيل ما جُلب وحذفه.</value>
   </data>
-  <data name="ProjectSettings" xml:space="preserve">
-    <value>إعدادات المشروع</value>
-  </data>
   <data name="GreetingMorning" xml:space="preserve">
     <value>صباح الخير، {0}</value>
   </data>

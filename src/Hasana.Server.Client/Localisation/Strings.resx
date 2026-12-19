@@ -4215,9 +4215,6 @@
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>This deletes the Asana token and ends the import for good. Nothing can be imported or changed afterwards, and it cannot be undone. The Raw crawl can still be downloaded and deleted.</value>
   </data>
-  <data name="ProjectSettings" xml:space="preserve">
-    <value>Project settings</value>
-  </data>
   <data name="GreetingMorning" xml:space="preserve">
     <value>Good morning, {0}</value>
   </data>
