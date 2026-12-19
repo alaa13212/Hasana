@@ -1002,8 +1002,8 @@
   <data name="CheckReopen" xml:space="preserve">
     <value>{0}: {1}. Mark as to do</value>
   </data>
-  <data name="CheckChangeStatus" xml:space="preserve">
-    <value>{0}: {1}. Change status</value>
+  <data name="CheckStatus" xml:space="preserve">
+    <value>{0}: {1}</value>
   </data>
   <data name="AddTaskPlaceholder" xml:space="preserve">
     <value>Add task…</value>
@@ -1284,6 +1284,96 @@
   <data name="PrivateTask" xml:space="preserve">
     <value>Private task</value>
   </data>
+  <data name="Dependencies" xml:space="preserve">
+    <value>Dependencies</value>
+  </data>
+  <data name="AddDependency" xml:space="preserve">
+    <value>Add a dependency</value>
+  </data>
+  <data name="DependencyDirection" xml:space="preserve">
+    <value>This task is</value>
+  </data>
+  <data name="DependencyDirectionBlockedBy" xml:space="preserve">
+    <value>Blocked by</value>
+  </data>
+  <data name="DependencyDirectionBlocking" xml:space="preserve">
+    <value>Blocking</value>
+  </data>
+  <data name="TaskPickerNoMatch" xml:space="preserve">
+    <value>No task matches “{0}”.</value>
+  </data>
+  <data name="DependencyTask" xml:space="preserve">
+    <value>Other task</value>
+  </data>
+  <data name="DependencyType" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="DependencyTypeFinishToStart" xml:space="preserve">
+    <value>Finish to start</value>
+  </data>
+  <data name="DependencyTypeStartToStart" xml:space="preserve">
+    <value>Start to start</value>
+  </data>
+  <data name="DependencyTypeFinishToFinish" xml:space="preserve">
+    <value>Finish to finish</value>
+  </data>
+  <data name="DependencyTypeStartToFinish" xml:space="preserve">
+    <value>Start to finish</value>
+  </data>
+  <data name="DependencyOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="DependencyDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="RemoveDependency" xml:space="preserve">
+    <value>Remove dependency</value>
+  </data>
+  <data name="NoDependencies" xml:space="preserve">
+    <value>This task has no dependencies.</value>
+  </data>
+  <data name="WaitsOnOpenTasks" xml:space="preserve">
+    <value>Open blocking tasks: {0}</value>
+  </data>
+  <data name="StatusWhileWaiting" xml:space="preserve">
+    <value>This task still waits on open blocking tasks ({0}).</value>
+  </data>
+  <data name="StartAnyway" xml:space="preserve">
+    <value>Start anyway</value>
+  </data>
+  <data name="CompleteAnyway" xml:space="preserve">
+    <value>Complete anyway</value>
+  </data>
+  <data name="FindTask" xml:space="preserve">
+    <value>Search for a task</value>
+  </data>
+  <data name="ChosenTask" xml:space="preserve">
+    <value>Chosen:</value>
+  </data>
+  <data name="ActivityBlockingTaskAdded" xml:space="preserve">
+    <value>made this task wait on “{0}”</value>
+  </data>
+  <data name="ActivityBlockingTaskTypeChanged" xml:space="preserve">
+    <value>changed the dependency on “{0}”</value>
+  </data>
+  <data name="ActivityBlockingTaskRemoved" xml:space="preserve">
+    <value>removed the dependency on “{0}”</value>
+  </data>
+  <data name="ActivityBlockedTaskAdded" xml:space="preserve">
+    <value>made “{0}” wait on this task</value>
+  </data>
+  <data name="ActivityBlockedTaskTypeChanged" xml:space="preserve">
+    <value>changed the dependency of “{0}” on this task</value>
+  </data>
+  <data name="ActivityBlockedTaskRemoved" xml:space="preserve">
+    <value>removed the dependency of “{0}” on this task</value>
+  </data>
+  <data name="RefusalDependencyCycle" xml:space="preserve">
+    <value>A task cannot wait on itself, directly or through other tasks.</value>
+  </data>
+  <data name="RefusalDependencyLimitReached" xml:space="preserve">
+    <value>A task has at most 30 dependencies and dependents together.</value>
+  </data>
   <data name="PrivateTeam" xml:space="preserve">
     <value>Private team</value>
   </data>
@@ -1409,9 +1499,6 @@
   </data>
   <data name="SubtasksOf" xml:space="preserve">
     <value>Subtasks of {0}</value>
-  </data>
-  <data name="ChangeStatus" xml:space="preserve">
-    <value>Status: {0}. Change it</value>
   </data>
   <data name="ResizePane" xml:space="preserve">
     <value>Task pane width</value>
@@ -1665,8 +1752,14 @@
   <data name="RefusalVerdictCommentTooLong" xml:space="preserve">
     <value>The comment is too long.</value>
   </data>
-  <data name="RefusalStatusSetByReview" xml:space="preserve">
-    <value>The task's review sets this status.</value>
+  <data name="RefusalReviewOrDecisionOpen" xml:space="preserve">
+    <value>This task has an open review or decision. Answer it, resubmit it or withdraw it before changing the status.</value>
+  </data>
+  <data name="RefusalStatusNotSetByHand" xml:space="preserve">
+    <value>Only To do, In progress and Done are set by hand. Ask for a review or a decision, or answer one, to change the task's status that way.</value>
+  </data>
+  <data name="RefusalClosedByReviewNotReopened" xml:space="preserve">
+    <value>A task a review closed is not reopened by hand. Ask a new review round to change its status.</value>
   </data>
   <data name="InboxViewReviewsForMe" xml:space="preserve">
     <value>Reviews for me</value>
@@ -2460,6 +2553,27 @@
   <data name="ActivityDueDateCleared" xml:space="preserve">
     <value>cleared the Due date from {0}</value>
   </data>
+  <data name="StartDate" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="ActivityStartDateSet" xml:space="preserve">
+    <value>set the Start date to {0}</value>
+  </data>
+  <data name="ActivityStartDateChanged" xml:space="preserve">
+    <value>changed the Start date from {0} to {1}</value>
+  </data>
+  <data name="ActivityStartDateCleared" xml:space="preserve">
+    <value>cleared the Start date from {0}</value>
+  </data>
+  <data name="RefusalStartDateNeedsDueDate" xml:space="preserve">
+    <value>A Start date needs a Due date the team has committed to.</value>
+  </data>
+  <data name="RefusalStartDateNotInIntake" xml:space="preserve">
+    <value>A task waiting in Intake has no Start date until the team takes it on.</value>
+  </data>
+  <data name="RefusalStartDateAfterDueDate" xml:space="preserve">
+    <value>The Start date cannot be after the Due date.</value>
+  </data>
   <data name="RefusalClosedTaskDatesNotChanged" xml:space="preserve">
     <value>A closed task's dates cannot be changed.</value>
   </data>
@@ -2663,6 +2777,18 @@
   </data>
   <data name="DeleteProjectIntro" xml:space="preserve">
     <value>The project {0} and the tasks that live only in it are deleted. A task another project lists moves to that project. A workspace admin can restore it for {1} days.</value>
+  </data>
+  <data name="ProjectSettings" xml:space="preserve">
+    <value>Project settings</value>
+  </data>
+  <data name="ProjectChangeNote" xml:space="preserve">
+    <value>Only people who work on {0}'s projects can change this.</value>
+  </data>
+  <data name="ReviewRulesChangeNote" xml:space="preserve">
+    <value>Only the leads of {0}, or of a team above it, can change this.</value>
+  </data>
+  <data name="DeleteProjectChangeNote" xml:space="preserve">
+    <value>Only the leads of {0}, the leads of a team above it and workspace admins can delete this project.</value>
   </data>
   <data name="DeletedItems" xml:space="preserve">
     <value>Deleted items</value>
@@ -2934,6 +3060,111 @@
   <data name="ReviewTypeFrom" xml:space="preserve">
     <value>From {0}</value>
   </data>
+  <data name="DeliverableKinds" xml:space="preserve">
+    <value>Deliverable kinds</value>
+  </data>
+  <data name="NoDeliverableKinds" xml:space="preserve">
+    <value>No kinds of deliverable yet.</value>
+  </data>
+  <data name="NewDeliverableKind" xml:space="preserve">
+    <value>New kind</value>
+  </data>
+  <data name="ChangeDeliverableKind" xml:space="preserve">
+    <value>Change the kind</value>
+  </data>
+  <data name="DeliverableKindName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="DeliverableKindCarries" xml:space="preserve">
+    <value>Carries</value>
+  </data>
+  <data name="DeliverableKindLinkHost" xml:space="preserve">
+    <value>Only links on this website</value>
+  </data>
+  <data name="DeliverableKindLinkHostHint" xml:space="preserve">
+    <value>For example figma.com. Empty takes any website.</value>
+  </data>
+  <data name="DeliverableKindNameLink" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="DeliverableKindNameFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="DeliverableKindNamePullRequest" xml:space="preserve">
+    <value>GitHub pull request</value>
+  </data>
+  <data name="DeliverableKindDefaultNameHint" xml:space="preserve">
+    <value>Leave empty to keep the name {0}.</value>
+  </data>
+  <data name="DeliverableKindIcon" xml:space="preserve">
+    <value>Icon</value>
+  </data>
+  <data name="DeliverableKindOffered" xml:space="preserve">
+    <value>Offer it when asking for a review</value>
+  </data>
+  <data name="DeliverableKindFrom" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="DeliverableKindOff" xml:space="preserve">
+    <value>Turned off</value>
+  </data>
+  <data name="DeliverableKindLinkOn" xml:space="preserve">
+    <value>Links on {0}</value>
+  </data>
+  <data name="DeliverableKindCarriesFixed" xml:space="preserve">
+    <value>What it carries cannot be changed.</value>
+  </data>
+  <data name="DeliverableCarriesLink" xml:space="preserve">
+    <value>A link</value>
+  </data>
+  <data name="DeliverableCarriesFile" xml:space="preserve">
+    <value>An uploaded file</value>
+  </data>
+  <data name="DeliverableCarriesPullRequest" xml:space="preserve">
+    <value>A GitHub pull request</value>
+  </data>
+  <data name="DeliverableIconLink" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="DeliverableIconFile" xml:space="preserve">
+    <value>Document</value>
+  </data>
+  <data name="DeliverableIconVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="DeliverableIconDesign" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="DeliverableIconImage" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="DeliverableIconCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="DeliverableIconPullRequest" xml:space="preserve">
+    <value>Pull request</value>
+  </data>
+  <data name="DeliverableKindLabel" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="DeliverableLinkLabel" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="DeliverableLinkOnHost" xml:space="preserve">
+    <value>A link on {0}</value>
+  </data>
+  <data name="DeliverableFileHint" xml:space="preserve">
+    <value>Attach the file to the deliverable after asking.</value>
+  </data>
+  <data name="OpenDeliverableLink" xml:space="preserve">
+    <value>Open the link in a new tab</value>
+  </data>
+  <data name="ReviewTypeDeliverableKind" xml:space="preserve">
+    <value>Deliverable kind it starts with</value>
+  </data>
+  <data name="NoPreselectedKind" xml:space="preserve">
+    <value>None</value>
+  </data>
   <data name="NewReviewType" xml:space="preserve">
     <value>New review type</value>
   </data>
@@ -2963,6 +3194,39 @@
   </data>
   <data name="RefusalReviewTypeNameTooLong" xml:space="preserve">
     <value>The name is too long.</value>
+  </data>
+  <data name="RefusalUnknownDeliverableKind" xml:space="preserve">
+    <value>That kind of deliverable is not available here.</value>
+  </data>
+  <data name="RefusalDuplicateDeliverableKindName" xml:space="preserve">
+    <value>The team already has a kind of deliverable with that name.</value>
+  </data>
+  <data name="RefusalMissingDeliverableKindName" xml:space="preserve">
+    <value>Give the kind of deliverable a name.</value>
+  </data>
+  <data name="RefusalDeliverableKindNameTooLong" xml:space="preserve">
+    <value>The name is too long.</value>
+  </data>
+  <data name="RefusalInvalidLinkHost" xml:space="preserve">
+    <value>Enter a website such as figma.com, or leave it empty for any.</value>
+  </data>
+  <data name="RefusalDeliverableKindNotAddable" xml:space="preserve">
+    <value>A team can add only kinds that carry a link or a file.</value>
+  </data>
+  <data name="RefusalGitHubKindNeedsApp" xml:space="preserve">
+    <value>Connect a GitHub App to the workspace before turning this kind on.</value>
+  </data>
+  <data name="RefusalMissingDeliverableLink" xml:space="preserve">
+    <value>Enter the link of the deliverable.</value>
+  </data>
+  <data name="RefusalInvalidDeliverableLink" xml:space="preserve">
+    <value>Enter a link that starts with http:// or https://.</value>
+  </data>
+  <data name="RefusalDeliverableLinkWrongHost" xml:space="preserve">
+    <value>The link is not on the website this kind asks for.</value>
+  </data>
+  <data name="RefusalDeliverableKindCarriesOther" xml:space="preserve">
+    <value>This kind of deliverable does not carry that.</value>
   </data>
   <data name="RefusalVerdictNameTooLong" xml:space="preserve">
     <value>The verdict name is too long.</value>
@@ -3487,10 +3751,10 @@
     <value>Waiting on others</value>
   </data>
   <data name="FilterBuilder" xml:space="preserve">
-    <value>Filter builder</value>
+    <value>Filter</value>
   </data>
   <data name="FilterBuilderCount" xml:space="preserve">
-    <value>Filter builder ({0})</value>
+    <value>Filters: {0}</value>
   </data>
   <data name="FilterClear" xml:space="preserve">
     <value>Clear filter</value>
@@ -3611,6 +3875,9 @@
   </data>
   <data name="FilterFieldDueDate" xml:space="preserve">
     <value>Due date</value>
+  </data>
+  <data name="FilterFieldStartDate" xml:space="preserve">
+    <value>Start date</value>
   </data>
   <data name="FilterFieldOriginalDueDate" xml:space="preserve">
     <value>Original due date</value>
@@ -3763,7 +4030,7 @@
     <value>This layout or sort isn't one the page offers.</value>
   </data>
   <data name="RefusalSavedDefaultNotAllowed" xml:space="preserve">
-    <value>Only people who can change this page may save its default.</value>
+    <value>Only people who can change this page may save its default or its views.</value>
   </data>
   <data name="FilterTooLarge" xml:space="preserve">
     <value>That is more than one filter holds, so it was left out.</value>
@@ -3818,6 +4085,9 @@
   </data>
   <data name="SearchOperatorDue" xml:space="preserve">
     <value>due</value>
+  </data>
+  <data name="SearchOperatorStart" xml:space="preserve">
+    <value>start</value>
   </data>
   <data name="SearchValueOpen" xml:space="preserve">
     <value>Open</value>
@@ -4202,5 +4472,494 @@
   </data>
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>This deletes the Asana token and ends the import for good. Nothing can be imported or changed afterwards, and it cannot be undone. The Raw crawl can still be downloaded and deleted.</value>
+  </data>
+  <data name="Views" xml:space="preserve">
+    <value>Views</value>
+  </data>
+  <data name="DefaultView" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="NoNamedViews" xml:space="preserve">
+    <value>No saved views yet.</value>
+  </data>
+  <data name="SaveAsNewView" xml:space="preserve">
+    <value>Save as new view</value>
+  </data>
+  <data name="SaveView" xml:space="preserve">
+    <value>Save view</value>
+  </data>
+  <data name="ViewName" xml:space="preserve">
+    <value>View name</value>
+  </data>
+  <data name="RenameView" xml:space="preserve">
+    <value>Rename view</value>
+  </data>
+  <data name="MakeDefaultView" xml:space="preserve">
+    <value>Make default</value>
+  </data>
+  <data name="DeleteView" xml:space="preserve">
+    <value>Delete view</value>
+  </data>
+  <data name="DeleteViewIntro" xml:space="preserve">
+    <value>The view {0} is deleted for everyone. The tasks stay as they are.</value>
+  </data>
+  <data name="ViewGoneNotice" xml:space="preserve">
+    <value>That view was deleted, so this page opened on its default.</value>
+  </data>
+  <data name="SaveViewChanges" xml:space="preserve">
+    <value>Save changes to view</value>
+  </data>
+  <data name="ResetToView" xml:space="preserve">
+    <value>Reset to view</value>
+  </data>
+  <data name="RefusalInvalidViewName" xml:space="preserve">
+    <value>Give the view a name of up to 100 characters.</value>
+  </data>
+  <data name="RefusalViewNameTaken" xml:space="preserve">
+    <value>Another view of this page has that name.</value>
+  </data>
+  <data name="RefusalUnknownNamedView" xml:space="preserve">
+    <value>That view no longer exists.</value>
+  </data>
+  <data name="GreetingMorning" xml:space="preserve">
+    <value>Good morning, {0}</value>
+  </data>
+  <data name="GreetingAfternoon" xml:space="preserve">
+    <value>Good afternoon, {0}</value>
+  </data>
+  <data name="GreetingEvening" xml:space="preserve">
+    <value>Good evening, {0}</value>
+  </data>
+  <data name="MarkComplete" xml:space="preserve">
+    <value>Mark complete</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="CopyTaskLink" xml:space="preserve">
+    <value>Copy task link</value>
+  </data>
+  <data name="MarkInProgress" xml:space="preserve">
+    <value>Mark in progress</value>
+  </data>
+  <data name="MarkNotStarted" xml:space="preserve">
+    <value>Mark not started</value>
+  </data>
+  <data name="WasDate" xml:space="preserve">
+    <value>was {0}</value>
+  </data>
+  <data name="NoStartDate" xml:space="preserve">
+    <value>No start date</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>No requested date</value>
+  </data>
+  <data name="AddNew" xml:space="preserve">
+    <value>Add new</value>
+  </data>
+  <data name="DeliverableType" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="PlainDeliverable" xml:space="preserve">
+    <value>Other work</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="AllFilters" xml:space="preserve">
+    <value>All filters</value>
+  </data>
+  <data name="AddFilter" xml:space="preserve">
+    <value>Add filter</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="SortedBy" xml:space="preserve">
+    <value>Sort: {0}</value>
+  </data>
+  <data name="LoadFull" xml:space="preserve">
+    <value>Full</value>
+  </data>
+  <data name="RoomFor" xml:space="preserve">
+    <value>Room for {0}</value>
+  </data>
+  <data name="LoadOpen" xml:space="preserve">
+    <value>{0} open</value>
+  </data>
+  <data name="LoadToReview" xml:space="preserve">
+    <value>{0} to review</value>
+  </data>
+  <data name="LoadLegendDue" xml:space="preserve">
+    <value>Due this week</value>
+  </data>
+  <data name="LoadLegendOpen" xml:space="preserve">
+    <value>Other open work</value>
+  </data>
+  <data name="LoadLegendReviews" xml:space="preserve">
+    <value>Reviews waiting on them</value>
+  </data>
+  <data name="LoadLegendCapacity" xml:space="preserve">
+    <value>Capacity, {0} open tasks</value>
+  </data>
+  <data name="NeedsItBy" xml:space="preserve">
+    <value>needs it by {0}</value>
+  </data>
+  <data name="AssignMember" xml:space="preserve">
+    <value>Assign member</value>
+  </data>
+  <data name="PersonFull" xml:space="preserve">
+    <value>{0} (full)</value>
+  </data>
+  <data name="PersonRoomFor" xml:space="preserve">
+    <value>{0} (room for {1})</value>
+  </data>
+  <data name="MergeOrForward" xml:space="preserve">
+    <value>Merge or forward</value>
+  </data>
+  <data name="InIntake" xml:space="preserve">
+    <value>In intake</value>
+  </data>
+  <data name="IntakeAgeHours" xml:space="preserve">
+    <value>{0}h in intake</value>
+  </data>
+  <data name="IntakeAgeDays" xml:space="preserve">
+    <value>{0}d in intake</value>
+  </data>
+  <data name="IntakeOf" xml:space="preserve">
+    <value>{0} intake</value>
+  </data>
+  <data name="IntakeIntro" xml:space="preserve">
+    <value>Requests waiting for someone in the team to take them.</value>
+  </data>
+  <data name="InboxViewAll" xml:space="preserve">
+    <value>Everything</value>
+  </data>
+  <data name="InboxViewIntake" xml:space="preserve">
+    <value>Intake</value>
+  </data>
+  <data name="IntakeWaitingCount" xml:space="preserve">
+    <value>{0} waiting in intake</value>
+  </data>
+  <data name="ShowQueue" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="SnoozedItems" xml:space="preserve">
+    <value>Snoozed</value>
+  </data>
+  <data name="ArchivedItems" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="QuickFilters" xml:space="preserve">
+    <value>Quick filters</value>
+  </data>
+  <data name="QuickFilterLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="QuickFilterDueThisWeek" xml:space="preserve">
+    <value>Due this week</value>
+  </data>
+  <data name="QuickFilterDueNextWeek" xml:space="preserve">
+    <value>Due next week</value>
+  </data>
+  <data name="DropTasksHere" xml:space="preserve">
+    <value>Drag tasks here to keep them in this section</value>
+  </data>
+  <data name="WaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="EmptyField" xml:space="preserve">
+    <value>Empty</value>
+  </data>
+  <data name="ShowProjectFields" xml:space="preserve">
+    <value>Show the fields of {0}</value>
+  </data>
+  <data name="ViewOverview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="ProjectDescriptionPlaceholder" xml:space="preserve">
+    <value>What is this project for?</value>
+  </data>
+  <data name="ProjectActivity" xml:space="preserve">
+    <value>Project activity</value>
+  </data>
+  <data name="NoProjectActivity" xml:space="preserve">
+    <value>Nothing has changed in this project yet.</value>
+  </data>
+  <data name="ShowAllActivity" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="ShowLatestActivity" xml:space="preserve">
+    <value>Show the latest only</value>
+  </data>
+  <data name="ProjectActivityVisibilityChanged" xml:space="preserve">
+    <value>changed who can read this project from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityReviewRulesChanged" xml:space="preserve">
+    <value>changed the review rules</value>
+  </data>
+  <data name="OverviewTaskCounts" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="OverviewWaitingInIntake" xml:space="preserve">
+    <value>Waiting in Intake</value>
+  </data>
+  <data name="OverviewCountLink" xml:space="preserve">
+    <value>{0}: {1} tasks</value>
+  </data>
+  <data name="SavedSearches" xml:space="preserve">
+    <value>Saved searches</value>
+  </data>
+  <data name="SaveSearch" xml:space="preserve">
+    <value>Save search</value>
+  </data>
+  <data name="SaveSearchCopy" xml:space="preserve">
+    <value>Save a copy</value>
+  </data>
+  <data name="SaveSearchChanges" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="SearchName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SavedSearchName" xml:space="preserve">
+    <value>Saved search</value>
+  </data>
+  <data name="RenameSavedSearch" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="DeleteSavedSearch" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="DeleteSavedSearchIntro" xml:space="preserve">
+    <value>The saved search {0} is deleted. Anyone it was shared with can no longer open it.</value>
+  </data>
+  <data name="SavedSearchGoneNotice" xml:space="preserve">
+    <value>That saved search was deleted.</value>
+  </data>
+  <data name="RefusalInvalidSavedSearchName" xml:space="preserve">
+    <value>Enter a name of at most 100 characters.</value>
+  </data>
+  <data name="RefusalSavedSearchNotForAgents" xml:space="preserve">
+    <value>An agent cannot keep saved searches. Only people save a search.</value>
+  </data>
+  <data name="RefusalUnknownSavedSearch" xml:space="preserve">
+    <value>That saved search no longer exists.</value>
+  </data>
+  <data name="RefusalEmptySavedSearch" xml:space="preserve">
+    <value>Type words or add a filter before saving the search.</value>
+  </data>
+  <data name="ActivityRelatedTaskAdded" xml:space="preserve">
+    <value>related the task “{0}” to this one</value>
+  </data>
+  <data name="ActivityRelatedTaskRemoved" xml:space="preserve">
+    <value>stopped relating the task “{0}” to this one</value>
+  </data>
+  <data name="RelatedTasks" xml:space="preserve">
+    <value>Related tasks</value>
+  </data>
+  <data name="RelatedTasksCompleted" xml:space="preserve">
+    <value>{0} of {1} completed</value>
+  </data>
+  <data name="NoRelatedTasks" xml:space="preserve">
+    <value>No related tasks yet.</value>
+  </data>
+  <data name="AddRelatedTask" xml:space="preserve">
+    <value>Add a related task</value>
+  </data>
+  <data name="AddRelatedTaskPlaceholder" xml:space="preserve">
+    <value>Add related task…</value>
+  </data>
+  <data name="RemoveRelatedTask" xml:space="preserve">
+    <value>Stop relating “{0}”</value>
+  </data>
+  <data name="RefusalRelatedToOwnSubtask" xml:space="preserve">
+    <value>A task cannot be related to itself, its parent or one of its subtasks.</value>
+  </data>
+  <data name="RefusalRelatedLimitReached" xml:space="preserve">
+    <value>A task can have at most 100 related tasks.</value>
+  </data>
+  <data name="RefusalRelatedTaskChangeNotAllowed" xml:space="preserve">
+    <value>You can relate or unrelate tasks only when you may change one of them.</value>
+  </data>
+  <data name="FilterFieldRelatedTo" xml:space="preserve">
+    <value>Related to</value>
+  </data>
+  <data name="SearchOperatorRelated" xml:space="preserve">
+    <value>related</value>
+  </data>
+  <data name="FilterTaskPickerLabel" xml:space="preserve">
+    <value>Find a task</value>
+  </data>
+  <data name="FilterTaskPickerPlaceholder" xml:space="preserve">
+    <value>Find a task…</value>
+  </data>
+  <data name="FilterRemoveTask" xml:space="preserve">
+    <value>Remove “{0}”</value>
+  </data>
+  <data name="Repeat" xml:space="preserve">
+    <value>Repeat</value>
+  </data>
+  <data name="ChangeRepeat" xml:space="preserve">
+    <value>Repeat this task</value>
+  </data>
+  <data name="NoRepeat" xml:space="preserve">
+    <value>Does not repeat</value>
+  </data>
+  <data name="RepeatPattern" xml:space="preserve">
+    <value>How often</value>
+  </data>
+  <data name="RepeatUnit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="RepeatInterval" xml:space="preserve">
+    <value>Every</value>
+  </data>
+  <data name="RepeatWeekdays" xml:space="preserve">
+    <value>On these days</value>
+  </data>
+  <data name="RepeatKindWorkingDays" xml:space="preserve">
+    <value>Every working day</value>
+  </data>
+  <data name="RepeatKindWeekly" xml:space="preserve">
+    <value>Weekly on chosen days</value>
+  </data>
+  <data name="RepeatKindMonthly" xml:space="preserve">
+    <value>Monthly, on the same date</value>
+  </data>
+  <data name="RepeatKindMonthlyWeekday" xml:space="preserve">
+    <value>Monthly, on the same weekday</value>
+  </data>
+  <data name="RepeatKindYearly" xml:space="preserve">
+    <value>Yearly</value>
+  </data>
+  <data name="RepeatKindAfterCompletion" xml:space="preserve">
+    <value>Some days after it is completed</value>
+  </data>
+  <data name="RepeatKindCustom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="RepeatUnitDay" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="RepeatUnitWeek" xml:space="preserve">
+    <value>Weeks</value>
+  </data>
+  <data name="RepeatUnitMonth" xml:space="preserve">
+    <value>Months</value>
+  </data>
+  <data name="RepeatUnitYear" xml:space="preserve">
+    <value>Years</value>
+  </data>
+  <data name="RepeatEveryWorkingDay" xml:space="preserve">
+    <value>Every working day</value>
+  </data>
+  <data name="RepeatEveryDay" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="RepeatEveryWeek" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="RepeatEveryMonth" xml:space="preserve">
+    <value>Every month</value>
+  </data>
+  <data name="RepeatEveryYear" xml:space="preserve">
+    <value>Every year</value>
+  </data>
+  <data name="RepeatEveryNDays" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="RepeatEveryNWeeks" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="RepeatEveryNMonths" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="RepeatEveryNYears" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="RepeatWithDays" xml:space="preserve">
+    <value>{0} on {1}</value>
+  </data>
+  <data name="RepeatOnSameWeekday" xml:space="preserve">
+    <value>{0} on the same weekday</value>
+  </data>
+  <data name="RepeatAfterCompletion" xml:space="preserve">
+    <value>{0} days after it is completed</value>
+  </data>
+  <data name="ActivityRepeatSet" xml:space="preserve">
+    <value>set the Repeat to “{0}”</value>
+  </data>
+  <data name="ActivityRepeatChanged" xml:space="preserve">
+    <value>changed the Repeat from “{0}” to “{1}”</value>
+  </data>
+  <data name="ActivityRepeatStopped" xml:space="preserve">
+    <value>stopped the Repeat</value>
+  </data>
+  <data name="ActivityCreatedByRepeat" xml:space="preserve">
+    <value>created the task by Repeat from “{0}”</value>
+  </data>
+  <data name="ActivityNextCopyCreated" xml:space="preserve">
+    <value>created the next copy “{0}”</value>
+  </data>
+  <data name="RefusalRepeatNeedsDueDate" xml:space="preserve">
+    <value>A Repeat needs a Due date to schedule from.</value>
+  </data>
+  <data name="RefusalRepeatAboveOrBelow" xml:space="preserve">
+    <value>A task above or below this one already repeats, and copies never nest.</value>
+  </data>
+  <data name="RefusalRepeatOnClosedTask" xml:space="preserve">
+    <value>A closed task cannot be given a Repeat.</value>
+  </data>
+  <data name="RefusalRepeatNeedsWeekdays" xml:space="preserve">
+    <value>Choose at least one weekday.</value>
+  </data>
+  <data name="RefusalInvalidRepeatInterval" xml:space="preserve">
+    <value>The interval must be a whole number from 1 to 365.</value>
+  </data>
+  <data name="RefusalUnknownRepeatKind" xml:space="preserve">
+    <value>Choose how the task repeats.</value>
+  </data>
+  <data name="FilterFieldRepeats" xml:space="preserve">
+    <value>Repeats</value>
+  </data>
+  <data name="WeeklyCapacity" xml:space="preserve">
+    <value>Weekly capacity</value>
+  </data>
+  <data name="WeeklyCapacityHint" xml:space="preserve">
+    <value>The most each member should carry in one week. A workspace admin or a lead can set a different amount for one member.</value>
+  </data>
+  <data name="TasksAWeek" xml:space="preserve">
+    <value>Tasks a week</value>
+  </data>
+  <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
+    <value>Default {0}</value>
+  </data>
+  <data name="WeeklyCapacityNoDefault" xml:space="preserve">
+    <value>No default</value>
+  </data>
+  <data name="UseDefault" xml:space="preserve">
+    <value>Use default</value>
+  </data>
+  <data name="UseDefaultFor" xml:space="preserve">
+    <value>Use the default for {0}</value>
+  </data>
+  <data name="NoWeeklyCapacityMeasures" xml:space="preserve">
+    <value>Nothing to measure yet.</value>
+  </data>
+  <data name="WeeklyCapacityOf" xml:space="preserve">
+    <value>Weekly capacity of {0}</value>
+  </data>
+  <data name="WeeklyCapacityButton" xml:space="preserve">
+    <value>Capacity: {0}</value>
+  </data>
+  <data name="RefusalInvalidWeeklyCapacity" xml:space="preserve">
+    <value>Use a number from 0, and a whole number for tasks.</value>
+  </data>
+  <data name="RefusalUnknownWeeklyCapacityMeasure" xml:space="preserve">
+    <value>That is not a Number field in any project.</value>
+  </data>
+  <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
+    <value>Only a workspace admin or a lead of one of the member's teams can set their weekly capacity.</value>
   </data>
 </root>

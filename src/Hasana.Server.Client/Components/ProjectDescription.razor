@@ -1,0 +1,74 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Projects
+@inject IProjectOverviewService Overviews
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-description-section" Heading="@Localizer["Description"]" Class="@Class">
+    @if (Overview.CanEdit)
+    {
+        <RefusalForm Id="project-description-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="ReadAcceptedAsync" OnRefused="RefreshRefusedAsync">
+            <FormSection>
+                <RichTextField Id="project-description" Label="@Localizer["Description"]" IsLabelHidden="true" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" Preview="PreviewAsync"
+                               @bind-Value="_form.Description"/>
+            </FormSection>
+        </RefusalForm>
+    }
+    else
+    {
+        <RichTextView Html="@Overview.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" id="project-description-text" class="rich-text"/>
+    }
+</PageSection>
+
+@code {
+    private readonly ProjectDescriptionForm _form = new();
+    private readonly LiveGuard<string> _guard = new();
+    private bool _isRefused;
+
+    /// <summary>What the Overview shows of the project.</summary>
+    [Parameter, EditorRequired]
+    public ProjectOverview Overview { get; set; } = null!;
+
+    /// <summary>The id of the project whose description is shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        _form.ProjectId = ProjectId;
+        if (!_guard.ShouldFill(Overview.Description, _form.Description))
+        {
+            if (_isRefused)
+                _form.PreviousDescription = Overview.Description;
+
+            _isRefused = false;
+            return;
+        }
+
+        _form.Description = Overview.Description;
+        _form.PreviousDescription = Overview.Description;
+    }
+
+    private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
+
+    private Task SaveAsync(ProjectDescriptionForm form) => Overviews.DescribeProjectAsync(form, CancellationToken.None);
+
+    private async Task ReadAcceptedAsync()
+    {
+        _guard.Forget();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task RefreshRefusedAsync(Application.Refusals.Refusal refusal)
+    {
+        if (refusal != Application.Refusals.Refusal.DescriptionChanged)
+            return;
+
+        _isRefused = true;
+        await OnChanged.InvokeAsync();
+    }
+}

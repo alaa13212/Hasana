@@ -2,12 +2,19 @@
 @inherits DefaultedPageBase
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
+@using Hasana.Application.Intake
+@using Hasana.Application.Projects
+@using Hasana.Application.Teams
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
 @using Hasana.Application.Views
 @using Hasana.Domain.Inbox
 @using Hasana.Domain.Views
 @inject IInboxService Inbox
+@inject IIntakeService IntakeService
+@inject ITeamService Teams
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -21,20 +28,47 @@
         else
         {
             <div class="view-bar">
-                <InboxTabs Queues="_queues" Selected="Shown"/>
-                @if (Queue is not null)
-                {
-                    <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync"/>
-                }
+                <InboxTabs Queues="_queues" Selected="Shown" IntakeCount="IntakeCount"/>
+                <div class="view-tools">
+                    @if (IsFeed)
+                    {
+                        <PageDefaultBar Default="Default" Target="Target" Current="Current" Fallback="Fallback" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                        <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync"/>
+                        <DropdownMenu @bind-IsOpen="_isQueueMenuOpen" ButtonId="inbox-queue" ContentId="inbox-queues" ButtonIcon="IconName.Filter" IsTextShown="true"
+                                      ButtonText="@QueueButtonText" ButtonClass="@(Shown == InboxView.All ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@QueueButtonText"
+                                      ContentClass="picker-menu">
+                            @foreach (InboxView view in FEED_VIEWS)
+                            {
+                                int newCount = NewIn(view);
+                                <a @key="view" id="@($"inbox-{view}")" class="@($"picker-option {(view == Shown ? "is-current" : null)}")" href="@PathOf(view)"
+                                   aria-current="@(view == Shown ? "page" : null)" @onclick="() => _isQueueMenuOpen = false">
+                                    <span class="flex-1">@Localizer.Name(view)</span>
+                                    @if (newCount > 0)
+                                    {
+                                        <span class="badge badge-primary badge-sm" aria-label="@Localizer["InboxNewCount", newCount]">@newCount</span>
+                                    }
+                                </a>
+                            }
+                        </DropdownMenu>
+                    }
+                    else if (Shown is InboxView.Archived or InboxView.Snoozed)
+                    {
+                        <div id="put-away-views" class="join">
+                            <a id="inbox-Archived-list" class="@($"btn btn-sm join-item {(Shown == InboxView.Archived ? "btn-active" : "btn-ghost")}")" href="@PathOf(InboxView.Archived)">@Localizer["ArchivedItems"]</a>
+                            <a id="inbox-Snoozed" class="@($"btn btn-sm join-item {(Shown == InboxView.Snoozed ? "btn-active" : "btn-ghost")}")" href="@PathOf(InboxView.Snoozed)">@Localizer["SnoozedItems"]</a>
+                        </div>
+                    }
+                </div>
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
 
-            @if (Queue is not null)
+            @if (Shown == InboxView.Intake)
             {
-                <PageDefaultBar Default="Default" Target="Target" Current="Current" Fallback="Fallback" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                <IntakeTriage Groups="_intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="_openTaskId" IsTeamNamed="true" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
             }
-
+            else
+            {
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
                     @if (IconOf(item.Kind) is { } icon)
@@ -58,7 +92,7 @@
                         </p>
                     </div>
                     <div class="flex items-center gap-1">
-                        @if (Queue is not null)
+                        @if (IsFeed)
                         {
                             @if (item.IsNew)
                             {
@@ -79,6 +113,7 @@
                     </div>
                 </ItemTemplate>
             </ItemList>
+            }
         }
     </ChildContent>
     <Pane>
@@ -95,6 +130,10 @@
 
     private const string VIEW_QUERY = "view";
     private const string ITEM_QUERY = "item";
+    private const string TASK_QUERY = "task";
+
+    private static readonly InboxView[] FEED_VIEWS =
+        [InboxView.All, InboxView.AssignedToMe, InboxView.ReviewsForMe, InboxView.TeamIntake, InboxView.WaitingOnOthers, InboxView.Activity];
 
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
@@ -102,6 +141,9 @@
     private long? _openItemId;
     private long? _openTaskId;
     private long? _openProjectId;
+    private IReadOnlyList<IntakeGroup>? _intake;
+    private long? _shownIntakeTask;
+    private bool _isQueueMenuOpen;
 
     /// <summary>The view the address names; none for the first queue.</summary>
     [Parameter, SupplyParameterFromQuery(Name = VIEW_QUERY)]
@@ -111,15 +153,27 @@
     [Parameter, SupplyParameterFromQuery(Name = ITEM_QUERY)]
     public long? Item { get; set; }
 
+    /// <summary>The id of the Intake task the address opens beside the Intake view; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
+    public long? IntakeTask { get; set; }
+
     private InboxView Shown => Enum.TryParse(View, true, out InboxView view) && Enum.IsDefined(view) ? view : OpensOn;
 
-    private InboxView OpensOn => Default?.View?.Settings.Queue is { } queue ? ViewOf(queue) : InboxView.AssignedToMe;
+    private InboxView OpensOn => Default?.View?.Settings.Queue is { } queue ? ViewOf(queue) : InboxView.All;
+
+    /// <summary>Whether the notices show, all of them or one queue's.</summary>
+    private bool IsFeed => Shown == InboxView.All || Queue is not null;
+
+    /// <summary>How many requests wait in the Intakes the person triages; null when they triage none.</summary>
+    private int? IntakeCount => _intake is null ? null : _intake.Sum(group => group.Tasks.Count);
+
+    private string QueueButtonText => Shown == InboxView.All ? Localizer["ShowQueue"] : Localizer.Name(Shown);
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Inbox };
 
     protected override SavedViewSettings Current => new() { Queue = Queue };
 
-    protected override SavedViewSettings Fallback => new() { Queue = InboxQueue.AssignedToMe };
+    protected override SavedViewSettings Fallback => new();
 
     protected override bool IsAddressNaming => View is not null;
 
@@ -129,6 +183,7 @@
     {
         InboxView.Snoozed => Localizer["NoSnoozedItems"],
         InboxView.Archived => Localizer["NoArchivedItems"],
+        InboxView.Intake => Localizer["NoIntakeTasks"],
         _ => Localizer["NoInboxItems"],
     };
 
@@ -138,7 +193,10 @@
     /// <summary>The address of a view of the Inbox with the task of the item <paramref name="itemId" /> open beside it.</summary>
     public static string PathOf(InboxView view, long itemId) => $"{PathOf(view)}&{ITEM_QUERY}={itemId}";
 
-    /// <summary>The queue a view shows; null for a view of items put away.</summary>
+    /// <summary>The address of the Intake view with a task open beside it.</summary>
+    public static string IntakeTaskPath(long taskId) => $"{PathOf(InboxView.Intake)}&{TASK_QUERY}={taskId}";
+
+    /// <summary>The queue a view shows; null for every queue at once, the Intakes, or a view of items put away.</summary>
     public static InboxQueue? QueueOf(InboxView view) => view switch
     {
         InboxView.AssignedToMe => InboxQueue.AssignedToMe,
@@ -158,6 +216,11 @@
         InboxQueue.Activity => InboxView.Activity,
         _ => InboxView.AssignedToMe,
     };
+
+    private int NewIn(InboxView view) =>
+        view == InboxView.All ? _queues!.Sum(summary => summary.NewCount)
+        : QueueOf(view) is { } queue ? _queues!.FirstOrDefault(summary => summary.Queue == queue)?.NewCount ?? 0
+        : 0;
 
     /// <summary>Whether a notice of <paramref name="kind" /> is about the import from Asana, which its page shows.</summary>
     private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.ImportFinished or NoticeKind.ImportFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
@@ -192,24 +255,59 @@
 
         if (_openItemId != Item)
             await OpenAsync();
+
+        if (Shown == InboxView.Intake && _shownIntakeTask != IntakeTask)
+        {
+            _shownIntakeTask = IntakeTask;
+            _openTaskId = IntakeTask;
+            _openProjectId = null;
+        }
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _queues = await Inbox.GetQueuesAsync(cancellationToken);
+        _intake = await ReadIntakeAsync(cancellationToken);
         _items = Shown switch
         {
             InboxView.Snoozed => await Inbox.GetSnoozedAsync(cancellationToken),
             InboxView.Archived => await Inbox.GetArchivedAsync(cancellationToken),
+            InboxView.Intake => [],
+            InboxView.All => await ReadEverythingAsync(cancellationToken),
             _ => await Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
         };
+    }
+
+    /// <summary>Every queue's items in one feed: new ones first, then the latest.</summary>
+    private async Task<IReadOnlyList<InboxItemView>> ReadEverythingAsync(CancellationToken cancellationToken)
+    {
+        List<InboxItemView> items = [];
+        foreach (InboxQueueSummary summary in _queues!)
+            items.AddRange(await Inbox.GetItemsAsync(summary.Queue, cancellationToken));
+
+        return items.DistinctBy(item => item.Id).OrderByDescending(item => item.IsNew).ThenByDescending(item => item.At).ToList();
+    }
+
+    /// <summary>The Intakes of the teams the person leads or dispatches, each team's below it included once; null when there are none.</summary>
+    private async Task<IReadOnlyList<IntakeGroup>?> ReadIntakeAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<TeamSummary> teams = (await Teams.GetTeamsAsync(cancellationToken)).Teams;
+        HashSet<long> triaged = teams.Where(team => team.Rights.Has(TeamRight.Dispatch)).Select(team => team.Id).ToHashSet();
+        if (triaged.Count == 0)
+            return null;
+
+        List<IntakeGroup> groups = [];
+        foreach (long teamId in triaged.Where(id => teams.First(team => team.Id == id).ParentId is not { } parent || !triaged.Contains(parent)))
+            groups.AddRange(await IntakeService.GetIntakeAsync(new IntakeQuery { TeamId = teamId }, cancellationToken));
+
+        return groups.DistinctBy(group => group.TeamId).ToList();
     }
 
     protected override void Show(SavedViewSettings settings)
     {
     }
 
-    protected override string AddressOf(SavedViewSettings settings) => PathOf(ViewOf(settings.Queue ?? InboxQueue.AssignedToMe));
+    protected override string AddressOf(SavedViewSettings settings) => PathOf(settings.Queue is { } queue ? ViewOf(queue) : InboxView.All);
 
     protected override Task ResetAsync(SavedViewSettings settings)
     {
@@ -228,7 +326,7 @@
         InboxItemView? opened = _items!.FirstOrDefault(item => item.Id == Item);
         _openTaskId = opened?.TaskId;
         _openProjectId = opened?.ProjectId;
-        if (opened is { IsNew: true } && Queue is not null)
+        if (opened is { IsNew: true } && IsFeed)
             await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
         if (opened is { TaskId: null })
             Navigation.NavigateTo(PageOf(opened));
@@ -238,13 +336,24 @@
     private static string PageOf(InboxItemView item) => item switch
     {
         { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
+        { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
         { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };
 
-    private void Close() => Navigation.NavigateTo(PathOf(Shown));
+    private void Close()
+    {
+        _openTaskId = null;
+        Navigation.NavigateTo(PathOf(Shown));
+    }
 
-    private Task MarkSeenAsync() => ActAsync(() => Inbox.MarkQueueSeenAsync(Queue!.Value, CancellationToken.None));
+    /// <summary>Marks the queue shown seen, or every queue with something new when all show.</summary>
+    private Task MarkSeenAsync() => ActAsync(async () =>
+    {
+        IEnumerable<InboxQueue> queues = Queue is { } queue ? [queue] : _queues!.Where(summary => summary.NewCount > 0).Select(summary => summary.Queue);
+        foreach (InboxQueue each in queues)
+            await Inbox.MarkQueueSeenAsync(each, CancellationToken.None);
+    });
 
     private Task SnoozeAsync(InboxItemView item, SnoozePeriod period) =>
         ActAsync(() => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));

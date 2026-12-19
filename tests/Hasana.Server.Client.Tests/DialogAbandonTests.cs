@@ -36,7 +36,7 @@ public sealed class DialogAbandonTests : LocalisedContextBase
     {
         ProjectTagView tag = new(1, "Urgent", TagColour.Red, [], false);
         Server.Answer<ITagService, IReadOnlyList<ProjectTagView>>(service => service.GetProjectTagsAsync(0, default), [tag]);
-        IRenderedComponent<ProjectTags> list = Render<ProjectTags>(parameters => parameters.Add(tags => tags.ProjectId, 5));
+        IRenderedComponent<ProjectTags> list = Render<ProjectTags>(parameters => parameters.Add(tags => tags.ProjectId, 5).Add(tags => tags.Settings, DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", CanEdit = true }));
         list.Find("#edit-tag-1-name").Change("Abandoned");
         Server.Answer<ITagService, IReadOnlyList<ProjectTagView>>(service => service.GetProjectTagsAsync(0, default), [tag with { Name = "Renamed" }]);
         await list.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.ProjectTags, 5)));
@@ -52,7 +52,7 @@ public sealed class DialogAbandonTests : LocalisedContextBase
     {
         CustomFieldSummary field = new(1, "Notes", CustomFieldKind.Text, []);
         Server.Answer<ICustomFieldService, IReadOnlyList<CustomFieldSummary>>(service => service.GetProjectFieldsAsync(0, default), [field]);
-        IRenderedComponent<ProjectFields> list = Render<ProjectFields>(parameters => parameters.Add(fields => fields.ProjectId, 5));
+        IRenderedComponent<ProjectFields> list = Render<ProjectFields>(parameters => parameters.Add(fields => fields.ProjectId, 5).Add(fields => fields.Settings, DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", CanEdit = true }));
         list.Find("#edit-field-1-name").Change("Abandoned");
         Server.Answer<ICustomFieldService, IReadOnlyList<CustomFieldSummary>>(service => service.GetProjectFieldsAsync(0, default), [field with { Name = "Renamed" }]);
         await list.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.ProjectFields, 5)));

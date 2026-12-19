@@ -7,7 +7,7 @@
 @using Hasana.Application.Views
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
-@using Hasana.Domain.Tasks
+@using Hasana.Domain.Names
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -22,36 +22,74 @@
         <PageHeading Text="@Localizer["MyTasks"]"/>
 
         <RefusalAlert Refusal="Refusal"/>
+        <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
 
-        <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
-        <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+        <div class="view-bar">
+            <div id="view-tabs" role="tablist" class="tabs tabs-border">
+                <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ViewPath(null)">
+                    <Icon Name="IconName.LayoutList" Class="size-4"/>@Localizer["ViewList"]
+                </a>
+                <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ViewPath(BOARD_VIEW)">
+                    <Icon Name="IconName.LayoutBoard" Class="size-4"/>@Localizer["ViewBoard"]
+                </a>
+            </div>
+            <div class="view-tools">
+                <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu">
+                    <div class="filter-popover-section">
+                        <h3 class="filter-popover-heading">@Localizer["QuickFilters"]</h3>
+                        <div id="quick-filters" class="flex flex-wrap gap-2" role="group" aria-label="@Localizer["QuickFilters"]">
+                            @foreach ((string key, FilterGroup filter) in QUICK_FILTERS)
+                            {
+                                string? written = FilterAddress.Write(filter);
+                                bool isOn = written == Where;
+                                <button id="@($"quick-{key}")" type="button" class="@(isOn ? "btn btn-sm btn-primary" : "btn btn-sm")" aria-pressed="@(isOn ? "true" : "false")"
+                                        @onclick="() => WriteFilter(isOn ? null : written)">
+                                    @Localizer[$"QuickFilter{key}"]
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </FilterBuilder>
+                <FormDialog Id="add-my-section" Title="@Localizer["AddSection"]" SubmitText="@Localizer["AddSection"]" ButtonIcon="IconName.Plus"
+                            Model="_newSection" Send="AddSectionAsync" OnAccepted="ReloadAsync">
+                    <TextField Id="add-my-section-name" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newSection.Name"/>
+                </FormDialog>
+            </div>
+        </div>
 
         @if (_mine is null)
         {
             <p>@Localizer["Loading"]</p>
         }
+        else if (IsBoard)
+        {
+            <div id="my-board" @ref="_root" class="board flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3">
+                @foreach (MyColumn column in Columns(_mine))
+                {
+                    @BoardColumn(column)
+                }
+            </div>
+        }
         else
         {
-            <PageSection Id="your-move" Heading="@Localizer["YourMove"]" Class="max-w-4xl">
-                @if (IsFiltered && _mine.YourMove.Count > 0)
+            @if (IsFiltered && (_mine.YourMove.Count > 0 || Sections.Any(section => section.Tasks.Count > 0)))
+            {
+                <p id="reorder-hint" class="text-muted text-sm">@Localizer["ClearFilterToReorder"]</p>
+            }
+            <div id="my-lists" data-drag-by-handle @ref="_root">
+                <PageSection Id="your-move" Heading="@Localizer["YourMove"]" Class="max-w-4xl">
+                    @DragList(new MyGroup("your-move-tasks", _mine.YourMove, null, EmptyText("NothingYourMove")))
+                </PageSection>
+
+                @foreach (MyTaskSectionView section in Sections)
                 {
-                    <p id="reorder-hint" class="text-muted text-sm">@Localizer["ClearFilterToReorder"]</p>
+                    <PageSection @key="section.Id" Id="@($"my-section-{section.Id}")" Heading="@section.Name" Class="max-w-4xl my-section">
+                        <Actions><MyTaskSectionTools SectionId="section.Id" Name="@section.Name" OnChanged="ReloadAsync"/></Actions>
+                        <ChildContent>@DragList(new MyGroup($"my-section-tasks-{section.Id}", section.Tasks, section.Id, EmptyText("DropTasksHere")))</ChildContent>
+                    </PageSection>
                 }
-                <div id="your-move-list" data-drag-by-handle @ref="_yourMove">
-                    <ItemList TItem="MyTaskRow" Id="your-move-tasks" Items="_mine.YourMove" EmptyText="@EmptyText("NothingYourMove")" ItemId="RowId"
-                              ItemKey="row => row.Task.Id" DragId="row => row.Task.Id" ItemClass="RowClass">
-                        <ItemTemplate Context="row">
-                            @if (!IsFiltered)
-                            {
-                                <span class="task-tools">
-                                    <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
-                                </span>
-                            }
-                            @RowBody(row)
-                        </ItemTemplate>
-                    </ItemList>
-                </div>
-            </PageSection>
+            </div>
 
             <FoldedSection Id="waiting-on-others" Class="max-w-4xl" Heading="@Localizer["WaitingOnOthersCount", _mine.WaitingOnOthers.Count]">
                 <ItemList TItem="MyTaskRow" Id="waiting-tasks" Items="_mine.WaitingOnOthers" EmptyText="@EmptyText("NothingWaiting")" ItemId="RowId"
@@ -82,13 +120,32 @@
 
     private const string TASK_QUERY = "task";
 
+    private const string VIEW_QUERY = "view";
+
+    private StatusGuard _guard = null!;
+
+    private const string BOARD_VIEW = "board";
+
+    /// <summary>The filters offered with one click, by the key their button id and name are made from.</summary>
+    private static readonly IReadOnlyList<(string Key, FilterGroup Filter)> QUICK_FILTERS =
+    [
+        ("Late", ReadyFilters.Of(ReadyFilter.Late)),
+        ("DueThisWeek", DueIn(RelativeDay.ThisWeek)),
+        ("DueNextWeek", DueIn(RelativeDay.NextWeek)),
+    ];
+
+    private readonly NewMyTaskSectionForm _newSection = new();
     private MyTasks? _mine;
-    private ElementReference _yourMove;
+    private ElementReference _root;
     private ListDragging? _dragging;
 
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
+
+    /// <summary>How the tasks are shown: "board" for columns, anything else for lists.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = VIEW_QUERY)]
+    public string? View { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -97,6 +154,10 @@
 
     /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
+
+    private bool IsBoard => View == BOARD_VIEW;
+
+    private IReadOnlyList<MyTaskSectionView> Sections => _mine?.Sections ?? [];
 
     public override async ValueTask DisposeAsync()
     {
@@ -120,7 +181,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _dragging ??= new ListDragging(Dragging, DropAsync);
-        await _dragging.FollowAsync(_yourMove, _mine is { YourMove.Count: > 0 } && !IsFiltered ? "your-move" : string.Empty);
+        await _dragging.FollowAsync(_root, _mine is null || IsFiltered ? string.Empty : $"{View}:{string.Join(',', Sections.Select(section => section.Id))}");
     }
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
@@ -131,16 +192,93 @@
 
     protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new() { [FilterAddress.QUERY] = FilterAddress.Write(settings.Where) };
 
+    private static FilterGroup DueIn(RelativeDay period) => new()
+    {
+        Conditions = [new FilterCondition { Field = FilterField.DueDate, Operator = FilterOperator.Is, Date = new FilterDate { Kind = period } }],
+    };
+
+    private static string TabClass(bool isSelected) => isSelected ? "tab tab-active gap-1.5" : "tab gap-1.5";
+
+    private string ViewPath(string? view)
+    {
+        string path = view is null ? ROUTE : $"{ROUTE}?{VIEW_QUERY}={view}";
+        return OpenTask is { } taskId ? $"{path}{(view is null ? "?" : "&")}{TASK_QUERY}={taskId}".WithFilter(Where) : path.WithFilter(Where);
+    }
+
     private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
+
+    /// <summary>A list of tasks the person orders and moves between their own sections by the handles.</summary>
+    private RenderFragment DragList(MyGroup group) => __builder =>
+    {
+        <ItemList TItem="MyTaskRow" Id="@group.Id" Items="group.Rows" EmptyText="@group.EmptyText" ItemId="RowId" SectionId="group.SectionId"
+                  ItemKey="row => row.Task.Id" DragId="row => row.Task.Id" ItemClass="RowClass">
+            <ItemTemplate Context="row">
+                @if (!IsFiltered)
+                {
+                    <span class="task-tools my-task-tools">
+                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
+                    </span>
+                }
+                @RowBody(row)
+            </ItemTemplate>
+        </ItemList>
+    };
+
+    /// <summary>The board's columns: Your move, the person's own sections, then the tasks waiting on others and those completed this week.</summary>
+    private IEnumerable<MyColumn> Columns(MyTasks mine) =>
+    [
+        new("your-move", Localizer["YourMove"], mine.YourMove, true),
+        ..Sections.Select(section => new MyColumn($"section-{section.Id}", section.Name, section.Tasks, true, section)),
+        new("waiting", Localizer["WaitingOnOthers"], mine.WaitingOnOthers, false),
+        new("completed", Localizer["CompletedThisWeek"], mine.CompletedThisWeek, false),
+    ];
+
+    /// <summary>One column of the board, which takes dropped cards when it is one of the person's own groups.</summary>
+    private RenderFragment BoardColumn(MyColumn column) => __builder =>
+    {
+        string key = column.Key;
+        IReadOnlyList<MyTaskRow> rows = column.Rows;
+        bool canDrop = column.CanDrop;
+        long? sectionId = column.Section?.Id;
+        MyTaskSectionView? section = column.Section;
+        string name = column.Name;
+        <section @key="key" id="@($"my-column-{key}")" class="board-column flex w-72 shrink-0 snap-start flex-col gap-2 rounded-box bg-base-200 p-2" aria-labelledby="@($"my-column-heading-{key}")">
+            <div class="flex items-center gap-1">
+                <h2 id="@($"my-column-heading-{key}")" class="section-title flex flex-1 items-center justify-between gap-2">
+                    <UserText Text="@name"/><span class="text-muted text-sm font-normal">@rows.Count</span>
+                </h2>
+                @if (section is not null)
+                {
+                    <MyTaskSectionTools SectionId="section.Id" Name="@section.Name" OnChanged="ReloadAsync"/>
+                }
+            </div>
+            <div id="@($"my-column-cards-{key}")" class="board-cards flex min-h-12 flex-col gap-2" data-drop-list="@(canDrop && !IsFiltered ? "" : null)"
+                 data-section-id="@sectionId">
+                @foreach (MyTaskRow row in rows)
+                {
+                    <article @key="row.Task.Id" id="@($"my-card-{row.Task.Id}")" data-drag-id="@(canDrop ? row.Task.Id : null)"
+                             class="board-card row-linked flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(row.IsAssigned ? "my-task-assigned" : null)">
+                        <div class="flex items-start gap-2">
+                            <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
+                            <a class="row-link link min-w-0 flex-1" href="@PathOf(row.Task.Id).WithFilter(Where)"><UserText Text="@row.Task.Name"/></a>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <TaskRowFacts Task="row.Task"/>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+    };
 
     private static string HandleId(MyTaskRow row) => $"my-task-handle-{row.Task.Id}";
 
     private RenderFragment RowBody(MyTaskRow row) => __builder =>
     {
-        <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => SetStatusAsync(row, status)"/>
+        <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
         <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
             <div class="flex min-w-40 flex-1 flex-wrap items-center gap-x-2">
-                <a class="row-link font-medium" href="@PathOf(row.Task.Id).WithFilter(Where)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
+                <a class="row-link" href="@PathOf(row.Task.Id).WithFilter(Where)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
                 @if (row.IsBack)
                 {
                     <span class="badge badge-primary badge-sm back-mark">@Localizer["BackToYou"]</span>
@@ -156,12 +294,25 @@
         </div>
     };
 
-    private IEnumerable<MyTaskRow> AllRows() => _mine is null ? [] : _mine.YourMove.Concat(_mine.WaitingOnOthers).Concat(_mine.CompletedThisWeek);
+    private IEnumerable<MyTaskRow> AllRows() =>
+        _mine is null ? [] : _mine.YourMove.Concat(Sections.SelectMany(section => section.Tasks)).Concat(_mine.WaitingOnOthers).Concat(_mine.CompletedThisWeek);
+
+    /// <summary>The ids of the tasks in the person's own group that holds <paramref name="sectionId" />: Your move for null.</summary>
+    private List<long> GroupOf(long? sectionId) =>
+        (sectionId is null ? _mine!.YourMove : Sections.FirstOrDefault(section => section.Id == sectionId)?.Tasks ?? []).Select(row => row.Task.Id).ToList();
+
+    private long? SectionOf(long taskId) => Sections.FirstOrDefault(section => section.Tasks.Any(row => row.Task.Id == taskId))?.Id;
+
+    private async Task AddSectionAsync(NewMyTaskSectionForm form)
+    {
+        await MyWork.AddSectionAsync(form, CancellationToken.None);
+        form.Name = string.Empty;
+    }
 
     private long? ProjectOf(long taskId) => AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
 
     private string RowClass(MyTaskRow row) =>
-        $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)}";
+        $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)} {(row.IsAssigned ? "my-task-assigned" : null)}";
 
     private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId).WithFilter(Where));
 
@@ -169,13 +320,13 @@
 
     private string EmptyText(string unfiltered) => Localizer[IsFiltered ? "NothingMatchesFilter" : unfiltered];
 
-    private Task SetStatusAsync(MyTaskRow row, WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = row.Task.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
     {
-        List<long> others = _mine!.YourMove.Select(row => row.Task.Id).Where(id => id != drop.ItemId).ToList();
-        return MoveAsync(drop.ItemId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
+        List<long> others = GroupOf(drop.SectionId).Where(id => id != drop.ItemId).ToList();
+        return MoveAsync(drop.ItemId, drop.SectionId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
     });
 
     private async Task NudgeAsync(MyTaskRow row, KeyboardEventArgs args)
@@ -183,16 +334,23 @@
         if (args.Key is not ("ArrowUp" or "ArrowDown"))
             return;
 
-        List<long> ids = _mine!.YourMove.Select(item => item.Task.Id).ToList();
+        long? sectionId = SectionOf(row.Task.Id);
+        List<long> ids = GroupOf(sectionId);
         int target = ids.IndexOf(row.Task.Id) + (args.Key == "ArrowUp" ? -1 : 1);
         if (target < 0 || target >= ids.Count)
             return;
 
         ids.Remove(row.Task.Id);
-        await MoveAsync(row.Task.Id, target < ids.Count ? ids[target] : null);
+        await MoveAsync(row.Task.Id, sectionId, target < ids.Count ? ids[target] : null);
         await Elements.FocusAsync(HandleId(row));
     }
 
-    private Task MoveAsync(long taskId, long? beforeTaskId) =>
-        ActAsync(() => MyWork.MoveAsync(new MoveMyTaskForm { TaskId = taskId, BeforeTaskId = beforeTaskId }, CancellationToken.None));
+    private Task MoveAsync(long taskId, long? sectionId, long? beforeTaskId) =>
+        ActAsync(() => MyWork.MoveAsync(new MoveMyTaskForm { TaskId = taskId, SectionId = sectionId, BeforeTaskId = beforeTaskId }, CancellationToken.None));
+
+    /// <summary>A list of the person's own tasks: its element id, its rows, the section it is (null for Your move) and what it says when empty.</summary>
+    private sealed record MyGroup(string Id, IReadOnlyList<MyTaskRow> Rows, long? SectionId, string EmptyText);
+
+    /// <summary>A board column: its key, its heading, its cards, whether it takes drops, and the person's own section it is; null for a built-in one.</summary>
+    private sealed record MyColumn(string Key, string Name, IReadOnlyList<MyTaskRow> Rows, bool CanDrop, MyTaskSectionView? Section = null);
 }

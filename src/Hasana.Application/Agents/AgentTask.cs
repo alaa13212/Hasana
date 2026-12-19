@@ -20,12 +20,17 @@ public sealed record AgentTask(
     string? AssigneeTeam,
     string? Requester,
     DateOnly? DueDate,
+    DateOnly? StartDate,
     DateOnly? RequestedDate,
     bool CanEdit,
+    IReadOnlyList<AgentDependency> BlockingTasks,
+    IReadOnlyList<AgentDependency> BlockedTasks,
     IReadOnlyList<AgentHome> Homes,
     IReadOnlyList<AgentNamed> Tags,
     IReadOnlyList<AgentFieldValue> Fields,
     IReadOnlyList<AgentSection> Subtasks,
     IReadOnlyList<AgentAttachment> Attachments,
     IReadOnlyList<AgentDeliverable> Review,
-    IReadOnlyList<AgentComment> Comments);
+    IReadOnlyList<AgentComment> Comments,
+    AgentRelatedTasks RelatedTasks,
+    AgentRepeat? Repeat = null);

@@ -117,6 +117,7 @@
                 TeamId = type.TeamId,
                 Rule = type.Rule,
                 ApprovalsAsked = type.ApprovalsAsked,
+                KindId = _options.Kinds.Any(kind => kind.Id == type.DeliverableKindId) ? type.DeliverableKindId : null,
             }
             : new DeliverableForm
             {
@@ -126,6 +127,7 @@
                 TeamId = asked.Team?.Id,
                 Rule = asked.Rule,
                 ApprovalsAsked = asked.ApprovalsAsked,
+                Link = asked.Link,
             };
         part.TypeId = type.Id;
         part.DueDate = type.DueDate;

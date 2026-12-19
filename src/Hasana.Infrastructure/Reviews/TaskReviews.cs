@@ -72,7 +72,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             return null;
 
         long viewerId = session.RequirePersonId();
-        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed);
+        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsClosedByReview: review.IsClosing(task.Status));
         WorkReviewRights rights = review.RightsFor(viewer);
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, review.Deliverables.Any(d => d.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
@@ -124,7 +124,8 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             rights.CanAnswer,
             rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
             deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
-            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts, PullRequest: deliverable.PullRequest is null ? null : PullRequestView.From(deliverable));
+            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts, PullRequest: deliverable.PullRequest is null ? null : PullRequestView.From(deliverable),
+            Kind: deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), Link: deliverable.Link);
     }
 
     private static ReviewRoundView ViewOf(ReviewRound round, bool canRemove) =>

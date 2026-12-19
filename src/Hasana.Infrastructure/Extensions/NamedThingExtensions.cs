@@ -5,12 +5,12 @@ using Hasana.Infrastructure.Database;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Reaches the people, teams, projects, sections and tags a filter names.</summary>
+/// <summary>Reaches the people, teams, projects, sections, tags and tasks a filter names.</summary>
 internal static class NamedThingExtensions
 {
     /// <summary>
-    ///     The things of <paramref name="type" /> there are, those <paramref name="bounds" /> leave out gone: deactivated people, projects, sections and tags the scope may not read,
-    ///     and, when the bounds name a project, the sections and tags outside it. An empty list for a type that is not named.
+    ///     The things of <paramref name="type" /> there are, those <paramref name="bounds" /> leave out gone: deactivated people, projects, sections, tags and tasks the scope may not read,
+    ///     and, when the bounds name a project, the sections, tags and tasks outside it. An empty list for a type that is not named.
     /// </summary>
     public static IQueryable<NamedThing> NamedThings(this HasanaDbContext db, FilterValueType type, ThingBounds bounds)
     {
@@ -24,12 +24,14 @@ internal static class NamedThingExtensions
             FilterValueType.Project => projects.Select(project => new NamedThing { Id = project.Id, Name = project.Name, Detail = null, SearchText = project.SearchText }),
             FilterValueType.Section => db.Sections.Where(section => readable.Contains(section.ProjectId)).Select(section => new NamedThing { Id = section.Id, Name = section.Name, Detail = section.Project.Name, SearchText = string.Empty }),
             FilterValueType.Tag => db.Tags.Where(tag => tag.Listings.Any(listing => readable.Contains(listing.ProjectId))).Select(tag => new NamedThing { Id = tag.Id, Name = tag.Name, Detail = null, SearchText = string.Empty }),
+            FilterValueType.Task => (bounds.Scope is { } reader ? db.Tasks.Where(reader.Tasks) : db.Tasks).Where(task => inProject == null || task.ProjectId == inProject)
+                .Select(task => new NamedThing { Id = task.Id, Name = task.Name, Detail = null, SearchText = task.NameSearchText }),
             _ => Enumerable.Empty<NamedThing>().AsQueryable(),
         };
     }
 }
 
-/// <summary>A person, team, project, section or tag: its id and name, a detail and the text a search matches it by.</summary>
+/// <summary>A person, team, project, section, tag or task: its id and name, a detail and the text a search matches it by.</summary>
 internal sealed class NamedThing
 {
     public long Id { get; init; }

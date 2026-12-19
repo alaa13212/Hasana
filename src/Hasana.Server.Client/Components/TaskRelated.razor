@@ -1,0 +1,80 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Search
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IRelatedTaskService RelatedService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Detail.CanEdit || Related.Items.Count > 0)
+{
+    <PageSection Id="related-tasks-section" Heading="@Localizer["RelatedTasks"]" HeadingLevel="3">
+        <Actions>
+            @if (Related.ReadableCount > 0)
+            {
+                <span id="related-progress" class="text-muted text-sm">@Localizer["RelatedTasksCompleted", Related.CompletedCount, Related.ReadableCount]</span>
+            }
+        </Actions>
+        <ChildContent>
+            <RefusalAlert Refusal="Refusal"/>
+            @if (Related.Items.Count > 0)
+            {
+                <ItemList TItem="RelatedTaskView" Id="related-tasks" Items="Related.Items" Label="@Localizer["RelatedTasks"]" IsPlain="true" EmptyText="@string.Empty"
+                          ItemClass="item => item.Status?.IsClosed() == true ? RELATED_DONE : null">
+                    <ItemTemplate Context="related">
+                        @if (related.IsPrivate)
+                        {
+                            <span class="list-col-grow related-name text-muted">@Localizer["PrivateTask"]</span>
+                        }
+                        else
+                        {
+                            <button id="@($"related-open-{related.Id}")" type="button" class="list-col-grow related-name link" @onclick="() => OnOpen.InvokeAsync(related.Id!.Value)"><UserText Text="@(related.Name!)"/></button>
+                            @if (related.Assignee is { } assignee)
+                            {
+                                <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+                            }
+                            <span class="text-muted text-sm">@(related.DueDate is { } due ? due.ToShortDate() : null)</span>
+                            <StatusBadge Status="related.Status!.Value" TypeName="@related.StatusName"/>
+                        }
+                        @if (related.CanRemove)
+                        {
+                            <ActionButton Id="@($"related-remove-{related.LinkId}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close"
+                                          AriaLabel="@Localizer["RemoveRelatedTask", related.Name ?? Localizer["PrivateTask"]]" OnClick="() => UnrelateAsync(related.LinkId)"/>
+                        }
+                    </ItemTemplate>
+                </ItemList>
+            }
+            else
+            {
+                <p id="related-tasks-none" class="text-muted text-sm">@Localizer["NoRelatedTasks"]</p>
+            }
+            @if (Detail.CanEdit)
+            {
+                <TaskPicker Id="related-picker" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["AddRelatedTaskPlaceholder"]" Find="FindAsync" OnPick="RelateAsync"/>
+            }
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    private const string RELATED_DONE = "task-done";
+
+    /// <summary>The task whose related tasks are listed.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs with the id of the related task the person opens.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    private RelatedTasksView Related => Detail.RelatedTasks ?? RelatedTasksView.None;
+
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
+        RelatedService.FindRelatableAsync(new RelatableQuery { TaskId = Detail.Id, Text = text }, CancellationToken.None);
+
+    private Task RelateAsync(SearchSuggestion picked) =>
+        ActAsync(() => RelatedService.RelateAsync(new RelateTaskForm { TaskId = Detail.Id, RelatedId = picked.Id }, CancellationToken.None));
+
+    private Task UnrelateAsync(long linkId) =>
+        ActAsync(() => RelatedService.UnrelateAsync(new UnrelateTaskForm { TaskId = Detail.Id, LinkId = linkId }, CancellationToken.None));
+}

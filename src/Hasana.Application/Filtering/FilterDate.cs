@@ -8,8 +8,6 @@ public sealed class FilterDate
     /// <summary>The most days a condition counts back or ahead.</summary>
     public const int MAX_COUNT = 36_500;
 
-    private const int DAYS_IN_WEEK = 7;
-
     public RelativeDay Kind { get; set; } = RelativeDay.Today;
 
     /// <summary>How many days back or ahead, for <see cref="RelativeDay.DaysAgo" /> and <see cref="RelativeDay.DaysAhead" />.</summary>
@@ -32,8 +30,8 @@ public sealed class FilterDate
             RelativeDay.DaysAgo => (today.AddDays(-count), today.AddDays(-count)),
             RelativeDay.DaysAhead => (today.AddDays(count), today.AddDays(count)),
             RelativeDay.ThisWeek => WeekFrom(calendar.StartOfWeek(today)),
-            RelativeDay.LastWeek => WeekFrom(calendar.StartOfWeek(today).AddDays(-DAYS_IN_WEEK)),
-            RelativeDay.NextWeek => WeekFrom(calendar.StartOfWeek(today).AddDays(DAYS_IN_WEEK)),
+            RelativeDay.LastWeek => WeekFrom(calendar.StartOfWeek(today).AddDays(-WorkingCalendar.DAYS_IN_WEEK)),
+            RelativeDay.NextWeek => WeekFrom(calendar.StartOfWeek(today).AddDays(WorkingCalendar.DAYS_IN_WEEK)),
             RelativeDay.ThisMonth => MonthOf(today),
             RelativeDay.LastMonth => MonthOf(today.AddMonths(-1)),
             RelativeDay.NextMonth => MonthOf(today.AddMonths(1)),
@@ -41,7 +39,7 @@ public sealed class FilterDate
         };
     }
 
-    private static (DateOnly, DateOnly) WeekFrom(DateOnly first) => (first, first.AddDays(DAYS_IN_WEEK - 1));
+    private static (DateOnly, DateOnly) WeekFrom(DateOnly first) => (first, first.AddDays(WorkingCalendar.DAYS_IN_WEEK - 1));
 
     private static (DateOnly, DateOnly) MonthOf(DateOnly day)
     {

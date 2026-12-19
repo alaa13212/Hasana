@@ -62,7 +62,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         Assert.Equal("Your role: Member", page.Find("#your-standing").TextContent);
-        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members bdi").Select(name => name.TextContent));
+        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li > span.font-medium bdi").Select(name => name.TextContent));
         Assert.Empty(page.FindAll("form"));
         Assert.Empty(page.FindAll("#members select"));
         Assert.Empty(Server.CallsTo<ITeamService>(service => service.GetPeopleAsync(default)));
@@ -95,7 +95,7 @@ public sealed class TeamPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members bdi").Select(name => name.TextContent));
+        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li > span.font-medium bdi").Select(name => name.TextContent));
         Assert.Empty(page.FindAll("#members select"));
         Assert.Empty(page.FindAll("#new-member"));
         Assert.Equal("Memberships follow the provider's groups, so they change at each member's next sign-in.", page.Find("#memberships-follow-provider").TextContent);
@@ -237,6 +237,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 4,
                 [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
                 [new PolicyChange { Policy = TeamPolicy.WhoAssignsInsideTeam, From = ["False"], To = ["True"], ChangedBy = changedBy, ChangedAt = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero) }],
+                [],
                 []));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
@@ -301,6 +302,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 false,
                 2,
                 [new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Dispatcher)],
+                [],
                 [],
                 []));
 

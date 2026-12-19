@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218180609_CloseAsanaImport";
+    public override string LastMigrationId => "20261219174228_AddRelatedTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -456,6 +456,76 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_attachments_task_id");
 
                 b.ToTable("attachments");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityDefault", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FieldName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("field_name");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<decimal>("Value")
+                    .HasColumnType("numeric")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_weekly_capacity_defaults");
+
+                b.HasIndex("Kind", "FieldName")
+                    .IsUnique()
+                    .HasDatabaseName("ix_weekly_capacity_defaults_kind_field_name");
+
+                b.ToTable("weekly_capacity_defaults");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityOverride", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FieldName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("field_name");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<decimal>("Value")
+                    .HasColumnType("numeric")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_weekly_capacity_overrides");
+
+                b.HasIndex("PersonId", "Kind", "FieldName")
+                    .IsUnique()
+                    .HasDatabaseName("ix_weekly_capacity_overrides_person_id_kind_field_name");
+
+                b.ToTable("weekly_capacity_overrides");
             });
 
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
@@ -1243,6 +1313,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
 
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
                 b.Property<string>("Queue")
                     .IsRequired()
                     .HasMaxLength(30)
@@ -1287,6 +1361,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CommentId")
                     .HasDatabaseName("ix_inbox_items_comment_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_inbox_items_project_id");
 
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_inbox_items_task_id");
@@ -1726,6 +1803,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_by_id");
 
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("description");
+
                 b.Property<long?>("ImportLoadId")
                     .HasColumnType("bigint")
                     .HasColumnName("import_load_id");
@@ -1782,6 +1865,92 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_projects_import_load_id_asana_gid");
 
                 b.ToTable("projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectActivity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("ActorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("actor_id");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<int?>("FromVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_visibility");
+
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("kind");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<int?>("ToVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_visibility");
+
+                b.HasKey("Id")
+                    .HasName("pk_project_activities");
+
+                b.HasIndex("ActorId")
+                    .HasDatabaseName("ix_project_activities_actor_id");
+
+                b.HasIndex("ProjectId", "At")
+                    .HasDatabaseName("ix_project_activities_project_id_at");
+
+                b.ToTable("project_activities");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectDescriptionRevision", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("ActivityId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("activity_id");
+
+                b.Property<string>("After")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("after");
+
+                b.Property<string>("Before")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("before");
+
+                b.HasKey("Id")
+                    .HasName("pk_project_description_revisions");
+
+                b.HasIndex("ActivityId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_project_description_revisions_activity_id");
+
+                b.ToTable("project_description_revisions");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.ProjectMember", b =>
@@ -2115,6 +2284,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
 
+                b.Property<long?>("KindId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("kind_id");
+
+                b.Property<string>("Link")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("link");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -2180,6 +2359,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_deliverables");
 
+                b.HasIndex("KindId")
+                    .HasDatabaseName("ix_deliverables_kind_id");
+
                 b.HasIndex("ReviewId")
                     .HasDatabaseName("ix_deliverables_review_id");
 
@@ -2187,6 +2369,60 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_deliverables_team_id");
 
                 b.ToTable("deliverables");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.DeliverableKind", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Carries")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("carries");
+
+                b.Property<string>("Icon")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("icon");
+
+                b.Property<bool>("IsBuiltIn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_built_in");
+
+                b.Property<bool>("IsOffered")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_offered");
+
+                b.Property<string>("LinkHost")
+                    .IsRequired()
+                    .HasMaxLength(253)
+                    .HasColumnType("character varying(253)")
+                    .HasColumnName("link_host");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_deliverable_kinds");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_deliverable_kinds_team_id");
+
+                b.ToTable("deliverable_kinds");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewReviewer", b =>
@@ -2340,6 +2576,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("default_reviewer");
 
+                b.Property<long?>("DeliverableKindId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deliverable_kind_id");
+
                 b.Property<int>("DueWorkingDays")
                     .HasColumnType("integer")
                     .HasColumnName("due_working_days");
@@ -2416,6 +2656,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_review_types");
+
+                b.HasIndex("DeliverableKindId")
+                    .HasDatabaseName("ix_review_types_deliverable_kind_id");
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_review_types_team_id");
@@ -2519,6 +2762,52 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_work_reviews_task_id");
 
                 b.ToTable("work_reviews");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FilterText")
+                    .HasColumnType("text")
+                    .HasColumnName("filter_text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<long>("OwnerId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("owner_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<string>("ScopeText")
+                    .HasColumnType("text")
+                    .HasColumnName("scope_text");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("text");
+
+                b.HasKey("Id")
+                    .HasName("pk_saved_searches");
+
+                b.HasIndex("OwnerId", "Position")
+                    .HasDatabaseName("ix_saved_searches_owner_id_position");
+
+                b.ToTable("saved_searches");
             });
 
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
@@ -2679,6 +2968,29 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("custom_field_options");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.Dependency", b =>
+            {
+                b.Property<long>("BlockingTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("blocking_task_id");
+
+                b.Property<long>("BlockedTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("blocked_task_id");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer")
+                    .HasColumnName("type");
+
+                b.HasKey("BlockingTaskId", "BlockedTaskId")
+                    .HasName("pk_dependencies");
+
+                b.HasIndex("BlockedTaskId")
+                    .HasDatabaseName("ix_dependencies_blocked_task_id");
+
+                b.ToTable("dependencies");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.DueDatePause", b =>
             {
                 var id = b.Property<long>("Id")
@@ -2771,13 +3083,52 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("rank");
 
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
                 b.HasKey("PersonId", "TaskId")
                     .HasName("pk_my_task_places");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_my_task_places_section_id");
 
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_my_task_places_task_id");
 
                 b.ToTable("my_task_places");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskSection", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("Id")
+                    .HasName("pk_my_task_sections");
+
+                b.HasIndex("PersonId", "Position")
+                    .HasDatabaseName("ix_my_task_sections_person_id_position");
+
+                b.ToTable("my_task_sections");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
@@ -2797,6 +3148,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_project_tags_tag_id");
 
                 b.ToTable("project_tags");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.RelatedTask", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("RelatedId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("related_id");
+
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.HasKey("TaskId", "RelatedId")
+                    .HasName("pk_related_tasks");
+
+                b.HasIndex("Id")
+                    .IsUnique()
+                    .HasDatabaseName("ix_related_tasks_id");
+
+                b.HasIndex("RelatedId")
+                    .HasDatabaseName("ix_related_tasks_related_id");
+
+                b.ToTable("related_tasks");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.SubtaskSection", b =>
@@ -3109,6 +3490,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("section_id");
 
+                b.Property<DateOnly?>("StartDate")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(30)
@@ -3122,6 +3507,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("TriageTargetRemindedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("triage_target_reminded_at");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Repeat", "Hasana.Domain.Tasks.TaskItem.Repeat#Repeat", b1 =>
+                    {
+                        b1.Property<int>("Anchor")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_anchor");
+
+                        b1.Property<int>("Interval")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_interval");
+
+                        b1.Property<int>("Kind")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_kind");
+
+                        b1.Property<DateOnly>("ScheduledDate")
+                            .HasColumnType("date")
+                            .HasColumnName("repeat_scheduled_date");
+
+                        b1.Property<int>("Unit")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_unit");
+
+                        b1.PrimitiveCollection<int[]>("Weekdays")
+                            .IsRequired()
+                            .HasColumnType("integer[]")
+                            .HasColumnName("repeat_weekdays");
+                    });
 
                 b.HasKey("Id")
                     .HasName("pk_tasks");
@@ -3649,6 +4062,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityOverride", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_weekly_capacity_overrides_people_person_id");
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Author")
@@ -3894,6 +4319,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_comments_comment_id");
 
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_projects_project_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "Recipient")
                     .WithMany()
                     .HasForeignKey("RecipientId")
@@ -3920,6 +4351,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AsanaProject");
 
                 b.Navigation("Comment");
+
+                b.Navigation("Project");
 
                 b.Navigation("Recipient");
 
@@ -4014,6 +4447,39 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ImportLoad");
 
                 b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectActivity", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Actor")
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_activities_people_actor_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_activities_projects_project_id");
+
+                b.Navigation("Actor");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectDescriptionRevision", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.ProjectActivity", "Activity")
+                    .WithOne("Revision")
+                    .HasForeignKey("Hasana.Domain.Projects.ProjectDescriptionRevision", "ActivityId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_description_revisions_project_activities_activity_id");
+
+                b.Navigation("Activity");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.ProjectMember", b =>
@@ -4154,6 +4620,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.Deliverable", b =>
             {
+                b.HasOne("Hasana.Domain.Reviews.DeliverableKind", "Kind")
+                    .WithMany()
+                    .HasForeignKey("KindId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_deliverables_deliverable_kinds_kind_id");
+
                 b.HasOne("Hasana.Domain.Reviews.WorkReview", "Review")
                     .WithMany("Deliverables")
                     .HasForeignKey("ReviewId")
@@ -4167,7 +4639,21 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_deliverables_teams_team_id");
 
+                b.Navigation("Kind");
+
                 b.Navigation("Review");
+
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reviews.DeliverableKind", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deliverable_kinds_teams_team_id");
 
                 b.Navigation("Team");
             });
@@ -4223,12 +4709,20 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewType", b =>
             {
+                b.HasOne("Hasana.Domain.Reviews.DeliverableKind", "DeliverableKind")
+                    .WithMany()
+                    .HasForeignKey("DeliverableKindId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_review_types_deliverable_kinds_deliverable_kind_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_review_types_teams_team_id");
+
+                b.Navigation("DeliverableKind");
 
                 b.Navigation("Team");
             });
@@ -4266,6 +4760,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_saved_searches_people_owner_id");
+
+                b.Navigation("Owner");
+            });
+
         modelBuilder.Entity("Hasana.Domain.SignIn.AdminSignInLink", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -4300,6 +4806,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_custom_field_options_custom_fields_custom_field_id");
 
                 b.Navigation("CustomField");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.Dependency", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "BlockedTask")
+                    .WithMany()
+                    .HasForeignKey("BlockedTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_dependencies_tasks_blocked_task_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "BlockingTask")
+                    .WithMany()
+                    .HasForeignKey("BlockingTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_dependencies_tasks_blocking_task_id");
+
+                b.Navigation("BlockedTask");
+
+                b.Navigation("BlockingTask");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.DueDatePause", b =>
@@ -4353,6 +4880,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_my_task_places_people_person_id");
 
+                b.HasOne("Hasana.Domain.Tasks.MyTaskSection", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .HasConstraintName("fk_my_task_places_my_task_sections_section_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
                     .WithMany()
                     .HasForeignKey("TaskId")
@@ -4362,7 +4894,21 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Person");
 
+                b.Navigation("Section");
+
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskSection", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_my_task_sections_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
@@ -4384,6 +4930,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Project");
 
                 b.Navigation("Tag");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.RelatedTask", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Related")
+                    .WithMany()
+                    .HasForeignKey("RelatedId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_related_tasks_tasks_related_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_related_tasks_tasks_task_id");
+
+                b.Navigation("Related");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.SubtaskSection", b =>
@@ -4740,6 +5307,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Members");
 
                 b.Navigation("RequiredReviewers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.ProjectActivity", b =>
+            {
+                b.Navigation("Revision");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionRequest", b =>

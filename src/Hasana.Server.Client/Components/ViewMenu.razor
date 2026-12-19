@@ -1,0 +1,199 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Refusals
+@using Hasana.Application.Views
+@using Hasana.Domain.Views
+@using Hasana.Server.Client.Extensions
+@inject ISavedViewService Views
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="view-menu" class="flex flex-wrap items-center gap-2">
+    <DropdownMenu IsOpen="IsOpen" IsStartAligned="true" ButtonId="view-menu-toggle" ContentId="view-menu-list" ButtonIcon="IconName.ChevronDown" ButtonText="@(Active?.Name ?? Localizer["Views"])"
+                  IsTextShown="true" AriaLabel="@Localizer["Views"]" ContentClass="w-64 p-2" IsOpenChanged="ToggleAsync" ButtonContent="ButtonWords">
+        @if (_listed is { Count: 0 })
+        {
+            <p id="no-named-views" class="text-muted px-2 py-1 text-sm">@Localizer["NoNamedViews"]</p>
+        }
+        @foreach (ViewListing view in _listed ?? [])
+        {
+            @if (view.Id == Active?.Id)
+            {
+                <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="true" @onclick="PickActiveAsync">
+                    @ItemBody(view, true)
+                </button>
+            }
+            else
+            {
+                <a id="@($"view-item-{view.Id}")" class="btn btn-ghost btn-sm justify-start gap-2" href="@AddressOf(view.Id)" @onclick="CloseAsync">
+                    @ItemBody(view, false)
+                </a>
+            }
+        }
+    </DropdownMenu>
+    @if (Default?.CanSave == true)
+    {
+        <FormDialog Id="new-view" Title="@Localizer["SaveAsNewView"]" SubmitText="@Localizer["SaveView"]" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
+            <TextField Id="new-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
+        </FormDialog>
+        @if (Active is not null)
+        {
+            <MoreActionsMenu Id="view-actions" @bind-IsOpen="_isActionsOpen">
+                <FormDialog @key="_rename" Id="rename-view" Title="@Localizer["RenameView"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm w-full justify-start"
+                            Model="_rename" Send="RenameAsync" OnAccepted="RenamedAsync">
+                    <TextField Id="rename-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_rename.Name"/>
+                </FormDialog>
+                @if (!Active.IsDefault)
+                {
+                    <ActionButton Id="make-default-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
+                }
+                <ConfirmButton Id="delete-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteView"]" Title="@Localizer["DeleteView"]" OnConfirm="DeleteAsync">
+                    <Message>@Localizer.WithUserText("DeleteViewIntro", Active.Name)</Message>
+                </ConfirmButton>
+            </MoreActionsMenu>
+        }
+    }
+</div>
+@if (IsViewGone)
+{
+    <p id="view-gone" role="status" class="text-warning text-sm">@Localizer["ViewGoneNotice"]</p>
+}
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    private readonly NewViewForm _new = new();
+    private IReadOnlyList<ViewListing>? _listed;
+    private RenameViewForm _rename = new();
+    private long _createdId;
+    private bool _isActionsOpen;
+
+    /// <summary>The page the views belong to.</summary>
+    [Parameter, EditorRequired]
+    public SavedViewTarget Target { get; set; } = null!;
+
+    /// <summary>The page's default as the server holds it, which says whether the caller may change the views.</summary>
+    [Parameter]
+    public PageDefault? Default { get; set; }
+
+    /// <summary>The shared view the page shows; null for none.</summary>
+    [Parameter]
+    public SavedViewSummary? Active { get; set; }
+
+    /// <summary>What the page holds now.</summary>
+    [Parameter, EditorRequired]
+    public SavedViewSettings Current { get; set; } = null!;
+
+    /// <summary>Whether the address named a view that is gone.</summary>
+    [Parameter]
+    public bool IsViewGone { get; set; }
+
+    /// <summary>Gives the address of the page showing the view with an id.</summary>
+    [Parameter, EditorRequired]
+    public Func<long, string> AddressOf { get; set; } = null!;
+
+    /// <summary>Runs when the person picks the view the page already shows, which puts the page back as the view holds it.</summary>
+    [Parameter]
+    public EventCallback OnPickActive { get; set; }
+
+    /// <summary>Runs once the view the page showed is deleted.</summary>
+    [Parameter]
+    public EventCallback OnLeave { get; set; }
+
+    private bool IsOpen { get; set; }
+
+    private RenderFragment? ButtonWords => Active is { } active ? Typed(active.Name) : null;
+
+    private static RenderFragment Typed(string text) => @<UserText Text="@text"/>;
+
+    private RenderFragment ItemBody(ViewListing view, bool isActive) =>
+        @<text>
+            @if (isActive)
+            {
+                <Icon Name="IconName.Check" Class="size-4"/>
+            }
+            else
+            {
+                <span class="size-4"></span>
+            }
+            <span class="min-w-0 flex-1 truncate text-start"><UserText Text="@view.Name"/></span>
+            @if (view.IsDefault)
+            {
+                <span class="badge badge-sm">@Localizer["DefaultView"]</span>
+            }
+        </text>;
+
+    protected override void OnParametersSet()
+    {
+        if (Active is null || _rename.ViewId == Active.Id)
+            return;
+
+        _rename = new RenameViewForm { ViewId = Active.Id, Name = Active.Name };
+    }
+
+    private async Task ToggleAsync(bool isOpen)
+    {
+        IsOpen = isOpen;
+        if (!isOpen)
+            return;
+
+        try
+        {
+            _listed = (await Views.GetViewsAsync(Target, CancellationToken.None)).Views;
+        }
+        catch (RefusedException)
+        {
+            _listed = null;
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        IsOpen = false;
+        return Task.CompletedTask;
+    }
+
+    private Task PickActiveAsync()
+    {
+        IsOpen = false;
+        return OnPickActive.InvokeAsync();
+    }
+
+    private async Task CreateAsync(NewViewForm form)
+    {
+        form.Target = Target;
+        form.Settings = Current;
+        _createdId = await Views.CreateViewAsync(form, CancellationToken.None);
+    }
+
+    private Task CreatedAsync()
+    {
+        _new.Name = string.Empty;
+        Navigation.NavigateTo(AddressOf(_createdId));
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RenameAsync(RenameViewForm form)
+    {
+        form.Target = Target;
+        return Views.RenameViewAsync(form, CancellationToken.None);
+    }
+
+    private Task RenamedAsync()
+    {
+        _isActionsOpen = false;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task MakeDefaultAsync()
+    {
+        _isActionsOpen = false;
+        return ActAsync(() => Views.SetDefaultViewAsync(new ViewReference { Target = Target, ViewId = Active!.Id }, CancellationToken.None), shouldReload: false);
+    }
+
+    private async Task DeleteAsync()
+    {
+        _isActionsOpen = false;
+        await ActAsync(() => Views.DeleteViewAsync(new ViewReference { Target = Target, ViewId = Active!.Id }, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            await OnLeave.InvokeAsync();
+    }
+}

@@ -1,0 +1,128 @@
+using System.Globalization;
+using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Sections;
+using Hasana.Application.Settings;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class StartDateScreenTests : LocalisedContextBase
+{
+    private static readonly DateOnly START = new(2026, 12, 21);
+    private static readonly DateOnly DUE = new(2026, 12, 25);
+
+    public StartDateScreenTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+    }
+
+    [Theory]
+    [InlineData("en", "Start date")]
+    [InlineData("ar", "تاريخ البدء")]
+    public void The_task_pane_lets_an_editor_pick_the_start_date_and_shows_it_in_each_language(string code, string label)
+    {
+        UseLanguage(code);
+        Answer(Detail(canEditStartDate: true));
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+
+        Assert.Contains(label, pane.Markup);
+        Assert.Contains(START.ToString("d", CultureInfo.CurrentCulture), pane.Find("button#task-start-date").TextContent);
+        AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void A_reader_who_may_not_change_the_dates_sees_the_start_date_as_text()
+    {
+        Answer(Detail(canEditStartDate: false));
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+
+        Assert.Equal(START.ToString("d", CultureInfo.CurrentCulture), pane.Find("p#task-start-date").TextContent);
+        Assert.Empty(pane.FindAll("button#task-start-date"));
+    }
+
+    [Fact]
+    public void A_task_without_a_start_date_shows_none_to_a_reader_and_a_picker_only_to_an_editor()
+    {
+        Answer(Detail(canEditStartDate: false, hasStart: false));
+        Assert.Empty(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)).FindAll("#task-start-date"));
+
+        Answer(Detail(canEditStartDate: true, hasStart: false));
+        Assert.Single(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)).FindAll("button#task-start-date"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void The_project_list_shows_the_start_date_before_the_due_date(string code)
+    {
+        UseLanguage(code);
+        TaskRow row = new(1, "Task", WorkStatus.InProgress, 0, null, false, false, DUE, StartDate: START);
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            new ProjectDetail(1, "Release", ProjectKind.Delivery, ProjectVisibility.Public, 1, "Team", true, TaskFilter.All, 14, null, [new SectionView(null, null, [row])]));
+
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));
+
+        string text = page.Markup;
+        Assert.True(text.IndexOf(START.ToString("d", CultureInfo.CurrentCulture), StringComparison.Ordinal) < text.IndexOf(DUE.ToString("d", CultureInfo.CurrentCulture), StringComparison.Ordinal));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "set the Start date to")]
+    [InlineData("ar", "عيّن تاريخ البدء إلى")]
+    public void The_activity_sentence_writes_a_start_date_change_in_each_language(string code, string words)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
+            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com"), default, ActivityKind.StartDateChanged, null, "2026-12-21", null)));
+
+        Assert.Contains(words, sentence.Markup);
+        Assert.Contains(START.ToString("d", CultureInfo.CurrentCulture), sentence.Markup);
+    }
+
+    private void Answer(TaskDetail detail)
+    {
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), detail);
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
+    }
+
+    private static TaskDetail Detail(bool canEditStartDate, bool hasStart = true) => new(
+        Id: 1,
+        ProjectId: 1,
+        ProjectName: "Release",
+        ParentId: null,
+        Name: "Ship feature",
+        Description: string.Empty,
+        DescriptionHtml: string.Empty,
+        Status: WorkStatus.InProgress,
+        CanEdit: true,
+        SubtaskSections: [new SectionView(null, null, [])],
+        Assignee: null,
+        CanAssign: false,
+        Homes: [],
+        Fields: [],
+        Tags: [],
+        Followers: [],
+        IsFollowing: false,
+        CanAddToProject: false,
+        Dependencies: TaskDependencies.None,
+        DueDate: DUE,
+        StartDate: hasStart ? START : null,
+        CanEditStartDate: canEditStartDate);
+}

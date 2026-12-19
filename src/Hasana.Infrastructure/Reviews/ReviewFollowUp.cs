@@ -13,11 +13,12 @@ using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.MyWork;
+using Hasana.Infrastructure.Repeats;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, TimeProvider clock) : IReviewFollowUp
 {
     public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
@@ -46,6 +47,9 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();
         if (isReopened && (transition.Reviews.Work?.Deliverables.Any(deliverable => deliverable.PullRequest is not null) ?? false))
             await jobs.EnqueueAsync(new PullRequestRefresh(task.Id), cancellationToken);
+
+        if (!transition.PreviousStatus.IsClosed() && task.IsClosed)
+            await repeats.MakeNextAsync(task, cancellationToken);
     }
 
     public async Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken)
@@ -70,7 +74,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId));
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
             task.Place(new AssignmentPlacement(back.TeamId), clock.GetUtcNow());
-            task.EnterIntake(clock.GetUtcNow());
+            activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow()));
             return;
         }
 

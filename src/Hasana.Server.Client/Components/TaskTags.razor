@@ -23,18 +23,27 @@
         @if (CanPick)
         {
             <DropdownMenu @bind-IsOpen="_isPicking" ButtonId="add-tag-button" ContentId="tag-choices" ButtonIcon="IconName.Plus" ButtonText="@Localizer["AddTag"]"
-                          IsTextShown="true" IsStartAligned="true" AriaLabel="@Localizer["AddTag"]" ContentClass="w-64 max-w-full max-h-80 overflow-y-auto p-1">
+                          IsTextShown="true" IsStartAligned="true" AriaLabel="@Localizer["AddTag"]" ContentClass="picker-menu tag-menu">
                 @foreach (TagSummary tag in Unpicked)
                 {
-                    <button @key="tag.Id" id="@($"add-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-sm justify-start" @onclick="() => PickAsync(tag.Id)">
+                    <button @key="tag.Id" id="@($"add-tag-{tag.Id}")" type="button" class="picker-option" @onclick="() => PickAsync(tag.Id)">
                         <TagChip Name="@tag.Name" Colour="tag.Colour"/>
                     </button>
                 }
-                @if (_choices!.NewTagProject is { } project)
+                @if (_choices!.NewTagProject is not null)
                 {
-                    <FormDialog Id="new-tag" Title="@Localizer["AddNewTagTo", project.Name]" SubmitText="@Localizer["AddTag"]" ButtonClass="btn-ghost btn-sm h-auto justify-start text-start"
-                                Model="_new" Send="AddNewAsync" OnAccepted="AddedAsync">
-                        <TextField Id="new-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
+                    @if (Unpicked.Any())
+                    {
+                        <hr class="picker-divider"/>
+                    }
+                    <FormDialog Id="new-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" ButtonClass="btn-ghost btn-sm picker-option" Model="_new" Send="AddNewAsync" OnAccepted="AddedAsync">
+                        <ButtonContent>
+                            <Icon Name="IconName.Plus" Class="size-4 shrink-0"/>
+                            <span>@Localizer["AddNew"]</span>
+                        </ButtonContent>
+                        <ChildContent>
+                            <TextField Id="new-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
+                        </ChildContent>
                     </FormDialog>
                 }
             </DropdownMenu>

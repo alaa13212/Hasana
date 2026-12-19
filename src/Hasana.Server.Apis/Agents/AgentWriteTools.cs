@@ -11,7 +11,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 {
     [McpServerTool(Name = "create_task", Title = "Create a task", UseStructuredContent = true)]
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
-                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
+                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. Give dueDate, and a startDate on or before it, to plan the dates as the app does; give repeat (a kind such as Weekly with weekdays, or Monthly with an interval) to make the task repeat from its dueDate, which a repeat needs. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
                  "under the size limit and the malware scan of the app.")]
     public async Task<CreatedItem> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => new(await writer.CreateTaskAsync(task, cancellationToken));
 
@@ -24,14 +24,26 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task MoveSubtaskAsync(AgentSubtaskMove move, CancellationToken cancellationToken) => writer.MoveSubtaskAsync(move, cancellationToken);
 
     [McpServerTool(Name = "update_task", Title = "Update a task")]
-    [Description("Changes a task's name, description, assignee, section, tags and custom field values; what you leave out stays. " +
+    [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it) and Related tasks; what you leave out stays. " +
+                 "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
                  "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 
+    [McpServerTool(Name = "update_project", Title = "Update a project")]
+    [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told. " +
+                 "It needs previousDescription, the description get_project gave: a change by someone else since is refused.")]
+    public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) => writer.UpdateProjectAsync(update, cancellationToken);
+
     [McpServerTool(Name = "change_due_date", Title = "Change the due date")]
     [Description("Changes a task's Due date, or clears it with no dueDate, with an optional preset reason and text.")]
     public Task ChangeDueDateAsync(ChangeDueDateForm dueDate, CancellationToken cancellationToken) => writer.ChangeDueDateAsync(dueDate, cancellationToken);
+
+    [McpServerTool(Name = "change_dependencies", Title = "Change a task's dependencies")]
+    [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +
+                 "and, in add, a type: FinishToStart by default, StartToStart, FinishToFinish or StartToFinish; adding a link the two tasks already have changes its type. A circle is refused as dependency-cycle and more than 30 dependencies and dependents together as dependency-limit-reached. " +
+                 "Both tasks must be readable, and one of them changeable.")]
+    public Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) => writer.ChangeDependenciesAsync(change, cancellationToken);
 
     [McpServerTool(Name = "set_completed", Title = "Complete or reopen a task")]
     [Description("Marks a task Done, or puts it back to To do with isCompleted false; a status a review or decision sets is refused.")]

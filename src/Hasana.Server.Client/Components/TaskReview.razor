@@ -42,6 +42,10 @@
                 {
                     <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable"/>
                 }
+                @if (deliverable.Kind is { } kind)
+                {
+                    <DeliverableKindLine Id="@($"deliverable-kind-{deliverable.Id}")" Kind="kind" Link="@deliverable.Link"/>
+                }
                 @if (deliverable.PullRequest is not null)
                 {
                     <PullRequestLine Deliverable="deliverable"/>
@@ -149,7 +153,16 @@
                         }
                     </div>
                 }
-                @if (deliverable.CanResubmit)
+                @if (deliverable is { CanResubmit: true, Kind.Carries: DeliverableCarries.Link })
+                {
+                    ResubmitForm resubmitForm = ResubmitFormFor(deliverable);
+                    <FormDialog Id="@($"resubmit-review-dialog-{deliverable.Id}")" Title="@Localizer["ResubmitReview"]" ButtonIcon="IconName.Checks" ButtonClass="@($"{ActionClass} btn-sm self-start")"
+                                Model="resubmitForm" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                        <TextField Id="@($"resubmit-link-{deliverable.Id}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                                   MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
+                    </FormDialog>
+                }
+                else if (deliverable.CanResubmit)
                 {
                     <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="@($"{ActionClass} btn-sm self-start")" Text="@Localizer["ResubmitReview"]"
                                   OnClick="() => ResubmitAsync(deliverable.Id)"/>
@@ -158,11 +171,12 @@
         }
 
         <RefusalAlert Refusal="Refusal"/>
+        <StatusGuard @ref="_statusGuard" OnApproved="SetStatusAsync"/>
         @if (IsChoosingAfterRejection)
         {
             <div class="flex flex-wrap items-center gap-2">
-                <ActionButton Id="close-rejected" Class="btn-error btn-sm" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(WorkStatus.Rejected)"/>
-                <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => SetStatusAsync(WorkStatus.InProgress)"/>
+                <ActionButton Id="close-rejected" Class="btn-error btn-sm" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(StatusRequest.From(Detail, WorkStatus.Rejected))"/>
+                <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => _statusGuard.RequestAsync(StatusRequest.From(Detail, WorkStatus.InProgress))"/>
             </div>
         }
         <div class="flex flex-wrap items-center gap-2">
@@ -188,6 +202,8 @@
     private readonly Dictionary<long, RouteDeliverableForm> _routeForms = new();
     private readonly Dictionary<long, HandReviewForm> _handForms = new();
     private readonly Dictionary<long, DeclineReviewForm> _declineForms = new();
+    private StatusGuard _statusGuard = null!;
+    private readonly Dictionary<long, ResubmitForm> _resubmitForms = new();
     private ReviewRequestOptions _options = new([], [], []);
     private readonly LiveGuard<string> _guard = new();
 
@@ -254,6 +270,7 @@
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
             DueDate = deliverable.DueDate,
+            Link = deliverable.Link,
             PullRequestUrl = deliverable.PullRequest is { } pull && deliverable.Reviewers.Count == 0 && deliverable.Team is null ? pull.Url : string.Empty,
         }).ToList();
         if (_guard.ShouldFill(Print(standing), Print(_request.Deliverables)))
@@ -321,11 +338,21 @@
         return OnChanged.InvokeAsync();
     }
 
-    private Task SetStatusAsync(WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = Detail.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private Task CancelAsync() => ActAsync(() => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
 
     private Task ResubmitAsync(long deliverableId) =>
         ActAsync(() => Reviews.ResubmitAsync(new ResubmitForm { TaskId = Detail.Id, DeliverableId = deliverableId }, CancellationToken.None));
+
+    private Task ResubmitAsync(long deliverableId, ResubmitForm form)
+    {
+        form.TaskId = Detail.Id;
+        form.DeliverableId = deliverableId;
+        return Reviews.ResubmitAsync(form, CancellationToken.None);
+    }
+
+    private ResubmitForm ResubmitFormFor(DeliverableView deliverable) =>
+        _resubmitForms.TryGetValue(deliverable.Id, out ResubmitForm? form) ? form : _resubmitForms[deliverable.Id] = new ResubmitForm { Link = deliverable.Link };
 }

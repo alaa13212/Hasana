@@ -1,0 +1,162 @@
+using Hasana.Application.LiveUpdates;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Repeats;
+
+/// <summary>Copies a task with its subtasks at every depth, and what each carries, into new rows of the open change.</summary>
+internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, CopyPlan plan)
+{
+    private readonly Dictionary<long, TaskItem> _copies = new();
+    private readonly Dictionary<(long ProjectId, long? SectionId), int> _nextPlaces = new();
+
+    /// <summary>The copies made so far, the task's first.</summary>
+    public IEnumerable<TaskItem> Copies => _copies.Values;
+
+    /// <summary>Adds the copies and everything they carry and answers the copy of the task, which has no Repeat yet.</summary>
+    public async Task<TaskItem> MakeAsync(CancellationToken cancellationToken)
+    {
+        IQueryable<long> treeIds = TreeIds();
+        List<TaskItem> originals = await db.Tasks.AsNoTracking().Where(task => treeIds.Contains(task.Id)).ToListAsync(cancellationToken);
+        Dictionary<long, List<long>> above = (await db.TaskAncestors.AsNoTracking().Where(link => treeIds.Contains(link.TaskId)).ToListAsync(cancellationToken))
+            .GroupBy(link => link.TaskId).ToDictionary(group => group.Key, group => group.Select(link => link.AncestorId).ToList());
+        foreach (TaskItem original in originals.OrderBy(task => above.GetValueOrDefault(task.Id)?.Count ?? 0))
+            _copies[original.Id] = Copy(original, above.GetValueOrDefault(original.Id) ?? []);
+
+        db.Tasks.AddRange(_copies.Values);
+        await CopySectionsAsync(treeIds, cancellationToken);
+        await CopyHomesAsync(treeIds, cancellationToken);
+        await CarryAsync(db.TaskFieldValues.Where(value => treeIds.Contains(value.TaskId)), CopyOf);
+        await CarryAsync(db.TaskTags.Where(tag => treeIds.Contains(tag.TaskId)), CopyOf);
+        await CarryAsync(db.TaskFollowers.Where(follower => treeIds.Contains(follower.TaskId)), CopyOf);
+        await CarryAsync(db.Attachments.Where(attachment => treeIds.Contains(attachment.TaskId) && attachment.CommentId == null && attachment.ReviewRoundId == null
+                                                            && attachment.DecisionRoundId == null && !attachment.IsDraft), CopyOf);
+        await RecordCreationsAsync(originals, cancellationToken);
+        return _copies[plan.Task.Id];
+
+        async Task CarryAsync<T>(IQueryable<T> rows, Func<T, TaskItem, T> copyOf) where T : class, ITaskScoped
+        {
+            foreach (T row in await rows.AsNoTracking().ToListAsync(cancellationToken))
+                db.Add(copyOf(row, _copies[row.TaskId]));
+        }
+    }
+
+    private static TaskFieldValue CopyOf(TaskFieldValue value, TaskItem copy) =>
+        new() { Task = copy, CustomFieldId = value.CustomFieldId, Text = value.Text, Number = value.Number, OptionId = value.OptionId, SearchText = value.SearchText };
+
+    private static TaskTag CopyOf(TaskTag tag, TaskItem copy) => new() { Task = copy, TagId = tag.TagId };
+
+    private static TaskFollower CopyOf(TaskFollower follower, TaskItem copy) => new() { Task = copy, PersonId = follower.PersonId };
+
+    private static Attachment CopyOf(Attachment attachment, TaskItem copy) => new()
+    {
+        Task = copy,
+        Name = attachment.Name,
+        Url = attachment.Url,
+        StorageKey = attachment.StorageKey,
+        Size = attachment.Size,
+        Scan = attachment.Scan,
+        AddedById = attachment.AddedById,
+        AddedAt = attachment.AddedAt,
+        SearchText = attachment.SearchText,
+    };
+
+    /// <summary>The ids of the task and every subtask below it.</summary>
+    private IQueryable<long> TreeIds()
+    {
+        long taskId = plan.Task.Id;
+        return db.TaskAncestors.Where(link => link.AncestorId == taskId).Select(link => link.TaskId).Concat(db.Tasks.Where(task => task.Id == taskId).Select(task => task.Id));
+    }
+
+    private TaskItem Copy(TaskItem original, List<long> aboveIds)
+    {
+        TaskItem copy = original.CopyShiftedBy(plan.Days, plan.Now);
+        copy.Position = original.Position;
+        if (original.ParentId is { } parentId && _copies.TryGetValue(parentId, out TaskItem? parent))
+            copy.Parent = parent;
+        else
+            copy.ParentId = original.ParentId;
+
+        copy.Ancestors = aboveIds.Select(id => _copies.TryGetValue(id, out TaskItem? above) ? new TaskAncestor { Ancestor = above } : new TaskAncestor { AncestorId = id }).ToList();
+        return copy;
+    }
+
+    private async Task CopySectionsAsync(IQueryable<long> treeIds, CancellationToken cancellationToken)
+    {
+        List<SubtaskSection> sections = await db.SubtaskSections.AsNoTracking().Where(section => treeIds.Contains(section.TaskId)).ToListAsync(cancellationToken);
+        Dictionary<long, SubtaskSection> copied = sections.ToDictionary(section => section.Id, section => new SubtaskSection { Task = _copies[section.TaskId], Name = section.Name, Position = section.Position });
+        db.SubtaskSections.AddRange(copied.Values);
+        List<TaskItem> sectioned = await db.Tasks.AsNoTracking().Where(task => treeIds.Contains(task.Id) && task.SectionId != null).ToListAsync(cancellationToken);
+        foreach (TaskItem original in sectioned)
+        {
+            if (copied.TryGetValue(original.SectionId!.Value, out SubtaskSection? section))
+                _copies[original.Id].Section = section;
+            else
+                _copies[original.Id].SectionId = original.SectionId;
+        }
+
+        await MakeRoomAmongSiblingsAsync(cancellationToken);
+    }
+
+    /// <summary>Makes the place of a subtask that repeats free among its siblings for its copy.</summary>
+    private async Task MakeRoomAmongSiblingsAsync(CancellationToken cancellationToken)
+    {
+        TaskItem task = plan.Task;
+        if (task.ParentId is not { } parentId)
+            return;
+
+        IQueryable<TaskItem> siblings = db.Tasks.IgnoreQueryFilters().Where(other => other.ParentId == parentId && other.SectionId == task.SectionId && other.Position >= task.Position);
+        await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(siblings, setters => setters.SetProperty(other => other.Position, other => other.Position + 1), [new LiveItem(LiveItemKind.Task, parentId)]), cancellationToken);
+    }
+
+    /// <summary>Gives the copies the Homes of the originals: the copy of the task sits just above it, and each other copy comes last in its section.</summary>
+    private async Task CopyHomesAsync(IQueryable<long> treeIds, CancellationToken cancellationToken)
+    {
+        List<TaskHome> homes = await db.TaskHomes.AsNoTracking().Where(home => treeIds.Contains(home.TaskId)).ToListAsync(cancellationToken);
+        foreach (TaskHome home in homes)
+        {
+            TaskHome copied = new() { Task = _copies[home.TaskId], ProjectId = home.ProjectId, SectionId = home.SectionId, Position = home.Position };
+            if (home.TaskId == plan.Task.Id)
+                await MakeRoomAsync(home, cancellationToken);
+            else
+                copied.Position = await NextPlaceAsync(home, cancellationToken);
+
+            db.TaskHomes.Add(copied);
+        }
+    }
+
+    private async Task MakeRoomAsync(TaskHome home, CancellationToken cancellationToken)
+    {
+        IQueryable<TaskHome> below = db.TaskHomes.IgnoreQueryFilters().Where(other => other.ProjectId == home.ProjectId && other.SectionId == home.SectionId && other.Position >= home.Position);
+        await changes.UpdateInBulkAsync(new BulkUpdate<TaskHome>(below, setters => setters.SetProperty(other => other.Position, other => other.Position + 1), [new LiveItem(LiveItemKind.Project, home.ProjectId)]), cancellationToken);
+    }
+
+    private async Task<int> NextPlaceAsync(TaskHome home, CancellationToken cancellationToken)
+    {
+        (long, long?) section = (home.ProjectId, home.SectionId);
+        if (!_nextPlaces.TryGetValue(section, out int place))
+            place = await db.SectionsOfProject(home.ProjectId).NextPlaceAsync(home.SectionId, cancellationToken);
+
+        _nextPlaces[section] = place + 1;
+        return place;
+    }
+
+    private async Task RecordCreationsAsync(IReadOnlyList<TaskItem> originals, CancellationToken cancellationToken)
+    {
+        long[] ids = originals.Select(original => original.Id).ToArray();
+        Dictionary<long, TaskActivity> creations = (await db.TaskActivities.AsNoTracking()
+                .Where(entry => ids.Contains(entry.TaskId) && (entry.Kind == ActivityKind.Created || entry.Kind == ActivityKind.CreatedByRepeat)).ToListAsync(cancellationToken))
+            .GroupBy(entry => entry.TaskId).ToDictionary(group => group.Key, group => group.OrderBy(entry => entry.Id).First());
+        foreach (TaskItem original in originals)
+        {
+            TaskActivity entry = activity.Record(_copies[original.Id], new ActivityChange(ActivityKind.CreatedByRepeat, To: original.Name, TargetId: original.Id));
+            if (creations.TryGetValue(original.Id, out TaskActivity? creation))
+                (entry.ActorId, entry.IsByAgent) = (creation.ActorId, creation.IsByAgent);
+        }
+    }
+}

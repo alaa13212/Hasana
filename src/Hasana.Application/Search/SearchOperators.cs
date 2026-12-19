@@ -40,6 +40,8 @@ public static class SearchOperators
         [SearchOperator.Section] = new(FilterField.Section, FilterValueType.Section),
         [SearchOperator.Tag] = new(FilterField.Tag, FilterValueType.Tag),
         [SearchOperator.Due] = new(FilterField.DueDate, null),
+        [SearchOperator.Start] = new(FilterField.StartDate, null),
+        [SearchOperator.Related] = new(FilterField.RelatedTo, FilterValueType.Task),
     };
 
     private static readonly Dictionary<string, RelativeDay> PERIODS = new()
@@ -83,11 +85,11 @@ public static class SearchOperators
     /// <summary>What the value of <paramref name="searchOperator" /> names, or null when it is one of <see cref="StaticValuesOf" />.</summary>
     public static FilterValueType? NamedTypeOf(SearchOperator searchOperator) => KINDS.TryGetValue(searchOperator, out OperatorKind kind) ? kind.Named : null;
 
-    /// <summary>The values that need no lookup: those of <see cref="SearchOperator.Is" /> and <see cref="SearchOperator.Due" />, and <see cref="FilterValues.ME" /> for people and teams.</summary>
+    /// <summary>The values that need no lookup: those of <see cref="SearchOperator.Is" />, <see cref="SearchOperator.Due" /> and <see cref="SearchOperator.Start" />, and <see cref="FilterValues.ME" /> for people and teams.</summary>
     public static IReadOnlyList<string> StaticValuesOf(SearchOperator searchOperator) => searchOperator switch
     {
         SearchOperator.Is => STATUS_CONDITIONS.Keys.ToList(),
-        SearchOperator.Due => PERIODS.Keys.ToList(),
+        SearchOperator.Due or SearchOperator.Start => PERIODS.Keys.ToList(),
         _ when NamedTypeOf(searchOperator) is FilterValueType.Person or FilterValueType.Team => [FilterValues.ME],
         _ => [],
     };
@@ -98,7 +100,7 @@ public static class SearchOperators
         if (condition.Field == FilterField.Status)
             return STATUS_CONDITIONS.Keys.FirstOrDefault(value => IsSame(StatusCondition(value)!, condition));
 
-        if (condition.Field != FilterField.DueDate || condition.Operator != FilterOperator.Is || condition.Date is not { } date)
+        if (condition.Field is not (FilterField.DueDate or FilterField.StartDate) || condition.Operator != FilterOperator.Is || condition.Date is not { } date)
             return null;
 
         return date.Kind switch
@@ -110,7 +112,7 @@ public static class SearchOperators
         };
     }
 
-    /// <summary>The period a static value of <see cref="SearchOperator.Due" /> names; null for any other.</summary>
+    /// <summary>The period a static value of a date operator names; null for any other.</summary>
     public static RelativeDay? PeriodOf(string value) => PERIODS.TryGetValue(value.ToLowerInvariant(), out RelativeDay period) ? period : null;
 
     /// <summary>The operators with their values found in <paramref name="text" />, in order; a value may be quoted to hold spaces.</summary>
@@ -151,13 +153,13 @@ public static class SearchOperators
         if (searchOperator == SearchOperator.Is)
             return StatusCondition(text);
 
-        if (searchOperator == SearchOperator.Due)
-            return DueCondition(text);
+        if (searchOperator is SearchOperator.Due or SearchOperator.Start)
+            return DateCondition(FieldOf(searchOperator)!.Value, text);
 
         return text == FilterValues.ME && NamedTypeOf(searchOperator) is FilterValueType.Person or FilterValueType.Team ? NamedCondition(searchOperator, FilterValues.ME) : null;
     }
 
-    /// <summary>The condition for the person, team, project, section or tag with <paramref name="id" />.</summary>
+    /// <summary>The condition for the person, team, project, section, tag or task with <paramref name="id" />.</summary>
     public static FilterCondition ConditionOf(SearchOperator searchOperator, long id) => NamedCondition(searchOperator, id.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>Splits <paramref name="text" /> into its words and the conditions of every operator whose value needs no lookup; any other stays in the words.</summary>
@@ -210,10 +212,10 @@ public static class SearchOperators
 
     private static FilterCondition? StatusCondition(string value) => STATUS_CONDITIONS.TryGetValue(value, out Func<FilterCondition>? make) ? make() : null;
 
-    private static FilterCondition? DueCondition(string value)
+    private static FilterCondition? DateCondition(FilterField field, string value)
     {
         FilterDate? date = DateOf(value);
-        return date is null ? null : new FilterCondition { Field = FilterField.DueDate, Operator = FilterOperator.Is, Date = date };
+        return date is null ? null : new FilterCondition { Field = field, Operator = FilterOperator.Is, Date = date };
     }
 
     private static FilterDate? DateOf(string value)

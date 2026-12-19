@@ -2,6 +2,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -10,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -24,6 +25,15 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
 
             if (task.RequestToTeamId is { } teamId)
                 await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
+
+            if (task.DueDate is not null)
+                await tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = id, DueDate = task.DueDate }, cancellationToken);
+
+            if (task.StartDate is not null)
+                await tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = id, Date = task.StartDate }, cancellationToken);
+
+            if (task.Repeat?.Kind is not null)
+                await tasks.ChangeRepeatAsync(task.Repeat.ToForm(id), cancellationToken);
 
             AttachmentPlace place = new() { TaskId = id };
             await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
@@ -91,13 +101,30 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             if (move is not null)
                 await homes.MoveTaskAsync(move, cancellationToken);
 
+            if (update.Repeat is { } repeat)
+                await tasks.ChangeRepeatAsync(repeat.ToForm(task.Id), cancellationToken);
+
             await ChangeTagsAsync(task, update, cancellationToken);
+            await ChangeRelatedAsync(task.Id, update, cancellationToken);
             foreach (SetFieldValueForm value in values)
                 await fields.SetFieldValueAsync(value, cancellationToken);
         }, cancellationToken);
     }
 
+    public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) =>
+        overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = update.Description, PreviousDescription = update.PreviousDescription }, cancellationToken);
+
     public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
+
+    public Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) =>
+        changes.ChangeTogetherAsync(async () =>
+        {
+            foreach (AgentDependencyLink link in change.Remove ?? [])
+                await dependencies.RemoveDependencyAsync(link.FormFor(change.TaskId), cancellationToken);
+
+            foreach (AgentDependencyLink link in change.Add ?? [])
+                await dependencies.SetDependencyAsync(link.FormFor(change.TaskId), cancellationToken);
+        }, cancellationToken);
 
     public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) =>
         tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = isCompleted ? WorkStatus.Done : WorkStatus.ToDo }, cancellationToken);
@@ -207,6 +234,15 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             else
                 throw new RefusedException(Refusal.UnknownTag);
         }
+    }
+
+    private async Task ChangeRelatedAsync(long taskId, AgentTaskUpdate update, CancellationToken cancellationToken)
+    {
+        foreach (long linkId in update.RemoveRelatedLinkIds ?? [])
+            await related.UnrelateAsync(new UnrelateTaskForm { TaskId = taskId, LinkId = linkId }, cancellationToken);
+
+        foreach (long relatedId in update.AddRelatedTaskIds ?? [])
+            await related.RelateAsync(new RelateTaskForm { TaskId = taskId, RelatedId = relatedId }, cancellationToken);
     }
 
     private sealed record Neighbour(long Id, bool IsAfter);

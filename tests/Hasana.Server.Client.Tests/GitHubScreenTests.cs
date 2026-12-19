@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.GitHub;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Components;
@@ -12,6 +13,8 @@ namespace Hasana.Server.Client.Tests;
 public sealed class GitHubScreenTests : LocalisedContextBase
 {
     private const string URL = "https://github.com/alnoor/site/pull/7";
+
+    private static readonly DeliverableKindView GITHUB_KIND = new(2, 1, "Art", "GitHub pull request", DeliverableCarries.PullRequest, string.Empty, DeliverableIcon.PullRequest, true, true);
 
     private static readonly GitHubSettings CONNECTED = new(new ConnectedGitHubApp("https://github.com", 4242, "hasana-alnoor",
         "https://github.com/apps/hasana-alnoor/installations/new", false), "https://hasana.alnoor.example/github/webhooks");
@@ -56,16 +59,31 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], []));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], Kinds: [GITHUB_KIND]));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
+        Assert.Empty(ask.FindAll("#review-pull-request-0"));
+        ask.Find("#review-kind-0").Change(ask.FindAll("#review-kind-0 option").Single(option => option.TextContent.Contains("GitHub", StringComparison.Ordinal)).GetAttribute("value"));
+        Assert.Empty(ask.FindAll("#review-link-0"));
         ask.Find("#review-pull-request-0").Change(URL);
 
         Assert.Empty(ask.FindAll("#review-rule-0"));
         ask.Find("#request-approval-form").Submit();
         DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables);
-        Assert.Equal((URL, 0), (sent.PullRequestUrl, sent.ReviewerIds.Count));
+        Assert.Equal((URL, 0, GITHUB_KIND.Id), (sent.PullRequestUrl, sent.ReviewerIds.Count, sent.KindId));
         AssertFitsAPhone(ask);
+    }
+
+    [Fact]
+    public void A_team_without_the_GitHub_kind_is_offered_no_pull_request_deliverable()
+    {
+        UseLanguage("en");
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], []));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+
+        Assert.Empty(ask.FindAll("#review-kind-0"));
+        Assert.Empty(ask.FindAll("#review-pull-request-0"));
     }
 
     [Theory]

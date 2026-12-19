@@ -22,7 +22,14 @@ _Avoid_: Preference, config
 The record of every organisation setting change or team policy change: who changed which setting or policy, from what, to what and when; each entry keeps the values it recorded.
 
 **Member capacity**:
-The number of open tasks a member carries before triage shows them as full; an organisation setting, 6 by default.
+The number of open tasks a member carries before triage shows them as full; an organisation setting, 6 by default. Unrelated to Weekly capacity.
+
+**Weekly capacity**:
+The most a member should carry in one week on a Workload, in tasks or in the sum of one number field name; an organisation default per measure (6 tasks a week by default) that workspace admins, or a lead of any team the member is in, may set otherwise for that member.
+_Avoid_: Workload capacity, capacity on its own
+
+**Workload**:
+A view of members by week showing each member's dated, assigned, open tasks against their Weekly capacity, opened on a team or a portfolio; it counts all of a member's dated tasks, those outside the view as other work and those the viewer may not read without detail.
 
 **Backlog completion window**:
 How many days of completed work a Backlog shows by default; an organisation setting, 14 days by default.
@@ -163,7 +170,14 @@ How many Working days a team aims to triage an Intake item within, 2 working day
 ## Tasks
 
 **Delivery project**:
-A project, owned by one team, whose List view shows every task by default; the kind of project that has an end.
+A project, owned by one team, whose List view shows every task by default; the kind of project that has an end. It may have a start date and a Target finish, and owns any Milestones. Whoever works on the owning team's projects marks it completed at any time, its open tasks staying open, and may reopen it.
+
+**Target finish**:
+The day a Delivery project is planned to end, optional, set and changed by whoever works on the owning team's projects. The first one set is kept beside it once it moves, and no reason is asked. The project is late once it has passed while the project is not completed.
+_Avoid_: Project due date
+
+**Milestone**:
+A task marked as a point a Delivery project reaches, with a date once one is set and never a Start date; any task may be marked one and back by whoever may change it, so long as its owning project is a Delivery project, and it may still be listed in other projects. A new milestone belongs to the owning project's team without landing in its Intake and may name one of its people; a task marked a milestone keeps its assignment. It is reached by completing it, a Work review included. Its date is not a Due date commitment: it keeps no original, asks no reason, never pauses, and is late once passed. A Filter treats its date as a Due date and a passed open milestone as Late.
 
 **Backlog**:
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
@@ -179,7 +193,7 @@ _Avoid_: Resolved task
 The statuses in which a task can go many ways: In review, Awaiting decision, Changes requested, Review rejected, Approved and Rejected. A task in To do, In progress or Done is on the simple path, between open and Done.
 
 **Completion checkbox**:
-The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path it offers every status, and the click alone changes nothing. A task with a Work review is always treated so, and offers no status only a review gives.
+The round control on a task's row and beside its name in the Task pane that shows its status by icon, fill and colour. On the simple path one click marks the task Done, or back to To do; on the review path, and on any task with a Work review, it only shows the status, which changes through the review and decision actions. A task's status is set by hand only to To do, In progress or Done, and only while the task has no open review or Decision request, except that Done is also set while only requests that are not Required are open, and withdraws them. A task a review closed as Approved or Rejected is not reopened by hand: asking a new round of its Work review does.
 
 **Done group**:
 The view option that gathers every completed task of a project's sections into one group at the end, instead of leaving each in its section.
@@ -196,12 +210,69 @@ _Avoid_: Hidden project, restricted project
 A person added to a Private project, as it is created or later, by someone who works on its owning team's projects, so that people outside that team may read the project and its tasks; a project member may read but not change it.
 _Avoid_: Collaborator, guest (a guest is a team role)
 
+**Portfolio**:
+A named collection of projects and other portfolios, created for one team by its lead or a lead above and changed by whoever works on that team's projects; Public or Private as a project is, and workspace admins read every one. A project or portfolio may sit in many portfolios, at any depth but never inside itself, and being listed in one grants nothing on it. Items a reader may not read are left out of its rows and totals and named only in its Access request banner.
+_Avoid_: Program, folder
+
+**Access request**:
+A reader's request, from a portfolio's banner of items they may not read, to be added as a Project member or Portfolio member of one of them; the banner names each such item only as a private project or portfolio of its owning team. The request goes to that team's own lead and Dispatchers, the first of whom grants or declines it with an optional reason, and the requester is told either way.
+_Avoid_: Share request, permission request
+
+**Portfolio member**:
+A person added to a Private portfolio by whoever may change it, so that people outside its owning team may read it; a portfolio member may read but not change it, and reads none of the projects in it by that alone.
+_Avoid_: Portfolio viewer, collaborator
+
+**Portfolio field**:
+A Text, Number or Dropdown field that belongs to one portfolio, with a value per project or portfolio in it set by whoever may change the portfolio; the same project may hold different values in different portfolios.
+_Avoid_: Custom field (that belongs to a project and is valued per task)
+
+**Project owner**:
+The one person a project may name as answerable for its Status updates, its creator by default; whoever works on the owning team's projects names them from among those people, and a Departure that takes them out of that group clears it. A Delivery project with no owner sends its Status update reminders to the owning team's own lead and Dispatchers.
+_Avoid_: Project lead, project manager
+
+**Status update**:
+A Delivery project's report of how it is going, posted by whoever works on the owning team's projects: one of On track, At risk, Off track, On hold, Complete or Dropped, a title, two Rich text parts (current progress and what's next), and the project's task and milestone progress frozen as it was when posted. Whoever may post one edits or deletes any of them; an edit keeps the frozen progress and posting date and shows the update as Edited. Whoever may read the project reads its updates and comments on them. A Delivery project completes only with a Complete update. A Backlog posts none and shows its Backlog health instead.
+_Avoid_: Status report, check-in
+
+**Status cadence**:
+How often a Delivery project owes a Status update: weekly, every 2 weeks (the default), monthly or off, in calendar weeks and months, chosen per project by whoever works on the owning team's projects. An update is due on the last Working day of each period, any update posted in the period counting, and the Project owner is reminded in the Inbox that morning. A last status of On hold, Complete or Dropped stops the cadence until a later update.
+
+**Status late**:
+A Delivery project whose Status update is past its due day: its last status still shows, with its date and a late mark, wherever the project's status shows, until an update is posted, and the owning team's own lead and Dispatchers (or the nearest ancestor lead if it has none) are told once.
+
+**Backlog health**:
+What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window.
+
+**Overview**:
+A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; a Delivery project adds its dates, Milestones and Status updates, a Backlog its Backlog health. Whoever may save the project's default view may make Overview the tab the project opens on.
+_Avoid_: Project home, project brief
+
+**Project activity**:
+A project's record of its own changes, shown on its Overview newest first, the latest 10 with Show all, to whoever may read the project: its dates moved, completed and reopened, Status updates posted and deleted, milestones marked, unmarked, moved and reached, Project owner, Project roles, Project description and Key resources changed, Status cadence, auto-shift, Visibility and Review rules changed, and Recorded decisions recorded, withdrawn, reinstated and superseded, each with who and when. Portfolios keep no such record.
+_Avoid_: Project log, project feed
+
+**Project description**:
+Rich text on a project's Overview saying what the project is for, changed by whoever works on the owning team's projects; its changes are kept as a task description's are.
+_Avoid_: Project brief
+
+**Project role**:
+A person named on a project's Overview with a label of free text, such as "Designer", the Project owner always first; whoever works on the owning team's projects names anyone who may read the project, and the role goes when that person may no longer read it. A role grants nothing.
+_Avoid_: Project member (that grants reading a Private project), project team
+
+**Key resource**:
+An Attachment on a project, shown on its Overview, added and taken off by whoever works on the owning team's projects.
+_Avoid_: Project file, project link
+
+**Project settings**:
+A project's page, opened from its More actions menu, holding its Review rules, Custom fields and Tags, Status cadence, Visibility and Delete; every reader of the project opens it and changes only what their own rights allow. What a project shows, such as its name, dates, Project owner and Project members, is changed where it shows.
+_Avoid_: Project options
+
 **Pinned project**:
 A project a person keeps in their own menu, under Work; a pin is theirs alone and gives no rights.
 _Avoid_: Favourite, starred project
 
 **Visibility**:
-The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist. A task is read through any project that lists it, and by its Requester, assignee and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project; and by its Followers, who read its subtasks at any depth and its parent tasks up to the top, and nothing else of those parents or their projects. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it. The decider of a Decision request reads them in that way from being asked until the request is withdrawn. While a team review or team Decision request is unrouted, that team's leads and Dispatchers (and those of teams above) read the task and its subtasks in the same way.
+The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path; an item a person may not read is shown to them as if it did not exist, except as a private item of its kind in a Mention or a portfolio's Access request banner. A task is read through any project that lists it, and by its Requester, assignee and its Assignee team's lead and Dispatchers, who read its subtasks at any depth too but see nothing else of the project; and by its Followers, who read its subtasks at any depth and its parent tasks up to the top, and nothing else of those parents or their projects. A task's reviewers read it and its subtasks in the same way while the current round of a deliverable they are asked about is not cancelled or ended by hand, and get no right to change it. The decider of a Decision request reads them in that way from being asked until the request is withdrawn. While a team review or team Decision request is unrouted, that team's leads and Dispatchers (and those of teams above) read the task and its subtasks in the same way.
 
 **Section**:
 A named group of a project's tasks, or of a task's subtasks, kept in an order that whoever may change the project or the task sets; what sits in no section is listed first. Removing a section moves what it holds to no section, after what is already there. A task's section in a project is part of its Home.
@@ -221,6 +292,10 @@ _Avoid_: Label, Mention
 **Board**:
 A project's other view beside the List, with each section a column of task cards; a card moves to another section or position by dragging; the List moves the same tasks by their handles, by dragging or with the arrow keys.
 _Avoid_: Kanban
+
+**Named view**:
+A page's layout, Filter, sort and grouping saved under a name and picked from the view menu beside the page's layout tabs. A project's or an Intake's named views are shared: every reader of the page sees them, and whoever may save the page's default creates, changes, renames and deletes them and marks any one as the default; "Me" in one means each viewer. My Tasks' named views are personal: only their owner sees them, and they have no link. A link to a shared named view opens its latest version, and once it is deleted opens the page's default with a notice. Names are unique on a page, letter case ignored; the menu lists the default first and the rest alphabetically. Marking another view the default leaves the old default as a Named view, and deleting the default leaves the page with none, which then opens as an unfiltered List. Picking another layout tab keeps the view's Filter, sort and grouping and shows the page as differing from the view, with Reset to view. The Inbox has none.
+_Avoid_: Saved view, custom view, tab (a tab is a layout)
 
 **Subtask**:
 A task under another task, owned by the project that owns its parent and following it when that changes, in one of its parent's sections or in none, and kept there in an order its editors change. A task's row unfolded in the List follows that order without the section names.
@@ -244,7 +319,7 @@ Rich text a person writes on a task that anyone who can read the task may add, w
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), deleted or restored it or a subtask (on the parent), restored an attachment, and when. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, its deletion and restore, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover. A change GitHub made shows as made by GitHub, with the reviews given there.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), deleted or restored it or a subtask (on the parent), restored an attachment, set its start date, added or removed a dependency or a related task (each on both tasks), marked it a milestone or moved a milestone's date, linked it to a Recorded decision, set or stopped its Repeat or made its next copy, and when. An Undo of a date move erases the entries and pushes the move made. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, its deletion and restore, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover. A change GitHub made shows as made by GitHub, with the reviews given there.
 _Avoid_: Audit log, Change list (that is the organisation setting and team policy record)
 
 **Description change**:
@@ -272,6 +347,31 @@ A day of the organisation's one work week, in the organisation's time zone; holi
 **Original due date**:
 The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers or a decider.
 
+**Start date**:
+The day a task's work is planned to begin; a task has one only while it has a Due date, and the same people who may change the Due date set it. It falls on or before the Due date, moves back with a Due date moved before it and goes when the Due date goes or the task enters Intake. Lateness is never measured against it, a Due date pause leaves it where it is, and changing it is recorded on the task but is not a push and tells nobody.
+
+**Dependency**:
+A link saying one task, the blocked task, waits on another, the blocking task: finish to start unless it names start to start, finish to finish or start to finish. Any two tasks of the workspace may be linked, never in a circle and at most 30 links to one task, by whoever may change either task and read the other. A blocked task may still start and complete, with a warning. A blocking task the reader may not read shows as "Private task" with whether it still blocks. A task counts as Blocked while a finish to start blocking task of it is still open, the same wait that puts it in Waiting on others. A link goes for good when either task is Deleted, and moves to the surviving task when one is merged into another, dropping any that would then circle, link a task to itself or pass 30.
+_Avoid_: Blocker (that is the blocking task, not the link)
+
+**Shifting**:
+Moving a task's dependents when its dates move, as its owning project chooses: None, Maintain buffer (every gap kept) or Consume buffer (only dependents that would overlap move); a Delivery project starts on Consume buffer and a Backlog on None. A shift counts Working days and keeps each task's length; it never moves a closed task, a task in a Due date pause, or one whose Due date the mover may not change, which keeps its dates and shows the conflict. A shifted Due date is a push, whose reason is Hasana's own: shifted by the blocking task, by whoever moved it.
+_Avoid_: Auto-scheduling
+
+**Related task**:
+A task linked to another with no direction and no effect on either: it never blocks, shifts dates or warns, and each lists the other, open ones first by Due date and completed ones last, under a count of those completed. Any two tasks of the workspace may be related, but never a task and its own subtasks at any depth, and at most 100 to one task, by whoever may change either task and read the other, by hand; a later step also relates by newly mentioning the task in a description or comment, after which the link and the Mention live apart. A related task the reader may not read shows only as "Private task" and is left out of the count. A link goes for good when either task is Deleted, moves to the surviving task when one is merged into another, and is not kept on a Recurring task's next copy.
+_Avoid_: Linked task, Relation, Dependency (that blocks)
+
+**Recurring task**:
+A task with a Repeat: the first time it is completed, as Done, Approved, Rejected, Declined or Merged as a duplicate, its next copy appears and the Repeat moves to the copy, so the completed task keeps none. The copy starts To do, has the same creator and Requester, is assigned to the same Assignee or Team and, when it is assigned to a person, lands on top of their Your move without a notice; it sits just above the completed task in each section of its Homes. It carries the Due date its Repeat gives it, its Start date (keeping the gap to the Due date), Requested date, Homes, fields, Tags, Followers, attachments and subtasks at every depth, reopened To do, their Start and Due dates moved by the same number of days as the parent's Due date. It carries no comments, Reviews, Decisions, Dependencies or Related tasks. Neither a task above nor one below a Recurring task may have a Repeat; reopening the completed task and completing it again makes no second copy.
+_Avoid_: Series, occurrence
+
+**Scheduled date**:
+The date a Repeat's pattern last gave: the task's Due date when the Repeat is set or its pattern changed, then the date of each copy. Moving the Due date by hand does not move it.
+
+**Repeat**:
+The pattern that dates a Recurring task's next copy: every Working day, weekly on chosen days, monthly on the same date, monthly on the same weekday, yearly or custom (every N days, weeks on chosen weekdays, months or years), counted from the Scheduled date, skipping every date up to and including the completion day, so the copy is dated on the next occurrence strictly after the completion day and a task completed early keeps the schedule; or after completion, counted from the completion day. A day 29 to 31 in a shorter month falls on its last day. Dates count in the organisation time zone. A Repeat needs a Due date and is refused on a task without one or on a closed task; clearing the Due date of a repeating task stops its Repeat. Whoever may change the task sets, changes and stops it; a stopped Repeat makes no further copy.
+
 **Request chain**:
 The people a task has passed through by hand-off, from its Requester to its assignee, each hand-off adding the one who made it, also when it goes back to a team already there; Forwards, returns, Claims and assignments inside a team or by someone else than the assignee add nobody. The person just before the assignee decides which Review types the task offers. When a Work review is approved and they, or someone of the team they handed the task off from, are among those who approved, the task returns to them instead of completing, and their hand-off link and every later one close; it goes to that team's Intake when they are deactivated or no longer in it. A task nobody handed off completes on approval as the project says, and answering a Decision request returns nothing. A round approved as it is submitted, by Stale approvals, approves the review anew. Once the review has returned the task, its reviewers may ask a Review type again or change the request, so long as they no longer name themselves; one still waited on, or a Required reviewer, does not change it. Nobody approves their own submission.
 
@@ -280,7 +380,7 @@ A person who receives a task's updates and reads it, its subtasks at any depth a
 _Avoid_: Collaborator
 
 **Live-update watch**:
-A browser's listening, while a project, a task, the list of projects, a team's intake, a project's custom fields, a project's tags, their own drafts, their own Inbox or their own My Tasks or Today strip is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
+A browser's listening, while a project (its Timeline, Overview and Decisions tab included), a task, the list of projects, a team's intake, a project's custom fields, a project's tags, a portfolio, a Workload, their own drafts, their own saved searches in the sidebar, their own Inbox or their own My Tasks or Today strip is on its screen, for changes that affect that item, so the screen refetches it; allowed only for an item the person can read, and unrelated to being a Follower.
 _Avoid_: Subscription, follow (a Follower is a person who receives a task's updates)
 
 **Agent**:
@@ -324,16 +424,16 @@ A member's own list of notices, split into queues, each with a badge counting on
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict or decision they owe, grouped into Your move, Waiting on others (folded) and Completed this week, the tasks assigned to them that closed in the last 7 days.
 
 **Your move**:
-The part of My Tasks where the member must act: every task they owe a verdict or decision on (those of an unrouted team included, when they are asked to route for it: its own lead and Dispatchers, and while it has no lead the leads of the nearest team above with one), and every open task assigned to them that does not wait on others. They drag it into their own order, except while a Filter narrows the page; a task newly assigned or newly asked of them arrives on top. A task that leaves Waiting on others, because nothing sits with reviewers any more, the decision is made or its Requester answered, goes to the top marked "Back to you" until it is moved or waits again; a verdict while others are still awaited only notifies, and a cancelled or withdrawn request marks nothing.
+The part of My Tasks where the member must act: every task they owe a verdict or decision on (those of an unrouted team included, when they are asked to route for it: its own lead and Dispatchers, and while it has no lead the leads of the nearest team above with one), and every open task assigned to them that does not wait on others. They drag it into their own order, except while a Filter narrows the page; a task newly assigned or newly asked of them arrives on top. A task that leaves Waiting on others, because nothing sits with reviewers any more, the decision is made, its Requester answered or its last open finish to start blocking task closed, goes to the top marked "Back to you" until it is moved or waits again; a verdict while others are still awaited only notifies, and a cancelled or withdrawn request marks nothing.
 
 **Waiting on others** (tasks):
-The part of My Tasks holding the tasks assigned to the member while any Deliverable sits with its reviewers, a Decision request waits on its decider, or the Requester has not yet answered Ask requester, even when another Deliverable is back with the assignee. This is wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
+The part of My Tasks holding the tasks assigned to the member while any Deliverable sits with its reviewers, a Decision request waits on its decider, or the Requester has not yet answered Ask requester, or a finish to start blocking task is still open, even when another Deliverable is back with the assignee. This is wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
 
 **Today strip**:
-The list at the top of Home of what the member should see to today: their tasks late or due today (not paused ones), the verdicts and decisions they owe that are due today or overdue, and the items past the Triage target in the Intake of teams they lead or dispatch for directly.
+The list at the top of Home of what the member should see to today: their tasks late or due today (not paused ones), the verdicts and decisions they owe that are due today or overdue, the Status updates they owe as Project owner that are due today or late until posted, and the items past the Triage target in the Intake of teams they lead or dispatch for directly.
 
 **Inbox queue**:
-One part of the Inbox: Assigned to me for tasks assigned to the member, Team intake for tasks landing in the Intake of a team they lead or dispatch, for unrouted team reviews and Decision requests, for items past the Triage target, for the dates of unrouted team reviews and decisions, and for Departures that leave tasks to reassign, Reviews for me for rounds of a review asking for their verdict or their decision and reminders of their dates, Waiting on others for what happens on a task they requested (questions, Declines, merges, rejected work, Due date changes, verdicts, decisions, Pull request reviews and answers) and for verdicts, decisions, Pull request reviews and answers on a task assigned to them, and Activity for everything else, such as new agent connections of their own, files they uploaded that were found infected, mentions of them or of a team they lead or dispatch, decisions and answers they asked for on another's task, Due dates passing the Requested date on a task in a team they lead, and late reviews and Decision requests they asked for.
+One part of the Inbox: Assigned to me for tasks assigned to the member and Status update reminders, Team intake for tasks landing in the Intake of a team they lead or dispatch, for unrouted team reviews and Decision requests, for items past the Triage target, for the dates of unrouted team reviews and decisions, for Departures that leave tasks to reassign, and for Access requests to that team, Reviews for me for rounds of a review asking for their verdict or their decision and reminders of their dates, Waiting on others for what happens on a task they requested (questions, Declines, merges, rejected work, Due date changes, verdicts, decisions, Pull request reviews and answers) and for verdicts, decisions, Pull request reviews, answers and completed finish to start blocking tasks on a task assigned to them, and Activity for everything else, such as new agent connections of their own, files they uploaded that were found infected, mentions of them or of a team they lead or dispatch, decisions and answers they asked for on another's task, Due dates passing the Requested date on a task in a team they lead, late reviews and Decision requests they asked for, blockers others add and dependency conflicts on tasks assigned to them, late milestones, projects and Status updates, comments on their Status updates, superseded Decisions, answers to their Access requests, and being named Project owner or added as a Project member or Portfolio member.
 
 **New**:
 An Inbox item its recipient has not yet seen; opening it or marking its queue seen clears this, and an item coming back from its snooze is New again.
@@ -353,10 +453,13 @@ A request for a verdict on a task, answered in numbered rounds; it is either a W
 _Avoid_: Approval, approval subtask (for the Review itself)
 
 **Work review**:
-A Review asking whether the task's output is good to use or merge, in one or more Deliverables. A task has at most one, asked for by whoever may change the open task. Its outcome comes from the Deliverables that are not optional: any rejected one makes the task Review rejected, otherwise any sent back makes it Changes requested, it is Approved once all of them are, and until then it is In review. An approval that returns the task along the Request chain leaves it open and In progress. Only the review gives those four statuses to the task. A Review rejected task is closed as Rejected or sent back to In progress for rework by whoever may change it, and is not marked Done until a new round is approved. Its Requester is told of the rejection and of the closing. A person may still set another by hand, which ends the current rounds, except those of a sent-back review while the task stays open. While the task is open, whoever may change it and does not review it can change the Deliverables, their reviewers and their Approval rules, and pending rounds can be cancelled, which puts the task back In progress unless another Deliverable was sent back. A Deliverable someone has answered or that holds Attachments stays, and one sent back and not approved since cannot be made optional. The rules of the task's owning project apply.
+A Review asking whether the task's output is good to use or merge, in one or more Deliverables. A task has at most one, asked for by whoever may change the open task. Its outcome comes from the Deliverables that are not optional: any rejected one makes the task Review rejected, otherwise any sent back makes it Changes requested, it is Approved once all of them are, and until then it is In review. An approval that returns the task along the Request chain leaves it open and In progress. Only the review gives those four statuses to the task. A Review rejected task is closed as Rejected or sent back to In progress for rework by whoever may change it, and is not marked Done until a new round is approved. Its Requester is told of the rejection and of the closing. A person sets only To do, In progress or Done by hand, and only while the review is not open; the closing of a Review rejected task as Rejected, or its rework as In progress, is the exception. A task closed as Approved, or as Rejected after a rejection, is not reopened by hand, but asking a new round of the review, by whoever may ask one, reopens it as In review. While the task is open, whoever may change it and does not review it can change the Deliverables, their reviewers and their Approval rules, and pending rounds can be cancelled, which puts the task back In progress unless another Deliverable was sent back. A Deliverable someone has answered or that holds Attachments stays, and one sent back and not approved since cannot be made optional. The rules of the task's owning project apply.
 
 **Deliverable**:
-One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. When the review has several, each has a name, except that one asked without a Review type may stay unnamed beside typed ones. An optional Deliverable is reviewed like any other but neither holds up the review nor sends the task back. A Deliverable may instead be a Pull request.
+One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. When the review has several, each has a name, except that one asked without a Review type may stay unnamed beside typed ones. An optional Deliverable is reviewed like any other but neither holds up the review nor sends the task back. A Deliverable may be of a Deliverable kind, which says what it carries and how it shows, or instead be a Pull request.
+
+**Deliverable kind**:
+A team's named sort of Deliverable, such as Link, Figma file, Brand deck or GitHub pull request: its name, what it carries (a link, an uploaded file or a Pull request), for a link the website it must be on (figma.com also takes its subdomains; a link elsewhere is refused with its reason), and an icon from a small fixed set. The team's lead, or a lead above, keeps them in the Team policies panel, and teams below inherit them and may add their own; changing them is recorded nowhere and tells nobody. Every team starts with a built-in Link kind and a built-in GitHub pull request kind, which it may rename or turn off but not add or change what they carry, and which show under Hasana's own name, in the reader's language, until renamed; the pull request kind starts off and can be turned on only while the workspace has a GitHub App, and is offered only then. A built-in kind of a team replaces the same built-in kind of the teams above it. A review request offers the turned-on kinds of the teams a task offers Review types of, else of every team its Requester is in; a Work review type may preselect one that carries a link or a file. A Deliverable of a kind shows the kind's icon and name, a link opens in a new tab, and a file is attached to the round as any Attachment; the link may be changed when the next round is asked. Turning a kind off keeps the Deliverables already of it showing it. A Deliverable with no kind is plain work named by its Author.
 
 **Reviewer**:
 A person the Author names to give a verdict on a Deliverable: active, not the Author, and not a guest of the task's owning or assigning team. Outside their own teams, an Author names a team instead—except the Requester, the person just before them in the Request chain, people named by a project review rule, and leads and Dispatchers above their team—which lands in Team intake for the team's lead or Dispatcher to route to a teammate (who stays the reviewer for subsequent rounds). Nothing names a reviewer by default but a Review type, and every round asks the same ones, less those who may no longer review, until the request is changed. A reviewer may Hand to a teammate (from the routed team if team-routed, or any team they belong to if named directly; a Required reviewer hands off their required slot too) or Decline to review with a comment (removing them and telling the Author; Required reviewers cannot decline, and a deliverable with too few remaining reviewers stays waiting). The Approve of a person taken off no longer counts; their objection does.
@@ -377,17 +480,25 @@ A reviewer's answer on a Deliverable's current round: Approve, Request changes o
 How many Approves a Deliverable needs, chosen per request: all reviewers (the default), any one, or a number of them.
 
 **Decision request**:
-A Review asking one decider which way to go: a question, optionally options with their trade-offs, context, the date the answer is wanted by (two Working days ahead, or as many as its Review type says, unless named) and whether it is Required. A task may have any number, asked together or over time, and is Awaiting decision while one waits, unless a Work review has sent it back. Whoever may change the open task asks, changes and withdraws it. The decider is one active person, not the Author and not a guest of the task's owning or assigning team—or, outside the Author's own teams (with the same exceptions as for a Reviewer), a team whose lead or Dispatcher routes it to a teammate—and answers once with a Decision. Each asking is a Round; after "None of these, revise" the request stays open and can be asked again, with any part changed. Asked again, it gets as many Working days as the round before, and routing a team request starts them over. An unanswered request past its date shows as the decider's (or the unrouted team's) lateness, with the reminders of a Review due date. Withdrawing keeps the rounds. A Rejected task, by hand, by Decline or as a duplicate, withdraws its open requests, and so does completing one by hand or by review; moving a task by hand out of Awaiting decision withdraws those waiting. A task a Work review sent back, moved on by hand while a request waits, becomes Awaiting decision.
+A Review asking one decider which way to go: a question, optionally options with their trade-offs, context, the date the answer is wanted by (two Working days ahead, or as many as its Review type says, unless named) and whether it is Required. A task may have any number, asked together or over time, and is Awaiting decision while one waits, unless a Work review has sent it back. Whoever may change the open task asks, changes and withdraws it. The decider is one active person, not the Author and not a guest of the task's owning or assigning team—or, outside the Author's own teams (with the same exceptions as for a Reviewer), a team whose lead or Dispatcher routes it to a teammate—and answers once with a Decision. Each asking is a Round; after "None of these, revise" the request stays open and can be asked again, with any part changed. Asked again, it gets as many Working days as the round before, and routing a team request starts them over. An unanswered request past its date shows as the decider's (or the unrouted team's) lateness, with the reminders of a Review due date. Withdrawing keeps the rounds. A Rejected task, by hand, by Decline or as a duplicate, withdraws its open requests, and so does completing one by review. Completing a task by hand is refused while a Required request is open and otherwise withdraws its open requests; any other move of a task by hand is refused while a request is open.
 _Avoid_: Decision (for the request itself; a decision is its outcome)
 
 **Decision**:
 The decider's answer to a Decision request: an option picked, an answer written, "None of these, revise" or "Decline the proposal", the last two with a comment; an option may carry one too. It puts the task back In progress, unless another request waits or a Work review gives the status. Only deciding the last Required request an approved task waited for completes it. Every outcome but "None of these, revise" closes the request and shows as the task's Decision field and as a card above its activity.
 
+**Recorded decision**:
+A decision made outside Hasana, such as in a meeting, that someone who may change a project records on it: what was decided, why, who decided, the date it was decided, the tasks it is about and attachments. It belongs to that one project, is read by whoever may read the project and shows in the Task pane of each task it links; those who may change the project edit it, withdraw it (it stays, marked withdrawn) and reinstate it, and every change is kept. It may supersede an earlier Recorded decision or a task's Decision on the same project, which then shows as superseded, on its task too, until the newer one is withdrawn. It takes no comments.
+_Avoid_: Decision (that is the answer to a Decision request), decision log entry
+
+**Decisions tab**:
+A project's list of what is settled, newest first: the Decisions of every task the project lists and of their subtasks at any depth (an option picked, an answer written or a declined proposal), and its Recorded decisions; superseded and withdrawn ones fold at the bottom.
+_Avoid_: Decision log, decisions page
+
 **Required**:
 A Decision request the task cannot be completed past: while it is open, waiting or sent back for revision, nobody marks the task Done or Approved, and an approving Work review does not complete it until the request is decided or withdrawn. A request that is not Required holds nothing up, and is withdrawn when the task completes.
 
 **Pull request**:
-A Deliverable that is a GitHub pull request, linked by its address when the review is asked: GitHub alone decides it, and everyone who reads the task sees its link, title, state and the GitHub names waited on. GitHub's required-review decision is taken as it is; where GitHub requires no review, one Approve by someone with write access, or as many as the Author says, approves it and one open request for changes sends it back, bot reviews counting only if switched on. Merged counts as approved, closed unmerged as rejected, and a draft stays with the assignee. After requested changes the next round starts when review is asked again on GitHub of someone who asked for them, when the pull request is reopened, or when the Author submits it again, whichever first. A closed task ignores GitHub. When GitHub cannot be read the last state stays and the Author may name reviewers instead. An approval on GitHub names nobody in Hasana, so it never returns a task along its Request chain.
+A Deliverable of the GitHub pull request kind, linked by its address when the review is asked: GitHub alone decides it, and everyone who reads the task sees its link, title, state and the GitHub names waited on. GitHub's required-review decision is taken as it is; where GitHub requires no review, one Approve by someone with write access, or as many as the Author says, approves it and one open request for changes sends it back, bot reviews counting only if switched on. Merged counts as approved, closed unmerged as rejected, and a draft stays with the assignee. After requested changes the next round starts when review is asked again on GitHub of someone who asked for them, when the pull request is reopened, or when the Author submits it again, whichever first. A closed task ignores GitHub. When GitHub cannot be read the last state stays and the Author may name reviewers instead. An approval on GitHub names nobody in Hasana, so it never returns a task along its Request chain.
 _Avoid_: PR review, merge request
 
 **GitHub App**:
@@ -398,7 +509,7 @@ _Avoid_: GitHub integration, OAuth app
 What a project says about the Work reviews of the tasks it owns: whether approval completes the task (it does unless turned off, and an approved task otherwise goes back In progress; an approval that returns the task along the Request chain never completes it), whether Stale approvals count, and its Required reviewers. The owning team's lead, or the lead of a team above it, sets them; whoever reads the project reads them. They also say whether a Pull request must be merged, not only approved (it need not unless turned on), for each round as it is submitted.
 
 **Review type**:
-A team's named preset of a Work review or Decision request, such as "Fixed needs verify": its name, its default reviewer (the person just before the assignee in the Request chain, or their team), its Review due date in Working days and, for a Work review, its verdict names, whether it offers Reject and its Approval rule, or, for a Decision request, its words for "None of these, revise" and "Decline the proposal", whether it offers the latter, and whether it is Required. The team's lead, or a lead above, keeps them in the Team policies panel, and teams below inherit them. A task offers the types of the team its assignee was handed it from, or, when nobody handed it off, of every team its Requester is in; whoever asks may change every default. A Work review type is one Deliverable of the task's Work review, and asking it again starts its next round. While a typed review waits, the task shows the type's name in place of In review or Awaiting decision, which it still counts as. A review keeps the type's name and settings as it was asked, when the type is later changed or removed.
+A team's named preset of a Work review or Decision request, such as "Fixed needs verify": its name, its default reviewer (the person just before the assignee in the Request chain, or their team), its Review due date in Working days and, for a Work review, its verdict names, whether it offers Reject and its Approval rule, or, for a Decision request, its words for "None of these, revise" and "Decline the proposal", whether it offers the latter, and whether it is Required. The team's lead, or a lead above, keeps them in the Team policies panel, and teams below inherit them. A task offers the types of the team its assignee was handed it from, or, when nobody handed it off, of every team its Requester is in; whoever asks may change every default. A Work review type is one Deliverable of the task's Work review, and asking it again starts its next round. While a typed review waits, the task shows the type's name in place of In review or Awaiting decision, which it still counts as. A Work review type may preselect a Deliverable kind for its Deliverable. A review keeps the type's name and settings as it was asked, when the type is later changed or removed.
 
 **Author**:
 The person who asks for a Review or submits a round of it, usually the task's assignee.
@@ -414,7 +525,7 @@ Finding tasks, projects, teams and people by the words typed in the top bar. Eve
 _Avoid_: Lookup, find box
 
 **Search operator**:
-A word and a colon typed in the search box that turns the value after it into a chip of the Filter: `assignee:`, `requester:`, `follower:`, `reviewer:`, `team:` (Assignee team), `project:`, `section:`, `tag:`, `is:open` or `is:done`, and `due:` with a relative day (`today`, `next-week`, `+3d`), a written date or none. English names always work and the interface's language adds its own. For a person, team, project, section or tag, suggestions list the matches the searcher may read and picking one makes the chip; `me` works as in the Filter. A value never picked stays in the words, with a short hint.
+A word and a colon typed in the search box that turns the value after it into a chip of the Filter: `assignee:`, `requester:`, `follower:`, `reviewer:`, `team:` (Assignee team), `project:`, `section:`, `tag:`, `is:open` or `is:done`, and `due:` or `start:` with a relative day (`today`, `next-week`, `+3d`), a written date or none. English names always work and the interface's language adds its own. For a person, team, project, section or tag, suggestions list the matches the searcher may read and picking one makes the chip; `me` works as in the Filter. A value never picked stays in the words, with a short hint.
 _Avoid_: Prefix, keyword
 
 **Search scope**:
@@ -433,7 +544,7 @@ A task, subtask, project, team or person that search found, shown grouped by kin
 _Avoid_: Hit, match
 
 **Saved view**:
-A named record of a page's layout (List or Board), Filter, sort, grouping of Done tasks and, for the Inbox, queue, kept as a row of its own. The Page default is the one of them a page opens on; further named ones are for later.
+A named record of a page's layout (List or Board), Filter, sort, grouping of Done tasks and, for the Inbox, queue, kept as a row of its own. The Page default is the one of them a page opens on; further ones are Named views.
 _Avoid_: Saved search, preset
 
 **Page default**:
@@ -441,12 +552,16 @@ The Saved view a page opens on when its address holds no Filter, view or sort. A
 _Avoid_: Saved filter, home view
 
 **Filter**:
-The conditions that narrow the tasks of a project's List and Board, a team's Intake, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field.
+The conditions that narrow the tasks of a project's List and Board, a team's Intake, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field. A search's Filter may instead be of projects, picked by the builder's Tasks or Projects switch, from a project's kind, owning team, start date, Target finish, lateness, completion, latest Status update value and Project owner; it then lists projects only, and the two kinds never mix in one Filter.
 _Avoid_: Query, saved search
 
 **Ready-made filter**:
 A Filter offered on the search page: Waiting on me (tasks in Your move, and Ask requester questions to me), Requested by me, In my team's intake (the Intakes of every team I am a member of), Late (excluding review wait) (open, past the Due date and not paused) and Stale approvals (open reviews whose current round holds a Stale approval that does not count).
 _Avoid_: Preset, smart filter
+
+**Saved search**:
+A Search, its words, its Filter and its scope, that a person keeps under a name, asked on saving and prefilled with the words. It sits under Saved searches in their own sidebar, in the order they drag, runs again each time it opens and shows no count; taking it off the sidebar deletes it. It is theirs alone to change: they may rename it from its sidebar menu and save changed words and Filter onto it from Search, and its name need not be unique. Its link names it by id and opens its latest version for anyone, with the results that reader may see, and a reader who is not its owner may Save a copy; once it is deleted, its link opens Search with a notice. It is recorded nowhere and an agent cannot manage it.
+_Avoid_: Saved filter, smart folder, Filter (a Filter has no name)
 
 **See all**:
 The link under a group with more results than the preview shows, opening that one kind with up to 100 results.
@@ -473,6 +588,10 @@ An Asana approval subtask whose approver arrives as a person (a pending one need
 
 **Closed import**:
 The import after a workspace admin closed it, which needs no crawl or load running and no trial standing, and works also before any bulk import. It deletes the token and takes the Inbox notices of the mapping away. Afterwards the import can never be opened again: the page is read only but for downloading and deleting the Raw crawl.
+
+**Import report**:
+The list a Trial import or Bulk import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, and who lost editing on a portfolio.
+_Avoid_: Import log
 
 **Skipped project**:
 An Asana project a workspace admin unticked before the crawl, so it is neither crawled nor imported; ticking it and crawling again brings it in later, fresh.

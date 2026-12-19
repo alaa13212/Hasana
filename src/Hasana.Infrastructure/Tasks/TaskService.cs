@@ -64,6 +64,7 @@ internal sealed class TaskService(
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
     IDeletionRights deletionRights,
+    IRelatedTaskViews relatedTasks,
     TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
@@ -97,6 +98,7 @@ internal sealed class TaskService(
             homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
             await facets.ReadTagsAsync(task.Id, homes, cancellationToken), followers, followers.Any(follower => follower.Id == callerId),
             isReadThroughProject && scope.CanWorkOnProjects,
+            await facets.ReadDependenciesAsync(taskId, canChange, cancellationToken),
             task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
             SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, callerId) && !task.IsClosed,
             review,
@@ -111,7 +113,10 @@ internal sealed class TaskService(
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
-            task.PendingTypeName, canChange ? task.Description : string.Empty);
+            task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
+            task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
+            await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
+            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, canChange && (task.Repeat is not null || task.CanHaveRepeat));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -209,8 +214,9 @@ internal sealed class TaskService(
             if (form.Status == task.Status)
                 return;
 
-            state.CheckManualStatus(form.Status).ThrowIfDenied();
-            ReviewTransition transition = new ReviewedTask(task, state).SetStatusByHand(form.Status, clock.GetUtcNow());
+            ReviewedTask reviewed = new(task, state);
+            reviewed.CheckManualStatus(form.Status).ThrowIfDenied();
+            ReviewTransition transition = reviewed.SetStatusByHand(form.Status, clock.GetUtcNow());
             await followUp.ApplyAsync(task, transition, cancellationToken);
             if (task.Status == WorkStatus.Rejected && state.Work is { HasOpenRejection: true })
                 await notices.ProduceToRequesterAsync(task, NoticeKind.ClosedAsRejected, cancellationToken);
@@ -277,12 +283,7 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            if (task.IsClosed)
-                throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
-
-            TeamRights teamRights = await rights.GetAsync(session.RequirePersonId(), task.AssigningTeamId, cancellationToken);
-            if (!task.MayChangeDueDate(session.RequirePersonId(), teamRights))
-                throw new RefusedException(Refusal.DueDateNotAllowed);
+            await RequireMayChangeDatesAsync(task, cancellationToken);
 
             string? reason = await FormatReasonAsync(form, cancellationToken);
             if (form.DueDate == task.DueDate)
@@ -290,8 +291,61 @@ internal sealed class TaskService(
 
             DueDateChange change = task.ChangeDueDate(form.DueDate);
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, change.From.ToIsoDate(), change.To.ToIsoDate(), Reason: reason));
+            activity.RecordStartMoved(task, change.Start);
+            activity.RecordRepeatStopped(task, change);
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);
             await notices.ProduceDueDateChangeAsync(task, change, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public async Task ChangeStartDateAsync(TaskDateForm form, CancellationToken cancellationToken) =>
+        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        {
+            await RequireMayChangeDatesAsync(task, cancellationToken);
+
+            if (form.Date is not { } start)
+            {
+                RecordStartChange(task, null);
+                return;
+            }
+
+            if (task.IsInIntake)
+                throw new RefusedException(Refusal.StartDateNotInIntake);
+
+            if (!task.CanHaveStartDate)
+                throw new RefusedException(Refusal.StartDateNeedsDueDate);
+
+            if (task.IsStartAfterDue(start))
+                throw new RefusedException(Refusal.StartDateAfterDueDate);
+
+            RecordStartChange(task, start);
+        }, cancellationToken);
+
+    public async Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeTaskUnderParentsAsync(form.TaskId, async task =>
+        {
+            if (form.Pattern is not { } pattern)
+            {
+                StopRepeat(task);
+                return;
+            }
+
+            if (task.IsClosed)
+                throw new RefusedException(Refusal.RepeatOnClosedTask);
+
+            if (task.DueDate is not { } due)
+                throw new RefusedException(Refusal.RepeatNeedsDueDate);
+
+            if (await IsAboveOrBelowRepeatAsync(task.Id, cancellationToken))
+                throw new RefusedException(Refusal.RepeatAboveOrBelow);
+
+            if (task.Repeat is { } current && current.IsSamePattern(pattern))
+                return;
+
+            activity.Record(task, new ActivityChange(ActivityKind.RepeatChanged, task.Repeat?.Kind.ToString(), pattern.Kind.ToString()));
+            task.Repeat = Repeat.Start(pattern, due);
         }, cancellationToken);
     }
 
@@ -305,6 +359,39 @@ internal sealed class TaskService(
             .ToListAsync(cancellationToken);
         long me = session.RequirePersonId();
         return attachments.ToViews(attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
+    }
+
+    private void StopRepeat(TaskItem task)
+    {
+        if (task.Repeat is null)
+            return;
+
+        activity.Record(task, new ActivityChange(ActivityKind.RepeatStopped));
+        task.Repeat = null;
+    }
+
+    /// <summary>Whether a task above or below the task with <paramref name="taskId" /> repeats.</summary>
+    private Task<bool> IsAboveOrBelowRepeatAsync(long taskId, CancellationToken cancellationToken) =>
+        db.Tasks.AnyAsync(other => other.Repeat != null && (db.TaskAncestors.Any(link => link.TaskId == taskId && link.AncestorId == other.Id)
+                                                            || db.TaskAncestors.Any(link => link.TaskId == other.Id && link.AncestorId == taskId)), cancellationToken);
+
+    private void RecordStartChange(TaskItem task, DateOnly? start)
+    {
+        if (start == task.StartDate)
+            return;
+
+        activity.Record(task, ActivityChange.StartDateMoved(new DateMove(task.StartDate, start)));
+        task.StartDate = start;
+    }
+
+    private async Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        if (task.IsClosed)
+            throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
+
+        TeamRights teamRights = await rights.GetAsync(session.RequirePersonId(), task.AssigningTeamId, cancellationToken);
+        if (!task.MayChangeDueDate(session.RequirePersonId(), teamRights))
+            throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);

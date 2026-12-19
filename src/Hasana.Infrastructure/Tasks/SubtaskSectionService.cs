@@ -2,6 +2,7 @@ using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;

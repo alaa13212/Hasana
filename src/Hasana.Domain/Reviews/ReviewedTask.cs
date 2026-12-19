@@ -8,6 +8,9 @@ namespace Hasana.Domain.Reviews;
 /// <summary>Applies review and decision changes to a task and computes the resulting status transition, activity entries and withdrawals.</summary>
 public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Reviews)
 {
+    /// <summary>Whether the task's Work review closed it, as Approved or as Rejected after a rejection: only a new round of the review reopens it.</summary>
+    public bool IsClosedByReview => Reviews.Work?.IsClosing(Task.Status) ?? false;
+
     private bool IsApprovedBefore { get; } = Reviews.IsWorkApproved;
 
     /// <summary>Applies a newly requested Work review and moves the task to the status the reviews come to.</summary>
@@ -186,6 +189,32 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         return log.ToTransition(Reviews) with { IsCalledOff = true };
     }
 
+    /// <summary>Why a person may not set the task's status to <paramref name="to" /> by hand, or null when they may.</summary>
+    public ReviewActionDenial? CheckManualStatus(WorkStatus to)
+    {
+        if (IsClosedByReview)
+            return ReviewActionDenial.ClosedByReviewNotReopened;
+
+        if (IsRejectionAnswer(to))
+            return null;
+
+        if (to.IsOnReviewPath())
+            return ReviewActionDenial.StatusNotSetByHand;
+
+        if (to == WorkStatus.Done && Reviews.IsHeldByDecision)
+            return ReviewActionDenial.RequiredDecisionOpen;
+
+        if (to == WorkStatus.Done && Reviews.Work is { HasOpenRejection: true })
+            return ReviewActionDenial.RejectedWorkNotCompleted;
+
+        bool isHeldOpen = Reviews.HasOpenWork || (to != WorkStatus.Done && Reviews.HasOpenDecision);
+        return isHeldOpen ? ReviewActionDenial.ReviewOrDecisionOpen : null;
+    }
+
+    /// <summary>Whether <paramref name="to" /> is what the review panel offers after a rejection: rework as In progress, or closing as Rejected.</summary>
+    private bool IsRejectionAnswer(WorkStatus to) =>
+        (Task.Status == WorkStatus.ReviewRejected && to == WorkStatus.InProgress) || (to == WorkStatus.Rejected && Reviews.Work is { HasOpenRejection: true });
+
     /// <summary>A transition that leaves the status of the task, whose reviews stand as <paramref name="state" /> says.</summary>
     private ReviewTransition Unchanged(TaskReviewState state, IReadOnlyList<ActivityChange> entries) =>
         new(Task.Status, Task.Status, entries, [], state);
@@ -239,7 +268,9 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             if (status != Task.Status)
                 Entries.Add(new ActivityChange(ActivityKind.StatusChanged, Task.Status.ToString(), status.ToString()));
 
-            Task.SetStatus(status, At);
+            DateMove droppedStart = Task.SetStatus(status, At);
+            if (droppedStart.IsMoved)
+                Entries.Add(ActivityChange.StartDateMoved(droppedStart));
         }
 
         public void Withdraw(IReadOnlyList<DecisionRequest> requests)

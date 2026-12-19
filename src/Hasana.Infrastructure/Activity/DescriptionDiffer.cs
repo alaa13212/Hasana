@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Hasana.Application.Activity;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
@@ -18,6 +19,10 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
 
     private readonly Vocabulary _lineVocabulary = new();
     private bool _isInName;
+
+    /// <summary>What <paramref name="revision" /> added and removed, with the mentions in it named as they are now.</summary>
+    public static async Task<DescriptionDiff> ChangesOfAsync(IDescriptionRevision revision, IRichText richText, CancellationToken cancellationToken) =>
+        Compare(await richText.NameMentionsAsync(revision.Before, revision.After, cancellationToken), cancellationToken);
 
     /// <summary>
     ///     What turns the first of <paramref name="descriptions" /> into the second: whole lines for added or removed lines, and the words

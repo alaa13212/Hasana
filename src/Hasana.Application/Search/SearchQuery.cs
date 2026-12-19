@@ -8,6 +8,9 @@ public sealed record SearchQuery(string Text, FilterGroup? Where = null, SearchS
     /// <summary>Whether the search lists tasks only: it has a filter or a scope.</summary>
     public bool IsTasksOnly => Where is not null || Scope is not null;
 
+    /// <summary>Whether the search has words, a filter or a scope to search by.</summary>
+    public bool IsSearchable => !string.IsNullOrWhiteSpace(Text) || IsTasksOnly;
+
     /// <summary>The form that runs this search.</summary>
     public SearchForm ToForm() => new() { Text = Text, Where = Where, Scope = Scope, Kind = Kind };
 }

@@ -2,6 +2,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Teams;
@@ -65,6 +66,12 @@ internal interface INoticeProducer
     ///     <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller, who wrote it.
     /// </summary>
     Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
+    Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
+
+    /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open.</summary>
+    Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken);
 
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);

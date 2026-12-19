@@ -12,7 +12,7 @@
     <ItemList TItem="TaskRow" Id="@($"task-{TaskId}-subtasks")" Items="_subtasks" EmptyText="@Localizer["NoSubtasks"]" IsPlain="true"
               ItemId="@(subtask => $"task-{subtask.Id}")" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
         <ItemTemplate Context="subtask">
-            <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnStatus="status => OnStatus.InvokeAsync((subtask, status))"/>
+            <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
             <button type="button" class="list-col-grow link text-start" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
                 <UserText Text="@subtask.Name"/>
             </button>

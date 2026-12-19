@@ -22,84 +22,22 @@
         else
         {
             <Breadcrumbs Items="Crumbs"/>
-            <PageHeading Text="@Localizer["Intake"]"/>
-
-            <FilterBuilder Text="@Where" TextChanged="WriteFilter">
-                <div class="filter-panel flex flex-col">
-                    <section>
-                        <SortChoices Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
-                    </section>
+            <div class="intake-head">
+                <div>
+                    <PageHeading Text="@Localizer["Intake"]" Title="@Localizer.WithUserText("IntakeOf", _groups[0].TeamName)"/>
+                    <p class="text-muted text-sm">@Localizer["IntakeIntro"]</p>
                 </div>
-            </FilterBuilder>
-            <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                <div class="view-tools">
+                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
+                              OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
+                    <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                    <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+                    <SortMenu Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                </div>
+            </div>
 
-            @foreach (IntakeGroup group in _groups)
-            {
-                <PageSection @key="group.TeamId" Id="@($"intake-team-{group.TeamId}")" Heading="@group.TeamName">
-                    @if (group.ToReassign.Count > 0)
-                    {
-                        <PageSection Id="@($"reassign-team-{group.TeamId}")" Heading="@Localizer["ToReassign"]" HeadingLevel="3">
-                            <ItemList TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Items="group.ToReassign" EmptyText="@string.Empty" ItemId="@(row => $"reassign-task-{row.Id}")"
-                                      ItemClass="row => RowClass(row.Id)">
-                                <ItemTemplate Context="row">
-                                    <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@WithPageState(PathOf(TeamId, row.Id))" IsOpen="row.Id == TaskId">
-                                        <span class="reassign-assignee">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</span>
-                                    </TaskListRow>
-                                </ItemTemplate>
-                            </ItemList>
-                        </PageSection>
-                    }
-                    @if (group.Tasks.Count > 0 || group.ToReassign.Count == 0)
-                    {
-                        <ItemList TItem="IntakeRow" Id="@($"intake-tasks-{group.TeamId}")" Items="group.Tasks" EmptyText="@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoIntakeTasks"]" ItemId="@(row => $"intake-task-{row.Id}")"
-                                  ItemClass="row => RowClass(row.Id)">
-                            <ItemTemplate Context="row">
-                                <TaskListRow Name="@row.Name" Status="row.Status" StatusName="@row.StatusName" Href="@WithPageState(PathOf(TeamId, row.Id))" IsOpen="row.Id == TaskId">
-                                    @if (row.Requester is { } requester)
-                                    {
-                                        <span class="intake-requester">@Localizer.WithUserText("RequestedBy", requester.Name)</span>
-                                    }
-                                    @if (row.SuggestedAssignee is { } suggested)
-                                    {
-                                        <span class="intake-suggested">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>
-                                    }
-                                    @if (row.RequestedDate is { } requested)
-                                    {
-                                        <span class="intake-requested text-muted text-sm">@Localizer["RequestedDateIs", requested.ToShortDate()]</span>
-                                    }
-                                    @if (row.IsPastTriageTarget)
-                                    {
-                                        <span class="badge badge-sm bg-warning/15 text-warning intake-past-target">@Localizer["PastTriageTarget"]</span>
-                                    }
-                                </TaskListRow>
-                            </ItemTemplate>
-                        </ItemList>
-                    }
-                    @if (group.Members is { Count: > 0 } members)
-                    {
-                        <PageSection Id="@($"load-team-{group.TeamId}")" Heading="@Localizer["MemberLoad"]" HeadingLevel="3">
-                            <ItemList TItem="MemberLoad" Id="@($"member-loads-{group.TeamId}")" Items="members" EmptyText="@string.Empty" ItemId="@(member => $"member-load-{group.TeamId}-{member.Member.Id}")">
-                                <ItemTemplate Context="member">
-                                    <PersonAvatar PersonId="member.Member.Id" Name="@member.Member.Name"/>
-                                    <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="font-medium"><UserText Text="@member.Member.Name"/></span>
-                                            <progress class="@LoadBarClass(member.OpenTasks, group.MemberCapacity)" value="@Math.Min(member.OpenTasks, group.MemberCapacity)"
-                                                      max="@Math.Max(1, group.MemberCapacity)" aria-label="@Localizer["MemberLoadCapacity", member.OpenTasks, group.MemberCapacity]"></progress>
-                                            <span class="member-load-capacity text-sm font-medium">@Localizer["MemberLoadCapacity", member.OpenTasks, group.MemberCapacity]</span>
-                                        </div>
-                                        <p class="text-muted text-sm flex flex-wrap gap-x-3">
-                                            <span class="member-load-due">@Localizer["MemberLoadDueThisWeek", member.DueThisWeek]</span>
-                                            <span class="member-load-review">@Localizer["MemberLoadInReview", member.InReview]</span>
-                                            <span class="member-load-waiting">@Localizer["MemberLoadReviewsWaiting", member.ReviewsWaiting]</span>
-                                        </p>
-                                    </div>
-                                </ItemTemplate>
-                            </ItemList>
-                        </PageSection>
-                    }
-                </PageSection>
-            }
+            <IntakeTriage Groups="_groups" LinkOf="id => WithPageState(PathOf(TeamId, id))" OpenTaskId="TaskId" IsTeamNamed="_groups.Count > 1"
+                          EmptyText="@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoIntakeTasks"]" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
@@ -164,11 +102,6 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending }, cancellationToken);
-
-    private string RowClass(long taskId) => taskId == TaskId ? "row-linked task-row-open" : "row-linked";
-
-    private static string LoadBarClass(int openTasks, int capacity) =>
-        openTasks >= capacity ? "progress progress-warning w-24" : "progress progress-primary w-24";
 
     private void Open(long taskId) => Navigation.NavigateTo(WithPageState(PathOf(TeamId, taskId)));
 

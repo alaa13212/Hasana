@@ -8,6 +8,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Branding;
 using Hasana.Application.Calendar;
+using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
@@ -27,6 +28,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.SavedSearches;
 using Hasana.Application.Views;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
@@ -34,6 +36,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Capacity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -100,6 +103,10 @@ internal static class DefaultServerAnswers
             new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
         ]);
 
+    public static readonly ProjectOverview LAUNCH_OVERVIEW = new(true, "Ship **launch**", "<p>Ship <strong>launch</strong></p>", null, new OverviewCounts(2, 3, 1), [], false);
+
+    public static readonly ProjectSettings LAUNCH_SETTINGS = new(LAUNCH, "Launch", CHARACTERS, "الشخصيات", ProjectVisibility.Public, true, false);
+
     public static readonly ProjectDetail LAUNCH_WITH_CLOSED_TASKS = LAUNCH_DETAIL with
     {
         Sections =
@@ -108,6 +115,13 @@ internal static class DefaultServerAnswers
             new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0), new TaskRow(DROPPED_TASK, "Drop the cape", WorkStatus.Rejected, 0)]),
         ],
     };
+
+    /// <summary>The Weekly capacity defaults the workspace holds: 6 tasks a week and a Number field with none.</summary>
+    public static readonly IReadOnlyList<WeeklyCapacityLine> CAPACITY_DEFAULTS =
+    [
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6m, null),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), null, null),
+    ];
 
     public static readonly TeamList TEAM_LIST = new(true,
     [
@@ -129,19 +143,19 @@ internal static class DefaultServerAnswers
         [new SectionView(null, null, [new TaskRow(SKELETON_TASK, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)])], null, true,
         [new TaskHomeView(IDEAS, "أفكار", null, null, true)],
         [
-            new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null),
-            new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null),
-            new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11),
+            new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null, ProjectId: IDEAS),
+            new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null, ProjectId: IDEAS),
+            new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11, ProjectId: IDEAS),
         ],
-        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true);
+        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true, TaskDependencies.None);
 
     private static readonly TaskDetail REVIEW_TASK_DETAIL = new(
         REVIEW_TASK, LAUNCH, "Launch", null, "Review shots",
-        string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
+        string.Empty, string.Empty, WorkStatus.ToDo, true, [new SectionView(null, null, [])], null, true, [], [], [], [], false, true, TaskDependencies.None);
 
     public static readonly TaskDetail SKELETON_TASK_DETAIL = new(
         SKELETON_TASK, LAUNCH, "Launch", SETUP_TASK, "Skeleton", string.Empty, string.Empty, WorkStatus.Done, true,
-        [new SectionView(null, null, [])], null, true, [], [], [], [], false, true);
+        [new SectionView(null, null, [])], null, true, [], [], [], [], false, true, TaskDependencies.None);
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
     [
@@ -261,6 +275,14 @@ internal static class DefaultServerAnswers
         server.Answer<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default));
         server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default), Array.Empty<SettingChange>());
 
+        server.Answer<IWeeklyCapacityService, IReadOnlyList<WeeklyCapacityLine>>(service => service.GetDefaultsAsync(default), CAPACITY_DEFAULTS);
+        server.Answer<IWeeklyCapacityService, IReadOnlyList<MemberWeeklyCapacities>>(service => service.GetForWorkspaceAsync(default),
+            new[] { HUDA, SAAD, MONA }.Select(person => new MemberWeeklyCapacities(person.Id, CAPACITY_DEFAULTS)).ToList());
+        server.Answer<IWeeklyCapacityService, long, IReadOnlyList<MemberWeeklyCapacities>>(service => service.GetForTeamAsync(0, default),
+            teamId => (teamId == CHARACTERS ? CHARACTERS_MEMBERS : Array.Empty<TeamMember>()).Select(member => new MemberWeeklyCapacities(member.PersonId, CAPACITY_DEFAULTS)).ToList());
+        server.Answer<IWeeklyCapacityService>(service => service.SetDefaultAsync(default!, default));
+        server.Answer<IWeeklyCapacityService>(service => service.SetOverrideAsync(default!, default));
+
         server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));
 
         server.Answer<IAgentConnectionService, OwnAgentConnections>(service => service.GetOwnAsync(default), new OwnAgentConnections(MCP_ADDRESS, [CONNECTION]));
@@ -291,11 +313,16 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamService>(service => service.SetMemberAsync(default!, default));
         server.Answer<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
         server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
-            teamId => new TeamPolicies(teamId, false, false, Team.DEFAULT_TRIAGE_TARGET_WORKING_DAYS, [], [], []));
+            teamId => new TeamPolicies(teamId, false, false, Team.DEFAULT_TRIAGE_TARGET_WORKING_DAYS, [], [], [], []));
         server.Answer<ITeamService>(service => service.ChangePoliciesAsync(default!, default));
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
+        server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
+        server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), LAUNCH_OVERVIEW);
+        server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ProjectActivityView>());
+        server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
+        server.Answer<IProjectOverviewService, string>(service => service.PreviewDescriptionAsync(default!, default), "<p>Preview</p>");
         server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], true));
         server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default), Array.Empty<ProjectMemberSummary>());
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
@@ -317,9 +344,26 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
         server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));
         server.Answer<ISavedViewService>(service => service.SaveDefaultAsync(default!, default));
+        server.Answer<ISavedViewService, PageViews>(service => service.GetViewsAsync(default!, default), new PageViews([], true));
+        server.Answer<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default), new FoundView(null));
+        server.Answer<ISavedViewService, long>(service => service.CreateViewAsync(default!, default), 50L);
+        server.Answer<ISavedViewService>(service => service.ChangeViewAsync(default!, default));
+        server.Answer<ISavedViewService>(service => service.RenameViewAsync(default!, default));
+        server.Answer<ISavedViewService>(service => service.DeleteViewAsync(default!, default));
+        server.Answer<ISavedViewService>(service => service.SetDefaultViewAsync(default!, default));
+        server.Answer<ISavedSearchService, IReadOnlyList<SavedSearchListing>>(service => service.GetSavedSearchesAsync(default), []);
+        server.Answer<ISavedSearchService, FoundSavedSearch>(service => service.GetSavedSearchAsync(default, default), new FoundSavedSearch(null));
+        server.Answer<ISavedSearchService, long>(service => service.SaveSearchAsync(default!, default), 60L);
+        server.Answer<ISavedSearchService>(service => service.ChangeSavedSearchAsync(default!, default));
+        server.Answer<ISavedSearchService>(service => service.RenameSavedSearchAsync(default!, default));
+        server.Answer<ISavedSearchService>(service => service.MoveSavedSearchAsync(default!, default));
+        server.Answer<ISavedSearchService>(service => service.DeleteSavedSearchAsync(default, default));
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
+        server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
+        server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
+        server.Answer<IMyWorkService>(service => service.RemoveSectionAsync(default, default));
         server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch
         {
             SETUP_TASK => SETUP_TASK_DETAIL,
@@ -344,6 +388,8 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.RemoveHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.MoveTaskAsync(default!, default));
+        server.Answer<IDependencyService>(service => service.SetDependencyAsync(default!, default));
+        server.Answer<IDependencyService>(service => service.RemoveDependencyAsync(default!, default));
 
         server.Answer<ISubtaskSectionService, long>(service => service.AddSectionAsync(default!, default), 501L);
         server.Answer<ISubtaskSectionService>(service => service.RenameSectionAsync(default!, default));
@@ -370,6 +416,10 @@ internal static class DefaultServerAnswers
 
         server.Answer<IFollowerService>(service => service.FollowTaskAsync(0, default));
         server.Answer<IFollowerService>(service => service.UnfollowTaskAsync(0, default));
+
+        server.Answer<IRelatedTaskService>(service => service.RelateAsync(default!, default));
+        server.Answer<IRelatedTaskService>(service => service.UnrelateAsync(default!, default));
+        server.Answer<IRelatedTaskService, IReadOnlyList<SearchSuggestion>>(service => service.FindRelatableAsync(default!, default), []);
 
         server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), COMMENTS);
         server.Answer<ICommentService, long>(service => service.AddCommentAsync(default!, default), 101L);

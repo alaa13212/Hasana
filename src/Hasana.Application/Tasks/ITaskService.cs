@@ -32,10 +32,10 @@ public interface ITaskService
     /// </summary>
     Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
-    /// <summary>Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />, ending the review rounds and Decision requests it overrides.</summary>
+    /// <summary>Sets a task to To do, In progress or Done by hand, under the rule of <see cref="AddSubtaskAsync" />, while it has no open review or Decision request; Done is also set while only requests that are not Required are open, and withdraws them.</summary>
     /// <remarks>
-    ///     Refuses with <see cref="Refusal.StatusSetByReview" />, <see cref="Refusal.RequiredDecisionOpen" /> or
-    ///     <see cref="Refusal.RejectedWorkNotCompleted" />.
+    ///     A Review rejected task may also go back to In progress or close as Rejected. Refuses with <see cref="Refusal.StatusNotSetByHand" />, <see cref="Refusal.ClosedByReviewNotReopened" />, <see cref="Refusal.ReviewOrDecisionOpen" />,
+    ///     <see cref="Refusal.RequiredDecisionOpen" /> or <see cref="Refusal.RejectedWorkNotCompleted" />.
     /// </remarks>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
@@ -73,4 +73,13 @@ public interface ITaskService
 
     /// <summary>Changes or clears an open task's Due date with an optional preset reason and text, for the assignee or a lead or Dispatcher.</summary>
     Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken);
+
+    /// <summary>Sets, changes or clears an open task's Start date under the Due date's right; it needs a Due date it falls on or before, and no task waiting in Intake has one.</summary>
+    Task ChangeStartDateAsync(TaskDateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Sets, changes or, with no kind, stops an open task's Repeat for whoever may change the task; refuses with <see cref="Refusal.RepeatNeedsDueDate" />,
+    ///     <see cref="Refusal.RepeatAboveOrBelow" /> or <see cref="Refusal.RepeatOnClosedTask" />.
+    /// </summary>
+    Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken);
 }

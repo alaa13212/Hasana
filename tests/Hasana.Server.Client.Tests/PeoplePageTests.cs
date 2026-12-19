@@ -22,7 +22,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         Assert.Equal(title, page.Find("h1").TextContent);
-        Assert.Equal(deactivate, page.Find("#person-7 button").TextContent);
+        Assert.Equal(deactivate, page.Find("#person-7 .btn-error").TextContent);
         Assert.Equal(deactivated, page.Find("#person-8 .badge").TextContent);
     }
 
@@ -31,14 +31,14 @@ public sealed class PeoplePageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
-        Assert.Empty(page.FindAll($"#person-{DefaultServerAnswers.ADMIN.Id} button"));
-        Assert.Empty(page.FindAll("#person-8 button"));
+        Assert.Empty(page.FindAll($"#person-{DefaultServerAnswers.ADMIN.Id} .btn-error"));
+        Assert.Empty(page.FindAll("#person-8 .btn-error"));
 
         AnswerPeople(isSaraDeactivated: true);
-        page.Find("#person-7 button").Click();
+        page.Find("#person-7 .btn-error").Click();
 
         Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
-        Assert.Empty(page.FindAll("#person-7 button"));
+        Assert.Empty(page.FindAll("#person-7 .btn-error"));
         Assert.Equal("Deactivated", page.Find("#person-7 .badge").TextContent);
     }
 
@@ -50,7 +50,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         AnswerPeople(isSaraDeactivated: true);
-        page.Find("#person-7 button").Click();
+        page.Find("#person-7 .btn-error").Click();
 
         Assert.Equal("Choose a person from the list.", page.Find("[role=alert]").TextContent);
     }

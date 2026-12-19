@@ -6,6 +6,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.SavedSearches;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -242,6 +243,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(LiveItem.ProjectList);
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, member.ProjectId));
                 break;
+            case ProjectActivity entry:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, entry.ProjectId));
+                break;
             case ProjectRequiredReviewer reviewer:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, reviewer.ProjectId));
                 break;
@@ -270,8 +274,15 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, home.ProjectId));
                 reach.DescendantRoots.Add(home.TaskId);
                 break;
+            case Dependency link:
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, link.BlockingTaskId));
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, link.BlockedTaskId));
+                break;
             case Draft draft:
                 reach.Items.Add(new LiveItem(LiveItemKind.Drafts, draft.AuthorId));
+                break;
+            case SavedSearch saved:
+                reach.Items.Add(new LiveItem(LiveItemKind.SavedSearches, saved.OwnerId));
                 break;
             case InboxItem item:
                 reach.Items.Add(new LiveItem(LiveItemKind.Inbox, item.RecipientId));
@@ -287,6 +298,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 break;
             case MyTaskPlace place:
                 reach.PersonIds.Add(place.PersonId);
+                break;
+            case MyTaskSection section:
+                reach.PersonIds.Add(section.PersonId);
                 break;
             case ReviewReviewer reviewer:
                 reach.PersonIds.Add(reviewer.PersonId);

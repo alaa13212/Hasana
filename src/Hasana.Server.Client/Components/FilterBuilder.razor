@@ -7,35 +7,53 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@($"{Id}-builder")" class="flex flex-col gap-2">
-    <div class="flex flex-wrap items-center gap-2">
-        <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="btn btn-sm btn-ghost" aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
-            <Icon Name="IconName.Filter" Class="size-4"/>
-            @ToggleText
-        </button>
-        @if (!string.IsNullOrEmpty(Text))
-        {
-            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
-        }
-    </div>
-    <RefusalAlert Refusal="Refusal"/>
-    @if (!string.IsNullOrEmpty(Text) && _filter is null)
-    {
-        <p id="@($"{Id}-unreadable")" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
-    }
-    @if (_isTooLarge)
-    {
-        <p id="@($"{Id}-too-large")" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
-    }
+<div id="@($"{Id}-builder")" class="@($"dropdown filter-dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(_isOpen ? "dropdown-open" : null)}")"
+     @onkeydown="CloseOnEscapeAsync">
+    <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="@($"btn btn-sm {(CountOf(_filter) > 0 || IsNarrowed ? "btn-active filter-on" : "btn-ghost")}")"
+            aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
+        <Icon Name="IconName.Filter" Class="size-4"/>
+        @ToggleText
+    </button>
     @if (_isOpen)
     {
-        <div id="@($"{Id}-builder-panel")" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3">
+        <MenuBackdrop OnClick="ToggleAsync"/>
+        <div id="@($"{Id}-builder-panel")" class="dropdown-content filter-popover z-20">
+            <div class="filter-popover-head">
+                <h2>@Localizer["Filters"]</h2>
+                @if (!string.IsNullOrEmpty(Text))
+                {
+                    <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
+                }
+            </div>
+            <RefusalAlert Refusal="Refusal"/>
+            @if (!string.IsNullOrEmpty(Text) && _filter is null)
+            {
+                <p id="@($"{Id}-unreadable")" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
+            }
+            @if (_isTooLarge)
+            {
+                <p id="@($"{Id}-too-large")" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
+            }
             @ChildContent
             @if (_choices is not null && _calendar is not null)
             {
-                <div class="@(ChildContent is null ? null : "border-t border-base-300 pt-3")">
-                    <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Choices="_choices" Calendar="_calendar" IsInProject="ProjectId is not null" OnChanged="ChangeAsync"/>
-                </div>
+                <section class="filter-popover-all">
+                    @if (ChildContent is not null)
+                    {
+                        <h3>@Localizer["AllFilters"]</h3>
+                    }
+                    @if (_filter is not null || _isAdding)
+                    {
+                        <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Choices="_choices" Calendar="_calendar" IsInProject="ProjectId is not null" OnChanged="ChangeAsync"/>
+                    }
+                    else
+                    {
+                        <button id="@($"{Id}-add-filter")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="AddFirstAsync">
+                            <Icon Name="IconName.Plus" Class="size-4"/>
+                            @Localizer["AddFilter"]
+                        </button>
+                    }
+                </section>
             }
         </div>
     }
@@ -50,6 +68,7 @@
     private bool _isOpen;
     private bool _wasShown;
     private bool _isTooLarge;
+    private bool _isAdding;
 
     /// <summary>The id the builder's element ids start with.</summary>
     [Parameter]
@@ -83,6 +102,14 @@
     [Parameter]
     public bool IsOpenAtFirst { get; set; }
 
+    /// <summary>Whether something besides the conditions narrows the tasks, such as a quick filter, so the button shows as on.</summary>
+    [Parameter]
+    public bool IsNarrowed { get; set; }
+
+    /// <summary>Whether the popover lines up with the button's start instead of its end.</summary>
+    [Parameter]
+    public bool IsStartAligned { get; set; }
+
     /// <summary>What the panel holds above the conditions.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
@@ -114,11 +141,7 @@
         if (!_wasShown)
         {
             _wasShown = true;
-            _isOpen = IsOpenAtFirst || _filter is not null;
-        }
-        else if (isTextChanged && _filter is not null)
-        {
-            _isOpen = true;
+            _isOpen = IsOpenAtFirst || (!string.IsNullOrEmpty(Text) && _filter is null);
         }
 
         if (_isOpen && (_choices is null || (isTextChanged && _filter is not null)))
@@ -138,8 +161,11 @@
     private Task ToggleAsync()
     {
         _isOpen = !_isOpen;
+        _isAdding = false;
         return _isOpen ? LoadAsync() : Task.CompletedTask;
     }
+
+    private Task CloseOnEscapeAsync(KeyboardEventArgs args) => _isOpen && args.Key == "Escape" ? ToggleAsync() : Task.CompletedTask;
 
     private Task ChangeAsync()
     {
@@ -156,6 +182,14 @@
         _empty = new FilterGroup();
         _readText = FilterAddress.Write(changed);
         return TextChanged.InvokeAsync(_readText);
+    }
+
+    /// <summary>Starts a filter with its first condition, which the person then changes.</summary>
+    private Task AddFirstAsync()
+    {
+        _isAdding = true;
+        _empty.Conditions.Add(new FilterCondition { Field = FilterField.Name });
+        return ChangeAsync();
     }
 
     private Task ClearAsync()

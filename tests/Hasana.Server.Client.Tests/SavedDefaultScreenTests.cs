@@ -57,6 +57,29 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_project_whose_default_is_Overview_opens_on_it()
+    {
+        Serve(new SavedViewSettings { Layout = ViewLayout.Overview });
+
+        ShowProject();
+
+        Assert.EndsWith($"?{ProjectLink.VIEW_QUERY}={ProjectLink.OVERVIEW_VIEW}", Navigation.Uri);
+    }
+
+    [Fact]
+    public void Whoever_may_save_the_default_makes_Overview_the_opening_tab_from_the_Overview()
+    {
+        Serve(new SavedViewSettings());
+        Navigation.NavigateTo(ProjectLink.OverviewPathOf(PROJECT));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        page.Find("#save-default").Click();
+
+        SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
+        Assert.Equal(ViewLayout.Overview, form.Settings.Layout);
+    }
+
+    [Fact]
     public void A_link_that_holds_a_filter_wins_over_the_default()
     {
         UseLanguage("en");
@@ -126,7 +149,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Serve(new SavedViewSettings { Sort = TaskSort.DueDate });
         Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?sort=-DueDate");
         IRenderedComponent<ProjectPage> page = ShowProject();
-        page.Find("#filter-menu").Click();
+        page.Find("#sort-menu").Click();
 
         page.Find("#task-sort-Position").Change(true);
 
@@ -223,7 +246,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         UseLanguage("en");
         Serve(new SavedViewSettings());
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
-        page.Find("#filter-builder-toggle").Click();
+        page.Find("#sort-menu").Click();
 
         page.Find("#task-sort-DueDate").Change(true);
 
@@ -317,12 +340,13 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         });
 
         IRenderedComponent<MyTasksPage> page = ShowMyTasks();
+        page.Find("#filter-menu").Click();
 
         Assert.Equal(unavailable, page.Find("#filter-0-unavailable").TextContent.Trim());
     }
 
     [Fact]
-    public void A_filter_that_reaches_a_closed_builder_opens_it()
+    public void A_filter_that_reaches_a_closed_builder_leaves_it_closed_and_counts_its_conditions_on_the_button()
     {
         UseLanguage("en");
         IRenderedComponent<FilterBuilder> builder = Render<FilterBuilder>();
@@ -330,7 +354,9 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
 
         builder.Render(parameters => parameters.Add(filter => filter.Text, FilterAddress.Write(LATE)));
 
-        Assert.Single(builder.FindAll("#filter-builder-panel"));
+        Assert.Empty(builder.FindAll("#filter-builder-panel"));
+        Assert.Equal("Filters: 1", builder.Find("#filter-builder-toggle").TextContent.Trim());
+        Assert.Contains("filter-on", builder.Find("#filter-builder-toggle").ClassName, StringComparison.Ordinal);
     }
 
     private void Serve(SavedViewSettings settings, bool canSave = true) => Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),

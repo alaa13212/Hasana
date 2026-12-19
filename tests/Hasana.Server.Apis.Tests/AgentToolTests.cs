@@ -69,6 +69,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "One" } } }),
             Named("move_subtask", new { move = new { subtaskId = _task } }),
             Named("update_task", new { update = new { taskId = _task, name = "Renamed" } }),
+            Named("update_project", new { update = new { projectId = _project, description = "New", previousDescription = "" } }),
             Named("change_due_date", new { dueDate = new { taskId = _task, dueDate = "2027-01-15" } }),
             Named("set_completed", new { taskId = _task, isCompleted = true }),
             Named("add_comment", new { comment = new { taskId = _task, body = "Hello" } }),
@@ -89,6 +90,87 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty((await reader.ReadAsync<AgentPage<AgentTaskRow>>("list_my_tasks", new { mine = new { } })).Items);
         Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
         Assert.Empty(await Comments(_mona).GetCommentsAsync(_task, Ct));
+    }
+
+    [Fact]
+    public async Task The_start_date_is_given_on_create_task_and_read_by_get_task_and_the_lists()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        long created = (await agent.ReadAsync<CreatedItem>("create_task", new
+        {
+            task = new { projectId = _project, name = "Plan the shoot", dueDate = "2027-01-15", startDate = "2027-01-10" },
+        })).Id;
+
+        AgentTask read = await agent.ReadAsync<AgentTask>("get_task", new { taskId = created });
+        AgentPage<AgentTaskRow> listed = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { projectId = _project } });
+        AgentPage<AgentTaskRow> searched = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "shoot" } });
+        Assert.Equal((new DateOnly(2027, 1, 10), new DateOnly(2027, 1, 15)), (read.StartDate, read.DueDate));
+        Assert.Equal(new DateOnly(2027, 1, 10), listed.Items.Single(row => row.Id == created).StartDate);
+        Assert.Equal(new DateOnly(2027, 1, 10), searched.Items.Single().StartDate);
+
+        await _mona.AssignAsync(created, _mona.Id);
+        Assert.Equal(new DateOnly(2027, 1, 10), (await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_my_tasks", new { mine = new { } })).Items.Single(row => row.Id == created).StartDate);
+    }
+
+    [Fact]
+    public async Task Related_tasks_are_read_by_get_task_and_changed_by_update_task_as_the_person_could()
+    {
+        long other = await _mona.QuickAddAsync(_project, "Rig the cape");
+        await using McpClient lead = await OpenAsync(_mona);
+        await using McpClient member = await OpenAsync(_huda);
+        await lead.CallOkAsync("update_task", new { update = new { taskId = _task, addRelatedTaskIds = new[] { other, _secretTask } } });
+
+        AgentRelatedTasks seenByMember = (await member.ReadAsync<AgentTask>("get_task", new { taskId = _task })).RelatedTasks;
+        AgentRelatedTasks seenByLead = (await lead.ReadAsync<AgentTask>("get_task", new { taskId = other })).RelatedTasks;
+
+        Assert.Equal((0, 1), (seenByMember.CompletedCount, seenByMember.ReadableCount));
+        Assert.Equal(("Rig the cape", false), (seenByMember.Items[0].Name, seenByMember.Items[0].IsPrivate));
+        Assert.Equal((null, true, null, null), (seenByMember.Items[1].Name, seenByMember.Items[1].IsPrivate, seenByMember.Items[1].Status, seenByMember.Items[1].Id));
+        Assert.Equal([_task], seenByLead.Items.Select(item => item.Id!.Value));
+        CallToolResult refused = await member.CallToolAsync("update_task", Args(new { update = new { taskId = _task, addRelatedTaskIds = new[] { _secretTask } } }), cancellationToken: Ct);
+        Assert.Equal("Refused: UnknownTask.", TextOf(refused));
+
+        await member.CallOkAsync("update_task", new { update = new { taskId = _task, removeRelatedLinkIds = seenByMember.Items.Select(item => item.LinkId).ToArray() } });
+        Assert.Empty((await lead.ReadAsync<AgentTask>("get_task", new { taskId = _task })).RelatedTasks.Items);
+        Assert.Empty((await lead.ReadAsync<AgentTask>("get_task", new { taskId = _secretTask })).RelatedTasks.Items);
+    }
+
+    [Fact]
+    public async Task A_Repeat_is_given_on_create_task_read_by_get_task_and_changed_or_stopped_by_update_task()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        long created = (await agent.ReadAsync<CreatedItem>("create_task", new
+        {
+            task = new { projectId = _project, name = "Water the plants", dueDate = "2027-01-15", repeat = new { kind = "Weekly", weekdays = new[] { "Friday" } } },
+        })).Id;
+
+        AgentRepeat? set = (await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat;
+        Assert.Equal((RepeatKind.Weekly, new DateOnly(2027, 1, 15)), (set!.Kind, set.ScheduledDate));
+        Assert.Equal([DayOfWeek.Friday], set.Weekdays);
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = created, repeat = new { kind = "Monthly", interval = 2 } } });
+        AgentRepeat? changed = (await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat;
+        Assert.Equal((RepeatKind.Monthly, 2), (changed!.Kind, changed.Interval));
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = created, repeat = new { } } });
+        Assert.Null((await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat);
+    }
+
+    [Fact]
+    public async Task A_create_task_whose_Repeat_is_refused_creates_no_task_and_clearing_the_Due_date_by_change_due_date_stops_the_Repeat()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("create_task", Args(new { task = new { projectId = _project, name = "Water the ferns", repeat = new { kind = "Weekly", weekdays = new[] { "Friday" } } } }), cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: RepeatNeedsDueDate.", TextOf(refused));
+        Assert.Empty((await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "ferns" } })).Items);
+
+        long created = (await agent.ReadAsync<CreatedItem>("create_task", new { task = new { projectId = _project, name = "Water the ferns", dueDate = "2027-01-15", repeat = new { kind = "WorkingDays" } } })).Id;
+        await agent.CallOkAsync("change_due_date", new { dueDate = new { taskId = created } });
+        Assert.Null((await agent.ReadAsync<AgentTask>("get_task", new { taskId = created })).Repeat);
     }
 
     [Fact]
@@ -127,6 +209,37 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await agent.CallOkAsync("set_completed", new { taskId = created, isCompleted = false });
 
         Assert.Equal(WorkStatus.ToDo, (await _huda.Tasks.GetTaskAsync(created, Ct)).Status);
+    }
+
+    [Fact]
+    public async Task An_agent_reads_a_project_and_changes_its_Overview_text_as_its_person_could()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        AgentProject first = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, description = $"For [Omar](hasana:person/{_omar.Id}).", previousDescription = first.Description } });
+        AgentProject read = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        CallToolResult stale = await agent.CallToolAsync("update_project", Args(new { update = new { projectId = _project, description = "Again", previousDescription = first.Description } }), cancellationToken: Ct);
+
+        Assert.Equal(("Spring release", "Art", ProjectVisibility.Public, string.Empty, true), (first.Name, first.TeamName, first.Visibility, first.Description, first.CanEdit));
+        Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
+        Assert.True(stale.IsError);
+        Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
+        ProjectActivityView entry = Assert.Single((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Activity);
+        Assert.Equal("Mona Al-Saud[bot]", entry.Actor.Name);
+    }
+
+    [Fact]
+    public async Task Completing_a_task_a_review_closed_fails_with_the_status_rule_and_changes_nothing()
+    {
+        await _workspace.ApproveAsync(_task, (_mona, _huda));
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("set_completed", Named("set_completed", new { taskId = _task, isCompleted = false })["args"] as Dictionary<string, object?>, cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: ClosedByReviewNotReopened.", TextOf(refused));
+        Assert.Equal(WorkStatus.Approved, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Status);
     }
 
     [Fact]

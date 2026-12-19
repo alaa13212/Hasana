@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Inbox;
@@ -80,31 +81,36 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Inbox", "Assigned to me", "Team intake", "Reviews for me", "Waiting on others", "Activity", "Snoozed", "Archive", "Mark all as seen", "Archive", "Snooze")]
-    [InlineData("ar", "الوارد", "المسندة إليّ", "طلبات الفريق", "مراجعات بانتظاري", "بانتظار الآخرين", "النشاط", "المؤجلة", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
-    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string teamIntake, string reviews, string waiting, string activity, string snoozed, string archived, string markSeen, string archive, string snooze)
+    [InlineData("en", "Inbox", "Assigned to me", "Team intake", "Reviews for me", "Waiting on others", "Activity", "Archive", "Mark all as seen", "Archive", "Snooze")]
+    [InlineData("ar", "الوارد", "المسندة إليّ", "طلبات الفريق", "مراجعات بانتظاري", "بانتظار الآخرين", "النشاط", "الأرشيف", "تحديد الكل كمقروء", "أرشفة", "تأجيل")]
+    public void The_Inbox_speaks_its_language(string code, string title, string assigned, string teamIntake, string reviews, string waiting, string activity, string archived, string markSeen, string archive, string snooze)
     {
         UseLanguage(code);
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
-        Assert.Equal([assigned, teamIntake, reviews, waiting, activity, snoozed, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
+        Assert.Equal([title, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
+        page.Find("#inbox-queue").Click();
+        Assert.Equal([assigned, reviews, teamIntake, waiting, activity], page.FindAll("#inbox-queues .picker-option > span.flex-1").Skip(1).Select(name => name.TextContent));
         Assert.Equal(markSeen, page.Find("#mark-seen").TextContent);
         Assert.Equal(archive, page.Find("#archive-1").TextContent.Trim());
         Assert.Equal(snooze, page.Find("#snooze-1").TextContent.Trim());
     }
 
     [Fact]
-    public void Each_queue_shows_a_badge_counting_only_its_new_items_and_the_first_queue_lists_newest_first()
+    public void One_feed_holds_every_queue_new_items_first_and_each_queue_counts_only_its_new_items()
     {
         UseLanguage("en");
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
-        Assert.Equal(["1", "1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
-        Assert.Equal("true", page.Find("#inbox-AssignedToMe").GetAttribute("aria-selected"));
-        Assert.Equal(["inbox-item-1", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        Assert.Equal(["2"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
+        Assert.Equal("true", page.Find("#inbox-All").GetAttribute("aria-selected"));
+        Assert.Equal(["inbox-item-1", "inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        page.Find("#inbox-queue").Click();
+        Assert.Equal(["1"], page.FindAll("#inbox-AssignedToMe .badge").Select(badge => badge.TextContent));
+        Assert.Equal(["1"], page.FindAll("#inbox-Activity .badge").Select(badge => badge.TextContent));
         Assert.Single(page.FindAll("#inbox-item-1 .badge-primary"));
         Assert.Empty(page.FindAll("#inbox-item-2 .badge-primary"));
     }
@@ -129,7 +135,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         page.Find("#close-task").Click();
         Assert.Empty(page.FindAll("#task-pane"));
         Assert.EndsWith("/inbox?view=activity", Services.GetRequiredService<NavigationManager>().Uri);
-        Assert.Equal("true", page.Find("#inbox-Activity").GetAttribute("aria-selected"));
+        Assert.Contains("filter-on", page.Find("#inbox-queue").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -199,7 +205,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         IElement link = page.Find("#inbox-item-1 a");
         Assert.Equal("\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", link.TextContent);
-        Assert.Equal("/inbox?view=assignedtome&item=1", link.GetAttribute("href"));
+        Assert.Equal("/inbox?view=all&item=1", link.GetAttribute("href"));
         Assert.Equal("auto", link.GetAttribute("dir"));
         Assert.Equal("an hour ago", page.Find("#inbox-item-1 time").TextContent);
     }
@@ -209,28 +215,39 @@ public sealed class InboxPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        page.Find("#inbox-queue").Click();
 
         Services.GetRequiredService<NavigationManager>().NavigateTo(page.Find("#inbox-Activity").GetAttribute("href")!);
 
-        Assert.Equal("true", page.Find("#inbox-Activity").GetAttribute("aria-selected"));
-        Assert.Equal("false", page.Find("#inbox-AssignedToMe").GetAttribute("aria-selected"));
         Assert.Equal(["inbox-item-3"], page.FindAll("#inbox-items > li").Select(item => item.Id));
-        Assert.Equal([InboxQueue.AssignedToMe, InboxQueue.Activity], Server.Sent<IInboxService, InboxQueue>(service => service.GetItemsAsync(default, default)));
+        Assert.Equal("Activity", page.Find("#inbox-queue").TextContent.Trim());
+        Assert.Equal(InboxQueue.Activity, Server.Sent<IInboxService, InboxQueue>(service => service.GetItemsAsync(default, default))[^1]);
     }
 
     [Fact]
-    public void Marking_a_queue_seen_sends_the_queue_and_clears_its_badge_and_new_markers_only()
+    public void Marking_everything_seen_sends_each_queue_holding_new_items()
     {
         UseLanguage("en");
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
-        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { IsNew = false }, DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2]);
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { IsNew = false }, DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2] with { IsNew = false });
+        page.Find("#mark-seen").Click();
+
+        Assert.Equal([InboxQueue.AssignedToMe, InboxQueue.Activity], Server.Sent<IInboxService, InboxQueue>(service => service.MarkQueueSeenAsync(default, default)));
+        Assert.Empty(page.FindAll("#inbox-views [role=tab] .badge"));
+        Assert.Empty(page.FindAll("#inbox-items .badge-primary"));
+        Assert.Equal(3, page.FindAll("#inbox-items > li").Count);
+    }
+
+    [Fact]
+    public void Marking_a_queue_seen_sends_only_that_queue()
+    {
+        UseLanguage("en");
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.AssignedToMe));
+
         page.Find("#mark-seen").Click();
 
         Assert.Equal([InboxQueue.AssignedToMe], Server.Sent<IInboxService, InboxQueue>(service => service.MarkQueueSeenAsync(default, default)));
-        Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
-        Assert.Empty(page.FindAll("#inbox-items .badge-primary"));
-        Assert.Equal(2, page.FindAll("#inbox-items > li").Count);
     }
 
     [Fact]
@@ -243,7 +260,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         page.Find("#archive-1").Click();
 
         Assert.Equal([1L], Server.Sent<IInboxService, long>(service => service.ArchiveAsync(0, default)));
-        Assert.Equal(["inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
         Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
     }
 
@@ -265,7 +282,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         SnoozeInboxItemForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxItemForm>(service => service.SnoozeAsync(default!, default)));
         Assert.Equal((1L, period), (sent.ItemId, sent.Period));
-        Assert.Equal(["inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
     }
 
     [Theory]
@@ -292,7 +309,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         page.Find("#archive-1").Click();
 
         Assert.Contains("no longer in your Inbox", page.Find("[role=alert]").TextContent);
-        Assert.Equal(2, page.FindAll("#inbox-items > li").Count);
+        Assert.Equal(3, page.FindAll("#inbox-items > li").Count);
     }
 
     [Theory]
@@ -320,6 +337,22 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Equal([5L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
         Assert.EndsWith(IntakePage.PathOf(1), navigation.Uri);
+    }
+
+    [Fact]
+    public void Opening_a_mention_in_a_Project_description_goes_to_the_Overview_of_the_project()
+    {
+        UseLanguage("en");
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
+            queue => queue == InboxQueue.Activity
+                ? [new InboxItemView(6, NoticeKind.MentionedInProject, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, DefaultServerAnswers.LAUNCH, "Omar Salem mentioned you in the description of the project Launch", DefaultServerAnswers.POSTED, true)]
+                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        Show(InboxPage.PathOf(InboxView.Activity, 6));
+
+        Assert.Equal([6L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
+        Assert.EndsWith(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH), navigation.Uri);
     }
 
     private void AnswerInbox(params InboxItemView[] items) =>

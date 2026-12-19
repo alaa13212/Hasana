@@ -2,5 +2,5 @@ using Hasana.Domain.Inbox;
 
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>What a notice names, to be worded: its kind, who produced it, the task and, for a team mention, the team, for a new connection, its client, for an infected file, its name, for a finished crawl, the items Asana did not share, for a mapping that awaits sign-off, the rows, for a row sent back, its project, and whether a description holds the mention.</summary>
+/// <summary>What a notice names, to be worded: its kind, who produced it, the task and, for a team mention, the team, for a new connection, its client, for an infected file, its name, for a finished crawl, the items Asana did not share, for a mapping that awaits sign-off, the rows, for a row sent back or a mention in a Project description, its project, and whether a description holds the mention.</summary>
 internal readonly record struct NoticeWording(NoticeKind Kind, string Actor, string? Task, string? Team, bool IsInDescription, string? Client = null, string? File = null, int? RefusedItems = null, int? MappingRows = null, string? Project = null);

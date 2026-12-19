@@ -65,6 +65,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
             FilterField.RoundCount => Number(condition, computed.LatestRound()),
             FilterField.ReviewWaitDays => Number(condition, computed.WaitedDays(run)),
             FilterField.DueDate => Dated(dated, Days(task => task.DueDate)),
+            FilterField.StartDate => Dated(dated, Days(task => task.StartDate)),
             FilterField.OriginalDueDate => Dated(dated, Days(task => task.OriginalDueDate)),
             FilterField.RequestedDate => Dated(dated, Days(task => task.RequestedDate)),
             FilterField.CreatedOn => Dated(dated, new DateColumn<DateTimeOffset>(task => task.CreatedAt, run.Calendar.StartOf)),
@@ -75,6 +76,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
             FilterField.WhoMustAct => await computed.WhoMustActAsync(run.PeopleOf(condition), cancellationToken),
             FilterField.Late => Flag(condition, IsLate(run.Calendar.Today)),
             FilterField.StaleApprovals => Flag(condition, computed.StaleApprovals()),
+            FilterField.Repeats => Flag(condition, task => task.Repeat != null),
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };

@@ -26,17 +26,6 @@ internal static class SectionListExtensions
         return true;
     }
 
-    /// <summary>Moves <paramref name="section" /> by <paramref name="places" />, stopping at either end, and numbers the list; false when it stays where it was.</summary>
-    public static bool Move<T>(this List<T> sections, T section, int places) where T : class, ISection
-    {
-        int from = sections.IndexOf(section);
-        int to = (int)Math.Clamp((long)from + places, 0, sections.Count - 1);
-        sections.RemoveAt(from);
-        sections.Insert(to, section);
-        PositionedList.Number(sections);
-        return to != from;
-    }
-
     /// <summary>
     ///     Takes <paramref name="section" /> out of <paramref name="sections" />, closes its gap and moves what it held to no section, after
     ///     what already sat there. <paramref name="ordered" /> is the items of that section and of no section, in order.

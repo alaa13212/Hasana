@@ -4,6 +4,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +58,9 @@ public sealed class InboxItem
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; set; }
 
+    /// <summary>The id of the project whose description mentions the recipient; null for any other kind.</summary>
+    public long? ProjectId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When the recipient saw the item; null while it is new.</summary>
@@ -81,6 +85,8 @@ public sealed class InboxItem
     public Team? Team { get; set; }
 
     public AsanaProject? AsanaProject { get; set; }
+
+    public Project? Project { get; set; }
 
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;

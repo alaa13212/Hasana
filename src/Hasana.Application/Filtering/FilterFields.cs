@@ -13,15 +13,15 @@ public static class FilterFields
     private static readonly FilterFieldShape TEAM = new(FilterFieldKind.Choice, FilterValueType.Team);
 
     /// <summary>The kinds of thing whose ids a filter holds and whose names can be looked up.</summary>
-    public static IReadOnlyList<FilterValueType> NamedTypes { get; } = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag];
+    public static IReadOnlyList<FilterValueType> NamedTypes { get; } = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag, FilterValueType.Task];
 
     /// <summary>What the field of <paramref name="condition" /> takes.</summary>
     public static FilterFieldShape ShapeOf(FilterCondition condition) => condition.Field switch
     {
         FilterField.Name or FilterField.Description => TEXT,
         FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.ManualPushCount => NUMBER,
-        FilterField.DueDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
-        FilterField.Late or FilterField.StaleApprovals => FLAG,
+        FilterField.DueDate or FilterField.StartDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
+        FilterField.Late or FilterField.StaleApprovals or FilterField.Repeats => FLAG,
         FilterField.Status => new(FilterFieldKind.Fixed, FilterValueType.Status),
         FilterField.ReviewState => new(FilterFieldKind.Fixed, FilterValueType.ReviewState),
         FilterField.DueVersusRequested => new(FilterFieldKind.Fixed, FilterValueType.DueVersusRequested),
@@ -31,6 +31,7 @@ public static class FilterFields
         FilterField.Project => new(FilterFieldKind.Choice, FilterValueType.Project),
         FilterField.Section => new(FilterFieldKind.Choice, FilterValueType.Section),
         FilterField.Tag => new(FilterFieldKind.Choice, FilterValueType.Tag),
+        FilterField.RelatedTo => new(FilterFieldKind.Choice, FilterValueType.Task),
         _ => condition.CustomKind switch
         {
             CustomFieldKind.Number => NUMBER,

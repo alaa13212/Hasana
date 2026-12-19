@@ -6,6 +6,8 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
@@ -13,12 +15,31 @@
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
     <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
+        @if (!IsTyped && part.Id is null && TypeIdsFor(part) is { Count: > 1 } typeIds)
+        {
+            <OptionField TValue="long?" Id="@($"review-type-{index}")" Label="@Localizer["DeliverableType"]" Items="typeIds" ItemText="TypeText"
+                         Value="part.TypeId" ValueChanged="typeId => SetType(part, typeId)" ValueExpression="() => part.TypeId"/>
+        }
+        @if (part.Id is null && AskedOf(part) is null && KindIdsFor(part) is { Count: > 1 } kindIds)
+        {
+            <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="kindIds" ItemText="KindText"
+                         Value="part.KindId" ValueChanged="kindId => SetKind(part, kindId)" ValueExpression="() => part.KindId"/>
+        }
         @if (part.TypeId is null)
         {
             <TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
                        Hint="@(Request.Deliverables.Count > 1 ? null : Localizer["DeliverableNameHint"].Value)" @bind-Value="part.Name"/>
         }
-        @if (part.TypeId is null && part.Id is null)
+        @if (CarriesOf(part) == DeliverableCarries.Link)
+        {
+            <TextField Id="@($"review-link-{index}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                       Hint="@LinkHint(part)" MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="part.Link"/>
+        }
+        @if (CarriesOf(part) == DeliverableCarries.File)
+        {
+            <p id="@($"review-file-hint-{index}")" class="text-muted text-sm">@Localizer["DeliverableFileHint"]</p>
+        }
+        @if (part.Id is null && CarriesOf(part)?.IsMirrored() == true)
         {
             <TextField Id="@($"review-pull-request-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                        Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH"
@@ -155,6 +176,72 @@
         part.ApprovalsAsked = null;
     }
 
+    /// <summary>The Review types a new deliverable may be asked with, after plain work: those of Work review the task offers and that no other deliverable of the request has.</summary>
+    private IReadOnlyList<long?> TypeIdsFor(DeliverableForm part) =>
+        [null, .. WorkTypes.Where(type => type.Id == part.TypeId || Request.Deliverables.All(other => other.TypeId != type.Id)).Select(type => (long?)type.Id)];
+
+    private IEnumerable<OfferedReviewType> WorkTypes => (Options.Types ?? []).Where(type => type.Kind == ReviewKind.WorkReview && !type.IsPending);
+
+    private string TypeText(long? typeId) =>
+        WorkTypes.FirstOrDefault(type => type.Id == typeId) is { } found ? found.TeamName is null ? found.Name : Localizer["ReviewTypeOfTeam", found.Name, found.TeamName] : Localizer["PlainDeliverable"];
+
+    /// <summary>The kinds a new deliverable may be asked as, after none: those the task offers, and no pull request when a Review type names the deliverable.</summary>
+    private IReadOnlyList<long?> KindIdsFor(DeliverableForm part) =>
+        [null, .. Options.Kinds.Where(kind => !kind.Carries.IsMirrored() || part.TypeId is null).Select(kind => (long?)kind.Id)];
+
+    private DeliverableKindView? KindOf(DeliverableForm part) => Options.Kinds.FirstOrDefault(kind => kind.Id == part.KindId);
+
+    /// <summary>What the deliverable carries: its kind's choice while new, else what its kind carries.</summary>
+    private DeliverableCarries? CarriesOf(DeliverableForm part) => AskedOf(part) is { } asked ? asked.Kind?.Carries : KindOf(part)?.Carries;
+
+    private string KindText(long? kindId)
+    {
+        if (Options.Kinds.FirstOrDefault(candidate => candidate.Id == kindId) is not { } picked)
+            return Localizer["PlainDeliverable"];
+
+        string name = Localizer.KindName(picked.Carries, picked.Name);
+        bool isShared = Options.Kinds.Count(other => string.Equals(Localizer.KindName(other.Carries, other.Name), name, StringComparison.CurrentCultureIgnoreCase)) > 1;
+        return isShared ? Localizer["ReviewTypeOfTeam", name, picked.TeamName] : name;
+    }
+
+    private string? LinkHint(DeliverableForm part) =>
+        AskedOf(part) is null && KindOf(part) is { LinkHost.Length: > 0 } kind ? Localizer["DeliverableLinkOnHost", kind.LinkHost].Value : null;
+
+    /// <summary>The deliverable of the review the form's one stands for; null for a new one.</summary>
+    private DeliverableView? AskedOf(DeliverableForm part) =>
+        Review?.Deliverables.LastOrDefault(deliverable => part.Id is null ? deliverable.TypeId is not null && deliverable.TypeId == part.TypeId : deliverable.Id == part.Id);
+
+    /// <summary>Makes the deliverable asked with the Review type picked, filling the type's defaults or, for plain work, clearing them.</summary>
+    private void SetType(DeliverableForm part, long? typeId)
+    {
+        part.TypeId = typeId;
+        if (KindOf(part)?.Carries.IsMirrored() == true)
+            part.KindId = null;
+
+        SetPullRequest(part, string.Empty);
+        if (WorkTypes.FirstOrDefault(offered => offered.Id == typeId) is not { } type)
+            return;
+
+        part.Name = string.Empty;
+        part.ReviewerIds = type.ReviewerId is { } reviewerId ? [reviewerId] : [];
+        part.TeamId = type.TeamId;
+        part.Rule = type.Rule;
+        part.ApprovalsAsked = type.ApprovalsAsked;
+        part.DueDate = type.DueDate;
+        if (type.DeliverableKindId is { } kindId && Options.Kinds.Any(kind => kind.Id == kindId))
+            SetKind(part, kindId);
+
+        Seat(part);
+    }
+
+    /// <summary>Makes the deliverable the kind picked, clearing the link or pull request address of the kind before.</summary>
+    private void SetKind(DeliverableForm part, long? kindId)
+    {
+        part.KindId = kindId;
+        part.Link = string.Empty;
+        SetPullRequest(part, string.Empty);
+    }
+
     private void SetOptional(DeliverableForm part, bool isOptional)
     {
         part.IsOptional = isOptional;
@@ -173,8 +260,7 @@
 
     private IReadOnlyList<PersonSummary> PeopleFor(DeliverableForm part)
     {
-        DeliverableView? asked = Review?.Deliverables.LastOrDefault(deliverable => part.Id is null ? deliverable.TypeId is not null && deliverable.TypeId == part.TypeId : deliverable.Id == part.Id);
-        IReadOnlyList<PersonSummary> existing = asked?.Reviewers.Select(reviewer => reviewer.Person).Where(person => person.Id != Me?.Id).ToList() ?? [];
+        IReadOnlyList<PersonSummary> existing = AskedOf(part)?.Reviewers.Select(reviewer => reviewer.Person).Where(person => person.Id != Me?.Id).ToList() ?? [];
         return existing.Count == 0 ? Options.Candidates : Options.Candidates.Concat(existing).DistinctBy(person => person.Id).ToList();
     }
 

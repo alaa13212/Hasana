@@ -149,4 +149,13 @@ public enum NoticeKind
 
     /// <summary>A signer sent a row of the Asana project mapping back.</summary>
     MappingSentBack,
+
+    /// <summary>A Project description mentions the recipient.</summary>
+    MentionedInProject,
+
+    /// <summary>A Project description mentions a team the recipient leads or dispatches for.</summary>
+    MentionedYourTeamInProject,
+
+    /// <summary>Someone else made a task assigned to the recipient wait on a blocking task that is still open, by a finish to start dependency.</summary>
+    BlockingTaskAdded,
 }

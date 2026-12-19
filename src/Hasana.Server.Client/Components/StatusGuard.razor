@@ -1,0 +1,39 @@
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_pending is { } waiting)
+{
+    <div id="task-status-warning" class="alert alert-warning alert-soft task-status-warning" role="alert">
+        <span><strong><UserText Text="@waiting.Name"/></strong> @Localizer["StatusWhileWaiting", waiting.OpenBlockingCount]</span>
+        <ActionButton Id="status-anyway" Class="btn-sm btn-warning" Text="@Localizer[waiting.Status == WorkStatus.InProgress ? "StartAnyway" : "CompleteAnyway"]" OnClick="ConfirmAsync"/>
+        <ActionButton Id="status-cancel" Class="btn-sm btn-ghost" Text="@Localizer["Cancel"]" OnClick="Cancel"/>
+    </div>
+}
+
+@code {
+    private StatusRequest? _pending;
+
+    /// <summary>Runs with the request once it needs no confirmation or the person confirms it.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<StatusRequest> OnApproved { get; set; }
+
+    /// <summary>Approves the request, or, when it starts or completes a task that still waits on open tasks, asks the person first.</summary>
+    public Task RequestAsync(StatusRequest request)
+    {
+        if (!request.ShouldWarn)
+            return OnApproved.InvokeAsync(request);
+
+        _pending = request;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private Task ConfirmAsync()
+    {
+        StatusRequest approved = _pending!;
+        _pending = null;
+        return OnApproved.InvokeAsync(approved);
+    }
+
+    private void Cancel() => _pending = null;
+}

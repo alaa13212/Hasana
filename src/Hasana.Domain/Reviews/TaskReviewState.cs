@@ -1,4 +1,3 @@
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Reviews;
@@ -14,6 +13,12 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
 
     /// <summary>Whether an open required Decision request keeps the task from being completed.</summary>
     public bool IsHeldByDecision => DecisionRequests.Any(decision => decision.IsRequired && decision.IsOpen);
+
+    /// <summary>Whether a Work review is standing and not approved.</summary>
+    public bool HasOpenWork => Work is { IsStanding: true, Outcome: not ReviewOutcome.Approved };
+
+    /// <summary>Whether any Decision request is open.</summary>
+    public bool HasOpenDecision => DecisionRequests.Any(decision => decision.IsOpen);
 
     /// <summary>Whether the task waits on reviewers or a decider and nothing is back with the assignee, which pauses its Due date.</summary>
     public bool IsAwaited => Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
@@ -69,11 +74,4 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
         foreach (Deliverable deliverable in Work?.Deliverables ?? [])
             deliverable.NoteAwaited();
     }
-
-    /// <summary>Why a person may not set <paramref name="status" /> by hand, or null when they may.</summary>
-    public ReviewActionDenial? CheckManualStatus(WorkStatus status) =>
-        Work is not null && status.IsSetByReview() ? ReviewActionDenial.StatusSetByReview :
-        status is WorkStatus.Done or WorkStatus.Approved && IsHeldByDecision ? ReviewActionDenial.RequiredDecisionOpen :
-        status == WorkStatus.Done && Work is { HasOpenRejection: true } ? ReviewActionDenial.RejectedWorkNotCompleted :
-        null;
 }

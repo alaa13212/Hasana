@@ -1,8 +1,10 @@
+using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
 using Hasana.Domain.Search;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,6 +38,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether a pull request deliverable counts as approved only once it is merged.</summary>
     public bool ShouldRequireMerge { get; set; }
 
+    /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
+    [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
@@ -58,6 +63,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <summary>The filter the project's List view starts with.</summary>
     public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
+
+    /// <summary>Replaces the Project description.</summary>
+    public void Describe(StoredText description) => Description = description.Value;
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);

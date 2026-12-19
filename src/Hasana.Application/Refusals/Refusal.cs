@@ -351,8 +351,14 @@ public enum Refusal
     /// <summary>The verdict's comment is longer than the limit.</summary>
     VerdictCommentTooLong,
 
-    /// <summary>In review, Changes requested, Review rejected and Approved come from a task's review, so are not set by hand on a task with one.</summary>
-    StatusSetByReview,
+    /// <summary>The task has an open review or Decision request, so its status is not set by hand.</summary>
+    ReviewOrDecisionOpen,
+
+    /// <summary>The status asked for is not To do, In progress or Done, the only ones a person sets by hand.</summary>
+    StatusNotSetByHand,
+
+    /// <summary>The task is closed as Approved, or as Rejected after a review rejected its work, and a person does not set its status; only a new review round does.</summary>
+    ClosedByReviewNotReopened,
 
     /// <summary>Every deliverable of a review is optional, or it has none.</summary>
     NoRequiredDeliverable,
@@ -546,6 +552,48 @@ public enum Refusal
     /// <summary>The Due date reason text is longer than the limit.</summary>
     DueDateReasonTooLong,
 
+    /// <summary>A Start date was set on a task with no Due date.</summary>
+    StartDateNeedsDueDate,
+
+    /// <summary>A Start date was set on a task waiting in a team's Intake, which holds none until a person takes it.</summary>
+    StartDateNotInIntake,
+
+    /// <summary>A Start date was set after the task's Due date.</summary>
+    StartDateAfterDueDate,
+
+    /// <summary>A dependency would make a task wait on itself, directly or through other tasks.</summary>
+    DependencyCycle,
+
+    /// <summary>A dependency would give a task more than 30 dependencies and dependents together.</summary>
+    DependencyLimitReached,
+
+    /// <summary>A task was related to itself, to its parent or to one of its subtasks, at any depth.</summary>
+    RelatedToOwnSubtask,
+
+    /// <summary>A task already has the most Related tasks, or the task to relate does.</summary>
+    RelatedLimitReached,
+
+    /// <summary>The caller may change neither of the two tasks to relate or unrelate.</summary>
+    RelatedTaskChangeNotAllowed,
+
+    /// <summary>A Repeat was set on a task with no Due date to schedule from.</summary>
+    RepeatNeedsDueDate,
+
+    /// <summary>A Repeat was set on a task above or below a task that already repeats.</summary>
+    RepeatAboveOrBelow,
+
+    /// <summary>A Repeat was set on a task that is already closed.</summary>
+    RepeatOnClosedTask,
+
+    /// <summary>A weekly or custom weekly Repeat names no weekday.</summary>
+    RepeatNeedsWeekdays,
+
+    /// <summary>A Repeat's interval is not a whole number from 1 up to the most allowed.</summary>
+    InvalidRepeatInterval,
+
+    /// <summary>A Repeat's kind or unit is not one Hasana knows.</summary>
+    UnknownRepeatKind,
+
     /// <summary>Only the team's lead or a lead of a team above may change its policies.</summary>
     TeamPolicyChangeNotAllowed,
 
@@ -605,6 +653,39 @@ public enum Refusal
 
     /// <summary>A Review type's name is too long.</summary>
     ReviewTypeNameTooLong,
+
+    /// <summary>The deliverable kind is not one the task offers, or the team has none such.</summary>
+    UnknownDeliverableKind,
+
+    /// <summary>The team already has a deliverable kind of that name.</summary>
+    DuplicateDeliverableKindName,
+
+    /// <summary>A deliverable kind has no name.</summary>
+    MissingDeliverableKindName,
+
+    /// <summary>A deliverable kind's name is too long.</summary>
+    DeliverableKindNameTooLong,
+
+    /// <summary>A deliverable kind's link host is not a host name.</summary>
+    InvalidLinkHost,
+
+    /// <summary>A deliverable kind is added carrying something a team may not add, such as a pull request.</summary>
+    DeliverableKindNotAddable,
+
+    /// <summary>The GitHub pull request kind is turned on while the workspace has no GitHub App.</summary>
+    GitHubKindNeedsApp,
+
+    /// <summary>A deliverable of a kind that carries a link has none.</summary>
+    MissingDeliverableLink,
+
+    /// <summary>The link of a deliverable is not an http or https address, or is too long.</summary>
+    InvalidDeliverableLink,
+
+    /// <summary>The link of a deliverable is not on the host its kind asks.</summary>
+    DeliverableLinkWrongHost,
+
+    /// <summary>A deliverable carries a link or a pull request address its kind does not carry.</summary>
+    DeliverableKindCarriesOther,
 
     /// <summary>A verdict name is too long.</summary>
     VerdictNameTooLong,
@@ -765,6 +846,15 @@ public enum Refusal
     /// <summary>The caller may not save the default of this page.</summary>
     SavedDefaultNotAllowed,
 
+    /// <summary>A shared view has no name or a name longer than the limit.</summary>
+    InvalidViewName,
+
+    /// <summary>Another view of the page has the name, whatever its letter case.</summary>
+    ViewNameTaken,
+
+    /// <summary>The view is gone, or is not one of the page.</summary>
+    UnknownNamedView,
+
     /// <summary>The cursor an agent sent for the next page of a list is not one the list gave.</summary>
     InvalidAgentPage,
 
@@ -776,4 +866,25 @@ public enum Refusal
 
     /// <summary>An agent asked to hand a task to another team, which an agent may not do.</summary>
     AgentHandOffNotAllowed,
+
+    /// <summary>A saved search has no name or a name longer than the limit.</summary>
+    InvalidSavedSearchName,
+
+    /// <summary>No saved search of the caller has this id.</summary>
+    UnknownSavedSearch,
+
+    /// <summary>An agent asked to read or change saved searches, which only people keep.</summary>
+    SavedSearchNotForAgents,
+
+    /// <summary>The search to save has no words, no filter and no scope.</summary>
+    EmptySavedSearch,
+
+    /// <summary>A Weekly capacity is not a number from 0, or a task count is not a whole number, or the task count default was cleared.</summary>
+    InvalidWeeklyCapacity,
+
+    /// <summary>The measure is not task count or the name of a Number custom field in the workspace.</summary>
+    UnknownWeeklyCapacityMeasure,
+
+    /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
+    WeeklyCapacityChangeNotAllowed,
 }

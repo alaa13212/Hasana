@@ -1,0 +1,56 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="dependency-row">
+    <span class="@($"dependency-state {(View.IsOpen ? "is-open" : "is-done")}")" title="@Localizer[View.IsOpen ? "DependencyOpen" : "DependencyDone"]">
+        <Icon Name="@(View.IsOpen ? IconName.Clock : IconName.Check)" Class="size-4"/>
+        <span class="sr-only">@Localizer[View.IsOpen ? "DependencyOpen" : "DependencyDone"]</span>
+    </span>
+    @if (View.TaskId is { } taskId)
+    {
+        <button id="@($"{IdPrefix}-open-{taskId}")" type="button" class="dependency-name" @onclick="() => OnOpen.InvokeAsync(taskId)">
+            <UserText Text="@(View.Name!)"/>
+        </button>
+    }
+    else
+    {
+        <span class="dependency-name text-muted" id="@($"{IdPrefix}-private")">@Localizer["PrivateTask"]</span>
+    }
+    @if (View.CanChange)
+    {
+        <OptionPicker TValue="DependencyType" Id="@($"{IdPrefix}-type-{View.TaskId}")" Label="@Localizer["DependencyType"]" IsLabelHidden="true" Class="select-xs dependency-type"
+                      Items="TYPES" ItemText="Localizer.Name" Value="View.Type" ValueChanged="OnRetype"/>
+        <ActionButton Id="@($"{IdPrefix}-remove-{View.TaskId}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["RemoveDependency"]" Icon="IconName.Close"
+                      AriaLabel="@Localizer["RemoveDependency"]" OnClick="OnRemove"/>
+    }
+    else
+    {
+        <span class="badge badge-ghost badge-sm dependency-type">@Localizer.Name(View.Type)</span>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<DependencyType> TYPES = Enum.GetValues<DependencyType>();
+
+    /// <summary>The dependency the row shows.</summary>
+    [Parameter, EditorRequired]
+    public DependencyView View { get; set; } = null!;
+
+    /// <summary>What the element ids of the row start with, which tells the list it is in.</summary>
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>Runs with the id of the other task when the person opens it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs with the type the person changes the dependency to.</summary>
+    [Parameter]
+    public EventCallback<DependencyType> OnRetype { get; set; }
+
+    /// <summary>Runs when the person takes the dependency away.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+}

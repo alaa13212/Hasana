@@ -3,11 +3,13 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Projects
+@using Hasana.Application.SavedSearches
 @using Hasana.Application.Search
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
+@inject ISavedSearchService SavedSearches
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -16,13 +18,21 @@
             <Actions>
                 @if (IsSearchable)
                 {
-                    <CopyButton Id="search-copy-link" Class="btn-sm" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(SearchAddress.Write(Query)).ToString()"/>
+                    <SavedSearchTools Query="Query" Saved="_saved" OnSaved="SavedAsync" OnChanged="ReloadSavedAsync"/>
+                    <CopyButton Id="search-copy-link" Class="btn-sm" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(ShareAddress).ToString()"/>
                 }
             </Actions>
         </PageHeading>
 
-        <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
-        <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsOpenAtFirst="true"/>
+        <div class="search-tools">
+            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true"/>
+            <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+        </div>
+
+        @if (IsSavedGone)
+        {
+            <p id="saved-search-gone" role="status" class="text-warning text-sm">@Localizer["SavedSearchGoneNotice"]</p>
+        }
 
         @if (!IsSearchable)
         {
@@ -49,7 +59,7 @@
             {
                 @if (ShownKind is not null && !IsTasksOnly)
                 {
-                    <a id="search-all-results" class="link text-sm" href="@SearchAddress.Write(Query with { Kind = null })">@Localizer["AllResults"]</a>
+                    <a id="search-all-results" class="link text-sm" href="@AddressOf(Query with { Kind = null })">@Localizer["AllResults"]</a>
                 }
 
                 @if (_results.IsEmpty && !_isLoading)
@@ -68,7 +78,7 @@
 
                 <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
                     <ItemTemplate Context="task">
-                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@PathOf(Query, task.Id)" IsOpen="task.Id == _openTaskId">
+                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@TaskAddress(task.Id)" IsOpen="task.Id == _openTaskId">
                             @if (task.ProjectName is not null)
                             {
                                 <UserText Text="@task.ProjectName"/>
@@ -127,6 +137,8 @@
     private long _searchCount;
     private string? _loadedAddress;
     private long? _openTaskId;
+    private SavedSearchSummary? _saved;
+    private long? _loadedSavedId;
 
     /// <summary>The words the address searches for.</summary>
     [Parameter, SupplyParameterFromQuery(Name = SearchAddress.TEXT_QUERY)]
@@ -140,11 +152,21 @@
     [Parameter, SupplyParameterFromQuery(Name = SearchAddress.SCOPE_QUERY)]
     public string? ScopeText { get; set; }
 
+    /// <summary>The id of the saved search the address shows or edits; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = SearchAddress.SAVED_QUERY)]
+    public long? SavedId { get; set; }
+
     /// <summary>The id of the task the address opens beside the results; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
 
     private SearchKind? ShownKind => Query.Kind;
+
+    /// <summary>Whether the address names a saved search that is gone.</summary>
+    private bool IsSavedGone => SavedId is not null && _loadedSavedId == SavedId && _saved is null;
+
+    /// <summary>The address that shares the search: the saved search itself while the page shows it as saved.</summary>
+    private string ShareAddress => _saved is { } saved && saved.Holds(Query) ? SearchAddress.WriteSaved(saved.Id) : SearchAddress.Write(Query);
 
     /// <summary>The search the address holds, the operators typed in its words made conditions.</summary>
     private SearchQuery Query { get; set; } = new(string.Empty);
@@ -152,7 +174,7 @@
     private bool IsTasksOnly => Query.IsTasksOnly;
 
     /// <summary>Whether the address holds words, a filter or a scope to search by.</summary>
-    private bool IsSearchable => !string.IsNullOrWhiteSpace(Query.Text) || IsTasksOnly;
+    private bool IsSearchable => Query.IsSearchable;
 
     /// <summary>What the builder shows: the filter the search runs by, or the address's own text when that cannot be read.</summary>
     private string? BuilderText => IsFiltered || string.IsNullOrWhiteSpace(Where) ? FilterAddress.Write(Query.Where) : Where;
@@ -163,8 +185,11 @@
     private IEnumerable<string> UnpickedOperators =>
         SearchOperators.Tokens(Query.Text, SearchOperatorNames.Of(Localizer)).Select(token => Query.Text[token.Start..token.End]);
 
-    /// <summary>The address of <paramref name="query" /> with the task <paramref name="taskId" /> open beside the results.</summary>
-    public static string PathOf(SearchQuery query, long taskId) => $"{SearchAddress.Write(query)}&{TASK_QUERY}={taskId}";
+    /// <summary>The address of <paramref name="query" />, kept as an edit of the saved search the page shows.</summary>
+    private string AddressOf(SearchQuery query) => SearchAddress.Write(query, SavedId);
+
+    /// <summary>The address of the search with the task <paramref name="taskId" /> open beside the results.</summary>
+    private string TaskAddress(long taskId) => $"{AddressOf(Query)}&{TASK_QUERY}={taskId}";
 
     /// <summary>Whether the page open in <paramref name="navigation" /> is the search page.</summary>
     public static bool IsSearching(NavigationManager navigation) => navigation.PagePath() == ROUTE.TrimStart('/');
@@ -172,11 +197,21 @@
     /// <summary>The search the page open in <paramref name="navigation" /> shows; null on any other page.</summary>
     public static SearchQuery? QueryOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.Read(new Uri(navigation.Uri).Query) : null;
 
+    /// <summary>The id of the saved search the page open in <paramref name="navigation" /> shows; null on any other page or for none.</summary>
+    public static long? SavedIdOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.ReadSaved(new Uri(navigation.Uri).Query) : null;
+
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
         _openTaskId = OpenTask;
         Query = SearchAddress.Read(new SearchAddressParts(Text, Where, ScopeText, Kind));
+        await ReadSavedAsync();
+        if (_saved is { } saved && !Query.IsSearchable && Query.Kind is null)
+        {
+            Navigation.NavigateTo(SearchAddress.Write(saved.Search, saved.Id), replace: true);
+            return;
+        }
+
         string address = SearchAddress.Write(Query);
         if (_loadedAddress == address)
             return;
@@ -203,12 +238,29 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _results = await Search.SearchAsync(Query.ToForm(), cancellationToken);
 
-    private string? SeeAllOf(SearchKind kind) => ShownKind is null ? SearchAddress.Write(Query with { Kind = kind }) : null;
+    private async Task ReadSavedAsync()
+    {
+        if (_loadedSavedId == SavedId)
+            return;
+
+        _loadedSavedId = SavedId;
+        _saved = SavedId is { } id ? (await SavedSearches.GetSavedSearchAsync(id, CancellationToken.None)).Search : null;
+    }
+
+    private async Task ReloadSavedAsync()
+    {
+        _loadedSavedId = null;
+        await ReadSavedAsync();
+    }
+
+    private void SavedAsync(long savedId) => Navigation.NavigateTo(SearchAddress.Write(Query, savedId));
+
+    private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query with { Kind = kind }) : null;
 
     private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
 
-    private void Close() => Navigation.NavigateTo(SearchAddress.Write(Query));
+    private void Close() => Navigation.NavigateTo(AddressOf(Query));
 
     protected override void WriteFilter(string? filter) =>
-        Navigation.NavigateTo(SearchAddress.Write(Query with { Where = FilterAddress.Read(filter), Kind = null }), replace: true);
+        Navigation.NavigateTo(AddressOf(Query with { Where = FilterAddress.Read(filter), Kind = null }), replace: true);
 }

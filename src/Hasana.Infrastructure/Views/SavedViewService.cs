@@ -40,13 +40,135 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
             throw new RefusedException(Refusal.SavedDefaultNotAllowed);
 
         SavedViewSettings settings = form.Settings.ForPage(form.Target.Page);
-        await db.ChangeResolvingConflictsAsync(async () =>
+        await ChangeHoldingPageAsync(form.Target, async () =>
         {
-            SavedView view = await DefaultsOf(form.Target).SingleOrDefaultAsync(cancellationToken) ?? Add(form.Target);
+            SavedView view = await DefaultsOf(form.Target).SingleOrDefaultAsync(cancellationToken) ?? await AddDefaultAsync(form.Target, cancellationToken);
             settings.WriteTo(view);
             view.SavedAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
         });
+    }
+
+    public async Task<PageViews> GetViewsAsync(SavedViewTarget target, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(target);
+        RequireShared(target);
+        bool canSave = await MaySaveAsync(target, cancellationToken);
+        List<SavedView> views = await Scope(target).AsNoTracking().OrderByDescending(view => view.IsDefault).ThenBy(view => view.Name.ToLower()).ThenBy(view => view.Id).ToListAsync(cancellationToken);
+        return new PageViews(views.Select(ViewListing.From).ToList(), canSave);
+    }
+
+    public async Task<FoundView> GetViewAsync(ViewReference reference, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(reference.Target);
+        RequireShared(reference.Target);
+        await RequireReadableAsync(reference.Target, cancellationToken);
+        SavedView? view = await Scope(reference.Target).AsNoTracking().SingleOrDefaultAsync(found => found.Id == reference.ViewId, cancellationToken);
+        if (view is null)
+            return new FoundView(null);
+
+        FilterGroup? where = FilterAddress.Read(view.FilterText);
+        await stale.MarkAsync(where, view.ProjectId, cancellationToken);
+        return new FoundView(SavedViewSummary.From(view, where));
+    }
+
+    public async Task<long> CreateViewAsync(NewViewForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form.Target);
+        RequireShared(form.Target);
+        RefusalRules.Enforce(form);
+        RefusalRules.Enforce(form.Settings);
+        FilterRules.Enforce(form.Settings.Where);
+        await RequireMaySaveAsync(form.Target, cancellationToken);
+        long id = 0;
+        await ChangeHoldingPageAsync(form.Target, async () =>
+        {
+            SavedView view = await AddNamedAsync(form.Target, form.Name.Trim(), cancellationToken);
+            form.Settings.ForPage(form.Target.Page).WriteTo(view);
+            view.SavedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync(cancellationToken);
+            id = view.Id;
+        });
+        return id;
+    }
+
+    public async Task ChangeViewAsync(ChangeViewForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form.Settings);
+        FilterRules.Enforce(form.Settings.Where);
+        await ChangeExistingAsync(form, async view =>
+        {
+            form.Settings.ForPage(form.Target.Page).WriteTo(view);
+            view.SavedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+    }
+
+    public async Task RenameViewAsync(RenameViewForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await ChangeExistingAsync(form, async view =>
+        {
+            string name = form.Name.Trim();
+            await RequireNameFreeAsync(new NameCheck(form.Target, view.Id, name), cancellationToken);
+            view.Name = name;
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task DeleteViewAsync(ViewReference reference, CancellationToken cancellationToken) =>
+        ChangeExistingAsync(reference, async view =>
+        {
+            db.SavedViews.Remove(view);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+    public Task SetDefaultViewAsync(ViewReference reference, CancellationToken cancellationToken) =>
+        ChangeExistingAsync(reference, async view =>
+        {
+            if (view.IsDefault)
+                return;
+
+            SavedView? current = await DefaultsOf(reference.Target).SingleOrDefaultAsync(cancellationToken);
+            if (current is not null)
+            {
+                current.IsDefault = false;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            view.IsDefault = true;
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+    private async Task ChangeExistingAsync(ViewReference reference, Func<SavedView, Task> change, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(reference.Target);
+        RequireShared(reference.Target);
+        await RequireMaySaveAsync(reference.Target, cancellationToken);
+        await ChangeHoldingPageAsync(reference.Target, async () =>
+        {
+            SavedView view = await Scope(reference.Target).SingleOrDefaultAsync(found => found.Id == reference.ViewId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownNamedView);
+            await change(view);
+        });
+    }
+
+    private Task ChangeHoldingPageAsync(SavedViewTarget target, Func<Task> change) => target.Page switch
+    {
+        SavedViewPage.Project => db.ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = {target.ProjectId} FOR NO KEY UPDATE", change),
+        SavedViewPage.Intake => db.ChangeHoldingTeamAsync(target.TeamId!.Value, change),
+        _ => db.ChangeResolvingConflictsAsync(change),
+    };
+
+    private async Task RequireMaySaveAsync(SavedViewTarget target, CancellationToken cancellationToken)
+    {
+        if (!await MaySaveAsync(target, cancellationToken))
+            throw new RefusedException(Refusal.SavedDefaultNotAllowed);
+    }
+
+    private static void RequireShared(SavedViewTarget target)
+    {
+        if (!target.IsComplete || target.Page is not (SavedViewPage.Project or SavedViewPage.Intake))
+            throw new RefusedException(Refusal.InvalidSavedViewTarget);
     }
 
     private static void RequireComplete(SavedViewTarget target)
@@ -73,26 +195,75 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         }
     }
 
-    private IQueryable<SavedView> DefaultsOf(SavedViewTarget target)
+    /// <summary>Refuses unless the caller may read the page <paramref name="target" /> names.</summary>
+    private async Task RequireReadableAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
-        long? ownerId = OwnerOf(target);
-        return db.SavedViews.Where(view => view.IsDefault && view.Page == target.Page && view.ProjectId == target.ProjectId && view.TeamId == target.TeamId && view.OwnerId == ownerId);
+        if (target.Page == SavedViewPage.Project)
+            await access.RequireReadAsync(target.ProjectId!.Value, cancellationToken);
+        else if (!await db.Teams.AnyAsync(team => team.Id == target.TeamId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownTeam);
     }
 
-    private SavedView Add(SavedViewTarget target)
+    private IQueryable<SavedView> Scope(SavedViewTarget target)
     {
-        SavedView view = new()
-        {
-            IsDefault = true,
-            Page = target.Page,
-            ProjectId = target.ProjectId,
-            TeamId = target.TeamId,
-            OwnerId = OwnerOf(target),
-        };
+        long? ownerId = OwnerOf(target);
+        return db.SavedViews.Where(view => view.Page == target.Page && view.ProjectId == target.ProjectId && view.TeamId == target.TeamId && view.OwnerId == ownerId);
+    }
+
+    private IQueryable<SavedView> DefaultsOf(SavedViewTarget target) => Scope(target).Where(view => view.IsDefault);
+
+    /// <summary>Adds the page's default, under the first free name from <see cref="SavedView.DEFAULT_NAME" />.</summary>
+    private async Task<SavedView> AddDefaultAsync(SavedViewTarget target, CancellationToken cancellationToken)
+    {
+        SavedView view = NewView(target, true);
+        view.Name = await FreeDefaultNameAsync(target, cancellationToken);
         db.SavedViews.Add(view);
         return view;
     }
 
+    /// <summary>Adds a shared view of <paramref name="target" /> named <paramref name="name" />, which no other view of the page may have.</summary>
+    private async Task<SavedView> AddNamedAsync(SavedViewTarget target, string name, CancellationToken cancellationToken)
+    {
+        await RequireNameFreeAsync(new NameCheck(target, null, name), cancellationToken);
+        SavedView view = NewView(target, false);
+        view.Name = name;
+        db.SavedViews.Add(view);
+        return view;
+    }
+
+    private SavedView NewView(SavedViewTarget target, bool isDefault) => new()
+    {
+        IsDefault = isDefault,
+        Page = target.Page,
+        ProjectId = target.ProjectId,
+        TeamId = target.TeamId,
+        OwnerId = OwnerOf(target),
+    };
+
+    private async Task<string> FreeDefaultNameAsync(SavedViewTarget target, CancellationToken cancellationToken)
+    {
+        string name = SavedView.DEFAULT_NAME;
+        for (int number = 2; await IsNameTakenAsync(new NameCheck(target, null, name), cancellationToken); number++)
+            name = $"{SavedView.DEFAULT_NAME} {number}";
+
+        return name;
+    }
+
+    private async Task RequireNameFreeAsync(NameCheck check, CancellationToken cancellationToken)
+    {
+        if (await IsNameTakenAsync(check, cancellationToken))
+            throw new RefusedException(Refusal.ViewNameTaken);
+    }
+
+    private Task<bool> IsNameTakenAsync(NameCheck check, CancellationToken cancellationToken)
+    {
+        string lowered = check.Name.ToLowerInvariant();
+        return Scope(check.Target).AnyAsync(view => view.Id != check.OwnId && view.Name.ToLower() == lowered, cancellationToken);
+    }
+
     /// <summary>The person a page's default belongs to: the caller for their own My Tasks and Inbox, nobody for a shared page.</summary>
     private long? OwnerOf(SavedViewTarget target) => target.Page is SavedViewPage.MyTasks or SavedViewPage.Inbox ? session.RequirePersonId() : null;
+
+    /// <summary>A name to look for among the views of a page, leaving out the view with <paramref name="OwnId" />.</summary>
+    private readonly record struct NameCheck(SavedViewTarget Target, long? OwnId, string Name);
 }

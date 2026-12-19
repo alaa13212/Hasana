@@ -30,4 +30,6 @@ public sealed record DeliverableView(
     bool IsLate = false,
     long? TypeId = null,
     VerdictNames? Verdicts = null,
-    PullRequestView? PullRequest = null);
+    PullRequestView? PullRequest = null,
+    DeliverableKindSummary? Kind = null,
+    string Link = "");

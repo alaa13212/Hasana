@@ -1,18 +1,15 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits DefaultedPageBase
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Deletion
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
-@using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
-@using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
-@inject IDeletionService Deletion
+@inject IProjectOverviewService OverviewService
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -42,63 +39,65 @@ else
                     </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-3">
-                    @if (detail.CanEdit)
-                    {
-                        <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
-                                      Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
-                    }
-
-                    @if (detail.CanDelete)
-                    {
-                        <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
-                            <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
-                                <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name, DeletionRetention.DAYS)</Message>
-                            </ConfirmButton>
-                        </MoreActionsMenu>
-                    }
+                    <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
+                        <a id="project-settings" class="btn btn-ghost btn-sm justify-start" href="@ProjectSettingsPage.RouteOf(ProjectId)">
+                            <Icon Name="IconName.Settings" Class="size-4"/>
+                            @Localizer["ProjectSettings"]
+                        </a>
+                    </MoreActionsMenu>
                 </div>
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
 
-            @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
-            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                           Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
-                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                   OnGroupDone="GroupDone"
-                                   OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
-            </FilterBuilder>
-
             <div class="view-bar">
-                <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                    <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
-                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
+                <div class="view-menu-row">
+                    <div id="view-tabs" role="tablist" class="tabs tabs-border">
+                        <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["ViewOverview"]</a>
+                        <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
+                        <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
+                    </div>
+                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
+                              OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
                 </div>
-                <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                <div class="view-tools">
+                    <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                    @if (!IsOverview)
+                    {
+                        string completion = CompletionFilters.SummaryOf(detail, Localizer);
+                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                                       Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
+                            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                               OnGroupDone="GroupDone"/>
+                        </FilterBuilder>
+                        <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                    }
+                </div>
             </div>
 
-            @if (IsBoard)
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+            @if (IsOverview)
+            {
+                @if (_overview is { } overview)
+                {
+                    <ProjectOverviewTab ProjectId="ProjectId" Overview="overview" OnChanged="ReloadAsync"/>
+                }
+                else
+                {
+                    <p>@Localizer["Loading"]</p>
+                }
+            }
+            else if (IsBoard)
             {
                 <Board Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                       OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
+                       OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
                 <ListView Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                          OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
+                          OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
-            @if (detail.CanEdit)
-            {
-                <ProjectFields @key="ProjectId" ProjectId="ProjectId"/>
-                <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId"/>
-            }
-            <ReviewRulesSection @key="@($"rules-{ProjectId}")" ProjectId="ProjectId"/>
-
-            @if (detail.Visibility == ProjectVisibility.Private)
-            {
-                <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
-            }
         </ChildContent>
         <Pane>
             @if (_openTaskId is { } taskId)
@@ -114,10 +113,9 @@ else
     /// <summary>Where a project's List view lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}";
 
-    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
-
     private ProjectDetail? _detail;
-    private bool _isMenuOpen;
+    private ProjectOverview? _overview;
+    private StatusGuard _guard = null!;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -128,6 +126,7 @@ else
     private long? _namedTaskId;
     private bool _isNameSelected;
     private int _paneKey;
+    private bool _isMenuOpen;
     private long _shownProjectId;
 
     /// <summary>The id of the project the page shows.</summary>
@@ -176,7 +175,12 @@ else
             Sort = Sort,
             IsSortDescending = IsSortDescending,
             Where = Filter,
+            IsHeaderOnly = IsOverview,
         }, cancellationToken);
+        _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
+        if (IsOverview)
+            return;
+
         if (_filter is null)
             _ownFilter = _detail.Filter;
 
@@ -189,6 +193,7 @@ else
     {
         _shownProjectId = ProjectId;
         _detail = null;
+        _overview = null;
         _openTaskId = null;
         _namedTaskId = null;
         _filter = null;
@@ -204,7 +209,7 @@ else
 
     protected override SavedViewSettings Current => new()
     {
-        Layout = IsBoard ? ViewLayout.Board : ViewLayout.List,
+        Layout = IsOverview ? ViewLayout.Overview : IsBoard ? ViewLayout.Board : ViewLayout.List,
         CompletionFilter = _filter == _ownFilter ? null : _filter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
@@ -228,17 +233,26 @@ else
     protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings)
     {
         Dictionary<string, object?> query = base.QueryOf(settings);
-        query[ProjectLink.VIEW_QUERY] = settings.Layout == ViewLayout.Board ? ProjectLink.BOARD_VIEW : null;
+        query[ProjectLink.VIEW_QUERY] = settings.Layout switch
+        {
+            ViewLayout.Board => ProjectLink.BOARD_VIEW,
+            ViewLayout.Overview => ProjectLink.OVERVIEW_VIEW,
+            _ => null,
+        };
         return query;
     }
 
     private bool IsBoard => View == ProjectLink.BOARD_VIEW;
 
+    private bool IsOverview => View == ProjectLink.OVERVIEW_VIEW;
+
+    private bool IsList => !IsBoard && !IsOverview;
+
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
-    private Task SetStatusAsync(TaskRow task, WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = task.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private Task FilterAsync(TaskFilter filter)
     {
@@ -260,17 +274,6 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
-
-    private async Task DeleteAsync()
-    {
-        _isMenuOpen = false;
-        await ActAsync(() => Deletion.DeleteProjectAsync(ProjectId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(ProjectsPage.ROUTE);
-    }
-
-    private Task VisibilityAsync(ProjectVisibility visibility) =>
-        ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
 
     private Task OpenAsync(long taskId, bool isNameSelected)
     {

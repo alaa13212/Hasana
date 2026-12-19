@@ -63,6 +63,12 @@ public enum FilterField
     /// <summary>The Due date.</summary>
     DueDate,
 
+    /// <summary>The Start date.</summary>
+    StartDate,
+
+    /// <summary>Whether the task repeats.</summary>
+    Repeats,
+
     /// <summary>The Original due date.</summary>
     OriginalDueDate,
 
@@ -77,6 +83,9 @@ public enum FilterField
 
     /// <summary>How many times the Due date was pushed by hand.</summary>
     ManualPushCount,
+
+    /// <summary>The tasks related to the task.</summary>
+    RelatedTo,
 
     /// <summary>A Custom field, named by its name and kind.</summary>
     CustomField,

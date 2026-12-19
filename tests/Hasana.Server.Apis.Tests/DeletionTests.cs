@@ -114,8 +114,8 @@ public sealed class DeletionTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Only_a_lead_of_the_owning_team_or_above_or_a_workspace_admin_deletes_a_project()
     {
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectDeleteNotAllowed, () => _monaDeletion.DeleteProjectAsync(_project, Ct));
-        Assert.False((await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).CanDelete);
-        Assert.True((await _lina.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).CanDelete);
+        Assert.False((await _mona.Projects.GetProjectSettingsAsync(_project, Ct)).CanDelete);
+        Assert.True((await _lina.Projects.GetProjectSettingsAsync(_project, Ct)).CanDelete);
 
         await _linaDeletion.DeleteProjectAsync(_project, Ct);
 

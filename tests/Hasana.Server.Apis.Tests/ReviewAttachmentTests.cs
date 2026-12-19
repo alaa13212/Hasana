@@ -260,11 +260,11 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
-    public async Task A_round_ended_by_a_status_set_by_hand_takes_no_files()
+    public async Task A_round_ended_by_cancelling_the_review_takes_no_files()
     {
         await RequestAsync(Asked(_sara));
         AttachmentPlace round = await RoundAsync();
-        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.InProgress }, Ct);
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver, () => Files(_mona).UploadAsync(round, "late.png"));
     }

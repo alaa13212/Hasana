@@ -1,6 +1,6 @@
 namespace Hasana.Application.Teams;
 
-/// <summary>A team's current policies and its policy change list, newest first, and the Review types it offers, its own and those inherited.</summary>
+/// <summary>A team's current policies and its policy change list, newest first, and the Review types and deliverable kinds it offers, its own and those inherited.</summary>
 public sealed record TeamPolicies(
     long TeamId,
     bool IsLeadOnly,
@@ -8,7 +8,8 @@ public sealed record TeamPolicies(
     int TriageTargetWorkingDays,
     IReadOnlyList<TeamMember> Dispatchers,
     IReadOnlyList<PolicyChange> Changes,
-    IReadOnlyList<ReviewTypeView> ReviewTypes)
+    IReadOnlyList<ReviewTypeView> ReviewTypes,
+    IReadOnlyList<DeliverableKindView> DeliverableKinds)
 {
     /// <summary>A form prefilled with the team's current policies.</summary>
     public TeamPoliciesForm ToForm() => new()

@@ -1,6 +1,7 @@
 using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.GitHub;
@@ -14,6 +15,7 @@ using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -71,6 +73,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
 
+    public DbSet<WeeklyCapacityDefault> WeeklyCapacityDefaults => Set<WeeklyCapacityDefault>();
+
+    public DbSet<WeeklyCapacityOverride> WeeklyCapacityOverrides => Set<WeeklyCapacityOverride>();
+
     public DbSet<TeamPolicyChange> TeamPolicyChanges => Set<TeamPolicyChange>();
 
     public DbSet<Project> Projects => Set<Project>();
@@ -81,6 +87,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
+    public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
+
+    public DbSet<ProjectDescriptionRevision> ProjectDescriptionRevisions => Set<ProjectDescriptionRevision>();
+
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 
     public DbSet<Section> Sections => Set<Section>();
@@ -89,11 +99,17 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<MyTaskPlace> MyTaskPlaces => Set<MyTaskPlace>();
 
+    public DbSet<MyTaskSection> MyTaskSections => Set<MyTaskSection>();
+
+    public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
+
     public DbSet<SubtaskSection> SubtaskSections => Set<SubtaskSection>();
 
     public DbSet<TaskHome> TaskHomes => Set<TaskHome>();
 
     public DbSet<TaskAncestor> TaskAncestors => Set<TaskAncestor>();
+
+    public DbSet<RelatedTask> RelatedTasks => Set<RelatedTask>();
 
     public DbSet<CustomField> CustomFields => Set<CustomField>();
 
@@ -109,9 +125,13 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
+    public DbSet<Dependency> Dependencies => Set<Dependency>();
+
     public DbSet<HandOff> HandOffs => Set<HandOff>();
 
     public DbSet<ReviewType> ReviewTypes => Set<ReviewType>();
+
+    public DbSet<DeliverableKind> DeliverableKinds => Set<DeliverableKind>();
 
     public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
 
