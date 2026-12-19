@@ -899,4 +899,22 @@ public enum Refusal
 
     /// <summary>A Project role's label is too long.</summary>
     ProjectRoleTooLong,
+
+    /// <summary>No Status update the caller may read has that id.</summary>
+    UnknownStatusUpdate,
+
+    /// <summary>Only a Delivery project posts Status updates.</summary>
+    StatusUpdateNeedsDeliveryProject,
+
+    /// <summary>A Status update needs one of its values.</summary>
+    MissingStatusUpdateValue,
+
+    UnknownStatusUpdateValue,
+
+    MissingStatusUpdateTitle,
+
+    StatusUpdateTitleTooLong,
+
+    /// <summary>A part of a Status update is too long.</summary>
+    StatusUpdateTextTooLong,
 }

@@ -5031,4 +5031,31 @@
   <data name="NoKeyResources" xml:space="preserve">
     <value>No Key resources yet.</value>
   </data>
+  <data name="ProjectActivityStatusUpdatePosted" xml:space="preserve">
+    <value>posted the status update “{0}”</value>
+  </data>
+  <data name="ProjectActivityStatusUpdateDeleted" xml:space="preserve">
+    <value>deleted the status update “{0}”</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
+    <value>That status update no longer exists.</value>
+  </data>
+  <data name="RefusalStatusUpdateNeedsDeliveryProject" xml:space="preserve">
+    <value>Only Delivery projects post status updates.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateValue" xml:space="preserve">
+    <value>Choose how the project is going.</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdateValue" xml:space="preserve">
+    <value>That status is not known.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateTitle" xml:space="preserve">
+    <value>Give the status update a title.</value>
+  </data>
+  <data name="RefusalStatusUpdateTitleTooLong" xml:space="preserve">
+    <value>That title is too long.</value>
+  </data>
+  <data name="RefusalStatusUpdateTextTooLong" xml:space="preserve">
+    <value>That text is too long.</value>
+  </data>
 </root>

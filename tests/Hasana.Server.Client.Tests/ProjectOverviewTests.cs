@@ -156,6 +156,27 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "posted the status update “Week one”", "deleted the status update “Week one”")]
+    [InlineData("ar", "نشر تحديث الحالة «Week one»", "حذف تحديث الحالة «Week one»")]
+    public void Posting_and_deleting_a_Status_update_read_as_sentences(string code, string posted, string deleted)
+    {
+        UseLanguage(code);
+        ProjectActivityView entry = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusUpdatePosted, null, null) { ToText = "Week one" };
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Activity = [entry, entry with { Kind = ProjectActivityKind.StatusUpdateDeleted, ToText = null, FromText = "Week one" }],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.WaitForAssertion(() =>
+        {
+            foreach (string sentence in new[] { posted, deleted })
+                Assert.Contains(sentence, page.Find("#project-activity").TextContent);
+        });
+    }
+
+    [Theory]
     [InlineData("en", "gave Huda Nasser the Project role “Design”", "changed the Project role of Huda Nasser from “Design” to “Delivery”", "removed the Project role “Delivery” of Huda Nasser", "added the Key resource brief.pdf", "took off the Key resource brief.pdf", "restored the Key resource brief.pdf")]
     [InlineData("ar", "منح Huda Nasser دور «Design» في المشروع", "غيّر دور Huda Nasser في المشروع من «Design» إلى «Delivery»", "أزال دور «Delivery» في المشروع عن Huda Nasser", "أضاف المورد الأساسي brief.pdf", "أزال المورد الأساسي brief.pdf", "استعاد المورد الأساسي brief.pdf")]
     public void Role_and_Key_resource_changes_read_as_sentences(string code, string given, string changed, string taken, string added, string removed, string restored)

@@ -5031,4 +5031,31 @@
   <data name="NoKeyResources" xml:space="preserve">
     <value>لا توجد موارد أساسية بعد.</value>
   </data>
+  <data name="ProjectActivityStatusUpdatePosted" xml:space="preserve">
+    <value>نشر تحديث الحالة «{0}»</value>
+  </data>
+  <data name="ProjectActivityStatusUpdateDeleted" xml:space="preserve">
+    <value>حذف تحديث الحالة «{0}»</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
+    <value>لم يعد تحديث الحالة هذا موجودًا.</value>
+  </data>
+  <data name="RefusalStatusUpdateNeedsDeliveryProject" xml:space="preserve">
+    <value>تحديثات الحالة لمشاريع التسليم فقط.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateValue" xml:space="preserve">
+    <value>اختر كيف يسير المشروع.</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdateValue" xml:space="preserve">
+    <value>هذه الحالة غير معروفة.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateTitle" xml:space="preserve">
+    <value>أضف عنوانًا لتحديث الحالة.</value>
+  </data>
+  <data name="RefusalStatusUpdateTitleTooLong" xml:space="preserve">
+    <value>العنوان طويل جدًا.</value>
+  </data>
+  <data name="RefusalStatusUpdateTextTooLong" xml:space="preserve">
+    <value>النص طويل جدًا.</value>
+  </data>
 </root>

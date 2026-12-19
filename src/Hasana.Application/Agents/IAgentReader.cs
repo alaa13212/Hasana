@@ -8,8 +8,11 @@ public interface IAgentReader
     /// <summary>A task with its comments; refuses with <see cref="Refusal.UnknownTask" /> unless the person may read it.</summary>
     Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>A project with its Overview text; refuses with <see cref="Refusal.UnknownProject" /> unless the person may read it.</summary>
-    Task<AgentProject> GetProjectAsync(long projectId, CancellationToken cancellationToken);
+    /// <summary>
+    ///     A project with its Overview text and Status updates, and the one with <paramref name="statusUpdateId" /> in full if named; refuses with
+    ///     <see cref="Refusal.UnknownProject" /> unless the person may read it, and with <see cref="Refusal.UnknownStatusUpdate" />.
+    /// </summary>
+    Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken);
 
     /// <summary>Finds as <see cref="Search.ISearchService.SearchAsync" /> does, for the query of a search link.</summary>
     Task<AgentSearchResults> SearchAsync(AgentSearchRequest request, CancellationToken cancellationToken);

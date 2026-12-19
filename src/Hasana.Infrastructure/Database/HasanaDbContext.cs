@@ -89,6 +89,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
+    public DbSet<StatusUpdate> StatusUpdates => Set<StatusUpdate>();
+
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
 
     public DbSet<ProjectDescriptionRevision> ProjectDescriptionRevisions => Set<ProjectDescriptionRevision>();

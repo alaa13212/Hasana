@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
 
 // ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
@@ -8,4 +9,14 @@ namespace Hasana.Application.Agents;
 ///     A project as an agent reads it. <c>Description</c> is the Overview text as Markdown, each Mention a link named as for a task;
 ///     <c>update_project</c> sends it back as the one it replaces. <c>Owner</c> is the Project owner, null for none.
 /// </summary>
-public sealed record AgentProject(long Id, string Name, string TeamName, ProjectVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner);
+public sealed record AgentProject(long Id, string Name, string TeamName, ProjectVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner)
+{
+    /// <summary>The latest Status update; null for none.</summary>
+    public AgentStatusUpdate? LatestStatusUpdate { get; init; }
+
+    /// <summary>The Status updates before the latest, newest first; <c>get_project</c> reads one in full by its id.</summary>
+    public IReadOnlyList<StatusUpdateSummary> EarlierStatusUpdates { get; init; } = [];
+
+    /// <summary>The Status update asked for by id; null when none was.</summary>
+    public AgentStatusUpdate? RequestedStatusUpdate { get; init; }
+}

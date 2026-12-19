@@ -11,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -120,6 +120,26 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             if (update.OwnerId is { } ownerId)
                 await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);
         }, cancellationToken);
+
+    public Task<long> PostStatusUpdateAsync(NewStatusUpdateForm form, CancellationToken cancellationToken) => statusUpdates.PostAsync(form, cancellationToken);
+
+    public Task EditStatusUpdateAsync(AgentStatusUpdateEdit edit, CancellationToken cancellationToken) =>
+        changes.ChangeTogetherAsync(async () =>
+        {
+            StatusUpdateView held = await statusUpdates.GetStatusUpdateAsync(edit.StatusUpdateId, cancellationToken);
+            await changes.ChangeProjectAsync(held.ProjectId, () => Task.CompletedTask, cancellationToken);
+            StatusUpdateView current = await statusUpdates.GetStatusUpdateAsync(edit.StatusUpdateId, cancellationToken);
+            await statusUpdates.EditAsync(new StatusUpdateEditForm
+            {
+                StatusUpdateId = edit.StatusUpdateId,
+                Value = edit.Value ?? current.Summary.Value,
+                Title = edit.Title ?? current.Summary.Title,
+                CurrentProgress = edit.CurrentProgress ?? current.CurrentProgress,
+                NextSteps = edit.NextSteps ?? current.NextSteps,
+            }, cancellationToken);
+        }, cancellationToken);
+
+    public Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) => statusUpdates.DeleteAsync(statusUpdateId, cancellationToken);
 
     public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
 

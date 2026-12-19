@@ -164,6 +164,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
         services.AddScoped<IProjectRoleService, ProjectRoleService>();
+        services.AddScoped<IStatusUpdateService, StatusUpdateService>();
         services.AddScoped<IProjectReaders, ProjectReaders>();
         services.AddScoped<IUnreadableRoles, UnreadableRoles>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();

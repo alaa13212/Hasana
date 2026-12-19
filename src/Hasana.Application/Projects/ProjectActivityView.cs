@@ -11,9 +11,9 @@ public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At,
     /// <summary>The person whose role changed.</summary>
     public PersonSummary? RolePerson { get; init; }
 
-    /// <summary>The role's label before, or the name of the Key resource taken off.</summary>
+    /// <summary>The role's label before, the name of the Key resource taken off, or the title of the Status update deleted.</summary>
     public string? FromText { get; init; }
 
-    /// <summary>The role's label after, or the name of the Key resource added or restored.</summary>
+    /// <summary>The role's label after, the name of the Key resource added or restored, or the title of the Status update posted.</summary>
     public string? ToText { get; init; }
 }

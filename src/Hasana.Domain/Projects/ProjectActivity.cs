@@ -38,10 +38,10 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The person whose Project role a <see cref="ProjectActivityKind.RoleChanged" /> entry records.</summary>
     public long? RolePersonId { get; set; }
 
-    /// <summary>The label before a role change, or the name of a Key resource taken off; null otherwise.</summary>
+    /// <summary>The label before a role change, the name of a Key resource taken off, or the title of a Status update deleted; null otherwise.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FromText { get; set; }
 
-    /// <summary>The label after a role change, or the name of a Key resource added or restored; null otherwise.</summary>
+    /// <summary>The label after a role change, the name of a Key resource added or restored, or the title of a Status update posted; null otherwise.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? ToText { get; set; }
 
     public Project Project { get; set; } = null!;
