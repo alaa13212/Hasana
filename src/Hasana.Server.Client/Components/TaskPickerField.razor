@@ -1,6 +1,7 @@
 @using System.Linq.Expressions
 @using Hasana.Application.Search
-@inject ISearchService Searching
+@using Hasana.Application.Tasks
+@inject IDependencyService Dependencies
 @inject IStringLocalizer<Strings> Localizer
 
 <TaskPicker Id="@Id" Label="@Label" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="PickAsync"/>
@@ -11,8 +12,6 @@
 <FieldMessages Id="@MessageId" Field="Field"/>
 
 @code {
-    private const int MAX_RESULTS = 8;
-
     private SearchSuggestion? _chosen;
 
     /// <summary>The element id of the picker, which the ids of its parts and refusal start with.</summary>
@@ -34,9 +33,9 @@
     [Parameter, EditorRequired]
     public Expression<Func<long?>> ValueExpression { get; set; } = null!;
 
-    /// <summary>The id of a task left out of the results, such as the one the pane shows; null for none.</summary>
-    [Parameter]
-    public long? ExcludedId { get; set; }
+    /// <summary>The id of the task the picked one is linked to, which the results leave out.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
@@ -51,13 +50,8 @@
             _chosen = null;
     }
 
-    /// <summary>Searches the tasks the person may read for the words typed, leaving out the excluded one.</summary>
-    private async Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text)
-    {
-        SearchResults results = await Searching.SearchAsync(new SearchForm { Text = text, Kind = SearchKind.Task, Count = MAX_RESULTS + 1 }, CancellationToken.None);
-        return results.Tasks.Items.Where(task => task.Id != ExcludedId).Take(MAX_RESULTS)
-            .Select(task => new SearchSuggestion(task.Id, task.Name, task.ProjectName)).ToList();
-    }
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
+        Dependencies.FindLinkableAsync(new LinkableQuery { TaskId = TaskId, Text = text }, CancellationToken.None);
 
     private async Task PickAsync(SearchSuggestion picked)
     {

@@ -11,7 +11,7 @@
         {
             <FormDialog Id="add-dependency" Title="@Localizer["AddDependency"]" Model="_form" Send="SetAsync" OnAccepted="AddedAsync" IsIconOnly="true" ButtonClass="btn-ghost btn-xs btn-square">
                 <EnumField TEnum="DependencyDirection" Id="dependency-direction" Label="@Localizer["DependencyDirection"]" @bind-Value="_form.Direction"/>
-                <TaskPickerField Id="dependency-task" Label="@Localizer["DependencyTask"]" ExcludedId="Detail.Id" Value="_form.OtherTaskId" ValueChanged="Picked" ValueExpression="() => _form.OtherTaskId"/>
+                <TaskPickerField Id="dependency-task" Label="@Localizer["DependencyTask"]" TaskId="Detail.Id" Value="_form.OtherTaskId" ValueChanged="Picked" ValueExpression="() => _form.OtherTaskId"/>
                 <EnumField TEnum="DependencyType" Id="dependency-type" Label="@Localizer["DependencyType"]" @bind-Value="_form.Type"/>
             </FormDialog>
         }

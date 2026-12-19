@@ -1,18 +1,23 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDependencyLinks links, IActivityLog activity, INoticeProducer notices) : IDependencyService
+internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDependencyLinks links, IActivityLog activity, INoticeProducer notices, IVisibility visibility) : IDependencyService
 {
     public async Task SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken)
     {
@@ -54,6 +59,22 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
             db.Dependencies.Remove(existing);
             Record(ends, new DependencyChange(DependencyEdit.Removed, existing.Type));
         }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SearchSuggestion>> FindLinkableAsync(LinkableQuery query, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(query);
+        TaskItem task = await tasks.RequireReadAsync(query.TaskId, cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        IQueryable<TaskItem> found = db.Tasks.AsNoTracking().Where(scope.Tasks).Where(other => other.Id != task.Id);
+        if (terms.Count > 0)
+            found = found.MatchingAll(other => other.NameSearchText, terms);
+
+        IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        return await found.OrderBy(other => other.Name).ThenBy(other => other.Id).Take(LinkableQuery.MAX_COUNT)
+            .Select(other => new SearchSuggestion(other.Id, other.Name, readableProjects.Contains(other.ProjectId) ? other.Project.Name : null))
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>Reads both tasks, refusing unless the caller reads them and may change one of them, and the dependency the form names, if the two have it.</summary>

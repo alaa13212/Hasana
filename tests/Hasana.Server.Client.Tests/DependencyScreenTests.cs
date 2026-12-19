@@ -112,14 +112,15 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Answer(Detail(TaskDependencies.None));
-        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default),
-            SearchResults.Empty with { Tasks = new SearchGroup<TaskResult>([new TaskResult(1, "Ship feature", WorkStatus.ToDo, 1, "Release"), new TaskResult(7, "Sketch the hero", WorkStatus.ToDo, 1, "Release")], 2) });
+        Server.Answer<IDependencyService, IReadOnlyList<SearchSuggestion>>(service => service.FindLinkableAsync(default!, default), [new SearchSuggestion(7, "Sketch the hero", "Release")]);
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         pane.Find("#dependency-direction").Change("1");
-        pane.Find("input#dependency-task-text").Input("sketch");
+        pane.Find("input#dependency-task-text").Focus();
         pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#dependency-task-pick-7")));
-        Assert.Empty(pane.FindAll("#dependency-task-pick-1"));
+        Assert.Empty(pane.FindAll("#dependency-task-none"));
+        LinkableQuery asked = Assert.Single(Server.Sent<IDependencyService, LinkableQuery>(service => service.FindLinkableAsync(default!, default)));
+        Assert.Equal((1L, string.Empty), (asked.TaskId, asked.Text));
         pane.Find("#dependency-task-pick-7").Click();
         Assert.Equal("Sketch the hero", pane.Find("#dependency-task-chosen").TextContent.Replace("Chosen:", string.Empty).Trim());
         pane.Find("#dependency-type").Change("1");

@@ -6,6 +6,7 @@ using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
@@ -99,6 +100,20 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         await Dependencies(_omar).RemoveDependencyAsync(new DependencyLinkForm { TaskId = _sketch, OtherTaskId = _ink, Direction = DependencyDirection.Blocking }, Ct);
         Assert.Empty((await Detail(_mona, _ink)).Dependencies.BlockingTasks);
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Dependencies(_omar).RemoveDependencyAsync(new DependencyLinkForm { TaskId = _sketch, OtherTaskId = _colour, Direction = DependencyDirection.Blocking }, Ct));
+    }
+
+    [Fact]
+    public async Task Finding_a_task_to_link_lists_readable_tasks_by_name_without_words_and_narrows_with_them_leaving_out_the_task_itself()
+    {
+        long secretProject = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        await _mona.QuickAddAsync(secretProject, "Merge teams");
+
+        IReadOnlyList<SearchSuggestion> all = await Dependencies(_omar).FindLinkableAsync(new LinkableQuery { TaskId = _ink }, Ct);
+        IReadOnlyList<SearchSuggestion> narrowed = await Dependencies(_omar).FindLinkableAsync(new LinkableQuery { TaskId = _ink, Text = "colour" }, Ct);
+
+        Assert.Equal(["Colour the hero", "Sketch the hero"], all.Select(found => found.Name));
+        Assert.Equal(["Colour the hero"], narrowed.Select(found => found.Name));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Dependencies(_omar).FindLinkableAsync(new LinkableQuery { TaskId = _ink + 1000 }, Ct));
     }
 
     [Fact]

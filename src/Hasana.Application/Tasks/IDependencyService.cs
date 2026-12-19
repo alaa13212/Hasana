@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Tasks;
@@ -15,4 +16,7 @@ public interface IDependencyService
 
     /// <summary>Removes a dependency the two tasks have, under the same rule as <see cref="SetDependencyAsync" />; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
     Task RemoveDependencyAsync(DependencyLinkForm form, CancellationToken cancellationToken);
+
+    /// <summary>The tasks the caller may read, other than <see cref="LinkableQuery.TaskId" />, whose name has the words, by name, at most <see cref="LinkableQuery.MAX_COUNT" />; every task when there are no words. Refuses with <see cref="Refusal.UnknownTask" />.</summary>
+    Task<IReadOnlyList<SearchSuggestion>> FindLinkableAsync(LinkableQuery query, CancellationToken cancellationToken);
 }
