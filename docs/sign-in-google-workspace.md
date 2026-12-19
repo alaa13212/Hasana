@@ -1,0 +1,54 @@
+# Sign in with Google Workspace
+
+Hasana connects one OpenID Connect sign-in provider. This page connects Google Workspace, so people sign in with their work Google accounts. Without a provider, people sign in with a Password account.
+
+## What you need first
+
+- `Hasana__SecretKey` set on your install; Hasana refuses to connect a provider without it. See [Install](install.md#start-it).
+- Hasana reachable over HTTPS at its final address, for example `https://hasana.example.com`.
+- A Google account that can create OAuth clients in a Google Cloud project owned by your organisation.
+
+## 1. Find the callback address
+
+Hasana shows it where you connect the provider ("Register this callback address with your provider"). It is your Hasana address followed by `/sign-in/provider/callback`:
+
+```
+https://hasana.example.com/sign-in/provider/callback
+```
+
+## 2. Create the OAuth client in Google
+
+In the [Google Cloud console](https://console.cloud.google.com), in the project your organisation uses for this:
+
+1. Open the [Google Auth Platform overview](https://console.developers.google.com/auth/overview) and press **Get started**. Fill in the app information (**App Name**, **User support email**), then set **Audience** to **Internal** so only accounts in your Workspace organisation can sign in, and add your contact email. Internal needs a project that belongs to a Google Cloud organisation; see [Google's guide to the Google Auth Platform](https://support.google.com/cloud/answer/15544987).
+2. Open **Clients** and press **Create client** ([Google's guide to OAuth clients](https://support.google.com/cloud/answer/15549257)).
+3. Choose the application type **Web application** and name it.
+4. Under **Authorized redirect URIs**, add the callback address from step 1, exactly. Google may take from 5 minutes to a few hours to apply a change.
+5. Press **Create**. Copy the **Client ID** and **Client secret** now: Google shows the full secret only once, and afterwards only its last four characters. If you lose it, add a new secret on the client's page.
+
+## 3. Connect it in Hasana
+
+During first-run setup, switch on **Connect a sign-in provider**. Later, a workspace admin opens **Sign-in provider** (`/admin/sign-in-provider`). Fill in:
+
+| Field | Value | Where you find it |
+|---|---|---|
+| Issuer address | `https://accounts.google.com` | Google's OpenID configuration is served at `https://accounts.google.com/.well-known/openid-configuration`; its `issuer` is this address. |
+| Client ID | Looks like `1234-abc.apps.googleusercontent.com` | The OAuth client you created. |
+| Client secret | The secret of that client | The OAuth client you created. Hasana stores it encrypted and never shows it again, so type it each time you save. |
+| Allowed email domains | Your Workspace domain, such as `example.com`; several domains separated by commas | **Admin console**, **Account**, **Domains**, **Manage domains**. At least one is required. |
+
+Save. Hasana reads Google's configuration; if it cannot, it says so and you check the issuer address.
+
+Then press **Sign in with it now**, sign in as yourself, and only after that turn Password account sign-in off, if you want everyone to use Google. Hasana will not turn it off before a workspace admin has signed in with the provider. Keep `admin-link` in mind ([Install](install.md#when-nobody-can-sign-in)) in case the provider fails.
+
+## How people join
+
+- A person signs in with Google. Hasana needs Google to say the email is verified and the domain to be on the allowed list; otherwise it refuses.
+- Someone already in Hasana with the same email joins that account on their first Google sign-in. Someone with no account gets one made, named as Google names them.
+- One Hasana account links to one Google account. If another Google account later presents the same email, Hasana refuses.
+- If you later connect a provider with a different issuer, every person is unlinked and joins again by verified email.
+
+## Leavers and teams
+
+- Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end access.
+- Choose **Managed in Hasana** under **Team source** because Google's [list of ID token claims](https://developers.google.com/identity/openid-connect/reference) has no groups claim.

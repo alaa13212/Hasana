@@ -58,6 +58,13 @@ On S3, add a lifecycle rule that aborts incomplete multipart uploads, which a co
 
 With `Hasana__ClamAv` set, each new upload is blocked as scanning until a background job has had ClamAV check it; files uploaded before stay downloadable and are not scanned. Web and worker containers must use the same setting, and need `Hasana__Redis` for an open page to show a scan's answer without a reload. While ClamAV gives no answer the files wait and are tried every minute; a file it answers with an error for, or whose content is missing from storage, is tried three times and then stays blocked as "Could not be scanned", with the reason in the log. Scans run beside the other background jobs, and turning scanning off leaves waiting files blocked until it is on again. Set ClamAV's `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` to at least `Hasana__UploadCeilingMegabytes`: a file over the stream limit stays blocked as "Could not be scanned". Set `AlertExceedsMax yes` too, or ClamAV can call a file over its other limits clean without reading all of it.
 
+## Guides
+
+- [Install with Docker Compose](docs/install.md), including upgrades.
+- [Sign in with Google Workspace](docs/sign-in-google-workspace.md).
+- [Back up Hasana](docs/backups.md) and [move files between storage backends](docs/moving-storage.md).
+- [Moving from Asana](docs/moving-from-asana.md).
+
 ## Connect an AI agent
 
 Give an MCP client the address `https://your-hasana/mcp`, also shown under **Connected agents** in the account menu. The client opens Hasana in your browser, where you allow it to read, or to read and change, as you. A reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/` through to Hasana along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. Registering a client is open, as MCP clients expect, and Hasana does not limit the rate of requests itself; limit `/oauth/register` at the proxy if Hasana is reachable from the internet.
