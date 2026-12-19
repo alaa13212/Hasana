@@ -1,5 +1,8 @@
-# The checks of .github/workflows/ci.yml, quick ones before a commit and slow ones before a push.
-# The hooks check the whole solution, as CI does on development; on a pull request CI checks only the affected projects.
+# Quick checks before a commit. Before a push, scripts/signoff.sh builds, inspects and tests the projects the pushed
+# changes can break and posts the `signoff` status that development's ruleset requires; pull requests run no CI.
+# CI checks the whole solution on every push to development.
+# No hook runs `dotnet format` beyond whitespace: EnforceCodeStyleInBuild with warnings as errors makes the build enforce
+# the same style and analyzer rules.
 # Only CI runs the script self-checks every time; here each runs when its script changes.
 output: [summary, failure]
 
@@ -20,9 +23,6 @@ pre-commit:
       priority: 4
       glob: "scripts/affected-projects*.sh"
       run: sh scripts/affected-projects.test.sh
-    build:
-      priority: 5
-      run: dotnet build Hasana.slnx -warnaserror
     whitespace:
       priority: 6
       run: dotnet format whitespace Hasana.slnx --verify-no-changes --no-restore
@@ -40,18 +40,7 @@ pre-push:
       priority: 1
       run: sh scripts/leak-guard.sh
       use_stdin: true
-    build:
+    signoff:
       priority: 2
-      run: dotnet build Hasana.slnx -warnaserror
-    format:
-      priority: 3
-      run: dotnet format Hasana.slnx --verify-no-changes --no-restore
-    inspectcode:
-      priority: 4
-      run: sh scripts/inspect.sh
-    test:
-      priority: 5
-      run: dotnet test --no-build
-    release-versioning:
-      priority: 6
-      run: sh scripts/next-version.test.sh
+      run: sh scripts/signoff.sh
+      use_stdin: true
