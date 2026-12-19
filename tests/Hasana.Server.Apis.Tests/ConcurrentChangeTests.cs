@@ -309,6 +309,28 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task A_team_move_that_drops_a_role_as_it_is_removed_still_moves_the_team()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long ink = await _workspace.CreateTeamAsync("Ink", studio);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
+        TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (ink, TeamRole.Member));
+        long secret = await nora.CreateProjectAsync("Secret", (ink, ProjectVisibility.Private));
+        await _workspace.Server.Api<IProjectRoleService>(nora.Browser).SetRoleAsync(new ProjectRoleForm { ProjectId = secret, PersonId = lina.Id, Label = "Sponsor" }, Ct);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction removal = await db.Database.BeginTransactionAsync(Ct);
+        await db.ProjectRoles.IgnoreQueryFilters().Where(role => role.ProjectId == secret).ExecuteDeleteAsync(Ct);
+
+        Task move = _workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = ink, ParentId = null }, Ct);
+        await WaitForBlockedAsync(1);
+        await removal.CommitAsync(Ct);
+        await move;
+
+        TeamList teams = await _workspace.Admin.Teams.GetTeamsAsync(Ct);
+        Assert.Null(teams.Teams.Single(team => team.Id == ink).ParentId);
+    }
+
+    [Fact]
     public async Task A_change_that_deadlocks_as_it_takes_its_rows_is_made_again()
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
