@@ -1,3 +1,4 @@
+@using Hasana.Server.Client.Extensions
 @using Hasana.Application.Calendar
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
@@ -81,7 +82,7 @@
     }
 
     private string DeciderText(long? personId) =>
-        Deciders.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickDecider"];
+        Localizer.PersonChoice(new PersonAmong(Deciders, personId), "PickDecider");
 
     private string TeamText(long? teamId) =>
         Teams.FirstOrDefault(candidate => candidate.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];

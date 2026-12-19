@@ -286,6 +286,29 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task A_role_given_while_its_team_moves_away_from_the_persons_lead_never_stays()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long ink = await _workspace.CreateTeamAsync("Ink", studio);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
+        TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (ink, TeamRole.Member));
+        long secret = await nora.CreateProjectAsync("Secret", (ink, ProjectVisibility.Private));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE project_roles IN SHARE MODE", Ct);
+
+        Task give = _workspace.Server.Api<IProjectRoleService>(nora.Browser).SetRoleAsync(new ProjectRoleForm { ProjectId = secret, PersonId = lina.Id, Label = "Sponsor" }, Ct);
+        await WaitForBlockedAsync(1);
+        Task move = _workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = ink, ParentId = null }, Ct);
+        await Task.WhenAny(move, WaitForBlockedAsync(2));
+        await stall.CommitAsync(Ct);
+        await give;
+        await move;
+
+        Assert.Empty((await _workspace.Server.Api<IProjectOverviewService>(nora.Browser).GetOverviewAsync(secret, Ct)).Roles);
+    }
+
+    [Fact]
     public async Task A_change_that_deadlocks_as_it_takes_its_rows_is_made_again()
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();

@@ -198,7 +198,7 @@ public sealed class ProjectRoleTests(PostgresContainer postgres) : IAsyncLifetim
     private async Task<(string? From, string? To)[]> RoleChangesAsync(long projectId, TestWorkspace.Member person) =>
         (await Overviews(_workspace.Admin).GetActivityAsync(projectId, Ct))
         .Where(entry => entry.Kind == ProjectActivityKind.RoleChanged && entry.RolePerson!.Id == person.Id)
-        .Select(entry => (entry.FromText, entry.ToText))
+        .Select(entry => (entry.FromLabelOrName, entry.ToLabelOrName))
         .ToArray();
 
     private Task GiveAsync(TestWorkspace.Member by, (long ProjectId, long PersonId, string Label) role) =>

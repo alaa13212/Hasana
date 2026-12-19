@@ -35,9 +35,10 @@ internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVis
                ?? throw new RefusedException(Refusal.UnknownProject);
     }
 
-    public async Task RequireWorkOnProjectAsync(long projectId, CancellationToken cancellationToken)
+    public async Task<Project> RequireWorkOnProjectAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await RequireReadAsync(projectId, cancellationToken);
         await RequireWorkAsync(project.TeamId, cancellationToken);
+        return project;
     }
 }

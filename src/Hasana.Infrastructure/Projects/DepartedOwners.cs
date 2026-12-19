@@ -23,8 +23,7 @@ internal sealed class DepartedOwners(HasanaDbContext db, IWorkChanges changes, I
             return;
 
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        List<TeamMembership> memberships = await db.TeamMemberships.Where(membership => personIds.Contains(membership.PersonId)).ToListAsync(cancellationToken);
-        memberships.AddRange(db.ChangeTracker.Entries<TeamMembership>().Where(entry => entry.State == EntityState.Added).Select(entry => entry.Entity));
+        List<TeamMembership> memberships = await db.ReadMembershipsAsync(personIds, cancellationToken);
         foreach (IGrouping<long, OwnedProject> ofOwner in owned.GroupBy(project => project.OwnerId))
         {
             long ownerId = ofOwner.Key;

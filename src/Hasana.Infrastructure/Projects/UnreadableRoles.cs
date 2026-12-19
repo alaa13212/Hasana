@@ -20,7 +20,7 @@ internal sealed class UnreadableRoles(HasanaDbContext db, IProjectReaders reader
                 activity.Record(role.ProjectId, new ProjectActivityChange(ProjectActivityKind.RoleChanged)
                 {
                     RolePersonId = role.PersonId,
-                    FromText = role.Label,
+                    FromLabelOrName = role.Label,
                     FallbackActorId = actor.PersonId ?? role.PersonId,
                 });
             }

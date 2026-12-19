@@ -168,12 +168,12 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         {
             Activity =
             [
-                role with { ToText = "Design" },
-                role with { FromText = "Design", ToText = "Delivery" },
-                role with { FromText = "Delivery" },
-                resource with { ToText = "brief.pdf" },
-                resource with { Kind = ProjectActivityKind.KeyResourceRemoved, FromText = "brief.pdf" },
-                resource with { Kind = ProjectActivityKind.KeyResourceRestored, ToText = "brief.pdf" },
+                role with { ToLabelOrName = "Design" },
+                role with { FromLabelOrName = "Design", ToLabelOrName = "Delivery" },
+                role with { FromLabelOrName = "Delivery" },
+                resource with { ToLabelOrName = "brief.pdf" },
+                resource with { Kind = ProjectActivityKind.KeyResourceRemoved, FromLabelOrName = "brief.pdf" },
+                resource with { Kind = ProjectActivityKind.KeyResourceRestored, ToLabelOrName = "brief.pdf" },
             ],
         });
 

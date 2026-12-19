@@ -10,6 +10,9 @@ namespace Hasana.Domain.Projects;
 [Index(nameof(ProjectId), nameof(At))]
 public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 {
+    /// <summary>The room for a Project role's label or a Key resource's name.</summary>
+    public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH > ProjectRole.MAX_LABEL_LENGTH ? Attachment.MAX_NAME_LENGTH : ProjectRole.MAX_LABEL_LENGTH;
+
     public long Id { get; set; }
 
     public long ProjectId { get; set; }
@@ -39,10 +42,10 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     public long? RolePersonId { get; set; }
 
     /// <summary>The label before a role change, or the name of a Key resource taken off; null otherwise.</summary>
-    [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FromText { get; set; }
+    [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? FromLabelOrName { get; set; }
 
     /// <summary>The label after a role change, or the name of a Key resource added or restored; null otherwise.</summary>
-    [StringLength(Attachment.MAX_NAME_LENGTH)] public string? ToText { get; set; }
+    [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? ToLabelOrName { get; set; }
 
     public Project Project { get; set; } = null!;
 

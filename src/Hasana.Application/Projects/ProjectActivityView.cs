@@ -12,8 +12,18 @@ public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At,
     public PersonSummary? RolePerson { get; init; }
 
     /// <summary>The role's label before, or the name of the Key resource taken off.</summary>
-    public string? FromText { get; init; }
+    public string? FromLabelOrName { get; init; }
 
     /// <summary>The role's label after, or the name of the Key resource added or restored.</summary>
-    public string? ToText { get; init; }
+    public string? ToLabelOrName { get; init; }
+
+    /// <summary>The view of an entry, whose people are loaded.</summary>
+    public static ProjectActivityView From(ProjectActivity entry, long? revisionId) =>
+        new(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, revisionId,
+            entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))
+        {
+            RolePerson = entry.RolePerson is null ? null : PersonSummary.From(entry.RolePerson),
+            FromLabelOrName = entry.FromLabelOrName,
+            ToLabelOrName = entry.ToLabelOrName,
+        };
 }
