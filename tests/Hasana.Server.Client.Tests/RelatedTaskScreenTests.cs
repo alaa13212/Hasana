@@ -44,7 +44,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         UseLanguage(code);
         Answer(RELATED, canEdit: true);
 
-        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        IRenderedComponent<TaskPane> pane = OpenPane();
 
         Assert.Contains(heading, pane.Find("#related-tasks-section h3").TextContent);
         Assert.Equal(progress, pane.Find("#related-progress").TextContent);
@@ -65,7 +65,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
     {
         Answer(RELATED, canEdit: false);
 
-        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        IRenderedComponent<TaskPane> pane = OpenPane();
 
         Assert.Equal(4, pane.FindAll("#related-tasks .list-row").Count);
         Assert.Empty(pane.FindAll("#related-picker"));
@@ -76,10 +76,10 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
     public void A_task_without_related_tasks_shows_the_section_only_to_someone_who_may_add_one()
     {
         Answer(RelatedTasksView.None, canEdit: false);
-        Assert.Empty(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)).FindAll("#related-tasks-section"));
+        Assert.Empty(OpenPane().FindAll("#related-tasks-section"));
 
         Answer(RelatedTasksView.None, canEdit: true);
-        IRenderedComponent<TaskPane> editor = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        IRenderedComponent<TaskPane> editor = OpenPane();
         Assert.Equal("No related tasks yet.", editor.Find("#related-tasks-none").TextContent);
         Assert.Empty(editor.FindAll("#related-progress"));
         Assert.Single(editor.FindAll("#related-picker"));
@@ -94,19 +94,25 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         Answer(RELATED, canEdit: true);
         Server.Answer<IRelatedTaskService, IReadOnlyList<SearchSuggestion>>(service => service.FindRelatableAsync(default!, default),
             [new SearchSuggestion(31, "Sew the cape", "Spring release"), new SearchSuggestion(32, "Cape study")]);
-        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        IRenderedComponent<TaskPane> pane = OpenPane();
 
         Assert.Equal(placeholder, pane.Find("#related-picker-text").GetAttribute("placeholder"));
         pane.Find("#related-picker-text").Input("cape");
 
-        RelatableQuery asked = Assert.Single(Server.Sent<IRelatedTaskService, RelatableQuery>(service => service.FindRelatableAsync(default!, default)));
-        Assert.Equal((1L, "cape"), (asked.TaskId, asked.Text));
-        Assert.Equal(["Sew the cape", "Cape study"], pane.FindAll("#related-picker-results .font-medium").Select(name => name.TextContent));
+        pane.WaitForAssertion(() =>
+        {
+            RelatableQuery asked = Assert.Single(Server.Sent<IRelatedTaskService, RelatableQuery>(service => service.FindRelatableAsync(default!, default)));
+            Assert.Equal((1L, "cape"), (asked.TaskId, asked.Text));
+            Assert.Equal(["Sew the cape", "Cape study"], pane.FindAll("#related-picker-results .font-medium").Select(name => name.TextContent));
+        });
         pane.Find("#related-picker-pick-31").Click();
 
-        RelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.RelateAsync(default!, default)));
-        Assert.Equal((1L, 31L), (sent.TaskId, sent.RelatedId));
-        Assert.Empty(pane.FindAll("#related-picker-results"));
+        pane.WaitForAssertion(() =>
+        {
+            RelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.RelateAsync(default!, default)));
+            Assert.Equal((1L, 31L), (sent.TaskId, sent.RelatedId));
+            Assert.Empty(pane.FindAll("#related-picker-results"));
+        });
     }
 
     [Fact]
@@ -114,15 +120,18 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Answer(RELATED, canEdit: true);
-        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        IRenderedComponent<TaskPane> pane = OpenPane();
 
         pane.Find("#related-picker-text").Input("zzz");
-        Assert.Equal("No task matches “zzz”.", pane.Find("#related-picker-none").TextContent);
+        pane.WaitForAssertion(() => Assert.Equal("No task matches “zzz”.", pane.Find("#related-picker-none").TextContent));
 
         pane.Find("#related-remove-8").Click();
-        RelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.UnrelateAsync(default!, default)));
-        Assert.Equal((1L, 8L), (sent.TaskId, sent.RelatedId));
-        Assert.Single(pane.FindAll("#related-remove-10"));
+        pane.WaitForAssertion(() =>
+        {
+            RelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.UnrelateAsync(default!, default)));
+            Assert.Equal((1L, 8L), (sent.TaskId, sent.RelatedId));
+            Assert.Single(pane.FindAll("#related-remove-10"));
+        });
     }
 
     [Fact]
@@ -130,10 +139,10 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
     {
         Answer(new RelatedTasksView([new RelatedTaskView(10, null)], 0, 0), canEdit: true);
 
-        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        IRenderedComponent<TaskPane> pane = OpenPane();
         pane.Find("#related-remove-10").Click();
 
-        Assert.Equal(10, Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.UnrelateAsync(default!, default))).RelatedId);
+        pane.WaitForAssertion(() => Assert.Equal(10, Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.UnrelateAsync(default!, default))).RelatedId));
         Assert.Empty(pane.FindAll("#related-progress"));
     }
 
@@ -191,6 +200,14 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         Assert.Equal(1, changes);
         editor.Find("#f-tasks .badge button").Click();
         Assert.Equal(["8"], condition.Values);
+    }
+
+    /// <summary>Renders the pane and waits until its task has loaded and the editors take input, as a person would before acting.</summary>
+    private IRenderedComponent<TaskPane> OpenPane()
+    {
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        pane.WaitForElement(".task-properties");
+        return WaitUntilEditable(pane);
     }
 
     private static string TextOf(IRenderedComponent<ActivitySentence> sentence) => string.Concat(sentence.Nodes.Select(node => node.TextContent));
