@@ -3,7 +3,7 @@ using Hasana.Application.Validation;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>The reason its maker gives for a move of a Due date already saved.</summary>
+/// <summary>The reason its maker gives for a change of a Due date already saved.</summary>
 public sealed class DateChangeReasonForm
 {
     public Guid UndoToken { get; set; }

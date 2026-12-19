@@ -888,9 +888,12 @@ public enum Refusal
     /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
     WeeklyCapacityChangeNotAllowed,
 
-    /// <summary>No move of dates the caller made can still be undone under this token.</summary>
+    /// <summary>No Date change can still be undone under this token.</summary>
     DateUndoExpired,
 
-    /// <summary>A date the move to undo changed has changed since.</summary>
+    /// <summary>A date the Date change to undo changed has changed since.</summary>
     UndoDatesChangedSince,
+
+    /// <summary>Someone else made the Date change under this token.</summary>
+    DateUndoNotYours,
 }

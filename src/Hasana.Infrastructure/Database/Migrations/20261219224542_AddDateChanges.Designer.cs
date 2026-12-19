@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261219220651_AddDateChanges")]
+[Migration("20261219224542_AddDateChanges")]
 partial class AddDateChanges
 {
     /// <inheritdoc />
@@ -2992,29 +2992,13 @@ partial class AddDateChanges
                     .HasColumnType("boolean")
                     .HasColumnName("did_pass_requested");
 
-                b.Property<DateOnly?>("DueDateAfter")
-                    .HasColumnType("date")
-                    .HasColumnName("due_date_after");
-
-                b.Property<DateOnly?>("DueDateBefore")
-                    .HasColumnType("date")
-                    .HasColumnName("due_date_before");
-
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
-                b.Property<bool>("IsDueDateMoved")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_due_date_moved");
-
                 b.Property<bool>("IsNoticeHeld")
                     .HasColumnType("boolean")
                     .HasColumnName("is_notice_held");
-
-                b.Property<bool>("IsStartDateMoved")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_start_date_moved");
 
                 b.Property<DateOnly?>("OriginalDueDateBefore")
                     .HasColumnType("date")
@@ -3032,14 +3016,6 @@ partial class AddDateChanges
                     .HasColumnType("boolean")
                     .HasColumnName("should_tell_requester");
 
-                b.Property<DateOnly?>("StartDateAfter")
-                    .HasColumnType("date")
-                    .HasColumnName("start_date_after");
-
-                b.Property<DateOnly?>("StartDateBefore")
-                    .HasColumnType("date")
-                    .HasColumnName("start_date_before");
-
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
@@ -3047,6 +3023,32 @@ partial class AddDateChanges
                 b.Property<Guid>("Token")
                     .HasColumnType("uuid")
                     .HasColumnName("token");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Due", "Hasana.Domain.Tasks.DateChange.Due#DateMove", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<DateOnly?>("From")
+                            .HasColumnType("date")
+                            .HasColumnName("due_from");
+
+                        b1.Property<DateOnly?>("To")
+                            .HasColumnType("date")
+                            .HasColumnName("due_to");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Start", "Hasana.Domain.Tasks.DateChange.Start#DateMove", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<DateOnly?>("From")
+                            .HasColumnType("date")
+                            .HasColumnName("start_from");
+
+                        b1.Property<DateOnly?>("To")
+                            .HasColumnType("date")
+                            .HasColumnName("start_to");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "StoppedRepeat", "Hasana.Domain.Tasks.DateChange.StoppedRepeat#Repeat", b1 =>
                     {

@@ -75,7 +75,7 @@
   <data name="DueDateChanged" xml:space="preserve">
     <value>غيّر {0} تاريخ الاستحقاق في {1}</value>
   </data>
-  <data name="DueDateMoveUndone" xml:space="preserve">
+  <data name="DueDateChangeUndone" xml:space="preserve">
     <value>أعاد {0} تاريخ الاستحقاق في {1} إلى ما كان عليه</value>
   </data>
   <data name="DueDatePassedRequested" xml:space="preserve">

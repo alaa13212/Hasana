@@ -55,9 +55,9 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
         await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct);
         int entries = (await ActivityAsync()).Count;
 
-        DateChangeResult moved = await MoveAsync(LATER);
+        DateChangeResult moved = await ChangeAsync(LATER);
 
-        Assert.Equal((DUE, LATER, START, START), (moved.PreviousDueDate!.Value, moved.DueDate!.Value, moved.PreviousStartDate!.Value, moved.StartDate!.Value));
+        Assert.Equal((DUE, LATER, START, START), (moved.Due.From!.Value, moved.Due.To!.Value, moved.Start.From!.Value, moved.Start.To!.Value));
         Assert.Equal(_workspace.Server.Clock.GetUtcNow().AddMinutes(5), moved.UndoExpiresAt);
         Assert.Equal(1, (await DetailAsync()).ManualPushCount);
 
@@ -75,7 +75,7 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
         await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct);
         await _omar.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = _task, Kind = RepeatKind.Weekly, Weekdays = [DayOfWeek.Friday] }, Ct);
 
-        DateChangeResult cleared = await MoveAsync(null);
+        DateChangeResult cleared = await ChangeAsync(null);
         Assert.True(cleared.DidStopRepeat);
         await _omar.Dates.UndoDateChangeAsync(cleared.UndoToken!.Value, Ct);
 
@@ -87,8 +87,8 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Undo_is_refused_once_a_moved_date_changed_again_even_back_and_to_anyone_but_the_mover()
     {
-        DateChangeResult first = await MoveAsync(LATER);
-        await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoExpired, () => _lina.Dates.UndoDateChangeAsync(first.UndoToken!.Value, Ct));
+        DateChangeResult first = await ChangeAsync(LATER);
+        await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoNotYours, () => _lina.Dates.UndoDateChangeAsync(first.UndoToken!.Value, Ct));
 
         await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
         await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, LATER), Ct);
@@ -100,7 +100,7 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Held_notices_go_out_once_when_the_message_closes()
     {
-        DateChangeResult moved = await MoveAsync(LATER, isHeld: true);
+        DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
         Assert.Equal(0, await ToldAsync(NoticeKind.DueDateChanged));
 
         await Task.WhenAll(_omar.Dates.CloseDateChangeAsync(moved.UndoToken!.Value, Ct), _omar.Dates.CloseDateChangeAsync(moved.UndoToken.Value, Ct));
@@ -112,18 +112,18 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_held_move_undone_tells_nobody_even_after_its_token_expires()
     {
-        DateChangeResult moved = await MoveAsync(LATER, isHeld: true);
+        DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
 
         await _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
         await ExpireAsync();
 
-        Assert.Equal(0, await ToldAsync(NoticeKind.DueDateChanged) + await ToldAsync(NoticeKind.DueDateMoveUndone));
+        Assert.Equal(0, await ToldAsync(NoticeKind.DueDateChanged) + await ToldAsync(NoticeKind.DueDateChangeUndone));
     }
 
     [Fact]
     public async Task Held_notices_go_out_when_the_token_expires_and_the_move_can_no_longer_be_undone()
     {
-        DateChangeResult moved = await MoveAsync(LATER, isHeld: true);
+        DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
 
         await ExpireAsync();
 
@@ -137,7 +137,7 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task The_reason_given_after_the_save_is_kept_on_the_move()
     {
         await _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser).ChangeAsync(new OrganisationSettingsForm { DueDateReasonPresets = ["Scope grew"] }, Ct);
-        DateChangeResult moved = await MoveAsync(LATER, isHeld: true);
+        DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDueDateReasonPreset, () =>
             _omar.Dates.GiveDateChangeReasonAsync(new DateChangeReasonForm { UndoToken = moved.UndoToken!.Value, ReasonPreset = "Made up" }, Ct));
@@ -149,7 +149,7 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_move_that_changes_nothing_offers_no_Undo()
     {
-        DateChangeResult same = await MoveAsync(DUE);
+        DateChangeResult same = await ChangeAsync(DUE);
 
         Assert.Null(same.UndoToken);
     }
@@ -161,13 +161,13 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
 
         DateChangeResult moved = await agent.ReadAsync<DateChangeResult>("change_dates", new { dates = new { taskId = _task, due = new { date = "2026-12-25" } } });
 
-        Assert.Equal(LATER, moved.DueDate);
+        Assert.Equal(LATER, moved.Due.To);
         Assert.Equal(1, await ToldAsync(NoticeKind.DueDateChanged));
 
         await agent.CallOkAsync("undo_date_change", new { undoToken = moved.UndoToken });
 
         Assert.Equal(DUE, (await DetailAsync()).DueDate);
-        Assert.Equal(1, await ToldAsync(NoticeKind.DueDateMoveUndone));
+        Assert.Equal(1, await ToldAsync(NoticeKind.DueDateChangeUndone));
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains("UndoDatesChangedSince", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
     }
 
-    private Task<DateChangeResult> MoveAsync(DateOnly? due, bool isHeld = false) =>
+    private Task<DateChangeResult> ChangeAsync(DateOnly? due, bool isHeld = false) =>
         _omar.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(due), IsNoticeHeld = isHeld }, Ct);
 
     private Task<TaskDetail> DetailAsync() => _omar.Tasks.GetTaskAsync(_task, Ct);

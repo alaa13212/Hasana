@@ -119,14 +119,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = update.Description, PreviousDescription = update.PreviousDescription }, cancellationToken);
 
     public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken) =>
-        dates.ChangeDatesAsync(new ChangeDatesForm
-        {
-            TaskId = change.TaskId,
-            Due = change.Due,
-            Start = change.Start,
-            ReasonPreset = change.ReasonPreset,
-            ReasonText = change.ReasonText ?? string.Empty,
-        }, cancellationToken);
+        dates.ChangeDatesAsync(ChangeDatesForm.From(change), cancellationToken);
 
     public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => dates.UndoDateChangeAsync(undoToken, cancellationToken);
 
