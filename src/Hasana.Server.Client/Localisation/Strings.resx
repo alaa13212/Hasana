@@ -3843,6 +3843,9 @@
   <data name="SearchOperatorDue" xml:space="preserve">
     <value>due</value>
   </data>
+  <data name="SearchOperatorStart" xml:space="preserve">
+    <value>start</value>
+  </data>
   <data name="SearchValueOpen" xml:space="preserve">
     <value>Open</value>
   </data>

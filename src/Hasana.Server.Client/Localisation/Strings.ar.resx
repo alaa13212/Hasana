@@ -3843,6 +3843,9 @@
   <data name="SearchOperatorDue" xml:space="preserve">
     <value>الاستحقاق</value>
   </data>
+  <data name="SearchOperatorStart" xml:space="preserve">
+    <value>البدء</value>
+  </data>
   <data name="SearchValueOpen" xml:space="preserve">
     <value>مفتوحة</value>
   </data>

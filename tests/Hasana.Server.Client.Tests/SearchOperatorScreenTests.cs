@@ -85,6 +85,21 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         Assert.Equal(RelativeDay.NextWeek, SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions[0].Date!.Kind);
     }
 
+    [Theory]
+    [InlineData("en", "start:next", "Start date: Next week")]
+    [InlineData("ar", "البدء:next", "تاريخ البدء: الأسبوع القادم")]
+    public void Start_values_are_suggested_and_make_a_start_date_chip(string code, string typed, string chip)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input(typed);
+        box.Find("#search-suggestions button").Click();
+
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        Assert.Equal(FilterField.StartDate, SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions[0].Field);
+    }
+
     [Fact]
     public void While_a_name_is_typed_the_matches_are_listed_and_picking_one_makes_the_chip()
     {
