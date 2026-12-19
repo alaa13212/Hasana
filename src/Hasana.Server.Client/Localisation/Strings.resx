@@ -4440,6 +4440,9 @@
   <data name="RefusalInvalidSavedSearchName" xml:space="preserve">
     <value>Enter a name of at most 100 characters.</value>
   </data>
+  <data name="RefusalSavedSearchNotForAgents" xml:space="preserve">
+    <value>An agent cannot keep saved searches. Only people save a search.</value>
+  </data>
   <data name="RefusalUnknownSavedSearch" xml:space="preserve">
     <value>That saved search no longer exists.</value>
   </data>

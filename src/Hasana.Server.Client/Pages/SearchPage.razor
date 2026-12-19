@@ -191,14 +191,14 @@
     /// <summary>The address of the search with the task <paramref name="taskId" /> open beside the results.</summary>
     private string TaskAddress(long taskId) => $"{AddressOf(Query)}&{TASK_QUERY}={taskId}";
 
-    /// <summary>The address of <paramref name="query" /> with the task <paramref name="taskId" /> open beside the results.</summary>
-    public static string PathOf(SearchQuery query, long taskId) => $"{SearchAddress.Write(query)}&{TASK_QUERY}={taskId}";
-
     /// <summary>Whether the page open in <paramref name="navigation" /> is the search page.</summary>
     public static bool IsSearching(NavigationManager navigation) => navigation.PagePath() == ROUTE.TrimStart('/');
 
     /// <summary>The search the page open in <paramref name="navigation" /> shows; null on any other page.</summary>
     public static SearchQuery? QueryOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.Read(new Uri(navigation.Uri).Query) : null;
+
+    /// <summary>The id of the saved search the page open in <paramref name="navigation" /> shows; null on any other page or for none.</summary>
+    public static long? SavedIdOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.ReadSaved(new Uri(navigation.Uri).Query) : null;
 
     protected override async Task OnParametersSetAsync()
     {

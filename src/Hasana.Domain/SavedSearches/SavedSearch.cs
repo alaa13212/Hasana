@@ -12,7 +12,7 @@ public sealed class SavedSearch : IPositioned
     /// <summary>The longest name a saved search has.</summary>
     public const int MAX_NAME_LENGTH = 100;
 
-    /// <summary>The longest words a saved search holds.</summary>
+    /// <summary>The longest words a saved search holds, and a search takes.</summary>
     public const int MAX_TEXT_LENGTH = 200;
 
     public long Id { get; set; }

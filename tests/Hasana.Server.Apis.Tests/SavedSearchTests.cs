@@ -3,6 +3,11 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.SavedSearches;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using static Hasana.Server.Apis.Tests.AgentClientCalls;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.LiveUpdates;
 
@@ -10,6 +15,8 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const int RACES = 5;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -125,6 +132,66 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
         await signal.WaitAsync();
 
         await other.AssertNoneAsync();
+    }
+
+    [Fact]
+    public async Task Moving_and_saving_at_once_leaves_the_saved_searches_in_one_order()
+    {
+        List<long> ids = new();
+        foreach (string name in (string[])["A", "B", "C", "D"])
+            ids.Add(await SaveAsync(_mona, New(name, new SavedSearchContent { Text = name })));
+
+        for (int race = 0; race < RACES; race++)
+        {
+            await Task.WhenAll(
+                Searches(_mona).MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = ids[0], Places = 2 }, Ct),
+                Searches(_mona).MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = ids[3], Places = -2 }, Ct),
+                SaveAsync(_mona, New("Extra", new SavedSearchContent { Text = "x" })));
+
+            await using HasanaDbContext db = _workspace.OpenDatabase();
+            int[] positions = db.SavedSearches.Where(search => search.OwnerId == _mona.Id).OrderBy(search => search.Position).Select(search => search.Position).ToArray();
+            Assert.Equal(Enumerable.Range(1, positions.Length), positions);
+        }
+    }
+
+    [Fact]
+    public async Task Renaming_and_deleting_at_once_end_with_it_gone_and_never_a_half_change()
+    {
+        long id = await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }));
+        long kept = await SaveAsync(_mona, New("Kept", new SavedSearchContent { Text = "kept" }));
+
+        Task rename = Searches(_mona).RenameSavedSearchAsync(new RenameSavedSearchForm { SavedSearchId = id, Name = "Poster" }, Ct);
+        Task delete = Searches(_mona).DeleteSavedSearchAsync(id, Ct);
+        foreach (Task task in new[] { rename, delete })
+        {
+            try
+            {
+                await task;
+            }
+            catch (RefusedException refused)
+            {
+                Assert.Equal(Refusal.UnknownSavedSearch, refused.Reason);
+            }
+        }
+
+        Assert.Equal([kept], (await Searches(_mona).GetSavedSearchesAsync(Ct)).Select(search => search.Id).ToArray());
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Equal(1, await db.SavedSearches.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task An_agent_is_refused_saved_searches_with_its_own_reason_and_the_search_is_not_kept()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(postgres);
+        TestWorkspace.Member person = await workspace.AddPersonAsync("Huda Karim");
+        Connected connected = await workspace.Server.Agents.ConnectAsync(person.Browser);
+        await using McpClient agent = await workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
+
+        CallToolResult refused = await agent.CallToolAsync("test_save_search", new Dictionary<string, object?> { ["name"] = "Logo", ["text"] = "logo" }, cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: SavedSearchNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+        Assert.Empty(await workspace.Server.Api<ISavedSearchService>(person.Browser).GetSavedSearchesAsync(Ct));
     }
 
     private static NewSavedSearchForm New(string name, SavedSearchContent content) => new() { Name = name, Content = content };

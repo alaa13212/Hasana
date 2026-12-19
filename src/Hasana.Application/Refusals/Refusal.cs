@@ -792,6 +792,9 @@ public enum Refusal
     /// <summary>No saved search of the caller has this id.</summary>
     UnknownSavedSearch,
 
+    /// <summary>An agent asked to read or change saved searches, which only people keep.</summary>
+    SavedSearchNotForAgents,
+
     /// <summary>The search to save has no words, no filter and no scope.</summary>
     EmptySavedSearch,
 }

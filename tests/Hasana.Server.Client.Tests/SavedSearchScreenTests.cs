@@ -195,10 +195,22 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
         IRenderedComponent<SearchPage> page = Show(SearchAddress.WriteSaved(OTHERS));
 
         Assert.Equal("Save a copy", page.Find("#save-search-open").TextContent.Trim());
-        Assert.Equal("Their logos", page.Find("#save-search-name").GetAttribute("value"));
+        Assert.Equal("logo", page.Find("#save-search-name").GetAttribute("value"));
         Assert.Empty(page.FindAll("#save-search-changes"));
         page.Find("#save-search-form").Submit();
         Assert.Single(Server.CallsTo<ISavedSearchService>(service => service.SaveSearchAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Saved search")]
+    [InlineData("ar", "بحث محفوظ")]
+    public void A_copy_of_a_saved_search_without_words_is_prefilled_with_the_plain_name_not_the_name_it_copies(string code, string name)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery(string.Empty, LATE), OTHERS));
+
+        Assert.Equal(name, page.Find("#save-search-name").GetAttribute("value"));
     }
 
     [Fact]

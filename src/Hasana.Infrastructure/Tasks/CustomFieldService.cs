@@ -112,12 +112,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
 
             List<CustomField> listed = await db.CustomFields.Where(item => item.ProjectId == field.ProjectId && !item.IsOffList)
                 .OrderBy(item => item.Position).ThenBy(item => item.Id).ToListAsync(cancellationToken);
-            int from = listed.FindIndex(item => item.Id == field.Id);
-            int to = (int)Math.Clamp((long)from + form.Places, 0, listed.Count - 1);
-            listed.RemoveAt(from);
-            listed.Insert(to, field);
-            for (int index = 0; index < listed.Count; index++)
-                listed[index].Position = index + 1;
+            listed.Move(field, form.Places);
         }, cancellationToken);
 
     public async Task SetFieldListingAsync(FieldListingForm form, CancellationToken cancellationToken) =>

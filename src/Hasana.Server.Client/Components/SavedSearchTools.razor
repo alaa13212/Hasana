@@ -40,13 +40,13 @@
             return;
 
         _prefilledFor = prefilledFor;
-        _new = new NewSavedSearchForm { Name = NameOf(Query, Saved) };
+        _new = new NewSavedSearchForm { Name = NameOf(Query) };
     }
 
-    /// <summary>The name a saved search starts with: the name of the one it copies, else the words typed, else the plain one.</summary>
-    private string NameOf(SearchQuery query, SavedSearchSummary? saved)
+    /// <summary>The name a saved search starts with: the words typed, else the plain one.</summary>
+    private string NameOf(SearchQuery query)
     {
-        string words = saved?.Name ?? query.Text.Trim();
+        string words = query.Text.Trim();
         return words.Length == 0 ? Localizer["SavedSearchName"] : words[..Math.Min(words.Length, SavedSearch.MAX_NAME_LENGTH)];
     }
 

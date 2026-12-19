@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Names;
+using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,7 +8,7 @@ namespace Hasana.Domain.Tasks;
 
 /// <summary>A named value the tasks of one project may carry, such as Story points; no two fields of a project share a name, ignoring case.</summary>
 [Index(nameof(ProjectId), nameof(Position))]
-public sealed class CustomField : IWorkRecord
+public sealed class CustomField : IWorkRecord, IPositioned
 {
     public const int MAX_TEXT_LENGTH = 2000;
 

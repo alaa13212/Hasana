@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Hasana.Application.Comments;
+using Hasana.Application.SavedSearches;
 using Hasana.Application.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -13,7 +14,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     tool call passes.
 /// </summary>
 [McpServerToolType]
-internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments)
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches)
 {
     public static void Configure(IWebHostBuilder builder) =>
         builder.ConfigureTestServices(services => services.AddMcpServer().WithTools<AgentTestTools>());
@@ -36,4 +37,9 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Comments on a task.")]
     public Task<long> CommentAsync(long taskId, string body, CancellationToken cancellationToken) =>
         comments.AddCommentAsync(new NewCommentForm { TaskId = taskId, Body = body }, cancellationToken);
+
+    [McpServerTool(Name = "test_save_search", ReadOnly = false)]
+    [Description("Saves a search under a name.")]
+    public Task<long> SaveSearchAsync(string name, string text, CancellationToken cancellationToken) =>
+        savedSearches.SaveSearchAsync(new NewSavedSearchForm { Name = name, Content = new SavedSearchContent { Text = text } }, cancellationToken);
 }

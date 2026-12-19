@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.SavedSearches;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -14,10 +15,7 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
 {
     public async Task<IReadOnlyList<SavedSearchListing>> GetSavedSearchesAsync(CancellationToken cancellationToken)
     {
-        long personId = session.RequirePersonId();
-        if (session.IsAgent)
-            return [];
-
+        long personId = RequireOwner();
         List<SavedSearch> own = await db.SavedSearches.AsNoTracking().Where(search => search.OwnerId == personId)
             .OrderBy(search => search.Position).ThenBy(search => search.Id).ToListAsync(cancellationToken);
         return own.Select(SavedSearchListing.From).ToList();
@@ -25,8 +23,8 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
 
     public async Task<FoundSavedSearch> GetSavedSearchAsync(long savedSearchId, CancellationToken cancellationToken)
     {
-        long personId = session.RequirePersonId();
-        SavedSearch? found = session.IsAgent ? null : await db.SavedSearches.AsNoTracking().SingleOrDefaultAsync(search => search.Id == savedSearchId, cancellationToken);
+        long personId = RequireOwner();
+        SavedSearch? found = await db.SavedSearches.AsNoTracking().SingleOrDefaultAsync(search => search.Id == savedSearchId, cancellationToken);
         return new FoundSavedSearch(found is null ? null : SavedSearchSummary.From(found, personId));
     }
 
@@ -37,22 +35,22 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
         long personId = RequireOwner();
         FilterRules.Enforce(form.Content.Where);
         RequireSearchable(form.Content);
-        SavedSearch? added = null;
+        long id = 0;
         await db.ChangeHoldingPersonAsync(personId, async () =>
         {
             int place = await db.SavedSearches.Where(search => search.OwnerId == personId).NextPlaceAsync(cancellationToken);
-            added = new SavedSearch { OwnerId = personId, Name = form.Name.Trim(), Position = place };
+            SavedSearch added = new() { OwnerId = personId, Name = form.Name.Trim(), Position = place };
             Fill(added, form.Content);
             db.SavedSearches.Add(added);
             await db.SaveChangesAsync(cancellationToken);
+            id = added.Id;
         });
-        return added!.Id;
+        return id;
     }
 
     public Task ChangeSavedSearchAsync(ChangeSavedSearchForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form.Content);
-        RequireOwner();
         FilterRules.Enforce(form.Content.Where);
         RequireSearchable(form.Content);
         return ChangeOwnAsync(form.SavedSearchId, async search =>
@@ -65,7 +63,6 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
     public Task RenameSavedSearchAsync(RenameSavedSearchForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        RequireOwner();
         return ChangeOwnAsync(form.SavedSearchId, async search =>
         {
             search.Name = form.Name.Trim();
@@ -73,32 +70,20 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
         }, cancellationToken);
     }
 
-    public Task MoveSavedSearchAsync(MoveSavedSearchForm form, CancellationToken cancellationToken)
-    {
-        RequireOwner();
-        return ChangeOwnAsync(form.SavedSearchId, async search =>
+    public Task MoveSavedSearchAsync(MoveSavedSearchForm form, CancellationToken cancellationToken) =>
+        ChangeOwnAsync(form.SavedSearchId, async search =>
         {
             List<SavedSearch> own = await db.SavedSearches.Where(other => other.OwnerId == search.OwnerId).OrderBy(other => other.Position).ThenBy(other => other.Id).ToListAsync(cancellationToken);
-            int from = own.FindIndex(other => other.Id == search.Id);
-            int to = (int)Math.Clamp((long)from + form.Places, 0, own.Count - 1);
-            own.RemoveAt(from);
-            own.Insert(to, search);
-            for (int index = 0; index < own.Count; index++)
-                own[index].Position = index + 1;
-
+            own.Move(search, form.Places);
             await db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
-    }
 
-    public Task DeleteSavedSearchAsync(long savedSearchId, CancellationToken cancellationToken)
-    {
-        RequireOwner();
-        return ChangeOwnAsync(savedSearchId, async search =>
+    public Task DeleteSavedSearchAsync(long savedSearchId, CancellationToken cancellationToken) =>
+        ChangeOwnAsync(savedSearchId, async search =>
         {
             db.SavedSearches.Remove(search);
             await db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
-    }
 
     private static void Fill(SavedSearch search, SavedSearchContent content)
     {
@@ -114,11 +99,11 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
     }
 
     private long RequireOwner() =>
-        session.IsAgent ? throw new RefusedException(Refusal.UnknownSavedSearch) : session.RequirePersonId();
+        session.IsAgent ? throw new RefusedException(Refusal.SavedSearchNotForAgents) : session.RequirePersonId();
 
     private Task ChangeOwnAsync(long savedSearchId, Func<SavedSearch, Task> change, CancellationToken cancellationToken)
     {
-        long personId = session.RequirePersonId();
+        long personId = RequireOwner();
         return db.ChangeHoldingPersonAsync(personId, async () =>
         {
             SavedSearch search = await db.SavedSearches.SingleOrDefaultAsync(other => other.Id == savedSearchId && other.OwnerId == personId, cancellationToken)

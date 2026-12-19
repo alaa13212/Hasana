@@ -4440,6 +4440,9 @@
   <data name="RefusalInvalidSavedSearchName" xml:space="preserve">
     <value>أدخل اسمًا لا يزيد على 100 حرف.</value>
   </data>
+  <data name="RefusalSavedSearchNotForAgents" xml:space="preserve">
+    <value>لا يستطيع الوكيل حفظ عمليات بحث. الأشخاص وحدهم يحفظون البحث.</value>
+  </data>
   <data name="RefusalUnknownSavedSearch" xml:space="preserve">
     <value>هذا البحث المحفوظ لم يعد موجودًا.</value>
   </data>

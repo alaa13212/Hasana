@@ -92,7 +92,7 @@
 
     private static string HandleId(long searchId) => $"saved-search-handle-{searchId}";
 
-    private bool IsOpen(long searchId) => SearchPage.IsSearching(Navigation) && SearchAddress.ReadSaved(new Uri(Navigation.Uri).Query) == searchId;
+    private bool IsOpen(long searchId) => SearchPage.SavedIdOf(Navigation) == searchId;
 
     private RenameSavedSearchForm RenameOf(SavedSearchListing search) => _renames[search.Id];
 

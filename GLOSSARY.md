@@ -554,7 +554,7 @@ A Filter offered on the search page: Waiting on me (tasks in Your move, and Ask 
 _Avoid_: Preset, smart filter
 
 **Saved search**:
-A Search, its words and its Filter, that a person keeps under a name, asked on saving and prefilled with the words. It sits under Saved searches in their own sidebar, in the order they drag, runs again each time it opens and shows no count; taking it off the sidebar deletes it. It is theirs alone to change: they may rename it from its sidebar menu and save changed words and Filter onto it from Search, and its name need not be unique. Its link names it by id and opens its latest version for anyone, with the results that reader may see, and a reader who is not its owner may Save a copy; once it is deleted, its link opens Search with a notice. It is recorded nowhere and an agent cannot manage it.
+A Search, its words, its Filter and its scope, that a person keeps under a name, asked on saving and prefilled with the words. It sits under Saved searches in their own sidebar, in the order they drag, runs again each time it opens and shows no count; taking it off the sidebar deletes it. It is theirs alone to change: they may rename it from its sidebar menu and save changed words and Filter onto it from Search, and its name need not be unique. Its link names it by id and opens its latest version for anyone, with the results that reader may see, and a reader who is not its owner may Save a copy; once it is deleted, its link opens Search with a notice. It is recorded nowhere and an agent cannot manage it.
 _Avoid_: Saved filter, smart folder, Filter (a Filter has no name)
 
 **See all**:

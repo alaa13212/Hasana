@@ -55,7 +55,7 @@
     private bool IsSearching => SearchPage.IsSearching(Navigation);
 
     /// <summary>The saved search the page open shows or edits; null for none.</summary>
-    private long? SavedId => IsSearching ? SearchAddress.ReadSaved(new Uri(Navigation.Uri).Query) : null;
+    private long? SavedId => SearchPage.SavedIdOf(Navigation);
 
     private SearchScope? Scope => IsSearching ? _query.Scope : _isPlaceDismissed ? null : _place;
 
