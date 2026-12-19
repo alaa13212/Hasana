@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Application.Jobs;
@@ -11,6 +12,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Import;
@@ -248,7 +250,14 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         }
     }
 
+    /// <summary>Reads the page from one snapshot, so a load that ends while it is read never shows as ended with its projects not yet imported.</summary>
     private async Task<AsanaImportView> ViewAsync(CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        return await ReadViewAsync(cancellationToken);
+    }
+
+    private async Task<AsanaImportView> ReadViewAsync(CancellationToken cancellationToken)
     {
         AsanaImport? import = await db.AsanaImports.AsNoTracking().Include(row => row.TokenSavedBy).SingleOrDefaultAsync(cancellationToken);
         if (import is null)
