@@ -2,20 +2,19 @@
 @using System.Globalization
 @using Hasana.Application.Capacity
 @using RefusalCode = Hasana.Application.Refusals.Refusal
-@using Hasana.Application.Refusals
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalAlert Refusal="Refusal"/>
-<ItemList TItem="CapacityLine" Id="@Id" Items="Lines" EmptyText="@Localizer["NoCapacityMeasures"]" ItemId="@(line => RowId(line))">
+<RefusalAlert Refusal="_unreadable ?? Refusal"/>
+<ItemList TItem="WeeklyCapacityLine" Id="@Id" Items="Lines" EmptyText="@Localizer["NoWeeklyCapacityMeasures"]" ItemId="RowId">
     <ItemTemplate Context="line">
         <div class="list-col-grow flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div class="min-w-32 flex-1">
-                <p class="font-medium">@MeasureName(line.Measure)</p>
+                <p class="font-medium"><UserText Text="@MeasureLabel(line.Measure)"/></p>
                 @if (IsOverride)
                 {
-                    <p class="text-sm opacity-70">@(line.Default is { } fallback ? Localizer["CapacityDefaultOf", fallback] : Localizer["CapacityNoDefault"])</p>
+                    <p class="text-sm opacity-70">@(line.Default is { } fallback ? Localizer["WeeklyCapacityDefaultOf", fallback] : Localizer["WeeklyCapacityNoDefault"])</p>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -32,13 +31,16 @@
 </ItemList>
 
 @code {
+    private IReadOnlyDictionary<WeeklyCapacityMeasure, string> _rowIds = new Dictionary<WeeklyCapacityMeasure, string>();
+    private RefusalCode? _unreadable;
+
     /// <summary>The list's element id, which its rows' ids start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
     /// <summary>The measures to show, task count first.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<CapacityLine> Lines { get; set; } = [];
+    public IReadOnlyList<WeeklyCapacityLine> Lines { get; set; } = [];
 
     /// <summary>Whether the rows set a member's override, showing the default beside each, instead of the Organisation default.</summary>
     [Parameter]
@@ -46,29 +48,34 @@
 
     /// <summary>Sets the capacity of one measure, or removes it with no number.</summary>
     [Parameter, EditorRequired]
-    public Func<CapacityMeasure, decimal?, Task> Save { get; set; } = null!;
+    public Func<WeeklyCapacityMeasure, decimal?, Task> Save { get; set; } = null!;
 
-    private string RowId(CapacityLine line) => line.Measure.Kind == CapacityMeasureKind.TaskCount ? $"{Id}-tasks" : $"{Id}-field-{Lines.Index().First(entry => entry.Item == line).Index}";
+    protected override void OnParametersSet() =>
+        _rowIds = Lines.Select((line, index) => (line.Measure, Id: $"{Id}-{index}")).ToDictionary(row => row.Measure, row => row.Id);
 
-    private string MeasureLabel(CapacityMeasure measure) => measure.Kind == CapacityMeasureKind.TaskCount ? Localizer["TasksAWeek"] : measure.FieldName;
+    private string RowId(WeeklyCapacityLine line) => _rowIds[line.Measure];
 
-    private RenderFragment MeasureName(CapacityMeasure measure) => measure.Kind == CapacityMeasureKind.TaskCount
-        ? @<span>@Localizer["TasksAWeek"]</span>
-        : @<UserText Text="@measure.FieldName"/>;
+    private string MeasureLabel(WeeklyCapacityMeasure measure) => measure.IsTaskCount ? Localizer["TasksAWeek"] : measure.FieldName;
 
-    private string ValueOf(CapacityLine line) => (IsOverride ? line.Override : line.Default)?.ToInvariantString() ?? string.Empty;
+    private string ValueOf(WeeklyCapacityLine line) => (IsOverride ? line.Override : line.Default)?.ToInvariantString() ?? string.Empty;
 
-    private string? PlaceholderOf(CapacityLine line) => IsOverride ? line.Default?.ToInvariantString() : null;
+    private string? PlaceholderOf(WeeklyCapacityLine line) => IsOverride ? line.Default?.ToInvariantString() : null;
 
-    private Task SetAsync(CapacityMeasure measure, string text)
+    private Task SetAsync(WeeklyCapacityMeasure measure, string text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return SaveAsync(measure, null);
 
-        return decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value)
-            ? SaveAsync(measure, value)
-            : ActAsync(() => throw new RefusedException(RefusalCode.InvalidWeeklyCapacity), shouldReload: false);
+        if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value))
+            return SaveAsync(measure, value);
+
+        _unreadable = RefusalCode.InvalidWeeklyCapacity;
+        return Task.CompletedTask;
     }
 
-    private Task SaveAsync(CapacityMeasure measure, decimal? value) => ActAsync(() => Save(measure, value), shouldReload: false);
+    private Task SaveAsync(WeeklyCapacityMeasure measure, decimal? value)
+    {
+        _unreadable = null;
+        return ActAsync(() => Save(measure, value), shouldReload: false);
+    }
 }

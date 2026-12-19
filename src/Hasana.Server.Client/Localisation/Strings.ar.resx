@@ -4368,10 +4368,10 @@
   <data name="TasksAWeek" xml:space="preserve">
     <value>المهام في الأسبوع</value>
   </data>
-  <data name="CapacityDefaultOf" xml:space="preserve">
+  <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>الافتراضي {0}</value>
   </data>
-  <data name="CapacityNoDefault" xml:space="preserve">
+  <data name="WeeklyCapacityNoDefault" xml:space="preserve">
     <value>لا قيمة افتراضية</value>
   </data>
   <data name="UseDefault" xml:space="preserve">
@@ -4380,22 +4380,22 @@
   <data name="UseDefaultFor" xml:space="preserve">
     <value>استخدم الافتراضي لـ {0}</value>
   </data>
-  <data name="NoCapacityMeasures" xml:space="preserve">
+  <data name="NoWeeklyCapacityMeasures" xml:space="preserve">
     <value>لا شيء لقياسه بعد.</value>
   </data>
-  <data name="CapacityOf" xml:space="preserve">
+  <data name="WeeklyCapacityOf" xml:space="preserve">
     <value>السعة الأسبوعية لـ {0}</value>
   </data>
-  <data name="CapacityButton" xml:space="preserve">
+  <data name="WeeklyCapacityButton" xml:space="preserve">
     <value>السعة: {0}</value>
   </data>
   <data name="RefusalInvalidWeeklyCapacity" xml:space="preserve">
     <value>استخدم رقمًا من 0، وعددًا صحيحًا للمهام.</value>
   </data>
-  <data name="RefusalUnknownCapacityMeasure" xml:space="preserve">
+  <data name="RefusalUnknownWeeklyCapacityMeasure" xml:space="preserve">
     <value>هذا ليس حقل أرقام في أي مشروع.</value>
   </data>
-  <data name="RefusalCapacityChangeNotAllowed" xml:space="preserve">
+  <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>يستطيع مدير مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
   </data>
 </root>

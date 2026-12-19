@@ -34,7 +34,7 @@
                 {
                     @if (_capacities.GetValueOrDefault(person.Id) is { } capacities)
                     {
-                        <MemberCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" OnChanged="ReloadAsync"/>
+                        <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" OnChanged="ReloadAsync"/>
                     }
                     @if (person.Id != Person.Id)
                     {
@@ -51,7 +51,7 @@
     public const string ROUTE = "/people";
 
     private IReadOnlyList<ListedPerson>? _people;
-    private IReadOnlyDictionary<long, MemberCapacities> _capacities = new Dictionary<long, MemberCapacities>();
+    private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
 
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
@@ -65,7 +65,7 @@
             return;
 
         _people = await PersonService.ListAsync(cancellationToken);
-        _capacities = (await CapacityService.GetForPeopleAsync(_people.Select(person => person.Id).ToList(), cancellationToken)).ToDictionary(capacities => capacities.PersonId);
+        _capacities = (await CapacityService.GetForWorkspaceAsync(cancellationToken)).ToDictionary(capacities => capacities.PersonId);
     }
 
     private Task DeactivateAsync(ListedPerson person) =>

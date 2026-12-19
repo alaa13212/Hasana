@@ -11,10 +11,10 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
 {
-    private static readonly IReadOnlyList<CapacityLine> SARA_LINES =
+    private static readonly IReadOnlyList<WeeklyCapacityLine> SARA_LINES =
     [
-        new CapacityLine(CapacityMeasure.TASK_COUNT, 6m, 3m),
-        new CapacityLine(CapacityMeasure.OfField("Story points"), 20m, null),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6m, 3m),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), 20m, null),
     ];
 
     [Theory]
@@ -27,11 +27,11 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         IRenderedComponent<OrganisationSettingsPage> page = RenderSettings();
 
         Assert.Equal(heading, page.Find("#weekly-capacity h2").TextContent);
-        Assert.Equal(tasks, page.Find("#weekly-capacity-defaults-tasks p").TextContent.Trim());
-        Assert.Equal("6", page.Find("#weekly-capacity-defaults-tasks-value").GetAttribute("value"));
-        Assert.Equal("Story points", page.Find("#weekly-capacity-defaults-field-1 bdi").TextContent);
-        Assert.Equal("", page.Find("#weekly-capacity-defaults-field-1-value").GetAttribute("value"));
-        Assert.Empty(page.FindAll("#weekly-capacity-defaults-field-1 .text-sm"));
+        Assert.Equal(tasks, page.Find("#weekly-capacity-defaults-0 p").TextContent.Trim());
+        Assert.Equal("6", page.Find("#weekly-capacity-defaults-0-value").GetAttribute("value"));
+        Assert.Equal("Story points", page.Find("#weekly-capacity-defaults-1 bdi").TextContent);
+        Assert.Equal("", page.Find("#weekly-capacity-defaults-1-value").GetAttribute("value"));
+        Assert.Empty(page.FindAll("#weekly-capacity-defaults-1 .text-sm"));
     }
 
     [Fact]
@@ -40,12 +40,12 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<OrganisationSettingsPage> page = RenderSettings();
 
-        page.Find("#weekly-capacity-defaults-tasks-value").Change("8");
-        page.Find("#weekly-capacity-defaults-field-1-value").Change("12.5");
-        page.Find("#weekly-capacity-defaults-field-1-value").Change("");
+        page.Find("#weekly-capacity-defaults-0-value").Change("8");
+        page.Find("#weekly-capacity-defaults-1-value").Change("12.5");
+        page.Find("#weekly-capacity-defaults-1-value").Change("");
 
-        page.WaitForAssertion(() => Assert.Equal([(CapacityMeasureKind.TaskCount, (decimal?)8m), (CapacityMeasureKind.NumberField, 12.5m), (CapacityMeasureKind.NumberField, null)],
-            Server.Sent<IWeeklyCapacityService, DefaultCapacityForm>(service => service.SetDefaultAsync(default!, default)).Select(form => (form.Kind, form.Value))));
+        page.WaitForAssertion(() => Assert.Equal([(WeeklyCapacityMeasureKind.TaskCount, (decimal?)8m), (WeeklyCapacityMeasureKind.NumberField, 12.5m), (WeeklyCapacityMeasureKind.NumberField, null)],
+            Server.Sent<IWeeklyCapacityService, DefaultWeeklyCapacityForm>(service => service.SetDefaultAsync(default!, default)).Select(form => (form.Kind, form.Value))));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         Server.Refuse<IWeeklyCapacityService>(service => service.SetDefaultAsync(default!, default), Refusal.InvalidWeeklyCapacity);
         IRenderedComponent<OrganisationSettingsPage> page = RenderSettings();
 
-        page.Find("#weekly-capacity-defaults-tasks-value").Change("-1");
+        page.Find("#weekly-capacity-defaults-0-value").Change("-1");
 
         page.WaitForAssertion(() => Assert.Equal("Use a number from 0, and a whole number for tasks.", page.Find("#weekly-capacity [role=alert]").TextContent));
     }
@@ -69,15 +69,15 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         long sara = DefaultServerAnswers.SAAD.Id;
 
         Assert.Equal("Capacity: 3", page.Find($"#capacity-{sara}-open").TextContent.Trim());
-        Assert.Equal("Default 6", page.Find($"#capacity-{sara}-rows-tasks p.text-sm").TextContent);
-        Assert.Equal("3", page.Find($"#capacity-{sara}-rows-tasks-value").GetAttribute("value"));
-        Assert.Equal("20", page.Find($"#capacity-{sara}-rows-field-1-value").GetAttribute("placeholder"));
+        Assert.Equal("Default 6", page.Find($"#capacity-{sara}-rows-0 p.text-sm").TextContent);
+        Assert.Equal("3", page.Find($"#capacity-{sara}-rows-0-value").GetAttribute("value"));
+        Assert.Equal("20", page.Find($"#capacity-{sara}-rows-1-value").GetAttribute("placeholder"));
 
-        page.Find($"#capacity-{sara}-rows-field-1-value").Change("15.5");
-        page.Find($"#capacity-{sara}-rows-tasks-clear").Click();
+        page.Find($"#capacity-{sara}-rows-1-value").Change("15.5");
+        page.Find($"#capacity-{sara}-rows-0-clear").Click();
 
-        page.WaitForAssertion(() => Assert.Equal([(sara, CapacityMeasureKind.NumberField, (decimal?)15.5m), (sara, CapacityMeasureKind.TaskCount, null)],
-            Server.Sent<IWeeklyCapacityService, MemberCapacityForm>(service => service.SetOverrideAsync(default!, default)).Select(form => (form.PersonId, form.Kind, form.Value))));
+        page.WaitForAssertion(() => Assert.Equal([(sara, WeeklyCapacityMeasureKind.NumberField, (decimal?)15.5m), (sara, WeeklyCapacityMeasureKind.TaskCount, null)],
+            Server.Sent<IWeeklyCapacityService, MemberWeeklyCapacityForm>(service => service.SetOverrideAsync(default!, default)).Select(form => (form.PersonId, form.Kind, form.Value))));
     }
 
     [Fact]
@@ -85,13 +85,13 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Member, TeamRight.None)));
+            DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch | TeamRight.WorkOnProjects)));
 
         IRenderedComponent<TeamPage> page = Render<TeamPage>(parameters => parameters.Add(team => team.TeamId, DefaultServerAnswers.CHARACTERS));
         page.WaitForElement("#members li");
 
         Assert.Empty(page.FindAll("[id^=capacity-]"));
-        Assert.Empty(Server.CallsTo<IWeeklyCapacityService>(service => service.GetForPeopleAsync(default!, default)));
+        Assert.Empty(Server.CallsTo<IWeeklyCapacityService>(service => service.GetForTeamAsync(0, default)));
     }
 
     [Fact]
@@ -99,11 +99,11 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         AnswerSara();
-        Server.Refuse<IWeeklyCapacityService>(service => service.SetOverrideAsync(default!, default), Refusal.CapacityChangeNotAllowed);
+        Server.Refuse<IWeeklyCapacityService>(service => service.SetOverrideAsync(default!, default), Refusal.WeeklyCapacityChangeNotAllowed);
         IRenderedComponent<TeamPage> page = RenderTeam();
         long sara = DefaultServerAnswers.SAAD.Id;
 
-        page.Find($"#capacity-{sara}-rows-tasks-value").Change("4");
+        page.Find($"#capacity-{sara}-rows-0-value").Change("4");
 
         page.WaitForAssertion(() => Assert.Equal("Only a workspace admin or a lead of one of the member's teams can set their weekly capacity.", page.Find($"#capacity-{sara} [role=alert]").TextContent));
     }
@@ -116,16 +116,15 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
             [new ListedPerson(7, "Sara Al-Qahtani", "sara@alnoor.example", false, false)]);
-        Server.Answer<IWeeklyCapacityService, IReadOnlyList<long>, IReadOnlyList<MemberCapacities>>(service => service.GetForPeopleAsync(default!, default),
-            personIds => personIds.Select(personId => new MemberCapacities(personId, SARA_LINES)).ToList());
+        Server.Answer<IWeeklyCapacityService, IReadOnlyList<MemberWeeklyCapacities>>(service => service.GetForWorkspaceAsync(default), [new MemberWeeklyCapacities(7, SARA_LINES)]);
 
         IRenderedComponent<PeoplePage> page = Render<PeoplePage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
-        page.WaitForElement("#capacity-7-rows-tasks-value");
-        page.Find("#capacity-7-rows-tasks-value").Change("5");
+        page.WaitForElement("#capacity-7-rows-0-value");
+        page.Find("#capacity-7-rows-0-value").Change("5");
 
         Assert.Equal(button, page.Find("#capacity-7-open").TextContent.Trim());
         Assert.Equal(title, page.Find("#capacity-7 h2").TextContent);
-        page.WaitForAssertion(() => Assert.Equal(5m, Assert.Single(Server.Sent<IWeeklyCapacityService, MemberCapacityForm>(service => service.SetOverrideAsync(default!, default))).Value));
+        page.WaitForAssertion(() => Assert.Equal(5m, Assert.Single(Server.Sent<IWeeklyCapacityService, MemberWeeklyCapacityForm>(service => service.SetOverrideAsync(default!, default))).Value));
     }
 
     [Theory]
@@ -142,18 +141,18 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
     private IRenderedComponent<OrganisationSettingsPage> RenderSettings()
     {
         IRenderedComponent<OrganisationSettingsPage> page = Render<OrganisationSettingsPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
-        page.WaitForElement("#weekly-capacity-defaults-tasks-value");
+        page.WaitForElement("#weekly-capacity-defaults-0-value");
         return page;
     }
 
     private IRenderedComponent<TeamPage> RenderTeam()
     {
         IRenderedComponent<TeamPage> page = Render<TeamPage>(parameters => parameters.Add(team => team.TeamId, DefaultServerAnswers.CHARACTERS));
-        page.WaitForElement($"#capacity-{DefaultServerAnswers.SAAD.Id}-rows-tasks-value");
+        page.WaitForElement($"#capacity-{DefaultServerAnswers.SAAD.Id}-rows-0-value");
         return page;
     }
 
     private void AnswerSara() =>
-        Server.Answer<IWeeklyCapacityService, IReadOnlyList<long>, IReadOnlyList<MemberCapacities>>(service => service.GetForPeopleAsync(default!, default),
-            personIds => personIds.Select(personId => new MemberCapacities(personId, SARA_LINES)).ToList());
+        Server.Answer<IWeeklyCapacityService, long, IReadOnlyList<MemberWeeklyCapacities>>(service => service.GetForTeamAsync(0, default),
+            _ => [new MemberWeeklyCapacities(DefaultServerAnswers.SAAD.Id, SARA_LINES)]);
 }

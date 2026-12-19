@@ -1,0 +1,35 @@
+@using Hasana.Application.Capacity
+@using Hasana.Domain.Capacity
+@inject IWeeklyCapacityService CapacityService
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@($"{Id}-open")" type="button" class="btn btn-ghost btn-sm" commandfor="@Id" command="show-modal" aria-label="@Localizer["WeeklyCapacityOf", Name]"
+        title="@Localizer["WeeklyCapacityOf", Name]">
+    @Localizer["WeeklyCapacityButton", Tasks]
+</button>
+<Modal Id="@Id" Title="@Localizer["WeeklyCapacityOf", Name]">
+    <WeeklyCapacityRows Id="@($"{Id}-rows")" Lines="Capacities.Lines" IsOverride="true" Save="SaveAsync" OnChanged="OnChanged"/>
+</Modal>
+
+@code {
+    /// <summary>The dialog's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The member's name.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The member's Weekly capacity as it stands.</summary>
+    [Parameter, EditorRequired]
+    public MemberWeeklyCapacities Capacities { get; set; } = null!;
+
+    /// <summary>Runs after a change of the capacity.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private decimal Tasks => Capacities.Lines.FirstOrDefault(line => line.Measure.IsTaskCount)?.Effective ?? 0;
+
+    private Task SaveAsync(WeeklyCapacityMeasure measure, decimal? value) =>
+        CapacityService.SetOverrideAsync(new MemberWeeklyCapacityForm { PersonId = Capacities.PersonId, Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, CancellationToken.None);
+}

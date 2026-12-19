@@ -4368,10 +4368,10 @@
   <data name="TasksAWeek" xml:space="preserve">
     <value>Tasks a week</value>
   </data>
-  <data name="CapacityDefaultOf" xml:space="preserve">
+  <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>Default {0}</value>
   </data>
-  <data name="CapacityNoDefault" xml:space="preserve">
+  <data name="WeeklyCapacityNoDefault" xml:space="preserve">
     <value>No default</value>
   </data>
   <data name="UseDefault" xml:space="preserve">
@@ -4380,22 +4380,22 @@
   <data name="UseDefaultFor" xml:space="preserve">
     <value>Use the default for {0}</value>
   </data>
-  <data name="NoCapacityMeasures" xml:space="preserve">
+  <data name="NoWeeklyCapacityMeasures" xml:space="preserve">
     <value>Nothing to measure yet.</value>
   </data>
-  <data name="CapacityOf" xml:space="preserve">
+  <data name="WeeklyCapacityOf" xml:space="preserve">
     <value>Weekly capacity of {0}</value>
   </data>
-  <data name="CapacityButton" xml:space="preserve">
+  <data name="WeeklyCapacityButton" xml:space="preserve">
     <value>Capacity: {0}</value>
   </data>
   <data name="RefusalInvalidWeeklyCapacity" xml:space="preserve">
     <value>Use a number from 0, and a whole number for tasks.</value>
   </data>
-  <data name="RefusalUnknownCapacityMeasure" xml:space="preserve">
+  <data name="RefusalUnknownWeeklyCapacityMeasure" xml:space="preserve">
     <value>That is not a Number field in any project.</value>
   </data>
-  <data name="RefusalCapacityChangeNotAllowed" xml:space="preserve">
+  <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>Only a workspace admin or a lead of one of the member's teams can set their weekly capacity.</value>
   </data>
 </root>

@@ -112,10 +112,10 @@ internal static class DefaultServerAnswers
     };
 
     /// <summary>The Weekly capacity defaults the workspace holds: 6 tasks a week and a Number field with none.</summary>
-    public static readonly IReadOnlyList<CapacityLine> CAPACITY_DEFAULTS =
+    public static readonly IReadOnlyList<WeeklyCapacityLine> CAPACITY_DEFAULTS =
     [
-        new CapacityLine(CapacityMeasure.TASK_COUNT, 6m, null),
-        new CapacityLine(CapacityMeasure.OfField("Story points"), null, null),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6m, null),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), null, null),
     ];
 
     public static readonly TeamList TEAM_LIST = new(true,
@@ -270,9 +270,11 @@ internal static class DefaultServerAnswers
         server.Answer<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default));
         server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default), Array.Empty<SettingChange>());
 
-        server.Answer<IWeeklyCapacityService, IReadOnlyList<CapacityLine>>(service => service.GetDefaultsAsync(default), CAPACITY_DEFAULTS);
-        server.Answer<IWeeklyCapacityService, IReadOnlyList<long>, IReadOnlyList<MemberCapacities>>(service => service.GetForPeopleAsync(default!, default),
-            personIds => personIds.Select(personId => new MemberCapacities(personId, CAPACITY_DEFAULTS)).ToList());
+        server.Answer<IWeeklyCapacityService, IReadOnlyList<WeeklyCapacityLine>>(service => service.GetDefaultsAsync(default), CAPACITY_DEFAULTS);
+        server.Answer<IWeeklyCapacityService, IReadOnlyList<MemberWeeklyCapacities>>(service => service.GetForWorkspaceAsync(default),
+            new[] { HUDA, SAAD, MONA }.Select(person => new MemberWeeklyCapacities(person.Id, CAPACITY_DEFAULTS)).ToList());
+        server.Answer<IWeeklyCapacityService, long, IReadOnlyList<MemberWeeklyCapacities>>(service => service.GetForTeamAsync(0, default),
+            teamId => (teamId == CHARACTERS ? CHARACTERS_MEMBERS : Array.Empty<TeamMember>()).Select(member => new MemberWeeklyCapacities(member.PersonId, CAPACITY_DEFAULTS)).ToList());
         server.Answer<IWeeklyCapacityService>(service => service.SetDefaultAsync(default!, default));
         server.Answer<IWeeklyCapacityService>(service => service.SetOverrideAsync(default!, default));
 

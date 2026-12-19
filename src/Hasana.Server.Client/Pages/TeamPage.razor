@@ -4,6 +4,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
+@using Hasana.Domain.Capacity
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
@@ -72,7 +73,7 @@ else
                                     <span class="list-col-grow font-medium"><UserText Text="@member.Name"/></span>
                                     @if (CanSetCapacity && _capacities.GetValueOrDefault(member.PersonId) is { } capacities)
                                     {
-                                        <MemberCapacityDialog Id="@($"capacity-{member.PersonId}")" Name="@member.Name" Capacities="capacities" OnChanged="ReloadAsync"/>
+                                        <MemberWeeklyCapacityDialog Id="@($"capacity-{member.PersonId}")" Name="@member.Name" Capacities="capacities" OnChanged="ReloadAsync"/>
                                     }
                                     @if (CanManage)
                                     {
@@ -144,7 +145,7 @@ else
     private TeamList? _list;
     private IReadOnlyList<TeamMember> _members = [];
     private IReadOnlyList<PersonSummary> _people = [];
-    private IReadOnlyDictionary<long, MemberCapacities> _capacities = new Dictionary<long, MemberCapacities>();
+    private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
     private IReadOnlyList<ProjectSummary> _projects = [];
     private bool _isPoliciesOpen;
 
@@ -156,7 +157,7 @@ else
 
     private bool IsProviderSource => _list?.Source == TeamSource.ProviderGroups;
 
-    private bool CanSetCapacity => Team?.Rights.Has(TeamRight.ManageMembers) == true;
+    private bool CanSetCapacity => Team is { } team && WeeklyCapacityOverride.MayBeSetBy(team.Rights);
 
     private bool CanManage => Team?.Rights.Has(TeamRight.ManageMembers) == true && !IsProviderSource;
 
@@ -203,8 +204,8 @@ else
         _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
         _projects = (await ProjectService.GetProjectsAsync(cancellationToken)).Where(project => project.TeamId == TeamId).ToList();
         _capacities = CanSetCapacity
-            ? (await CapacityService.GetForPeopleAsync(_members.Select(member => member.PersonId).ToList(), cancellationToken)).ToDictionary(capacities => capacities.PersonId)
-            : new Dictionary<long, MemberCapacities>();
+            ? (await CapacityService.GetForTeamAsync(TeamId, cancellationToken)).ToDictionary(capacities => capacities.PersonId)
+            : new Dictionary<long, MemberWeeklyCapacities>();
         _people = CanManage ? await TeamService.GetPeopleAsync(cancellationToken) : [];
         _subTeam.Name = string.Empty;
         _subTeam.ParentId = TeamId;
