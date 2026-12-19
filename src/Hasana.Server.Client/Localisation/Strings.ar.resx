@@ -2496,9 +2496,6 @@
   <data name="ClearDate" xml:space="preserve">
     <value>مسح التاريخ</value>
   </data>
-  <data name="ChangeDueDate" xml:space="preserve">
-    <value>تغيير تاريخ الاستحقاق</value>
-  </data>
   <data name="DelayReason" xml:space="preserve">
     <value>السبب</value>
   </data>
@@ -4967,5 +4964,26 @@
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>يستطيع مدير مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
+  </data>
+  <data name="DueDateChangedTo" xml:space="preserve">
+    <value>تغيّر تاريخ الاستحقاق إلى {0}</value>
+  </data>
+  <data name="DueDateCleared" xml:space="preserve">
+    <value>أُزيل تاريخ الاستحقاق</value>
+  </data>
+  <data name="StartDateChangedTo" xml:space="preserve">
+    <value>تغيّر تاريخ البدء إلى {0}</value>
+  </data>
+  <data name="StartDateCleared" xml:space="preserve">
+    <value>أُزيل تاريخ البدء</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>تراجع</value>
+  </data>
+  <data name="SaveReason" xml:space="preserve">
+    <value>حفظ السبب</value>
+  </data>
+  <data name="ReasonSaved" xml:space="preserve">
+    <value>حُفظ السبب</value>
   </data>
 </root>

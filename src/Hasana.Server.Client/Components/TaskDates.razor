@@ -1,14 +1,14 @@
 @inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Calendar
-@using Hasana.Application.Settings
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Dates
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
 @inject ITaskDateService DateService
 @inject IWorkingCalendarService CalendarService
-@inject IOrganisationSettingsService SettingsService
+@inject IDateUndoOffers UndoOffers
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -20,20 +20,8 @@
         <div class="due-date-line">
             @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
             {
-                <FormDialog Id="change-due-date" Title="@Localizer["ChangeDueDate"]" ButtonClass="btn-ghost btn-sm property-button" Model="_dueForm"
-                            Send="form => DateService.ChangeDatesAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-                    <ButtonContent>
-                        <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
-                        <DueDateText Detail="Detail"/>
-                    </ButtonContent>
-                    <ChildContent>
-                        <DatePicker Id="due-date-pick" Label="@Localizer["DueDate"]" Calendar="dueCalendar" IsClearable="true" @bind-Value="_due.Date"/>
-                        <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
-                                     @bind-Value="_dueForm.ReasonPreset"/>
-                        <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDatesForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
-                                   @bind-Value="_dueForm.ReasonText"/>
-                    </ChildContent>
-                </FormDialog>
+                <DatePicker Id="task-due-date" Label="@Localizer["DueDate"]" IsLabelHidden="true" Calendar="dueCalendar" IsClearable="true" IsIconShown="true"
+                            Placeholder="@Localizer["NoDueDate"]" TriggerClass="@DueDateText.ColourOf(Detail)" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"/>
             }
             else
             {
@@ -92,44 +80,35 @@
 }
 
 @code {
-    private readonly DateUpdate _due = new();
-    private readonly ChangeDatesForm _dueForm = new();
     private WorkingCalendar? _calendar;
-    private IReadOnlyList<string> _presets = [];
-    private TaskDetail? _shown;
 
     /// <summary>The task whose dates this section shows and changes.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
-    private IReadOnlyList<string> ReasonChoices => [string.Empty, .. _presets, Localizer["OtherReason"].Value];
-
     protected override async Task OnInitializedAsync()
     {
         CalendarSettings calendarSettings = await CalendarService.GetCalendarSettingsAsync(CancellationToken.None);
         _calendar = new WorkingCalendar(calendarSettings, Clock);
-        OrganisationSettings settings = await SettingsService.GetAsync(CancellationToken.None);
-        _presets = settings.DueDateReasonPresets;
     }
 
-    protected override void OnParametersSet()
-    {
-        if (ReferenceEquals(_shown, Detail))
-            return;
+    private Task SetDueDateAsync(DateOnly? date) => MoveAsync(ChangeDatesForm.ForDueDate(Detail.Id, date));
 
-        _shown = Detail;
-        _dueForm.TaskId = Detail.Id;
-        _due.Date = Detail.DueDate;
-        _dueForm.Due = _due;
-        _dueForm.ReasonPreset = null;
-        _dueForm.ReasonText = string.Empty;
-    }
-
-    private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
-
-    private Task SetStartDateAsync(DateOnly? date) =>
-        ActAsync(() => DateService.ChangeDatesAsync(ChangeDatesForm.ForStartDate(Detail.Id, date), CancellationToken.None));
+    private Task SetStartDateAsync(DateOnly? date) => MoveAsync(ChangeDatesForm.ForStartDate(Detail.Id, date));
 
     private Task SetRequestedDateAsync(DateOnly? date) =>
         ActAsync(() => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
+
+    /// <summary>Saves a move at once, holding its notices while the person is offered to undo it.</summary>
+    private Task MoveAsync(ChangeDatesForm form)
+    {
+        form.IsNoticeHeld = true;
+        string taskName = Detail.Name;
+        return ActAsync(async () =>
+        {
+            DateChangeResult moved = await DateService.ChangeDatesAsync(form, CancellationToken.None);
+            if (moved.UndoToken is not null)
+                UndoOffers.Offer(new DateUndoOffer(taskName, moved));
+        });
+    }
 }

@@ -1,0 +1,207 @@
+@implements IDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Application.Settings
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Dates
+@using Hasana.Server.Client.Extensions
+@inject IDateUndoOffers UndoOffers
+@inject ITaskDateService DateService
+@inject IOrganisationSettingsService SettingsService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_offer is { } offer)
+{
+    <div id="date-undo" class="fixed inset-x-4 bottom-4 z-40 sm:start-auto sm:w-80">
+        <div class="flex max-h-[70vh] flex-col gap-2 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
+            <div class="flex items-start gap-2">
+                <div class="min-w-0 flex-1 wrap-anywhere" role="status">
+                    <p class="text-sm font-semibold">@Sentence(offer.Change)</p>
+                    <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
+                </div>
+                <ActionButton Id="date-undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
+            </div>
+            <RefusalAlert Refusal="_refusal" IsSmall="true"/>
+            @if (_isReasonSaved)
+            {
+                <p id="date-undo-reason-saved" class="text-sm" role="status">@Localizer["ReasonSaved"]</p>
+            }
+            else if (IsLater(offer.Change))
+            {
+                <div id="date-undo-reason" @onfocusin="HoldForReason" @onfocusout="LeaveReason">
+                    <RefusalForm @key="_reason" Id="date-undo-reason-form" Model="_reason" Send="GiveReasonAsync" SubmitText="@Localizer["SaveReason"]" OnAccepted="ReasonAccepted">
+                        <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
+                                     @bind-Value="_reason.ReasonPreset"/>
+                        <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDatesForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
+                                   @bind-Value="_reason.ReasonText"/>
+                    </RefusalForm>
+                </div>
+            }
+            <ActionButton Id="date-undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(10);
+
+    private DateUndoOffer? _offer;
+    private DateChangeReasonForm _reason = new();
+    private IReadOnlyList<string> _presets = [];
+    private Refusal? _refusal;
+    private CancellationTokenSource? _countdown;
+    private bool _isReasonFocused;
+    private bool _isReasonSaved;
+
+    private IReadOnlyList<string> ReasonChoices => [string.Empty, .. _presets, Localizer["OtherReason"].Value];
+
+    private bool IsReasonBeingGiven =>
+        !_isReasonSaved && (_isReasonFocused || !string.IsNullOrEmpty(_reason.ReasonPreset) || !string.IsNullOrWhiteSpace(_reason.ReasonText));
+
+    public void Dispose()
+    {
+        UndoOffers.Offered -= Show;
+        StopCountdown();
+    }
+
+    protected override void OnInitialized() => UndoOffers.Offered += Show;
+
+    /// <summary>Whether the move pushed the Due date later, which a reason may explain.</summary>
+    private static bool IsLater(DateChangeResult change) => change.DueDate > change.PreviousDueDate;
+
+    private void Show(object? sender, DateUndoOffer offer) => _ = InvokeAsync(() => ShowAsync(offer));
+
+    private async Task ShowAsync(DateUndoOffer offer)
+    {
+        Guid? replaced = _offer?.Change.UndoToken;
+        _offer = offer;
+        _reason = new DateChangeReasonForm { UndoToken = offer.Change.UndoToken!.Value, ReasonPreset = string.Empty };
+        _refusal = null;
+        _isReasonFocused = false;
+        _isReasonSaved = false;
+        RestartCountdown();
+        StateHasChanged();
+        if (replaced is { } token)
+            await ReportClosedAsync(token);
+
+        if (!IsLater(offer.Change))
+            return;
+
+        _presets = (await SettingsService.GetAsync(CancellationToken.None)).DueDateReasonPresets;
+        StateHasChanged();
+    }
+
+    private string Sentence(DateChangeResult change)
+    {
+        if (change.DueDate != change.PreviousDueDate)
+            return change.DueDate is { } due ? Localizer["DueDateChangedTo", due.ToShortDate()] : Localizer["DueDateCleared"];
+
+        return change.StartDate is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
+    }
+
+    private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
+
+    private Task GiveReasonAsync(DateChangeReasonForm form) => DateService.GiveDateChangeReasonAsync(form, CancellationToken.None);
+
+    private void ReasonAccepted()
+    {
+        _isReasonSaved = true;
+        _isReasonFocused = false;
+        RestartCountdown();
+    }
+
+    private void HoldForReason()
+    {
+        _isReasonFocused = true;
+        StopCountdown();
+    }
+
+    private void LeaveReason()
+    {
+        _isReasonFocused = false;
+        RestartCountdown();
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_offer is not { } offer)
+            return;
+
+        StopCountdown();
+        _refusal = null;
+        try
+        {
+            await DateService.UndoDateChangeAsync(offer.Change.UndoToken!.Value, CancellationToken.None);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+            RestartCountdown();
+            return;
+        }
+
+        if (_offer == offer)
+            _offer = null;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (_offer?.Change.UndoToken is not { } token)
+            return;
+
+        StopCountdown();
+        _offer = null;
+        await ReportClosedAsync(token);
+    }
+
+    /// <summary>Lets the server send what it holds; unheard, the server sends it when the token expires.</summary>
+    private async Task ReportClosedAsync(Guid token)
+    {
+        try
+        {
+            await DateService.CloseDateChangeAsync(token, CancellationToken.None);
+        }
+        catch (HttpRequestException)
+        {
+        }
+    }
+
+    /// <summary>Starts the time the message stays anew, unless a reason is being given.</summary>
+    private void RestartCountdown()
+    {
+        StopCountdown();
+        if (IsReasonBeingGiven)
+            return;
+
+        _countdown = new CancellationTokenSource();
+        _ = CountDownAsync(_countdown.Token);
+    }
+
+    private async Task CountDownAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(SHOWN_FOR, Clock, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await InvokeAsync(ExpireAsync);
+    }
+
+    private async Task ExpireAsync()
+    {
+        Task closing = CloseAsync();
+        StateHasChanged();
+        await closing;
+    }
+
+    private void StopCountdown()
+    {
+        _countdown?.Cancel();
+        _countdown?.Dispose();
+        _countdown = null;
+    }
+}
