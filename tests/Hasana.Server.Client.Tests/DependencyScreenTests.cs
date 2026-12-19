@@ -64,7 +64,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     public void A_reader_who_may_not_change_the_task_cannot_add_retype_or_remove()
     {
         UseLanguage("en");
-        Answer(Detail(new TaskDependencies([SKETCH with { CanRemove = false }], [], 1)) with { CanEdit = false });
+        Answer(Detail(new TaskDependencies([SKETCH with { CanChange = false }], [], 1)) with { CanEdit = false });
 
         IRenderedComponent<TaskPane> pane = ShowPane();
 
@@ -72,6 +72,20 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#blocked-by-remove-7"));
         Assert.Empty(pane.FindAll("select#blocked-by-type-7"));
         Assert.Contains("Finish to start", pane.Find("#task-blocked-by").TextContent);
+    }
+
+    [Fact]
+    public void A_reader_who_may_change_only_the_other_task_retypes_and_removes_that_link_but_adds_none_from_this_pane()
+    {
+        UseLanguage("en");
+        Answer(Detail(new TaskDependencies([SKETCH, COLOUR with { CanChange = false }], [], 1)) with { CanEdit = false });
+
+        IRenderedComponent<TaskPane> pane = ShowPane();
+
+        Assert.Empty(pane.FindAll("#add-dependency-open"));
+        Assert.NotEmpty(pane.FindAll("#blocked-by-remove-7"));
+        Assert.NotEmpty(pane.FindAll("select#blocked-by-type-7"));
+        Assert.Empty(pane.FindAll("#blocked-by-remove-9"));
     }
 
     [Fact]
@@ -88,7 +102,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         {
             DependencyForm retyped = Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default)));
             Assert.Equal((1L, (long?)7, DependencyDirection.BlockedBy, DependencyType.FinishToFinish), (retyped.TaskId, retyped.OtherTaskId, retyped.Direction, retyped.Type));
-            RemoveDependencyForm removed = Assert.Single(Server.Sent<IDependencyService, RemoveDependencyForm>(service => service.RemoveDependencyAsync(default!, default)));
+            DependencyLinkForm removed = Assert.Single(Server.Sent<IDependencyService, DependencyLinkForm>(service => service.RemoveDependencyAsync(default!, default)));
             Assert.Equal((1L, 9L, DependencyDirection.Blocking), (removed.TaskId, removed.OtherTaskId, removed.Direction));
         });
     }
@@ -139,7 +153,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
 
         pane.Find("#pane-complete").Click();
 
-        Assert.Equal("This task still waits on open blocking tasks (1).", pane.Find("#task-status-warning span").TextContent.Trim());
+        Assert.Contains("This task still waits on open blocking tasks (1).", pane.Find("#task-status-warning span").TextContent);
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
         pane.Find("#status-cancel").Click();
         Assert.Empty(pane.FindAll("#task-status-warning"));

@@ -97,6 +97,7 @@ internal sealed class TaskService(
             homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
             await facets.ReadTagsAsync(task.Id, homes, cancellationToken), followers, followers.Any(follower => follower.Id == callerId),
             isReadThroughProject && scope.CanWorkOnProjects,
+            await facets.ReadDependenciesAsync(taskId, canChange, cancellationToken),
             task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
             SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, callerId) && !task.IsClosed,
             review,
@@ -112,8 +113,7 @@ internal sealed class TaskService(
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
             task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
-            task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
-            await facets.ReadDependenciesAsync(taskId, canChange, cancellationToken));
+            task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)

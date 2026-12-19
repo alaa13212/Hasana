@@ -82,14 +82,7 @@
                 <ActionButton Id="close-task" Class="btn-ghost btn-sm btn-square" Text="@Localizer["CloseTask"]" Icon="IconName.Close" AriaLabel="@Localizer["CloseTask"]" OnClick="OnClose"/>
             </div>
         </div>
-        @if (_warnedStatus is { } warned && _task is { } waiting)
-        {
-            <div id="task-status-warning" class="alert alert-warning alert-soft task-status-warning" role="alert">
-                <span>@Localizer["StatusWhileWaiting", waiting.Dependencies?.OpenBlockingCount ?? 0]</span>
-                <ActionButton Id="status-anyway" Class="btn-sm btn-warning" Text="@Localizer[warned.IsClosed() ? "CompleteAnyway" : "StartAnyway"]" OnClick="ConfirmStatusAsync"/>
-                <ActionButton Id="status-cancel" Class="btn-sm btn-ghost" Text="@Localizer["Cancel"]" OnClick="CancelStatus"/>
-            </div>
-        }
+        <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
         @if (_task?.ParentId is { } parentId && _parent is not null)
         {
             <button id="subtask-of" type="button" class="subtask-of" @onclick="() => OnOpen.InvokeAsync(parentId)">
@@ -304,7 +297,7 @@
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TeamChoice> _destinations = [];
     private bool _isMissing;
-    private WorkStatus? _warnedStatus;
+    private StatusGuard _guard = null!;
     private bool _isMenuOpen;
     private bool _isDescriptionOvertaken;
     private bool _isNamePending;
@@ -607,25 +600,10 @@
         return RequestStatusAsync(status);
     }
 
-    /// <summary>Sets the status, or, for starting or completing a task that still waits on open tasks, asks first whether to go on.</summary>
-    private Task RequestStatusAsync(WorkStatus status)
-    {
-        if (_task?.Dependencies is not { OpenBlockingCount: > 0 } || (status != WorkStatus.InProgress && !status.IsClosed()))
-            return SetStatusAsync(status);
+    private Task RequestStatusAsync(WorkStatus status) => _guard.RequestAsync(StatusRequest.From(_task!, status));
 
-        _warnedStatus = status;
-        return Task.CompletedTask;
-    }
-
-    private Task ConfirmStatusAsync() => SetStatusAsync(_warnedStatus!.Value);
-
-    private void CancelStatus() => _warnedStatus = null;
-
-    private Task SetStatusAsync(WorkStatus status)
-    {
-        _warnedStatus = null;
-        return ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = status }, CancellationToken.None));
-    }
+    private Task SetStatusAsync(StatusRequest request) =>
+        ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = request.Status }, CancellationToken.None));
 
     private string AssigneeText(AssigneeChoice? choice)
     {

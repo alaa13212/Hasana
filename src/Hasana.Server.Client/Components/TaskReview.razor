@@ -158,11 +158,12 @@
         }
 
         <RefusalAlert Refusal="Refusal"/>
+        <StatusGuard @ref="_statusGuard" OnApproved="SetStatusAsync"/>
         @if (IsChoosingAfterRejection)
         {
             <div class="flex flex-wrap items-center gap-2">
-                <ActionButton Id="close-rejected" Class="btn-error btn-sm" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(WorkStatus.Rejected)"/>
-                <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => SetStatusAsync(WorkStatus.InProgress)"/>
+                <ActionButton Id="close-rejected" Class="btn-error btn-sm" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(StatusRequest.From(Detail, WorkStatus.Rejected))"/>
+                <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => _statusGuard.RequestAsync(StatusRequest.From(Detail, WorkStatus.InProgress))"/>
             </div>
         }
         <div class="flex flex-wrap items-center gap-2">
@@ -188,6 +189,7 @@
     private readonly Dictionary<long, RouteDeliverableForm> _routeForms = new();
     private readonly Dictionary<long, HandReviewForm> _handForms = new();
     private readonly Dictionary<long, DeclineReviewForm> _declineForms = new();
+    private StatusGuard _statusGuard = null!;
     private ReviewRequestOptions _options = new([], [], []);
     private readonly LiveGuard<string> _guard = new();
 
@@ -321,8 +323,8 @@
         return OnChanged.InvokeAsync();
     }
 
-    private Task SetStatusAsync(WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = Detail.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private Task CancelAsync() => ActAsync(() => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
 

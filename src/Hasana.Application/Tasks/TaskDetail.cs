@@ -30,6 +30,7 @@ public sealed record TaskDetail(
     IReadOnlyList<PersonSummary> Followers,
     bool IsFollowing,
     bool CanAddToProject,
+    TaskDependencies Dependencies,
     AssigneeTeam? AssigneeTeam = null,
     PersonSummary? Requester = null,
     PersonSummary? SuggestedAssignee = null,
@@ -53,8 +54,7 @@ public sealed record TaskDetail(
     string? StatusName = null,
     string StoredDescription = "",
     DateOnly? StartDate = null,
-    bool CanEditStartDate = false,
-    TaskDependencies? Dependencies = null)
+    bool CanEditStartDate = false)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]

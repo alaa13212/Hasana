@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IDependencyService Dependencies
 @inject IStringLocalizer<Strings> Localizer
 
@@ -10,7 +11,7 @@
         {
             <FormDialog Id="add-dependency" Title="@Localizer["AddDependency"]" Model="_form" Send="SetAsync" OnAccepted="AddedAsync" IsIconOnly="true" ButtonClass="btn-ghost btn-xs btn-square">
                 <EnumField TEnum="DependencyDirection" Id="dependency-direction" Label="@Localizer["DependencyDirection"]" @bind-Value="_form.Direction"/>
-                <TaskPicker Id="dependency-task" Label="@Localizer["DependencyTask"]" ExcludedId="Detail.Id" Value="_form.OtherTaskId" ValueChanged="Picked" ValueExpression="() => _form.OtherTaskId"/>
+                <TaskPickerField Id="dependency-task" Label="@Localizer["DependencyTask"]" ExcludedId="Detail.Id" Value="_form.OtherTaskId" ValueChanged="Picked" ValueExpression="() => _form.OtherTaskId"/>
                 <EnumField TEnum="DependencyType" Id="dependency-type" Label="@Localizer["DependencyType"]" @bind-Value="_form.Type"/>
             </FormDialog>
         }
@@ -28,7 +29,7 @@
     @foreach (DependencyGroup group in Groups.Where(group => group.Views.Count > 0))
     {
         <div @key="group.Direction" id="@($"task-{group.IdPrefix}")" class="dependency-group">
-            <h4 class="dependency-heading">@Localizer[group.HeadingKey]</h4>
+            <h4 class="dependency-heading">@Localizer.Name(group.Direction)</h4>
             @foreach (DependencyView view in group.Views)
             {
                 <DependencyRow @key="@($"{group.Direction}-{view.TaskId}-{view.Name}-{view.IsOpen}")" View="view" IdPrefix="@group.IdPrefix" OnOpen="OnOpen"
@@ -50,12 +51,12 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
-    private TaskDependencies Links => Detail.Dependencies ?? TaskDependencies.None;
+    private TaskDependencies Links => Detail.Dependencies;
 
     private IReadOnlyList<DependencyGroup> Groups =>
     [
-        new(DependencyDirection.BlockedBy, "DependencyBlockedBy", "blocked-by", Links.BlockingTasks),
-        new(DependencyDirection.Blocking, "DependencyBlocking", "blocking", Links.BlockedTasks),
+        new(DependencyDirection.BlockedBy, "blocked-by", Links.BlockingTasks),
+        new(DependencyDirection.Blocking, "blocking", Links.BlockedTasks),
     ];
 
     protected override void OnParametersSet() => _form.TaskId = Detail.Id;
@@ -74,8 +75,8 @@
         ActAsync(() => Dependencies.SetDependencyAsync(new DependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId, Direction = direction, Type = type }, CancellationToken.None));
 
     private Task RemoveAsync(DependencyDirection direction, DependencyView view) =>
-        ActAsync(() => Dependencies.RemoveDependencyAsync(new RemoveDependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction }, CancellationToken.None));
+        ActAsync(() => Dependencies.RemoveDependencyAsync(new DependencyLinkForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction }, CancellationToken.None));
 
-    /// <summary>One side of the task's dependencies: the heading's string key, the ids its rows start with and the dependencies.</summary>
-    private sealed record DependencyGroup(DependencyDirection Direction, string HeadingKey, string IdPrefix, IReadOnlyList<DependencyView> Views);
+    /// <summary>One side of the task's dependencies: the ids its rows start with and the dependencies.</summary>
+    private sealed record DependencyGroup(DependencyDirection Direction, string IdPrefix, IReadOnlyList<DependencyView> Views);
 }

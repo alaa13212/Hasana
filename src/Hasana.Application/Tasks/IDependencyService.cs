@@ -14,5 +14,5 @@ public interface IDependencyService
     Task SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken);
 
     /// <summary>Removes a dependency the two tasks have, under the same rule as <see cref="SetDependencyAsync" />; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
-    Task RemoveDependencyAsync(RemoveDependencyForm form, CancellationToken cancellationToken);
+    Task RemoveDependencyAsync(DependencyLinkForm form, CancellationToken cancellationToken);
 }

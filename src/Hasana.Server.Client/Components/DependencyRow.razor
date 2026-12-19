@@ -18,7 +18,7 @@
     {
         <span class="dependency-name text-muted" id="@($"{IdPrefix}-private")">@Localizer["PrivateTask"]</span>
     }
-    @if (View.CanRemove)
+    @if (View.CanChange)
     {
         <OptionPicker TValue="DependencyType" Id="@($"{IdPrefix}-type-{View.TaskId}")" Label="@Localizer["DependencyType"]" IsLabelHidden="true" Class="select-xs dependency-type"
                       Items="TYPES" ItemText="Localizer.Name" Value="View.Type" ValueChanged="OnRetype"/>

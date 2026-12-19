@@ -109,10 +109,10 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
         changes.ChangeTogetherAsync(async () =>
         {
             foreach (AgentDependencyLink link in change.Remove ?? [])
-                await dependencies.RemoveDependencyAsync(new RemoveDependencyForm { TaskId = change.TaskId, OtherTaskId = link.OtherTaskId, Direction = link.Direction }, cancellationToken);
+                await dependencies.RemoveDependencyAsync(link.FormFor(change.TaskId), cancellationToken);
 
             foreach (AgentDependencyLink link in change.Add ?? [])
-                await dependencies.SetDependencyAsync(new DependencyForm { TaskId = change.TaskId, OtherTaskId = link.OtherTaskId, Direction = link.Direction, Type = link.Type }, cancellationToken);
+                await dependencies.SetDependencyAsync(link.FormFor(change.TaskId), cancellationToken);
         }, cancellationToken);
 
     public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) =>

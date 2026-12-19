@@ -63,15 +63,16 @@ else
                 </div>
             </div>
 
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
             @if (IsBoard)
             {
                 <Board Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                       OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
+                       OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
                 <ListView Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                          OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
+                          OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
         </ChildContent>
@@ -90,6 +91,7 @@ else
     public const string ROUTE = "/projects/{ProjectId:long}";
 
     private ProjectDetail? _detail;
+    private StatusGuard _guard = null!;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -209,8 +211,8 @@ else
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
-    private Task SetStatusAsync(TaskRow task, WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = task.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private Task FilterAsync(TaskFilter filter)
     {

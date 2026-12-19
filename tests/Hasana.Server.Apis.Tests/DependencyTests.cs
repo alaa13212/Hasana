@@ -4,6 +4,7 @@ using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -55,17 +56,17 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await Blocks(_mona, (_sketch, _ink));
 
-        DependencyView blocking = Assert.Single((await Detail(_mona, _ink)).Dependencies!.BlockingTasks);
-        Assert.Equal(("Sketch the hero", DependencyType.FinishToStart, true, true), (blocking.Name, blocking.Type, blocking.IsOpen, blocking.CanRemove));
-        DependencyView blocked = Assert.Single((await Detail(_mona, _sketch)).Dependencies!.BlockedTasks);
+        DependencyView blocking = Assert.Single((await Detail(_mona, _ink)).Dependencies.BlockingTasks);
+        Assert.Equal(("Sketch the hero", DependencyType.FinishToStart, true, true), (blocking.Name, blocking.Type, blocking.IsOpen, blocking.CanChange));
+        DependencyView blocked = Assert.Single((await Detail(_mona, _sketch)).Dependencies.BlockedTasks);
         Assert.Equal(("Ink the hero", DependencyType.FinishToStart), (blocked.Name, blocked.Type));
 
         await Dependencies(_huda).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _sketch, Type = DependencyType.StartToStart }, Ct);
-        Assert.Equal(DependencyType.StartToStart, Assert.Single((await Detail(_mona, _sketch)).Dependencies!.BlockedTasks).Type);
+        Assert.Equal(DependencyType.StartToStart, Assert.Single((await Detail(_mona, _sketch)).Dependencies.BlockedTasks).Type);
 
-        await Dependencies(_mona).RemoveDependencyAsync(new RemoveDependencyForm { TaskId = _sketch, OtherTaskId = _ink, Direction = DependencyDirection.Blocking }, Ct);
-        Assert.Empty((await Detail(_mona, _ink)).Dependencies!.BlockingTasks);
-        Assert.Empty((await Detail(_mona, _sketch)).Dependencies!.BlockedTasks);
+        await Dependencies(_mona).RemoveDependencyAsync(new DependencyLinkForm { TaskId = _sketch, OtherTaskId = _ink, Direction = DependencyDirection.Blocking }, Ct);
+        Assert.Empty((await Detail(_mona, _ink)).Dependencies.BlockingTasks);
+        Assert.Empty((await Detail(_mona, _sketch)).Dependencies.BlockedTasks);
     }
 
     [Fact]
@@ -78,8 +79,38 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Dependencies(nora).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = _colour }, Ct));
         await Dependencies(_omar).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = _ink, Direction = DependencyDirection.Blocking }, Ct);
 
-        Assert.Single((await Detail(_mona, _ink)).Dependencies!.BlockingTasks);
+        Assert.Single((await Detail(_mona, _ink)).Dependencies.BlockingTasks);
         Assert.False((await Detail(_omar, _sketch)).CanEdit);
+    }
+
+    [Fact]
+    public async Task A_person_who_may_change_only_the_other_end_sees_which_links_they_may_retype_and_remove_and_does()
+    {
+        await _mona.AssignTeamAsync(_ink, _engineering);
+        await _lina.AssignAsync(_ink, _omar.Id);
+        await Blocks(_mona, (_sketch, _ink));
+        await Blocks(_mona, (_sketch, _colour));
+
+        TaskDependencies seen = (await Detail(_omar, _sketch)).Dependencies;
+
+        Assert.Equal([("Ink the hero", true), ("Colour the hero", false)], seen.BlockedTasks.Select(view => (view.Name!, view.CanChange)).OrderByDescending(view => view.Item1, StringComparer.Ordinal));
+        await Dependencies(_omar).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = _ink, Direction = DependencyDirection.Blocking, Type = DependencyType.StartToStart }, Ct);
+        Assert.Equal(DependencyType.StartToStart, Assert.Single((await Detail(_mona, _ink)).Dependencies.BlockingTasks).Type);
+        await Dependencies(_omar).RemoveDependencyAsync(new DependencyLinkForm { TaskId = _sketch, OtherTaskId = _ink, Direction = DependencyDirection.Blocking }, Ct);
+        Assert.Empty((await Detail(_mona, _ink)).Dependencies.BlockingTasks);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Dependencies(_omar).RemoveDependencyAsync(new DependencyLinkForm { TaskId = _sketch, OtherTaskId = _colour, Direction = DependencyDirection.Blocking }, Ct));
+    }
+
+    [Fact]
+    public async Task A_list_row_counts_the_open_finish_to_start_blockers_so_a_list_can_ask_before_starting_or_completing()
+    {
+        await Blocks(_mona, (_sketch, _ink));
+        await Dependencies(_mona).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _colour, Type = DependencyType.StartToStart }, Ct);
+
+        Assert.Equal(1, await OpenBlockingCountOfAsync(_ink));
+        Assert.Equal(0, await OpenBlockingCountOfAsync(_sketch));
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _sketch, Status = WorkStatus.Done }, Ct);
+        Assert.Equal(0, await OpenBlockingCountOfAsync(_ink));
     }
 
     [Fact]
@@ -92,11 +123,11 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Dependencies(_omar).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = secret }, Ct));
         await Blocks(_mona, (secret, _ink));
 
-        DependencyView seen = Assert.Single((await Detail(_omar, _ink)).Dependencies!.BlockingTasks);
-        Assert.Equal((null, null, true, false), (seen.TaskId, seen.Name, seen.IsOpen, seen.CanRemove));
+        DependencyView seen = Assert.Single((await Detail(_omar, _ink)).Dependencies.BlockingTasks);
+        Assert.Equal((null, null, true, false), (seen.TaskId, seen.Name, seen.IsOpen, seen.CanChange));
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = secret, Status = WorkStatus.Done }, Ct);
-        Assert.False(Assert.Single((await Detail(_omar, _ink)).Dependencies!.BlockingTasks).IsOpen);
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Dependencies(_omar).RemoveDependencyAsync(new RemoveDependencyForm { TaskId = _ink, OtherTaskId = secret }, Ct));
+        Assert.False(Assert.Single((await Detail(_omar, _ink)).Dependencies.BlockingTasks).IsOpen);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Dependencies(_omar).RemoveDependencyAsync(new DependencyLinkForm { TaskId = _ink, OtherTaskId = secret }, Ct));
     }
 
     [Fact]
@@ -123,11 +154,11 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         long one = await _mona.QuickAddAsync(_project, "One too many");
         await TestWorkspace.AssertRefusedAsync(Refusal.DependencyLimitReached, () => Blocks(_mona, (one, _ink)));
         await TestWorkspace.AssertRefusedAsync(Refusal.DependencyLimitReached, () => Blocks(_mona, (_ink, one)));
-        Assert.Empty((await Detail(_mona, one)).Dependencies!.BlockedTasks);
+        Assert.Empty((await Detail(_mona, one)).Dependencies.BlockedTasks);
 
-        DependencyView first = (await Detail(_mona, _ink)).Dependencies!.BlockingTasks[0];
+        DependencyView first = (await Detail(_mona, _ink)).Dependencies.BlockingTasks[0];
         await Dependencies(_mona).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = first.TaskId, Type = DependencyType.FinishToFinish }, Ct);
-        Assert.Contains((await Detail(_mona, _ink)).Dependencies!.BlockingTasks, view => view.Type == DependencyType.FinishToFinish);
+        Assert.Contains((await Detail(_mona, _ink)).Dependencies.BlockingTasks, view => view.Type == DependencyType.FinishToFinish);
     }
 
     [Fact]
@@ -140,8 +171,8 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         await Blocks(_mona, (parent, first));
         await Blocks(_mona, (first, second));
 
-        Assert.Equal(["Cover art"], (await Detail(_mona, first)).Dependencies!.BlockingTasks.Select(view => view.Name));
-        Assert.Equal(["Outline"], (await Detail(_mona, second)).Dependencies!.BlockingTasks.Select(view => view.Name));
+        Assert.Equal(["Cover art"], (await Detail(_mona, first)).Dependencies.BlockingTasks.Select(view => view.Name));
+        Assert.Equal(["Outline"], (await Detail(_mona, second)).Dependencies.BlockingTasks.Select(view => view.Name));
     }
 
     [Fact]
@@ -152,15 +183,15 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         await Blocks(_mona, (_sketch, _ink));
         await Blocks(_mona, (secret, _ink));
         await Dependencies(_mona).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _colour, Type = DependencyType.StartToStart }, Ct);
-        Assert.Equal(2, (await Detail(_mona, _ink)).Dependencies!.OpenBlockingCount);
+        Assert.Equal(2, (await Detail(_mona, _ink)).Dependencies.OpenBlockingCount);
 
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _ink, Status = WorkStatus.InProgress }, Ct);
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _ink, Status = WorkStatus.Done }, Ct);
 
         Assert.Equal(WorkStatus.Done, (await Detail(_mona, _ink)).Status);
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _sketch, Status = WorkStatus.Done }, Ct);
-        Assert.Equal(1, (await Detail(_mona, _ink)).Dependencies!.OpenBlockingCount);
-        Assert.Equal(0, (await Detail(_mona, _sketch)).Dependencies!.OpenBlockingCount);
+        Assert.Equal(1, (await Detail(_mona, _ink)).Dependencies.OpenBlockingCount);
+        Assert.Equal(0, (await Detail(_mona, _sketch)).Dependencies.OpenBlockingCount);
     }
 
     [Fact]
@@ -170,7 +201,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.QuickAddAsync(secretProject, "Merge teams");
         await Blocks(_mona, (_sketch, _ink));
         await Dependencies(_mona).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _sketch, Type = DependencyType.FinishToFinish }, Ct);
-        await Dependencies(_mona).RemoveDependencyAsync(new RemoveDependencyForm { TaskId = _ink, OtherTaskId = _sketch }, Ct);
+        await Dependencies(_mona).RemoveDependencyAsync(new DependencyLinkForm { TaskId = _ink, OtherTaskId = _sketch }, Ct);
         await Blocks(_mona, (secret, _ink));
 
         Assert.Equal(
@@ -231,11 +262,11 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
 
         await Deletion(_mona).DeleteTaskAsync(_ink, Ct);
 
-        Assert.Empty((await Detail(_mona, _sketch)).Dependencies!.BlockedTasks);
-        Assert.Empty((await Detail(_mona, _colour)).Dependencies!.BlockingTasks);
+        Assert.Empty((await Detail(_mona, _sketch)).Dependencies.BlockedTasks);
+        Assert.Empty((await Detail(_mona, _colour)).Dependencies.BlockingTasks);
         await Deletion(_workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = _ink }, Ct);
-        Assert.Empty((await Detail(_mona, _ink)).Dependencies!.BlockingTasks);
-        Assert.Empty((await Detail(_mona, _sketch)).Dependencies!.BlockedTasks);
+        Assert.Empty((await Detail(_mona, _ink)).Dependencies.BlockingTasks);
+        Assert.Empty((await Detail(_mona, _sketch)).Dependencies.BlockedTasks);
     }
 
     [Fact]
@@ -249,12 +280,12 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
 
         await Intake(_lina).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _sketch }, Ct);
 
-        TaskDependencies sketch = (await Detail(_mona, _sketch)).Dependencies!;
+        TaskDependencies sketch = (await Detail(_mona, _sketch)).Dependencies;
         Assert.Equal(["Colour the hero"], sketch.BlockingTasks.Select(view => view.Name));
         Assert.Equal([("Ink the hero", DependencyType.StartToFinish)], sketch.BlockedTasks.Select(view => (view.Name!, view.Type)));
-        TaskDependencies left = (await Detail(_mona, duplicate)).Dependencies!;
+        TaskDependencies left = (await Detail(_mona, duplicate)).Dependencies;
         Assert.Equal((0, 0), (left.BlockingTasks.Count, left.BlockedTasks.Count));
-        Assert.Equal(["Sketch the hero"], (await Detail(_mona, _ink)).Dependencies!.BlockingTasks.Select(view => view.Name));
+        Assert.Equal(["Sketch the hero"], (await Detail(_mona, _ink)).Dependencies.BlockingTasks.Select(view => view.Name));
     }
 
     [Fact]
@@ -267,7 +298,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
 
         await Intake(_lina).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _sketch }, Ct);
 
-        TaskDependencies sketch = (await Detail(_mona, _sketch)).Dependencies!;
+        TaskDependencies sketch = (await Detail(_mona, _sketch)).Dependencies;
         Assert.Empty(sketch.BlockingTasks);
         Assert.Equal(["Pencil the hero"], sketch.BlockedTasks.Select(view => view.Name));
     }
@@ -285,7 +316,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         await Blocks(_mona, (duplicate, late));
         await Intake(_lina).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _sketch }, Ct);
 
-        TaskDependencies sketch = (await Detail(_mona, _sketch)).Dependencies!;
+        TaskDependencies sketch = (await Detail(_mona, _sketch)).Dependencies;
         Assert.Equal(Dependency.MAX_PER_TASK, sketch.BlockingTasks.Count + sketch.BlockedTasks.Count);
         Assert.Equal(1, sketch.BlockingTasks.Count(view => view.Name == "Early") + sketch.BlockedTasks.Count(view => view.Name == "Late"));
     }
@@ -350,6 +381,9 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         await agent.CallOkAsync("change_dependencies", new { change = new { taskId = _ink, remove = new[] { new { otherTaskId = _sketch } } } });
         Assert.DoesNotContain((await agent.ReadAsync<AgentTask>("get_task", new { taskId = _ink })).BlockingTasks, link => link.Name == "Sketch the hero");
     }
+
+    private async Task<int> OpenBlockingCountOfAsync(long task) =>
+        (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Sections.SelectMany(section => section.Tasks).Single(row => row.Id == task).OpenBlockingCount;
 
     private async Task<long> DuplicateAsync()
     {

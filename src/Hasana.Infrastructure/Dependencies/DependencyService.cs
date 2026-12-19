@@ -17,16 +17,13 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
     public async Task SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        long otherId = form.OtherTaskId!.Value;
-        await changes.ChangeTasksAsync([form.TaskId, otherId], async () =>
+        await changes.ChangeTasksAsync([form.TaskId, form.OtherTaskId!.Value], async () =>
         {
-            DependencyEnds ends = await ReadEndsAsync(new DependencyPair(form.TaskId, otherId, form.Direction), cancellationToken);
-            Dependency? existing = await db.Dependencies.SingleOrDefaultAsync(link => link.BlockingTaskId == ends.Blocking.Id && link.BlockedTaskId == ends.Blocked.Id, cancellationToken);
+            (DependencyEnds ends, Dependency? existing) = await ReadLinkAsync(form, cancellationToken);
             if (existing is null)
             {
                 await RequireRoomAsync(ends, cancellationToken);
-                existing = new Dependency { BlockingTaskId = ends.Blocking.Id, BlockedTaskId = ends.Blocked.Id, Type = form.Type };
-                db.Dependencies.Add(existing);
+                db.Dependencies.Add(new Dependency { BlockingTaskId = ends.Blocking.Id, BlockedTaskId = ends.Blocked.Id, Type = form.Type });
                 Record(ends, new DependencyChange(DependencyEdit.Added, form.Type));
                 if (form.Type == DependencyType.FinishToStart)
                     await TellAssigneeAsync(ends, cancellationToken);
@@ -45,27 +42,32 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
         }, cancellationToken);
     }
 
-    public async Task RemoveDependencyAsync(RemoveDependencyForm form, CancellationToken cancellationToken) =>
-        await changes.ChangeTasksAsync([form.TaskId, form.OtherTaskId], async () =>
+    public async Task RemoveDependencyAsync(DependencyLinkForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeTasksAsync([form.TaskId, form.OtherTaskId!.Value], async () =>
         {
-            DependencyEnds ends = await ReadEndsAsync(new DependencyPair(form.TaskId, form.OtherTaskId, form.Direction), cancellationToken);
-            Dependency? existing = await db.Dependencies.SingleOrDefaultAsync(link => link.BlockingTaskId == ends.Blocking.Id && link.BlockedTaskId == ends.Blocked.Id, cancellationToken);
+            (DependencyEnds ends, Dependency? existing) = await ReadLinkAsync(form, cancellationToken);
             if (existing is null)
                 return;
 
             db.Dependencies.Remove(existing);
             Record(ends, new DependencyChange(DependencyEdit.Removed, existing.Type));
         }, cancellationToken);
+    }
 
-    /// <summary>Reads both tasks, refusing unless the caller reads them and may change one of them.</summary>
-    private async Task<DependencyEnds> ReadEndsAsync(DependencyPair pair, CancellationToken cancellationToken)
+    /// <summary>Reads both tasks, refusing unless the caller reads them and may change one of them, and the dependency the form names, if the two have it.</summary>
+    private async Task<(DependencyEnds Ends, Dependency? Existing)> ReadLinkAsync(DependencyLinkForm form, CancellationToken cancellationToken)
     {
-        TaskItem task = await tasks.RequireReadAsync(pair.TaskId, cancellationToken);
-        TaskItem other = pair.TaskId == pair.OtherTaskId ? task : await tasks.RequireReadAsync(pair.OtherTaskId, cancellationToken);
+        long otherId = form.OtherTaskId!.Value;
+        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        TaskItem other = form.TaskId == otherId ? task : await tasks.RequireReadAsync(otherId, cancellationToken);
         if (!await tasks.CanChangeAsync(task, cancellationToken) && !await tasks.CanChangeAsync(other, cancellationToken))
             throw new RefusedException(Refusal.ProjectChangeNotAllowed);
 
-        return pair.Direction == DependencyDirection.BlockedBy ? new DependencyEnds(other, task) : new DependencyEnds(task, other);
+        DependencyEnds ends = form.Direction == DependencyDirection.BlockedBy ? new DependencyEnds(other, task) : new DependencyEnds(task, other);
+        Dependency? existing = await db.Dependencies.SingleOrDefaultAsync(link => link.BlockingTaskId == ends.Blocking.Id && link.BlockedTaskId == ends.Blocked.Id, cancellationToken);
+        return (ends, existing);
     }
 
     /// <summary>Refuses a dependency that would make a circle or give either task more than the limit.</summary>
@@ -95,6 +97,4 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
     private readonly record struct DependencyChange(DependencyEdit Edit, DependencyType Type);
 
     private readonly record struct DependencyEnds(TaskItem Blocking, TaskItem Blocked);
-
-    private readonly record struct DependencyPair(long TaskId, long OtherTaskId, DependencyDirection Direction);
 }

@@ -9,7 +9,7 @@ internal static class DbContextExtensions
     /// <summary>The advisory lock that keeps changes to the import from Asana and its Raw crawl apart.</summary>
     private const long IMPORT_LOCK_KEY = 0x48_41_53_41_4E_49;
 
-    /// <summary>The advisory lock that keeps the changes that add dependencies apart, so two cannot together make a circle.</summary>
+    /// <summary>The advisory lock that keeps the changes that add dependencies apart.</summary>
     private const long DEPENDENCY_LOCK_KEY = 0x48_41_53_41_4E_43;
 
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>

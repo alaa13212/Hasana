@@ -23,6 +23,7 @@
         <PageHeading Text="@Localizer["MyTasks"]"/>
 
         <RefusalAlert Refusal="Refusal"/>
+        <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
 
         <div class="view-bar">
             <div id="view-tabs" role="tablist" class="tabs tabs-border">
@@ -121,6 +122,8 @@
     private const string TASK_QUERY = "task";
 
     private const string VIEW_QUERY = "view";
+
+    private StatusGuard _guard = null!;
 
     private const string BOARD_VIEW = "board";
 
@@ -257,7 +260,7 @@
                     <article @key="row.Task.Id" id="@($"my-card-{row.Task.Id}")" data-drag-id="@(canDrop ? row.Task.Id : null)"
                              class="board-card row-linked flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(row.IsAssigned ? "my-task-assigned" : null)">
                         <div class="flex items-start gap-2">
-                            <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => SetStatusAsync(row, status)"/>
+                            <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => _guard.RequestAsync(StatusRequest.From(row.Task, status))"/>
                             <a class="row-link link min-w-0 flex-1" href="@PathOf(row.Task.Id).WithFilter(Where)"><UserText Text="@row.Task.Name"/></a>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
@@ -273,7 +276,7 @@
 
     private RenderFragment RowBody(MyTaskRow row) => __builder =>
     {
-        <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => SetStatusAsync(row, status)"/>
+        <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnStatus="status => _guard.RequestAsync(StatusRequest.From(row.Task, status))"/>
         <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
             <div class="flex min-w-40 flex-1 flex-wrap items-center gap-x-2">
                 <a class="row-link" href="@PathOf(row.Task.Id).WithFilter(Where)" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
@@ -318,8 +321,8 @@
 
     private string EmptyText(string unfiltered) => Localizer[IsFiltered ? "NothingMatchesFilter" : unfiltered];
 
-    private Task SetStatusAsync(MyTaskRow row, WorkStatus status) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = row.Task.Id, Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
     {

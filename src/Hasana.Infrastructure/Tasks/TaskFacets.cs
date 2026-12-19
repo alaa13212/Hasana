@@ -69,28 +69,47 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks);
-        List<DependencyEntry> blocking = await db.Dependencies.AsNoTracking().Where(dependency => dependency.BlockedTaskId == taskId)
-            .Select(dependency => new DependencyEntry(dependency.BlockingTaskId, dependency.BlockingTask.Name, dependency.Type, dependency.BlockingTask.ClosedAt == null,
-                readable.Any(task => task.Id == dependency.BlockingTaskId)))
+        IQueryable<TaskItem> held = db.Tasks.Where(scope.HeldTasks);
+        List<DependencyEntry> entries = await db.Dependencies.AsNoTracking().Where(dependency => dependency.BlockedTaskId == taskId || dependency.BlockingTaskId == taskId)
+            .Select(dependency => new
+            {
+                IsBlocking = dependency.BlockedTaskId == taskId,
+                OtherId = dependency.BlockedTaskId == taskId ? dependency.BlockingTaskId : dependency.BlockedTaskId,
+                Name = dependency.BlockedTaskId == taskId ? dependency.BlockingTask.Name : dependency.BlockedTask.Name,
+                IsOpen = (dependency.BlockedTaskId == taskId ? dependency.BlockingTask.ClosedAt : dependency.BlockedTask.ClosedAt) == null,
+                TeamId = dependency.BlockedTaskId == taskId ? dependency.BlockingTask.Project.TeamId : dependency.BlockedTask.Project.TeamId,
+                dependency.Type,
+            })
+            .Select(side => new DependencyEntry(side.IsBlocking, side.OtherId, side.Name, side.Type, side.IsOpen, readable.Any(task => task.Id == side.OtherId),
+                side.TeamId, held.Any(task => task.Id == side.OtherId)))
             .ToListAsync(cancellationToken);
-        List<DependencyEntry> blocked = await db.Dependencies.AsNoTracking().Where(dependency => dependency.BlockingTaskId == taskId)
-            .Select(dependency => new DependencyEntry(dependency.BlockedTaskId, dependency.BlockedTask.Name, dependency.Type, dependency.BlockedTask.ClosedAt == null,
-                readable.Any(task => task.Id == dependency.BlockedTaskId)))
-            .ToListAsync(cancellationToken);
+        HashSet<long> workedTeams = new();
+        foreach (long teamId in entries.Select(entry => entry.TeamId).Distinct())
+        {
+            if (await access.CanWorkAsync(teamId, cancellationToken))
+                workedTeams.Add(teamId);
+        }
+
+        entries = entries.Select(entry => entry with { CanChange = entry.IsReadable && (canChange || entry.IsHeld || workedTeams.Contains(entry.TeamId)) }).ToList();
+        List<DependencyEntry> blocking = entries.Where(entry => entry.IsBlocking).ToList();
+        List<DependencyEntry> blocked = entries.Where(entry => !entry.IsBlocking).ToList();
         int openBlocking = blocking.Count(entry => entry is { IsOpen: true, Type: DependencyType.FinishToStart });
-        return new TaskDependencies(ViewsOf(blocking, canChange), ViewsOf(blocked, canChange), openBlocking);
+        return new TaskDependencies(ViewsOf(blocking), ViewsOf(blocked), openBlocking);
     }
 
-    private static List<DependencyView> ViewsOf(List<DependencyEntry> entries, bool canChange) =>
+    private static List<DependencyView> ViewsOf(List<DependencyEntry> entries) =>
         entries.OrderByDescending(entry => entry.IsOpen).ThenBy(entry => entry.Name, StringComparer.Ordinal).ThenBy(entry => entry.TaskId)
-            .Select(entry => new DependencyView(entry.IsReadable ? entry.TaskId : null, entry.IsReadable ? entry.Name : null, entry.Type, entry.IsOpen, canChange && entry.IsReadable)).ToList();
+            .Select(entry => new DependencyView(entry.IsReadable ? entry.TaskId : null, entry.IsReadable ? entry.Name : null, entry.Type, entry.IsOpen, entry.CanChange)).ToList();
 
     private static TaskFieldView ViewOf(CustomField field, TaskFieldValue? value) =>
         new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
             value?.Text, value?.Number, value?.OptionId);
 
-    /// <summary>The task at the other end of a dependency, whether it is open and whether the caller may read it.</summary>
-    private sealed record DependencyEntry(long TaskId, string Name, DependencyType Type, bool IsOpen, bool IsReadable);
+    /// <summary>The task at the other end of a dependency, whether it blocks the task asked about, whether it is open, whether the caller may read it, the team of its project, whether the caller holds it and whether the caller may change the dependency.</summary>
+    private sealed record DependencyEntry(bool IsBlocking, long TaskId, string Name, DependencyType Type, bool IsOpen, bool IsReadable, long TeamId, bool IsHeld)
+    {
+        public bool CanChange { get; init; }
+    }
 
     /// <summary>A home with the project's name and team and the section's name, and whether it is that of a task above.</summary>
     private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName, bool IsInherited);

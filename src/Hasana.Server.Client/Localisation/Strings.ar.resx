@@ -1299,12 +1299,6 @@
   <data name="DependencyDirectionBlocking" xml:space="preserve">
     <value>تعترض</value>
   </data>
-  <data name="DependencyBlockedBy" xml:space="preserve">
-    <value>بانتظار</value>
-  </data>
-  <data name="DependencyBlocking" xml:space="preserve">
-    <value>تعترض</value>
-  </data>
   <data name="DependencyTask" xml:space="preserve">
     <value>المهمة الأخرى</value>
   </data>

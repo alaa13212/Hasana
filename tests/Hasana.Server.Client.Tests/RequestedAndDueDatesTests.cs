@@ -60,6 +60,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
             Followers: [],
             IsFollowing: false,
             CanAddToProject: false,
+            Dependencies: TaskDependencies.None,
             RequestedDate: REQUESTED,
             DueDate: DUE,
             OriginalDueDate: ORIGINAL,
