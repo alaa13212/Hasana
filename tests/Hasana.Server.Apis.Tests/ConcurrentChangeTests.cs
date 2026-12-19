@@ -342,6 +342,28 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task An_owner_leaving_while_another_is_named_is_not_recorded_as_cleared()
+    {
+        TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Saleh", (_art, TeamRole.Member));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
+
+        Task naming = _mona.Projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = _project, PersonId = nora.Id }, Ct);
+        await WaitForBlockedAsync(1);
+        Task removal = _workspace.Admin.Teams.RemoveMemberAsync(_art, _mona.Id, Ct);
+        await WaitForBlockedAsync(2);
+        await stall.CommitAsync(Ct);
+        await naming;
+        await removal;
+
+        IProjectOverviewService overviews = _workspace.Server.Api<IProjectOverviewService>(nora.Browser);
+        Assert.Equal(nora.Id, (await overviews.GetOverviewAsync(_project, Ct)).Owner?.Id);
+        ProjectActivityView named = Assert.Single(await overviews.GetActivityAsync(_project, Ct));
+        Assert.Equal(nora.Id, named.ToOwner?.Id);
+    }
+
+    [Fact]
     public async Task An_empty_comment_on_a_task_the_writer_cannot_read_is_refused_as_empty()
     {
         long hidden = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private)), "Plan");

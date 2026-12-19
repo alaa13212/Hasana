@@ -118,7 +118,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
                 await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description, PreviousDescription = update.PreviousDescription ?? string.Empty }, cancellationToken);
 
             if (update.OwnerId is { } ownerId)
-                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = ownerId == 0 ? null : ownerId }, cancellationToken);
+                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);
         }, cancellationToken);
 
     public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
@@ -188,8 +188,11 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             return null;
 
         long projectId = update.ProjectId ?? (task.Homes.Count == 1 ? task.Homes[0].ProjectId : throw new RefusedException(Refusal.TaskNotInProject));
-        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = sectionId == 0 ? null : sectionId };
+        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = UnlessNone(sectionId) };
     }
+
+    /// <summary>The id an agent gave; null for 0, by which it asks for none.</summary>
+    private static long? UnlessNone(long id) => id == 0 ? null : id;
 
     private static SetFieldValueForm ValueOf(TaskDetail task, AgentFieldChange change)
     {
