@@ -4,9 +4,16 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
-        aria-label="@(IsIconOnly ? Title : null)" title="@(IsIconOnly ? Title : null)">
-    <Icon Name="ButtonIcon" Class="size-4"/>
-    <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
+        aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)">
+    @if (ButtonContent is not null)
+    {
+        @ButtonContent
+    }
+    else
+    {
+        <Icon Name="ButtonIcon" Class="size-4"/>
+        <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
+    }
 </button>
 <dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="OnClosed">
     <div class="modal-box dialog-box">
@@ -72,6 +79,10 @@
     /// <summary>What stands between the heading and the form, such as a choice of which form it is; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Header { get; set; }
+
+    /// <summary>What the button that opens the dialog shows in place of its icon and title, such as the value the dialog changes; the title names it on hover.</summary>
+    [Parameter]
+    public RenderFragment? ButtonContent { get; set; }
 
     /// <summary>The form's fields.</summary>
     [Parameter, EditorRequired]

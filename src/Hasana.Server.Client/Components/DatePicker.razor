@@ -10,9 +10,13 @@
 <label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
 <div class="date-picker flex items-center gap-1">
     <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
-        <button id="@Id" type="button" class="input cursor-pointer" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
+        <button id="@Id" type="button" class="@($"input cursor-pointer {TriggerClass}")" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
                 @ref="_trigger" @onclick="ToggleAsync">
-            @(Value?.ToShortDate() ?? Localizer["PickDate"].Value)
+            @if (IsIconShown)
+            {
+                <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
+            }
+            <span class="@(Value is null ? "text-muted" : null)">@(Value?.ToShortDate() ?? Placeholder ?? Localizer["PickDate"].Value)</span>
         </button>
     @if (_isOpen)
     {
@@ -27,14 +31,14 @@
             <table role="grid" class="text-center">
                 <thead>
                 <tr>
-                    @foreach (DayOfWeek day in Format.WeekDays())
+                    @foreach (DayOfWeek day in FirstDay.WeekDays())
                     {
                         <th scope="col" class="p-1 text-xs font-normal" abbr="@Format.GetDayName(day)">@Format.GetShortestDayName(day)</th>
                     }
                 </tr>
                 </thead>
                 <tbody>
-                @foreach (DateOnly?[] week in Format.WeeksOfMonth(_focused))
+                @foreach (DateOnly?[] week in FirstDay.WeeksOfMonth(_focused))
                 {
                     <tr>
                         @foreach (DateOnly? cell in week)
@@ -82,6 +86,8 @@
     private const string NON_WORKING_DAY_CLASS = "non-working-day";
     private const string SHADED_DAY_CLASS = "bg-base-300 text-base-content/60";
     private const string SELECTED_DAY_CLASS = "btn-active btn-primary";
+    private const string TODAY_CLASS = "today";
+    private const string PAST_DAY_CLASS = "past-day";
     private const string SELECTED_SHADED_DAY_CLASS = "ring-2 ring-base-300 ring-offset-1";
     private const string ESCAPE_KEY = "Escape";
     private const string ARROW_RIGHT_KEY = "ArrowRight";
@@ -135,7 +141,22 @@
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
+    /// <summary>Classes added to the trigger, such as a ghost look where the picker sits in a property row.</summary>
+    [Parameter]
+    public string? TriggerClass { get; set; }
+
+    /// <summary>Whether a calendar icon leads the trigger.</summary>
+    [Parameter]
+    public bool IsIconShown { get; set; }
+
+    /// <summary>The words the trigger shows while no date is picked; "Pick a date" when null.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
     private string MenuId => $"{Id}-menu";
+
+    /// <summary>The organisation's first day of the week, which the calendar's columns start from.</summary>
+    private DayOfWeek FirstDay => Calendar.StartOfWeek(Calendar.Today).DayOfWeek;
 
     public ValueTask DisposeAsync() => AllowScrollingAsync();
 
@@ -191,6 +212,8 @@
         DAY_CLASS,
         isWorkingDay ? null : NON_WORKING_DAY_CLASS,
         day == Value ? SELECTED_DAY_CLASS : null,
+        day == Calendar.Today ? TODAY_CLASS : null,
+        day < Calendar.Today && day != Value ? PAST_DAY_CLASS : null,
         isWorkingDay ? null : day == Value ? SELECTED_SHADED_DAY_CLASS : SHADED_DAY_CLASS,
     }.OfType<string>());
 
@@ -244,8 +267,8 @@
             ARROW_UP_KEY => _focused.AddDays(-DateTimeFormatExtensions.DAYS_IN_WEEK),
             PAGE_DOWN_KEY => MonthAway(FORWARD),
             PAGE_UP_KEY => MonthAway(BACKWARD),
-            HOME_KEY => Format.FirstDayOfWeekOf(_focused),
-            END_KEY => Format.FirstDayOfWeekOf(_focused).AddDays(DateTimeFormatExtensions.DAYS_IN_WEEK - 1),
+            HOME_KEY => FirstDay.FirstDayOfWeekOf(_focused),
+            END_KEY => FirstDay.FirstDayOfWeekOf(_focused).AddDays(DateTimeFormatExtensions.DAYS_IN_WEEK - 1),
             _ => null,
         };
     }

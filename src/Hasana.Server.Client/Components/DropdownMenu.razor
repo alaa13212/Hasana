@@ -2,7 +2,7 @@
     <button id="@ButtonId" type="button" class="@($"btn btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@(IsTextShown ? null : ButtonText)"
             @onclick="ToggleAsync">
         <Icon Name="ButtonIcon" Class="size-4"/>
-        <span class="@(IsTextShown ? null : "sr-only")">@ButtonText</span>
+        <span class="@(IsTextShown ? null : "sr-only")">@(ButtonContent ?? (RenderFragment)(builder => builder.AddContent(0, ButtonText)))</span>
     </button>
     @if (IsOpen)
     {
@@ -43,6 +43,10 @@
     /// <summary>The words on the button, which name the icon on hover unless <see cref="IsTextShown" />.</summary>
     [Parameter, EditorRequired]
     public string ButtonText { get; set; } = string.Empty;
+
+    /// <summary>What stands on the button in place of <see cref="ButtonText" />, for words a person typed.</summary>
+    [Parameter]
+    public RenderFragment? ButtonContent { get; set; }
 
     /// <summary>Whether the words stand beside the icon instead of naming it on hover.</summary>
     [Parameter]

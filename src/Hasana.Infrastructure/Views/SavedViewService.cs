@@ -42,7 +42,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         SavedViewSettings settings = form.Settings.ForPage(form.Target.Page);
         await ChangeHoldingPageAsync(form.Target, async () =>
         {
-            SavedView view = await DefaultsOf(form.Target).SingleOrDefaultAsync(cancellationToken) ?? await AddAsync(form.Target, null, cancellationToken);
+            SavedView view = await DefaultsOf(form.Target).SingleOrDefaultAsync(cancellationToken) ?? await AddDefaultAsync(form.Target, cancellationToken);
             settings.WriteTo(view);
             view.SavedAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -62,7 +62,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
     {
         RefusalRules.Enforce(reference.Target);
         RequireShared(reference.Target);
-        await MaySaveAsync(reference.Target, cancellationToken);
+        await RequireReadableAsync(reference.Target, cancellationToken);
         SavedView? view = await Scope(reference.Target).AsNoTracking().SingleOrDefaultAsync(found => found.Id == reference.ViewId, cancellationToken);
         if (view is null)
             return new FoundView(null);
@@ -83,7 +83,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         long id = 0;
         await ChangeHoldingPageAsync(form.Target, async () =>
         {
-            SavedView view = await AddAsync(form.Target, form.Name.Trim(), cancellationToken);
+            SavedView view = await AddNamedAsync(form.Target, form.Name.Trim(), cancellationToken);
             form.Settings.ForPage(form.Target.Page).WriteTo(view);
             view.SavedAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -195,6 +195,15 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         }
     }
 
+    /// <summary>Refuses unless the caller may read the page <paramref name="target" /> names.</summary>
+    private async Task RequireReadableAsync(SavedViewTarget target, CancellationToken cancellationToken)
+    {
+        if (target.Page == SavedViewPage.Project)
+            await access.RequireReadAsync(target.ProjectId!.Value, cancellationToken);
+        else if (!await db.Teams.AnyAsync(team => team.Id == target.TeamId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownTeam);
+    }
+
     private IQueryable<SavedView> Scope(SavedViewTarget target)
     {
         long? ownerId = OwnerOf(target);
@@ -203,24 +212,33 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
 
     private IQueryable<SavedView> DefaultsOf(SavedViewTarget target) => Scope(target).Where(view => view.IsDefault);
 
-    /// <summary>Adds a view of <paramref name="target" /> named <paramref name="name" />, or, with null, the page's default under the first free name from <see cref="SavedView.DEFAULT_NAME" />.</summary>
-    private async Task<SavedView> AddAsync(SavedViewTarget target, string? name, CancellationToken cancellationToken)
+    /// <summary>Adds the page's default, under the first free name from <see cref="SavedView.DEFAULT_NAME" />.</summary>
+    private async Task<SavedView> AddDefaultAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
-        SavedView view = new()
-        {
-            IsDefault = name is null,
-            Page = target.Page,
-            ProjectId = target.ProjectId,
-            TeamId = target.TeamId,
-            OwnerId = OwnerOf(target),
-        };
-        view.Name = name ?? await FreeDefaultNameAsync(target, cancellationToken);
-        if (name is not null)
-            await RequireNameFreeAsync(new NameCheck(target, null, name), cancellationToken);
-
+        SavedView view = NewView(target, true);
+        view.Name = await FreeDefaultNameAsync(target, cancellationToken);
         db.SavedViews.Add(view);
         return view;
     }
+
+    /// <summary>Adds a shared view of <paramref name="target" /> named <paramref name="name" />, which no other view of the page may have.</summary>
+    private async Task<SavedView> AddNamedAsync(SavedViewTarget target, string name, CancellationToken cancellationToken)
+    {
+        await RequireNameFreeAsync(new NameCheck(target, null, name), cancellationToken);
+        SavedView view = NewView(target, false);
+        view.Name = name;
+        db.SavedViews.Add(view);
+        return view;
+    }
+
+    private SavedView NewView(SavedViewTarget target, bool isDefault) => new()
+    {
+        IsDefault = isDefault,
+        Page = target.Page,
+        ProjectId = target.ProjectId,
+        TeamId = target.TeamId,
+        OwnerId = OwnerOf(target),
+    };
 
     private async Task<string> FreeDefaultNameAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {

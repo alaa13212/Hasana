@@ -5,13 +5,18 @@
 {
     <p>@Localizer["Loading"]</p>
 }
-else if (Items.Count == 0)
+else if (Items.Count == 0 && DragId is null)
 {
     <p class="text-muted">@EmptyText</p>
 }
 else
 {
-    <ul id="@Id" aria-label="@Label" class="@(IsPlain ? "list list-plain" : "list rounded-box border border-base-300 bg-base-100")" data-drop-list="@(DragId is null ? null : "true")">
+    <ul id="@Id" aria-label="@Label" class="@(IsPlain ? "list list-plain" : "list rounded-box border border-base-300 bg-base-100")" data-drop-list="@(DragId is null ? null : "true")"
+        data-section-id="@SectionId">
+        @if (Items.Count == 0)
+        {
+            <li class="list-empty text-muted">@EmptyText</li>
+        }
         @foreach (TItem item in Items)
         {
             <li @key="KeyOf(item)" id="@ItemId?.Invoke(item)" data-drag-id="@(DragId is null ? null : DragId(item))" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
@@ -62,7 +67,11 @@ else
     [Parameter]
     public Func<TItem, object>? ItemKey { get; set; }
 
-    /// <summary>The id an item is dragged by; null for a list whose items are not dragged.</summary>
+    /// <summary>The section a dragged item dropped in this list goes to; null for none.</summary>
+    [Parameter]
+    public long? SectionId { get; set; }
+
+    /// <summary>The id an item is dragged by; null for a list whose items are not dragged; such a list shows even when empty, so items can be dropped in it.</summary>
     [Parameter]
     public Func<TItem, long>? DragId { get; set; }
 

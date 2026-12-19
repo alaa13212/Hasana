@@ -42,7 +42,7 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
             .Where(value => value.TaskId == taskId)
             .ToDictionaryAsync(value => value.CustomFieldId, cancellationToken);
         return homes.SelectMany(home => fields.Where(field => field.ProjectId == home.ProjectId)
-            .Select(field => ViewOf(field, values.GetValueOrDefault(field.Id)) with { ProjectName = homes.Count > 1 ? home.ProjectName : null })).ToList();
+            .Select(field => ViewOf(field, values.GetValueOrDefault(field.Id)) with { ProjectName = homes.Count > 1 ? home.ProjectName : null, ProjectId = home.ProjectId })).ToList();
     }
 
     public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)

@@ -3487,10 +3487,10 @@
     <value>Waiting on others</value>
   </data>
   <data name="FilterBuilder" xml:space="preserve">
-    <value>Filter builder</value>
+    <value>Filter</value>
   </data>
   <data name="FilterBuilderCount" xml:space="preserve">
-    <value>Filter builder ({0})</value>
+    <value>Filters: {0}</value>
   </data>
   <data name="FilterClear" xml:space="preserve">
     <value>Clear filter</value>
@@ -4250,5 +4250,161 @@
   </data>
   <data name="RefusalUnknownNamedView" xml:space="preserve">
     <value>That view no longer exists.</value>
+  </data>
+  <data name="ProjectSettings" xml:space="preserve">
+    <value>Project settings</value>
+  </data>
+  <data name="GreetingMorning" xml:space="preserve">
+    <value>Good morning, {0}</value>
+  </data>
+  <data name="GreetingAfternoon" xml:space="preserve">
+    <value>Good afternoon, {0}</value>
+  </data>
+  <data name="GreetingEvening" xml:space="preserve">
+    <value>Good evening, {0}</value>
+  </data>
+  <data name="MarkComplete" xml:space="preserve">
+    <value>Mark complete</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="CopyTaskLink" xml:space="preserve">
+    <value>Copy task link</value>
+  </data>
+  <data name="MarkInProgress" xml:space="preserve">
+    <value>Mark in progress</value>
+  </data>
+  <data name="MarkNotStarted" xml:space="preserve">
+    <value>Mark not started</value>
+  </data>
+  <data name="WasDate" xml:space="preserve">
+    <value>was {0}</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>No requested date</value>
+  </data>
+  <data name="AddNew" xml:space="preserve">
+    <value>Add new</value>
+  </data>
+  <data name="DeliverableType" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="PullRequestKind" xml:space="preserve">
+    <value>GitHub pull request</value>
+  </data>
+  <data name="PlainDeliverable" xml:space="preserve">
+    <value>Other work</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="AllFilters" xml:space="preserve">
+    <value>All filters</value>
+  </data>
+  <data name="AddFilter" xml:space="preserve">
+    <value>Add filter</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="SortedBy" xml:space="preserve">
+    <value>Sort: {0}</value>
+  </data>
+  <data name="LoadFull" xml:space="preserve">
+    <value>Full</value>
+  </data>
+  <data name="RoomFor" xml:space="preserve">
+    <value>Room for {0}</value>
+  </data>
+  <data name="LoadOpen" xml:space="preserve">
+    <value>{0} open</value>
+  </data>
+  <data name="LoadToReview" xml:space="preserve">
+    <value>{0} to review</value>
+  </data>
+  <data name="LoadLegendDue" xml:space="preserve">
+    <value>Due this week</value>
+  </data>
+  <data name="LoadLegendOpen" xml:space="preserve">
+    <value>Other open work</value>
+  </data>
+  <data name="LoadLegendReviews" xml:space="preserve">
+    <value>Reviews waiting on them</value>
+  </data>
+  <data name="LoadLegendCapacity" xml:space="preserve">
+    <value>Capacity, {0} open tasks</value>
+  </data>
+  <data name="NeedsItBy" xml:space="preserve">
+    <value>needs it by {0}</value>
+  </data>
+  <data name="AssignMember" xml:space="preserve">
+    <value>Assign member</value>
+  </data>
+  <data name="PersonFull" xml:space="preserve">
+    <value>{0} (full)</value>
+  </data>
+  <data name="PersonRoomFor" xml:space="preserve">
+    <value>{0} (room for {1})</value>
+  </data>
+  <data name="MergeOrForward" xml:space="preserve">
+    <value>Merge or forward</value>
+  </data>
+  <data name="InIntake" xml:space="preserve">
+    <value>In intake</value>
+  </data>
+  <data name="IntakeAgeHours" xml:space="preserve">
+    <value>{0}h in intake</value>
+  </data>
+  <data name="IntakeAgeDays" xml:space="preserve">
+    <value>{0}d in intake</value>
+  </data>
+  <data name="IntakeOf" xml:space="preserve">
+    <value>{0} intake</value>
+  </data>
+  <data name="IntakeIntro" xml:space="preserve">
+    <value>Requests waiting for someone in the team to take them.</value>
+  </data>
+  <data name="InboxViewAll" xml:space="preserve">
+    <value>Everything</value>
+  </data>
+  <data name="InboxViewIntake" xml:space="preserve">
+    <value>Intake</value>
+  </data>
+  <data name="IntakeWaitingCount" xml:space="preserve">
+    <value>{0} waiting in intake</value>
+  </data>
+  <data name="ShowQueue" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="SnoozedItems" xml:space="preserve">
+    <value>Snoozed</value>
+  </data>
+  <data name="ArchivedItems" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="QuickFilters" xml:space="preserve">
+    <value>Quick filters</value>
+  </data>
+  <data name="QuickFilterLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="QuickFilterDueThisWeek" xml:space="preserve">
+    <value>Due this week</value>
+  </data>
+  <data name="QuickFilterDueNextWeek" xml:space="preserve">
+    <value>Due next week</value>
+  </data>
+  <data name="DropTasksHere" xml:space="preserve">
+    <value>Drag tasks here to keep them in this section</value>
+  </data>
+  <data name="WaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="EmptyField" xml:space="preserve">
+    <value>Empty</value>
+  </data>
+  <data name="ShowProjectFields" xml:space="preserve">
+    <value>Show the fields of {0}</value>
   </data>
 </root>

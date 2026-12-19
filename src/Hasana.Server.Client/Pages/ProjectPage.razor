@@ -1,18 +1,15 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits DefaultedPageBase
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Deletion
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
-@using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
-@inject IDeletionService Deletion
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -41,33 +38,13 @@ else
                         <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
                     </div>
                 </div>
-                <div class="flex shrink-0 items-center gap-3">
-                    @if (detail.CanEdit)
-                    {
-                        <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
-                                      Value="detail.Visibility" ValueChanged="VisibilityAsync" Class="select-sm w-auto"/>
-                    }
-
-                    @if (detail.CanDelete)
-                    {
-                        <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
-                            <ConfirmButton Id="delete-project" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
-                                <Message>@Localizer.WithUserText("DeleteProjectIntro", detail.Name, DeletionRetention.DAYS)</Message>
-                            </ConfirmButton>
-                        </MoreActionsMenu>
-                    }
-                </div>
+                <a id="project-settings-link" class="btn btn-ghost btn-sm shrink-0" href="@ProjectSettingsPage.RouteOf(ProjectId)">
+                    <Icon Name="IconName.Settings" Class="size-4"/>
+                    @Localizer["Settings"]
+                </a>
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
-
-            @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
-            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                           Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
-                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                   OnGroupDone="GroupDone"
-                                   OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
-            </FilterBuilder>
 
             <div class="view-bar">
                 <div class="view-menu-row">
@@ -75,10 +52,19 @@ else
                         <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
                         <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
                     </div>
-                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="() => ResetAsync(ActiveView!.Settings)"
+                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                               OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
                 </div>
-                <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                <div class="view-tools">
+                    <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                    @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
+                    <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                                   Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
+                        <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                           OnGroupDone="GroupDone"/>
+                    </FilterBuilder>
+                    <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                </div>
             </div>
 
             @if (IsBoard)
@@ -92,17 +78,6 @@ else
                           OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 
-            @if (detail.CanEdit)
-            {
-                <ProjectFields @key="ProjectId" ProjectId="ProjectId"/>
-                <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId"/>
-            }
-            <ReviewRulesSection @key="@($"rules-{ProjectId}")" ProjectId="ProjectId"/>
-
-            @if (detail.Visibility == ProjectVisibility.Private)
-            {
-                <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
-            }
         </ChildContent>
         <Pane>
             @if (_openTaskId is { } taskId)
@@ -118,10 +93,7 @@ else
     /// <summary>Where a project's List view lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}";
 
-    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
-
     private ProjectDetail? _detail;
-    private bool _isMenuOpen;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -264,17 +236,6 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
-
-    private async Task DeleteAsync()
-    {
-        _isMenuOpen = false;
-        await ActAsync(() => Deletion.DeleteProjectAsync(ProjectId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(ProjectsPage.ROUTE);
-    }
-
-    private Task VisibilityAsync(ProjectVisibility visibility) =>
-        ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
 
     private Task OpenAsync(long taskId, bool isNameSelected)
     {

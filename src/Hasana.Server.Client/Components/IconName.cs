@@ -84,4 +84,14 @@ public enum IconName
     Paperclip,
 
     File,
+
+    Calendar,
+
+    Copy,
+
+    Sort,
+
+    LayoutList,
+
+    LayoutBoard,
 }

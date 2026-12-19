@@ -21,8 +21,10 @@
             </Actions>
         </PageHeading>
 
-        <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
-        <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsOpenAtFirst="true"/>
+        <div class="search-tools">
+            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true"/>
+            <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+        </div>
 
         @if (!IsSearchable)
         {

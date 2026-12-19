@@ -129,9 +129,9 @@ internal static class DefaultServerAnswers
         [new SectionView(null, null, [new TaskRow(SKELETON_TASK, "Skeleton", WorkStatus.Done, 0), new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)])], null, true,
         [new TaskHomeView(IDEAS, "أفكار", null, null, true)],
         [
-            new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null),
-            new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null),
-            new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11),
+            new TaskFieldView(1, "Notes", CustomFieldKind.Text, [], "Mind the hands", null, null, ProjectId: IDEAS),
+            new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null, ProjectId: IDEAS),
+            new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11, ProjectId: IDEAS),
         ],
         [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true);
 
@@ -327,6 +327,9 @@ internal static class DefaultServerAnswers
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
+        server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
+        server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
+        server.Answer<IMyWorkService>(service => service.RemoveSectionAsync(default, default));
         server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch
         {
             SETUP_TASK => SETUP_TASK_DETAIL,

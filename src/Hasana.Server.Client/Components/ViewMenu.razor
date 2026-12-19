@@ -9,7 +9,7 @@
 
 <div id="view-menu" class="flex flex-wrap items-center gap-2">
     <DropdownMenu IsOpen="IsOpen" IsStartAligned="true" ButtonId="view-menu-toggle" ContentId="view-menu-list" ButtonIcon="IconName.ChevronDown" ButtonText="@(Active?.Name ?? Localizer["Views"])"
-                  IsTextShown="true" AriaLabel="@Localizer["Views"]" ContentClass="w-64 p-2" IsOpenChanged="ToggleAsync">
+                  IsTextShown="true" AriaLabel="@Localizer["Views"]" ContentClass="w-64 p-2" IsOpenChanged="ToggleAsync" ButtonContent="ButtonWords">
         @if (_listed is { Count: 0 })
         {
             <p id="no-named-views" class="text-muted px-2 py-1 text-sm">@Localizer["NoNamedViews"]</p>
@@ -19,23 +19,13 @@
             @if (view.Id == Active?.Id)
             {
                 <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="true" @onclick="PickActiveAsync">
-                    <Icon Name="IconName.Check" Class="size-4"/>
-                    <span class="min-w-0 flex-1 truncate text-start"><UserText Text="@view.Name"/></span>
-                    @if (view.IsDefault)
-                    {
-                        <span class="badge badge-sm">@Localizer["DefaultView"]</span>
-                    }
+                    @ItemBody(view, true)
                 </button>
             }
             else
             {
                 <a id="@($"view-item-{view.Id}")" class="btn btn-ghost btn-sm justify-start gap-2" href="@AddressOf(view.Id)" @onclick="CloseAsync">
-                    <span class="size-4"></span>
-                    <span class="min-w-0 flex-1 truncate text-start"><UserText Text="@view.Name"/></span>
-                    @if (view.IsDefault)
-                    {
-                        <span class="badge badge-sm">@Localizer["DefaultView"]</span>
-                    }
+                    @ItemBody(view, false)
                 </a>
             }
         }
@@ -109,6 +99,27 @@
     public EventCallback OnLeave { get; set; }
 
     private bool IsOpen { get; set; }
+
+    private RenderFragment? ButtonWords => Active is { } active ? Typed(active.Name) : null;
+
+    private static RenderFragment Typed(string text) => @<UserText Text="@text"/>;
+
+    private RenderFragment ItemBody(ViewListing view, bool isActive) =>
+        @<text>
+            @if (isActive)
+            {
+                <Icon Name="IconName.Check" Class="size-4"/>
+            }
+            else
+            {
+                <span class="size-4"></span>
+            }
+            <span class="min-w-0 flex-1 truncate text-start"><UserText Text="@view.Name"/></span>
+            @if (view.IsDefault)
+            {
+                <span class="badge badge-sm">@Localizer["DefaultView"]</span>
+            }
+        </text>;
 
     protected override void OnParametersSet()
     {

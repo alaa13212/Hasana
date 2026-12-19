@@ -9,9 +9,6 @@ namespace Hasana.Server.Client.Pages;
 /// <summary>A page with a saved default and shared views: shows them when the address names nothing, and goes back to them on Reset.</summary>
 public abstract class DefaultedPageBase : FilteredPageBase
 {
-    /// <summary>The query parameter that names the shared view a page shows.</summary>
-    public const string NAMED_VIEW_QUERY = "named";
-
     private object? _defaultKey;
     private long? _appliedViewId;
 
@@ -20,7 +17,7 @@ public abstract class DefaultedPageBase : FilteredPageBase
     public string? SortText { get; set; }
 
     /// <summary>The id of the shared view the address names; null for none.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = NAMED_VIEW_QUERY)]
+    [Parameter, SupplyParameterFromQuery(Name = NamedViewAddress.QUERY)]
     public long? NamedView { get; set; }
 
     /// <summary>The page's default as the server holds it; null while it is not read.</summary>
@@ -123,6 +120,9 @@ public abstract class DefaultedPageBase : FilteredPageBase
         await ResetAsync(Default?.View?.Settings ?? Fallback);
     }
 
+    /// <summary>Puts the page back as the shared view it shows holds it.</summary>
+    protected Task ResetToActiveViewAsync() => ResetAsync(ActiveView!.Settings);
+
     /// <summary>Shows the page as <paramref name="settings" /> hold it, and its address with it.</summary>
     protected virtual Task ResetAsync(SavedViewSettings settings)
     {
@@ -142,7 +142,7 @@ public abstract class DefaultedPageBase : FilteredPageBase
     protected virtual string AddressOf(SavedViewSettings settings)
     {
         Dictionary<string, object?> query = QueryOf(settings);
-        query[NAMED_VIEW_QUERY] = ActiveView?.Id;
+        query[NamedViewAddress.QUERY] = ActiveView?.Id;
         return Navigation.GetUriWithQueryParameters(query);
     }
 
@@ -150,7 +150,7 @@ public abstract class DefaultedPageBase : FilteredPageBase
     protected string AddressOfView(long viewId)
     {
         Dictionary<string, object?> query = QueryOf(new SavedViewSettings());
-        query[NAMED_VIEW_QUERY] = viewId;
+        query[NamedViewAddress.QUERY] = viewId;
         return Navigation.GetUriWithQueryParameters(query);
     }
 

@@ -77,6 +77,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Contains("view=board", Navigation.Uri);
         Assert.Contains($"named={BOARD}", Navigation.Uri);
         Assert.Equal("Late board", page.Find("#view-menu-toggle").TextContent.Trim());
+        Assert.Equal("Late board", page.Find("#view-menu-toggle bdi").TextContent);
         Assert.Empty(page.FindAll("#reset-view"));
         Assert.Empty(page.FindAll("#save-view"));
     }

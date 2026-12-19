@@ -1,5 +1,4 @@
 using Hasana.Application.Filtering;
-using Hasana.Server.Client.Pages;
 
 namespace Hasana.Server.Client.Extensions;
 
@@ -16,5 +15,5 @@ public static class FilterLinks
 
     /// <summary><paramref name="address" /> keeping the shared view with <paramref name="viewId" />; unchanged when there is none.</summary>
     public static string WithNamedView(this string address, long? viewId) =>
-        viewId is null ? address : $"{address}{(address.Contains('?') ? '&' : '?')}{DefaultedPageBase.NAMED_VIEW_QUERY}={viewId}";
+        viewId is null ? address : $"{address}{(address.Contains('?') ? '&' : '?')}{NamedViewAddress.QUERY}={viewId}";
 }

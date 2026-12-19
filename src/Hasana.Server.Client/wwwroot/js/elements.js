@@ -18,6 +18,33 @@ export function submitOnEnter(elementId) {
     });
 }
 
+/** Sends a form marked autosave inside the element with this id once focus leaves the form with a changed answer, so text saves when editing ends. */
+export function autoSave(elementId) {
+    const root = document.getElementById(elementId);
+    if (!root || root.dataset.autoSave)
+        return;
+
+    root.dataset.autoSave = "on";
+    const started = new WeakMap();
+    root.addEventListener("focusin", event => {
+        if (event.target.form?.classList.contains("autosave"))
+            started.set(event.target, event.target.value);
+    });
+    root.addEventListener("focusout", event => {
+        const form = event.target.form;
+        if (!form?.classList.contains("autosave") || form.contains(event.relatedTarget))
+            return;
+
+        const changed = started.has(event.target) && started.get(event.target) !== event.target.value;
+        started.delete(event.target);
+        if (!changed)
+            return;
+
+        event.target.dispatchEvent(new Event("change", { bubbles: true }));
+        form.requestSubmit();
+    });
+}
+
 /** Moves focus to the element with this id. */
 export function focus(elementId) {
     document.getElementById(elementId)?.focus();

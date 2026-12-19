@@ -166,6 +166,23 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, await db.SavedViews.CountAsync(Ct));
     }
 
+    [Fact]
+    public async Task The_lead_and_Dispatchers_of_a_team_above_manage_the_views_of_an_Intake_below()
+    {
+        long design = await _workspace.CreateTeamAsync("Design", _art);
+        TestWorkspace.Member aboveLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+        TestWorkspace.Member aboveDispatcher = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Dispatcher));
+        TestWorkspace.Member sideMember = await _workspace.AddPersonToAsync("Huda Karim", (design, TeamRole.Member));
+
+        long id = await Views(aboveLead).CreateViewAsync(On(Intake(design), New("Oldest", Of(ViewLayout.List))), Ct);
+        await Views(aboveDispatcher).RenameViewAsync(new RenameViewForm { Target = Intake(design), ViewId = id, Name = "Waiting longest" }, Ct);
+        await Views(aboveDispatcher).SetDefaultViewAsync(Ref(Intake(design), id), Ct);
+        await Views(aboveLead).DeleteViewAsync(Ref(Intake(design), id), Ct);
+
+        Assert.Empty((await Views(sideMember).GetViewsAsync(Intake(design), Ct)).Views);
+        await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(sideMember).CreateViewAsync(On(Intake(design), New("Mine", Of(ViewLayout.List))), Ct));
+    }
+
     private static NewViewForm New(string name, SavedViewSettings settings) => new() { Name = name, Settings = settings };
 
     private static NewViewForm On(SavedViewTarget target, NewViewForm form)

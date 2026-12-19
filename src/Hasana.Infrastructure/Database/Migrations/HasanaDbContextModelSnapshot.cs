@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218180609_CloseAsanaImport";
+    public override string LastMigrationId => "20261219072429_Throwaway";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2771,13 +2771,52 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("rank");
 
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
                 b.HasKey("PersonId", "TaskId")
                     .HasName("pk_my_task_places");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_my_task_places_section_id");
 
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_my_task_places_task_id");
 
                 b.ToTable("my_task_places");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskSection", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("Id")
+                    .HasName("pk_my_task_sections");
+
+                b.HasIndex("PersonId", "Position")
+                    .HasDatabaseName("ix_my_task_sections_person_id_position");
+
+                b.ToTable("my_task_sections");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>
@@ -4353,6 +4392,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_my_task_places_people_person_id");
 
+                b.HasOne("Hasana.Domain.Tasks.MyTaskSection", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .HasConstraintName("fk_my_task_places_my_task_sections_section_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
                     .WithMany()
                     .HasForeignKey("TaskId")
@@ -4362,7 +4406,21 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Person");
 
+                b.Navigation("Section");
+
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskSection", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_my_task_sections_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.ProjectTag", b =>

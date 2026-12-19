@@ -269,7 +269,7 @@ internal sealed class IntakeService(
             task.Requester is null ? null : PersonSummary.From(task.Requester),
             task.SuggestedAssignee is null ? null : PersonSummary.From(task.SuggestedAssignee),
             task.RequestedDate,
-            isPastTriageTarget, task.PendingTypeName);
+            isPastTriageTarget, task.PendingTypeName, task.IntakeEnteredAt);
 
     private sealed record TaskLoadCounts(long PersonId, int OpenTasks, int DueThisWeek, int InReview);
 
