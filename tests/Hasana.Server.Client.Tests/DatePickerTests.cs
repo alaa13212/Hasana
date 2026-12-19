@@ -147,9 +147,9 @@ public sealed class DatePickerTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Home", "2026-12-06")]
     [InlineData("en", "End", "2026-12-12")]
-    [InlineData("ar", "Home", "2026-12-05")]
-    [InlineData("ar", "End", "2026-12-11")]
-    public void Home_and_End_move_to_the_ends_of_the_week(string code, string key, string day)
+    [InlineData("ar", "Home", "2026-12-06")]
+    [InlineData("ar", "End", "2026-12-12")]
+    public void Home_and_End_move_to_the_ends_of_the_organisations_week_whatever_the_language(string code, string key, string day)
     {
         UseLanguage(code);
         IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);

@@ -126,7 +126,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Serve(new SavedViewSettings { Sort = TaskSort.DueDate });
         Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?sort=-DueDate");
         IRenderedComponent<ProjectPage> page = ShowProject();
-        page.Find("#filter-menu").Click();
+        page.Find("#sort-menu").Click();
 
         page.Find("#task-sort-Position").Change(true);
 
@@ -223,7 +223,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         UseLanguage("en");
         Serve(new SavedViewSettings());
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
-        page.Find("#filter-builder-toggle").Click();
+        page.Find("#sort-menu").Click();
 
         page.Find("#task-sort-DueDate").Change(true);
 
@@ -317,12 +317,13 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         });
 
         IRenderedComponent<MyTasksPage> page = ShowMyTasks();
+        page.Find("#filter-menu").Click();
 
         Assert.Equal(unavailable, page.Find("#filter-0-unavailable").TextContent.Trim());
     }
 
     [Fact]
-    public void A_filter_that_reaches_a_closed_builder_opens_it()
+    public void A_filter_that_reaches_a_closed_builder_leaves_it_closed_and_counts_its_conditions_on_the_button()
     {
         UseLanguage("en");
         IRenderedComponent<FilterBuilder> builder = Render<FilterBuilder>();
@@ -330,7 +331,9 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
 
         builder.Render(parameters => parameters.Add(filter => filter.Text, FilterAddress.Write(LATE)));
 
-        Assert.Single(builder.FindAll("#filter-builder-panel"));
+        Assert.Empty(builder.FindAll("#filter-builder-panel"));
+        Assert.Equal("Filters: 1", builder.Find("#filter-builder-toggle").TextContent.Trim());
+        Assert.Contains("filter-on", builder.Find("#filter-builder-toggle").ClassName, StringComparison.Ordinal);
     }
 
     private void Serve(SavedViewSettings settings, bool canSave = true) => Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),

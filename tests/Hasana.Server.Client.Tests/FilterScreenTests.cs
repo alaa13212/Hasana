@@ -34,8 +34,8 @@ public sealed class FilterScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Waiting on me", "In my team's intake", "Filter builder", "All of these (AND)")]
-    [InlineData("ar", "بانتظاري", "في وارد فريقي", "منشئ عوامل التصفية", "كلها معًا (و)")]
+    [InlineData("en", "Waiting on me", "In my team's intake", "Filter", "All of these (AND)")]
+    [InlineData("ar", "بانتظاري", "في وارد فريقي", "تصفية", "كلها معًا (و)")]
     public void The_search_page_offers_the_ready_made_filters_and_the_builder(string code, string waiting, string intake, string builder, string match)
     {
         UseLanguage(code);
@@ -46,6 +46,9 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Equal(intake, page.Find($"#ready-{ReadyFilter.InMyTeamsIntake}").TextContent);
         Assert.Equal(5, page.FindAll("#ready-filters a").Count);
         Assert.Equal(builder, page.Find("#filter-builder-toggle").TextContent.Trim());
+        Assert.Empty(page.FindAll("#filter-builder-panel"));
+        page.Find("#filter-builder-toggle").Click();
+        page.Find("#filter-add-filter").Click();
         Assert.Equal(match, page.Find("#filter-match-False").GetAttribute("aria-label"));
         AssertFitsAPhone(page);
     }
@@ -63,8 +66,10 @@ public sealed class FilterScreenTests : LocalisedContextBase
         SearchForm sent = Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)));
         Assert.Equal(FilterField.Late, Assert.Single(sent.Where!.Conditions).Field);
         Assert.Equal("true", page.Find($"#ready-{ReadyFilter.Late}").GetAttribute("aria-current"));
-        Assert.Single(page.FindAll("#filter-0"));
         Assert.Single(page.FindAll("#search-empty"));
+        Assert.Empty(page.FindAll("#filter-0"));
+        page.Find("#filter-builder-toggle").Click();
+        Assert.Single(page.FindAll("#filter-0"));
         AssertFitsAPhone(page);
     }
 
@@ -75,7 +80,8 @@ public sealed class FilterScreenTests : LocalisedContextBase
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        page.Find("#filter-add").Click();
+        page.Find("#filter-builder-toggle").Click();
+        page.Find("#filter-add-filter").Click();
         page.Find("#filter-0-field").Change(FieldIndex(page, "Size"));
         page.Find("#filter-0-values-button").Click();
         page.Find("#filter-0-values-Hawk").Change(true);
@@ -143,7 +149,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Equal(5, box.FindAll("#search-panel #ready-filters a").Count);
         Assert.True(box.Find("#search-panel-apply").HasAttribute("disabled"));
 
-        box.Find("#search-filter-add").Click();
+        box.Find("#search-filter-add-filter").Click();
         box.Find("#search-filter-0-value").Change("cape");
         box.Find("#search-panel-apply").Click();
 
@@ -160,7 +166,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
         box.Find("#search-box").Click();
-        box.Find("#search-filter-add").Click();
+        box.Find("#search-filter-add-filter").Click();
         box.Find("#search-filter-0-field").Change(box.FindAll("#search-filter-0-field option").Single(option => option.TextContent == "Status").GetAttribute("value"));
         box.Find("#search-filter-0-values-button").Click();
 

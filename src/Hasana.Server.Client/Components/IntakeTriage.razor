@@ -1,0 +1,211 @@
+@inherits ActingComponentBase
+@using System.Globalization
+@using Hasana.Application.Comments
+@using Hasana.Application.Intake
+@using Hasana.Application.People
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Comments
+@using Hasana.Server.Client.Extensions
+@inject IIntakeService Intake
+@inject ITaskService TaskService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@foreach (IntakeGroup group in Groups)
+{
+    <section @key="group.TeamId" id="@($"intake-team-{group.TeamId}")" class="intake-group">
+        @if (IsTeamNamed || Groups.Count > 1)
+        {
+            <h2 class="intake-group-name"><UserText Text="@group.TeamName"/></h2>
+        }
+        @if (group.Members is { Count: > 0 } members)
+        {
+            <div id="@($"load-team-{group.TeamId}")" class="load-strip" aria-label="@Localizer["MemberLoad"]">
+                @foreach (MemberLoad member in members)
+                {
+                    int room = group.MemberCapacity - member.OpenTasks;
+                    <div @key="member.Member.Id" id="@($"member-load-{group.TeamId}-{member.Member.Id}")" class="load-card">
+                        <div class="load-card-head">
+                            <PersonAvatar PersonId="member.Member.Id" Name="@member.Member.Name" IsSmall="true"/>
+                            <span class="load-card-name"><UserText Text="@member.Member.Name"/></span>
+                            <span class="@($"load-room {(room <= 0 ? "is-full" : null)}")">
+                                @(room <= 0 ? Localizer["LoadFull"] : Localizer["RoomFor", room])
+                            </span>
+                        </div>
+                        <LoadBar Load="member" Capacity="group.MemberCapacity"/>
+                        <p class="load-card-facts">
+                            <span class="member-load-capacity">@Localizer["LoadOpen", member.OpenTasks]</span>
+                            <span class="member-load-due">@Localizer["MemberLoadDueThisWeek", member.DueThisWeek]</span>
+                            <span class="member-load-waiting">@Localizer["LoadToReview", member.ReviewsWaiting]</span>
+                        </p>
+                    </div>
+                }
+            </div>
+            <p class="load-legend">
+                <span><i class="load-swatch is-due"></i>@Localizer["LoadLegendDue"]</span>
+                <span><i class="load-swatch is-open"></i>@Localizer["LoadLegendOpen"]</span>
+                <span><i class="load-swatch is-review"></i>@Localizer["LoadLegendReviews"]</span>
+                <span><i class="load-swatch is-capacity"></i>@Localizer["LoadLegendCapacity", group.MemberCapacity]</span>
+            </p>
+        }
+        @if (group.ToReassign.Count > 0)
+        {
+            <div id="@($"reassign-team-{group.TeamId}")">
+                <h3 class="intake-subheading">@Localizer["ToReassign"]</h3>
+                <div id="@($"reassign-tasks-{group.TeamId}")" class="intake-cards">
+                    @foreach (ReassignmentRow row in group.ToReassign)
+                    {
+                        <article @key="row.Id" id="@($"reassign-task-{row.Id}")" class="@CardClass(row.Id, false)">
+                            <div class="intake-card-head">
+                                <a class="intake-card-name" href="@LinkOf(row.Id)"><UserText Text="@row.Name"/></a>
+                            </div>
+                            <p class="intake-card-meta reassign-assignee">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</p>
+                        </article>
+                    }
+                </div>
+            </div>
+        }
+        @if (group.Tasks.Count == 0 && group.ToReassign.Count == 0)
+        {
+            <p id="@($"intake-tasks-{group.TeamId}")" class="text-muted intake-empty">@EmptyText</p>
+        }
+        else if (group.Tasks.Count > 0)
+        {
+            <div id="@($"intake-tasks-{group.TeamId}")" class="intake-cards">
+                @foreach (IntakeRow row in group.Tasks)
+                {
+                    <article @key="row.Id" id="@($"intake-task-{row.Id}")" class="@CardClass(row.Id, row.IsPastTriageTarget)">
+                        <div class="intake-card-head">
+                            <a class="intake-card-name" href="@LinkOf(row.Id)"><UserText Text="@row.Name"/></a>
+                            <span class="intake-age">@AgeText(row)</span>
+                            @if (row.IsPastTriageTarget)
+                            {
+                                <span class="intake-past-target">@Localizer["PastTriageTarget"]</span>
+                            }
+                        </div>
+                        <p class="intake-card-meta">
+                            @if (row.Requester is { } requester)
+                            {
+                                <PersonAvatar PersonId="requester.Id" Name="@requester.Name" IsSmall="true"/>
+                                <span class="intake-requester">@Localizer.WithUserText("RequestedBy", requester.Name)</span>
+                            }
+                            @if (row.RequestedDate is { } requested)
+                            {
+                                <span class="intake-requested">@Localizer["NeedsItBy", requested.ToShortDate()]</span>
+                            }
+                            @if (row.SuggestedAssignee is { } suggested)
+                            {
+                                <span class="intake-suggested">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>
+                            }
+                        </p>
+                        @if (group.Members is { Count: > 0 } people)
+                        {
+                            AskRequesterForm ask = AskFor(row.Id);
+                            DeclineForm decline = DeclineFor(row.Id);
+                            <div class="intake-card-actions">
+                                <PropertyPicker TValue="long?" Id="@($"intake-assign-{row.Id}")" Label="@Localizer["AssignMember"]" Class="intake-assign"
+                                                Items="AssignChoices(people)" ItemText="id => AssignText(group, id)" Value="null"
+                                                ValueChanged="id => AssignAsync(row.Id, group.TeamId, id)"/>
+                                <FormDialog Id="@($"intake-ask-{row.Id}")" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-ghost btn-sm"
+                                            Model="ask" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="ChangedAsync">
+                                    <TextField Id="@($"intake-question-{row.Id}")" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true"
+                                               @bind-Value="ask.Question"/>
+                                </FormDialog>
+                                <FormDialog Id="@($"intake-decline-{row.Id}")" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm"
+                                            Model="decline" Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="ChangedAsync">
+                                    <TextField Id="@($"intake-decline-reason-{row.Id}")" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true"
+                                               @bind-Value="decline.Reason"/>
+                                </FormDialog>
+                                <a id="@($"intake-more-{row.Id}")" class="btn btn-ghost btn-sm" href="@LinkOf(row.Id)">@Localizer["MergeOrForward"]</a>
+                            </div>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private const int HOURS_IN_DAY = 24;
+
+    private readonly Dictionary<long, AskRequesterForm> _asks = new();
+    private readonly Dictionary<long, DeclineForm> _declines = new();
+
+    /// <summary>The Intakes shown, each with its members' load when the caller may triage it.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<IntakeGroup> Groups { get; set; } = [];
+
+    /// <summary>The address that opens a task beside the cards.</summary>
+    [Parameter, EditorRequired]
+    public Func<long, string> LinkOf { get; set; } = null!;
+
+    /// <summary>The id of the task open beside the cards; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Whether each Intake's team is named above it even when only one shows.</summary>
+    [Parameter]
+    public bool IsTeamNamed { get; set; }
+
+    /// <summary>What an Intake with nothing waiting says.</summary>
+    [Parameter]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The members a request can be assigned to from its card; the picker names no one until one is picked.</summary>
+    private static IReadOnlyList<long?> AssignChoices(IReadOnlyList<MemberLoad> members) => members.Select(member => (long?)member.Member.Id).ToList();
+
+    private string CardClass(long taskId, bool isLate) =>
+        $"intake-card {(taskId == OpenTaskId ? "is-open" : null)} {(isLate ? "is-late" : null)}";
+
+    /// <summary>How long the task has waited in the Intake: hours on its first day, days after.</summary>
+    private string AgeText(IntakeRow row)
+    {
+        if (row.EnteredAt is not { } entered)
+            return Localizer["InIntake"];
+
+        TimeSpan waited = Clock.GetUtcNow() - entered;
+        return waited.TotalHours < HOURS_IN_DAY
+            ? Localizer["IntakeAgeHours", Math.Max(1, (int)waited.TotalHours).ToString(CultureInfo.CurrentCulture)]
+            : Localizer["IntakeAgeDays", ((int)waited.TotalDays).ToString(CultureInfo.CurrentCulture)];
+    }
+
+    private string AssignText(IntakeGroup group, long? personId)
+    {
+        if (personId is null)
+            return Localizer["AssignMember"];
+
+        MemberLoad member = group.Members!.First(load => load.Member.Id == personId);
+        int room = group.MemberCapacity - member.OpenTasks;
+        return room <= 0 ? Localizer["PersonFull", member.Member.Name] : Localizer["PersonRoomFor", member.Member.Name, room];
+    }
+
+    private AskRequesterForm AskFor(long taskId)
+    {
+        if (!_asks.TryGetValue(taskId, out AskRequesterForm? form))
+            _asks[taskId] = form = new AskRequesterForm { TaskId = taskId };
+
+        return form;
+    }
+
+    private DeclineForm DeclineFor(long taskId)
+    {
+        if (!_declines.TryGetValue(taskId, out DeclineForm? form))
+            _declines[taskId] = form = new DeclineForm { TaskId = taskId };
+
+        return form;
+    }
+
+    private Task AssignAsync(long taskId, long teamId, long? personId) =>
+        personId is not { } person
+            ? Task.CompletedTask
+            : ActAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = person, TeamId = teamId }, CancellationToken.None));
+
+    private Task ChangedAsync()
+    {
+        _asks.Clear();
+        _declines.Clear();
+        return OnChanged.InvokeAsync();
+    }
+}

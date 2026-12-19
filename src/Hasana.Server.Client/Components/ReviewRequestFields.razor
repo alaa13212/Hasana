@@ -13,12 +13,17 @@
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
     <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
+        @if (!IsTyped && part.Id is null && KindsOf(part) is { Count: > 1 } kinds)
+        {
+            <OptionField TValue="string" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableType"]" Items="kinds" ItemText="KindText"
+                         Value="@KindOf(part)" ValueChanged="kind => SetKind(part, kind)" ValueExpression="() => _shownKind"/>
+        }
         @if (part.TypeId is null)
         {
             <TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
                        Hint="@(Request.Deliverables.Count > 1 ? null : Localizer["DeliverableNameHint"].Value)" @bind-Value="part.Name"/>
         }
-        @if (part.TypeId is null && part.Id is null)
+        @if (part.TypeId is null && part.Id is null && KindOf(part) == GITHUB_KIND)
         {
             <TextField Id="@($"review-pull-request-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                        Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH"
@@ -76,7 +81,13 @@
 }
 
 @code {
+    private const string PLAIN_KIND = "plain";
+    private const string GITHUB_KIND = "github";
+    private const string TYPE_KIND_PREFIX = "type-";
+
+    private readonly Dictionary<DeliverableForm, string> _kinds = new();
     private WorkingCalendar? _calendar;
+    private string _shownKind = PLAIN_KIND;
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -153,6 +164,55 @@
         part.TeamId = null;
         part.Rule = default;
         part.ApprovalsAsked = null;
+    }
+
+    /// <summary>
+    ///     What a new deliverable can be: plain work named by its Author, one of the Work review types the task offers,
+    ///     or a GitHub pull request while a GitHub App is connected.
+    /// </summary>
+    private IReadOnlyList<string> KindsOf(DeliverableForm part) =>
+    [
+        PLAIN_KIND,
+        .. WorkTypes.Where(type => type.Id == part.TypeId || Request.Deliverables.All(other => other.TypeId != type.Id)).Select(type => $"{TYPE_KIND_PREFIX}{type.Id}"),
+        .. Options.IsGitHubConnected ? new[] { GITHUB_KIND } : [],
+    ];
+
+    private IEnumerable<OfferedReviewType> WorkTypes => (Options.Types ?? []).Where(type => type.Kind == ReviewKind.WorkReview && !type.IsPending);
+
+    private string KindOf(DeliverableForm part) =>
+        part.TypeId is { } typeId ? $"{TYPE_KIND_PREFIX}{typeId}"
+        : _kinds.TryGetValue(part, out string? kind) ? kind
+        : part.IsPullRequest ? GITHUB_KIND
+        : PLAIN_KIND;
+
+    private string KindText(string kind)
+    {
+        if (kind == GITHUB_KIND)
+            return Localizer["PullRequestKind"];
+        if (WorkTypes.FirstOrDefault(type => kind == $"{TYPE_KIND_PREFIX}{type.Id}") is { } type)
+            return type.TeamName is null ? type.Name : Localizer["ReviewTypeOfTeam", type.Name, type.TeamName];
+
+        return Localizer["PlainDeliverable"];
+    }
+
+    /// <summary>Makes the deliverable the kind picked, filling a Review type's defaults or clearing a pull request's address.</summary>
+    private void SetKind(DeliverableForm part, string kind)
+    {
+        _kinds[part] = kind;
+        OfferedReviewType? type = WorkTypes.FirstOrDefault(offered => kind == $"{TYPE_KIND_PREFIX}{offered.Id}");
+        part.TypeId = type?.Id;
+        if (kind != GITHUB_KIND)
+            SetPullRequest(part, string.Empty);
+        if (type is null)
+            return;
+
+        part.Name = string.Empty;
+        part.ReviewerIds = type.ReviewerId is { } reviewerId ? [reviewerId] : [];
+        part.TeamId = type.TeamId;
+        part.Rule = type.Rule;
+        part.ApprovalsAsked = type.ApprovalsAsked;
+        part.DueDate = type.DueDate;
+        Seat(part);
     }
 
     private void SetOptional(DeliverableForm part, bool isOptional)

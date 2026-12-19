@@ -304,7 +304,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
 
         await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.IDEAS)));
 
-        Assert.Contains("in Later", pane.Find("#task-homes").TextContent);
+        Assert.Equal("Later", pane.Find($"#home-section-{DefaultServerAnswers.IDEAS}").TextContent.Trim());
     }
 
     [Theory]

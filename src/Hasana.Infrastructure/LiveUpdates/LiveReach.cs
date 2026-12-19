@@ -288,6 +288,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case MyTaskPlace place:
                 reach.PersonIds.Add(place.PersonId);
                 break;
+            case MyTaskSection section:
+                reach.PersonIds.Add(section.PersonId);
+                break;
             case ReviewReviewer reviewer:
                 reach.PersonIds.Add(reviewer.PersonId);
                 if (reviewer.Deliverable is { Review: { } review })

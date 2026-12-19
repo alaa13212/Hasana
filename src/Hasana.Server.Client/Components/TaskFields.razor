@@ -5,42 +5,44 @@
 @inject ICustomFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Detail.Fields.Count > 0 || Refusal is not null)
+@if (Fields.Count > 0 || Refusal is not null)
 {
-    <PageSection Id="task-fields" Heading="@Localizer["CustomFields"]" HeadingLevel="3" Class="task-fields">
+    <div id="@($"task-fields-{ProjectId}")" class="task-fields" role="group" aria-label="@Localizer["CustomFields"]">
         <RefusalAlert Refusal="Refusal"/>
-        @foreach (TaskFieldView field in Detail.Fields)
+        @foreach (TaskFieldView field in Fields)
         {
             @if (!Detail.CanEdit)
             {
-                <p @key="field.FieldId" class="text-sm"><span class="label">@LabelOf(field)</span> <UserText Text="@ValueText(field)"/></p>
+                <p @key="field.FieldId" class="field-row text-sm"><span class="label">@LabelOf(field)</span> <UserText Text="@ValueText(field)"/></p>
             }
             else if (field.Kind == CustomFieldKind.Dropdown)
             {
-                <OptionPicker TValue="long?" @key="field.FieldId" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" Items="OptionIds(field)"
-                              ItemText="@(optionId => OptionText(field, optionId))" Value="field.OptionId"
-                              ValueChanged="@(optionId => SetAsync(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"
-                              Class="select-sm w-full"/>
+                <div @key="field.FieldId" class="field-row">
+                    <span class="label">@LabelOf(field)</span>
+                    <PropertyPicker TValue="long?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" Items="OptionIds(field)"
+                                    ItemText="@(optionId => OptionText(field, optionId))" Value="field.OptionId"
+                                    ValueChanged="@(optionId => SetAsync(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"/>
+                </div>
             }
             else
             {
                 SetFieldValueForm answer = FormOf(field);
                 <RefusalForm @key="field.FieldId" Id="@($"field-form-{field.FieldId}")" Model="answer" Send="SendAsync" SubmitText="@Localizer["Save"]"
-                             OnAccepted="() => SentAsync(field.FieldId)" IsInline="true">
+                             OnAccepted="() => SentAsync(field.FieldId)" IsInline="true" Class="autosave">
                     <FormSection>
                         @if (field.Kind == CustomFieldKind.Number)
                         {
-                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" IsWhole="false" InputClass="input-sm" @bind-Value="answer.Number"/>
+                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" IsWhole="false" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" @bind-Value="answer.Number"/>
                         }
                         else
                         {
-                            <TextField Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" InputClass="input-sm" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
+                            <TextField Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
                         }
                     </FormSection>
                 </RefusalForm>
             }
         }
-    </PageSection>
+    </div>
 }
 
 @code {
@@ -51,11 +53,17 @@
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
+    /// <summary>The project whose fields are shown, under its row in the task's projects.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    private IReadOnlyList<TaskFieldView> Fields => Detail.Fields.Where(shown => shown.ProjectId == ProjectId).ToList();
+
     private static IReadOnlyList<long?> OptionIds(TaskFieldView field) => [null, .. field.Options.Select(option => (long?)option.Id)];
 
     protected override void OnParametersSet()
     {
-        foreach (TaskFieldView field in Detail.Fields)
+        foreach (TaskFieldView field in Fields)
         {
             SetFieldValueForm form = FormOf(field);
             form.TaskId = Detail.Id;
@@ -76,8 +84,8 @@
         return form;
     }
 
-    /// <summary>The field's name, with its project's when the task's fields come from several.</summary>
-    private string LabelOf(TaskFieldView field) => field.ProjectName is { } project ? Localizer["FieldOfProject", field.Name, project] : field.Name;
+    /// <summary>The field's name; its project's row above it says whose it is.</summary>
+    private static string LabelOf(TaskFieldView field) => field.Name;
 
     private string OptionText(TaskFieldView field, long? optionId) =>
         field.Options.FirstOrDefault(option => option.Id == optionId)?.Name ?? Localizer["FieldNone"];

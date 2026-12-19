@@ -414,20 +414,16 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_reviewed_tasks_checkbox_offers_only_the_statuses_set_by_hand()
+    public void A_reviewed_task_offers_no_way_to_set_its_status_by_hand()
     {
         UseLanguage("en");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InProgress, Review = Review(Deliverable(ReviewOutcome.ChangesRequested)) });
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find($"#pane-check-{TASK}").Click();
-
-        Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
-        Assert.Equal(["To do", "In progress", "Awaiting decision", "Done", "Rejected"],
-            pane.FindAll($"#pane-status-menu-{TASK} button").Select(button => button.TextContent.Trim()));
-        pane.Find("#task-status").Click();
-        Assert.Equal(5, pane.FindAll($"#picker-status-menu-{TASK} button").Count);
+        Assert.Empty(pane.FindAll("#pane-complete"));
+        Assert.Empty(pane.FindAll("#start-task, #stop-task, #task-status"));
+        Assert.Contains("In progress", pane.Find("#task-status-line").TextContent, StringComparison.Ordinal);
     }
 
     [Theory]

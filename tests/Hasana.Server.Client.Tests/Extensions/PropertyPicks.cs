@@ -1,0 +1,24 @@
+using Bunit;
+using Microsoft.AspNetCore.Components;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>Reads and picks the options of a property picker by its button's element id, as a person does by opening it.</summary>
+internal static class PropertyPicks
+{
+    /// <summary>The words of each option of the picker <paramref name="id" />, in order; the picker is left closed.</summary>
+    public static IReadOnlyList<string> OptionsOf<TComponent>(this IRenderedComponent<TComponent> rendered, string id) where TComponent : IComponent
+    {
+        rendered.Find($"#{id}").Click();
+        List<string> words = rendered.FindAll($"#{id}-options .picker-option > span.truncate").Select(option => option.TextContent.Trim()).ToList();
+        rendered.Find($"#{id}").Click();
+        return words;
+    }
+
+    /// <summary>Opens the picker <paramref name="id" /> and picks its option at <paramref name="index" />.</summary>
+    public static void Pick<TComponent>(this IRenderedComponent<TComponent> rendered, string id, int index) where TComponent : IComponent
+    {
+        rendered.Find($"#{id}").Click();
+        rendered.Find($"#{id}-option-{index}").Click();
+    }
+}
