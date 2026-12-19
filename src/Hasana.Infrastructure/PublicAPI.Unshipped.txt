@@ -1,3 +1,5 @@
 #nullable enable
 Hasana.Infrastructure.DependencyInjection.ServiceCollectionExtensions
 static Hasana.Infrastructure.DependencyInjection.ServiceCollectionExtensions.AddInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, bool shouldRunJobs) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Hasana.Infrastructure.Projects.IProjectDecisionsReader
+Hasana.Infrastructure.Projects.IProjectDecisionsReader.ReadAsync(Hasana.Application.Decisions.ProjectDecisionsQuery! query, int count, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Hasana.Application.Decisions.ProjectDecision!>!>!

@@ -16,7 +16,8 @@
             <ProjectBacklogHealth ProjectId="ProjectId" Health="health" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         }
         <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
-        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="rounded-box border border-base-300 bg-base-100 p-4 order-7 lg:order-none"/>
+        <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="rounded-box border border-base-300 bg-base-100 p-4 order-7 lg:order-none"/>
+        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="rounded-box border border-base-300 bg-base-100 p-4 order-8 lg:order-none"/>
     </div>
     <div class="contents lg:flex lg:flex-col lg:gap-4">
         <ProjectOwner ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-2 lg:order-none"/>
@@ -55,6 +56,10 @@
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
+
+    /// <summary>Runs with the id of a task to open.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
 
     /// <summary>Runs after a change, so the page reads the Overview again.</summary>
     [Parameter]

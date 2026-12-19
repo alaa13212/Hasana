@@ -1,0 +1,132 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Decisions
+@using Hasana.Application.Projects
+@using Hasana.Application.Search
+@using Hasana.Application.Tasks
+@inject IProjectDecisionsService Decisions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="project-decisions" class="flex flex-col gap-3">
+    <button id="decisions-filter-chip" type="button" class="@($"btn btn-sm self-start sm:hidden {(FilterCount > 0 ? "btn-active filter-on" : "btn-ghost")}")"
+            aria-expanded="@(_isFilterOpen ? "true" : "false")" aria-controls="decisions-filters" @onclick="() => _isFilterOpen = !_isFilterOpen">
+        <Icon Name="IconName.Filter" Class="size-4"/>
+        @(FilterCount == 0 ? Localizer["DecisionsFilter"] : Localizer["DecisionsFilterCount", FilterCount])
+    </button>
+    <div id="decisions-filters" class="@($"{(_isFilterOpen ? "flex" : "hidden")} flex-col gap-2 sm:flex sm:flex-row sm:flex-wrap sm:items-center")">
+        <input id="decisions-text" type="search" class="input input-sm w-full sm:w-64" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
+               placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
+        <OptionPicker TValue="long?" Id="decisions-decider" Class="select-sm w-full sm:w-auto" Label="@Localizer["DecisionsDecider"]" IsLabelHidden="true" Items="DeciderIds"
+                      ItemText="DeciderText" Value="_query.DeciderId" ValueChanged="DeciderAsync"/>
+        <input id="decisions-source" type="search" class="input input-sm w-full sm:w-56" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Source"
+               placeholder="@Localizer["DecisionsSource"]" aria-label="@Localizer["DecisionsSource"]" @oninput="args => SourceAsync(args.Value)"/>
+    </div>
+
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_shown is not { } shown)
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+    else if (shown.Items.Count == 0)
+    {
+        <p id="decisions-empty" class="text-muted">@Localizer[FilterCount > 0 ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]</p>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="decision-table table">
+                <thead>
+                    <tr>
+                        <th>@Localizer["DecisionsWhat"]</th>
+                        <th>@Localizer["DecisionsDecider"]</th>
+                        <th>@Localizer["DecisionsDate"]</th>
+                        <th>@Localizer["DecisionsSource"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (ProjectDecision decision in shown.Items)
+                    {
+                        <tr @key="decision.RequestId" id="@($"project-decision-{decision.RequestId}")">
+                            <td class="decision-what"><ProjectDecisionWhat Decision="decision"/></td>
+                            <td><UserText Text="@decision.Decider.Name"/></td>
+                            <td class="whitespace-nowrap"><RelativeTime At="decision.DecidedAt"/></td>
+                            <td>
+                                <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
+                                    <UserText Text="@decision.TaskName"/>
+                                </button>
+                            </td>
+                            <td><DecisionTag Outcome="decision.Outcome"/></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (shown.HasMore)
+        {
+            <button id="decisions-more" type="button" class="btn btn-ghost btn-sm self-start" @onclick="MoreAsync">@Localizer["DecisionsShowMore"]</button>
+        }
+    }
+</div>
+
+@code {
+    private readonly ProjectDecisionsQuery _query = new();
+    private ProjectDecisions? _shown;
+    private bool _isFilterOpen;
+
+    /// <summary>The id of the project whose Decisions show.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The project as the page last read it; each new reading reads the Decisions again.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs with the id of a task to open.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
+
+    private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        _query.ProjectId = ProjectId;
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _shown = await Decisions.GetAsync(_query, cancellationToken);
+
+    private string DeciderText(long? personId) => _shown?.Deciders.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["DecisionsAnyDecider"];
+
+    private Task TextAsync(object? typed)
+    {
+        _query.Text = typed?.ToString() ?? string.Empty;
+        return FilterAsync();
+    }
+
+    private Task SourceAsync(object? typed)
+    {
+        _query.Source = typed?.ToString() ?? string.Empty;
+        return FilterAsync();
+    }
+
+    private Task DeciderAsync(long? personId)
+    {
+        _query.DeciderId = personId;
+        return FilterAsync();
+    }
+
+    private Task FilterAsync()
+    {
+        _query.Pages = 1;
+        return LoadAsync();
+    }
+
+    private Task MoreAsync()
+    {
+        _query.Pages++;
+        return LoadAsync();
+    }
+}

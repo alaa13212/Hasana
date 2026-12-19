@@ -5157,4 +5157,52 @@
   <data name="BacklogHealthCompletedCount" xml:space="preserve">
     <value>{0} in {1} days</value>
   </data>
+  <data name="ViewDecisions" xml:space="preserve">
+    <value>Decisions</value>
+  </data>
+  <data name="ProjectDecisionsHeading" xml:space="preserve">
+    <value>Decisions</value>
+  </data>
+  <data name="NoProjectDecisions" xml:space="preserve">
+    <value>No decisions yet.</value>
+  </data>
+  <data name="NoDecisionsMatchFilter" xml:space="preserve">
+    <value>No decisions match the filters.</value>
+  </data>
+  <data name="AllDecisions" xml:space="preserve">
+    <value>All decisions</value>
+  </data>
+  <data name="DecisionsFilter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="DecisionsFilterCount" xml:space="preserve">
+    <value>Filter ({0})</value>
+  </data>
+  <data name="DecisionsSearchText" xml:space="preserve">
+    <value>Search what and why</value>
+  </data>
+  <data name="DecisionsDecider" xml:space="preserve">
+    <value>Decider</value>
+  </data>
+  <data name="DecisionsAnyDecider" xml:space="preserve">
+    <value>Any decider</value>
+  </data>
+  <data name="DecisionsSource" xml:space="preserve">
+    <value>Source task</value>
+  </data>
+  <data name="DecisionsWhat" xml:space="preserve">
+    <value>What</value>
+  </data>
+  <data name="DecisionsDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="DecisionTagPicked" xml:space="preserve">
+    <value>Picked</value>
+  </data>
+  <data name="DecisionTagDeclined" xml:space="preserve">
+    <value>Declined</value>
+  </data>
+  <data name="DecisionsShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
 </root>

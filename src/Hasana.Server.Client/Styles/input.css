@@ -1308,6 +1308,52 @@
         text-decoration: underline;
     }
 
+    .decision-table .link {
+        text-decoration: none;
+    }
+
+    .decision-table .link:hover {
+        text-decoration: underline;
+    }
+
+    .decision-table .decision-what {
+        min-inline-size: 11rem;
+    }
+
+    @media (width < 40rem) {
+        .decision-table thead {
+            display: none;
+        }
+
+        .decision-table,
+        .decision-table tbody {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .decision-table tr {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.25rem 0.75rem;
+            padding: 0.75rem;
+            border: 1px solid var(--color-base-300);
+            border-radius: var(--radius-box);
+            background: var(--color-base-100);
+        }
+
+        .decision-table td {
+            padding: 0;
+            border: 0;
+        }
+
+        .decision-table .decision-what {
+            inline-size: 100%;
+            min-inline-size: 0;
+        }
+    }
+
     /* The mark of something new, whose word only screen readers get. */
     .badge.new-dot {
         inline-size: 0.55rem;

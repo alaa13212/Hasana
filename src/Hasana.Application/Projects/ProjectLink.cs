@@ -15,6 +15,9 @@ public static class ProjectLink
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Overview tab.</summary>
     public const string OVERVIEW_VIEW = "overview";
 
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
+    public const string DECISIONS_VIEW = "decisions";
+
     /// <summary>The query name that opens a task's pane on a project's page.</summary>
     public const string TASK_QUERY = "task";
 
@@ -44,6 +47,9 @@ public static class ProjectLink
 
     /// <summary>The path of a project's Overview tab with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string OverviewTaskPathOf(long projectId, long taskId) => $"{OverviewPathOf(projectId)}&{TASK_QUERY}={taskId}";
+
+    /// <summary>The path of a project's page showing its Decisions tab.</summary>
+    public static string DecisionsPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={DECISIONS_VIEW}";
 
     /// <summary>The path of the page that composes a new Status update of a project.</summary>
     public static string NewStatusUpdatePathOf(long projectId) => $"{PathOf(projectId)}/{STATUS_UPDATES_SEGMENT}/{NEW_SEGMENT}";

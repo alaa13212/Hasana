@@ -1,0 +1,27 @@
+@using Hasana.Application.Decisions
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex min-w-0 flex-col gap-0.5 wrap-break-word">
+    <span class="text-muted text-sm"><UserText Text="@Decision.Question"/></span>
+    <span class="font-medium">
+        @if (Decision.Outcome == DecisionOutcome.Declined)
+        {
+            @Localizer["ProposalDeclined"]
+        }
+        else
+        {
+            <UserText Text="@Decision.Picked" IsBlock="true"/>
+        }
+    </span>
+    @if (Decision.Comment.Length > 0)
+    {
+        <span class="text-sm"><UserText Text="@Decision.Comment" IsBlock="true"/></span>
+    }
+</div>
+
+@code {
+    /// <summary>The Decision whose question, outcome and comment show.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDecision Decision { get; set; } = null!;
+}
