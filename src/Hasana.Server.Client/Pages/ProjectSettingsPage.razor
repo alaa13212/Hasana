@@ -30,8 +30,8 @@ else
         <RefusalAlert Refusal="Refusal"/>
 
         <ReviewRulesSection @key="@($"rules-{ProjectId}")" ProjectId="ProjectId" TeamName="@settings.TeamName"/>
-        <ProjectFields @key="@($"fields-{ProjectId}")" ProjectId="ProjectId" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
-        <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
+        <ProjectFields @key="@($"fields-{ProjectId}")" ProjectId="ProjectId" Settings="settings"/>
+        <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId" Settings="settings"/>
 
         <PageSection Id="project-visibility-section" Heading="@Localizer["ProjectVisibility"]">
             @if (settings.CanEdit)
@@ -45,6 +45,11 @@ else
                 <SettingNote Id="project-visibility-note" Key="ProjectChangeNote" TeamName="@settings.TeamName"/>
             }
         </PageSection>
+
+        @if (settings.Visibility == ProjectVisibility.Private)
+        {
+            <ProjectMembers ProjectId="ProjectId" CanEdit="settings.CanEdit"/>
+        }
 
         <PageSection Id="delete-project-section" Heading="@Localizer["DeleteProject"]">
             @if (settings.CanDelete)

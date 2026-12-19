@@ -77,8 +77,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
-        return new ProjectSettings(project.Id, project.Name, project.TeamId, project.Team.Name, project.Visibility,
-            await access.CanWorkAsync(project.TeamId, cancellationToken), await deletionRights.MayDeleteProjectAsync(project, cancellationToken));
+        return ProjectSettings.From(project, new ProjectRights(await access.CanWorkAsync(project.TeamId, cancellationToken), await deletionRights.MayDeleteProjectAsync(project, cancellationToken)));
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)

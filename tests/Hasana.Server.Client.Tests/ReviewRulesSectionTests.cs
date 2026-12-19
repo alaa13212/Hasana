@@ -61,7 +61,7 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
 
         Assert.NotEmpty(section.FindAll("#review-rules li"));
         Assert.Empty(section.FindAll("#edit-review-rules-open"));
-        Assert.Equal("Only the leads of Art can change this.", section.Find("#review-rules-note").TextContent);
+        Assert.Equal("Only the leads of Art, or of a team above it, can change this.", section.Find("#review-rules-note").TextContent);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
         Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
             new ProjectReviewRules(true, false, [], false));
 
-        Assert.Equal("يستطيع تغيير هذا قادة Art فقط.", Show().Find("#review-rules-note").TextContent);
+        Assert.Equal("يستطيع تغيير هذا قادة Art أو قادة أي فريق أعلى منه فقط.", Show().Find("#review-rules-note").TextContent);
     }
 
     [Fact]

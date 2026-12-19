@@ -64,6 +64,7 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
 
         Assert.Equal(note, list.Find("#project-fields-note").TextContent);
         Assert.Equal(["Notes", "Size"], list.FindAll("#project-fields li bdi").Select(name => name.TextContent));
+        Assert.Empty(list.FindAll("#fields-off-list"));
         Assert.Empty(list.FindAll("#new-field-open, #copy-field-open, #field-handle-1, #edit-field-1-open, #unlist-field-1, #relist-field-4"));
         Assert.Empty(Server.CallsTo<ICustomFieldService>(service => service.GetCloneableFieldsAsync(0, default)));
     }
@@ -217,5 +218,5 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
     }
 
     private IRenderedComponent<ProjectFields> Show(bool canEdit = true) =>
-        Render<ProjectFields>(parameters => parameters.Add(fields => fields.ProjectId, 5).Add(fields => fields.CanEdit, canEdit).Add(fields => fields.TeamName, "Art"));
+        Render<ProjectFields>(parameters => parameters.Add(fields => fields.ProjectId, 5).Add(fields => fields.Settings, DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", CanEdit = canEdit }));
 }

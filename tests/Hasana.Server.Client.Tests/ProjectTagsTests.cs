@@ -134,5 +134,5 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     }
 
     private IRenderedComponent<ProjectTags> Show(bool canEdit = true) =>
-        Render<ProjectTags>(parameters => parameters.Add(tags => tags.ProjectId, 5).Add(tags => tags.CanEdit, canEdit).Add(tags => tags.TeamName, "Art"));
+        Render<ProjectTags>(parameters => parameters.Add(tags => tags.ProjectId, 5).Add(tags => tags.Settings, DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", CanEdit = canEdit }));
 }

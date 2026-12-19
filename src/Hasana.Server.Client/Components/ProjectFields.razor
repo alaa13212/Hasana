@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using System.Text.Json
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
@@ -36,10 +37,7 @@
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
-        @if (!CanEdit)
-        {
-            <SettingNote Id="project-fields-note" Key="ProjectChangeNote" TeamName="@TeamName"/>
-        }
+        <ProjectChangeNote Id="project-fields-note" Settings="Settings"/>
         <div id="field-drag" @ref="_root" data-drag-by-handle>
             <ul id="project-fields" class="list list-plain" data-drop-list>
                 @foreach (CustomFieldSummary field in Listed)
@@ -78,7 +76,7 @@
         {
             <p class="text-muted">@Localizer["NoProjectFields"]</p>
         }
-        @if (Unlisted.Any())
+        @if (CanEdit && Unlisted.Any())
         {
             <PageSection Id="fields-off-list" Heading="@Localizer["FieldsOffList"]" HeadingLevel="3">
                 <ItemList TItem="CustomFieldSummary" Id="unlisted-fields" Items="Unlisted.ToList()" IsPlain="true" EmptyText="@Localizer["NoProjectFields"]">
@@ -111,13 +109,11 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>Whether the person may change the fields; otherwise the list is read only and says who may.</summary>
+    /// <summary>The project's settings: whether the person may change its fields and the team that owns it.</summary>
     [Parameter, EditorRequired]
-    public bool CanEdit { get; set; }
+    public ProjectSettings Settings { get; set; } = null!;
 
-    /// <summary>The name of the team that owns the project, which the note for a read-only list names.</summary>
-    [Parameter, EditorRequired]
-    public string TeamName { get; set; } = string.Empty;
+    private bool CanEdit => Settings.CanEdit;
 
     private IEnumerable<CustomFieldSummary> Listed => _fields.Where(item => item.IsListed);
 

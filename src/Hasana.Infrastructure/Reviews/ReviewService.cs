@@ -334,7 +334,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, personId, cancellationToken);
         IEnumerable<long> defaults = offered.Select(type => type.ReviewerId).OfType<long>();
         List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
-        return new ReviewRequestOptions(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered);
+        bool isGitHubConnected = await db.GitHubConnections.AnyAsync(cancellationToken);
+        return new ReviewRequestOptions(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered, isGitHubConnected);
     }
 
     public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken)

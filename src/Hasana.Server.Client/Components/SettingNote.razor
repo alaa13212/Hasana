@@ -4,9 +4,9 @@
 <p id="@Id" class="text-muted text-sm">@Localizer.WithUserText(Key, TeamName)</p>
 
 @code {
-    /// <summary>The element id of the note; null for none.</summary>
-    [Parameter]
-    public string? Id { get; set; }
+    /// <summary>The element id of the note.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
 
     /// <summary>The key of the words that say who may change the setting; they name the owning team where they place <c>{0}</c>.</summary>
     [Parameter, EditorRequired]

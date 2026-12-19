@@ -2671,10 +2671,10 @@
     <value>يستطيع تغيير هذا العاملون على مشاريع {0} فقط.</value>
   </data>
   <data name="ReviewRulesChangeNote" xml:space="preserve">
-    <value>يستطيع تغيير هذا قادة {0} فقط.</value>
+    <value>يستطيع تغيير هذا قادة {0} أو قادة أي فريق أعلى منه فقط.</value>
   </data>
   <data name="DeleteProjectChangeNote" xml:space="preserve">
-    <value>يستطيع حذف هذا المشروع قادة {0} ومديرو مساحة العمل فقط.</value>
+    <value>يستطيع حذف هذا المشروع قادة {0} وقادة أي فريق أعلى منه ومديرو مساحة العمل فقط.</value>
   </data>
   <data name="DeletedItems" xml:space="preserve">
     <value>العناصر المحذوفة</value>
@@ -3499,10 +3499,10 @@
     <value>بانتظار الآخرين</value>
   </data>
   <data name="FilterBuilder" xml:space="preserve">
-    <value>منشئ عوامل التصفية</value>
+    <value>تصفية</value>
   </data>
   <data name="FilterBuilderCount" xml:space="preserve">
-    <value>منشئ عوامل التصفية ({0})</value>
+    <value>عوامل التصفية: {0}</value>
   </data>
   <data name="FilterClear" xml:space="preserve">
     <value>مسح التصفية</value>
@@ -4214,5 +4214,161 @@
   </data>
   <data name="AsanaCloseMessage" xml:space="preserve">
     <value>سيُحذف رمز Asana وينتهي الاستيراد نهائيًا. لن يُستورد شيء بعده ولن يتغير شيء، ولا يمكن التراجع عن ذلك. ويمكن تنزيل ما جُلب وحذفه.</value>
+  </data>
+  <data name="ProjectSettings" xml:space="preserve">
+    <value>إعدادات المشروع</value>
+  </data>
+  <data name="GreetingMorning" xml:space="preserve">
+    <value>صباح الخير، {0}</value>
+  </data>
+  <data name="GreetingAfternoon" xml:space="preserve">
+    <value>مساء الخير، {0}</value>
+  </data>
+  <data name="GreetingEvening" xml:space="preserve">
+    <value>مساء الخير، {0}</value>
+  </data>
+  <data name="MarkComplete" xml:space="preserve">
+    <value>تحديد كمكتملة</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>مكتملة</value>
+  </data>
+  <data name="CopyTaskLink" xml:space="preserve">
+    <value>نسخ رابط المهمة</value>
+  </data>
+  <data name="MarkInProgress" xml:space="preserve">
+    <value>تحديد كقيد التنفيذ</value>
+  </data>
+  <data name="MarkNotStarted" xml:space="preserve">
+    <value>تحديد كغير مبدوءة</value>
+  </data>
+  <data name="WasDate" xml:space="preserve">
+    <value>كان {0}</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>لا يوجد تاريخ مطلوب</value>
+  </data>
+  <data name="AddNew" xml:space="preserve">
+    <value>إضافة جديد</value>
+  </data>
+  <data name="DeliverableType" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="PullRequestKind" xml:space="preserve">
+    <value>طلب دمج على GitHub</value>
+  </data>
+  <data name="PlainDeliverable" xml:space="preserve">
+    <value>عمل آخر</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>عوامل التصفية</value>
+  </data>
+  <data name="AllFilters" xml:space="preserve">
+    <value>كل عوامل التصفية</value>
+  </data>
+  <data name="AddFilter" xml:space="preserve">
+    <value>إضافة عامل تصفية</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>ترتيب</value>
+  </data>
+  <data name="SortedBy" xml:space="preserve">
+    <value>الترتيب: {0}</value>
+  </data>
+  <data name="LoadFull" xml:space="preserve">
+    <value>ممتلئ</value>
+  </data>
+  <data name="RoomFor" xml:space="preserve">
+    <value>متسع لـ {0}</value>
+  </data>
+  <data name="LoadOpen" xml:space="preserve">
+    <value>{0} مفتوحة</value>
+  </data>
+  <data name="LoadToReview" xml:space="preserve">
+    <value>{0} للمراجعة</value>
+  </data>
+  <data name="LoadLegendDue" xml:space="preserve">
+    <value>مستحقة هذا الأسبوع</value>
+  </data>
+  <data name="LoadLegendOpen" xml:space="preserve">
+    <value>عمل مفتوح آخر</value>
+  </data>
+  <data name="LoadLegendReviews" xml:space="preserve">
+    <value>مراجعات بانتظارهم</value>
+  </data>
+  <data name="LoadLegendCapacity" xml:space="preserve">
+    <value>السعة، {0} مهام مفتوحة</value>
+  </data>
+  <data name="NeedsItBy" xml:space="preserve">
+    <value>يحتاجها بحلول {0}</value>
+  </data>
+  <data name="AssignMember" xml:space="preserve">
+    <value>إسناد إلى عضو</value>
+  </data>
+  <data name="PersonFull" xml:space="preserve">
+    <value>{0} (ممتلئ)</value>
+  </data>
+  <data name="PersonRoomFor" xml:space="preserve">
+    <value>{0} (متسع لـ {1})</value>
+  </data>
+  <data name="MergeOrForward" xml:space="preserve">
+    <value>دمج أو تحويل</value>
+  </data>
+  <data name="InIntake" xml:space="preserve">
+    <value>في الوارد</value>
+  </data>
+  <data name="IntakeAgeHours" xml:space="preserve">
+    <value>{0} ساعة في الوارد</value>
+  </data>
+  <data name="IntakeAgeDays" xml:space="preserve">
+    <value>{0} يوم في الوارد</value>
+  </data>
+  <data name="IntakeOf" xml:space="preserve">
+    <value>وارد {0}</value>
+  </data>
+  <data name="IntakeIntro" xml:space="preserve">
+    <value>طلبات تنتظر من يتولاها في الفريق.</value>
+  </data>
+  <data name="InboxViewAll" xml:space="preserve">
+    <value>الكل</value>
+  </data>
+  <data name="InboxViewIntake" xml:space="preserve">
+    <value>الوارد</value>
+  </data>
+  <data name="IntakeWaitingCount" xml:space="preserve">
+    <value>{0} في الوارد</value>
+  </data>
+  <data name="ShowQueue" xml:space="preserve">
+    <value>عرض</value>
+  </data>
+  <data name="SnoozedItems" xml:space="preserve">
+    <value>المؤجلة</value>
+  </data>
+  <data name="ArchivedItems" xml:space="preserve">
+    <value>المؤرشفة</value>
+  </data>
+  <data name="QuickFilters" xml:space="preserve">
+    <value>تصفية سريعة</value>
+  </data>
+  <data name="QuickFilterLate" xml:space="preserve">
+    <value>متأخرة</value>
+  </data>
+  <data name="QuickFilterDueThisWeek" xml:space="preserve">
+    <value>مستحقة هذا الأسبوع</value>
+  </data>
+  <data name="QuickFilterDueNextWeek" xml:space="preserve">
+    <value>مستحقة الأسبوع القادم</value>
+  </data>
+  <data name="DropTasksHere" xml:space="preserve">
+    <value>اسحب المهام إلى هنا لتبقى في هذا القسم</value>
+  </data>
+  <data name="WaitingOnOthers" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
+  <data name="EmptyField" xml:space="preserve">
+    <value>فارغ</value>
+  </data>
+  <data name="ShowProjectFields" xml:space="preserve">
+    <value>إظهار حقول {0}</value>
   </data>
 </root>

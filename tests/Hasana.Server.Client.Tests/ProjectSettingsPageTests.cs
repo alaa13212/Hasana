@@ -65,8 +65,8 @@ public sealed class ProjectSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Private", "Only people who work on Art's projects can change this.", "Only the leads of Art and workspace admins can delete this project.")]
-    [InlineData("ar", "خاص", "يستطيع تغيير هذا العاملون على مشاريع Art فقط.", "يستطيع حذف هذا المشروع قادة Art ومديرو مساحة العمل فقط.")]
+    [InlineData("en", "Private", "Only people who work on Art's projects can change this.", "Only the leads of Art, the leads of a team above it and workspace admins can delete this project.")]
+    [InlineData("ar", "خاص", "يستطيع تغيير هذا العاملون على مشاريع Art فقط.", "يستطيع حذف هذا المشروع قادة Art وقادة أي فريق أعلى منه ومديرو مساحة العمل فقط.")]
     public void A_reader_who_may_change_nothing_sees_each_part_read_only_with_who_may_change_it(string code, string visibility, string changeNote, string deleteNote)
     {
         UseLanguage(code);

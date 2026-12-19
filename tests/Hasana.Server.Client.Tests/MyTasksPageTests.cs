@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.SignIn;
@@ -29,6 +30,8 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         [new MyTaskRow(new TaskRow(31, "Block the shot", WorkStatus.Done, 0), null, true)]);
 
     private readonly StubBrowserDragging _dragging = new();
+
+    private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
     public MyTasksPageTests()
     {
@@ -69,8 +72,81 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Equal(3, page.FindAll("p.text-muted").Count);
-        Assert.False(_dragging.IsDragging);
+        Assert.Equal(2, page.FindAll("p.text-muted").Count);
+        Assert.Single(page.FindAll("#your-move-tasks > li.list-empty"));
+        Assert.True(_dragging.IsDragging);
+    }
+
+    [Fact]
+    public async Task Dragging_a_task_into_a_section_of_ones_own_sends_the_section_and_the_task_it_goes_before()
+    {
+        UseLanguage("en");
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE with
+        {
+            Sections = [new MyTaskSectionView(5, "Later", [new MyTaskRow(new TaskRow(14, "Light the set", WorkStatus.ToDo, 0), null, true)])],
+        });
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal("Later", page.Find("#my-section-5 h2").TextContent.Trim());
+        Assert.Equal("5", page.Find("#my-section-tasks-5").GetAttribute("data-section-id"));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(11, 5, 1)));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(13, 5, 2)));
+
+        Assert.Equal([(11L, (long?)5, (long?)14), (13L, 5, null)],
+            Server.Sent<IMyWorkService, MoveMyTaskForm>(service => service.MoveAsync(default!, default)).Select(form => (form.TaskId, form.SectionId, form.BeforeTaskId)));
+    }
+
+    [Fact]
+    public void An_empty_section_of_ones_own_still_takes_dropped_tasks_and_can_be_removed()
+    {
+        UseLanguage("en");
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE with { Sections = [new MyTaskSectionView(5, "Later", [])] });
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal("Drag tasks here to keep them in this section", page.Find("#my-section-tasks-5 > li.list-empty").TextContent.Trim());
+        page.Find("#my-section-remove-5").Click();
+
+        Assert.Equal([5L], Server.Sent<IMyWorkService, long>(service => service.RemoveSectionAsync(default, default)));
+    }
+
+    [Fact]
+    public void Adding_a_section_sends_its_name()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        page.Find("#add-my-section-name").Change("Next sprint");
+        page.Find("#add-my-section-form").Submit();
+
+        Assert.Equal(["Next sprint"], Server.Sent<IMyWorkService, NewMyTaskSectionForm>(service => service.AddSectionAsync(default!, default)).Select(form => form.Name));
+    }
+
+    [Fact]
+    public void The_board_shows_a_column_per_group_and_only_ones_own_groups_take_drops()
+    {
+        UseLanguage("en");
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE with { Sections = [new MyTaskSectionView(5, "Later", [])] });
+        Navigation.NavigateTo("/my-tasks?view=board");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal(["my-column-your-move", "my-column-section-5", "my-column-waiting", "my-column-completed"], page.FindAll(".board-column").Select(column => column.Id));
+        Assert.Equal(["my-column-cards-your-move", "my-column-cards-section-5"], page.FindAll("[data-drop-list]").Select(list => list.Id));
+        Assert.Equal(["my-card-11", "my-card-12", "my-card-13"], page.FindAll("#my-column-cards-your-move > article").Select(card => card.Id));
+    }
+
+    [Fact]
+    public void A_quick_filter_writes_its_filter_into_the_address_and_a_second_click_clears_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        page.Find("#filter-menu").Click();
+        page.Find("#quick-Late").Click();
+        Assert.Contains("filter=", Navigation.Uri);
+
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#quick-Late").GetAttribute("aria-pressed")));
+        page.Find("#quick-Late").Click();
+        Assert.DoesNotContain("filter=", Navigation.Uri);
     }
 
     [Fact]
@@ -119,7 +195,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
         await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.MyWork, ME)));
 
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#your-move-tasks > li")));
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#your-move-tasks > li[data-drag-id]")));
     }
 
     private IRenderedComponent<MyTasksPage> Show()

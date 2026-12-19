@@ -50,20 +50,21 @@ else
 
             <RefusalAlert Refusal="Refusal"/>
 
-            @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
-            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                           Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
-                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                   OnGroupDone="GroupDone"
-                                   OnSort="SortAsync" OnSortDescending="SortDescendingAsync"/>
-            </FilterBuilder>
-
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
                     <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
                     <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
                 </div>
-                <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                <div class="view-tools">
+                    <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                    @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
+                    <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                                   Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
+                        <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                           OnGroupDone="GroupDone"/>
+                    </FilterBuilder>
+                    <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                </div>
             </div>
 
             @if (IsBoard)
@@ -77,10 +78,6 @@ else
                           OnStatus="change => SetStatusAsync(change.Task, change.Status)" OnChanged="ReloadAsync"/>
             }
 
-            @if (detail.Visibility == ProjectVisibility.Private)
-            {
-                <ProjectMembers ProjectId="ProjectId" CanEdit="detail.CanEdit"/>
-            }
         </ChildContent>
         <Pane>
             @if (_openTaskId is { } taskId)
@@ -97,7 +94,6 @@ else
     public const string ROUTE = "/projects/{ProjectId:long}";
 
     private ProjectDetail? _detail;
-    private bool _isMenuOpen;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -108,6 +104,7 @@ else
     private long? _namedTaskId;
     private bool _isNameSelected;
     private int _paneKey;
+    private bool _isMenuOpen;
     private long _shownProjectId;
 
     /// <summary>The id of the project the page shows.</summary>

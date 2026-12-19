@@ -68,6 +68,35 @@ public sealed class ProjectTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task The_settings_offer_a_change_of_fields_tags_and_visibility_to_exactly_those_the_server_lets_make_it()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Farouk", (art, TeamRole.Lead));
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        TestWorkspace.Member guest = await workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Guest));
+        long project = await mona.CreateProjectAsync("Spring release", art);
+
+        foreach (TestWorkspace.Member person in new[] { lead, mona, guest, workspace.Admin })
+        {
+            bool isOffered = (await person.Projects.GetProjectSettingsAsync(project, Ct)).CanEdit;
+            Func<Task>[] changes =
+            [
+                () => person.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = project, Name = $"Field of {person.Id}" }, Ct),
+                () => person.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = project, Name = $"Tag of {person.Id}" }, Ct),
+                () => person.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Public }, Ct),
+            ];
+            foreach (Func<Task> change in changes)
+            {
+                if (isOffered)
+                    await change();
+                else
+                    await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, change);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Guests_outsiders_and_admins_with_no_role_in_the_team_create_no_project_there()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);

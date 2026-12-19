@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
@@ -18,10 +19,7 @@
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
-        @if (!CanEdit)
-        {
-            <SettingNote Id="project-tags-note" Key="ProjectChangeNote" TeamName="@TeamName"/>
-        }
+        <ProjectChangeNote Id="project-tags-note" Settings="Settings"/>
         <ItemList TItem="ProjectTagView" Id="project-tags" Items="_tags" IsPlain="true" EmptyText="@Localizer["NoProjectTags"]">
             <ItemTemplate Context="tag">
                 @{ EditTagForm edit = EditOf(tag.Id); }
@@ -56,13 +54,11 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>Whether the person may change the tags; otherwise the list is read only and says who may.</summary>
+    /// <summary>The project's settings: whether the person may change its tags and the team that owns it.</summary>
     [Parameter, EditorRequired]
-    public bool CanEdit { get; set; }
+    public ProjectSettings Settings { get; set; } = null!;
 
-    /// <summary>The name of the team that owns the project, which the note for a read-only list names.</summary>
-    [Parameter, EditorRequired]
-    public string TeamName { get; set; } = string.Empty;
+    private bool CanEdit => Settings.CanEdit;
 
     protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.ProjectTags, ProjectId)];
 

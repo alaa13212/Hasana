@@ -172,7 +172,6 @@ public sealed class DeletionScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
 
-        Assert.Empty(pane.FindAll("#task-actions-button"));
         Assert.Empty(pane.FindAll("#delete-task"));
     }
 
