@@ -5058,4 +5058,85 @@
   <data name="RefusalStatusUpdateTextTooLong" xml:space="preserve">
     <value>That text is too long.</value>
   </data>
+  <data name="StatusUpdates" xml:space="preserve">
+    <value>Status updates</value>
+  </data>
+  <data name="NewStatusUpdate" xml:space="preserve">
+    <value>New status update</value>
+  </data>
+  <data name="EditStatusUpdate" xml:space="preserve">
+    <value>Edit status update</value>
+  </data>
+  <data name="PostStatusUpdate" xml:space="preserve">
+    <value>Post update</value>
+  </data>
+  <data name="NoStatusUpdates" xml:space="preserve">
+    <value>No status updates yet.</value>
+  </data>
+  <data name="EarlierStatusUpdates" xml:space="preserve">
+    <value>Earlier updates</value>
+  </data>
+  <data name="StatusUpdateNotFound" xml:space="preserve">
+    <value>Status update not found</value>
+  </data>
+  <data name="StatusUpdateValueLabel" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="StatusUpdateValueOnTrack" xml:space="preserve">
+    <value>On track</value>
+  </data>
+  <data name="StatusUpdateValueAtRisk" xml:space="preserve">
+    <value>At risk</value>
+  </data>
+  <data name="StatusUpdateValueOffTrack" xml:space="preserve">
+    <value>Off track</value>
+  </data>
+  <data name="StatusUpdateValueOnHold" xml:space="preserve">
+    <value>On hold</value>
+  </data>
+  <data name="StatusUpdateValueComplete" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="StatusUpdateValueDropped" xml:space="preserve">
+    <value>Dropped</value>
+  </data>
+  <data name="StatusUpdateTitle" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="CurrentProgress" xml:space="preserve">
+    <value>Current progress</value>
+  </data>
+  <data name="NextSteps" xml:space="preserve">
+    <value>What's next</value>
+  </data>
+  <data name="StatusUpdateEdited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="DeleteStatusUpdate" xml:space="preserve">
+    <value>Delete status update</value>
+  </data>
+  <data name="DeleteStatusUpdateIntro" xml:space="preserve">
+    <value>This update is deleted for good.</value>
+  </data>
+  <data name="ProgressNow" xml:space="preserve">
+    <value>Progress saved with this update</value>
+  </data>
+  <data name="ProgressAtPosting" xml:space="preserve">
+    <value>Progress when posted</value>
+  </data>
+  <data name="ProgressTasks" xml:space="preserve">
+    <value>{0} of {1} tasks completed</value>
+  </data>
+  <data name="ProgressMilestones" xml:space="preserve">
+    <value>{0} of {1} milestones reached</value>
+  </data>
+  <data name="ProgressLateTasks" xml:space="preserve">
+    <value>Late open tasks: {0}</value>
+  </data>
 </root>

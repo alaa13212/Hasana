@@ -1343,6 +1343,13 @@
     .status-badge[data-status=Approved] { --status-dot: var(--color-hasana); }
     .status-badge[data-status=Rejected] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
 
+    .status-badge[data-update=OnTrack] { --status-dot: var(--color-success); }
+    .status-badge[data-update=AtRisk] { --status-dot: var(--color-warning); }
+    .status-badge[data-update=OffTrack] { --status-dot: var(--color-error); }
+    .status-badge[data-update=OnHold] { --status-dot: var(--color-info); }
+    .status-badge[data-update=Complete] { --status-dot: var(--color-hasana); }
+    .status-badge[data-update=Dropped] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
+
     /* The project's list: one table-like surface of sections and rows. */
     .name-tile {
         display: grid;

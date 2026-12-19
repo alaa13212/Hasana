@@ -5058,4 +5058,85 @@
   <data name="RefusalStatusUpdateTextTooLong" xml:space="preserve">
     <value>النص طويل جدًا.</value>
   </data>
+  <data name="StatusUpdates" xml:space="preserve">
+    <value>تحديثات الحالة</value>
+  </data>
+  <data name="NewStatusUpdate" xml:space="preserve">
+    <value>تحديث حالة جديد</value>
+  </data>
+  <data name="EditStatusUpdate" xml:space="preserve">
+    <value>تعديل تحديث الحالة</value>
+  </data>
+  <data name="PostStatusUpdate" xml:space="preserve">
+    <value>نشر التحديث</value>
+  </data>
+  <data name="NoStatusUpdates" xml:space="preserve">
+    <value>لا توجد تحديثات حالة بعد.</value>
+  </data>
+  <data name="EarlierStatusUpdates" xml:space="preserve">
+    <value>التحديثات السابقة</value>
+  </data>
+  <data name="StatusUpdateNotFound" xml:space="preserve">
+    <value>تحديث الحالة غير موجود</value>
+  </data>
+  <data name="StatusUpdateValueLabel" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="StatusUpdateValueOnTrack" xml:space="preserve">
+    <value>على المسار</value>
+  </data>
+  <data name="StatusUpdateValueAtRisk" xml:space="preserve">
+    <value>معرّض للخطر</value>
+  </data>
+  <data name="StatusUpdateValueOffTrack" xml:space="preserve">
+    <value>خارج المسار</value>
+  </data>
+  <data name="StatusUpdateValueOnHold" xml:space="preserve">
+    <value>معلّق</value>
+  </data>
+  <data name="StatusUpdateValueComplete" xml:space="preserve">
+    <value>مكتمل</value>
+  </data>
+  <data name="StatusUpdateValueDropped" xml:space="preserve">
+    <value>متروك</value>
+  </data>
+  <data name="StatusUpdateTitle" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="CurrentProgress" xml:space="preserve">
+    <value>التقدم الحالي</value>
+  </data>
+  <data name="NextSteps" xml:space="preserve">
+    <value>الخطوات التالية</value>
+  </data>
+  <data name="StatusUpdateEdited" xml:space="preserve">
+    <value>معدّل</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>تعديل</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="DeleteStatusUpdate" xml:space="preserve">
+    <value>حذف تحديث الحالة</value>
+  </data>
+  <data name="DeleteStatusUpdateIntro" xml:space="preserve">
+    <value>سيُحذف هذا التحديث نهائيًا.</value>
+  </data>
+  <data name="ProgressNow" xml:space="preserve">
+    <value>التقدم الذي يُحفظ مع هذا التحديث</value>
+  </data>
+  <data name="ProgressAtPosting" xml:space="preserve">
+    <value>التقدم عند النشر</value>
+  </data>
+  <data name="ProgressTasks" xml:space="preserve">
+    <value>اكتمل {0} من {1} من المهام</value>
+  </data>
+  <data name="ProgressMilestones" xml:space="preserve">
+    <value>تحقق {0} من {1} من المعالم</value>
+  </data>
+  <data name="ProgressLateTasks" xml:space="preserve">
+    <value>المهام المفتوحة المتأخرة: {0}</value>
+  </data>
 </root>
