@@ -21,6 +21,8 @@ internal sealed class StubBrowserElements : IBrowserElements
 
     public Task SubmitOnEnterAsync(string elementId) => Task.CompletedTask;
 
+    public Task AutoSaveAsync(string elementId) => Task.CompletedTask;
+
     public Task FocusAsync(string elementId) => Task.CompletedTask;
 
     public Task CloseDialogAsync(string elementId)

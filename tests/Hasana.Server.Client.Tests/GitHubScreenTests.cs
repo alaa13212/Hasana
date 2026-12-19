@@ -56,9 +56,11 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], []));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], IsGitHubConnected: true));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
+        Assert.Empty(ask.FindAll("#review-pull-request-0"));
+        ask.Find("#review-kind-0").Change(ask.FindAll("#review-kind-0 option").Single(option => option.TextContent.Contains("GitHub", StringComparison.Ordinal)).GetAttribute("value"));
         ask.Find("#review-pull-request-0").Change(URL);
 
         Assert.Empty(ask.FindAll("#review-rule-0"));
@@ -66,6 +68,18 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables);
         Assert.Equal((URL, 0), (sent.PullRequestUrl, sent.ReviewerIds.Count));
         AssertFitsAPhone(ask);
+    }
+
+    [Fact]
+    public void A_team_without_GitHub_is_offered_no_pull_request_deliverable()
+    {
+        UseLanguage("en");
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], []));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+
+        Assert.Empty(ask.FindAll("#review-kind-0"));
+        Assert.Empty(ask.FindAll("#review-pull-request-0"));
     }
 
     [Theory]

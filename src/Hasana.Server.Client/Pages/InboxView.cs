@@ -1,8 +1,10 @@
 namespace Hasana.Server.Client.Pages;
 
-/// <summary>A page of the Inbox: one of its queues, or the items put away.</summary>
+/// <summary>A page of the Inbox: every queue at once, one of its queues, the Intakes the person triages, or the items put away.</summary>
 public enum InboxView
 {
+    All,
+
     AssignedToMe,
 
     TeamIntake,
@@ -12,6 +14,8 @@ public enum InboxView
     WaitingOnOthers,
 
     Activity,
+
+    Intake,
 
     Snoozed,
 

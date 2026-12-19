@@ -2,7 +2,15 @@
 @inject IBrowserClipboard Clipboard
 @inject IStringLocalizer<Strings> Localizer
 
-<ActionButton Id="@Id" Class="@Class" Text="@(_isCopied ? Localizer["Copied"] : Text)" OnClick="CopyAsync"/>
+@if (Icon is { } icon)
+{
+    <ActionButton Id="@Id" Class="@Class" Icon="@(_isCopied ? IconName.Check : icon)" Text="@(_isCopied ? Localizer["Copied"] : Text)"
+                  AriaLabel="@(_isCopied ? Localizer["Copied"] : Text)" OnClick="CopyAsync"/>
+}
+else
+{
+    <ActionButton Id="@Id" Class="@Class" Text="@(_isCopied ? Localizer["Copied"] : Text)" OnClick="CopyAsync"/>
+}
 
 @code {
     private bool _isCopied;
@@ -22,6 +30,10 @@
     /// <summary>The daisyUI button classes beside <c>btn</c>.</summary>
     [Parameter]
     public string Class { get; set; } = string.Empty;
+
+    /// <summary>The icon the button shows in place of its words, which then name it on hover; words when null.</summary>
+    [Parameter]
+    public IconName? Icon { get; set; }
 
     protected override void OnParametersSet() => _isCopied = false;
 

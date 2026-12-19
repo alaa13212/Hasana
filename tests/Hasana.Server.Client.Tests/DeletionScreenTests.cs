@@ -173,20 +173,18 @@ public sealed class DeletionScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
 
-        Assert.Empty(pane.FindAll("#task-actions-button"));
         Assert.Empty(pane.FindAll("#delete-task"));
     }
 
     [Theory]
     [InlineData("en", "Delete project", "The project Launch and the tasks that live only in it are deleted", "for 30 days")]
     [InlineData("ar", "حذف المشروع", "يُحذف المشروع Launch", "خلال 30 يومًا")]
-    public void Whoever_may_delete_a_project_confirms_before_it_goes_and_leaves_its_page(string code, string label, string intro, string days)
+    public void Whoever_may_delete_a_project_confirms_on_its_settings_before_it_goes_and_leaves_them(string code, string label, string intro, string days)
     {
         UseLanguage(code);
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { CanDelete = true });
-        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectSettingsPage> page = Render<ProjectSettingsPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
-        page.Find("#project-actions-button").Click();
         Assert.Equal(label, page.Find("#delete-project").TextContent);
         Assert.Contains(intro, page.Find("#delete-project-dialog").TextContent, StringComparison.Ordinal);
         Assert.Contains(days, page.Find("#delete-project-dialog").TextContent, StringComparison.Ordinal);
@@ -202,9 +200,9 @@ public sealed class DeletionScreenTests : LocalisedContextBase
         UseLanguage("en");
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL);
 
-        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectSettingsPage> page = Render<ProjectSettingsPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
-        Assert.Empty(page.FindAll("#project-actions-button"));
+        Assert.Empty(page.FindAll("#delete-project-section"));
         Assert.Empty(page.FindAll("#delete-project"));
     }
 

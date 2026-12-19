@@ -6,13 +6,15 @@
 
 <PageSection Id="task-followers-section" Heading="@Localizer["Followers"]" HeadingLevel="3" Class="task-property task-followers">
     <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="PersonSummary" Id="task-followers" Items="Detail.Followers" IsPlain="true" EmptyText="@Localizer["NoFollowers"]">
-        <ItemTemplate Context="follower">
-            <PersonAvatar PersonId="follower.Id" Name="@follower.Name" IsSmall="true"/>
-            <span class="list-col-grow"><UserText Text="@follower.Name"/></span>
-        </ItemTemplate>
-    </ItemList>
-    <ActionButton Id="follow-task" Class="btn-ghost btn-sm self-start" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
+    <div class="followers-line">
+        <ItemList TItem="PersonSummary" Id="task-followers" Items="Detail.Followers" IsPlain="true" EmptyText="@Localizer["NoFollowers"]">
+            <ItemTemplate Context="follower">
+                <PersonAvatar PersonId="follower.Id" Name="@follower.Name" IsSmall="true"/>
+                <span class="list-col-grow"><UserText Text="@follower.Name"/></span>
+            </ItemTemplate>
+        </ItemList>
+        <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
+    </div>
 </PageSection>
 
 @code {

@@ -1,0 +1,44 @@
+@using Hasana.Application.MyWork
+@using Hasana.Domain.Names
+@inject IMyWorkService MyWork
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="section-tools">
+    <FormDialog Id="@($"my-section-edit-{SectionId}")" Title="@Localizer["EditNamed", Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+                Model="_rename" Send="RenameAsync" OnAccepted="OnChanged" OnClosed="Fill">
+        <TextField Id="@($"my-section-edit-{SectionId}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
+    </FormDialog>
+    <ActionButton Id="@($"my-section-remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
+                  AriaLabel="@Localizer["RemoveSection", Name]" OnClick="RemoveAsync"/>
+</span>
+
+@code {
+    private readonly RenameMyTaskSectionForm _rename = new();
+
+    /// <summary>The id of the person's own section the tools change.</summary>
+    [Parameter, EditorRequired]
+    public long SectionId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Runs once the section was renamed or removed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _rename.SectionId = SectionId;
+        Fill();
+    }
+
+    private void Fill() => _rename.Name = Name;
+
+    private Task RenameAsync(RenameMyTaskSectionForm form) => MyWork.RenameSectionAsync(form, CancellationToken.None);
+
+    private async Task RemoveAsync()
+    {
+        await MyWork.RemoveSectionAsync(SectionId, CancellationToken.None);
+        await OnChanged.InvokeAsync();
+    }
+}
