@@ -1,4 +1,4 @@
-<input id="@Id" type="@Type" class="input input-sm @Class" dir="auto" aria-label="@Label" placeholder="@Label" maxlength="@MaxLength" step="@Step"
+<input id="@Id" type="@Type" class="input input-sm @Class" dir="auto" aria-label="@Label" placeholder="@(Placeholder ?? Label)" maxlength="@MaxLength" step="@Step"
        value="@Value" @onchange="ChangeAsync"/>
 
 @code {
@@ -9,6 +9,10 @@
     /// <summary>The words that name the answer.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>The words shown while the input is empty; null for the label.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
 
     [Parameter]
     public string Value { get; set; } = string.Empty;

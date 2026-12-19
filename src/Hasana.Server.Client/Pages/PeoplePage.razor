@@ -1,9 +1,11 @@
 @attribute [Route(PeoplePage.ROUTE)]
 @inherits ActingComponentBase
+@using Hasana.Application.Capacity
 @using Hasana.Application.People
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject IPersonService PersonService
+@inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex max-w-xl flex-col gap-6">
@@ -28,9 +30,16 @@
                 {
                     <span class="badge badge-neutral">@Localizer["Deactivated"]</span>
                 }
-                else if (person.Id != Person.Id)
+                else
                 {
-                    <ActionButton Class="btn-sm btn-outline btn-error" Text="@Localizer["Deactivate"]" OnClick="() => DeactivateAsync(person)"/>
+                    @if (_capacities.GetValueOrDefault(person.Id) is { } capacities)
+                    {
+                        <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" OnChanged="ReloadAsync"/>
+                    }
+                    @if (person.Id != Person.Id)
+                    {
+                        <ActionButton Class="btn-sm btn-outline btn-error" Text="@Localizer["Deactivate"]" OnClick="() => DeactivateAsync(person)"/>
+                    }
                 }
             </ItemTemplate>
         </ItemList>
@@ -42,6 +51,7 @@
     public const string ROUTE = "/people";
 
     private IReadOnlyList<ListedPerson>? _people;
+    private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
 
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
@@ -51,8 +61,11 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        if (Person.IsWorkspaceAdmin)
-            _people = await PersonService.ListAsync(cancellationToken);
+        if (!Person.IsWorkspaceAdmin)
+            return;
+
+        _people = await PersonService.ListAsync(cancellationToken);
+        _capacities = (await CapacityService.GetForWorkspaceAsync(cancellationToken)).ToDictionary(capacities => capacities.PersonId);
     }
 
     private Task DeactivateAsync(ListedPerson person) =>

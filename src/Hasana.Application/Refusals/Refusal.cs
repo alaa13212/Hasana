@@ -839,4 +839,13 @@ public enum Refusal
 
     /// <summary>The search to save has no words, no filter and no scope.</summary>
     EmptySavedSearch,
+
+    /// <summary>A Weekly capacity is not a number from 0, or a task count is not a whole number, or the task count default was cleared.</summary>
+    InvalidWeeklyCapacity,
+
+    /// <summary>The measure is not task count or the name of a Number custom field in the workspace.</summary>
+    UnknownWeeklyCapacityMeasure,
+
+    /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
+    WeeklyCapacityChangeNotAllowed,
 }

@@ -4785,4 +4785,43 @@
   <data name="FilterFieldRepeats" xml:space="preserve">
     <value>Repeats</value>
   </data>
+  <data name="WeeklyCapacity" xml:space="preserve">
+    <value>Weekly capacity</value>
+  </data>
+  <data name="WeeklyCapacityHint" xml:space="preserve">
+    <value>The most each member should carry in one week. A workspace admin or a lead can set a different amount for one member.</value>
+  </data>
+  <data name="TasksAWeek" xml:space="preserve">
+    <value>Tasks a week</value>
+  </data>
+  <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
+    <value>Default {0}</value>
+  </data>
+  <data name="WeeklyCapacityNoDefault" xml:space="preserve">
+    <value>No default</value>
+  </data>
+  <data name="UseDefault" xml:space="preserve">
+    <value>Use default</value>
+  </data>
+  <data name="UseDefaultFor" xml:space="preserve">
+    <value>Use the default for {0}</value>
+  </data>
+  <data name="NoWeeklyCapacityMeasures" xml:space="preserve">
+    <value>Nothing to measure yet.</value>
+  </data>
+  <data name="WeeklyCapacityOf" xml:space="preserve">
+    <value>Weekly capacity of {0}</value>
+  </data>
+  <data name="WeeklyCapacityButton" xml:space="preserve">
+    <value>Capacity: {0}</value>
+  </data>
+  <data name="RefusalInvalidWeeklyCapacity" xml:space="preserve">
+    <value>Use a number from 0, and a whole number for tasks.</value>
+  </data>
+  <data name="RefusalUnknownWeeklyCapacityMeasure" xml:space="preserve">
+    <value>That is not a Number field in any project.</value>
+  </data>
+  <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
+    <value>Only a workspace admin or a lead of one of the member's teams can set their weekly capacity.</value>
+  </data>
 </root>
