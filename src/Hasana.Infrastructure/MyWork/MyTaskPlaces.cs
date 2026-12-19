@@ -13,7 +13,7 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
             return;
 
         if (await HoldIfDependentAsync(task.Id, cancellationToken)
-            && await db.Dependencies.Where(Dependency.IS_HOLDING).AnyAsync(link => link.BlockedTaskId == task.Id, cancellationToken))
+            && await db.Tasks.Where(TaskWaits.IS_BLOCKED).AnyAsync(blocked => blocked.Id == task.Id, cancellationToken))
             return;
 
         await db.HoldPersonSharedAsync(personId, cancellationToken);
@@ -53,13 +53,10 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
             place.IsBack = false;
     }
 
-    /// <summary>
-    ///     Keeps a task that has a finish to start blocking task apart from the closing of one until the open transaction ends, and answers
-    ///     whether it has one.
-    /// </summary>
+    /// <summary>Holds a task that has a finish to start blocking task, and answers whether it has one.</summary>
     private async Task<bool> HoldIfDependentAsync(long taskId, CancellationToken cancellationToken)
     {
-        if (!await db.Dependencies.AnyAsync(link => link.BlockedTaskId == taskId && link.Type == DependencyType.FinishToStart, cancellationToken))
+        if (!await db.Dependencies.Where(Dependency.IS_FINISH_TO_START).AnyAsync(link => link.BlockedTaskId == taskId, cancellationToken))
             return false;
 
         await db.HoldDependenciesAsync(cancellationToken);

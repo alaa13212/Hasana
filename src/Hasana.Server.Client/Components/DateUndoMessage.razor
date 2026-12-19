@@ -66,8 +66,8 @@
 
     protected override void OnInitialized() => UndoOffers.Offered += Show;
 
-    /// <summary>Whether the move pushed the Due date later, which a reason may explain.</summary>
-    private static bool IsLater(DateChangeResult change) => change.DueDate > change.PreviousDueDate;
+    /// <summary>Whether the change pushed the Due date later, which a reason may explain.</summary>
+    private static bool IsLater(DateChangeResult change) => change.Due.To > change.Due.From;
 
     private void Show(object? sender, DateUndoOffer offer) => _ = InvokeAsync(() => ShowAsync(offer));
 
@@ -93,10 +93,10 @@
 
     private string Sentence(DateChangeResult change)
     {
-        if (change.DueDate != change.PreviousDueDate)
-            return change.DueDate is { } due ? Localizer["DueDateChangedTo", due.ToShortDate()] : Localizer["DueDateCleared"];
+        if (change.Due.IsMoved)
+            return change.Due.To is { } due ? Localizer["DueDateChangedTo", due.ToShortDate()] : Localizer["DueDateCleared"];
 
-        return change.StartDate is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
+        return change.Start.To is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
     }
 
     private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
@@ -154,7 +154,7 @@
         await ReportClosedAsync(token);
     }
 
-    /// <summary>Lets the server send what it holds; unheard, the server sends it when the token expires.</summary>
+    /// <summary>Tells the server the offer is closed, so it sends what it holds.</summary>
     private async Task ReportClosedAsync(Guid token)
     {
         try

@@ -16,6 +16,6 @@ internal interface IChangeActor
     /// <summary>Records what follows as made by GitHub on a round <paramref name="authorId" /> submitted.</summary>
     void ActForGitHub(long authorId);
 
-    /// <summary>Tells what follows as <paramref name="personId" />'s, for what a job sends later with no session.</summary>
-    void ActLater(long personId);
+    /// <summary>Records and tells what follows as made by <paramref name="personId" />, for a job, which has no session.</summary>
+    void RecordAs(long personId);
 }

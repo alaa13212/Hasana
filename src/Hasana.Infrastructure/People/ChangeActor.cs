@@ -22,5 +22,5 @@ internal sealed class ChangeActor(ICurrentSession session) : IChangeActor
         _isGitHub = true;
     }
 
-    public void ActLater(long personId) => _actorId = personId;
+    public void RecordAs(long personId) => _actorId = personId;
 }

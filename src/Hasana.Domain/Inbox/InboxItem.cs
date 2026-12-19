@@ -140,7 +140,7 @@ public sealed class InboxItem
         NoticeKind.ReviewApproved or NoticeKind.ReviewChangesRequested or NoticeKind.ReviewRejected or NoticeKind.ReviewCommented or NoticeKind.ReviewHanded
             or NoticeKind.ReviewDeclined or NoticeKind.DecisionMade or NoticeKind.DecisionRevisionAsked or NoticeKind.ProposalDeclined or NoticeKind.PullRequestApproved
             or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed or NoticeKind.QuestionAnswered => (InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee),
-        NoticeKind.QuestionAsked or NoticeKind.Declined or NoticeKind.MergedAsDuplicate or NoticeKind.DueDateChanged or NoticeKind.DueDateMoveUndone or NoticeKind.DueDateExtendedPastRequested
+        NoticeKind.QuestionAsked or NoticeKind.Declined or NoticeKind.MergedAsDuplicate or NoticeKind.DueDateChanged or NoticeKind.DueDateChangeUndone or NoticeKind.DueDateExtendedPastRequested
             or NoticeKind.WorkRejected or NoticeKind.ClosedAsRejected => (InboxQueue.Activity, NoticeStake.Requester),
         NoticeKind.BlockingTaskCompleted => (InboxQueue.WaitingOnOthers, NoticeStake.None),
         _ => (InboxQueue.Activity, NoticeStake.None),

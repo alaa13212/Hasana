@@ -2580,6 +2580,9 @@
   <data name="RefusalDateUndoExpired" xml:space="preserve">
     <value>لم يعد بالإمكان التراجع عن تغيير التواريخ هذا.</value>
   </data>
+  <data name="RefusalDateUndoNotYours" xml:space="preserve">
+    <value>لا يمكن التراجع عن تغيير التواريخ هذا إلا لمن أجراه.</value>
+  </data>
   <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
     <value>تغيّرت هذه التواريخ منذ ذلك الحين، فلا يمكن التراجع عن التغيير.</value>
   </data>

@@ -228,7 +228,7 @@ internal sealed class TaskHands(
         }
 
         if (applied.ShouldTellRequester || applied.DidPassRequested)
-            await notices.ProduceDueDateChangeAsync(task, new DueDateNotice(session.RequirePersonId(), applied.ShouldTellRequester, applied.DidPassRequested), cancellationToken);
+            await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(applied), cancellationToken);
     }
 
     private async Task ApplyIntakeArrivalAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)

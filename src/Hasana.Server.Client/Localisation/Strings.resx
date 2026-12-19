@@ -2580,6 +2580,9 @@
   <data name="RefusalDateUndoExpired" xml:space="preserve">
     <value>This change of dates can no longer be undone.</value>
   </data>
+  <data name="RefusalDateUndoNotYours" xml:space="preserve">
+    <value>Only the person who changed these dates can undo the change.</value>
+  </data>
   <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
     <value>Those dates have changed since, so the change cannot be undone.</value>
   </data>
