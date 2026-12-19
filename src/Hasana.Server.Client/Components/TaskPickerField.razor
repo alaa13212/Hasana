@@ -3,46 +3,19 @@
 @inject ISearchService Searching
 @inject IStringLocalizer<Strings> Localizer
 
-<label class="label" for="@Id">@Label</label>
-<input id="@Id" type="search" class="input w-full" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["FindTask"]"
-       aria-describedby="@MessageId" value="@_text" @oninput="TypedAsync"/>
+<TaskPicker Id="@Id" Label="@Label" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="PickAsync"/>
 @if (_chosen is { } chosen)
 {
     <p id="@($"{Id}-chosen")" class="text-sm"><span class="text-muted">@Localizer["ChosenTask"]</span> <UserText Text="@chosen.Name"/></p>
-}
-@if (_found.Count > 0)
-{
-    <ul id="@($"{Id}-results")" class="task-picker-results" aria-label="@Localizer["TaskSearchResults"]">
-        @foreach (TaskResult found in _found)
-        {
-            <li @key="found.Id">
-                <button id="@($"{Id}-result-{found.Id}")" type="button" class="picker-option" @onclick="() => PickAsync(found)">
-                    <span class="truncate"><UserText Text="@found.Name"/></span>
-                    @if (found.ProjectName is { } project)
-                    {
-                        <span class="text-muted truncate text-sm"><UserText Text="@project"/></span>
-                    }
-                </button>
-            </li>
-        }
-    </ul>
-}
-else if (_isSearched)
-{
-    <p id="@($"{Id}-none")" class="text-muted text-sm">@Localizer["NoTasksFound"]</p>
 }
 <FieldMessages Id="@MessageId" Field="Field"/>
 
 @code {
     private const int MAX_RESULTS = 8;
 
-    private IReadOnlyList<TaskResult> _found = [];
-    private TaskResult? _chosen;
-    private string _text = string.Empty;
-    private long _version;
-    private bool _isSearched;
+    private SearchSuggestion? _chosen;
 
-    /// <summary>The search box's element id, which the ids of its results and refusal start with.</summary>
+    /// <summary>The element id of the picker, which the ids of its parts and refusal start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
@@ -74,46 +47,22 @@ else if (_isSearched)
 
     protected override void OnParametersSet()
     {
-        if (Value is null && _chosen is not null)
-            Clear();
+        if (Value is null)
+            _chosen = null;
     }
 
-    /// <summary>Searches the tasks the person may read for the words typed; a later keystroke leaves an earlier answer unshown.</summary>
-    private async Task TypedAsync(ChangeEventArgs args)
+    /// <summary>Searches the tasks the person may read for the words typed, leaving out the excluded one.</summary>
+    private async Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text)
     {
-        _text = args.Value?.ToString() ?? string.Empty;
-        long version = ++_version;
-        if (string.IsNullOrWhiteSpace(_text))
-        {
-            _found = [];
-            _isSearched = false;
-            return;
-        }
-
-        SearchResults results = await Searching.SearchAsync(new SearchForm { Text = _text, Kind = SearchKind.Task, Count = MAX_RESULTS }, CancellationToken.None);
-        if (version != _version)
-            return;
-
-        _found = results.Tasks.Items.Where(task => task.Id != ExcludedId).ToList();
-        _isSearched = true;
+        SearchResults results = await Searching.SearchAsync(new SearchForm { Text = text, Kind = SearchKind.Task, Count = MAX_RESULTS + 1 }, CancellationToken.None);
+        return results.Tasks.Items.Where(task => task.Id != ExcludedId).Take(MAX_RESULTS)
+            .Select(task => new SearchSuggestion(task.Id, task.Name, task.ProjectName)).ToList();
     }
 
-    private async Task PickAsync(TaskResult found)
+    private async Task PickAsync(SearchSuggestion picked)
     {
-        _chosen = found;
-        _found = [];
-        _isSearched = false;
-        _text = string.Empty;
-        _version++;
-        await ValueChanged.InvokeAsync(found.Id);
+        _chosen = picked;
+        await ValueChanged.InvokeAsync(picked.Id);
         EditContext.NotifyFieldChanged(Field);
-    }
-
-    private void Clear()
-    {
-        _chosen = null;
-        _found = [];
-        _isSearched = false;
-        _text = string.Empty;
     }
 }

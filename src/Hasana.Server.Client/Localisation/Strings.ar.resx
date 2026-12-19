@@ -1299,6 +1299,9 @@
   <data name="DependencyDirectionBlocking" xml:space="preserve">
     <value>تعترض</value>
   </data>
+  <data name="TaskPickerNoMatch" xml:space="preserve">
+    <value>لا توجد مهمة تطابق «{0}».</value>
+  </data>
   <data name="DependencyTask" xml:space="preserve">
     <value>المهمة الأخرى</value>
   </data>
@@ -1346,12 +1349,6 @@
   </data>
   <data name="ChosenTask" xml:space="preserve">
     <value>المختارة:</value>
-  </data>
-  <data name="TaskSearchResults" xml:space="preserve">
-    <value>المهام المطابقة</value>
-  </data>
-  <data name="NoTasksFound" xml:space="preserve">
-    <value>لم تُعثر على مهام.</value>
   </data>
   <data name="ActivityBlockingTaskAdded" xml:space="preserve">
     <value>جعل هذه المهمة تنتظر «{0}»</value>

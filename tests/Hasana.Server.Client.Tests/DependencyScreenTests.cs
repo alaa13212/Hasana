@@ -117,10 +117,10 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         pane.Find("#dependency-direction").Change("1");
-        pane.Find("input#dependency-task").Input("sketch");
-        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#dependency-task-result-7")));
-        Assert.Empty(pane.FindAll("#dependency-task-result-1"));
-        pane.Find("#dependency-task-result-7").Click();
+        pane.Find("input#dependency-task-text").Input("sketch");
+        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#dependency-task-pick-7")));
+        Assert.Empty(pane.FindAll("#dependency-task-pick-1"));
+        pane.Find("#dependency-task-pick-7").Click();
         Assert.Equal("Sketch the hero", pane.Find("#dependency-task-chosen").TextContent.Replace("Chosen:", string.Empty).Trim());
         pane.Find("#dependency-type").Change("1");
         pane.Find("#add-dependency-form").Submit();

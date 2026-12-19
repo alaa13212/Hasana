@@ -1299,6 +1299,9 @@
   <data name="DependencyDirectionBlocking" xml:space="preserve">
     <value>Blocking</value>
   </data>
+  <data name="TaskPickerNoMatch" xml:space="preserve">
+    <value>No task matches “{0}”.</value>
+  </data>
   <data name="DependencyTask" xml:space="preserve">
     <value>Other task</value>
   </data>
@@ -1346,12 +1349,6 @@
   </data>
   <data name="ChosenTask" xml:space="preserve">
     <value>Chosen:</value>
-  </data>
-  <data name="TaskSearchResults" xml:space="preserve">
-    <value>Matching tasks</value>
-  </data>
-  <data name="NoTasksFound" xml:space="preserve">
-    <value>No tasks found.</value>
   </data>
   <data name="ActivityBlockingTaskAdded" xml:space="preserve">
     <value>made this task wait on “{0}”</value>
