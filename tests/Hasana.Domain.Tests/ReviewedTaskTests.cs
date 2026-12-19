@@ -292,7 +292,6 @@ public sealed class ReviewedTaskTests
     [InlineData(WorkStatus.InProgress, WorkStatus.Done, false, ReviewActionDenial.RequiredDecisionOpen)]
     [InlineData(WorkStatus.InProgress, WorkStatus.ToDo, false, ReviewActionDenial.StatusSetByReview)]
     [InlineData(WorkStatus.Approved, WorkStatus.ToDo, false, ReviewActionDenial.ClosedByReviewNotReopened)]
-    [InlineData(WorkStatus.Rejected, WorkStatus.InProgress, false, null)]
     public void Manual_status_checks_allow_only_the_hand_set_statuses_while_no_review_or_decision_is_open(WorkStatus from, WorkStatus to, bool hasWork, ReviewActionDenial? expected)
     {
         WorkReview? work = hasWork ? NewWorkReview(SARA) : null;
@@ -308,6 +307,10 @@ public sealed class ReviewedTaskTests
     [InlineData(WorkStatus.InProgress, WorkStatus.Done)]
     public void Manual_status_checks_allow_the_simple_path_in_any_order_without_reviews(WorkStatus from, WorkStatus to) =>
         Assert.Null(new TaskReviewState(null, [], true).CheckManualStatus(from, to));
+
+    [Fact]
+    public void A_task_declined_without_a_review_is_reopened_by_hand() =>
+        Assert.Null(new TaskReviewState(null, [], true).CheckManualStatus(WorkStatus.Rejected, WorkStatus.InProgress));
 
     [Fact]
     public void A_task_a_review_closed_as_rejected_is_not_reopened_by_hand()
