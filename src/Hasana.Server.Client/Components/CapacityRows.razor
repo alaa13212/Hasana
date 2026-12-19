@@ -10,20 +10,24 @@
 <RefusalAlert Refusal="Refusal"/>
 <ItemList TItem="CapacityLine" Id="@Id" Items="Lines" EmptyText="@Localizer["NoCapacityMeasures"]" ItemId="@(line => RowId(line))">
     <ItemTemplate Context="line">
-        <div class="list-col-grow min-w-0">
-            <p class="font-medium">@MeasureName(line.Measure)</p>
-            @if (IsOverride)
-            {
-                <p class="text-sm opacity-70">@(line.Default is { } fallback ? Localizer["CapacityDefaultOf", fallback] : Localizer["CapacityNoDefault"])</p>
-            }
+        <div class="list-col-grow flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <div class="min-w-32 flex-1">
+                <p class="font-medium">@MeasureName(line.Measure)</p>
+                @if (IsOverride)
+                {
+                    <p class="text-sm opacity-70">@(line.Default is { } fallback ? Localizer["CapacityDefaultOf", fallback] : Localizer["CapacityNoDefault"])</p>
+                }
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <CommitInput Id="@($"{RowId(line)}-value")" Label="@MeasureLabel(line.Measure)" Placeholder="@PlaceholderOf(line)" Type="number" Step="any" Class="w-28"
+                             Value="@ValueOf(line)" ValueChanged="text => SetAsync(line.Measure, text)"/>
+                @if (IsOverride && line.Override is not null)
+                {
+                    <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", MeasureLabel(line.Measure)]"
+                                  OnClick="() => SaveAsync(line.Measure, null)"/>
+                }
+            </div>
         </div>
-        <CommitInput Id="@($"{RowId(line)}-value")" Label="@MeasureLabel(line.Measure)" Placeholder="@PlaceholderOf(line)" Type="number" Step="any" Class="w-28"
-                     Value="@ValueOf(line)" ValueChanged="text => SetAsync(line.Measure, text)"/>
-        @if (IsOverride && line.Override is not null)
-        {
-            <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", MeasureLabel(line.Measure)]"
-                          OnClick="() => SaveAsync(line.Measure, null)"/>
-        }
     </ItemTemplate>
 </ItemList>
 
