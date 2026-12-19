@@ -1,5 +1,6 @@
-# The checks of .github/workflows/ci.yml, quick ones before a commit and slow ones before a push.
-# The hooks check the whole solution, as CI does on development; on a pull request CI checks only the affected projects.
+# Hooks run only quick checks, none that builds. Before a push, scripts/check.sh checks whitespace, builds and tests
+# the projects the changes can break. CI checks pull requests into development, inspectcode included, and the whole
+# solution on every push to development.
 # Only CI runs the script self-checks every time; here each runs when its script changes.
 output: [summary, failure]
 
@@ -20,12 +21,6 @@ pre-commit:
       priority: 4
       glob: "scripts/affected-projects*.sh"
       run: sh scripts/affected-projects.test.sh
-    build:
-      priority: 5
-      run: dotnet build Hasana.slnx -warnaserror
-    whitespace:
-      priority: 6
-      run: dotnet format whitespace Hasana.slnx --verify-no-changes --no-restore
     no-ponytail-comments:
       priority: 7
       run: sh scripts/no-ponytail.sh
@@ -40,18 +35,3 @@ pre-push:
       priority: 1
       run: sh scripts/leak-guard.sh
       use_stdin: true
-    build:
-      priority: 2
-      run: dotnet build Hasana.slnx -warnaserror
-    format:
-      priority: 3
-      run: dotnet format Hasana.slnx --verify-no-changes --no-restore
-    inspectcode:
-      priority: 4
-      run: sh scripts/inspect.sh
-    test:
-      priority: 5
-      run: dotnet test --no-build
-    release-versioning:
-      priority: 6
-      run: sh scripts/next-version.test.sh
