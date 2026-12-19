@@ -115,6 +115,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 
         Assert.Empty(ask.FindAll("#review-kind-0"));
         Assert.Empty(ask.FindAll("#review-link-0"));
+        Assert.NotNull(ask.Find("#review-reviewers-0"));
     }
 
     [Theory]
@@ -126,6 +127,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [artCheck], [LINK, FIGMA_KIND]));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        ask.WaitForAssertion(() => Assert.NotNull(ask.Find("#ask-type-8")));
 
         ask.Find("#ask-type-8").Click();
         ask.Find("#review-link-0").Change(FIGMA);
@@ -161,6 +163,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(FIGMA_KIND, FIGMA)));
+        review.WaitForAssertion(() => Assert.NotNull(review.Find("#deliverable-kind-5")));
 
         IElement link = review.Find("#deliverable-kind-5-link");
         Assert.Equal((FIGMA, "_blank", "noopener noreferrer"), (link.GetAttribute("href"), link.GetAttribute("target"), link.GetAttribute("rel")));
@@ -176,6 +179,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(DECK, string.Empty)));
+        review.WaitForAssertion(() => Assert.NotNull(review.Find("#deliverable-kind-5")));
 
         Assert.Equal("Brand deck", review.Find("#deliverable-kind-5").TextContent.Trim());
         Assert.Empty(review.FindAll("#deliverable-kind-5-link"));
@@ -190,6 +194,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         TaskDetail detail = Asked(FIGMA_KIND, FIGMA);
         detail = detail with { Review = detail.Review! with { Deliverables = [detail.Review.Deliverables[0] with { CanResubmit = true }] } };
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, detail));
+        review.WaitForAssertion(() => Assert.NotNull(review.Find("#resubmit-link-5")));
 
         Assert.Equal(FIGMA, review.Find("#resubmit-link-5").GetAttribute("value"));
         review.Find("#resubmit-link-5").Change("https://www.figma.com/file/second");
@@ -203,7 +208,9 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     {
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], null, kinds));
-        return Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        ask.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IReviewService>(service => service.GetRequestOptionsAsync(0, default))));
+        return WaitUntilEditable(ask);
     }
 
     private static string Plain(string text) => text == "عمل آخر" ? "Other work" : text;

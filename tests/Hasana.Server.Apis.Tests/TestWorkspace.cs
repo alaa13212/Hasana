@@ -124,11 +124,11 @@ internal sealed class TestWorkspace : IAsyncDisposable
         return team.Id;
     }
 
-    /// <summary>The id of the team's kind that carries <paramref name="carries" />, which every team starts with for a link and a pull request.</summary>
+    /// <summary>The id of the team's built-in kind that carries <paramref name="carries" /> (a link or a pull request); a team may hold other kinds that carry a link too.</summary>
     public async Task<long> KindIdAsync(long teamId, DeliverableCarries carries)
     {
         await using HasanaDbContext db = Server.OpenDatabase();
-        return await db.DeliverableKinds.Where(kind => kind.TeamId == teamId && kind.Carries == carries).Select(kind => kind.Id).FirstAsync(Ct);
+        return await db.DeliverableKinds.Where(kind => kind.TeamId == teamId && kind.Carries == carries && kind.IsBuiltIn).Select(kind => kind.Id).FirstAsync(Ct);
     }
 
     /// <summary>Turns on the team's GitHub pull request kind straight in the database, whether or not a GitHub App is connected.</summary>
