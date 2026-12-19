@@ -177,7 +177,7 @@
   <data name="MentionedInStatusUpdate" xml:space="preserve">
     <value>{0} mentioned you in a status update of {7}</value>
   </data>
-  <data name="MentionedTeamInStatusUpdate" xml:space="preserve">
+  <data name="MentionedYourTeamInStatusUpdate" xml:space="preserve">
     <value>{0} mentioned {2} in a status update of {7}</value>
   </data>
   <data name="MentionedInProject" xml:space="preserve">

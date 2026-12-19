@@ -117,7 +117,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         await CreateTaskAsync("Sticker");
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(10));
 
-        await Updates(_sami).EditAsync(new StatusUpdateEditForm { StatusUpdateId = update, Value = StatusUpdateValue.AtRisk, Title = "Week one", CurrentProgress = "Slower." }, Ct);
+        await Updates(_sami).EditAsync(new StatusUpdateEditForm { StatusUpdateId = update, Previous = await SeenAsync(update), Value = StatusUpdateValue.AtRisk, Title = "Week one", CurrentProgress = "Slower." }, Ct);
 
         StatusUpdateView edited = await Updates(_mona).GetStatusUpdateAsync(update, Ct);
         Assert.Equal(expected, edited.Progress);
@@ -126,12 +126,38 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task A_save_over_an_update_changed_since_it_was_read_is_refused_and_changes_nothing()
+    {
+        long update = await PostAsync(_mona, new Post(_project, "Week one"));
+        StatusUpdateEditForm mine = await RetitleAsync(update, "Mine");
+        await Updates(_lina).EditAsync(await RetitleAsync(update, "Lina's"), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusUpdateChanged, () => Updates(_mona).EditAsync(mine, Ct));
+        Assert.Equal("Lina's", (await SeenAsync(update)).Title);
+    }
+
+    [Fact]
+    public async Task Two_saving_one_update_at_once_keep_one_and_refuse_the_other()
+    {
+        for (int round = 0; round < 10; round++)
+        {
+            long update = await PostAsync(_mona, new Post(_project, $"Round {round}"));
+            StatusUpdateEditForm left = await RetitleAsync(update, "Left");
+            StatusUpdateEditForm right = await RetitleAsync(update, "Right");
+
+            Refusal?[] outcomes = await Task.WhenAll(OutcomeAsync(() => Updates(_mona).EditAsync(left, Ct)), OutcomeAsync(() => Updates(_lina).EditAsync(right, Ct)));
+
+            Assert.Equal([null, Refusal.StatusUpdateChanged], outcomes.Order());
+        }
+    }
+
+    [Fact]
     public async Task Saving_an_update_unchanged_leaves_it_unedited()
     {
         long update = await PostAsync(_mona, new Post(_project, "Week one"));
 
         await Updates(_mona).EditAsync(
-            new StatusUpdateEditForm { StatusUpdateId = update, Value = StatusUpdateValue.OnTrack, Title = "Week one", CurrentProgress = "**Drafts** are in.", NextSteps = "Print." }, Ct);
+            new StatusUpdateEditForm { StatusUpdateId = update, Previous = await SeenAsync(update), Value = StatusUpdateValue.OnTrack, Title = "Week one", CurrentProgress = "**Drafts** are in.", NextSteps = "Print." }, Ct);
 
         Assert.False((await Updates(_mona).GetStatusUpdateAsync(update, Ct)).Summary.IsEdited);
     }
@@ -140,7 +166,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
     public async Task The_Project_activity_records_posting_and_deleting_and_never_edits()
     {
         long update = await PostAsync(_mona, new Post(_project, "Kick-off"));
-        await Updates(_mona).EditAsync(Edit(update, "Kick-off, revised"), Ct);
+        await Updates(_mona).EditAsync(await RetitleAsync(update, "Kick-off, revised"), Ct);
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         await Updates(_lina).DeleteAsync(update, Ct);
 
@@ -164,10 +190,10 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Empty(await ToldAsync(_guest));
 
         await Updates(_mona).EditAsync(
-            new StatusUpdateEditForm { StatusUpdateId = update, Value = StatusUpdateValue.OnTrack, Title = "Kick-off", NextSteps = $"Thanks [Omar](hasana:person/{_omar.Id}) and [Art](hasana:team/{_art})." }, Ct);
+            new StatusUpdateEditForm { StatusUpdateId = update, Previous = await SeenAsync(update), Value = StatusUpdateValue.OnTrack, Title = "Kick-off", NextSteps = $"Thanks [Omar](hasana:person/{_omar.Id}) and [Art](hasana:team/{_art})." }, Ct);
 
         Assert.Single(await ToldAsync(_omar));
-        Assert.Equal(NoticeKind.MentionedTeamInStatusUpdate, Assert.Single(await ToldAsync(_sami)).Kind);
+        Assert.Equal(NoticeKind.MentionedYourTeamInStatusUpdate, Assert.Single(await ToldAsync(_sami)).Kind);
     }
 
     [Fact]
@@ -178,7 +204,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
 
         long update = await PostAsync(_mona, new Post(_project, "Kick-off"));
         await signal.WaitAsync();
-        await Updates(_mona).EditAsync(Edit(update, "Changed"), Ct);
+        await Updates(_mona).EditAsync(await RetitleAsync(update, "Changed"), Ct);
         await signal.WaitAsync();
         await Updates(_mona).DeleteAsync(update, Ct);
         await signal.WaitAsync();
@@ -196,6 +222,15 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
 
         IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct);
         Assert.Equal(10, activity.Count(entry => entry.Kind == ProjectActivityKind.StatusUpdateDeleted));
+    }
+
+    private async Task<StatusUpdateContent> SeenAsync(long updateId) => StatusUpdateContent.Of(await Updates(_mona).GetStatusUpdateAsync(updateId, Ct));
+
+    private async Task<StatusUpdateEditForm> RetitleAsync(long updateId, string title)
+    {
+        StatusUpdateEditForm form = Edit(updateId, title);
+        form.Previous = await SeenAsync(updateId);
+        return form;
     }
 
     private static StatusUpdateEditForm Edit(long updateId, string title) =>
@@ -217,6 +252,19 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         }
         catch (RefusedException refused) when (refused.Reason == Refusal.UnknownStatusUpdate)
         {
+        }
+    }
+
+    private static async Task<Refusal?> OutcomeAsync(Func<Task> change)
+    {
+        try
+        {
+            await change();
+            return null;
+        }
+        catch (RefusedException refused)
+        {
+            return refused.Reason;
         }
     }
 

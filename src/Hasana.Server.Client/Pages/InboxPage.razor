@@ -336,7 +336,7 @@
     private static string PageOf(InboxItemView item) => item switch
     {
         { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
-        { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedTeamInStatusUpdate or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
+        { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedYourTeamInStatusUpdate or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
         { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };

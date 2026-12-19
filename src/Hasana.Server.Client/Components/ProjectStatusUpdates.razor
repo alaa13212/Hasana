@@ -25,20 +25,7 @@
                     <div class="list-col-grow flex min-w-0 flex-col gap-2">
                         <button type="button" id="status-update-open-@update.Id" class="btn btn-ghost h-auto justify-start py-2 text-start font-normal"
                                 aria-expanded="@(_openId == update.Id ? "true" : "false")" @onclick="() => ToggleAsync(update.Id)">
-                            <span class="flex min-w-0 flex-col items-start gap-1">
-                                <span class="flex flex-wrap items-center gap-2">
-                                    <StatusUpdateValueBadge Value="update.Value"/>
-                                    <span class="break-words"><UserText Text="@update.Title"/></span>
-                                </span>
-                                <span class="text-muted flex flex-wrap gap-x-2 text-sm">
-                                    <UserText Text="@update.Author.Name"/>
-                                    <RelativeTime At="update.PostedAt"/>
-                                    @if (update.IsEdited)
-                                    {
-                                        <span>@Localizer["StatusUpdateEdited"]</span>
-                                    }
-                                </span>
-                            </span>
+                            <StatusUpdateHeader Summary="update"/>
                         </button>
                         @if (_open is { } open && open.Summary.Id == update.Id)
                         {

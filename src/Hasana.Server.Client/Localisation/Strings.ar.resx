@@ -5037,6 +5037,9 @@
   <data name="ProjectActivityStatusUpdateDeleted" xml:space="preserve">
     <value>حذف تحديث الحالة «{0}»</value>
   </data>
+  <data name="RefusalStatusUpdateChanged" xml:space="preserve">
+    <value>غيّر شخص آخر تحديث الحالة هذا. ألغِ لتقرأ ما كتبه، أو احفظ من جديد ليحلّ ما كتبته محلّه.</value>
+  </data>
   <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
     <value>لم يعد تحديث الحالة هذا موجودًا.</value>
   </data>

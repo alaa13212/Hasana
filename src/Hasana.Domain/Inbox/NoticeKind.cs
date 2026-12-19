@@ -169,5 +169,5 @@ public enum NoticeKind
     MentionedInStatusUpdate,
 
     /// <summary>A Status update mentioned a team the recipient leads or dispatches.</summary>
-    MentionedTeamInStatusUpdate,
+    MentionedYourTeamInStatusUpdate,
 }

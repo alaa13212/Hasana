@@ -12,6 +12,16 @@ internal partial class AddStatusUpdates : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AlterColumn<string>(
+            name: "kind",
+            table: "inbox_items",
+            type: "character varying(40)",
+            maxLength: 40,
+            nullable: false,
+            oldClrType: typeof(string),
+            oldType: "character varying(30)",
+            oldMaxLength: 30);
+
         migrationBuilder.CreateTable(
             name: "status_updates",
             columns: table => new
@@ -67,5 +77,15 @@ internal partial class AddStatusUpdates : Migration
     {
         migrationBuilder.DropTable(
             name: "status_updates");
+
+        migrationBuilder.AlterColumn<string>(
+            name: "kind",
+            table: "inbox_items",
+            type: "character varying(30)",
+            maxLength: 30,
+            nullable: false,
+            oldClrType: typeof(string),
+            oldType: "character varying(40)",
+            oldMaxLength: 40);
     }
 }

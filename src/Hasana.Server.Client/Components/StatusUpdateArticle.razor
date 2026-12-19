@@ -4,21 +4,7 @@
 <article id="status-update-@Summary.Id" class="flex flex-col gap-3">
     @if (!IsInHistory)
     {
-        <div class="flex flex-col gap-1">
-            <div class="flex flex-wrap items-center gap-2">
-                <StatusUpdateValueBadge Value="Summary.Value"/>
-                <h3 class="status-update-title min-w-0 text-lg font-semibold break-words"><UserText Text="@Summary.Title"/></h3>
-            </div>
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <PersonAvatar PersonId="Summary.Author.Id" Name="@Summary.Author.Name" IsSmall="true"/>
-                <span><UserText Text="@Summary.Author.Name"/></span>
-                <RelativeTime At="Summary.PostedAt"/>
-                @if (Summary.IsEdited)
-                {
-                    <span class="status-update-edited text-muted">@Localizer["StatusUpdateEdited"]</span>
-                }
-            </div>
-        </div>
+        <StatusUpdateHeader Summary="Summary" IsHeading="true"/>
     }
     @if (View.Progress is { } progress)
     {

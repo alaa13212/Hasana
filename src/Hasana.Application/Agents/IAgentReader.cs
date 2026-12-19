@@ -10,7 +10,7 @@ public interface IAgentReader
 
     /// <summary>
     ///     A project with its Overview text and Status updates, and the one with <paramref name="statusUpdateId" /> in full if named; refuses with
-    ///     <see cref="Refusal.UnknownProject" /> unless the person may read it, and with <see cref="Refusal.UnknownStatusUpdate" />.
+    ///     <see cref="Refusal.UnknownProject" /> unless the person may read it, and with <see cref="Refusal.UnknownStatusUpdate" /> when the named update is not one of the project's.
     /// </summary>
     Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken);
 

@@ -1313,8 +1313,8 @@ partial class AddStatusUpdates
 
                 b.Property<string>("Kind")
                     .IsRequired()
-                    .HasMaxLength(30)
-                    .HasColumnType("character varying(30)")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
                     .HasColumnName("kind");
 
                 b.Property<int?>("MappingRows")

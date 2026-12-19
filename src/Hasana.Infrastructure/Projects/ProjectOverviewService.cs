@@ -33,8 +33,8 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         IReadOnlyList<ProjectMemberSummary>? members = project.Visibility == ProjectVisibility.Private ? await ReadMembersAsync(projectId, cancellationToken) : null;
         IReadOnlyList<ProjectActivityView> latest = await ReadActivityAsync(projectId, LATEST_ACTIVITY + 1, cancellationToken);
         Person? owner = await db.People.AsNoTracking().SingleOrDefaultAsync(person => person.Id == project.OwnerId, cancellationToken);
-        return new ProjectOverview(canEdit, canEdit ? await richText.NameForEditingAsync(project.Description, cancellationToken) : string.Empty,
-            await richText.RenderAsync(project.Description, cancellationToken), members, await CountAsync(projectId, cancellationToken),
+        (string description, string descriptionHtml) = await richText.ShowAsync(project.Description, canEdit, cancellationToken);
+        return new ProjectOverview(canEdit, description, descriptionHtml, members, await CountAsync(projectId, cancellationToken),
             latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
         {
             Roles = await ReadRolesAsync(project, cancellationToken),

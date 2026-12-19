@@ -24,6 +24,9 @@ public sealed class StatusUpdate : IWorkRecord
     /// <summary>What is next, stored as <see cref="CurrentProgress" /> is.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string NextSteps { get; set; } = string.Empty;
 
+    /// <summary>Both written parts together, as they are read for mentions.</summary>
+    public string WrittenText => $"{CurrentProgress}\n\n{NextSteps}";
+
     public long AuthorId { get; set; }
 
     /// <summary>Whether the author's agent posted the update for them.</summary>
