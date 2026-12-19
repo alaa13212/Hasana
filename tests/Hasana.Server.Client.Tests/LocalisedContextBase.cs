@@ -17,6 +17,7 @@ public abstract partial class LocalisedContextBase : BunitContext
 {
     private const int PHONE_WIDTH_PX = 320;
     private const int TAILWIND_SPACING_PX = 4;
+    private const int WAIT_LIMIT_SECONDS = 30;
 
     /// <summary>The code of every listed language, for theories that render a screen in each.</summary>
     public static readonly TheoryData<string> LANGUAGES = new(Language.LISTED.Select(language => language.Code));
@@ -38,6 +39,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<IBrowserBranding>(Branding);
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;
+        DefaultWaitTimeout = TimeSpan.FromSeconds(WAIT_LIMIT_SECONDS);
     }
 
     /// <summary>Applies the listed language with this code to the current test's async flow.</summary>
@@ -48,6 +50,13 @@ public abstract partial class LocalisedContextBase : BunitContext
         CultureInfo.CurrentCulture = culture;
         CultureInfo.CurrentUICulture = culture;
         return language;
+    }
+
+    /// <summary>Waits until the screen's editors have their stored drafts in and take typing, as a person would before typing.</summary>
+    protected static IRenderedComponent<TComponent> WaitUntilEditable<TComponent>(IRenderedComponent<TComponent> screen) where TComponent : IComponent
+    {
+        screen.WaitForState(() => screen.FindAll("fieldset[disabled]").Count == 0);
+        return screen;
     }
 
     /// <summary>

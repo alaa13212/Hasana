@@ -529,9 +529,12 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         pane.Find("#task-form").Submit();
 
-        TaskDescriptionForm sent = Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
-        Assert.Equal(("Rig the sidekick", "Rig the villain"), (sent.Description, sent.PreviousDescription));
-        Assert.Empty(pane.FindAll("#task-description-changed"));
+        pane.WaitForAssertion(() =>
+        {
+            TaskDescriptionForm sent = Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
+            Assert.Equal(("Rig the sidekick", "Rig the villain"), (sent.Description, sent.PreviousDescription));
+            Assert.Empty(pane.FindAll("#task-description-changed"));
+        });
     }
 
     [Theory]
@@ -548,18 +551,24 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         pane.Find("#task-form").Submit();
 
-        Assert.Single(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
-        Assert.Contains(refusal, pane.Find("#task-form").TextContent);
-        Assert.Contains("Rig the villain", pane.Find("#task-description-changed .rich-text").TextContent);
+        pane.WaitForAssertion(() =>
+        {
+            Assert.Single(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
+            Assert.Contains(refusal, pane.Find("#task-form").TextContent);
+            Assert.Contains("Rig the villain", pane.Find("#task-description-changed .rich-text").TextContent);
+        });
         Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
         AssertFitsAPhone(pane);
 
         Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
         pane.Find("#task-form").Submit();
 
-        IReadOnlyList<TaskDescriptionForm> descriptions = Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default));
-        Assert.Equal(2, descriptions.Count);
-        Assert.Equal("Rig the sidekick", descriptions[^1].Description);
+        pane.WaitForAssertion(() =>
+        {
+            IReadOnlyList<TaskDescriptionForm> descriptions = Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default));
+            Assert.Equal(2, descriptions.Count);
+            Assert.Equal("Rig the sidekick", descriptions[^1].Description);
+        });
     }
 
     [Fact]
@@ -571,11 +580,12 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
+        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-description-changed")));
 
-        pane.Find("#task-name").Change("Rig the villain");
-        pane.Find("#task-name-form").Submit();
+        await pane.InvokeAsync(() => pane.Find("#task-name").Change("Rig the villain"));
+        await pane.InvokeAsync(() => pane.Find("#task-name-form").Submit());
 
-        Assert.Equal("Rig the villain", Assert.Single(Server.Sent<ITaskService, TaskRenameForm>(service => service.RenameTaskAsync(default!, default))).Name);
+        pane.WaitForAssertion(() => Assert.Equal("Rig the villain", Assert.Single(Server.Sent<ITaskService, TaskRenameForm>(service => service.RenameTaskAsync(default!, default))).Name));
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
         Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
     }
@@ -675,8 +685,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, taskId)));
 
     private IRenderedComponent<TaskPane> Show(long taskId) =>
-        Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId));
+        WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId)));
 
     private IRenderedComponent<TaskPane> Show(long taskId, long projectId) =>
-        Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId).Add(pane => pane.ProjectId, projectId));
+        WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId).Add(pane => pane.ProjectId, projectId)));
 }
