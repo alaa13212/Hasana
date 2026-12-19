@@ -209,7 +209,8 @@ internal sealed class TaskHands(
         DueDateChange? change = null;
         if (assignment.IsInIntake)
         {
-            DateOnly? nextDue = assignment.DueDate ?? task.RequestedDate ?? task.DueDate;
+            bool isRepeatCopy = await db.IsRepeatCopyAsync(task.Id, cancellationToken);
+            DateOnly? nextDue = assignment.DueDate ?? new AcceptDates(task.RequestedDate, task.DueDate, isRepeatCopy).Default;
             if (nextDue is not null || task.DueDate is not null)
                 change = task.AcceptDueDate(nextDue);
         }

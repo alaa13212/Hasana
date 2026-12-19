@@ -5,6 +5,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
+@using Hasana.Domain.Tasks
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject IWorkingCalendarService CalendarService
@@ -85,7 +86,7 @@
 
         _shown = Detail;
         _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
-        _accept.DueDate = Detail.RequestedDate ?? Detail.DueDate;
+        _accept.DueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopy).Default;
         _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
         _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, CancellationToken.None) : [];
         _accept.PersonId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)

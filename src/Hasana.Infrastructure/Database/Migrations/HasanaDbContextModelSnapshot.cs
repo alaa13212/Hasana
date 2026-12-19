@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219174228_AddRelatedTasks";
+    public override string LastMigrationId => "20261219225521_RepeatStartedBy";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3525,6 +3525,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                         b1.Property<DateOnly>("ScheduledDate")
                             .HasColumnType("date")
                             .HasColumnName("repeat_scheduled_date");
+
+                        b1.Property<long?>("StartedById")
+                            .HasColumnType("bigint")
+                            .HasColumnName("repeat_started_by_id");
 
                         b1.Property<int>("Unit")
                             .HasColumnType("integer")

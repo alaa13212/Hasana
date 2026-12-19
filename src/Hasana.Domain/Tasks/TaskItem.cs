@@ -255,6 +255,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
         !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
 
+    /// <summary>
+    ///     Whether the person with <paramref name="personId" /> may change or stop the Repeat: anyone who may change the task, and the Requester who
+    ///     first set it.
+    /// </summary>
+    public bool MayChangeRepeat(long personId, bool canChangeTask) => canChangeTask || (RequesterId == personId && Repeat?.StartedById == personId);
+
     /// <summary>Whether <paramref name="startDate" /> falls after the Due date.</summary>
     public bool IsStartAfterDue(DateOnly startDate) => DueDate is { } due && startDate > due;
 

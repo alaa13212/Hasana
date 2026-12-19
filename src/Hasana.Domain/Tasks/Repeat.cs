@@ -27,6 +27,9 @@ public sealed class Repeat
     /// <summary>The date the pattern last gave: the Due date when the Repeat was set, then the Due date of each copy.</summary>
     public DateOnly ScheduledDate { get; set; }
 
+    /// <summary>The id of the person who first set the Repeat, kept across changes of its pattern and by every copy.</summary>
+    public long? StartedById { get; set; }
+
     /// <summary>The pattern as a person chose it.</summary>
     [NotMapped]
     public RepeatPattern Pattern => new(Kind, Unit, Interval, Weekdays);

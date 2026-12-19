@@ -5,6 +5,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Repeats;
@@ -28,6 +29,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         foreach (TaskItem original in originals.OrderBy(task => above.GetValueOrDefault(task.Id)?.Count ?? 0))
             _copies[original.Id] = Copy(original, above.GetValueOrDefault(original.Id) ?? []);
 
+        await LandWithoutAssigneeAsync(cancellationToken);
         db.Tasks.AddRange(_copies.Values);
         await CopySectionsAsync(treeIds, cancellationToken);
         await CopyHomesAsync(treeIds, cancellationToken);
@@ -43,6 +45,26 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         {
             foreach (T row in await rows.AsNoTracking().ToListAsync(cancellationToken))
                 db.Add(copyOf(row, _copies[row.TaskId]));
+        }
+    }
+
+    /// <summary>Sends to their team's Intake the copies whose assignee may no longer have them.</summary>
+    private async Task LandWithoutAssigneeAsync(CancellationToken cancellationToken)
+    {
+        IEnumerable<IGrouping<(long TeamId, long PersonId), TaskItem>> seats = _copies.Values
+            .Where(copy => copy.AssigneeId is not null)
+            .GroupBy(copy => (copy.AssigneeTeamId!.Value, copy.AssigneeId!.Value))
+            .OrderBy(group => group.Key.Item2);
+        foreach (IGrouping<(long TeamId, long PersonId), TaskItem> seat in seats)
+        {
+            if (await db.HoldsAssignableSeatAsync(new AssignmentPlacement(seat.Key.TeamId, seat.Key.PersonId), cancellationToken))
+                continue;
+
+            foreach (TaskItem copy in seat)
+            {
+                copy.Place(new AssignmentPlacement(seat.Key.TeamId), plan.Now);
+                copy.EnterIntake(plan.Now);
+            }
         }
     }
 

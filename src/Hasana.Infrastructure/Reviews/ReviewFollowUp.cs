@@ -1,6 +1,5 @@
 using Hasana.Application.Calendar;
 using Hasana.Application.Jobs;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
@@ -65,9 +64,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     private async Task ReturnAsync(TaskItem task, ChainReturn back, CancellationToken cancellationToken)
     {
         db.HandOffs.RemoveRange(await db.HandOffs.Where(handOff => handOff.TaskId == task.Id && handOff.Id >= back.HandOffId).ToListAsync(cancellationToken));
-        await db.HoldPersonSharedAsync(back.PersonId, cancellationToken);
-        bool isThere = await db.TeamMemberships.AnyAsync(membership => membership.PersonId == back.PersonId && membership.TeamId == back.TeamId
-                                                                       && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null, cancellationToken);
+        bool isThere = await db.HoldsAssignableSeatAsync(new AssignmentPlacement(back.TeamId, back.PersonId), cancellationToken);
         if (!isThere)
         {
             string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
