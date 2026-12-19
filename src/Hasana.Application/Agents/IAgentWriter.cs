@@ -15,6 +15,9 @@ public interface IAgentWriter
     /// <summary>Changes what the update names of a task, each as the app would.</summary>
     Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken);
 
+    /// <summary>Changes a project's Overview text as <see cref="Projects.IProjectOverviewService.DescribeProjectAsync" /> does.</summary>
+    Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken);
+
     /// <summary>Changes a task's Due date as <see cref="Tasks.ITaskService.ChangeDueDateAsync" /> does.</summary>
     Task ChangeDueDateAsync(Tasks.ChangeDueDateForm form, CancellationToken cancellationToken);
 

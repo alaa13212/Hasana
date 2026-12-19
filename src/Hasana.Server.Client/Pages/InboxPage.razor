@@ -3,6 +3,7 @@
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
+@using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
@@ -335,6 +336,7 @@
     private static string PageOf(InboxItemView item) => item switch
     {
         { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
+        { Kind: NoticeKind.MentionedInProject, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
         { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };

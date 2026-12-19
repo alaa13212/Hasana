@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Views;
 
-/// <summary>How a project page shows its tasks.</summary>
+/// <summary>How a project page opens: its tasks as a list or a board, or its Overview tab.</summary>
 public enum ViewLayout
 {
     /// <summary>The List view.</summary>
@@ -8,4 +8,7 @@ public enum ViewLayout
 
     /// <summary>The Board view.</summary>
     Board,
+
+    /// <summary>The Overview tab.</summary>
+    Overview,
 }

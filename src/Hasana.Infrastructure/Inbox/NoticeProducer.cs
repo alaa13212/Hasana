@@ -4,6 +4,7 @@ using Hasana.Application.Inbox;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
@@ -246,6 +247,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     {
         Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await TellMentionedAsync(notice, task.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+    }
+
+    public async Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedInProject, ActorId = actor.RequirePersonId(), ProjectId = project.Id, At = clock.GetUtcNow() };
+        long[] people = project.Description.Mentions().Except(previous.Mentions()).Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).ToArray();
+        await DeliverAsync([new Delivery(notice, people)], cancellationToken);
     }
 
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)

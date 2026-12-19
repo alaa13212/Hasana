@@ -14,6 +14,11 @@ internal sealed class AgentReadTools(IAgentReader reader)
                  "Send the description back as previousDescription when you change it.")]
     public Task<AgentTask> GetTaskAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);
 
+    [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, UseStructuredContent = true)]
+    [Description("A project with its team, visibility and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
+                 "Send the text back as previousDescription when you change it.")]
+    public Task<AgentProject> GetProjectAsync([Description("The project's id.")] long projectId, CancellationToken cancellationToken) => reader.GetProjectAsync(projectId, cancellationToken);
+
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
     [Description("Finds tasks, projects, teams and people. The query is the words with typed operators such as assignee:me, or the query string of a Hasana search link (q, filter, scope). " +
                  "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page.")]

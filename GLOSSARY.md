@@ -244,7 +244,7 @@ A Delivery project whose Status update is past its due day: its last status stil
 What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window.
 
 **Overview**:
-A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its waiting-in-Intake and waiting-on-review counts, its latest Decisions and its Project activity; a Delivery project adds its dates, Milestones and Status updates, a Backlog its Backlog health. Whoever may save the project's default view may make Overview the tab the project opens on.
+A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; a Delivery project adds its dates, Milestones and Status updates, a Backlog its Backlog health. Whoever may save the project's default view may make Overview the tab the project opens on.
 _Avoid_: Project home, project brief
 
 **Project activity**:

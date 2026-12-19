@@ -69,6 +69,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "One" } } }),
             Named("move_subtask", new { move = new { subtaskId = _task } }),
             Named("update_task", new { update = new { taskId = _task, name = "Renamed" } }),
+            Named("update_project", new { update = new { projectId = _project, description = "New", previousDescription = "" } }),
             Named("change_due_date", new { dueDate = new { taskId = _task, dueDate = "2027-01-15" } }),
             Named("set_completed", new { taskId = _task, isCompleted = true }),
             Named("add_comment", new { comment = new { taskId = _task, body = "Hello" } }),
@@ -127,6 +128,24 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await agent.CallOkAsync("set_completed", new { taskId = created, isCompleted = false });
 
         Assert.Equal(WorkStatus.ToDo, (await _huda.Tasks.GetTaskAsync(created, Ct)).Status);
+    }
+
+    [Fact]
+    public async Task An_agent_reads_a_project_and_changes_its_Overview_text_as_its_person_could()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        AgentProject first = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, description = $"For [Omar](hasana:person/{_omar.Id}).", previousDescription = first.Description } });
+        AgentProject read = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        CallToolResult stale = await agent.CallToolAsync("update_project", Args(new { update = new { projectId = _project, description = "Again", previousDescription = first.Description } }), cancellationToken: Ct);
+
+        Assert.Equal(("Spring release", "Art", ProjectVisibility.Public, string.Empty, true), (first.Name, first.TeamName, first.Visibility, first.Description, first.CanEdit));
+        Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
+        Assert.True(stale.IsError);
+        Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
+        ProjectActivityView entry = Assert.Single((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Activity);
+        Assert.Equal("Mona Al-Saud[bot]", entry.Actor.Name);
     }
 
     [Fact]

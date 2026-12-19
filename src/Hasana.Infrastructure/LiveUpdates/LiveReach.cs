@@ -242,6 +242,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(LiveItem.ProjectList);
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, member.ProjectId));
                 break;
+            case ProjectActivity entry:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, entry.ProjectId));
+                break;
             case ProjectRequiredReviewer reviewer:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, reviewer.ProjectId));
                 break;

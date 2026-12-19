@@ -12,6 +12,9 @@ public static class ProjectLink
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Board view; the List view has none.</summary>
     public const string BOARD_VIEW = "board";
 
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Overview tab.</summary>
+    public const string OVERVIEW_VIEW = "overview";
+
     /// <summary>The query name that opens a task's pane on a project's page.</summary>
     public const string TASK_QUERY = "task";
 
@@ -26,6 +29,9 @@ public static class ProjectLink
 
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";
+
+    /// <summary>The path of a project's page showing its Overview tab.</summary>
+    public static string OverviewPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={OVERVIEW_VIEW}";
 
     /// <summary>The path of a project's page showing its Board view.</summary>
     public static string BoardPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={BOARD_VIEW}";

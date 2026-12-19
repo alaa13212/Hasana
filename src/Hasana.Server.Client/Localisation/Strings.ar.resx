@@ -4368,4 +4368,37 @@
   <data name="ShowProjectFields" xml:space="preserve">
     <value>إظهار حقول {0}</value>
   </data>
+  <data name="ViewOverview" xml:space="preserve">
+    <value>نظرة عامة</value>
+  </data>
+  <data name="ProjectDescriptionPlaceholder" xml:space="preserve">
+    <value>ما الغرض من هذا المشروع؟</value>
+  </data>
+  <data name="ProjectActivity" xml:space="preserve">
+    <value>نشاط المشروع</value>
+  </data>
+  <data name="NoProjectActivity" xml:space="preserve">
+    <value>لم يتغير شيء في هذا المشروع بعد.</value>
+  </data>
+  <data name="ShowAllActivity" xml:space="preserve">
+    <value>عرض الكل</value>
+  </data>
+  <data name="ShowLatestActivity" xml:space="preserve">
+    <value>عرض الأحدث فقط</value>
+  </data>
+  <data name="ProjectActivityVisibilityChanged" xml:space="preserve">
+    <value>غيّر من يقرأ هذا المشروع من {0} إلى {1}</value>
+  </data>
+  <data name="ProjectActivityReviewRulesChanged" xml:space="preserve">
+    <value>غيّر قواعد المراجعة</value>
+  </data>
+  <data name="OverviewTaskCounts" xml:space="preserve">
+    <value>المهام</value>
+  </data>
+  <data name="OverviewWaitingInIntake" xml:space="preserve">
+    <value>بانتظار طلبات الفريق</value>
+  </data>
+  <data name="OverviewCountLink" xml:space="preserve">
+    <value>{0}: {1} مهمة</value>
+  </data>
 </root>

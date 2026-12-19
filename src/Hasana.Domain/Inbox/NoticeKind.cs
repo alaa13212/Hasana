@@ -149,4 +149,7 @@ public enum NoticeKind
 
     /// <summary>A signer sent a row of the Asana project mapping back.</summary>
     MappingSentBack,
+
+    /// <summary>A Project description mentions the recipient.</summary>
+    MentionedInProject,
 }

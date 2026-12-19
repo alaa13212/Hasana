@@ -1,0 +1,202 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Filtering;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Domain.Projects;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class ProjectOverviewTests : LocalisedContextBase
+{
+    private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
+
+    private readonly StubChangeFeed _feed = new();
+
+    public ProjectOverviewTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DefaultServerAnswers.POSTED));
+    }
+
+    [Theory]
+    [InlineData("en", "Overview", "Description", "Project activity", "Tasks", "Waiting in Intake", "In review", "Awaiting decision", "Nothing has changed in this project yet.")]
+    [InlineData("ar", "نظرة عامة", "الوصف", "نشاط المشروع", "المهام", "بانتظار طلبات الفريق", "قيد المراجعة", "بانتظار القرار", "لم يتغير شيء في هذا المشروع بعد.")]
+    public void The_Overview_tab_shows_the_description_the_counts_and_the_activity_in_the_interface_language(
+        string code, string tab, string description, string activity, string tasks, string intake, string review, string decision, string empty)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(tab, page.Find("#view-overview").TextContent);
+        Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
+        Assert.Equal([description, activity, tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
+        Assert.Equal([intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
+        Assert.Equal(["2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Overview_comes_first_among_the_tabs_and_the_List_is_not_selected_on_it()
+    {
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["view-overview", "view-list", "view-board"], page.FindAll("#view-tabs a").Select(tab => tab.Id));
+        Assert.Equal("false", page.Find("#view-list").GetAttribute("aria-selected"));
+        Assert.Empty(page.FindAll("#task-list, #filter-menu"));
+    }
+
+    [Fact]
+    public void Each_count_links_to_the_List_with_the_filter_that_lists_those_tasks()
+    {
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(new[] { OverviewCounts.IntakeFilter(), OverviewCounts.ReviewFilter(), OverviewCounts.DecisionFilter() }.Select(filter => FilterAddress.Write(filter)),
+            new[] { "#overview-count-intake", "#overview-count-review", "#overview-count-decision" }.Select(id => FilterOf(page.Find(id).GetAttribute("href")!)));
+        Assert.All(page.FindAll("#overview-counts-card a"), link => Assert.StartsWith($"/projects/{DefaultServerAnswers.LAUNCH}?filter=", link.GetAttribute("href")));
+    }
+
+    [Fact]
+    public void A_reader_who_may_not_change_the_description_reads_it_and_one_who_may_edits_and_saves_it()
+    {
+        IRenderedComponent<ProjectPage> editing = Show();
+        editing.Find("#project-description").Input("Ship **launch** soon");
+        editing.Find("#project-description-form").Submit();
+        ProjectDescriptionForm sent = Assert.Single(Server.Sent<IProjectOverviewService, ProjectDescriptionForm>(service => service.DescribeProjectAsync(default!, default)));
+
+        Assert.Equal((DefaultServerAnswers.LAUNCH, "Ship **launch** soon", "Ship **launch**"), (sent.ProjectId, sent.Description, sent.PreviousDescription));
+
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { CanEdit = false, Description = string.Empty });
+        IRenderedComponent<ProjectPage> reading = Show();
+
+        Assert.Empty(reading.FindAll("#project-description-form, textarea"));
+        Assert.Contains("launch", reading.Find("#project-description-text").InnerHtml);
+    }
+
+    [Fact]
+    public async Task A_description_someone_else_changed_leaves_what_is_typed_and_the_save_it_refuses_is_made_again_over_the_new_one()
+    {
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#project-description").Input("Mine");
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Description = "Theirs" });
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        Server.Refuse<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default), Refusal.DescriptionChanged);
+
+        page.Find("#project-description-form").Submit();
+        Assert.Equal("Mine", page.Find("#project-description").GetAttribute("value"));
+        Server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
+        page.Find("#project-description-form").Submit();
+
+        Assert.Equal(["Ship **launch**", "Theirs"], Server.Sent<IProjectOverviewService, ProjectDescriptionForm>(service => service.DescribeProjectAsync(default!, default)).Select(form => form.PreviousDescription));
+    }
+
+    [Theory]
+    [InlineData("en", "changed the description", "changed who can read this project from Public to the workspace to Private", "changed the review rules")]
+    [InlineData("ar", "غيّر الوصف", "غيّر من يقرأ هذا المشروع من عام لمساحة العمل إلى خاص", "غيّر قواعد المراجعة")]
+    public void Each_kind_of_entry_reads_as_a_sentence_with_who_and_a_relative_time_with_the_exact_time_on_hover(string code, string described, string visibility, string rules)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Activity =
+            [
+                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ReviewRulesChanged, null, null),
+                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddHours(-2), ProjectActivityKind.VisibilityChanged, "Public", "Private"),
+                new ProjectActivityView(new PersonSummary(9, "Huda Nasser[bot]", "h@alnoor.example"), DefaultServerAnswers.POSTED.AddDays(-1), ProjectActivityKind.DescriptionChanged, null, null),
+            ],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        IReadOnlyList<IElement> entries = page.FindAll("#project-activity .activity-text");
+        Assert.EndsWith(rules, entries[0].TextContent);
+        Assert.EndsWith(visibility, entries[1].TextContent);
+        Assert.Equal(code == "en" ? "Huda Nasser[bot] changed the description" : "Huda Nasser[bot] غيّر الوصف", entries[2].TextContent);
+        Assert.StartsWith("Mona Al-Saud", entries[0].TextContent);
+        Assert.All(page.FindAll("#project-activity time"), time => Assert.False(string.IsNullOrEmpty(time.GetAttribute("title"))));
+        Assert.Contains(described, entries[2].TextContent);
+    }
+
+    [Fact]
+    public void Show_all_reads_the_whole_activity_and_Show_the_latest_only_goes_back()
+    {
+        ProjectActivityView[] latest = Enumerable.Range(0, 10).Select(index => Entry(index)).ToArray();
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Activity = latest, HasMoreActivity = true });
+        Server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Enumerable.Range(0, 12).Select(index => Entry(index)).ToArray());
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(10, page.FindAll("#project-activity li").Count);
+        page.Find("#project-activity-all").Click();
+        page.WaitForAssertion(() => Assert.Equal(12, page.FindAll("#project-activity li").Count));
+        page.Find("#project-activity-latest").Click();
+
+        Assert.Equal(10, page.FindAll("#project-activity li").Count);
+        Assert.Single(page.FindAll("#project-activity-all"));
+    }
+
+    [Fact]
+    public void A_project_with_no_more_to_show_offers_no_Show_all()
+    {
+        Assert.Empty(Show().FindAll("#project-activity-all"));
+    }
+
+    [Fact]
+    public void A_description_change_entry_opens_its_changes()
+    {
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Activity = [new ProjectActivityView(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.DescriptionChanged, null, null, 77)],
+        });
+        Server.Answer<IProjectOverviewService, DescriptionDiff>(service => service.GetDescriptionChangesAsync(0, 0, default), new DescriptionDiff([new DiffLine(DiffKind.Added, [new DiffPart(DiffKind.Added, "Brand new")])]));
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#description-changes-77").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Brand new", page.Find("#description-changes-77-dialog-diff ins").TextContent));
+    }
+
+    [Fact]
+    public void Project_members_show_for_a_Private_project_and_the_counts_follow_them_in_the_phone_order()
+    {
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { Members = [new ProjectMemberSummary(8, "Mona Al-Saud")] });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
+        Assert.Equal(["project-description-section", "project-members-card", "overview-counts-card", "project-activity-section"],
+            page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
+        Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
+    }
+
+    [Fact]
+    public void A_public_project_shows_no_members_card()
+    {
+        Assert.Empty(Show().FindAll("#project-members-card"));
+    }
+
+    private static int PhoneOrderOf(IElement section) => int.Parse(section.ClassList.Single(name => name.StartsWith("order-", StringComparison.Ordinal) && char.IsDigit(name[^1]))[6..]);
+
+    private static string FilterOf(string href) => Uri.UnescapeDataString(href[(href.IndexOf("filter=", StringComparison.Ordinal) + "filter=".Length)..]);
+
+    private static ProjectActivityView Entry(int index) =>
+        new(MONA, DefaultServerAnswers.POSTED.AddMinutes(-index), ProjectActivityKind.ReviewRulesChanged, null, null);
+
+    private IRenderedComponent<ProjectPage> Show()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH));
+        return Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+    }
+}
