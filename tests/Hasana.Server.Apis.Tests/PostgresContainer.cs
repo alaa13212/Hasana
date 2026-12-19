@@ -153,6 +153,9 @@ public sealed class PostgresContainer : IAsyncLifetime
         return new HasanaSession(slot.Server, slot.Server.Clock, async () =>
         {
             await slot.Server.StopWorkersAsync();
+            await using (NpgsqlConnection idle = new(slot.Database))
+                NpgsqlConnection.ClearPool(idle);
+
             pool.Add(slot);
         });
     }

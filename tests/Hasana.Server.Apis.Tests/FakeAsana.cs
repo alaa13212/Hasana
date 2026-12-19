@@ -18,15 +18,18 @@ internal sealed class FakeAsana : HttpMessageHandler
     private const string API_PATH = "/api/1.0/";
     private const string DOWNLOAD_HOST = "asanausercontent.example";
 
+    private static readonly Dictionary<string, bool> KNOWN_TOKENS = new() { [TOKEN] = true, [SECOND_TOKEN] = true };
+    private static readonly Dictionary<string, string> KNOWN_FILES = new() { ["3001"] = "a picture", ["3003"] = "the plan" };
+
     private readonly ConcurrentDictionary<string, TimeSpan> _limits = new();
     private readonly ConcurrentQueue<string> _asked = new();
     private readonly ConcurrentDictionary<string, Gate> _gates = new();
 
     /// <summary>The tokens Asana takes.</summary>
-    public ConcurrentDictionary<string, bool> Tokens { get; } = new() { [TOKEN] = true, [SECOND_TOKEN] = true };
+    public ConcurrentDictionary<string, bool> Tokens { get; } = new(KNOWN_TOKENS);
 
     /// <summary>The content of each attached file.</summary>
-    public ConcurrentDictionary<string, string> Files { get; } = new() { ["3001"] = "a picture", ["3003"] = "the plan" };
+    public ConcurrentDictionary<string, string> Files { get; } = new(KNOWN_FILES);
 
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
@@ -65,6 +68,8 @@ internal sealed class FakeAsana : HttpMessageHandler
         Forbidden.Clear();
         _gates.Clear();
         IsDown = false;
+        Restore(Tokens, KNOWN_TOKENS);
+        Restore(Files, KNOWN_FILES);
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -81,6 +86,13 @@ internal sealed class FakeAsana : HttpMessageHandler
         }
 
         return answer;
+    }
+
+    private static void Restore<TValue>(ConcurrentDictionary<string, TValue> table, Dictionary<string, TValue> known)
+    {
+        table.Clear();
+        foreach ((string key, TValue value) in known)
+            table[key] = value;
     }
 
     private static HttpResponseMessage Reply(HttpStatusCode status, string json) =>

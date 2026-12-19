@@ -208,7 +208,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     internal static void WorkersStartedByTests(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
     {
         List<ServiceDescriptor> workers = services
-            .Where(descriptor => descriptor.ServiceType == typeof(IHostedService) && descriptor.ImplementationType?.IsSubclassOf(typeof(BackgroundService)) == true)
+            .Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
+                                 && descriptor.ImplementationType?.IsSubclassOf(typeof(BackgroundService)) == true
+                                 && descriptor.ImplementationType.Assembly == typeof(Infrastructure.AssemblyMarker).Assembly)
             .ToList();
         foreach (ServiceDescriptor worker in workers)
         {

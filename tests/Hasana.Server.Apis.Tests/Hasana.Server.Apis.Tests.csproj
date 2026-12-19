@@ -8,6 +8,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="Payloads\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Remove="$(MSBuildThisFileDirectory)..\xunit.runner.json" />
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hasana.Server\Hasana.Server.csproj" />
