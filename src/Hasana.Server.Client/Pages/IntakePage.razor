@@ -31,7 +31,11 @@
                     </section>
                 </div>
             </FilterBuilder>
-            <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="() => ResetAsync(ActiveView!.Settings)"
+                          OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
+                <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+            </div>
 
             @foreach (IntakeGroup group in _groups)
             {

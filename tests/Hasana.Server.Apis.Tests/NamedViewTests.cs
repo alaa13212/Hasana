@@ -1,0 +1,189 @@
+using Hasana.Application.Filtering;
+using Hasana.Application.Refusals;
+using Hasana.Application.Views;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
+using Hasana.Domain.Views;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _reader = null!;
+    private TestWorkspace.Member _outsider = null!;
+    private long _art;
+    private long _project;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _art = await _workspace.CreateTeamAsync("Art");
+        long audio = await _workspace.CreateTeamAsync("Audio");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _reader = await _workspace.AddPersonToAsync("Sara Nasser", (audio, TeamRole.Member));
+        _outsider = await _workspace.AddPersonToAsync("Omar Aziz", (audio, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", (_art, ProjectVisibility.Public));
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task Whoever_may_save_the_default_makes_renames_changes_and_deletes_shared_views_that_every_reader_sees()
+    {
+        FilterGroup where = new() { Conditions = [new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [FilterValues.ME] }] };
+        long board = await Views(_mona).CreateViewAsync(On(Project(_project), New("Board of mine", Of(ViewLayout.Board, where))), Ct);
+
+        await Views(_mona).RenameViewAsync(new RenameViewForm { Target = Project(_project), ViewId = board, Name = "  Mine on the board " }, Ct);
+        await Views(_mona).ChangeViewAsync(new ChangeViewForm { Target = Project(_project), ViewId = board, Settings = new SavedViewSettings { Layout = ViewLayout.List, Sort = TaskSort.DueDate } }, Ct);
+
+        SavedViewSummary seen = (await Views(_reader).GetViewAsync(Ref(Project(_project), board), Ct)).View!;
+        Assert.Equal(("Mine on the board", ViewLayout.List, TaskSort.DueDate, false), (seen.Name, seen.Settings.Layout, seen.Settings.Sort, seen.IsDefault));
+        Assert.Null(seen.Settings.Where);
+        PageViews listed = await Views(_reader).GetViewsAsync(Project(_project), Ct);
+        Assert.False(listed.CanSave);
+        Assert.Equal(["Mine on the board"], listed.Views.Select(view => view.Name).ToArray());
+
+        await Views(_mona).DeleteViewAsync(Ref(Project(_project), board), Ct);
+
+        Assert.Null((await Views(_reader).GetViewAsync(Ref(Project(_project), board), Ct)).View);
+        Assert.Empty((await Views(_reader).GetViewsAsync(Project(_project), Ct)).Views);
+    }
+
+    [Fact]
+    public async Task Someone_who_may_not_save_the_default_cannot_manage_views_and_an_unreadable_page_does_not_exist()
+    {
+        long board = await Views(_mona).CreateViewAsync(On(Project(_project), New("Board", Of(ViewLayout.Board))), Ct);
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_reader).CreateViewAsync(On(Project(_project), New("Mine", Of(ViewLayout.List))), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_reader).RenameViewAsync(new RenameViewForm { Target = Project(_project), ViewId = board, Name = "Mine" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_reader).DeleteViewAsync(Ref(Project(_project), board), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_reader).SetDefaultViewAsync(Ref(Project(_project), board), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Views(_outsider).GetViewsAsync(Project(secret), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Views(_outsider).GetViewAsync(Ref(Project(secret), 1), Ct));
+        Assert.Single((await Views(_mona).GetViewsAsync(Project(_project), Ct)).Views);
+    }
+
+    [Fact]
+    public async Task A_view_name_is_unique_on_its_page_whatever_its_case_and_another_page_may_reuse_it()
+    {
+        long other = await _mona.CreateProjectAsync("Autumn release", (_art, ProjectVisibility.Public));
+        long board = await Views(_mona).CreateViewAsync(On(Project(_project), New("Board", Of(ViewLayout.Board))), Ct);
+        long list = await Views(_mona).CreateViewAsync(On(Project(_project), New("List", Of(ViewLayout.List))), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ViewNameTaken, () => Views(_mona).CreateViewAsync(On(Project(_project), New(" BOARD ", Of(ViewLayout.List))), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ViewNameTaken, () => Views(_mona).RenameViewAsync(new RenameViewForm { Target = Project(_project), ViewId = list, Name = "board" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidViewName, () => Views(_mona).CreateViewAsync(On(Project(_project), New("   ", Of(ViewLayout.List))), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidViewName, () => Views(_mona).CreateViewAsync(On(Project(_project), New(new string('x', SavedView.MAX_NAME_LENGTH + 1), Of(ViewLayout.List))), Ct));
+        await Views(_mona).RenameViewAsync(new RenameViewForm { Target = Project(_project), ViewId = board, Name = "BOARD" }, Ct);
+        await Views(_mona).CreateViewAsync(On(Project(other), New("Board", Of(ViewLayout.Board))), Ct);
+    }
+
+    [Fact]
+    public async Task Two_views_made_at_once_under_one_name_leave_one()
+    {
+        Task<long>[] makes = [.. Enumerable.Range(0, 4).Select(_ => Views(_mona).CreateViewAsync(On(Project(_project), New("Same", Of(ViewLayout.List))), Ct))];
+
+        try
+        {
+            await Task.WhenAll(makes);
+        }
+        catch (RefusedException)
+        {
+        }
+
+        await Task.WhenAll(makes.Select(make => Task.WhenAny(make)));
+
+        Assert.Equal(1, makes.Count(make => make.IsCompletedSuccessfully));
+        Assert.Single((await Views(_mona).GetViewsAsync(Project(_project), Ct)).Views);
+    }
+
+    [Fact]
+    public async Task The_menu_lists_the_default_first_then_the_rest_by_name_and_marking_another_default_keeps_the_old_one_as_a_view()
+    {
+        long zebra = await Views(_mona).CreateViewAsync(On(Project(_project), New("Zebra", Of(ViewLayout.List))), Ct);
+        await Views(_mona).CreateViewAsync(On(Project(_project), New("apple", Of(ViewLayout.List))), Ct);
+        long mango = await Views(_mona).CreateViewAsync(On(Project(_project), New("Mango", Of(ViewLayout.Board))), Ct);
+
+        await Views(_mona).SetDefaultViewAsync(Ref(Project(_project), zebra), Ct);
+        await Views(_mona).SetDefaultViewAsync(Ref(Project(_project), mango), Ct);
+
+        PageViews views = await Views(_reader).GetViewsAsync(Project(_project), Ct);
+        Assert.Equal(["Mango", "apple", "Zebra"], views.Views.Select(view => view.Name).ToArray());
+        Assert.Equal([true, false, false], views.Views.Select(view => view.IsDefault).ToArray());
+        PageDefault page = await Views(_reader).GetDefaultAsync(Project(_project), Ct);
+        Assert.Equal(("Mango", ViewLayout.Board), (page.View!.Name, page.View.Settings.Layout));
+    }
+
+    [Fact]
+    public async Task Deleting_the_default_leaves_the_page_without_one_and_saving_a_default_again_avoids_a_taken_name()
+    {
+        await Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = new SavedViewSettings { Layout = ViewLayout.Board } }, Ct);
+        long first = (await Views(_mona).GetDefaultAsync(Project(_project), Ct)).View!.Id;
+        long taken = await Views(_mona).CreateViewAsync(On(Project(_project), New("Default 2", Of(ViewLayout.List))), Ct);
+
+        await Views(_mona).DeleteViewAsync(Ref(Project(_project), first), Ct);
+        await Views(_mona).CreateViewAsync(On(Project(_project), New("Default", Of(ViewLayout.List))), Ct);
+
+        Assert.Null((await Views(_reader).GetDefaultAsync(Project(_project), Ct)).View);
+        await Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = new SavedViewSettings { Layout = ViewLayout.Board } }, Ct);
+        PageViews views = await Views(_reader).GetViewsAsync(Project(_project), Ct);
+        Assert.Equal(["Default 3", "Default", "Default 2"], views.Views.Select(view => view.Name).ToArray());
+        Assert.Equal(taken, views.Views.Single(view => view.Name == "Default 2").Id);
+    }
+
+    [Fact]
+    public async Task A_view_of_another_page_is_not_found_and_conditions_naming_gone_things_come_back_unavailable()
+    {
+        long other = await _mona.CreateProjectAsync("Autumn release", (_art, ProjectVisibility.Public));
+        long board = await Views(_mona).CreateViewAsync(On(Project(other), New("Board", Of(ViewLayout.Board))), Ct);
+        FilterGroup gone = new() { Conditions = [new FilterCondition { Field = FilterField.Tag, Operator = FilterOperator.Is, Values = [long.MaxValue.ToString()] }] };
+        long gonePerson = await Views(_mona).CreateViewAsync(On(Project(_project), New("Gone", Of(ViewLayout.List, gone))), Ct);
+
+        Assert.Null((await Views(_mona).GetViewAsync(Ref(Project(_project), board), Ct)).View);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSavedView, () => Views(_mona).DeleteViewAsync(Ref(Project(_project), board), Ct));
+        Assert.True((await Views(_mona).GetViewAsync(Ref(Project(_project), gonePerson), Ct)).View!.Settings.Where!.Conditions.Single().IsUnavailable);
+    }
+
+    [Fact]
+    public async Task Intake_views_are_made_by_those_who_triage_and_personal_pages_have_no_shared_views()
+    {
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+
+        long id = await Views(lead).CreateViewAsync(On(Intake(_art), New("Oldest", Of(ViewLayout.List))), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_mona).CreateViewAsync(On(Intake(_art), New("Mine", Of(ViewLayout.List))), Ct));
+        Assert.Equal(["Oldest"], (await Views(_mona).GetViewsAsync(Intake(_art), Ct)).Views.Select(view => view.Name).ToArray());
+        Assert.NotNull((await Views(_mona).GetViewAsync(Ref(Intake(_art), id), Ct)).View);
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidSavedViewTarget, () => Views(_mona).GetViewsAsync(new SavedViewTarget { Page = SavedViewPage.MyTasks }, Ct));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Equal(1, await db.SavedViews.CountAsync(Ct));
+    }
+
+    private static NewViewForm New(string name, SavedViewSettings settings) => new() { Name = name, Settings = settings };
+
+    private static NewViewForm On(SavedViewTarget target, NewViewForm form)
+    {
+        form.Target = target;
+        return form;
+    }
+
+    private static SavedViewSettings Of(ViewLayout layout) => new() { Layout = layout };
+
+    private static SavedViewSettings Of(ViewLayout layout, FilterGroup where) => new() { Layout = layout, Where = where };
+
+
+    private static ViewReference Ref(SavedViewTarget target, long viewId) => new() { Target = target, ViewId = viewId };
+
+    private static SavedViewTarget Project(long projectId) => new() { Page = SavedViewPage.Project, ProjectId = projectId };
+
+    private static SavedViewTarget Intake(long teamId) => new() { Page = SavedViewPage.Intake, TeamId = teamId };
+
+    private ISavedViewService Views(TestWorkspace.Member member) => _workspace.Server.Api<ISavedViewService>(member.Browser);
+}

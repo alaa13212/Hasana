@@ -7,6 +7,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -484,6 +485,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
             new ProjectReviewRules(true, false, [], false));
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, false));
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false });
