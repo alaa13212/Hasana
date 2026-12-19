@@ -11,7 +11,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 {
     [McpServerTool(Name = "create_task", Title = "Create a task", UseStructuredContent = true)]
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
-                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
+                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, and then has no Start date. Give dueDate, and a startDate on or before it, to plan the dates as the app does. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
                  "under the size limit and the malware scan of the app.")]
     public async Task<CreatedItem> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => new(await writer.CreateTaskAsync(task, cancellationToken));
 

@@ -2460,6 +2460,27 @@
   <data name="ActivityDueDateCleared" xml:space="preserve">
     <value>cleared the Due date from {0}</value>
   </data>
+  <data name="StartDate" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="NoStartDate" xml:space="preserve">
+    <value>No start date</value>
+  </data>
+  <data name="ActivityStartDateSet" xml:space="preserve">
+    <value>set the Start date to {0}</value>
+  </data>
+  <data name="ActivityStartDateChanged" xml:space="preserve">
+    <value>changed the Start date from {0} to {1}</value>
+  </data>
+  <data name="ActivityStartDateCleared" xml:space="preserve">
+    <value>cleared the Start date from {0}</value>
+  </data>
+  <data name="RefusalStartDateNeedsDueDate" xml:space="preserve">
+    <value>A Start date needs a Due date the team has committed to.</value>
+  </data>
+  <data name="RefusalStartDateAfterDueDate" xml:space="preserve">
+    <value>The Start date cannot be after the Due date.</value>
+  </data>
   <data name="RefusalClosedTaskDatesNotChanged" xml:space="preserve">
     <value>A closed task's dates cannot be changed.</value>
   </data>
@@ -3611,6 +3632,9 @@
   </data>
   <data name="FilterFieldDueDate" xml:space="preserve">
     <value>Due date</value>
+  </data>
+  <data name="FilterFieldStartDate" xml:space="preserve">
+    <value>Start date</value>
   </data>
   <data name="FilterFieldOriginalDueDate" xml:space="preserve">
     <value>Original due date</value>

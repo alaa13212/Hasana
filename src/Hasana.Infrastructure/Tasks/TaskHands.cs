@@ -222,6 +222,7 @@ internal sealed class TaskHands(
         if (applied.From != applied.To)
         {
             activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, applied.From.ToIsoDate(), applied.To.ToIsoDate()));
+            activity.RecordStartMoved(task, applied);
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);
         }
 

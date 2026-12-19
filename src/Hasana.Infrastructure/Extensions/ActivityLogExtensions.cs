@@ -1,4 +1,5 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 
@@ -11,5 +12,12 @@ internal static class ActivityLogExtensions
     {
         foreach (ActivityChange entry in entries)
             activity.Record(task, entry);
+    }
+
+    /// <summary>Records on <paramref name="task" /> the Start date <paramref name="change" /> moved along with the Due date, when it moved it.</summary>
+    public static void RecordStartMoved(this IActivityLog activity, TaskItem task, DueDateChange change)
+    {
+        if (change.DidMoveStart)
+            activity.Record(task, new ActivityChange(ActivityKind.StartDateChanged, change.StartFrom.ToIsoDate(), change.StartTo.ToIsoDate()));
     }
 }

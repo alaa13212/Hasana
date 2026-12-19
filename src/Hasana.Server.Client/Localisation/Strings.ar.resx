@@ -2460,6 +2460,27 @@
   <data name="ActivityDueDateCleared" xml:space="preserve">
     <value>مسح تاريخ الاستحقاق من {0}</value>
   </data>
+  <data name="StartDate" xml:space="preserve">
+    <value>تاريخ البدء</value>
+  </data>
+  <data name="NoStartDate" xml:space="preserve">
+    <value>بدون تاريخ بدء</value>
+  </data>
+  <data name="ActivityStartDateSet" xml:space="preserve">
+    <value>عيّن تاريخ البدء إلى {0}</value>
+  </data>
+  <data name="ActivityStartDateChanged" xml:space="preserve">
+    <value>غيّر تاريخ البدء من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityStartDateCleared" xml:space="preserve">
+    <value>مسح تاريخ البدء من {0}</value>
+  </data>
+  <data name="RefusalStartDateNeedsDueDate" xml:space="preserve">
+    <value>يحتاج تاريخ البدء إلى تاريخ استحقاق التزم به الفريق.</value>
+  </data>
+  <data name="RefusalStartDateAfterDueDate" xml:space="preserve">
+    <value>لا يمكن أن يكون تاريخ البدء بعد تاريخ الاستحقاق.</value>
+  </data>
   <data name="RefusalClosedTaskDatesNotChanged" xml:space="preserve">
     <value>لا يمكن تغيير تواريخ مهمة مغلقة.</value>
   </data>
@@ -3611,6 +3632,9 @@
   </data>
   <data name="FilterFieldDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="FilterFieldStartDate" xml:space="preserve">
+    <value>تاريخ البدء</value>
   </data>
   <data name="FilterFieldOriginalDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق الأصلي</value>

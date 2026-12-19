@@ -3,6 +3,10 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
+@if (Task.StartDate is { } start)
+{
+    <span class="text-sm text-muted whitespace-nowrap" title="@Localizer["StartDate"]">@start.ToShortDate() –</span>
+}
 @if (Task.DueDate is { } due)
 {
     <span class="inline-flex items-center gap-1 text-sm whitespace-nowrap @(Task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer[Task.IsPaused ? "DueDatePaused" : "DueDate"]">

@@ -63,6 +63,9 @@ public enum FilterField
     /// <summary>The Due date.</summary>
     DueDate,
 
+    /// <summary>The Start date.</summary>
+    StartDate,
+
     /// <summary>The Original due date.</summary>
     OriginalDueDate,
 

@@ -70,6 +70,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The date the team committed to deliver the task; null when none is set.</summary>
     public DateOnly? DueDate { get; set; }
 
+    /// <summary>The day the task's work is planned to begin; null when none is set, and always null while <see cref="DueDate" /> is.</summary>
+    public DateOnly? StartDate { get; set; }
+
     /// <summary>The first Due date the team committed to, kept across manual pushes and hand-offs; null while no Due date was ever set.</summary>
     public DateOnly? OriginalDueDate { get; set; }
 
@@ -163,6 +166,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task waits in a team's Intake: open, with a team and no person.</summary>
     public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed;
 
+    /// <summary>Whether the task may carry a Start date: it has a committed Due date and is not waiting in Intake.</summary>
+    public bool CanHaveStartDate => DueDate is not null && !IsInIntake;
+
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
 
@@ -242,6 +248,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
         !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
 
+    /// <summary>Whether <paramref name="startDate" /> falls after the Due date.</summary>
+    public bool IsStartAfterDue(DateOnly startDate) => DueDate is { } due && startDate > due;
+
+    /// <summary>Sets or clears the Start date, which is not a push; the caller has checked <see cref="CanHaveStartDate" /> and <see cref="IsStartAfterDue" />.</summary>
+    public void ChangeStartDate(DateOnly? startDate) => StartDate = startDate;
+
     /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
     public void Place(AssignmentPlacement placement, DateTimeOffset now)
     {
@@ -280,7 +292,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
         bool didPassRequested = DidPassRequested(from, dueDate);
         bool shouldTellRequester = RequesterId is not null && dueDate != RequestedDate && (dueDate != from || from is null);
-        return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester);
+        return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester).WithStart(FollowDueDate(from, dueDate));
     }
 
     /// <summary>Changes or clears the Due date by hand, incrementing <see cref="ManualPushCount" /> when moved later.</summary>
@@ -294,7 +306,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             OriginalDueDate ??= chosen;
 
         DueDate = dueDate;
-        return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null);
+        return new DueDateChange(from, dueDate, DidPassRequested(from, dueDate), dueDate != from && RequesterId is not null).WithStart(FollowDueDate(from, dueDate));
     }
 
     /// <summary>
@@ -319,6 +331,21 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     {
         SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
         NameSearchText = SearchFolding.Index(Name);
+    }
+
+    /// <summary>Clears the Start date when the Due date goes, and moves it back with a Due date moved to before it, keeping the length; answers the Start date it had and has.</summary>
+    private (DateOnly? From, DateOnly? To) FollowDueDate(DateOnly? from, DateOnly? to)
+    {
+        DateOnly? startFrom = StartDate;
+        if (startFrom is not { } start)
+            return (null, null);
+
+        if (to is not { } due)
+            StartDate = null;
+        else if (due < start && from is { } was)
+            StartDate = start.AddDays(due.DayNumber - was.DayNumber);
+
+        return (startFrom, StartDate);
     }
 
     private bool DidPassRequested(DateOnly? from, DateOnly? to) =>
