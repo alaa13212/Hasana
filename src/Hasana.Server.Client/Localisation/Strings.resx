@@ -1002,8 +1002,8 @@
   <data name="CheckReopen" xml:space="preserve">
     <value>{0}: {1}. Mark as to do</value>
   </data>
-  <data name="CheckChangeStatus" xml:space="preserve">
-    <value>{0}: {1}. Change status</value>
+  <data name="CheckStatus" xml:space="preserve">
+    <value>{0}: {1}</value>
   </data>
   <data name="AddTaskPlaceholder" xml:space="preserve">
     <value>Add task…</value>
@@ -1410,9 +1410,6 @@
   <data name="SubtasksOf" xml:space="preserve">
     <value>Subtasks of {0}</value>
   </data>
-  <data name="ChangeStatus" xml:space="preserve">
-    <value>Status: {0}. Change it</value>
-  </data>
   <data name="ResizePane" xml:space="preserve">
     <value>Task pane width</value>
   </data>
@@ -1666,7 +1663,13 @@
     <value>The comment is too long.</value>
   </data>
   <data name="RefusalStatusSetByReview" xml:space="preserve">
-    <value>The task's review sets this status.</value>
+    <value>A task with an open review or decision changes status through it: answer, resubmit or withdraw it.</value>
+  </data>
+  <data name="RefusalStatusSetByWorkflow" xml:space="preserve">
+    <value>Only To do, In progress and Done are set by hand. Ask for a review or a decision, or answer one, to change the task's status that way.</value>
+  </data>
+  <data name="RefusalClosedByReviewNotReopened" xml:space="preserve">
+    <value>A task a review closed is not reopened by hand. Ask a new review round to change its status.</value>
   </data>
   <data name="InboxViewReviewsForMe" xml:space="preserve">
     <value>Reviews for me</value>

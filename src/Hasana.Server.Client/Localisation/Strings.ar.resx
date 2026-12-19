@@ -1002,8 +1002,8 @@
   <data name="CheckReopen" xml:space="preserve">
     <value>{0}: {1}. إعادتها إلى التنفيذ</value>
   </data>
-  <data name="CheckChangeStatus" xml:space="preserve">
-    <value>{0}: {1}. تغيير الحالة</value>
+  <data name="CheckStatus" xml:space="preserve">
+    <value>{0}: {1}</value>
   </data>
   <data name="AddTaskPlaceholder" xml:space="preserve">
     <value>أضف مهمة…</value>
@@ -1410,9 +1410,6 @@
   <data name="SubtasksOf" xml:space="preserve">
     <value>المهام الفرعية لـ {0}</value>
   </data>
-  <data name="ChangeStatus" xml:space="preserve">
-    <value>الحالة: {0}. تغييرها</value>
-  </data>
   <data name="ResizePane" xml:space="preserve">
     <value>عرض لوحة المهمة</value>
   </data>
@@ -1666,7 +1663,13 @@
     <value>التعليق طويل جدًا.</value>
   </data>
   <data name="RefusalStatusSetByReview" xml:space="preserve">
-    <value>مراجعة المهمة هي التي تحدد هذه الحالة.</value>
+    <value>المهمة التي لها مراجعة أو قرار مفتوح تتغير حالتها من خلاله: أجب عنه أو أعد تقديمه أو اسحبه.</value>
+  </data>
+  <data name="RefusalStatusSetByWorkflow" xml:space="preserve">
+    <value>لا تُحدَّد يدويًا إلا حالات: للتنفيذ وقيد التنفيذ وتم. اطلب مراجعة أو قرارًا، أو أجب عن أحدهما، لتغيير حالة المهمة بهذه الطريقة.</value>
+  </data>
+  <data name="RefusalClosedByReviewNotReopened" xml:space="preserve">
+    <value>المهمة التي أغلقتها مراجعة لا تُعاد فتحها يدويًا. اطلب جولة مراجعة جديدة لتغيير حالتها.</value>
   </data>
   <data name="InboxViewReviewsForMe" xml:space="preserve">
     <value>مراجعات بانتظاري</value>

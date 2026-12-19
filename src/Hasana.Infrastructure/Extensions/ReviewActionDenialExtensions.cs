@@ -23,6 +23,8 @@ internal static class ReviewActionDenialExtensions
             ReviewActionDenial.DecisionNotOpen => Refusal.DecisionNotOpen,
             ReviewActionDenial.AuthorCannotDecide => Refusal.AuthorCannotDecide,
             ReviewActionDenial.StatusSetByReview => Refusal.StatusSetByReview,
+            ReviewActionDenial.StatusSetByWorkflow => Refusal.StatusSetByWorkflow,
+            ReviewActionDenial.ClosedByReviewNotReopened => Refusal.ClosedByReviewNotReopened,
             ReviewActionDenial.RequiredDecisionOpen => Refusal.RequiredDecisionOpen,
             ReviewActionDenial.NotTeamRouted => Refusal.NotTeamRouted,
             ReviewActionDenial.RouteNotAllowed => Refusal.ReviewRouteNotAllowed,

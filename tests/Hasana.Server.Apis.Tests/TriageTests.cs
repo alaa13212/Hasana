@@ -170,7 +170,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long hidden = await _mona.QuickAddAsync(secret, "Merge teams");
         long rejected = await _mona.QuickAddAsync(_project, "Draw the hero");
-        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = rejected, Status = WorkStatus.Rejected }, Ct);
+        await _workspace.SetStatusDirectlyAsync(rejected, WorkStatus.Rejected);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MergeIntoItself, () => MergeAsync(_lina, (_task, _task)));
         await TestWorkspace.AssertRefusedAsync(Refusal.MergeIntoRejected, () => MergeAsync(_lina, (_task, rejected)));

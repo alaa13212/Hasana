@@ -13,6 +13,8 @@ public enum ReviewActionDenial
     DecisionNotOpen,
     AuthorCannotDecide,
     StatusSetByReview,
+    StatusSetByWorkflow,
+    ClosedByReviewNotReopened,
     RequiredDecisionOpen,
     NotTeamRouted,
     RouteNotAllowed,

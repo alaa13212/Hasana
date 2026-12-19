@@ -126,23 +126,50 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_task_takes_each_of_the_nine_statuses()
+    public async Task A_task_moves_among_To_do_In_progress_and_Done_in_any_order_by_hand()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        WorkStatus[] statuses =
-        [
-            WorkStatus.ToDo, WorkStatus.InProgress, WorkStatus.InReview, WorkStatus.AwaitingDecision,
-            WorkStatus.ChangesRequested, WorkStatus.ReviewRejected, WorkStatus.Done, WorkStatus.Approved, WorkStatus.Rejected,
-        ];
-        Assert.Equal(statuses, Enum.GetValues<WorkStatus>());
+        Assert.Equal(WorkStatus.ToDo, (await _mona.Tasks.GetTaskAsync(id, Ct)).Status);
 
-        foreach (WorkStatus status in statuses)
+        foreach (WorkStatus status in new[] { WorkStatus.InProgress, WorkStatus.Done, WorkStatus.ToDo, WorkStatus.Done, WorkStatus.InProgress, WorkStatus.ToDo })
         {
             await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = status }, Ct);
             Assert.Equal(status, (await _mona.Tasks.GetTaskAsync(id, Ct)).Status);
         }
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatus, () => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = (WorkStatus)42 }, Ct));
+    }
+
+    [Theory]
+    [InlineData(WorkStatus.InReview)]
+    [InlineData(WorkStatus.AwaitingDecision)]
+    [InlineData(WorkStatus.ChangesRequested)]
+    [InlineData(WorkStatus.ReviewRejected)]
+    [InlineData(WorkStatus.Approved)]
+    [InlineData(WorkStatus.Rejected)]
+    public async Task The_statuses_a_workflow_gives_are_not_set_by_hand_from_any_hand_set_status(WorkStatus status)
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        foreach (WorkStatus from in new[] { WorkStatus.ToDo, WorkStatus.InProgress, WorkStatus.Done })
+        {
+            await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = from }, Ct);
+
+            await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByWorkflow, () => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = status }, Ct));
+
+            Assert.Equal(from, (await _mona.Tasks.GetTaskAsync(id, Ct)).Status);
+        }
+    }
+
+    [Fact]
+    public async Task A_task_a_review_approved_is_not_reopened_by_hand()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        await _workspace.SetStatusDirectlyAsync(id, WorkStatus.Approved);
+
+        foreach (WorkStatus status in new[] { WorkStatus.ToDo, WorkStatus.InProgress, WorkStatus.Done })
+            await TestWorkspace.AssertRefusedAsync(Refusal.ClosedByReviewNotReopened, () => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = id, Status = status }, Ct));
+
+        Assert.Equal(WorkStatus.Approved, (await _mona.Tasks.GetTaskAsync(id, Ct)).Status);
     }
 
     [Fact]
