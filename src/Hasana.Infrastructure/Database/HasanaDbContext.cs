@@ -1,6 +1,7 @@
 using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.GitHub;
@@ -70,6 +71,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
+
+    public DbSet<WeeklyCapacityDefault> WeeklyCapacityDefaults => Set<WeeklyCapacityDefault>();
+
+    public DbSet<WeeklyCapacityOverride> WeeklyCapacityOverrides => Set<WeeklyCapacityOverride>();
 
     public DbSet<TeamPolicyChange> TeamPolicyChanges => Set<TeamPolicyChange>();
 

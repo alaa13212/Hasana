@@ -8,6 +8,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Branding;
 using Hasana.Application.Calendar;
+using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
@@ -34,6 +35,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Capacity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -108,6 +110,13 @@ internal static class DefaultServerAnswers
             new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0), new TaskRow(DROPPED_TASK, "Drop the cape", WorkStatus.Rejected, 0)]),
         ],
     };
+
+    /// <summary>The Weekly capacity defaults the workspace holds: 6 tasks a week and a Number field with none.</summary>
+    public static readonly IReadOnlyList<CapacityLine> CAPACITY_DEFAULTS =
+    [
+        new CapacityLine(CapacityMeasure.TASK_COUNT, 6m, null),
+        new CapacityLine(CapacityMeasure.OfField("Story points"), null, null),
+    ];
 
     public static readonly TeamList TEAM_LIST = new(true,
     [
@@ -260,6 +269,12 @@ internal static class DefaultServerAnswers
         server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding());
         server.Answer<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default));
         server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default), Array.Empty<SettingChange>());
+
+        server.Answer<IWeeklyCapacityService, IReadOnlyList<CapacityLine>>(service => service.GetDefaultsAsync(default), CAPACITY_DEFAULTS);
+        server.Answer<IWeeklyCapacityService, IReadOnlyList<long>, IReadOnlyList<MemberCapacities>>(service => service.GetForPeopleAsync(default!, default),
+            personIds => personIds.Select(personId => new MemberCapacities(personId, CAPACITY_DEFAULTS)).ToList());
+        server.Answer<IWeeklyCapacityService>(service => service.SetDefaultAsync(default!, default));
+        server.Answer<IWeeklyCapacityService>(service => service.SetOverrideAsync(default!, default));
 
         server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));
 

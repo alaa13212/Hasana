@@ -1,3 +1,4 @@
+using Hasana.Application.Capacity;
 using Hasana.Application.Filtering;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
@@ -36,6 +37,7 @@ using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Attachments;
+using Hasana.Infrastructure.Capacity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.AuthenticatorCodes;
@@ -146,6 +148,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<IWeeklyCapacityService, WeeklyCapacityService>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();

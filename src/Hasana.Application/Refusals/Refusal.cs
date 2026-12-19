@@ -776,4 +776,13 @@ public enum Refusal
 
     /// <summary>An agent asked to hand a task to another team, which an agent may not do.</summary>
     AgentHandOffNotAllowed,
+
+    /// <summary>A Weekly capacity is not a number from 0, or a task count is not a whole number, or the task count default was cleared.</summary>
+    InvalidWeeklyCapacity,
+
+    /// <summary>The measure is not task count or the name of a Number custom field in the workspace.</summary>
+    UnknownCapacityMeasure,
+
+    /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
+    CapacityChangeNotAllowed,
 }

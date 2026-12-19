@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219072429_Throwaway";
+    public override string LastMigrationId => "20261219134518_AddWeeklyCapacity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -456,6 +456,76 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_attachments_task_id");
 
                 b.ToTable("attachments");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityDefault", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FieldName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("field_name");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<decimal>("Value")
+                    .HasColumnType("numeric")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_weekly_capacity_defaults");
+
+                b.HasIndex("Kind", "FieldName")
+                    .IsUnique()
+                    .HasDatabaseName("ix_weekly_capacity_defaults_kind_field_name");
+
+                b.ToTable("weekly_capacity_defaults");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityOverride", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FieldName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("field_name");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<decimal>("Value")
+                    .HasColumnType("numeric")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_weekly_capacity_overrides");
+
+                b.HasIndex("PersonId", "Kind", "FieldName")
+                    .IsUnique()
+                    .HasDatabaseName("ix_weekly_capacity_overrides_person_id_kind_field_name");
+
+                b.ToTable("weekly_capacity_overrides");
             });
 
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
@@ -3686,6 +3756,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ReviewRound");
 
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityOverride", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_weekly_capacity_overrides_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>

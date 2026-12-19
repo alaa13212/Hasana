@@ -1,0 +1,22 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Capacity
+@using Hasana.Domain.Capacity
+@inject IWeeklyCapacityService CapacityService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="weekly-capacity" Heading="@Localizer["WeeklyCapacity"]">
+    <p class="text-sm opacity-70">@Localizer["WeeklyCapacityHint"]</p>
+    <CapacityRows Id="weekly-capacity-defaults" Lines="_lines" Save="SaveAsync" OnChanged="ReloadAsync"/>
+</PageSection>
+
+@code {
+    private IReadOnlyList<CapacityLine> _lines = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _lines = await CapacityService.GetDefaultsAsync(cancellationToken);
+
+    private Task SaveAsync(CapacityMeasure measure, decimal? value) =>
+        CapacityService.SetDefaultAsync(new DefaultCapacityForm { Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, CancellationToken.None);
+}

@@ -1,0 +1,70 @@
+@inherits ActingComponentBase
+@using System.Globalization
+@using Hasana.Application.Capacity
+@using RefusalCode = Hasana.Application.Refusals.Refusal
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Capacity
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+<ItemList TItem="CapacityLine" Id="@Id" Items="Lines" EmptyText="@Localizer["NoCapacityMeasures"]" ItemId="@(line => RowId(line))">
+    <ItemTemplate Context="line">
+        <div class="list-col-grow min-w-0">
+            <p class="font-medium">@MeasureName(line.Measure)</p>
+            @if (IsOverride)
+            {
+                <p class="text-sm opacity-70">@(line.Default is { } fallback ? Localizer["CapacityDefaultOf", fallback] : Localizer["CapacityNoDefault"])</p>
+            }
+        </div>
+        <CommitInput Id="@($"{RowId(line)}-value")" Label="@MeasureLabel(line.Measure)" Placeholder="@PlaceholderOf(line)" Type="number" Step="any" Class="w-28"
+                     Value="@ValueOf(line)" ValueChanged="text => SetAsync(line.Measure, text)"/>
+        @if (IsOverride && line.Override is not null)
+        {
+            <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", MeasureLabel(line.Measure)]"
+                          OnClick="() => SaveAsync(line.Measure, null)"/>
+        }
+    </ItemTemplate>
+</ItemList>
+
+@code {
+    /// <summary>The list's element id, which its rows' ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The measures to show, task count first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CapacityLine> Lines { get; set; } = [];
+
+    /// <summary>Whether the rows set a member's override, showing the default beside each, instead of the Organisation default.</summary>
+    [Parameter]
+    public bool IsOverride { get; set; }
+
+    /// <summary>Sets the capacity of one measure, or removes it with no number.</summary>
+    [Parameter, EditorRequired]
+    public Func<CapacityMeasure, decimal?, Task> Save { get; set; } = null!;
+
+    private string RowId(CapacityLine line) => line.Measure.Kind == CapacityMeasureKind.TaskCount ? $"{Id}-tasks" : $"{Id}-field-{Lines.Index().First(entry => entry.Item == line).Index}";
+
+    private string MeasureLabel(CapacityMeasure measure) => measure.Kind == CapacityMeasureKind.TaskCount ? Localizer["TasksAWeek"] : measure.FieldName;
+
+    private RenderFragment MeasureName(CapacityMeasure measure) => measure.Kind == CapacityMeasureKind.TaskCount
+        ? @<span>@Localizer["TasksAWeek"]</span>
+        : @<UserText Text="@measure.FieldName"/>;
+
+    private string ValueOf(CapacityLine line) => (IsOverride ? line.Override : line.Default)?.ToInvariantString() ?? string.Empty;
+
+    private string? PlaceholderOf(CapacityLine line) => IsOverride ? line.Default?.ToInvariantString() : null;
+
+    private Task SetAsync(CapacityMeasure measure, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return SaveAsync(measure, null);
+
+        return decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value)
+            ? SaveAsync(measure, value)
+            : ActAsync(() => throw new RefusedException(RefusalCode.InvalidWeeklyCapacity), shouldReload: false);
+    }
+
+    private Task SaveAsync(CapacityMeasure measure, decimal? value) => ActAsync(() => Save(measure, value), shouldReload: false);
+}
