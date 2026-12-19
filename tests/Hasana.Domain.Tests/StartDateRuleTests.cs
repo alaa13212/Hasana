@@ -18,6 +18,16 @@ public sealed class StartDateRuleTests
     }
 
     [Fact]
+    public void Entering_Intake_drops_the_start_date()
+    {
+        TaskItem task = new() { DueDate = DUE, StartDate = DUE.AddDays(-2) };
+
+        task.EnterIntake(DateTimeOffset.UnixEpoch);
+
+        Assert.Null(task.StartDate);
+    }
+
+    [Fact]
     public void A_start_date_may_fall_on_the_due_date_but_not_after_it()
     {
         TaskItem task = new() { DueDate = DUE };

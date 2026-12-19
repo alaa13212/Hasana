@@ -268,9 +268,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 
-    /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set.</summary>
+    /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set, and drops its Start date, which Intake never holds.</summary>
     public void EnterIntake(DateTimeOffset now, bool shouldKeepAge = false)
     {
+        StartDate = null;
         IntakeEnteredAt = shouldKeepAge ? IntakeEnteredAt ?? now : now;
         TriageTargetRemindedAt = null;
     }

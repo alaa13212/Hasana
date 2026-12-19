@@ -2463,9 +2463,6 @@
   <data name="StartDate" xml:space="preserve">
     <value>تاريخ البدء</value>
   </data>
-  <data name="NoStartDate" xml:space="preserve">
-    <value>بدون تاريخ بدء</value>
-  </data>
   <data name="ActivityStartDateSet" xml:space="preserve">
     <value>عيّن تاريخ البدء إلى {0}</value>
   </data>

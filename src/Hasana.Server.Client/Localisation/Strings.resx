@@ -2463,9 +2463,6 @@
   <data name="StartDate" xml:space="preserve">
     <value>Start date</value>
   </data>
-  <data name="NoStartDate" xml:space="preserve">
-    <value>No start date</value>
-  </data>
   <data name="ActivityStartDateSet" xml:space="preserve">
     <value>set the Start date to {0}</value>
   </data>
