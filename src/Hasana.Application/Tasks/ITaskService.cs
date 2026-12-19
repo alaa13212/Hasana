@@ -32,10 +32,10 @@ public interface ITaskService
     /// </summary>
     Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
-    /// <summary>Sets a task's status, under the same rule as <see cref="AddSubtaskAsync" />, ending the review rounds and Decision requests it overrides.</summary>
+    /// <summary>Sets a task to To do, In progress or Done by hand, under the rule of <see cref="AddSubtaskAsync" />, while it has no open review or Decision request.</summary>
     /// <remarks>
-    ///     Refuses with <see cref="Refusal.StatusSetByReview" />, <see cref="Refusal.RequiredDecisionOpen" /> or
-    ///     <see cref="Refusal.RejectedWorkNotCompleted" />.
+    ///     A Review rejected task may also go back to In progress or close as Rejected. Refuses with <see cref="Refusal.StatusSetByWorkflow" />, <see cref="Refusal.ClosedByReviewNotReopened" />, <see cref="Refusal.StatusSetByReview" />,
+    ///     <see cref="Refusal.RequiredDecisionOpen" /> or <see cref="Refusal.RejectedWorkNotCompleted" />.
     /// </remarks>
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 

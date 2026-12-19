@@ -205,16 +205,16 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task Rework_taken_up_by_hand_leaves_the_other_deliverables_with_their_reviewers()
+    public async Task Rework_leaves_the_other_deliverables_with_their_reviewers_and_is_not_taken_up_by_hand()
     {
         await RequestAsync(Asked(CODE, _sara), Asked(VIDEO, _omar));
         await VerdictAsync(_sara, (CODE, Verdict.RequestChanges));
 
-        await StatusAsync(WorkStatus.InProgress);
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusSetByReview, () => StatusAsync(WorkStatus.InProgress));
 
         Assert.False(Named(await DetailAsync(), VIDEO).IsOver);
         await VerdictAsync(_omar, (VIDEO, Verdict.Approve));
-        Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
+        Assert.Equal(WorkStatus.ChangesRequested, (await DetailAsync()).Status);
         await ResubmitAsync(CODE);
         await VerdictAsync(_sara, (CODE, Verdict.Approve));
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);

@@ -107,7 +107,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
         foreach (long project in new[] { delivery, backlog })
         {
             long recent = await mona.QuickAddAsync(project, "Recent");
-            await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = recent, Status = WorkStatus.Rejected }, Ct);
+            await workspace.SetStatusDirectlyAsync(recent, WorkStatus.Rejected);
             await mona.QuickAddAsync(project, "Open");
         }
 
@@ -233,7 +233,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
         long project = await mona.CreateProjectAsync("Spring release", art);
         long task = await mona.QuickAddAsync(project, "Sketch");
 
-        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = status }, Ct);
+        await workspace.SetStatusDirectlyAsync(task, status);
 
         Assert.Equal(isClosed ? [] : ["Sketch"], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.Incomplete }));
         Assert.Equal(isClosed ? ["Sketch"] : [], await NamesAsync(mona, new ProjectQuery { ProjectId = project, Filter = TaskFilter.CompletedOnly }));
@@ -250,7 +250,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
         await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
         workspace.Server.Clock.Advance(TimeSpan.FromDays(20));
 
-        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Approved }, Ct);
+        await workspace.SetStatusDirectlyAsync(task, WorkStatus.Approved);
 
         Assert.Empty(await NamesAsync(mona, new ProjectQuery { ProjectId = backlog }));
     }

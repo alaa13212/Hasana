@@ -317,7 +317,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await ConnectAsync();
         FakePullRequest pull = GitHub.Pull(7);
         await RequestAsync(Linked(pull));
-        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        await _workspace.SetStatusDirectlyAsync(_task, WorkStatus.Done);
         int queries = GitHub.Queries;
 
         pull.State = "MERGED";
@@ -534,13 +534,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_open_status_set_by_hand_ends_the_round_GitHub_decides()
+    public async Task Cancelling_the_review_ends_the_round_GitHub_decides()
     {
         await ConnectAsync();
         FakePullRequest pull = GitHub.Pull(7);
         await RequestAsync(Linked(pull));
 
-        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.InProgress }, Ct);
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
         pull.Decision = "APPROVED";
         await DeliverAsync("pull_request_review.submitted", pull);
 

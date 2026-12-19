@@ -9,6 +9,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Hosting;
@@ -124,6 +125,15 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     /// <summary>Direct access to this workspace's database.</summary>
     public HasanaDbContext OpenDatabase() => Server.OpenDatabase();
+
+    /// <summary>Gives a task a status straight in the database, as a review, a decision or a closing action would.</summary>
+    public async Task SetStatusDirectlyAsync(long taskId, WorkStatus status)
+    {
+        await using HasanaDbContext db = Server.OpenDatabase();
+        TaskItem task = await db.Tasks.SingleAsync(candidate => candidate.Id == taskId, Ct);
+        task.SetStatus(status, Server.Clock.GetUtcNow());
+        await db.SaveChangesAsync(Ct);
+    }
 
     /// <summary>Makes a team lead-only.</summary>
     public async Task MakeLeadOnlyAsync(long teamId)

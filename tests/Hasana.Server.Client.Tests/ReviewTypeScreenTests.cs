@@ -90,7 +90,6 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
             Render<TaskRowFacts>(parameters => parameters.Add(facts => facts.Task, row)).Markup,
             Render<TaskListRow>(parameters => parameters.Add(item => item.Name, "Sketch").Add(item => item.Status, WorkStatus.InReview).Add(item => item.StatusName, "Art check")
                 .Add(item => item.Href, "tasks/21")).Markup,
-            Render<StatusPicker>(parameters => parameters.Add(picker => picker.TaskId, 21).Add(picker => picker.Status, WorkStatus.InReview).Add(picker => picker.TypeName, "Art check")).Markup,
         ];
 
         Assert.All(shown, markup => Assert.Contains("Art check", markup));

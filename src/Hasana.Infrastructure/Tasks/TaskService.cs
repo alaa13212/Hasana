@@ -209,7 +209,7 @@ internal sealed class TaskService(
             if (form.Status == task.Status)
                 return;
 
-            state.CheckManualStatus(form.Status).ThrowIfDenied();
+            state.CheckManualStatus(task.Status, form.Status).ThrowIfDenied();
             ReviewTransition transition = new ReviewedTask(task, state).SetStatusByHand(form.Status, clock.GetUtcNow());
             await followUp.ApplyAsync(task, transition, cancellationToken);
             if (task.Status == WorkStatus.Rejected && state.Work is { HasOpenRejection: true })
