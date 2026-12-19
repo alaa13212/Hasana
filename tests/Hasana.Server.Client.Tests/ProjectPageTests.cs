@@ -12,6 +12,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;

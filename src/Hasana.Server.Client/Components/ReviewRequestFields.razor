@@ -189,7 +189,7 @@
     {
         if (kind == GITHUB_KIND)
             return Localizer["PullRequestKind"];
-        if (WorkTypes.FirstOrDefault(type => kind == $"{TYPE_KIND_PREFIX}{type.Id}") is { } type)
+        if (WorkTypes.FirstOrDefault(offered => kind == $"{TYPE_KIND_PREFIX}{offered.Id}") is { } type)
             return type.TeamName is null ? type.Name : Localizer["ReviewTypeOfTeam", type.Name, type.TeamName];
 
         return Localizer["PlainDeliverable"];

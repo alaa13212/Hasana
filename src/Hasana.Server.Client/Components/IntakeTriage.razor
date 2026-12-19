@@ -1,10 +1,9 @@
 @inherits ActingComponentBase
 @using System.Globalization
-@using Hasana.Application.Comments
 @using Hasana.Application.Intake
-@using Hasana.Application.People
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IIntakeService Intake
 @inject ITaskService TaskService
@@ -59,6 +58,7 @@
                         <article @key="row.Id" id="@($"reassign-task-{row.Id}")" class="@CardClass(row.Id, false)">
                             <div class="intake-card-head">
                                 <a class="intake-card-name" href="@LinkOf(row.Id)"><UserText Text="@row.Name"/></a>
+                                <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>
                             </div>
                             <p class="intake-card-meta reassign-assignee">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</p>
                         </article>
@@ -78,6 +78,10 @@
                     <article @key="row.Id" id="@($"intake-task-{row.Id}")" class="@CardClass(row.Id, row.IsPastTriageTarget)">
                         <div class="intake-card-head">
                             <a class="intake-card-name" href="@LinkOf(row.Id)"><UserText Text="@row.Name"/></a>
+                            @if (row.Status != WorkStatus.ToDo)
+                            {
+                                <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>
+                            }
                             <span class="intake-age">@AgeText(row)</span>
                             @if (row.IsPastTriageTarget)
                             {

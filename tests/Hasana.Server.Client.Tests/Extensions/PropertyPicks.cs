@@ -1,7 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 
-namespace Hasana.Server.Client.Tests;
+namespace Hasana.Server.Client.Tests.Extensions;
 
 /// <summary>Reads and picks the options of a property picker by its button's element id, as a person does by opening it.</summary>
 internal static class PropertyPicks

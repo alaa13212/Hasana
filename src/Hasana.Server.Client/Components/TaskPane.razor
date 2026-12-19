@@ -170,7 +170,7 @@
                     {
                         <p id="task-suggested" class="text-muted text-sm">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</p>
                     }
-                    @if (task.Requester is { } requester || task.RequestChain is not null)
+                    @if (task.Requester is not null || task.RequestChain is not null)
                     {
                         <div class="property-notes">
                             @if (task.Requester is { } asker)
