@@ -1,0 +1,24 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<a id="@Id" class="btn btn-ghost h-auto w-full justify-between py-3 text-start" href="@Href" aria-label="@Localizer["OverviewCountLink", Text, Count]">
+    <span>@Text</span>
+    <span class="text-2xl font-semibold" aria-hidden="true">@Count</span>
+</a>
+
+@code {
+    /// <summary>The link's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What is counted.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>How many there are.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>Where the counted tasks are listed.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+}

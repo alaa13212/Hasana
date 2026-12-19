@@ -2,6 +2,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -10,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IProjectOverviewService overviews, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -96,6 +97,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
                 await fields.SetFieldValueAsync(value, cancellationToken);
         }, cancellationToken);
     }
+
+    public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) =>
+        overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = update.Description, PreviousDescription = update.PreviousDescription }, cancellationToken);
 
     public Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken) => tasks.ChangeDueDateAsync(form, cancellationToken);
 

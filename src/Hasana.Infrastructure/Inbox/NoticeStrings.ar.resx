@@ -168,4 +168,10 @@
   <data name="MappingSentBack" xml:space="preserve">
     <value>أعاد {0} ربط مشروع Asana ‏{7} للمراجعة</value>
   </data>
+  <data name="MentionedInProject" xml:space="preserve">
+    <value>تمت الإشارة إليك في وصف المشروع {7} بواسطة {0}</value>
+  </data>
+  <data name="MentionedYourTeamInProject" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {2} في وصف المشروع {7} بواسطة {0}</value>
+  </data>
 </root>

@@ -29,6 +29,11 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
                  "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 
+    [McpServerTool(Name = "update_project", Title = "Update a project")]
+    [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told. " +
+                 "It needs previousDescription, the description get_project gave: a change by someone else since is refused.")]
+    public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) => writer.UpdateProjectAsync(update, cancellationToken);
+
     [McpServerTool(Name = "change_due_date", Title = "Change the due date")]
     [Description("Changes a task's Due date, or clears it with no dueDate, with an optional preset reason and text.")]
     public Task ChangeDueDateAsync(ChangeDueDateForm dueDate, CancellationToken cancellationToken) => writer.ChangeDueDateAsync(dueDate, cancellationToken);

@@ -21,7 +21,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -154,10 +154,17 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeProjectAsync(form.ProjectId, () => changes.UpdateInBulkAsync(
-            new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
-                setters => setters.SetProperty(project => project.Visibility, form.Visibility),
-                reach.ProjectAccess(form.ProjectId)), cancellationToken), cancellationToken);
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            ProjectVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
+            if (previous != form.Visibility)
+                activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous.ToString(), form.Visibility.ToString()));
+
+            await changes.UpdateInBulkAsync(
+                new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
+                    setters => setters.SetProperty(project => project.Visibility, form.Visibility),
+                    reach.ProjectAccess(form.ProjectId)), cancellationToken);
+        }, cancellationToken);
     }
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)
@@ -185,6 +192,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             List<long> added = wanted.Where(id => project.RequiredReviewers.All(rule => rule.PersonId != id)).ToList();
             if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Count)
                 throw new RefusedException(Refusal.UnknownPerson);
+
+            bool isChanged = project.ShouldCompleteOnApproval != form.ShouldCompleteOnApproval || project.ShouldCountStaleApprovals != form.ShouldCountStaleApprovals
+                             || project.ShouldRequireMerge != form.ShouldRequireMerge || project.RequiredReviewers.Any(rule => !wanted.Contains(rule.PersonId)) || added.Count > 0;
+            if (isChanged)
+                activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.ReviewRulesChanged));
 
             project.ShouldCompleteOnApproval = form.ShouldCompleteOnApproval;
             project.ShouldCountStaleApprovals = form.ShouldCountStaleApprovals;

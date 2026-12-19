@@ -57,6 +57,29 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_project_whose_default_is_Overview_opens_on_it()
+    {
+        Serve(new SavedViewSettings { Layout = ViewLayout.Overview });
+
+        ShowProject();
+
+        Assert.EndsWith($"?{ProjectLink.VIEW_QUERY}={ProjectLink.OVERVIEW_VIEW}", Navigation.Uri);
+    }
+
+    [Fact]
+    public void Whoever_may_save_the_default_makes_Overview_the_opening_tab_from_the_Overview()
+    {
+        Serve(new SavedViewSettings());
+        Navigation.NavigateTo(ProjectLink.OverviewPathOf(PROJECT));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        page.Find("#save-default").Click();
+
+        SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
+        Assert.Equal(ViewLayout.Overview, form.Settings.Layout);
+    }
+
+    [Fact]
     public void A_link_that_holds_a_filter_wins_over_the_default()
     {
         UseLanguage("en");
