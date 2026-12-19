@@ -6,6 +6,8 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
@@ -37,7 +39,7 @@
         {
             <p id="@($"review-file-hint-{index}")" class="text-muted text-sm">@Localizer["DeliverableFileHint"]</p>
         }
-        @if (part.Id is null && CarriesOf(part) == DeliverableCarries.PullRequest)
+        @if (part.Id is null && CarriesOf(part)?.IsMirrored() == true)
         {
             <TextField Id="@($"review-pull-request-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                        Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH"
@@ -185,20 +187,21 @@
 
     /// <summary>The kinds a new deliverable may be asked as, after none: those the task offers, and no pull request when a Review type names the deliverable.</summary>
     private IReadOnlyList<long?> KindIdsFor(DeliverableForm part) =>
-        [null, .. (Options.Kinds ?? []).Where(kind => kind.Carries != DeliverableCarries.PullRequest || part.TypeId is null).Select(kind => (long?)kind.Id)];
+        [null, .. Options.Kinds.Where(kind => !kind.Carries.IsMirrored() || part.TypeId is null).Select(kind => (long?)kind.Id)];
 
-    private DeliverableKindView? KindOf(DeliverableForm part) => (Options.Kinds ?? []).FirstOrDefault(kind => kind.Id == part.KindId);
+    private DeliverableKindView? KindOf(DeliverableForm part) => Options.Kinds.FirstOrDefault(kind => kind.Id == part.KindId);
 
     /// <summary>What the deliverable carries: its kind's choice while new, else what its kind carries.</summary>
     private DeliverableCarries? CarriesOf(DeliverableForm part) => AskedOf(part) is { } asked ? asked.Kind?.Carries : KindOf(part)?.Carries;
 
     private string KindText(long? kindId)
     {
-        if ((Options.Kinds ?? []).FirstOrDefault(candidate => candidate.Id == kindId) is not { } picked)
+        if (Options.Kinds.FirstOrDefault(candidate => candidate.Id == kindId) is not { } picked)
             return Localizer["PlainDeliverable"];
 
-        bool isShared = Options.Kinds!.Count(other => string.Equals(other.Name, picked.Name, StringComparison.CurrentCultureIgnoreCase)) > 1;
-        return isShared ? Localizer["ReviewTypeOfTeam", picked.Name, picked.TeamName] : picked.Name;
+        string name = Localizer.KindName(picked.Carries, picked.Name);
+        bool isShared = Options.Kinds.Count(other => string.Equals(Localizer.KindName(other.Carries, other.Name), name, StringComparison.CurrentCultureIgnoreCase)) > 1;
+        return isShared ? Localizer["ReviewTypeOfTeam", name, picked.TeamName] : name;
     }
 
     private string? LinkHint(DeliverableForm part) =>
@@ -212,7 +215,7 @@
     private void SetType(DeliverableForm part, long? typeId)
     {
         part.TypeId = typeId;
-        if (KindOf(part) is { Carries: DeliverableCarries.PullRequest })
+        if (KindOf(part)?.Carries.IsMirrored() == true)
             part.KindId = null;
 
         SetPullRequest(part, string.Empty);
@@ -225,7 +228,7 @@
         part.Rule = type.Rule;
         part.ApprovalsAsked = type.ApprovalsAsked;
         part.DueDate = type.DueDate;
-        if (type.DeliverableKindId is { } kindId && (Options.Kinds ?? []).Any(kind => kind.Id == kindId))
+        if (type.DeliverableKindId is { } kindId && Options.Kinds.Any(kind => kind.Id == kindId))
             SetKind(part, kindId);
 
         Seat(part);

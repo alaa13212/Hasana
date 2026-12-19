@@ -228,6 +228,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         return attempt.Verdict == Verdict.Approve && attempt.Revision != CurrentRound.Revision ? VerdictDenial.AttachmentsChanged : null;
     }
 
+    /// <summary>Why the deliverable may not change its link to <paramref name="link" />; null when it may.</summary>
+    public KindDenial? CheckLink(string link) => Kind is null ? DeliverableKind.CheckPlain(new CarriedValue(link, string.Empty)) : Kind.CheckLink(link);
+
     /// <summary>Takes the name, whether it is optional, the reviewers, approval rule and unrouted team of <paramref name="terms" />.</summary>
     public void Apply(DeliverableTerms terms)
     {

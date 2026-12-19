@@ -91,14 +91,14 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task The_pull_request_kind_is_turned_on_only_while_an_app_is_connected_and_offered_only_then()
     {
         DeliverableKindView kind = (await _lead.Teams.GetPoliciesAsync(_art, Ct)).DeliverableKinds.Single(candidate => candidate.Carries == DeliverableCarries.PullRequest);
-        Assert.DoesNotContain(kind.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds!.Select(offered => offered.Id));
+        Assert.DoesNotContain(kind.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.Select(offered => offered.Id));
         await _lead.Teams.SaveDeliverableKindAsync(KindForm(kind, isOffered: false), Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.GitHubKindNeedsApp, () => _lead.Teams.SaveDeliverableKindAsync(KindForm(kind, isOffered: true), Ct));
         await ConnectAsync();
         await _lead.Teams.SaveDeliverableKindAsync(KindForm(kind, isOffered: true), Ct);
 
-        Assert.Contains(kind.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds!.Select(offered => offered.Id));
+        Assert.Contains(kind.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.Select(offered => offered.Id));
     }
 
     [Fact]

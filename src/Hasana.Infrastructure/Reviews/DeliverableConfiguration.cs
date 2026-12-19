@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Reviews;
 /// <summary>Stores <see cref="Deliverable.Rule" /> as its name, and loads a deliverable with its pull request and kind.</summary>
 internal sealed class DeliverableConfiguration : IEntityTypeConfiguration<Deliverable>
 {
-    private const int MAX_NAME_LENGTH = 30;
+    internal const int MAX_NAME_LENGTH = 30;
 
     public void Configure(EntityTypeBuilder<Deliverable> builder)
     {

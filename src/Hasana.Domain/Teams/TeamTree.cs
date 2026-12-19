@@ -22,6 +22,9 @@ public sealed class TeamTree
         }
     }
 
+    /// <summary>The ids of <paramref name="teamId" /> and the teams above it, itself first.</summary>
+    public long[] SelfAndAbove(long teamId) => AncestorsOf(teamId).Prepend(teamId).ToArray();
+
     /// <summary>The ids of <paramref name="teamId" /> and every team below it, at any depth; empty when the tree holds no such team.</summary>
     public IReadOnlyList<long> SelfAndBelow(long teamId) => Contains(teamId) ? _parents.Keys.Where(id => IsSameOrBelow(id, teamId)).ToList() : [];
 

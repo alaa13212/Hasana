@@ -50,7 +50,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
 
         DeliverableKindView link = Assert.Single(kinds, kind => kind.Carries == DeliverableCarries.Link);
         DeliverableKindView pull = Assert.Single(kinds, kind => kind.Carries == DeliverableCarries.PullRequest);
-        Assert.Equal((true, true, "Link"), (link.IsOffered, link.IsBuiltIn, link.Name));
+        Assert.Equal((true, true, string.Empty), (link.IsOffered, link.IsBuiltIn, link.Name));
         Assert.Equal((false, true), (pull.IsOffered, pull.IsBuiltIn));
     }
 
@@ -99,6 +99,25 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_built_in_kind_saved_with_no_name_keeps_Hasanas_and_a_renamed_one_may_go_back()
+    {
+        DeliverableKindView link = (await _lina.Teams.GetPoliciesAsync(_art, Ct)).DeliverableKinds.Single(kind => kind.Carries == DeliverableCarries.Link);
+        DeliverableKindForm form = Form(string.Empty);
+        form.Id = link.Id;
+        form.IsOffered = false;
+        await _lina.Teams.SaveDeliverableKindAsync(form, Ct);
+        Assert.Equal((string.Empty, false), Pair(await _lina.Teams.GetPoliciesAsync(_art, Ct), link.Id));
+
+        form.Name = "Web page";
+        await _lina.Teams.SaveDeliverableKindAsync(form, Ct);
+        Assert.Equal(("Web page", false), Pair(await _lina.Teams.GetPoliciesAsync(_art, Ct), link.Id));
+
+        form.Name = " ";
+        await _lina.Teams.SaveDeliverableKindAsync(form, Ct);
+        Assert.Equal((string.Empty, false), Pair(await _lina.Teams.GetPoliciesAsync(_art, Ct), link.Id));
+    }
+
+    [Fact]
     public async Task Teams_below_inherit_kinds_and_change_them_only_on_the_owning_team()
     {
         TestWorkspace.Member head = await _workspace.AddPersonToAsync("Dana Omar", (_studio, TeamRole.Lead));
@@ -114,7 +133,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         change.Id = inherited.Id;
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => _lina.Teams.SaveDeliverableKindAsync(change, Ct));
         Assert.DoesNotContain("Brand deck", (await _rami.Teams.GetPoliciesAsync(_engineering, Ct)).DeliverableKinds.Select(kind => kind.Name));
-        Assert.Contains(inherited.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds!.Select(kind => kind.Id));
+        Assert.Contains(inherited.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.Select(kind => kind.Id));
     }
 
     [Fact]
@@ -128,9 +147,9 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         off.IsOffered = false;
         await _lina.Teams.SaveDeliverableKindAsync(off, Ct);
 
-        IReadOnlyList<DeliverableKindView> offered = (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds!;
+        IReadOnlyList<DeliverableKindView> offered = (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds;
 
-        Assert.Equal(["Figma file", "Link"], offered.Select(kind => kind.Name).Order().ToArray());
+        Assert.Equal([string.Empty, "Figma file"], offered.Select(kind => kind.Name).Order().ToArray());
         Assert.All(offered, kind => Assert.Equal(_art, kind.TeamId));
     }
 
@@ -145,7 +164,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         await _mona.HandOffAsync(_task, _engineering);
         await _rami.AssignAsync(_task, _omar.Id);
 
-        IReadOnlyList<DeliverableKindView> offered = (await _omar.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds!;
+        IReadOnlyList<DeliverableKindView> offered = (await _omar.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds;
 
         Assert.Contains("Figma file", offered.Select(kind => kind.Name));
         Assert.DoesNotContain("Code review", offered.Select(kind => kind.Name));
@@ -211,7 +230,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
 
         await _lina.Teams.SaveDeliverableKindAsync(off, Ct);
 
-        Assert.DoesNotContain(figma, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds!.Select(kind => kind.Id));
+        Assert.DoesNotContain(figma, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.Select(kind => kind.Id));
         Assert.Equal(("Figma file", FIGMA), (Assert.Single((await DetailAsync()).Review!.Deliverables).Kind!.Name, Assert.Single((await DetailAsync()).Review!.Deliverables).Link));
         _task = await _mona.QuickAddAsync(_project, "Another sketch");
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => AskAsync(Linked(figma, FIGMA)));
@@ -289,6 +308,12 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
     private DeliverableKindForm HostForm(string name, string host) => new() { TeamId = _art, Name = name, LinkHost = host };
 
     private DeliverableKindForm FileForm(string name) => new() { TeamId = _art, Name = name, Carries = DeliverableCarries.File };
+
+    private static (string Name, bool IsOffered) Pair(TeamPolicies policies, long kindId)
+    {
+        DeliverableKindView kind = policies.DeliverableKinds.Single(candidate => candidate.Id == kindId);
+        return (kind.Name, kind.IsOffered);
+    }
 
     private static DeliverableKindView KindNamed(TeamPolicies policies, string name) => Assert.Single(policies.DeliverableKinds, kind => kind.Name == name);
 

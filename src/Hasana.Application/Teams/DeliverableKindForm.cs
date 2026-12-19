@@ -12,7 +12,7 @@ public sealed class DeliverableKindForm
     /// <summary>The kind changed; null for a new one.</summary>
     public long? Id { get; set; }
 
-    [NotBlank(Refusal.MissingDeliverableKindName)]
+    /// <summary>The kind's name; empty only for a built-in kind, which then keeps Hasana's own name.</summary>
     [MaxTextLength(Refusal.DeliverableKindNameTooLong, DeliverableKind.MAX_NAME_LENGTH)]
     public string Name { get; set; } = string.Empty;
 

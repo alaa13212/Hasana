@@ -6,12 +6,12 @@
     <Icon Name="Kind.Icon.ToIconName()" Class="size-4 shrink-0"/>
     @if (Link.Length > 0)
     {
-        <a id="@($"{Id}-link")" class="link link-hover font-medium" href="@Link" target="_blank" rel="noopener noreferrer" title="@Localizer["OpenDeliverableLink"]"><UserText Text="@Kind.Name"/></a>
+        <a id="@($"{Id}-link")" class="link link-hover font-medium" href="@Link" target="_blank" rel="noopener noreferrer" title="@Localizer["OpenDeliverableLink"]"><UserText Text="@KindName"/></a>
         <bdi dir="ltr" class="text-muted min-w-0 break-all">@Link</bdi>
     }
     else
     {
-        <span class="font-medium"><UserText Text="@Kind.Name"/></span>
+        <span class="font-medium"><UserText Text="@KindName"/></span>
     }
 </p>
 
@@ -27,4 +27,6 @@
     /// <summary>The link the deliverable carries; empty for none.</summary>
     [Parameter]
     public string Link { get; set; } = string.Empty;
+
+    private string KindName => Localizer.KindName(Kind.Carries, Kind.Name);
 }

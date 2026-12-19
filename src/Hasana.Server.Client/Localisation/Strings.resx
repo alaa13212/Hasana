@@ -2958,6 +2958,18 @@
   <data name="DeliverableKindLinkHostHint" xml:space="preserve">
     <value>For example figma.com. Empty takes any website.</value>
   </data>
+  <data name="DeliverableKindNameLink" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="DeliverableKindNameFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="DeliverableKindNamePullRequest" xml:space="preserve">
+    <value>GitHub pull request</value>
+  </data>
+  <data name="DeliverableKindDefaultNameHint" xml:space="preserve">
+    <value>Leave empty to keep the name {0}.</value>
+  </data>
   <data name="DeliverableKindIcon" xml:space="preserve">
     <value>Icon</value>
   </data>

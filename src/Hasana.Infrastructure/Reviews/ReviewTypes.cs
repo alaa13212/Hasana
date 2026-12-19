@@ -79,7 +79,7 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
         Dictionary<long, long> sourceOf = new();
         foreach (long source in sources)
         {
-            foreach (long teamId in tree.AncestorsOf(source).Prepend(source))
+            foreach (long teamId in tree.SelfAndAbove(source))
                 sourceOf.TryAdd(teamId, source);
         }
 

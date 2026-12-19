@@ -5,6 +5,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -13,7 +14,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     private const long TEAM = 2;
     private const string FIGMA = "https://www.figma.com/file/abc/hero";
 
-    private static readonly DeliverableKindView LINK = Kind(11, "Link");
+    private static readonly DeliverableKindView LINK = Kind(11, string.Empty) with { IsBuiltIn = true };
     private static readonly DeliverableKindView FIGMA_KIND = Kind(12, "Figma file") with { Icon = DeliverableIcon.Design, LinkHost = "figma.com" };
     private static readonly DeliverableKindView DECK = Kind(13, "Brand deck") with { Carries = DeliverableCarries.File, Icon = DeliverableIcon.File };
 
@@ -45,6 +46,36 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         DeliverableKindForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default))).Argument<DeliverableKindForm>();
         Assert.Equal((TEAM, (long?)null, "Loom video", "loom.com", DeliverableIcon.Video, true), (sent.TeamId, sent.Id, sent.Name, sent.LinkHost, sent.Icon, sent.IsOffered));
         AssertFitsAPhone(section);
+    }
+
+    [Theory]
+    [InlineData("en", "Link", "GitHub pull request")]
+    [InlineData("ar", "رابط", "طلب دمج على GitHub")]
+    public void A_built_in_kind_shows_Hasanas_name_in_the_language_until_its_team_renames_it(string code, string link, string pull)
+    {
+        UseLanguage(code);
+        DeliverableKindView pullKind = Kind(14, string.Empty) with { Carries = DeliverableCarries.PullRequest, Icon = DeliverableIcon.PullRequest, IsBuiltIn = true, IsOffered = false };
+        IRenderedComponent<DeliverableKindsSection> section = Render<DeliverableKindsSection>(parameters => parameters
+            .Add(component => component.TeamId, TEAM)
+            .Add(component => component.CanEdit, true)
+            .Add(component => component.Kinds, new[] { LINK, pullKind, Kind(15, "Web page") with { IsBuiltIn = true } }));
+
+        Assert.Contains(link, section.Find("#deliverable-kind-11").TextContent);
+        Assert.Contains(pull, section.Find("#deliverable-kind-14").TextContent);
+        Assert.Contains("Web page", section.Find("#deliverable-kind-15").TextContent);
+        Assert.DoesNotContain(link, section.Find("#deliverable-kind-15 .font-medium").TextContent);
+        Assert.Equal(string.Empty, section.Find("#deliverable-kind-11-fields-name").GetAttribute("value") ?? string.Empty);
+        Assert.Contains($" {link}.", section.Find("#deliverable-kind-11-fields-name").ParentElement!.TextContent);
+
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(LINK, FIGMA)));
+        review.WaitForAssertion(() => Assert.NotNull(review.Find("#deliverable-kind-5")));
+        Assert.Equal(link, review.Find("#deliverable-kind-5-link").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Every_deliverable_icon_is_drawn()
+    {
+        Assert.All(Enum.GetValues<DeliverableIcon>(), icon => Assert.True(Enum.IsDefined(icon.ToIconName())));
     }
 
     [Theory]
@@ -213,7 +244,12 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         return WaitUntilEditable(ask);
     }
 
-    private static string Plain(string text) => text == "عمل آخر" ? "Other work" : text;
+    private static string Plain(string text) => text switch
+    {
+        "عمل آخر" => "Other work",
+        "رابط" => "Link",
+        _ => text,
+    };
 
     private static TaskDetail Asked(DeliverableKindView kind, string link) => DefaultServerAnswers.SETUP_TASK_DETAIL with
     {

@@ -2958,6 +2958,18 @@
   <data name="DeliverableKindLinkHostHint" xml:space="preserve">
     <value>مثل figma.com. الفارغ يقبل أي موقع.</value>
   </data>
+  <data name="DeliverableKindNameLink" xml:space="preserve">
+    <value>رابط</value>
+  </data>
+  <data name="DeliverableKindNameFile" xml:space="preserve">
+    <value>ملف</value>
+  </data>
+  <data name="DeliverableKindNamePullRequest" xml:space="preserve">
+    <value>طلب دمج على GitHub</value>
+  </data>
+  <data name="DeliverableKindDefaultNameHint" xml:space="preserve">
+    <value>اتركه فارغًا ليبقى الاسم {0}.</value>
+  </data>
   <data name="DeliverableKindIcon" xml:space="preserve">
     <value>الأيقونة</value>
   </data>

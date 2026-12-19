@@ -1,5 +1,6 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Reviews
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -57,7 +58,7 @@ else
     public IReadOnlyList<DeliverableKindView> Kinds { get; set; } = [];
 
     /// <summary>None, then the kinds that carry a link or a file.</summary>
-    private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => kind.Carries != DeliverableCarries.PullRequest).Select(kind => (long?)kind.Id)];
+    private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => !kind.Carries.IsMirrored()).Select(kind => (long?)kind.Id)];
 
-    private string KindText(long? kindId) => Kinds.FirstOrDefault(kind => kind.Id == kindId)?.Name ?? Localizer["NoPreselectedKind"];
+    private string KindText(long? kindId) => Kinds.FirstOrDefault(kind => kind.Id == kindId) is { } picked ? Localizer.KindName(picked.Carries, picked.Name) : Localizer["NoPreselectedKind"].Value;
 }

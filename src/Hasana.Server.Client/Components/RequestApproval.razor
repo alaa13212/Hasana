@@ -117,7 +117,7 @@
                 TeamId = type.TeamId,
                 Rule = type.Rule,
                 ApprovalsAsked = type.ApprovalsAsked,
-                KindId = (_options.Kinds ?? []).Any(kind => kind.Id == type.DeliverableKindId) ? type.DeliverableKindId : null,
+                KindId = _options.Kinds.Any(kind => kind.Id == type.DeliverableKindId) ? type.DeliverableKindId : null,
             }
             : new DeliverableForm
             {

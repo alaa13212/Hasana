@@ -22,7 +22,7 @@ public sealed class DeliverableKindTests
     {
         DeliverableKind kind = new() { Carries = DeliverableCarries.Link, LinkHost = host };
 
-        Assert.Equal(expected, kind.Check(link, string.Empty));
+        Assert.Equal(expected, kind.Check(new CarriedValue(link, string.Empty)));
     }
 
     [Fact]
@@ -32,13 +32,36 @@ public sealed class DeliverableKindTests
         DeliverableKind file = new() { Carries = DeliverableCarries.File };
         DeliverableKind pull = new() { Carries = DeliverableCarries.PullRequest };
 
-        Assert.Equal(KindDenial.CarriesOther, link.Check("https://example.com", PULL));
-        Assert.Equal(KindDenial.CarriesOther, file.Check("https://example.com", string.Empty));
-        Assert.Equal(KindDenial.CarriesOther, file.Check(string.Empty, PULL));
-        Assert.Null(file.Check(string.Empty, string.Empty));
-        Assert.Equal(KindDenial.CarriesOther, pull.Check("https://example.com", PULL));
-        Assert.Equal(KindDenial.MissingPullRequest, pull.Check(string.Empty, string.Empty));
-        Assert.Null(pull.Check(string.Empty, PULL));
+        Assert.Equal(KindDenial.PullRequestNotCarried, link.Check(new CarriedValue("https://example.com", PULL)));
+        Assert.Equal(KindDenial.LinkNotCarried, file.Check(new CarriedValue("https://example.com", string.Empty)));
+        Assert.Equal(KindDenial.PullRequestNotCarried, file.Check(new CarriedValue(string.Empty, PULL)));
+        Assert.Null(file.Check(new CarriedValue(string.Empty, string.Empty)));
+        Assert.Equal(KindDenial.LinkNotCarried, pull.Check(new CarriedValue("https://example.com", PULL)));
+        Assert.Equal(KindDenial.MissingPullRequest, pull.Check(new CarriedValue(string.Empty, string.Empty)));
+        Assert.Null(pull.Check(new CarriedValue(string.Empty, PULL)));
+    }
+
+    [Fact]
+    public void A_deliverable_with_no_kind_carries_nothing()
+    {
+        Assert.Equal(KindDenial.LinkNotCarried, DeliverableKind.CheckPlain(new CarriedValue("https://example.com", string.Empty)));
+        Assert.Equal(KindDenial.PullRequestNotCarried, DeliverableKind.CheckPlain(new CarriedValue(string.Empty, PULL)));
+        Assert.Null(DeliverableKind.CheckPlain(new CarriedValue(" ", " ")));
+    }
+
+    [Fact]
+    public void Only_the_pull_request_kind_is_mirrored()
+    {
+        Assert.Equal([DeliverableCarries.PullRequest], Enum.GetValues<DeliverableCarries>().Where(carries => carries.IsMirrored()));
+    }
+
+    [Fact]
+    public void The_built_in_kinds_keep_Hasanas_name_until_renamed()
+    {
+        IReadOnlyList<DeliverableKind> kinds = DeliverableKind.BuiltInFor(new Team());
+
+        Assert.All(kinds, kind => Assert.Equal(string.Empty, kind.Name));
+        Assert.Equal([DeliverableCarries.Link, DeliverableCarries.PullRequest], kinds.Select(kind => kind.Carries));
     }
 
     [Theory]

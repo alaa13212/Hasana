@@ -6,7 +6,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>A team's named preset of a Work review or Decision request, offered by the team and the teams below it.</summary>
 [Index(nameof(TeamId))]
-public sealed class ReviewType
+public sealed class ReviewType : ITeamPolicyRow
 {
     public const int MAX_NAME_LENGTH = Deliverable.MAX_NAME_LENGTH;
 

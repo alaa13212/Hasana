@@ -44,7 +44,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (state.Work is not null)
                 throw new RefusedException(Refusal.ReviewAlreadyRequested);
 
-            IReadOnlyDictionary<DeliverableForm, DeliverableKind> kindOf = await RequireKindsAsync(task, form.Deliverables, cancellationToken);
+            IReadOnlyDictionary<DeliverableForm, DeliverableKind> kindOf = await kinds.RequireAskedAsync(task, form.Deliverables, cancellationToken);
             long authorId = session.RequirePersonId();
             List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
             List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => linked.TryGetValue(deliverable, out LinkedPullRequest? link)
@@ -93,7 +93,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (named.Distinct().Count() != named.Count || named.Any(id => review.Deliverables.All(deliverable => deliverable.Id != id)))
                 throw new RefusedException(Refusal.UnknownDeliverable);
 
-            IReadOnlyDictionary<DeliverableForm, DeliverableKind> kindOf = await RequireKindsAsync(task, form.Deliverables.Where(deliverable => deliverable.Id is null), cancellationToken);
+            IReadOnlyDictionary<DeliverableForm, DeliverableKind> kindOf = await kinds.RequireAskedAsync(task, form.Deliverables.Where(deliverable => deliverable.Id is null), cancellationToken);
             List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
             List<(Deliverable? Existing, DeliverableTerms Terms, DeliverableForm Form)> asked = form.Deliverables.Select(deliverableForm =>
             {
@@ -106,7 +106,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 return (existing, existing is { TypeName.Length: > 0 } ? terms with { Name = existing.Name, IsTyped = true } : terms, deliverableForm);
             }).ToList();
             foreach ((Deliverable? existing, _, DeliverableForm deliverableForm) in asked.Where(pair => pair.Existing is not null))
-                RequireLinkFits(existing!, deliverableForm.Link);
+                kinds.RequireLinkFits(existing!, deliverableForm.Link);
 
             WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             Require(asked.Select(pair => pair.Terms).ToList());
@@ -207,7 +207,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             long authorId = session.RequirePersonId();
             deliverable.CheckResubmit(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
             if (form.Link is not null)
-                RequireLinkFits(deliverable, form.Link);
+                kinds.RequireLinkFits(deliverable, form.Link);
 
             if (deliverable.IsMirrored)
             {
@@ -408,9 +408,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         if (existing is not null)
             state.Work!.CheckAskAgain(existing, new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
-        IReadOnlyDictionary<DeliverableForm, DeliverableKind> kindOf = await RequireKindsAsync(task, existing is null ? [asked] : [], cancellationToken);
+        IReadOnlyDictionary<DeliverableForm, DeliverableKind> kindOf = await kinds.RequireAskedAsync(task, existing is null ? [asked] : [], cancellationToken);
         if (existing is not null)
-            RequireLinkFits(existing, asked.Link);
+            kinds.RequireLinkFits(existing, asked.Link);
 
         List<long> required = await ReadRequiredAsync(task, await reviewers.ReadEligibleAsync(task, cancellationToken), cancellationToken);
         DeliverableTerms terms = TermsOf(asked, new Seating(required, authorId)) with { Name = existing?.Name ?? type.Name, IsTyped = true };
@@ -590,48 +590,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return new DeliverableTerms(form.Name.Trim(), form.IsOptional, reviewers, asked, form.Rule, form.ApprovalsAsked, form.TeamId, Link: form.Link.Trim());
     }
 
-    /// <summary>The kinds the forms ask their new deliverables as, each one the task offers and carrying what its form gives.</summary>
-    private async Task<IReadOnlyDictionary<DeliverableForm, DeliverableKind>> RequireKindsAsync(TaskItem task, IEnumerable<DeliverableForm> forms, CancellationToken cancellationToken)
-    {
-        Dictionary<DeliverableForm, DeliverableKind> asked = new();
-        foreach (DeliverableForm form in forms)
-        {
-            if (form.KindId is not { } kindId)
-            {
-                if (!string.IsNullOrWhiteSpace(form.Link) || !string.IsNullOrWhiteSpace(form.PullRequestUrl))
-                    throw new RefusedException(Refusal.DeliverableKindCarriesOther);
-
-                continue;
-            }
-
-            DeliverableKind kind = await kinds.RequireOfferedAsync(task, kindId, cancellationToken);
-            if (kind.Carries == DeliverableCarries.PullRequest && form.TypeId is not null)
-                throw new RefusedException(Refusal.DeliverableKindCarriesOther);
-
-            if (kind.Check(form.Link, form.PullRequestUrl) is { } denial)
-                throw new RefusedException(RefusalOf(denial));
-
-            asked[form] = kind;
-        }
-
-        return asked;
-    }
-
-    /// <summary>Refuses a link that the kind of a deliverable already asked does not take: one on a deliverable that carries none, or one off its host.</summary>
-    private static void RequireLinkFits(Deliverable deliverable, string link)
-    {
-        if (deliverable.Kind is { Carries: DeliverableCarries.Link } kind)
-        {
-            if (kind.Check(link, string.Empty) is { } denial)
-                throw new RefusedException(RefusalOf(denial));
-
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(link))
-            throw new RefusedException(Refusal.DeliverableKindCarriesOther);
-    }
-
     private static void Require(IReadOnlyList<DeliverableTerms> deliverables)
     {
         if (VerdictRule.Check(deliverables) is { } denial)
@@ -650,16 +608,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         ReviewRequestDenial.NoRequiredDeliverable => Refusal.NoRequiredDeliverable,
         ReviewRequestDenial.UnnamedDeliverable => Refusal.MissingDeliverableName,
         ReviewRequestDenial.DeliverableTwice => Refusal.DuplicateDeliverableName,
-        _ => throw new ArgumentOutOfRangeException(nameof(denial)),
-    };
-
-    private static Refusal RefusalOf(KindDenial denial) => denial switch
-    {
-        KindDenial.MissingLink => Refusal.MissingDeliverableLink,
-        KindDenial.NotAWebAddress => Refusal.InvalidDeliverableLink,
-        KindDenial.OtherHost => Refusal.DeliverableLinkWrongHost,
-        KindDenial.MissingPullRequest => Refusal.InvalidPullRequestAddress,
-        KindDenial.CarriesOther => Refusal.DeliverableKindCarriesOther,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 

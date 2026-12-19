@@ -12,7 +12,7 @@
             <Icon Name="kind.Icon.ToIconName()" Class="size-5 shrink-0"/>
             <div class="list-col-grow flex min-w-0 flex-col">
                 <span class="flex flex-wrap items-center gap-2 font-medium">
-                    <UserText Text="@kind.Name"/>
+                    <UserText Text="@Localizer.KindName(kind.Carries, kind.Name)"/>
                     @if (!kind.IsOffered)
                     {
                         <span class="badge badge-ghost badge-sm">@Localizer["DeliverableKindOff"]</span>
@@ -33,10 +33,10 @@
             </div>
             @if (CanEdit && kind.TeamId == TeamId)
             {
-                DeliverableKindForm form = FormFor(kind);
+                DeliverableKindForm form = _forms.For(kind);
                 <FormDialog Id="@($"edit-deliverable-kind-{kind.Id}")" Title="@Localizer["ChangeDeliverableKind"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Remove(kind.Id)">
-                    <DeliverableKindFields Id="@($"deliverable-kind-{kind.Id}-fields")" Form="form"/>
+                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Forget(kind)">
+                    <DeliverableKindFields Id="@($"deliverable-kind-{kind.Id}-fields")" Form="form" DefaultName="@DefaultNameOf(kind)"/>
                 </FormDialog>
             }
         </ItemTemplate>
@@ -44,8 +44,7 @@
 </PageSection>
 
 @code {
-    private readonly Dictionary<long, DeliverableKindForm> _forms = new();
-    private DeliverableKindForm _new = new();
+    private readonly PolicyRowForms<DeliverableKindView, DeliverableKindForm> _forms = new(kind => kind.Id, FormFor);
 
     /// <summary>The id of the team whose panel this is.</summary>
     [Parameter, EditorRequired]
@@ -59,43 +58,37 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
-    private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-primary btn-sm" Model="NewForm"
+    private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-primary btn-sm" Model="_forms.New(Seat)"
                                                      Send="SaveAsync" OnAccepted="AddedAsync">
-        <DeliverableKindFields Id="new-deliverable-kind-fields" Form="NewForm"/>
+        <DeliverableKindFields Id="new-deliverable-kind-fields" Form="_forms.New(Seat)"/>
     </FormDialog>;
-
-    private DeliverableKindForm NewForm
-    {
-        get
-        {
-            _new.TeamId = TeamId;
-            return _new;
-        }
-    }
 
     private Task SaveAsync(DeliverableKindForm form) => TeamService.SaveDeliverableKindAsync(form, CancellationToken.None);
 
-    private DeliverableKindForm FormFor(DeliverableKindView kind) =>
-        _forms.TryGetValue(kind.Id, out DeliverableKindForm? form) ? form : _forms[kind.Id] = new DeliverableKindForm
-        {
-            TeamId = TeamId,
-            Id = kind.Id,
-            Name = kind.Name,
-            Carries = kind.Carries,
-            LinkHost = kind.LinkHost,
-            Icon = kind.Icon,
-            IsOffered = kind.IsOffered,
-        };
+    private static DeliverableKindForm FormFor(DeliverableKindView kind) => new()
+    {
+        Id = kind.Id,
+        TeamId = kind.TeamId,
+        Name = kind.Name,
+        Carries = kind.Carries,
+        LinkHost = kind.LinkHost,
+        Icon = kind.Icon,
+        IsOffered = kind.IsOffered,
+    };
+
+    private void Seat(DeliverableKindForm form) => form.TeamId = TeamId;
+
+    private string? DefaultNameOf(DeliverableKindView kind) => kind.IsBuiltIn ? Localizer.KindName(kind.Carries, string.Empty) : null;
 
     private async Task SavedAsync()
     {
-        _forms.Clear();
+        _forms.Saved();
         await OnChanged.InvokeAsync();
     }
 
     private async Task AddedAsync()
     {
-        _new = new DeliverableKindForm();
+        _forms.Added();
         await OnChanged.InvokeAsync();
     }
 }

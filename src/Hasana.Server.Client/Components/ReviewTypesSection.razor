@@ -18,9 +18,9 @@
             </div>
             @if (CanEdit && type.TeamId == TeamId)
             {
-                ReviewTypeForm form = FormFor(type);
+                ReviewTypeForm form = _forms.For(type);
                 <FormDialog Id="@($"edit-review-type-{type.Id}")" Title="@Localizer["ChangeReviewType"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Remove(type.Id)">
+                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Forget(type)">
                     <ReviewTypeFields Id="@($"review-type-{type.Id}-fields")" Form="form" Kinds="Kinds"/>
                 </FormDialog>
                 <ConfirmButton Id="@($"remove-review-type-{type.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RemoveReviewType"]" Title="@Localizer["RemoveReviewType"]"
@@ -31,8 +31,7 @@
 </PageSection>
 
 @code {
-    private readonly Dictionary<long, ReviewTypeForm> _forms = new();
-    private ReviewTypeForm _new = new();
+    private readonly PolicyRowForms<ReviewTypeView, ReviewTypeForm> _forms = new(type => type.Id, FormFor);
 
     /// <summary>The id of the team whose panel this is.</summary>
     [Parameter, EditorRequired]
@@ -50,26 +49,17 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
-    private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-primary btn-sm" Model="NewForm"
+    private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-primary btn-sm" Model="_forms.New(Seat)"
                                                      Send="SaveAsync" OnAccepted="AddedAsync">
-        <ReviewTypeFields Id="new-review-type-fields" Form="NewForm" Kinds="Kinds"/>
+        <ReviewTypeFields Id="new-review-type-fields" Form="_forms.New(Seat)" Kinds="Kinds"/>
     </FormDialog>;
-
-    private ReviewTypeForm NewForm
-    {
-        get
-        {
-            _new.TeamId = TeamId;
-            return _new;
-        }
-    }
 
     private Task SaveAsync(ReviewTypeForm form) => TeamService.SaveReviewTypeAsync(form, CancellationToken.None);
 
-    private ReviewTypeForm FormFor(ReviewTypeView type) =>
-        _forms.TryGetValue(type.Id, out ReviewTypeForm? form) ? form : _forms[type.Id] = new ReviewTypeForm
+    private static ReviewTypeForm FormFor(ReviewTypeView type) =>
+        new()
         {
-            TeamId = TeamId,
+            TeamId = type.TeamId,
             Id = type.Id,
             Kind = type.Kind,
             Name = type.Name,
@@ -88,17 +78,19 @@
             DeliverableKindId = type.DeliverableKindId,
         };
 
+    private void Seat(ReviewTypeForm form) => form.TeamId = TeamId;
+
     private RenderFragment RemoveMessage(ReviewTypeView type) => builder => Localizer.WithUserText("RemoveReviewTypeConfirm", type.Name)(builder);
 
     private async Task SavedAsync()
     {
-        _forms.Clear();
+        _forms.Saved();
         await OnChanged.InvokeAsync();
     }
 
     private async Task AddedAsync()
     {
-        _new = new ReviewTypeForm();
+        _forms.Added();
         await OnChanged.InvokeAsync();
     }
 

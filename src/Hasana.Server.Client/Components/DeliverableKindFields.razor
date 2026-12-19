@@ -3,7 +3,8 @@
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<TextField Id="@($"{Id}-name")" Label="@Localizer["DeliverableKindName"]" MaxLength="DeliverableKind.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
+<TextField Id="@($"{Id}-name")" Label="@Localizer["DeliverableKindName"]" Hint="@(DefaultName is null ? null : Localizer["DeliverableKindDefaultNameHint", DefaultName].Value)"
+           MaxLength="DeliverableKind.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
 @if (Form.Id is null)
 {
     <OptionField TValue="DeliverableCarries" Id="@($"{Id}-carries")" Label="@Localizer["DeliverableKindCarries"]" Items="ADDABLE" ItemText="Localizer.Name" @bind-Value="Form.Carries"/>
@@ -26,4 +27,8 @@
     /// <summary>The answers the fields fill in.</summary>
     [Parameter, EditorRequired]
     public DeliverableKindForm Form { get; set; } = null!;
+
+    /// <summary>The name Hasana gives a built-in kind its team has not renamed; null for any other kind.</summary>
+    [Parameter]
+    public string? DefaultName { get; set; }
 }

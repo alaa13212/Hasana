@@ -11,5 +11,9 @@ public enum KindDenial
 
     MissingPullRequest,
 
-    CarriesOther,
+    /// <summary>A link was given where the kind carries none.</summary>
+    LinkNotCarried,
+
+    /// <summary>A pull request address was given where the kind carries none.</summary>
+    PullRequestNotCarried,
 }
