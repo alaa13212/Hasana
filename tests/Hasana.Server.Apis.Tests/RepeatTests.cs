@@ -385,8 +385,13 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         switch (kind)
         {
             case CompletionKind.Done:
+                await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+                break;
             case CompletionKind.Rejected:
-                await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = kind == CompletionKind.Done ? WorkStatus.Done : WorkStatus.Rejected }, Ct);
+                await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, Deliverables = [new DeliverableForm { ReviewerIds = [_huda.Id] }] }, Ct);
+                DeliverableView rejected = Assert.Single((await _mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables);
+                await _huda.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = rejected.Id, Round = 1, Verdict = Verdict.Reject, Comment = "Not what we need" }, Ct);
+                await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Rejected }, Ct);
                 break;
             case CompletionKind.Approved:
                 await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, Deliverables = [new DeliverableForm { ReviewerIds = [_huda.Id] }] }, Ct);

@@ -91,25 +91,17 @@ public sealed class BlockedStatusScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Cancelling_the_warning_changes_nothing_and_rejecting_a_waiting_task_asks_nothing()
+    public void Cancelling_the_warning_changes_nothing()
     {
         UseLanguage("en");
-        AnswerProject(new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0, OpenBlockingCount: 1));
+        AnswerProject(new TaskRow(21, "Set up the rig", WorkStatus.InProgress, 0, OpenBlockingCount: 1));
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
         page.Find("#task-21 .check-circle").Click();
 
-        page.Find("#status-21-InProgress").Click();
         page.Find("#status-cancel").Click();
 
         Assert.Empty(page.FindAll("#task-status-warning"));
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
-
-        page.Find("#task-21 .check-circle").Click();
-        page.Find("#status-21-Rejected").Click();
-
-        Assert.Empty(page.FindAll("#task-status-warning"));
-        TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
-        Assert.Equal((21L, WorkStatus.Rejected), (sent.TaskId, sent.Status));
     }
 
     [Fact]
