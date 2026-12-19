@@ -22,7 +22,7 @@
                     {
                         <EnumField TEnum="RepeatUnit" Id="repeat-unit" Label="@Localizer["RepeatUnit"]" @bind-Value="_form.Unit"/>
                     }
-                    @if (HasInterval)
+                    @if (_form.HasInterval)
                     {
                         <NumberField TValue="int" Id="repeat-interval" Label="@Localizer["RepeatInterval"]" InputClass="w-24" @bind-Value="_form.Interval"/>
                     }
@@ -51,9 +51,7 @@
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
-    private bool HasInterval => _form.Kind is RepeatKind.Monthly or RepeatKind.MonthlyWeekday or RepeatKind.AfterCompletion or RepeatKind.Custom;
-
-    private string Summary => Detail.Repeat is { } repeat ? Localizer.Describe(repeat) : Localizer["NoRepeat"];
+    private string Summary => Detail.Repeat is { } repeat ? Localizer.Describe(repeat.Pattern) : Localizer["NoRepeat"];
 
     protected override void OnParametersSet()
     {
@@ -62,10 +60,11 @@
 
         _shown = Detail;
         _form.TaskId = Detail.Id;
-        _form.Kind = Detail.Repeat?.Kind;
-        _form.Unit = Detail.Repeat?.Unit ?? RepeatUnit.Day;
-        _form.Interval = Detail.Repeat?.Interval ?? 1;
-        _form.Weekdays = Detail.Repeat?.Weekdays ?? (Detail.DueDate is { } due ? [due.DayOfWeek] : []);
+        RepeatPattern? pattern = Detail.Repeat?.Pattern;
+        _form.Kind = pattern?.Kind;
+        _form.Unit = pattern?.Unit ?? RepeatUnit.Day;
+        _form.Interval = pattern?.Interval ?? 1;
+        _form.Weekdays = pattern?.Weekdays ?? (Detail.DueDate is { } due ? [due.DayOfWeek] : []);
     }
 
     private string KindText(RepeatKind? kind) => kind is { } named ? Localizer.Name(named) : Localizer["NoRepeat"];

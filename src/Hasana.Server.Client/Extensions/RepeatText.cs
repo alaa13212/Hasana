@@ -1,5 +1,4 @@
 using System.Globalization;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
@@ -10,7 +9,7 @@ namespace Hasana.Server.Client.Extensions;
 public static class RepeatText
 {
     /// <summary>The words that tell <paramref name="repeat" />, such as "Every 2 weeks on Monday, Friday".</summary>
-    public static string Describe(this IStringLocalizer<Strings> localizer, RepeatView repeat) => repeat.Kind switch
+    public static string Describe(this IStringLocalizer<Strings> localizer, RepeatPattern repeat) => repeat.Kind switch
     {
         RepeatKind.WorkingDays => localizer["RepeatEveryWorkingDay"],
         RepeatKind.Weekly => localizer["RepeatWithDays", localizer.Every(RepeatUnit.Week, 1), DayNames(repeat.Weekdays)],

@@ -263,12 +263,12 @@
         {
             ARROW_RIGHT_KEY => _focused.AddDays(isRightToLeft ? BACKWARD : FORWARD),
             ARROW_LEFT_KEY => _focused.AddDays(isRightToLeft ? FORWARD : BACKWARD),
-            ARROW_DOWN_KEY => _focused.AddDays(DateTimeFormatExtensions.DAYS_IN_WEEK),
-            ARROW_UP_KEY => _focused.AddDays(-DateTimeFormatExtensions.DAYS_IN_WEEK),
+            ARROW_DOWN_KEY => _focused.AddDays(WorkingCalendar.DAYS_IN_WEEK),
+            ARROW_UP_KEY => _focused.AddDays(-WorkingCalendar.DAYS_IN_WEEK),
             PAGE_DOWN_KEY => MonthAway(FORWARD),
             PAGE_UP_KEY => MonthAway(BACKWARD),
             HOME_KEY => FirstDay.FirstDayOfWeekOf(_focused),
-            END_KEY => FirstDay.FirstDayOfWeekOf(_focused).AddDays(DateTimeFormatExtensions.DAYS_IN_WEEK - 1),
+            END_KEY => FirstDay.FirstDayOfWeekOf(_focused).AddDays(WorkingCalendar.DAYS_IN_WEEK - 1),
             _ => null,
         };
     }

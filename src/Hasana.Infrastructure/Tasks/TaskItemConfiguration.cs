@@ -13,7 +13,6 @@ internal sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
     {
         builder.Property(task => task.Status).HasConversion<string>().HasMaxLength(MAX_STATUS_LENGTH);
         builder.HasOne(task => task.Section).WithMany();
-        builder.ComplexProperty(task => task.Repeat);
         builder.HasQueryFilter(task => task.DeletedAt == null);
     }
 }

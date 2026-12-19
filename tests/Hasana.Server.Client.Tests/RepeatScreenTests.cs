@@ -30,7 +30,7 @@ public sealed class RepeatScreenTests : LocalisedContextBase
     public void The_task_pane_lets_an_editor_change_the_Repeat_and_says_how_the_task_repeats_in_each_language(string code, string words)
     {
         UseLanguage(code);
-        Answer(Detail(canEdit: true, new RepeatView(RepeatKind.Weekly, RepeatUnit.Day, 1, [DayOfWeek.Sunday, DayOfWeek.Thursday], DUE)));
+        Answer(Detail(canEdit: true, new RepeatView(new RepeatPattern(RepeatKind.Weekly, RepeatUnit.Day, 1, [DayOfWeek.Sunday, DayOfWeek.Thursday]), DUE)));
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
@@ -56,7 +56,7 @@ public sealed class RepeatScreenTests : LocalisedContextBase
     [Fact]
     public void A_reader_sees_how_the_task_repeats_as_text()
     {
-        Answer(Detail(canEdit: false, new RepeatView(RepeatKind.Monthly, RepeatUnit.Day, 2, [], DUE)));
+        Answer(Detail(canEdit: false, new RepeatView(new RepeatPattern(RepeatKind.Monthly, RepeatUnit.Day, 2, []), DUE)));
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 

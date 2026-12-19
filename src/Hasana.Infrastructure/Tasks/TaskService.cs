@@ -320,12 +320,8 @@ internal sealed class TaskService(
     public async Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        List<long> related = await db.TaskAncestors.Where(link => link.AncestorId == form.TaskId).Select(link => link.TaskId)
-            .Concat(db.TaskAncestors.Where(link => link.TaskId == form.TaskId).Select(link => link.AncestorId)).ToListAsync(cancellationToken);
-        long[] held = [.. related, form.TaskId];
-        await changes.ChangeTasksAsync(held, async () =>
+        await changes.ChangeTaskUnderParentsAsync(form.TaskId, async task =>
         {
-            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             if (form.Pattern is not { } pattern)
             {
                 StopRepeat(task);

@@ -26,7 +26,10 @@ public sealed class RepeatForm
     public IReadOnlyList<DayOfWeek> Weekdays { get; set; } = [];
 
     /// <summary>Whether the answers describe a pattern that needs weekdays.</summary>
-    public bool ShouldHaveWeekdays => Kind is { } kind && new RepeatPattern(kind, Unit, Interval, Weekdays).ShouldHaveWeekdays;
+    public bool ShouldHaveWeekdays => Pattern is { ShouldHaveWeekdays: true };
+
+    /// <summary>Whether the answers describe a pattern that counts an interval.</summary>
+    public bool HasInterval => Pattern is { HasInterval: true };
 
     /// <summary>The pattern the answers describe; null when they stop the Repeat.</summary>
     public RepeatPattern? Pattern => Kind is { } kind ? new RepeatPattern(kind, Unit, Interval, Weekdays) : null;

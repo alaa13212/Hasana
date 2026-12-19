@@ -15,6 +15,9 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
     private readonly Dictionary<long, TaskItem> _copies = new();
     private readonly Dictionary<(long ProjectId, long? SectionId), int> _nextPlaces = new();
 
+    /// <summary>The copies made so far, the task's first.</summary>
+    public IEnumerable<TaskItem> Copies => _copies.Values;
+
     /// <summary>Adds the copies and everything they carry and answers the copy of the task, which has no Repeat yet.</summary>
     public async Task<TaskItem> MakeAsync(CancellationToken cancellationToken)
     {
@@ -100,7 +103,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         await MakeRoomAmongSiblingsAsync(cancellationToken);
     }
 
-    /// <summary>Moves the siblings of a subtask that repeats from its place down one, which its copy takes.</summary>
+    /// <summary>Makes the place of a subtask that repeats free among its siblings for its copy.</summary>
     private async Task MakeRoomAmongSiblingsAsync(CancellationToken cancellationToken)
     {
         TaskItem task = plan.Task;
@@ -111,7 +114,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(siblings, setters => setters.SetProperty(other => other.Position, other => other.Position + 1), [new LiveItem(LiveItemKind.Task, parentId)]), cancellationToken);
     }
 
-    /// <summary>Lists the copy of the task just above the task in each of its homes, and the copies of subtasks added elsewhere last in theirs.</summary>
+    /// <summary>Gives the copies the Homes of the originals: the copy of the task sits just above it, and each other copy comes last in its section.</summary>
     private async Task CopyHomesAsync(IQueryable<long> treeIds, CancellationToken cancellationToken)
     {
         List<TaskHome> homes = await db.TaskHomes.AsNoTracking().Where(home => treeIds.Contains(home.TaskId)).ToListAsync(cancellationToken);

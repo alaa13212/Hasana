@@ -23,6 +23,7 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const int RACES = 8;
     private static readonly DateOnly DUE = new(2026, 12, 20);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -62,7 +63,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         await DueAsync(_task, DUE);
         await RepeatAsync(_omar, new RepeatForm { TaskId = _task, Kind = RepeatKind.Weekly, Weekdays = [DayOfWeek.Sunday] });
         TaskDetail set = await _omar.Tasks.GetTaskAsync(_task, Ct);
-        Assert.Equal((RepeatKind.Weekly, DUE, true), (set.Repeat!.Kind, set.Repeat.ScheduledDate, set.CanEditRepeat));
+        Assert.Equal((RepeatKind.Weekly, DUE, true), (set.Repeat!.Pattern.Kind, set.Repeat.ScheduledDate, set.CanEditRepeat));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => RepeatAsync(nora, (_task, RepeatKind.WorkingDays)));
 
         await RepeatAsync(_lina, new RepeatForm { TaskId = _task, Kind = RepeatKind.Monthly, Interval = 2 });
@@ -124,6 +125,26 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_subtask_added_while_its_parent_gets_a_Repeat_never_leaves_two_Repeats_on_the_tree()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long parent = await AssignedAsync($"Race {race}");
+            await DueAsync(parent, DUE);
+
+            Task parentRepeats = RefusedAsync(RepeatAsync(_mona, (parent, RepeatKind.WorkingDays)));
+            Task<long> added = AddedThenRepeatedAsync(parent);
+            await Task.WhenAll(parentRepeats, added);
+
+            int repeating = 0;
+            foreach (long id in new[] { parent, await added })
+                repeating += (await _mona.Tasks.GetTaskAsync(id, Ct)).Repeat is null ? 0 : 1;
+
+            Assert.Equal(1, repeating);
+        }
+    }
+
+    [Fact]
     public async Task Clearing_the_Due_date_of_a_repeating_task_stops_the_Repeat_and_says_so()
     {
         await DueAsync(_task, DUE);
@@ -151,7 +172,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
 
         long copy = await CopyOfAsync(task);
         TaskDetail made = await _lina.Tasks.GetTaskAsync(copy, Ct);
-        Assert.Equal((WorkStatus.ToDo, DUE.AddDays(7), RepeatKind.Weekly, DUE.AddDays(7)), (made.Status, made.DueDate, made.Repeat!.Kind, made.Repeat.ScheduledDate));
+        Assert.Equal((WorkStatus.ToDo, DUE.AddDays(7), RepeatKind.Weekly, DUE.AddDays(7)), (made.Status, made.DueDate, made.Repeat!.Pattern.Kind, made.Repeat.ScheduledDate));
         Assert.Null((await _lina.Tasks.GetTaskAsync(task, Ct)).Repeat);
         Assert.Contains(await ActivityAsync(task), entry => entry is { Kind: ActivityKind.NextCopyCreated, To: "Sketch the hero" });
     }
@@ -285,6 +306,20 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_copy_landing_in_an_Intake_tells_the_team_as_any_task_landing_there()
+    {
+        TestWorkspace.Member sami = await _workspace.AddPersonToAsync("Sami Nasr", (_engineering, TeamRole.Lead));
+        long waiting = await _mona.QuickAddAsync(_project, "Triage the sketches");
+        await _mona.AssignTeamAsync(waiting, _engineering);
+        await DueAsync(waiting, DUE);
+        await RepeatAsync(_lina, (waiting, RepeatKind.WorkingDays));
+        await _lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = waiting, Status = WorkStatus.Done }, Ct);
+
+        long copy = await CopyOfAsync(waiting);
+        Assert.Contains(await Inbox(sami).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.TaskId == copy && item.Kind == NoticeKind.LandedInIntake);
+    }
+
+    [Fact]
     public async Task Repeats_is_a_filter_condition()
     {
         long other = await AssignedAsync("Plain");
@@ -296,6 +331,25 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private Task<IReadOnlyList<ActivityView>> ActivityAsync(long taskId) => _workspace.Server.Api<ITaskActivityService>(_workspace.Admin.Browser).GetActivityAsync(taskId, Ct);
+
+    private static async Task RefusedAsync(Task attempt)
+    {
+        try
+        {
+            await attempt;
+        }
+        catch (RefusedException)
+        {
+        }
+    }
+
+    private async Task<long> AddedThenRepeatedAsync(long parent)
+    {
+        long subtask = await SubtaskAsync(parent, "Outline");
+        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = subtask, DueDate = DUE }, Ct);
+        await RefusedAsync(RepeatAsync(_mona, (subtask, RepeatKind.WorkingDays)));
+        return subtask;
+    }
 
     private Task RepeatAsync(TestWorkspace.Member who, (long TaskId, RepeatKind? Kind) repeat) => RepeatAsync(who, new RepeatForm { TaskId = repeat.TaskId, Kind = repeat.Kind });
 

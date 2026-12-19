@@ -7,7 +7,6 @@ namespace Hasana.Domain.Tasks;
 [ComplexType]
 public sealed class Repeat
 {
-    private const int DAYS_IN_WEEK = 7;
     private const int MONTHS_IN_YEAR = 12;
     private const int LAST_WEEK_OF_MONTH = 5;
 
@@ -36,12 +35,11 @@ public sealed class Repeat
     public static Repeat Start(RepeatPattern pattern, DateOnly scheduled)
     {
         bool isCustom = pattern.Kind == RepeatKind.Custom;
-        bool hasInterval = pattern.Kind is RepeatKind.Monthly or RepeatKind.MonthlyWeekday or RepeatKind.AfterCompletion || isCustom;
         Repeat repeat = new()
         {
             Kind = pattern.Kind,
             Unit = isCustom ? pattern.Unit : RepeatUnit.Day,
-            Interval = hasInterval ? pattern.Interval : 1,
+            Interval = pattern.HasInterval ? pattern.Interval : 1,
             Weekdays = pattern.ShouldHaveWeekdays ? pattern.Weekdays.Distinct().Order().ToArray() : [],
             ScheduledDate = scheduled,
         };
@@ -50,15 +48,12 @@ public sealed class Repeat
     }
 
     /// <summary>The same Repeat once its copy is due on <paramref name="scheduled" />.</summary>
-    public Repeat MovedTo(DateOnly scheduled) => new()
+    public Repeat MovedTo(DateOnly scheduled)
     {
-        Kind = Kind,
-        Unit = Unit,
-        Interval = Interval,
-        Weekdays = Weekdays,
-        Anchor = Anchor,
-        ScheduledDate = scheduled,
-    };
+        Repeat moved = (Repeat)MemberwiseClone();
+        moved.ScheduledDate = scheduled;
+        return moved;
+    }
 
     /// <summary>Whether <paramref name="pattern" /> is the pattern this Repeat already has.</summary>
     public bool IsSamePattern(RepeatPattern pattern)
@@ -67,10 +62,7 @@ public sealed class Repeat
         return (Kind, Unit, Interval) == (chosen.Kind, chosen.Unit, chosen.Interval) && Weekdays.SequenceEqual(chosen.Weekdays);
     }
 
-    /// <summary>
-    ///     The Due date of the copy made when the task is completed on <paramref name="completedOn" />: after the scheduled date, never before
-    ///     <paramref name="completedOn" />, or the interval after it for a periodic pattern.
-    /// </summary>
+    /// <summary>The Due date of the copy made when the task is completed on <paramref name="completedOn" />.</summary>
     public DateOnly NextDate(DateOnly completedOn, WorkingCalendar calendar)
     {
         if (Kind == RepeatKind.AfterCompletion)
@@ -85,7 +77,7 @@ public sealed class Repeat
 
     private int AnchorOf(DateOnly date) => Kind switch
     {
-        RepeatKind.MonthlyWeekday => Math.Min((date.Day - 1) / DAYS_IN_WEEK + 1, LAST_WEEK_OF_MONTH),
+        RepeatKind.MonthlyWeekday => Math.Min((date.Day - 1) / WorkingCalendar.DAYS_IN_WEEK + 1, LAST_WEEK_OF_MONTH),
         RepeatKind.Monthly or RepeatKind.Yearly => date.Day,
         RepeatKind.Custom when Unit is RepeatUnit.Month or RepeatUnit.Year => date.Day,
         _ => 0,
@@ -113,14 +105,14 @@ public sealed class Repeat
     private DateOnly AfterWeeks(DateOnly date, WorkingCalendar calendar)
     {
         DateOnly weekStart = calendar.StartOfWeek(date);
-        for (DateOnly day = date.AddDays(1); day < weekStart.AddDays(DAYS_IN_WEEK); day = day.AddDays(1))
+        for (DateOnly day = date.AddDays(1); day < weekStart.AddDays(WorkingCalendar.DAYS_IN_WEEK); day = day.AddDays(1))
         {
             if (Weekdays.Contains(day.DayOfWeek))
                 return day;
         }
 
-        DateOnly nextStart = weekStart.AddDays(Interval * DAYS_IN_WEEK);
-        return Enumerable.Range(0, DAYS_IN_WEEK).Select(nextStart.AddDays).First(day => Weekdays.Contains(day.DayOfWeek));
+        DateOnly nextStart = weekStart.AddDays(Interval * WorkingCalendar.DAYS_IN_WEEK);
+        return Enumerable.Range(0, WorkingCalendar.DAYS_IN_WEEK).Select(nextStart.AddDays).First(day => Weekdays.Contains(day.DayOfWeek));
     }
 
     private DateOnly AfterMonths(DateOnly date, int months)
@@ -133,10 +125,10 @@ public sealed class Repeat
     {
         DateOnly month = new DateOnly(date.Year, date.Month, 1).AddMonths(Interval);
         int daysInMonth = DateTime.DaysInMonth(month.Year, month.Month);
-        int firstOfWeekday = 1 + ((int)date.DayOfWeek - (int)month.DayOfWeek + DAYS_IN_WEEK) % DAYS_IN_WEEK;
-        int day = firstOfWeekday + (Anchor - 1) * DAYS_IN_WEEK;
+        int firstOfWeekday = 1 + ((int)date.DayOfWeek - (int)month.DayOfWeek + WorkingCalendar.DAYS_IN_WEEK) % WorkingCalendar.DAYS_IN_WEEK;
+        int day = firstOfWeekday + (Anchor - 1) * WorkingCalendar.DAYS_IN_WEEK;
         while (day > daysInMonth)
-            day -= DAYS_IN_WEEK;
+            day -= WorkingCalendar.DAYS_IN_WEEK;
 
         return new DateOnly(month.Year, month.Month, day);
     }
