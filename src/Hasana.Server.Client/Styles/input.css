@@ -1006,6 +1006,18 @@
         gap: 0.6rem;
     }
 
+    /* On a phone the panel spans the page whichever way the page reads, so it never leaves the screen. */
+    @media (width < 40rem) {
+        .dropdown:has(> .filter-popover) {
+            position: static;
+        }
+
+        .dropdown > .dropdown-content.filter-popover {
+            inset-inline: 0.75rem;
+            inline-size: auto;
+        }
+    }
+
     .filter-popover-section {
         display: flex;
         flex-direction: column;
