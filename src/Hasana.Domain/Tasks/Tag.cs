@@ -1,10 +1,13 @@
+using Hasana.Domain.Import;
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Names;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
 /// <summary>A short label of the workspace that projects list and their tasks carry; no two share a name, ignoring case.</summary>
-public sealed class Tag : IWorkRecord
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
+public sealed class Tag : IWorkRecord, IImported
 {
     public long Id { get; set; }
 
@@ -12,10 +15,21 @@ public sealed class Tag : IWorkRecord
 
     public TagColour Colour { get; set; }
 
+    /// <inheritdoc />
+    public long? ImportLoadId { get; set; }
+
+    /// <inheritdoc />
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
+    /// <inheritdoc />
+    public ImportLoad? ImportLoad { get; set; }
+
     /// <summary>The projects that list the tag.</summary>
     public List<ProjectTag> Listings { get; set; } = new();
 
     /// <summary>The first of the colours that the fewest of <paramref name="taken" /> have.</summary>
-    public static TagColour LeastUsedColour(IReadOnlyCollection<TagColour> taken) =>
-        Enum.GetValues<TagColour>().MinBy(colour => taken.Count(other => other == colour));
+    public static TagColour LeastUsedColour(IReadOnlyCollection<TagColour> taken) => LeastUsedColour(taken.GroupBy(colour => colour).ToDictionary(group => group.Key, group => group.Count()));
+
+    /// <summary>The first of the colours that the fewest tags have, given how many tags have each colour.</summary>
+    public static TagColour LeastUsedColour(IReadOnlyDictionary<TagColour, int> counts) => Enum.GetValues<TagColour>().MinBy(colour => counts.GetValueOrDefault(colour));
 }

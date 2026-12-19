@@ -723,6 +723,36 @@ public enum Refusal
     /// <summary>The Asana user has no email or joins a person who has one, so how they arrive cannot change.</summary>
     AsanaUserArrivalFixed,
 
+    /// <summary>A load of the crawl into Hasana is running.</summary>
+    ImportRunning,
+
+    /// <summary>No crawl has finished, so there is nothing to load.</summary>
+    CrawlNotFinished,
+
+    /// <summary>A trial import is still in Hasana; remove it first.</summary>
+    TrialLoaded,
+
+    /// <summary>The workspace already has tasks, which a bulk import runs only without.</summary>
+    WorkspaceHasTasks,
+
+    /// <summary>A project the import would load has no Hasana team yet.</summary>
+    ImportProjectsHaveNoTeam,
+
+    /// <summary>No crawled project was picked to load.</summary>
+    NoImportProjects,
+
+    /// <summary>There is no trial import to remove.</summary>
+    NoTrial,
+
+    /// <summary>The import was closed, which ended it for good.</summary>
+    ImportClosed,
+
+    /// <summary>The bulk import has not run, so no project is imported later.</summary>
+    BulkNotImported,
+
+    /// <summary>The project is already in Hasana.</summary>
+    ProjectImported,
+
     /// <summary>The filter is too large or not a filter.</summary>
     InvalidFilter,
 

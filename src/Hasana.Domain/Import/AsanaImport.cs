@@ -65,7 +65,21 @@ public sealed class AsanaImport
 
     public CrawlProblem? Problem { get; set; }
 
+    /// <summary>When a workspace admin closed the import, which ended Asana access for good; null while it is open.</summary>
+    public DateTimeOffset? ClosedAt { get; set; }
+
     public Person TokenSavedBy { get; set; } = null!;
+
+    /// <summary>Whether the import was closed.</summary>
+    public bool IsClosed => ClosedAt is not null;
+
+    /// <summary>Closes the import: the token is deleted and no part of the import can change again.</summary>
+    public void Close(DateTimeOffset now)
+    {
+        ClosedAt = now;
+        Token = string.Empty;
+        TokenEnding = string.Empty;
+    }
 
     /// <summary>Starts a crawl for the person with <paramref name="personId" />: a new round after a finished one or the first, else the same round again.</summary>
     public void Start(long personId, DateTimeOffset now)

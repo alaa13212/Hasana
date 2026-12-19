@@ -30,6 +30,7 @@
     private RenderFragment Change => Entry.Kind switch
     {
         ActivityKind.Created => Words(Localizer["ActivityCreated"]),
+        ActivityKind.ImportedFromAsana => Words(Localizer["ActivityImportedFromAsana"]),
         ActivityKind.Renamed => Localizer.WithUserText("ActivityRenamed", Entry.From!, Entry.To!),
         ActivityKind.DescriptionChanged => Words(Localizer["ActivityDescriptionChanged"]),
         ActivityKind.StatusChanged => Words(Localizer["ActivityStatusChanged", Localizer.Name(Enum.Parse<WorkStatus>(Entry.From!)), Localizer.Name(Enum.Parse<WorkStatus>(Entry.To!))]),

@@ -65,6 +65,19 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void A_closed_import_shows_the_mapping_as_it_stands_and_changes_nothing(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, ADMIN_VIEW with { IsClosed = true });
+
+        Assert.Contains("Spring release", page.Find("#mapping-1").TextContent);
+        Assert.Contains("Art", page.Find("#mapping-1").TextContent);
+        Assert.Empty(page.FindAll("#mapping-team-1, #sign-off-1, #create-team-Brand, #asana-unmatched-teams, #arrival-10"));
+        Assert.Contains("noura@alnoor.example", page.Find("#asana-user-10").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_lead_who_is_not_an_admin_sees_only_the_rows_they_sign_and_signs_one_off(string code)
     {
         UseLanguage(code);

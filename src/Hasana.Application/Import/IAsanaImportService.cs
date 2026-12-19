@@ -32,6 +32,12 @@ public interface IAsanaImportService
     /// <summary>Stops the running crawl.</summary>
     Task<AsanaImportView> StopCrawlAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Closes the import for good: the token is deleted and everything but downloading and deleting the Raw crawl turns read only. Refuses with <see cref="Refusal.CrawlRunning" /> or
+    ///     <see cref="Refusal.ImportRunning" /> while one runs, <see cref="Refusal.TrialLoaded" /> while a trial remains and <see cref="Refusal.ImportClosed" /> once closed.
+    /// </summary>
+    Task<AsanaImportView> CloseImportAsync(CancellationToken cancellationToken);
+
     /// <summary>Deletes the Raw crawl of one project, or all of it; refuses with <see cref="Refusal.CrawlRunning" /> while a crawl runs.</summary>
     Task<AsanaImportView> DeleteRawCrawlAsync(RawCrawlDeletion deletion, CancellationToken cancellationToken);
 }

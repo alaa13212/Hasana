@@ -34,6 +34,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         long teamId = choice.TeamId!.Value;
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await db.RequireOpenImportAsync(cancellationToken);
             ProjectMapping row = await FindAsync(choice.ProjectId, cancellationToken);
             if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
                 throw new RefusedException(Refusal.UnknownTeam);
@@ -52,6 +53,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         Person caller = await ReadCallerAsync(cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await db.RequireOpenImportAsync(cancellationToken);
             ProjectMapping row = await FindSignableAsync(signOff.ProjectId, caller, cancellationToken);
             row.Approve(new MappingDecision(caller.Id, clock.GetUtcNow()));
             await SaveAndSyncNoticesAsync(caller.Id, cancellationToken);
@@ -65,6 +67,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         RefusalRules.Enforce(sendBack);
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await db.RequireOpenImportAsync(cancellationToken);
             ProjectMapping row = await FindSignableAsync(sendBack.ProjectId, caller, cancellationToken);
             row.SendBack(new MappingDecision(caller.Id, clock.GetUtcNow()), sendBack.Note);
             await db.SaveChangesAsync(cancellationToken);
@@ -81,6 +84,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         string name = form.AsanaTeamName.AsPlainName(DisplayName.MAX_LENGTH);
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await db.RequireOpenImportAsync(cancellationToken);
             List<ProjectMapping> rows = await db.ProjectMappings.Where(row => row.TeamId == null && row.AsanaTeamName == form.AsanaTeamName).ToListAsync(cancellationToken);
             if (rows.Count == 0 || name.Length == 0)
                 throw new RefusedException(Refusal.UnknownAsanaTeam);
@@ -101,6 +105,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         RefusalRules.Enforce(choice);
         await db.ChangeHoldingImportAsync(async () =>
         {
+            await db.RequireOpenImportAsync(cancellationToken);
             AsanaUser user = await db.AsanaUsers.SingleOrDefaultAsync(candidate => candidate.Id == choice.UserId, cancellationToken)
                              ?? throw new RefusedException(Refusal.UnknownAsanaUser);
             if (user.IsArrivalFixed || await db.People.AnyAsync(person => person.Email == user.Email, cancellationToken))
@@ -159,6 +164,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             shown = shown.Where(row => row.TeamId != null && teamIds.Contains(row.TeamId.Value));
         }
 
+        bool isClosed = await db.AsanaImports.AnyAsync(import => import.ClosedAt != null, cancellationToken);
         int projectCount = await shown.CountAsync(cancellationToken);
         List<ProjectMapping> rows = await shown.Include(row => row.Project).Include(row => row.Team).Include(row => row.DecidedBy)
             .OrderBy(row => row.Project.Name).ThenBy(row => row.ProjectId).Take(PagesOf(query.ProjectPages)).ToListAsync(cancellationToken);
@@ -168,12 +174,12 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             .ToDictionary(person => person.Id, PersonSummary.From);
         List<ProjectMappingRow> views = rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList();
         if (!caller.IsWorkspaceAdmin)
-            return new AsanaMappingView(views, projectCount, [], [], 0);
+            return new AsanaMappingView(views, projectCount, [], [], 0) { IsClosed = isClosed };
 
         List<UnmatchedAsanaTeam> unmatched = (await shown.Where(row => row.TeamId == null && row.AsanaTeamName != null).GroupBy(row => row.AsanaTeamName!)
                 .Select(group => new UnmatchedAsanaTeam(group.Key, group.Count())).ToListAsync(cancellationToken))
             .OrderBy(team => team.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        return new AsanaMappingView(views, projectCount, unmatched, await ReadUsersAsync(query, cancellationToken), await db.AsanaUsers.CountAsync(cancellationToken));
+        return new AsanaMappingView(views, projectCount, unmatched, await ReadUsersAsync(query, cancellationToken), await db.AsanaUsers.CountAsync(cancellationToken)) { IsClosed = isClosed };
     }
 
     /// <summary>The teams among those of <paramref name="rows" /> whose rows <paramref name="caller" /> signs.</summary>

@@ -135,6 +135,12 @@ public enum NoticeKind
     /// <summary>The crawl of Asana failed.</summary>
     CrawlFailed,
 
+    /// <summary>An import from the Raw crawl into Hasana finished.</summary>
+    ImportFinished,
+
+    /// <summary>An import from the Raw crawl into Hasana failed and what it had added was removed.</summary>
+    ImportFailed,
+
     /// <summary>The Requester answered a question the recipient asked, or one on a task assigned to the recipient.</summary>
     QuestionAnswered,
 

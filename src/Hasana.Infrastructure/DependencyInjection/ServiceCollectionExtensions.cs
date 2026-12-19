@@ -271,6 +271,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMappingRows, MappingRows>();
         services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
         services.AddJob<CrawlSlice, CrawlSliceHandler>();
+        services.AddScoped<IImportLoadService, ImportLoadService>();
+        services.AddScoped<IImportedWork, ImportedWork>();
+        services.AddScoped<IImportProgress, ImportProgress>();
+        services.AddScoped<IImportPeople, ImportPeople>();
+        services.AddScoped<IImportTags, ImportTags>();
+        services.AddScoped<IImportFiles, ImportFiles>();
+        services.AddScoped<IImportTasks, ImportTasks>();
+        services.AddScoped<IRawCrawl, RawCrawl>();
+        services.AddScoped<IProjectLoader, ProjectLoader>();
+        services.AddJob<ImportSlice, ImportSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
     }
 

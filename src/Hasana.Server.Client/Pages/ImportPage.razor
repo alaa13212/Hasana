@@ -31,13 +31,20 @@
                 {
                     <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", new LeftToRightText(token.Ending), token.SavedByName, token.SavedAt.LocalDateTime)</p>
                 }
-                <p class="text-muted text-sm">@Localizer["AsanaTokenHint"]</p>
-                <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ReadTokenAsync">
-                    <FormSection>
-                        <TextField Id="asana-token-input" Label="@Localizer["AsanaToken"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr" AutoComplete="off"
-                                   MaxLength="AsanaTokenForm.MAX_LENGTH" @bind-Value="_tokenForm.Token"/>
-                    </FormSection>
-                </RefusalForm>
+                @if (_view.IsClosed)
+                {
+                    <p id="asana-token-deleted" class="text-muted text-sm">@Localizer["AsanaTokenDeleted"]</p>
+                }
+                else
+                {
+                    <p class="text-muted text-sm">@Localizer["AsanaTokenHint"]</p>
+                    <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ReadTokenAsync">
+                        <FormSection>
+                            <TextField Id="asana-token-input" Label="@Localizer["AsanaToken"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr" AutoComplete="off"
+                                       MaxLength="AsanaTokenForm.MAX_LENGTH" @bind-Value="_tokenForm.Token"/>
+                        </FormSection>
+                    </RefusalForm>
+                }
             </PageSection>
 
             @if (_view.Token is not null)
@@ -82,7 +89,7 @@
                     @if (_view.Crawl.FetchedItems + _view.Crawl.WaitingItems > 0)
                     {
                         <progress id="crawl-progress" class="progress progress-primary w-full" value="@_view.Crawl.FetchedItems" max="@(_view.Crawl.FetchedItems + _view.Crawl.WaitingItems)"></progress>
-                        <p id="crawl-count" class="text-sm">@Localizer["AsanaFetchedOf", _view.Crawl.FetchedItems, _view.Crawl.FetchedItems + _view.Crawl.WaitingItems]</p>
+                        <p id="crawl-count" class="text-sm">@Localizer["AsanaFetchedOf".PluralKey(_view.Crawl.FetchedItems + _view.Crawl.WaitingItems), _view.Crawl.FetchedItems, _view.Crawl.FetchedItems + _view.Crawl.WaitingItems]</p>
                     }
                     @if (_view.Crawl.RefusedItems > 0)
                     {
@@ -100,7 +107,7 @@
                     }
                     @if (_view.Crawl.MinutesLeft is { } minutes)
                     {
-                        <p id="crawl-estimate" class="text-muted text-sm">@Localizer["AsanaMinutesLeft", minutes]</p>
+                        <p id="crawl-estimate" class="text-muted text-sm">@Localizer["AsanaMinutesLeft".PluralKey(minutes), minutes]</p>
                     }
                     @if (_view.Crawl.WaitsUntil is { } until)
                     {
@@ -119,7 +126,7 @@
                         <ItemTemplate Context="project">
                             <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-2">
                                 <div class="flex min-w-0 grow basis-60 flex-col gap-1">
-                                    <ToggleField Id="@($"include-{project.Id}")" Label="@project.Name" IsTypedLabel="true" Value="project.IsIncluded"
+                                    <ToggleField Id="@($"include-{project.Id}")" Label="@project.Name" IsTypedLabel="true" IsDisabled="_view.IsClosed" Value="project.IsIncluded"
                                                  ValueChanged="isIncluded => IncludeAsync(project, isIncluded)" ValueExpression="() => project.IsIncluded"/>
                                     <p class="text-muted flex flex-wrap items-center gap-2 text-sm">
                                         @if (project.IsArchived)
@@ -157,6 +164,10 @@
                 </PageSection>
 
                 <AsanaMapping/>
+
+                <AsanaImportLoad View="_view" OnChanged="ReloadAsync"/>
+
+                <AsanaImportClose View="_view" OnChanged="ReloadAsync"/>
             }
         }
     }
@@ -186,7 +197,7 @@
 
     private IReadOnlyList<AsanaProjectView> Unavailable => _view?.Projects.Where(project => project is { IsIncluded: true, IsUnavailable: true }).ToList() ?? [];
 
-    private RenderFragment? CrawlButtons => Person.IsWorkspaceAdmin && _view?.Workspace is not null ? Buttons : null;
+    private RenderFragment? CrawlButtons => Person.IsWorkspaceAdmin && _view is { Workspace: not null, IsClosed: false } ? Buttons : null;
 
     private RenderFragment Buttons => @<div>
         @if (IsRunning)
