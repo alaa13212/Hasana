@@ -54,7 +54,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         RefusalRules.Enforce(target);
         RequireShared(target);
         bool canSave = await MaySaveAsync(target, cancellationToken);
-        List<SavedView> views = await Scope(target).AsNoTracking().OrderByDescending(view => view.IsDefault).ThenBy(view => view.Name.ToLowerInvariant()).ThenBy(view => view.Id).ToListAsync(cancellationToken);
+        List<SavedView> views = await Scope(target).AsNoTracking().OrderByDescending(view => view.IsDefault).ThenBy(view => view.Name.ToLower()).ThenBy(view => view.Id).ToListAsync(cancellationToken);
         return new PageViews(views.Select(ViewListing.From).ToList(), canSave);
     }
 
@@ -240,7 +240,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
     private Task<bool> IsNameTakenAsync(NameCheck check, CancellationToken cancellationToken)
     {
         string lowered = check.Name.ToLowerInvariant();
-        return Scope(check.Target).AnyAsync(view => view.Id != check.OwnId && view.Name.ToLowerInvariant() == lowered, cancellationToken);
+        return Scope(check.Target).AnyAsync(view => view.Id != check.OwnId && view.Name.ToLower() == lowered, cancellationToken);
     }
 
     /// <summary>The person a page's default belongs to: the caller for their own My Tasks and Inbox, nobody for a shared page.</summary>
