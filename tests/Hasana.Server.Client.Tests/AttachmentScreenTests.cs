@@ -263,18 +263,24 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         pane.Find("#comment-attach-link-url").Change("https://drive.example/brief");
         pane.Find("#comment-attach-link-form").Submit();
 
-        Assert.True(Assert.Single(_files.Sent).Place.IsForComment);
-        Assert.Equal([32], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
+        pane.WaitForAssertion(() =>
+        {
+            Assert.True(Assert.Single(_files.Sent).Place.IsForComment);
+            Assert.Equal([32], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
+            Assert.Equal(2, pane.FindAll("#comment-files li").Count);
+        });
         Assert.Empty(Server.CallsTo<IAttachmentService>(service => service.AddLinkAsync(default!, default)));
-        Assert.Equal(2, pane.FindAll("#comment-files li").Count);
         AssertFitsAPhone(pane);
 
         pane.Find("#comment-form").Submit();
 
-        NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
-        Assert.Equal((string.Empty, "https://drive.example/brief"), (added.Body, Assert.Single(added.Links).Url));
-        Assert.Equal([31], added.AttachmentIds);
-        Assert.Empty(pane.FindAll("#comment-files"));
+        pane.WaitForAssertion(() =>
+        {
+            NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+            Assert.Equal((string.Empty, "https://drive.example/brief"), (added.Body, Assert.Single(added.Links).Url));
+            Assert.Equal([31], added.AttachmentIds);
+            Assert.Empty(pane.FindAll("#comment-files"));
+        });
     }
 
     [Fact]
@@ -377,7 +383,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Server.Answer<ICommentService, string>(service => service.PreviewCommentAsync(default!, default), html);
     }
 
-    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+    private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN)));
 
     private static string Blocked(ScanState scan) => $"{BlockedFileMarkup.OpeningTagOf(scan, true)}hero.png{BlockedFileMarkup.CLOSING_TAG}";
 }
