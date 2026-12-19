@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261219081217_AddProjectOverview")]
+[Migration("20261219133957_AddProjectOverview")]
 internal partial class AddProjectOverview
 {
     /// <inheritdoc />
@@ -1812,10 +1812,9 @@ internal partial class AddProjectOverview
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
-                b.Property<string>("From")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("from");
+                b.Property<int?>("FromVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_visibility");
 
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
@@ -1831,10 +1830,9 @@ internal partial class AddProjectOverview
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
-                b.Property<string>("To")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("to");
+                b.Property<int?>("ToVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_visibility");
 
                 b.HasKey("Id")
                     .HasName("pk_project_activities");

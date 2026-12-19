@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219081217_AddProjectOverview";
+    public override string LastMigrationId => "20261219133957_AddProjectOverview";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1814,10 +1814,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
-                b.Property<string>("From")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("from");
+                b.Property<int?>("FromVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_visibility");
 
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
@@ -1833,10 +1832,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
-                b.Property<string>("To")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("to");
+                b.Property<int?>("ToVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_visibility");
 
                 b.HasKey("Id")
                     .HasName("pk_project_activities");

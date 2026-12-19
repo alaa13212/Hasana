@@ -113,7 +113,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
             Activity =
             [
                 new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ReviewRulesChanged, null, null),
-                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddHours(-2), ProjectActivityKind.VisibilityChanged, "Public", "Private"),
+                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddHours(-2), ProjectActivityKind.VisibilityChanged, ProjectVisibility.Public, ProjectVisibility.Private),
                 new ProjectActivityView(new PersonSummary(9, "Huda Nasser[bot]", "h@alnoor.example"), DefaultServerAnswers.POSTED.AddDays(-1), ProjectActivityKind.DescriptionChanged, null, null),
             ],
         });

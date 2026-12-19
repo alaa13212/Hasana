@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +7,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>The Project description before a <see cref="ProjectActivityKind.DescriptionChanged" /> entry and the one after it, as stored.</summary>
 [Index(nameof(ActivityId), IsUnique = true)]
-public sealed class ProjectDescriptionRevision : IWorkRecord
+public sealed class ProjectDescriptionRevision : IWorkRecord, IDescriptionRevision
 {
     public long Id { get; set; }
 

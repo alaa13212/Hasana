@@ -59,15 +59,15 @@ else
                 </div>
                 <div class="view-tools">
                     <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
-                    @{ string completion = CompletionFilters.SummaryOf(detail, Localizer); }
                     @if (!IsOverview)
                     {
-                    <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                   Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
-                        <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                           OnGroupDone="GroupDone"/>
-                    </FilterBuilder>
-                    <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                        string completion = CompletionFilters.SummaryOf(detail, Localizer);
+                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                                       Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
+                            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                               OnGroupDone="GroupDone"/>
+                        </FilterBuilder>
+                        <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                     }
                 </div>
             </div>
@@ -170,8 +170,12 @@ else
             Sort = Sort,
             IsSortDescending = IsSortDescending,
             Where = Filter,
+            IsHeaderOnly = IsOverview,
         }, cancellationToken);
         _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
+        if (IsOverview)
+            return;
+
         if (_filter is null)
             _ownFilter = _detail.Filter;
 

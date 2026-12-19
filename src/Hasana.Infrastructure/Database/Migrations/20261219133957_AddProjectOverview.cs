@@ -37,8 +37,8 @@ internal partial class AddProjectOverview : Migration
                 is_by_agent = table.Column<bool>(type: "boolean", nullable: false),
                 at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                from = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                to = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true)
+                from_visibility = table.Column<int>(type: "integer", nullable: true),
+                to_visibility = table.Column<int>(type: "integer", nullable: true)
             },
             constraints: table =>
             {

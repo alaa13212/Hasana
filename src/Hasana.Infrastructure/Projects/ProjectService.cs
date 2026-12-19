@@ -6,6 +6,7 @@ using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -53,6 +54,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
         RefusalRules.Enforce(query);
+        if (query.IsHeaderOnly)
+            return await HeaderOfAsync(project, query, cancellationToken);
+
         ReadScope readScope = await visibility.GetScopeAsync(cancellationToken);
         ProjectListHomes listed = await listHomes.ReadAsync(new ProjectListRequest(project, query, readScope), cancellationToken);
         TaskFilter filter = listed.Filter;
@@ -158,7 +162,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         {
             ProjectVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
             if (previous != form.Visibility)
-                activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous.ToString(), form.Visibility.ToString()));
+                activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous, form.Visibility));
 
             await changes.UpdateInBulkAsync(
                 new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
@@ -217,4 +221,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long callerId = session.RequirePersonId();
         await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
     }
+
+    private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>
+        new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, await access.CanWorkAsync(project.TeamId, cancellationToken),
+            query.Filter ?? project.DefaultFilter, query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, query.Since, [],
+            await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken), query.Sort, query.IsSortDescending);
 }

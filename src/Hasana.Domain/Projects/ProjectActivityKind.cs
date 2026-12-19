@@ -6,7 +6,7 @@ public enum ProjectActivityKind
     /// <summary>The Project description changed.</summary>
     DescriptionChanged,
 
-    /// <summary>The Visibility changed, from and to the names of the Visibility.</summary>
+    /// <summary>The Visibility changed, from and to the Visibility.</summary>
     VisibilityChanged,
 
     /// <summary>The Review rules changed.</summary>

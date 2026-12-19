@@ -73,7 +73,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         DescriptionRevision revision = await db.DescriptionRevisions.AsNoTracking()
                                            .FirstOrDefaultAsync(item => item.Id == revisionId && item.Activity.TaskId == taskId, cancellationToken)
                                        ?? throw new RefusedException(Refusal.UnknownDescriptionChange);
-        return DescriptionDiffer.Compare(await richText.NameMentionsAsync(revision.Before, revision.After, cancellationToken), cancellationToken);
+        return await DescriptionDiffer.ChangesOfAsync(revision, richText, cancellationToken);
     }
 
     /// <summary>The entries of one task as the caller may see them.</summary>

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Application.Activity;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
@@ -12,13 +13,14 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -69,7 +71,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         ProjectDescriptionRevision revision = await db.ProjectDescriptionRevisions.AsNoTracking()
                                                   .FirstOrDefaultAsync(item => item.Id == revisionId && item.Activity.ProjectId == projectId, cancellationToken)
                                               ?? throw new RefusedException(Refusal.UnknownDescriptionChange);
-        return DescriptionDiffer.Compare(await richText.NameMentionsAsync(revision.Before, revision.After, cancellationToken), cancellationToken);
+        return await DescriptionDiffer.ChangesOfAsync(revision, richText, cancellationToken);
     }
 
     private async Task<IReadOnlyList<ProjectMemberSummary>> ReadMembersAsync(long projectId, CancellationToken cancellationToken) =>
@@ -85,11 +87,14 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<TaskItem> open = db.Tasks.AsNoTracking().Where(scope.Tasks)
             .Where(task => task.ClosedAt == null && db.TaskHomes.Any(home => home.ProjectId == projectId && home.TaskId == task.Id));
-        List<WorkStatus> reviewing = [.. OverviewCounts.ReviewStatuses];
-        return new OverviewCounts(
-            await open.CountAsync(task => task.AssigneeId == null && task.AssigneeTeamId != null, cancellationToken),
-            await open.CountAsync(task => reviewing.Contains(task.Status), cancellationToken),
-            await open.CountAsync(task => task.Status == WorkStatus.AwaitingDecision, cancellationToken));
+        return new OverviewCounts(await CountAsync(open, new FilterRequest(OverviewCounts.IntakeFilter(), scope), cancellationToken),
+            await CountAsync(open, new FilterRequest(OverviewCounts.ReviewFilter(), scope), cancellationToken), await CountAsync(open, new FilterRequest(OverviewCounts.DecisionFilter(), scope), cancellationToken));
+    }
+
+    private async Task<int> CountAsync(IQueryable<TaskItem> open, FilterRequest request, CancellationToken cancellationToken)
+    {
+        Expression<Func<TaskItem, bool>> passes = await filtering.CompileAsync(request, cancellationToken) ?? (_ => true);
+        return await open.CountAsync(passes, cancellationToken);
     }
 
     private async Task<IReadOnlyList<ProjectActivityView>> ReadActivityAsync(long projectId, int? count, CancellationToken cancellationToken)
@@ -101,7 +106,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         long[] ids = entries.Where(entry => entry.Kind == ProjectActivityKind.DescriptionChanged).Select(entry => entry.Id).ToArray();
         Dictionary<long, long> revisions = await db.ProjectDescriptionRevisions.AsNoTracking().Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
-        return entries.Select(entry => new ProjectActivityView(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.From, entry.To,
+        return entries.Select(entry => new ProjectActivityView(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility,
             revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null)).ToList();
     }
 }

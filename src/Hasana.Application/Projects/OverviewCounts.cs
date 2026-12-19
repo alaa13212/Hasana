@@ -7,7 +7,7 @@ namespace Hasana.Application.Projects;
 public sealed record OverviewCounts(int WaitingInIntake, int InReview, int AwaitingDecision)
 {
     /// <summary>The statuses that count as in review: every review status of an open task other than Awaiting decision.</summary>
-    public static IReadOnlyList<WorkStatus> ReviewStatuses { get; } = [WorkStatus.InReview, WorkStatus.ChangesRequested, WorkStatus.ReviewRejected];
+    private static IReadOnlyList<WorkStatus> ReviewStatuses { get; } = [WorkStatus.InReview, WorkStatus.ChangesRequested, WorkStatus.ReviewRejected];
 
     /// <summary>The filter that lists the tasks counted as waiting in Intake.</summary>
     public static FilterGroup IntakeFilter() => new() { Conditions = [new FilterCondition { Field = FilterField.Intake, Operator = FilterOperator.IsNotEmpty }] };

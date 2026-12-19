@@ -84,7 +84,8 @@
     private string Sentence(ProjectActivityView entry) => entry.Kind switch
     {
         ProjectActivityKind.DescriptionChanged => Localizer["ActivityDescriptionChanged"],
-        ProjectActivityKind.VisibilityChanged => Localizer["ProjectActivityVisibilityChanged", Localizer.Name(Enum.Parse<ProjectVisibility>(entry.From!)), Localizer.Name(Enum.Parse<ProjectVisibility>(entry.To!))],
-        _ => Localizer["ProjectActivityReviewRulesChanged"],
+        ProjectActivityKind.VisibilityChanged => Localizer["ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)],
+        ProjectActivityKind.ReviewRulesChanged => Localizer["ProjectActivityReviewRulesChanged"],
+        _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 }

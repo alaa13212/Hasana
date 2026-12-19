@@ -10,6 +10,9 @@ public sealed class ProjectQuery
 {
     public long ProjectId { get; set; }
 
+    /// <summary>Whether to read only what the page header shows, leaving the tasks out: the Overview lists none.</summary>
+    public bool IsHeaderOnly { get; set; }
+
     public TaskFilter? Filter { get; set; }
 
     /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>

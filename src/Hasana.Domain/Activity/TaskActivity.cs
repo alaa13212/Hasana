@@ -7,7 +7,7 @@ namespace Hasana.Domain.Activity;
 
 /// <summary>One entry in a task's activity history: who changed what, from what, to what and when.</summary>
 [Index(nameof(TaskId), nameof(At))]
-public sealed class TaskActivity : ITaskScoped
+public sealed class TaskActivity : ITaskScoped, IDescriptionEntry
 {
     public const int MAX_VALUE_LENGTH = TaskItem.MAX_NAME_LENGTH;
 
@@ -45,4 +45,6 @@ public sealed class TaskActivity : ITaskScoped
 
     /// <summary>The descriptions before and after, when the entry is a description change that kept them.</summary>
     public DescriptionRevision? Revision { get; set; }
+
+    IDescriptionRevision? IDescriptionEntry.DescriptionRevision => Revision;
 }

@@ -147,6 +147,19 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_header_only_read_names_the_project_and_lists_no_tasks()
+    {
+        await _mona.QuickAddAsync(_project, "Ink the hero");
+
+        ProjectDetail full = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct);
+        ProjectDetail header = await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, IsHeaderOnly = true }, Ct);
+
+        Assert.Equal(["Ink the hero"], full.Sections.SelectMany(section => section.Tasks).Select(task => task.Name));
+        Assert.Empty(header.Sections);
+        Assert.Equal((full.Name, full.TeamName, full.Visibility, full.CanEdit), (header.Name, header.TeamName, header.Visibility, header.CanEdit));
+    }
+
+    [Fact]
     public async Task Visibility_and_review_rule_changes_are_recorded_and_a_change_to_nothing_is_not()
     {
         await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Public }, Ct);
@@ -157,7 +170,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
         IReadOnlyList<ProjectActivityView> activity = (await _overviews.GetOverviewAsync(_project, Ct)).Activity;
 
         Assert.Equal([ProjectActivityKind.ReviewRulesChanged, ProjectActivityKind.VisibilityChanged], activity.Select(entry => entry.Kind));
-        Assert.Equal(("Public", "Private"), (activity[1].From, activity[1].To));
+        Assert.Equal((ProjectVisibility.Public, ProjectVisibility.Private), (activity[1].FromVisibility, activity[1].ToVisibility));
         Assert.Equal("Lina Farouk", activity[0].Actor.Name);
     }
 
