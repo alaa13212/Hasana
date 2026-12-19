@@ -29,4 +29,5 @@ public sealed record AgentTask(
     IReadOnlyList<AgentSection> Subtasks,
     IReadOnlyList<AgentAttachment> Attachments,
     IReadOnlyList<AgentDeliverable> Review,
-    IReadOnlyList<AgentComment> Comments);
+    IReadOnlyList<AgentComment> Comments,
+    AgentRelatedTasks RelatedTasks);

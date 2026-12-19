@@ -113,6 +113,29 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Related_tasks_are_read_by_get_task_and_changed_by_update_task_as_the_person_could()
+    {
+        long other = await _mona.QuickAddAsync(_project, "Rig the cape");
+        await using McpClient lead = await OpenAsync(_mona);
+        await using McpClient member = await OpenAsync(_huda);
+        await lead.CallOkAsync("update_task", new { update = new { taskId = _task, addRelatedTaskIds = new[] { other, _secretTask } } });
+
+        AgentRelatedTasks seenByMember = (await member.ReadAsync<AgentTask>("get_task", new { taskId = _task })).RelatedTasks;
+        AgentRelatedTasks seenByLead = (await lead.ReadAsync<AgentTask>("get_task", new { taskId = other })).RelatedTasks;
+
+        Assert.Equal((0, 1), (seenByMember.CompletedCount, seenByMember.ReadableCount));
+        Assert.Equal(("Rig the cape", false), (seenByMember.Items[0].Name, seenByMember.Items[0].IsPrivate));
+        Assert.Equal((null, true, null), (seenByMember.Items[1].Name, seenByMember.Items[1].IsPrivate, seenByMember.Items[1].Status));
+        Assert.Equal([_task], seenByLead.Items.Select(item => item.Id!.Value));
+        CallToolResult refused = await member.CallToolAsync("update_task", Args(new { update = new { taskId = _task, addRelatedTaskIds = new[] { _secretTask } } }), cancellationToken: Ct);
+        Assert.Equal("Refused: UnknownTask.", TextOf(refused));
+
+        await member.CallOkAsync("update_task", new { update = new { taskId = _task, removeRelatedTaskIds = new[] { _secretTask, other } } });
+        Assert.Empty((await lead.ReadAsync<AgentTask>("get_task", new { taskId = _task })).RelatedTasks.Items);
+        Assert.Empty((await lead.ReadAsync<AgentTask>("get_task", new { taskId = _secretTask })).RelatedTasks.Items);
+    }
+
+    [Fact]
     public async Task A_connection_that_may_change_does_the_days_work_as_its_person()
     {
         await using McpClient agent = await OpenAsync(_huda);

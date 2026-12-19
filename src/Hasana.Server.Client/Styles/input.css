@@ -2662,7 +2662,8 @@
         font-size: 0.875rem;
     }
 
-    .subtask-name {
+    .subtask-name,
+    .related-name {
         text-align: start;
     }
 

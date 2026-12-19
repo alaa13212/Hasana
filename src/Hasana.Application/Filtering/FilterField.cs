@@ -81,6 +81,9 @@ public enum FilterField
     /// <summary>How many times the Due date was pushed by hand.</summary>
     ManualPushCount,
 
+    /// <summary>The tasks related to the task.</summary>
+    RelatedTo,
+
     /// <summary>A Custom field, named by its name and kind.</summary>
     CustomField,
 }

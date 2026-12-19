@@ -9,7 +9,7 @@ namespace Hasana.Server.Apis.Agents;
 internal sealed class AgentReadTools(IAgentReader reader)
 {
     [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, and its due date and start date. " +
+    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, its due date and start date, and its related tasks (open first, with how many of those you may read are completed; one you may not read shows only as private). " +
                  "Mentions are links such as [Huda](hasana:person/12), named as you may read them now; a private item reads as 'Private task' and the like. " +
                  "Send the description back as previousDescription when you change it.")]
     public Task<AgentTask> GetTaskAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);

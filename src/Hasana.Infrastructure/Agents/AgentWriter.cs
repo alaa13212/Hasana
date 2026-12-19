@@ -10,7 +10,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, ICommentService comments, IRelatedTaskService related, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -98,6 +98,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
                 await homes.MoveTaskAsync(move, cancellationToken);
 
             await ChangeTagsAsync(task, update, cancellationToken);
+            await ChangeRelatedAsync(task.Id, update, cancellationToken);
             foreach (SetFieldValueForm value in values)
                 await fields.SetFieldValueAsync(value, cancellationToken);
         }, cancellationToken);
@@ -213,6 +214,15 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
             else
                 throw new RefusedException(Refusal.UnknownTag);
         }
+    }
+
+    private async Task ChangeRelatedAsync(long taskId, AgentTaskUpdate update, CancellationToken cancellationToken)
+    {
+        foreach (long relatedId in update.RemoveRelatedTaskIds ?? [])
+            await related.UnrelateAsync(new RelateTaskForm { TaskId = taskId, RelatedId = relatedId }, cancellationToken);
+
+        foreach (long relatedId in update.AddRelatedTaskIds ?? [])
+            await related.RelateAsync(new RelateTaskForm { TaskId = taskId, RelatedId = relatedId }, cancellationToken);
     }
 
     private sealed record Neighbour(long Id, bool IsAfter);

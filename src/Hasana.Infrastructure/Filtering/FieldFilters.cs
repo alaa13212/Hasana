@@ -34,6 +34,8 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
                 return Listed(Homes(run).Where(home => home.SectionId != null && (isAny || ids.Contains(home.SectionId.Value))));
             case FilterField.Tag:
                 return Tagged(new WantedIds(ids, isAny), run);
+            case FilterField.RelatedTo:
+                return RelatedTo(new WantedIds(ids, isAny), run);
             default:
                 throw new RefusedException(Refusal.InvalidFilter);
         }
@@ -125,6 +127,15 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
                                                              && db.TaskHomes.Any(home => home.ProjectId == listed.ProjectId
                                                                                          && (home.TaskId == tagged.TaskId || db.TaskAncestors.Any(above => above.TaskId == tagged.TaskId && above.AncestorId == home.TaskId)))))
             .Select(tagged => tagged.TaskId);
+        return task => ids.Contains(task.Id);
+    }
+
+    /// <summary>The tasks related to one of the tasks, or to any task, that the reader may read.</summary>
+    private Expression<Func<TaskItem, bool>> RelatedTo(WantedIds wanted, FilterRun run)
+    {
+        (IReadOnlyList<long> relatedIds, bool isAny) = wanted;
+        IQueryable<long> readable = db.Tasks.Where(run.Scope.Tasks).Select(task => task.Id);
+        IQueryable<long> ids = db.RelatedTasks.Where(link => (isAny || relatedIds.Contains(link.RelatedId)) && readable.Contains(link.RelatedId)).Select(link => link.TaskId);
         return task => ids.Contains(task.Id);
     }
 

@@ -29,6 +29,9 @@ public enum FilterValueType
 
     Tag,
 
+    /// <summary>A task, by its id.</summary>
+    Task,
+
     /// <summary>The name of an option of a dropdown Custom field.</summary>
     Option,
 }

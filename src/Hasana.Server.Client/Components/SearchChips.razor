@@ -91,7 +91,7 @@
             FilterValueType.Status => Enums<WorkStatus>(condition),
             FilterValueType.ReviewState => Enums<ReviewState>(condition),
             FilterValueType.DueVersusRequested => Enums<DueVersusRequested>(condition),
-            FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag => string.Join(", ", condition.Values.Select(value => NamedValue(condition, value))),
+            FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => string.Join(", ", condition.Values.Select(value => NamedValue(condition, value))),
             FilterValueType.Flag => Localizer[condition.IsNo ? "FilterNo" : "FilterYes"],
             _ => string.Join(", ", condition.Values),
         };

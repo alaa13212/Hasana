@@ -117,6 +117,21 @@ public sealed class SearchOperatorTests
     }
 
     [Fact]
+    public void A_related_value_names_a_task_and_tests_the_Related_to_field()
+    {
+        FilterCondition condition = SearchOperators.ConditionOf(SearchOperator.Related, 42);
+
+        Assert.Equal((FilterField.RelatedTo, FilterOperator.Is), (condition.Field, condition.Operator));
+        Assert.Equal(["42"], condition.Values);
+        Assert.Equal((FilterField.RelatedTo, FilterValueType.Task), (SearchOperators.FieldOf(SearchOperator.Related), SearchOperators.NamedTypeOf(SearchOperator.Related)));
+        Assert.Empty(SearchOperators.StaticValuesOf(SearchOperator.Related));
+        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Related, "me"));
+        Assert.Equal(SearchOperator.Related, SearchOperators.EnglishNames["related"]);
+        Assert.True(FilterRules.IsValid(new FilterGroup { Conditions = [condition] }));
+        Assert.False(FilterRules.IsValid(new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["x"] }] }));
+    }
+
+    [Fact]
     public void Every_condition_an_operator_writes_is_one_a_filter_can_run()
     {
         FilterGroup filter = new()

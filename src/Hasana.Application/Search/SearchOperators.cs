@@ -41,6 +41,7 @@ public static class SearchOperators
         [SearchOperator.Tag] = new(FilterField.Tag, FilterValueType.Tag),
         [SearchOperator.Due] = new(FilterField.DueDate, null),
         [SearchOperator.Start] = new(FilterField.StartDate, null),
+        [SearchOperator.Related] = new(FilterField.RelatedTo, FilterValueType.Task),
     };
 
     private static readonly Dictionary<string, RelativeDay> PERIODS = new()
@@ -158,7 +159,7 @@ public static class SearchOperators
         return text == FilterValues.ME && NamedTypeOf(searchOperator) is FilterValueType.Person or FilterValueType.Team ? NamedCondition(searchOperator, FilterValues.ME) : null;
     }
 
-    /// <summary>The condition for the person, team, project, section or tag with <paramref name="id" />.</summary>
+    /// <summary>The condition for the person, team, project, section, tag or task with <paramref name="id" />.</summary>
     public static FilterCondition ConditionOf(SearchOperator searchOperator, long id) => NamedCondition(searchOperator, id.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>Splits <paramref name="text" /> into its words and the conditions of every operator whose value needs no lookup; any other stays in the words.</summary>

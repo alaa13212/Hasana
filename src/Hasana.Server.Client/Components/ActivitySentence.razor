@@ -84,6 +84,10 @@
         ActivityKind.RequestedDateChanged => DateChange("RequestedDate"),
         ActivityKind.DueDateChanged => DueDateChangeSentence(),
         ActivityKind.StartDateChanged => DateChange("StartDate"),
+        ActivityKind.RelatedTaskAdded when Entry.To is null => Words(Localizer["ActivityRelatedTaskAdded", Localizer["PrivateTask"]]),
+        ActivityKind.RelatedTaskAdded => Localizer.WithUserText("ActivityRelatedTaskAdded", Entry.To),
+        ActivityKind.RelatedTaskRemoved when Entry.To is null => Words(Localizer["ActivityRelatedTaskRemoved", Localizer["PrivateTask"]]),
+        ActivityKind.RelatedTaskRemoved => Localizer.WithUserText("ActivityRelatedTaskRemoved", Entry.To),
         ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };

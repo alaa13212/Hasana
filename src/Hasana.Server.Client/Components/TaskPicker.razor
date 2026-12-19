@@ -1,0 +1,103 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.Search
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="task-picker flex flex-col gap-1" @onkeydown="CloseOnEscape">
+    <input id="@($"{Id}-text")" type="text" class="input input-sm w-full" dir="auto" role="combobox" aria-expanded="@(_found is null ? "false" : "true")" aria-controls="@($"{Id}-results")"
+           aria-label="@Label" placeholder="@Placeholder" maxlength="@MaxLength" value="@_text" @oninput="TypeAsync" @onfocus="SearchAsync"/>
+    @if (_found is { } found)
+    {
+        <div id="@($"{Id}-results")" class="rounded-box border border-base-300 bg-base-100 p-1">
+            @if (found.Count == 0)
+            {
+                <p id="@($"{Id}-none")" class="text-muted px-2 py-1 text-sm">@Localizer["TaskPickerNoMatch", _text.Trim()]</p>
+            }
+            else
+            {
+                <ItemList TItem="SearchSuggestion" Items="found" Label="@Label" IsPlain="true" EmptyText="@string.Empty">
+                    <ItemTemplate Context="item">
+                        <ActionButton Id="@($"{Id}-pick-{item.Id}")" Text="@item.Name" Class="btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start" OnClick="() => PickAsync(item)">
+                            <span class="font-medium"><UserText Text="@item.Name"/></span>
+                            @if (item.Detail is not null)
+                            {
+                                <span class="text-muted truncate text-sm"><UserText Text="@item.Detail"/></span>
+                            }
+                        </ActionButton>
+                    </ItemTemplate>
+                </ItemList>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string _text = string.Empty;
+    private IReadOnlyList<SearchSuggestion>? _found;
+    private long _version;
+
+    /// <summary>The element id of the picker; its parts start with it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the picker for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The words shown in the empty input.</summary>
+    [Parameter, EditorRequired]
+    public string Placeholder { get; set; } = string.Empty;
+
+    /// <summary>Finds the tasks whose name has the typed words, as many as may be picked.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Task<IReadOnlyList<SearchSuggestion>>> Find { get; set; } = null!;
+
+    /// <summary>Runs with the task the person picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<SearchSuggestion> OnPick { get; set; }
+
+    /// <summary>The most characters that may be typed.</summary>
+    [Parameter]
+    public int MaxLength { get; set; } = SearchForm.MAX_TEXT_LENGTH;
+
+    private Task TypeAsync(ChangeEventArgs args)
+    {
+        _text = args.Value?.ToString() ?? string.Empty;
+        return SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        long version = ++_version;
+        IReadOnlyList<SearchSuggestion> found;
+        try
+        {
+            found = await Find(_text);
+        }
+        catch (RefusedException)
+        {
+            return;
+        }
+
+        if (version == _version)
+            _found = found;
+    }
+
+    private async Task PickAsync(SearchSuggestion item)
+    {
+        Close();
+        await OnPick.InvokeAsync(item);
+    }
+
+    private void CloseOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == KeyNames.ESCAPE)
+            Close();
+    }
+
+    private void Close()
+    {
+        _version++;
+        _text = string.Empty;
+        _found = null;
+    }
+}

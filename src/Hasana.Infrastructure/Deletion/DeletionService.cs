@@ -26,6 +26,7 @@ internal sealed class DeletionService(
     IPurges purges,
     ITaskOwnership ownership,
     IActivityLog activity,
+    IRelatedTaskLinks relatedTasks,
     ILiveReach reach,
     ICurrentSession session,
     TimeProvider clock) : IDeletionService
@@ -45,6 +46,7 @@ internal sealed class DeletionService(
                 setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me).SetProperty(item => item.DeletedWithTaskId, taskId),
                 await reach.ReachOfTasksAsync(db, new TaskReach(task.ProjectId, [taskId, .. subtaskIds]), cancellationToken)), cancellationToken);
             activity.RecordAll([taskId, .. subtaskIds], new ActivityChange(ActivityKind.TaskDeleted));
+            await relatedTasks.RemoveAllAsync([taskId, .. subtaskIds], cancellationToken);
             if (task.ParentId is { } parentId)
                 activity.RecordAll([parentId], new ActivityChange(ActivityKind.SubtaskDeleted, From: task.Name, TargetId: taskId));
         }, cancellationToken);
@@ -70,6 +72,7 @@ internal sealed class DeletionService(
                 setters => setters.SetProperty(task => task.DeletedAt, now).SetProperty(task => task.DeletedById, me).SetProperty(task => task.DeletedWithProjectId, projectId),
                 await reach.ReachOfTasksAsync(db, new TaskReach(projectId, taskIds), cancellationToken)), cancellationToken);
             activity.RecordAll(taskIds, new ActivityChange(ActivityKind.TaskDeleted));
+            await relatedTasks.RemoveAllAsync(taskIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.Where(item => item.Id == projectId),
                 setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me), reach.ProjectAccess(projectId)), cancellationToken);
         }, cancellationToken);

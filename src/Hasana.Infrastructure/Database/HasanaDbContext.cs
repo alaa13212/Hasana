@@ -97,6 +97,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskAncestor> TaskAncestors => Set<TaskAncestor>();
 
+    public DbSet<RelatedTask> RelatedTasks => Set<RelatedTask>();
+
     public DbSet<CustomField> CustomFields => Set<CustomField>();
 
     public DbSet<CustomFieldOption> CustomFieldOptions => Set<CustomFieldOption>();

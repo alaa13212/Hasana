@@ -36,6 +36,9 @@
             <OptionPicker TValue="bool" Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Items="FLAGS" ItemText="FlagText"
                           Value="Condition.IsNo" ValueChanged="SetFlagAsync" Class="select-sm w-auto"/>
             break;
+        case FilterFieldKind.Choice when FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Task:
+            <FilterTaskValues Id="@($"{Id}-tasks")" Condition="Condition" OnChanged="OnChanged"/>
+            break;
         default:
             <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Items" Value="Condition.Values" ValueChanged="SetAsync"/>
             break;

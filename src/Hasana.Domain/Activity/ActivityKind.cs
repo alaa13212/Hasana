@@ -158,4 +158,10 @@ public enum ActivityKind
 
     /// <summary>The Start date changed, from and to ISO dates.</summary>
     StartDateChanged,
+
+    /// <summary>A task was related to this one, with that task's name as the to value and its id as the target id.</summary>
+    RelatedTaskAdded,
+
+    /// <summary>A task stopped being related to this one, with that task's name as the to value and its id as the target id.</summary>
+    RelatedTaskRemoved,
 }
