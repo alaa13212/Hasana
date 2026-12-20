@@ -303,7 +303,7 @@
         [null, .. (_handCandidates.GetValueOrDefault(deliverableId) ?? []).Select(person => (long?)person.Id)];
 
     private string CandidateText(IReadOnlyList<PersonSummary>? candidates, long? personId) =>
-        candidates?.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickTeammate"];
+        Localizer.PersonChoice(new PersonAmong(candidates, personId), "PickTeammate");
 
     private Task RouteAsync(long deliverableId, RouteDeliverableForm form)
     {

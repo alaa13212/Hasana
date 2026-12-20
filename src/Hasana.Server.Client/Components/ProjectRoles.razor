@@ -1,0 +1,118 @@
+@inherits ActingComponentBase
+@using Hasana.Server.Client.Extensions
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Domain.Projects
+@inject IProjectRoleService RoleService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-roles-card" Heading="@Localizer["ProjectRoles"]" Class="@Class">
+    <Actions>
+        @if (Overview.CanEdit)
+        {
+            <FormDialog Id="add-project-role" Title="@Localizer["AddProjectRole"]" Model="_new" Send="SetAsync" OnAccepted="AddedAsync">
+                <OptionField TValue="long?" Id="new-project-role-person" Label="@Localizer["Person"]" Items="Choices" ItemText="PersonText"
+                             @bind-Value="_new.PersonId"/>
+                <TextField Id="new-project-role-label" Label="@Localizer["ProjectRoleLabel"]" MaxLength="ProjectRole.MAX_LABEL_LENGTH" @bind-Value="_new.Label"/>
+            </FormDialog>
+        }
+    </Actions>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        <ItemList TItem="ProjectRoleView" Id="project-roles" Items="Overview.Roles" IsPlain="true" EmptyText="@Localizer["NoProjectRoles"]"
+                  ItemKey="role => role.Person.Id">
+            <ItemTemplate Context="role">
+                <PersonAvatar PersonId="role.Person.Id" Name="@role.Person.Name" IsSmall="true"/>
+                <div class="list-col-grow flex min-w-0 flex-col break-words">
+                    <span><UserText Text="@role.Person.Name"/></span>
+                    <span class="text-muted text-sm"><UserText Text="@role.Label"/></span>
+                </div>
+                @if (Overview.CanEdit)
+                {
+                    ProjectRoleForm form = _forms[role.Person.Id];
+                    <div class="flex">
+                        <FormDialog Id="@($"edit-project-role-{role.Person.Id}")" Title="@Localizer["EditProjectRole", role.Person.Name]" SubmitText="@Localizer["Save"]"
+                                    ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="form" Send="SetAsync" OnAccepted="ChangedAsync"
+                                    OnClosed="() => Restore(role)">
+                            <TextField Id="@($"project-role-label-{role.Person.Id}")" Label="@Localizer["ProjectRoleLabel"]" MaxLength="ProjectRole.MAX_LABEL_LENGTH"
+                                       @bind-Value="form.Label"/>
+                        </FormDialog>
+                        <ActionButton Id="@($"remove-project-role-{role.Person.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash"
+                                      Text="@Localizer["RemoveProjectRole", role.Person.Name]" AriaLabel="@Localizer["RemoveProjectRole", role.Person.Name]"
+                                      OnClick="() => RemoveAsync(role.Person.Id)"/>
+                    </div>
+                }
+            </ItemTemplate>
+        </ItemList>
+    </ChildContent>
+</PageSection>
+
+@code {
+    private readonly Dictionary<long, ProjectRoleForm> _forms = new();
+    private readonly LiveGuards<string> _guards = new();
+    private ProjectRoleForm _new = new();
+    private IReadOnlyList<PersonSummary> _candidates = [];
+    private ProjectOverview? _readFor;
+
+    /// <summary>What the Overview shows of the project.</summary>
+    [Parameter, EditorRequired]
+    public ProjectOverview Overview { get; set; } = null!;
+
+    /// <summary>The id of the project whose roles are shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>No one yet, then each reader of the project who holds no role.</summary>
+    private IReadOnlyList<long?> Choices =>
+        [null, .. _candidates.Where(person => Overview.Roles.All(role => role.Person.Id != person.Id)).Select(person => (long?)person.Id)];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        _new.ProjectId = ProjectId;
+        foreach (ProjectRoleView role in Overview.Roles)
+        {
+            if (!_forms.TryGetValue(role.Person.Id, out ProjectRoleForm? form))
+                _forms[role.Person.Id] = form = new ProjectRoleForm { ProjectId = ProjectId, PersonId = role.Person.Id };
+
+            if (_guards[role.Person.Id].ShouldFill(role.Label, form.Label))
+                form.Label = role.Label;
+        }
+
+        if (ReferenceEquals(_readFor, Overview))
+            return;
+
+        bool isFirst = _readFor is null;
+        _readFor = Overview;
+        await (isFirst ? LoadAsync() : ReloadAsync());
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _candidates = Overview.CanEdit ? await RoleService.GetRoleCandidatesAsync(ProjectId, cancellationToken) : [];
+
+    private string PersonText(long? personId) =>
+        Localizer.PersonChoice(new PersonAmong(_candidates, personId), "ChoosePerson");
+
+    private Task SetAsync(ProjectRoleForm form) => RoleService.SetRoleAsync(form, CancellationToken.None);
+
+    private Task AddedAsync()
+    {
+        _new = new ProjectRoleForm { ProjectId = ProjectId };
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task ChangedAsync() => OnChanged.InvokeAsync();
+
+    /// <summary>Puts the role's label back in its form, dropping what was typed and not saved.</summary>
+    private void Restore(ProjectRoleView role)
+    {
+        _forms[role.Person.Id].Label = role.Label;
+        _guards[role.Person.Id].Filled(role.Label);
+    }
+
+    private Task RemoveAsync(long personId) => ActAsync(() => RoleService.RemoveRoleAsync(ProjectId, personId, CancellationToken.None));
+}

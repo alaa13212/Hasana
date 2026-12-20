@@ -1,0 +1,69 @@
+@inherits ActingComponentBase
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@inject IProjectService Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-owner-card" Heading="@Localizer["ProjectOwner"]" Class="@Class">
+    <RefusalAlert Refusal="Refusal"/>
+    <div class="flex items-center gap-2">
+        @if (Overview.CanEdit)
+        {
+            <PropertyPicker TValue="long?" Id="project-owner" Label="@Localizer["ProjectOwner"]" Items="Choices" ItemText="NameOf"
+                            Value="Overview.Owner?.Id" ValueChanged="SetAsync">
+                <Leading Context="personId">
+                    <PersonAvatar PersonId="personId!.Value" Name="@NameOf(personId)" IsSmall="true"/>
+                </Leading>
+            </PropertyPicker>
+        }
+        else if (Overview.Owner is { } owner)
+        {
+            <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
+            <span id="project-owner"><UserText Text="@owner.Name"/></span>
+        }
+        else
+        {
+            <span id="project-owner" class="text-muted">@Localizer["NoProjectOwner"]</span>
+        }
+    </div>
+</PageSection>
+
+@code {
+    private IReadOnlyList<PersonSummary> _candidates = [];
+    private ProjectOverview? _readFor;
+
+    /// <summary>What the Overview shows of the project.</summary>
+    [Parameter, EditorRequired]
+    public ProjectOverview Overview { get; set; } = null!;
+
+    /// <summary>The id of the project whose owner is shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>No owner, then each person who may be named.</summary>
+    private IReadOnlyList<long?> Choices => [null, .. _candidates.Select(person => (long?)person.Id)];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (ReferenceEquals(_readFor, Overview))
+            return;
+
+        bool isFirst = _readFor is null;
+        _readFor = Overview;
+        await (isFirst ? LoadAsync() : ReloadAsync());
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _candidates = Overview.CanEdit ? await Projects.GetOwnerCandidatesAsync(ProjectId, cancellationToken) : [];
+
+    private string NameOf(long? personId) =>
+        _candidates.Append(Overview.Owner).FirstOrDefault(person => person?.Id == personId)?.Name ?? Localizer["NoProjectOwner"];
+
+    private Task SetAsync(long? personId) =>
+        ActAsync(() => Projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = ProjectId, PersonId = personId }, CancellationToken.None), shouldReload: false);
+}

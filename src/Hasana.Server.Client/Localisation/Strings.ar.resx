@@ -4707,6 +4707,15 @@
   <data name="ProjectActivityReviewRulesChanged" xml:space="preserve">
     <value>غيّر قواعد المراجعة</value>
   </data>
+  <data name="ProjectActivityOwnerChanged" xml:space="preserve">
+    <value>غيّر مالك المشروع من {0} إلى {1}</value>
+  </data>
+  <data name="ProjectActivityOwnerNamed" xml:space="preserve">
+    <value>عيّن {0} مالكًا للمشروع</value>
+  </data>
+  <data name="ProjectActivityOwnerCleared" xml:space="preserve">
+    <value>أزال {0} من ملكية المشروع</value>
+  </data>
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>المهام</value>
   </data>
@@ -4976,6 +4985,267 @@
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>يستطيع مدير مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
+  </data>
+  <data name="RefusalProjectOwnerNotInTeam" xml:space="preserve">
+    <value>هذا الشخص لا يعمل على مشاريع الفريق المالك.</value>
+  </data>
+  <data name="ProjectOwner" xml:space="preserve">
+    <value>مالك المشروع</value>
+  </data>
+  <data name="NoProjectOwner" xml:space="preserve">
+    <value>بلا مالك</value>
+  </data>
+  <data name="ProjectActivityRoleChanged" xml:space="preserve">
+    <value>غيّر دور {0} في المشروع من «{1}» إلى «{2}»</value>
+  </data>
+  <data name="ProjectActivityRoleGiven" xml:space="preserve">
+    <value>منح {0} دور «{1}» في المشروع</value>
+  </data>
+  <data name="ProjectActivityRoleRemoved" xml:space="preserve">
+    <value>أزال دور «{1}» في المشروع عن {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceAdded" xml:space="preserve">
+    <value>أضاف المورد الأساسي {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRemoved" xml:space="preserve">
+    <value>أزال المورد الأساسي {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRestored" xml:space="preserve">
+    <value>استعاد المورد الأساسي {0}</value>
+  </data>
+  <data name="RefusalProjectRolePersonCannotRead" xml:space="preserve">
+    <value>لا يستطيع هذا الشخص قراءة المشروع.</value>
+  </data>
+  <data name="RefusalMissingProjectRole" xml:space="preserve">
+    <value>أدخل الدور.</value>
+  </data>
+  <data name="RefusalProjectRoleTooLong" xml:space="preserve">
+    <value>لا يزيد الدور على 100 حرف.</value>
+  </data>
+  <data name="ProjectRoles" xml:space="preserve">
+    <value>أدوار المشروع</value>
+  </data>
+  <data name="AddProjectRole" xml:space="preserve">
+    <value>إضافة دور</value>
+  </data>
+  <data name="ProjectRoleLabel" xml:space="preserve">
+    <value>الدور</value>
+  </data>
+  <data name="EditProjectRole" xml:space="preserve">
+    <value>تغيير دور {0}</value>
+  </data>
+  <data name="RemoveProjectRole" xml:space="preserve">
+    <value>إزالة دور {0}</value>
+  </data>
+  <data name="NoProjectRoles" xml:space="preserve">
+    <value>لا توجد أدوار بعد.</value>
+  </data>
+  <data name="KeyResources" xml:space="preserve">
+    <value>الموارد الأساسية</value>
+  </data>
+  <data name="NoKeyResources" xml:space="preserve">
+    <value>لا توجد موارد أساسية بعد.</value>
+  </data>
+  <data name="ProjectActivityStatusUpdatePosted" xml:space="preserve">
+    <value>نشر تحديث الحالة «{0}»</value>
+  </data>
+  <data name="ProjectActivityStatusUpdateDeleted" xml:space="preserve">
+    <value>حذف تحديث الحالة «{0}»</value>
+  </data>
+  <data name="RefusalStatusUpdateChanged" xml:space="preserve">
+    <value>غيّر شخص آخر تحديث الحالة هذا. ألغِ لتقرأ ما كتبه، أو احفظ من جديد ليحلّ ما كتبته محلّه.</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
+    <value>لم يعد تحديث الحالة هذا موجودًا.</value>
+  </data>
+  <data name="RefusalStatusUpdateNeedsDeliveryProject" xml:space="preserve">
+    <value>تحديثات الحالة لمشاريع التسليم فقط.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateValue" xml:space="preserve">
+    <value>اختر كيف يسير المشروع.</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdateValue" xml:space="preserve">
+    <value>هذه الحالة غير معروفة.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateTitle" xml:space="preserve">
+    <value>أضف عنوانًا لتحديث الحالة.</value>
+  </data>
+  <data name="RefusalStatusUpdateTitleTooLong" xml:space="preserve">
+    <value>العنوان طويل جدًا.</value>
+  </data>
+  <data name="RefusalStatusUpdateTextTooLong" xml:space="preserve">
+    <value>النص طويل جدًا.</value>
+  </data>
+  <data name="StatusUpdates" xml:space="preserve">
+    <value>تحديثات الحالة</value>
+  </data>
+  <data name="NewStatusUpdate" xml:space="preserve">
+    <value>تحديث حالة جديد</value>
+  </data>
+  <data name="EditStatusUpdate" xml:space="preserve">
+    <value>تعديل تحديث الحالة</value>
+  </data>
+  <data name="PostStatusUpdate" xml:space="preserve">
+    <value>نشر التحديث</value>
+  </data>
+  <data name="NoStatusUpdates" xml:space="preserve">
+    <value>لا توجد تحديثات حالة بعد.</value>
+  </data>
+  <data name="EarlierStatusUpdates" xml:space="preserve">
+    <value>التحديثات السابقة</value>
+  </data>
+  <data name="StatusUpdateNotFound" xml:space="preserve">
+    <value>تحديث الحالة غير موجود</value>
+  </data>
+  <data name="StatusUpdateValueLabel" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="StatusUpdateValueOnTrack" xml:space="preserve">
+    <value>على المسار</value>
+  </data>
+  <data name="StatusUpdateValueAtRisk" xml:space="preserve">
+    <value>معرّض للخطر</value>
+  </data>
+  <data name="StatusUpdateValueOffTrack" xml:space="preserve">
+    <value>خارج المسار</value>
+  </data>
+  <data name="StatusUpdateValueOnHold" xml:space="preserve">
+    <value>معلّق</value>
+  </data>
+  <data name="StatusUpdateValueComplete" xml:space="preserve">
+    <value>مكتمل</value>
+  </data>
+  <data name="StatusUpdateValueDropped" xml:space="preserve">
+    <value>متروك</value>
+  </data>
+  <data name="StatusUpdateTitle" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="CurrentProgress" xml:space="preserve">
+    <value>التقدم الحالي</value>
+  </data>
+  <data name="NextSteps" xml:space="preserve">
+    <value>الخطوات التالية</value>
+  </data>
+  <data name="StatusUpdateEdited" xml:space="preserve">
+    <value>معدّل</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>تعديل</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="DeleteStatusUpdate" xml:space="preserve">
+    <value>حذف تحديث الحالة</value>
+  </data>
+  <data name="DeleteStatusUpdateIntro" xml:space="preserve">
+    <value>سيُحذف هذا التحديث نهائيًا.</value>
+  </data>
+  <data name="ProgressNow" xml:space="preserve">
+    <value>التقدم الذي يُحفظ مع هذا التحديث</value>
+  </data>
+  <data name="ProgressAtPosting" xml:space="preserve">
+    <value>التقدم عند النشر</value>
+  </data>
+  <data name="ProgressTasks" xml:space="preserve">
+    <value>اكتمل {0} من {1} من المهام</value>
+  </data>
+  <data name="ProgressMilestones" xml:space="preserve">
+    <value>تحقق {0} من {1} من المعالم</value>
+  </data>
+  <data name="ProgressLateTasks" xml:space="preserve">
+    <value>المهام المفتوحة المتأخرة: {0}</value>
+  </data>
+  <data name="BacklogHealth" xml:space="preserve">
+    <value>صحة قائمة الأعمال المؤجلة</value>
+  </data>
+  <data name="BacklogHealthOpenTasks" xml:space="preserve">
+    <value>المهام المفتوحة</value>
+  </data>
+  <data name="BacklogHealthOldestOpen" xml:space="preserve">
+    <value>أقدم مهمة مفتوحة</value>
+  </data>
+  <data name="BacklogHealthNoOpenTasks" xml:space="preserve">
+    <value>لا توجد مهام مفتوحة</value>
+  </data>
+  <data name="BacklogHealthCompleted" xml:space="preserve">
+    <value>المكتملة</value>
+  </data>
+  <data name="BacklogHealthCompletedCountZero" xml:space="preserve">
+    <value>{0} خلال آخر {1} يوم</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOne" xml:space="preserve">
+    <value>{0} خلال آخر يوم</value>
+  </data>
+  <data name="BacklogHealthCompletedCountTwo" xml:space="preserve">
+    <value>{0} خلال آخر يومين</value>
+  </data>
+  <data name="BacklogHealthCompletedCountFew" xml:space="preserve">
+    <value>{0} خلال آخر {1} أيام</value>
+  </data>
+  <data name="BacklogHealthCompletedCountMany" xml:space="preserve">
+    <value>{0} خلال آخر {1} يومًا</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOther" xml:space="preserve">
+    <value>{0} خلال آخر {1} يوم</value>
+  </data>
+  <data name="BacklogHealthAgeZero" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="BacklogHealthAgeOne" xml:space="preserve">
+    <value>يوم واحد</value>
+  </data>
+  <data name="BacklogHealthAgeTwo" xml:space="preserve">
+    <value>يومان</value>
+  </data>
+  <data name="BacklogHealthAgeFew" xml:space="preserve">
+    <value>{0} أيام</value>
+  </data>
+  <data name="BacklogHealthAgeMany" xml:space="preserve">
+    <value>{0} يومًا</value>
+  </data>
+  <data name="BacklogHealthAgeOther" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="ViewDecisions" xml:space="preserve">
+    <value>القرارات</value>
+  </data>
+  <data name="ProjectDecisionsHeading" xml:space="preserve">
+    <value>القرارات</value>
+  </data>
+  <data name="NoProjectDecisions" xml:space="preserve">
+    <value>لا توجد قرارات بعد.</value>
+  </data>
+  <data name="NoDecisionsMatchFilter" xml:space="preserve">
+    <value>لا توجد قرارات تطابق عامل التصفية.</value>
+  </data>
+  <data name="AllDecisions" xml:space="preserve">
+    <value>كل القرارات</value>
+  </data>
+  <data name="DecisionsSearchText" xml:space="preserve">
+    <value>ابحث في القرارات وأسبابها</value>
+  </data>
+  <data name="DecisionsAnyDecider" xml:space="preserve">
+    <value>كل أصحاب القرار</value>
+  </data>
+  <data name="DecisionsSource" xml:space="preserve">
+    <value>المهمة المصدر</value>
+  </data>
+  <data name="DecisionsWhat" xml:space="preserve">
+    <value>القرار</value>
+  </data>
+  <data name="DecisionsDate" xml:space="preserve">
+    <value>التاريخ</value>
+  </data>
+  <data name="DecisionTagPicked" xml:space="preserve">
+    <value>مُختار</value>
+  </data>
+  <data name="DecisionTagDeclined" xml:space="preserve">
+    <value>مرفوض</value>
+  </data>
+  <data name="DecisionsShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
   </data>
   <data name="DueDateChangedTo" xml:space="preserve">
     <value>تغيّر تاريخ الاستحقاق إلى {0}</value>

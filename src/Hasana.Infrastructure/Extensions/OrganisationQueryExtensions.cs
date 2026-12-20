@@ -1,0 +1,13 @@
+using Hasana.Domain.Organisations;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Extensions;
+
+internal static class OrganisationQueryExtensions
+{
+    /// <summary>The Backlog completion window in days, the default one before the organisation is set up.</summary>
+    public static async Task<int> ReadBacklogWindowDaysAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
+        await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)
+        ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS;
+}

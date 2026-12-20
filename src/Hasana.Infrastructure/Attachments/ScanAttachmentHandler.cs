@@ -3,6 +3,7 @@ using Hasana.Application.Jobs;
 using Hasana.Domain.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -46,7 +47,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     {
         string key = job.Key;
         IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey == key);
-        var found = await rows.Select(attachment => new { attachment.TaskId, attachment.Scan }).ToListAsync(cancellationToken);
+        var found = await rows.Select(attachment => new { Holder = new AttachmentHolder(attachment.TaskId, attachment.ProjectId), attachment.Scan }).ToListAsync(cancellationToken);
         bool isInfected = found.Any(row => row.Scan == ScanState.Infected);
         if (found.Any(row => row.Scan == ScanState.Scanning))
         {
@@ -54,7 +55,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
                 return false;
 
             ScanState state = await ScanAsync(job, cancellationToken);
-            await changes.ChangeTasksAsync(found.Select(row => row.TaskId).Distinct().ToArray(), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
+            await changes.ChangeHoldersAsync(found.Select(row => row.Holder).ToList(), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
             isInfected = state == ScanState.Infected;
         }
 
